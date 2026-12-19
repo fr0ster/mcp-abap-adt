@@ -45,6 +45,7 @@ import {
   readingAt,
   wireAnswer,
 } from '../../../lib/detail';
+import { blankOptional, stated } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { detailOf, levelOf } from '../../../lib/strategies/detail';
 import {
@@ -117,7 +118,7 @@ export const TOOL_DEFINITION = {
       .string()
       .optional()
       .describe(
-        "Target system for transport (optional, e.g., 'PRD', 'QAS'). If not provided or empty, uses 'LOCAL'",
+        "Target system for transport (optional, e.g., 'PRD', 'QAS'). If not provided, uses 'LOCAL'",
       ),
     owner: z
       .string()
@@ -167,14 +168,16 @@ async function answeredCreateTransport(
 ): Promise<McpResult> {
   const { connection, logger } = context;
 
-  if (!args?.description) {
+  if (!stated(args?.description)) {
     return return_error(new Error('description is required'));
   }
+  const blank = blankOptional(args, ['owner', 'target_system']);
+  if (blank !== undefined) return return_error(new Error(blank));
 
   const detail = detailOf(args);
   // SAP stores user ids in upper case: a lower-case owner is refused as an
   // unknown user (400, measured), so the id is sent upper-cased.
-  const owner = args.owner?.trim().toUpperCase() || undefined;
+  const owner = args.owner?.trim().toUpperCase();
 
   const taskType = args.task_type ?? 'S';
   // The request's task: SAP creates it Unclassified (`CL_CTS_ADT_RES_OBJ_RECORD`
@@ -361,6 +364,7 @@ async function answeredCreateTransport(
         created.getResult().value,
         changed.getError(),
         'change task type',
+        `the request ${number} was created with the task ${taskNumber}; the task's type change to ${taskType} was not confirmed`,
       );
     },
     // The answer composes the typed facts of several requests — the create,
@@ -372,16 +376,21 @@ async function answeredCreateTransport(
 
 /**
  * A step after the create refused: SAP's answer as it came, beside the
- * created request — a credential refusal is the call's failure.
+ * created request — a credential refusal is the call's failure, which still
+ * says what exists (`exists`).
  */
 function refusedAfterCreate<T>(
   value: T,
   error: Parameters<typeof failureEntry>[0],
   step: string,
+  exists: string,
 ) {
   const entry = failureEntry(error, step);
   if (isCredentialPayload(entry)) {
-    return failed(withStep(error, step), 'CreateTransport');
+    return failed(
+      { ...withStep(error, step), cleanup: { message: exists } },
+      'CreateTransport',
+    );
   }
   return succeeded(value, 'CreateTransport', {
     message: `the request was created, but ${step} was refused; its task is still Unclassified`,

@@ -171,3 +171,27 @@ Only with structured delivery on (`--structured-content`), and for direct calls 
   repeat its `code` and `message`; the outline `index` view's structured answer is its text's window (`includes`,
   an element's `include` an index into it), a `parts` element carries no record identity, and `GetObjectsByType`
   answers its terse text (`detail: "terse"`, `data.text`).
+
+## Compact transport writes under one name
+
+A model reads the tool list on every connection, so it needs nothing. An old name matters where a person
+wrote it down: in an access list or a tool profile, and in a script of your own that calls the tool.
+
+| Old call | `HandlerTransport` with | Access entry |
+| --- | --- | --- |
+| `HandlerTransportCreate` | `action: "create_request"` | `HandlerTransport.create_request` |
+| `HandlerCreate` with `object_type: "TRANSPORT"` | `action: "create_request"` | `HandlerTransport.create_request` (was `HandlerCreate.TRANSPORT`) |
+| `HandlerTransportMoveObjects` | `action: "move_objects"` | `HandlerTransport.move_objects` |
+| `HandlerTransportSortAndCompress` | `action: "sort_and_compress"` | `HandlerTransport.sort_and_compress` |
+
+The other arguments keep their names. An access entry with an old name (`--deny-actions`, `--allow-actions`,
+`--script-only-actions`, a profile of the YAML file) stops the start, and the message gives the new entry. So
+does a prefix that covered the old names alone, such as `HandlerTransportM*`; `HandlerTransport*` keeps working
+and covers every action. `HandlerTransport` also has `create_task`, `add_object` and `remove_object`: to keep them
+closed beside an open entry, allow the actions one by one or deny these three.
+
+`HandlerTransport` is served with `--set rw` only. Under the profile `tiny` the lists speak for scripts alone,
+and an old name stops the start there too.
+
+An allow list that names the whole `HandlerCreate` starts as before and no longer covers creating requests: add
+`HandlerTransport.create_request` to it.

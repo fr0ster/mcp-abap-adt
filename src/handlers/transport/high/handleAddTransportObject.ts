@@ -25,6 +25,7 @@ import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { purpose, toolDescription } from '../../../lib/description';
 import { runParts } from '../../../lib/description/runs';
+import { blankOptional, stated } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { detailOf } from '../../../lib/strategies/detail';
 import { project } from '../../../lib/strategies/projections';
@@ -73,8 +74,13 @@ export async function handleAddTransportObject(
     'object_name',
     'object_type',
   ] as const) {
-    if (!args?.[name]) return return_error(new Error(`${name} is required`));
+    if (!stated(args?.[name])) {
+      return return_error(new Error(`${name} is required`));
+    }
   }
+
+  const blank = blankOptional(args, ['pgmid']);
+  if (blank !== undefined) return return_error(new Error(blank));
 
   const detail = detailOf(args);
 

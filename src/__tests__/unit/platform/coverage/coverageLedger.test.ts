@@ -123,7 +123,9 @@ describe('the coverage ledger guard', () => {
     // FindGuide, ReadGuide and FindTool (26.6.0), the launcher's guide
     // tools, every binary lists them: three more.
     // The eleven granular reads (26.6.0): eleven more.
-    assert.equal(new Set(served.map((tool) => tool.name)).size, 374);
+    // HandlerTransport in place of compact's three transport tools
+    // (26.6.0): two fewer.
+    assert.equal(new Set(served.map((tool) => tool.name)).size, 372);
     assertEquals(of(findings, 'served-mismatch'), []);
   });
 
@@ -207,7 +209,19 @@ describe('the coverage ledger guard', () => {
           'parallel script runs open a SAP connection per session key: covered on premise only',
       },
       {
-        key: 'HandlerTransportMoveObjects',
+        key: 'HandlerTransport#add_object',
+        kind: 'cloud',
+        reason:
+          "the cloud trial has only ZLOCAL packages; SAP records no local object on a request (TRINT_APPEND_TO_COMM_ARRAYS: 'Local object is edited without a request')",
+      },
+      {
+        key: 'HandlerTransport#move_objects',
+        kind: 'cloud',
+        reason:
+          "the cloud trial has only ZLOCAL packages; SAP records no local object on a request (TRINT_APPEND_TO_COMM_ARRAYS: 'Local object is edited without a request')",
+      },
+      {
+        key: 'HandlerTransport#remove_object',
         kind: 'cloud',
         reason:
           "the cloud trial has only ZLOCAL packages; SAP records no local object on a request (TRINT_APPEND_TO_COMM_ARRAYS: 'Local object is edited without a request')",

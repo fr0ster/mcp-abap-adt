@@ -1,5 +1,5 @@
 /**
- * `HandlerSystem` (D25, DO21): one compact tool, nine actions, each the
+ * `HandlerSystem` (D25, DO21): one compact tool, eleven actions, each the
  * call of exactly one full tool's entry, picked by `action` alone.
  *
  * Each case runs real adt-clients code over a recording connection declared
@@ -27,14 +27,17 @@ import {
   handleGetAbapKeywordDocumentation,
   handleGetATCFindings,
   handleGetATCResult,
+  handleGetATCRunStatus,
   handleGetPackageTree,
   handleGetWhereUsed,
   handleListATCResults,
   handleListTransports,
+  handleRunATC,
   handleSearchObject,
   handleSearchSource,
   READ_DEFINITIONS,
 } from '@mcp-abap-adt/lib/handlers/read';
+import { corpusBody } from '../../../src/__tests__/helpers/adtCorpus';
 import { setSystemContext } from '../../../src/__tests__/helpers/processSystemContext';
 import {
   type RecordedRequest,
@@ -78,6 +81,14 @@ const FULL: Readonly<
     tool: 'ListTransports',
     call: defineTool(D.ListTransports, handleListTransports).call,
   },
+  atc_run: {
+    tool: 'RunATC',
+    call: defineTool(D.RunATC, handleRunATC).call,
+  },
+  atc_status: {
+    tool: 'GetATCRunStatus',
+    call: defineTool(D.GetATCRunStatus, handleGetATCRunStatus).call,
+  },
   atc_findings: {
     tool: 'GetATCFindings',
     call: defineTool(D.GetATCFindings, handleGetATCFindings).call,
@@ -106,11 +117,25 @@ const ARGS: Readonly<Record<SystemAction, ToolArgs>> = {
   where_used: { object_name: 'ZCL_A', object_type: 'class' },
   package_tree: { package_name: 'ZPKG_A' },
   transports: { user: 'USER_A' },
+  atc_run: {
+    atc_objects: [{ name: 'ZCL_A', type: 'class' }],
+    check_variant: 'DEFAULT',
+    max_findings: 10,
+    wait: true,
+  },
+  atc_status: { run_id: 'RUN_A' },
   atc_findings: { worklist_id: 'WORKLIST_A' },
   atc_results: { created_by: '*' },
   atc_result: { display_id: 'RESULT_A' },
   keyword_documentation: { query: 'placeholder' },
 };
+
+/** The same arguments as the action's full tool names them: the ATC run's objects are its `objects`. */
+function fullArgs(action: SystemAction): ToolArgs {
+  if (action !== 'atc_run') return ARGS[action];
+  const { atc_objects, ...rest } = ARGS.atc_run;
+  return { ...rest, objects: atc_objects };
+}
 
 /** A well-typed argument only another action takes, per action. */
 const FOREIGN: Readonly<Record<SystemAction, ToolArgs>> = {
@@ -119,6 +144,8 @@ const FOREIGN: Readonly<Record<SystemAction, ToolArgs>> = {
   where_used: { display_id: 'RESULT_A' },
   package_tree: { created_by: '*' },
   transports: { query: 'placeholder' },
+  atc_run: { worklist_id: 'WORKLIST_A' },
+  atc_status: { worklist_id: 'WORKLIST_A' },
   atc_findings: { package_name: 'ZPKG_A' },
   atc_results: { worklist_id: 'WORKLIST_A' },
   atc_result: { packages: ['Z*'] },
@@ -132,6 +159,8 @@ const FOREIGN_WRONG: Readonly<Record<SystemAction, ToolArgs>> = {
   where_used: { display_id: 1 },
   package_tree: { created_by: false },
   transports: { query: 7 },
+  atc_run: { worklist_id: 9 },
+  atc_status: { worklist_id: 9 },
   atc_findings: { package_name: 5 },
   atc_results: { worklist_id: 9 },
   atc_result: { packages: 'Z*' },
@@ -145,11 +174,16 @@ const MALFORMED: Readonly<Record<SystemAction, ToolArgs>> = {
   where_used: { object_name: 'ZCL_A', object_type: 'class', objects: 'x' },
   package_tree: { package_name: 'ZPKG_A', include_subpackages: 'yes' },
   transports: { modifiable_only: 'true' },
+  atc_run: { atc_objects: [{ name: 'ZCL_A', type: 'no_such_type' }] },
+  atc_status: { run_id: 7 },
   atc_findings: { worklist_id: 7 },
   atc_results: { created_by: '*', age_min: '1' },
   atc_result: { display_id: 'RESULT_A', detail: 'everything' },
   keyword_documentation: { query: 'placeholder', topic: 'TOPIC_A' },
 };
+
+/** The actions that refuse what they do not take. */
+const ATC_RUN_ACTIONS: readonly SystemAction[] = ['atc_run', 'atc_status'];
 
 /** What a call answered, thrown or returned, as text. */
 async function answerOf(work: Promise<ToolResultLike>): Promise<string> {
@@ -197,7 +231,7 @@ const systemOf =
   (action: string, args: ToolArgs) => (context: HandlerContext) =>
     entry.call(context, { action, ...args });
 
-/** Recording doubles of the eight targets: each records the call it sees. */
+/** Recording doubles of the targets: each records the call it sees. */
 function recordingTargets() {
   const seen: Array<{ action: SystemAction; args: ToolArgs }> = [];
   const double =
@@ -212,6 +246,8 @@ function recordingTargets() {
     where_used: double('where_used'),
     package_tree: double('package_tree'),
     transports: double('transports'),
+    atc_run: double('atc_run'),
+    atc_status: double('atc_status'),
     atc_findings: double('atc_findings'),
     atc_results: double('atc_results'),
     atc_result: double('atc_result'),
@@ -245,13 +281,15 @@ describe('HandlerSystem', () => {
     SYSTEM_ACTIONS.map((action) => [action, variant] as const),
   );
 
-  it('offers exactly the nine actions, each one full tool', () => {
+  it('offers exactly the eleven actions, each one full tool', () => {
     assert.deepStrictEqual(SYSTEM_ACTIONS, [
       'search_source',
       'search_object',
       'where_used',
       'package_tree',
       'transports',
+      'atc_run',
+      'atc_status',
       'atc_findings',
       'atc_results',
       'atc_result',
@@ -265,6 +303,8 @@ describe('HandlerSystem', () => {
         'GetWhereUsed',
         'GetPackageTree',
         'ListTransports',
+        'RunATC',
+        'GetATCRunStatus',
         'GetATCFindings',
         'ListATCResults',
         'GetATCResult',
@@ -282,7 +322,7 @@ describe('HandlerSystem', () => {
       ),
       async () => {
         const full = await run(variant, (c) =>
-          FULL[action].call(c, ARGS[action]),
+          FULL[action].call(c, fullArgs(action)),
         );
         const system = await run(variant, systemOf(action, ARGS[action]));
         assert.ok(full.sent > 0);
@@ -300,7 +340,7 @@ describe('HandlerSystem', () => {
       ),
       async () => {
         const full = await run(variant, (c) =>
-          FULL[action].call(c, ARGS[action]),
+          FULL[action].call(c, fullArgs(action)),
         );
         const system = await run(
           variant,
@@ -323,7 +363,7 @@ describe('HandlerSystem', () => {
         });
         await systemCall(targets, context, parsed);
         // The target gets the call's arguments without action and background.
-        assert.deepStrictEqual(seen, [{ action, args: ARGS[action] }]);
+        assert.deepStrictEqual(seen, [{ action, args: fullArgs(action) }]);
       },
     );
   }
@@ -342,7 +382,7 @@ describe('HandlerSystem', () => {
       assert.equal(requests, '[]');
     });
 
-    it('an action outside the eight is refused, naming the eight', async () => {
+    it('an action outside the list is refused, naming every one', async () => {
       const { requests, answered } = await run('onprem', (c) =>
         entry.call(c, { action: 'search', object_name: 'Z*' }),
       );
@@ -396,6 +436,24 @@ describe('HandlerSystem', () => {
         'Object type is required',
       ],
       ['package_tree', 'package_name', {}, 'package_name is required'],
+      [
+        'atc_run',
+        'atc_objects',
+        {},
+        'HandlerSystem: atc_objects is required: the objects to check at atc_objects',
+      ],
+      [
+        'atc_status',
+        'run_id',
+        {},
+        'HandlerSystem: run_id is required: an atc_run without wait answers one at run_id',
+      ],
+      [
+        'atc_status',
+        'run_id that is not blank',
+        { run_id: ' ' },
+        'HandlerSystem: run_id is required: an atc_run without wait answers one at run_id',
+      ],
       [
         'atc_findings',
         'worklist_id',
@@ -489,6 +547,157 @@ describe('HandlerSystem', () => {
     }
   });
 
+  describe('the ATC run and its status read', () => {
+    /** The call refused with `words`, nothing sent, on both variants. */
+    const refusedWith = async (
+      action: SystemAction,
+      args: ToolArgs,
+      words: string,
+    ) => {
+      for (const variant of VARIANTS) {
+        const { requests, answered } = await run(
+          variant,
+          systemOf(action, args),
+        );
+        assert.ok(answered.includes(words), answered);
+        assert.equal(requests, '[]');
+      }
+    };
+
+    for (const [name, rest] of [
+      ["the system's default variant", {}],
+      ['a variant given', { check_variant: 'DEFAULT', max_findings: 10 }],
+    ] as const) {
+      it(`a run over SAP's recorded answers, ${name}: the full tool's requests and answer`, async () => {
+        const recorded = (document: string) => ({
+          status: 200,
+          data: corpusBody(`atc-run-package-with-findings--${document}`),
+        });
+        const started = [recorded('02-atc-worklists'), recorded('03-atc-runs')];
+        const answers =
+          'check_variant' in rest
+            ? started
+            : [recorded('01-atc-customizing'), ...started];
+        const objects = [{ name: 'ZPKG_A', type: 'package' }];
+        const calls = [
+          (c: HandlerContext) =>
+            FULL.atc_run.call(c, { objects, wait: true, ...rest }),
+          systemOf('atc_run', { atc_objects: objects, wait: true, ...rest }),
+        ];
+        const seen = [];
+        for (const call of calls) {
+          process.env.SAP_SYSTEM_TYPE = 'onprem';
+          const connection = recordingConnection(answers);
+          declareSystemKind(connection, 'onprem');
+          const answered = await call({ connection, logger: undefined });
+          assert.ok(!answered.isError, JSON.stringify(answered));
+          seen.push({ answered, requests: connection.requests });
+        }
+        assert.equal(seen[0]?.requests.length, answers.length);
+        assert.deepStrictEqual(seen[1], seen[0]);
+      });
+    }
+
+    it('refuse an argument of another action by name', async () => {
+      for (const action of ATC_RUN_ACTIONS) {
+        await refusedWith(
+          action,
+          { ...ARGS[action], ...FOREIGN[action] },
+          `worklist_id is not an argument of action ${action} at worklist_id`,
+        );
+      }
+    });
+
+    it("name atc_objects where a run is given where_used's objects", async () => {
+      await refusedWith(
+        'atc_run',
+        { objects: [{ object_name: 'ZCL_A', object_type: 'class' }] },
+        'objects is not an argument of action atc_run: its objects are given as atc_objects at objects',
+      );
+    });
+
+    it('refuse their own arguments on every other action', async () => {
+      for (const action of SYSTEM_ACTIONS) {
+        if (ATC_RUN_ACTIONS.includes(action)) continue;
+        for (const [name, value] of Object.entries({
+          ...ARGS.atc_run,
+          ...ARGS.atc_status,
+        })) {
+          await refusedWith(
+            action,
+            { ...ARGS[action], [name]: value },
+            `${name} is not an argument of action ${action} at ${name}`,
+          );
+        }
+      }
+    });
+
+    it('a false asks for nothing: wait false on another action passes, other-action flags false on a run too', async () => {
+      const findings = await run(
+        'onprem',
+        systemOf('atc_findings', { ...ARGS.atc_findings, wait: false }),
+      );
+      assert.deepStrictEqual(
+        findings,
+        await run('onprem', systemOf('atc_findings', ARGS.atc_findings)),
+      );
+      const started = await run(
+        'onprem',
+        systemOf('atc_run', { ...ARGS.atc_run, central_only: false }),
+      );
+      assert.deepStrictEqual(
+        started,
+        await run('onprem', systemOf('atc_run', ARGS.atc_run)),
+      );
+    });
+
+    it('answer at terse alone: terse passes, another level is refused', async () => {
+      for (const action of ATC_RUN_ACTIONS) {
+        assert.deepStrictEqual(
+          await run(
+            'onprem',
+            systemOf(action, { ...ARGS[action], detail: 'terse' }),
+          ),
+          await run('onprem', systemOf(action, ARGS[action])),
+        );
+        for (const detail of ['medium', 'full', 'raw']) {
+          await refusedWith(
+            action,
+            { ...ARGS[action], detail },
+            `action ${action} answers at detail terse alone at detail`,
+          );
+        }
+      }
+    });
+
+    it("refuse a run's object by the argument it was given in", async () => {
+      await refusedWith(
+        'atc_run',
+        { atc_objects: [{ name: 'ZCL_A', type: 'no_such_type' }] },
+        'at atc_objects.0.type',
+      );
+      await refusedWith('atc_run', { atc_objects: [] }, 'at atc_objects');
+    });
+
+    it('offer the object kinds of each variant, as the full tool does', () => {
+      const program = {
+        action: 'atc_run',
+        atc_objects: [{ name: 'ZDEMO', type: 'program' }],
+      };
+      const { onprem, cloud } = TOOL_DEFINITION.variants;
+      const full = D.RunATC.variants;
+      const asked = { objects: program.atc_objects };
+      assert.equal(
+        onprem.inputSchema.safeParse(program).success,
+        full.onprem.inputSchema.safeParse(asked).success,
+      );
+      assert.equal(
+        cloud.inputSchema.safeParse(program).success,
+        full.cloud.inputSchema.safeParse(asked).success,
+      );
+    });
+  });
+
   // keyword_documentation's full tool is strict (the spec, §4.2): another
   // action's argument given with it is refused by name, nothing sent.
   for (const variant of VARIANTS) {
@@ -516,7 +725,8 @@ describe('HandlerSystem', () => {
   }
 
   for (const [action, variant] of perVariant.filter(
-    ([action]) => action !== 'keyword_documentation',
+    ([action]) =>
+      action !== 'keyword_documentation' && !ATC_RUN_ACTIONS.includes(action),
   )) {
     it(
       format(
@@ -581,7 +791,8 @@ describe('HandlerSystem', () => {
   }
 
   for (const action of SYSTEM_ACTIONS.filter(
-    (action) => !DETAIL_TAKERS.includes(action),
+    (action) =>
+      !DETAIL_TAKERS.includes(action) && !ATC_RUN_ACTIONS.includes(action),
   )) {
     it(format('the other actions drop detail: %s', action), async () => {
       const plain = await run('onprem', systemOf(action, ARGS[action]));

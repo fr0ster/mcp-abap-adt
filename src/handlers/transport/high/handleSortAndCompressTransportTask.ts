@@ -23,6 +23,7 @@ import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { purpose, toolDescription } from '../../../lib/description';
 import { runParts } from '../../../lib/description/runs';
+import { stated } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { detailOf } from '../../../lib/strategies/detail';
 import { project } from '../../../lib/strategies/projections';
@@ -57,7 +58,7 @@ export async function handleSortAndCompressTransportTask(
 ) {
   const { connection, logger } = context;
 
-  if (!args?.transport_number) {
+  if (!stated(args?.transport_number)) {
     return return_error('transport_number is required');
   }
 

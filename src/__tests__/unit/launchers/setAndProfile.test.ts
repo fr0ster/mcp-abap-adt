@@ -122,14 +122,26 @@ interface Names {
   readonly instructions: string;
 }
 
-/** What the former binary of `kind` served. */
+/**
+ * The tools renamed on purpose since the record, each by its former name:
+ * compact's transport writes are the actions of one tool, HandlerTransport
+ * (owner, 2026-12-19). The record keeps the old code's names; the
+ * comparison reads each as the tool that does its work now.
+ */
+const RENAMED: ReadonlyMap<string, string> = new Map([
+  ['HandlerTransportCreate', 'HandlerTransport'],
+  ['HandlerTransportMoveObjects', 'HandlerTransport'],
+  ['HandlerTransportSortAndCompress', 'HandlerTransport'],
+]);
+
+/** What the former binary of `kind` served, a renamed tool by its name now. */
 function former(kind: string, transport: Transport, system: System): Names {
   const launch = FORMER.launches[`${kind} ${transport} ${system}`];
   assert.ok(launch !== undefined, `${kind} ${transport} ${system}`);
   const list = (id: string): readonly string[] => {
     const names = FORMER.lists[id];
     assert.ok(names !== undefined, id);
-    return names;
+    return joined(names.map((name) => RENAMED.get(name) ?? name));
   };
   const instructions = FORMER.texts[launch.instructions];
   assert.ok(instructions !== undefined);
@@ -582,6 +594,48 @@ for (const transport of TRANSPORTS) {
             error instanceof ParameterRefusal && error.words.includes('--set'),
         );
       }
+    });
+
+    it('a tool that moved stops the start in every list and in a custom profile, under tiny too', async () => {
+      const now = 'write HandlerTransport.create_request';
+      for (const profile of [[], ['--profile=tiny'], ['--profile=full']]) {
+        for (const set of [[], ['--set=rw']]) {
+          for (const list of [
+            '--allow-actions',
+            '--deny-actions',
+            '--script-only-actions',
+          ]) {
+            for (const old of [
+              'HandlerTransportCreate',
+              'HandlerCreate.TRANSPORT',
+            ]) {
+              const argv = [...profile, ...set, `${list}=${old}`];
+              assert.throws(
+                () =>
+                  transport === 'stdio'
+                    ? readCoreConfig(argv, {}, null, compactToolSets)
+                    : readHttpConfig(argv, {}, null, compactToolSets),
+                (error: unknown) =>
+                  error instanceof ParameterRefusal &&
+                  error.words.includes(list) &&
+                  error.words.includes(now),
+                argv.join(' '),
+              );
+            }
+          }
+        }
+      }
+      const yaml = {
+        profiles: { mine: { 'allow-actions': ['HandlerTransportCreate'] } },
+      };
+      assert.throws(
+        () =>
+          transport === 'stdio'
+            ? readCoreConfig(['--profile=mine'], {}, yaml, compactToolSets)
+            : readHttpConfig(['--profile=mine'], {}, yaml, compactToolSets),
+        (error: unknown) =>
+          error instanceof ParameterRefusal && error.words.includes(now),
+      );
     });
 
     it('an unknown profile stops the start, naming it', async () => {
@@ -1461,7 +1515,8 @@ return JSON.parse(answer.content[0].text).result;`,
     }
 
     it(`${family}: the writes tried are real tools of rw`, () => {
-      assert.ok(writes.length >= 10, writes.join());
+      // Compact's three transport tools of the record are one (RENAMED).
+      assert.ok(writes.length >= 8, writes.join());
       for (const name of family === 'core'
         ? [
             'CreateClass',
@@ -1480,7 +1535,7 @@ return JSON.parse(answer.content[0].text).result;`,
             'HandlerDelete',
             'HandlerActivate',
             'HandlerLock',
-            'HandlerTransportCreate',
+            'HandlerTransport',
             'HandlerAbapGit',
           ]) {
         assert.ok(writes.includes(name), name);

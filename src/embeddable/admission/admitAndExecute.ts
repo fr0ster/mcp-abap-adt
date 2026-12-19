@@ -78,7 +78,7 @@ import {
   BACKGROUND_NOT_FOR_RUN_WORDS,
   isLongRead,
   isLongTool,
-  statesBackground,
+  refusesBackground,
 } from '../../lib/longTools.js';
 import {
   runWithRequestSignal,
@@ -553,7 +553,11 @@ async function runCall(
   // in the call: a `background` on it is refused, nothing sent.
   const longTool = isLongTool(entry.toolDefinition.name);
   const longRead = longTool && isLongRead(entry.toolDefinition.name, args);
-  if (longTool && !longRead && statesBackground(args)) {
+  if (
+    longTool &&
+    !longRead &&
+    refusesBackground(entry.toolDefinition.name, args)
+  ) {
     return return_error(new Error(BACKGROUND_NOT_FOR_RUN_WORDS));
   }
   try {

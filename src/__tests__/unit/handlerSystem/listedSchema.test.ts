@@ -58,7 +58,16 @@ describe('the listed schema declares each action’s arguments once', () => {
           'variants' in full
             ? full.variants[variant].inputSchema
             : full.inputSchema;
-        const fullProperties = propertiesOf(listedJson(fullSchema));
+        // An ATC run's objects have a shape of their own beside where_used's:
+        // they are given as atc_objects.
+        const fullProperties = Object.fromEntries(
+          Object.entries(propertiesOf(listedJson(fullSchema))).map(
+            ([name, node]) => [
+              action === 'atc_run' && name === 'objects' ? 'atc_objects' : name,
+              node,
+            ],
+          ),
+        );
         const listed = propertiesOf(
           listedJson(TOOL_DEFINITION.variants[variant].inputSchema),
         );
@@ -85,7 +94,7 @@ describe('the listed schema declares each action’s arguments once', () => {
   for (const variant of VARIANTS) {
     it(
       format(
-        'on %s: action is the one required property, an enum of the eight; every property is taken',
+        'on %s: action is the one required property, an enum of every action; every property is taken',
         variant,
       ),
       () => {

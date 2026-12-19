@@ -704,3 +704,51 @@ describe('CreateTransport', () => {
     assert.equal(given.owner, undefined);
   });
 });
+
+describe('a required text of spaces alone is refused before anything is sent', () => {
+  const ENTRY = {
+    transport_number: 'SIDK900101',
+    object_name: 'ZCL_A',
+    object_type: 'CLAS',
+  };
+  const sent: string[] = [];
+  const member = (name: string) => async () => {
+    sent.push(name);
+    return okResponse('');
+  };
+  const refused = async (call: Promise<any>, words: string) => {
+    const result = await call;
+    assert.equal(result.isError, true);
+    assert.ok(result.content[0].text.includes(words), result.content[0].text);
+    assert.deepStrictEqual(sent, []);
+  };
+
+  it('AddTransportObject, RemoveTransportObject and CreateTransportTask', async () => {
+    fakeClient = fakeClientOf({
+      addObject: member('addObject'),
+      removeObject: member('removeObject'),
+      createTask: member('createTask'),
+    });
+    for (const name of ['transport_number', 'object_name', 'object_type']) {
+      const args = { ...ENTRY, [name]: ' ' };
+      await refused(
+        handleAddTransportObject(context as any, args),
+        `${name} is required`,
+      );
+      await refused(
+        handleRemoveTransportObject(context as any, {
+          ...args,
+          position: '000001',
+        }),
+        `${name} is required`,
+      );
+    }
+    await refused(
+      handleCreateTransportTask(context as any, {
+        transport_number: 'SIDK900100',
+        target_user: ' ',
+      }),
+      'target_user is required',
+    );
+  });
+});

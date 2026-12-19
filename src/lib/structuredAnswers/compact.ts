@@ -167,6 +167,7 @@ export function compactGetOutputSchema(
       );
     }
     if (member === 'SERVICE_BINDING') arms.push(UNSTRUCTURED);
+    if (member === 'TRANSPORT') arms.push(UNSTRUCTURED);
     if (member === 'TABLE' || member === 'STRUCTURE') arms.push(UNSTRUCTURED);
     if (mainPrograms.includes(member)) arms.push(UNSTRUCTURED);
     if (draftTypes.includes(member)) arms.push(UNSTRUCTURED);

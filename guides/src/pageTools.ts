@@ -123,8 +123,12 @@ export const SEARCH_OBJECT = tool(
   'HandlerSystem',
   'search_object',
 );
-export const ATC_RUN = tool('RunATC', undefined);
-export const ATC_STATUS = tool('GetATCRunStatus', undefined);
+export const ATC_RUN = tool('RunATC', 'HandlerSystem', 'atc_run');
+export const ATC_STATUS = tool(
+  'GetATCRunStatus',
+  'HandlerSystem',
+  'atc_status',
+);
 export const ATC_FINDINGS = tool(
   'GetATCFindings',
   'HandlerSystem',
@@ -479,13 +483,23 @@ export const TRANSPORT_HEADER = tool(
 export const VERSION_SOURCE = tool('GetObjectVersionSource', undefined);
 export const TRANSPORT_CREATE = tool(
   'CreateTransport',
-  'HandlerTransportCreate',
+  'HandlerTransport',
+  'create_request',
 );
-export const TRANSPORT_CREATE_TASK = tool('CreateTransportTask', undefined);
-export const TRANSPORT_ADD_OBJECT = tool('AddTransportObject', undefined);
+export const TRANSPORT_CREATE_TASK = tool(
+  'CreateTransportTask',
+  'HandlerTransport',
+  'create_task',
+);
+export const TRANSPORT_ADD_OBJECT = tool(
+  'AddTransportObject',
+  'HandlerTransport',
+  'add_object',
+);
 export const TRANSPORT_MOVE_OBJECTS = tool(
   'MoveTransportObjects',
-  'HandlerTransportMoveObjects',
+  'HandlerTransport',
+  'move_objects',
 );
 /** A table's rows. */
 export const TABLE_READ: ToolNames = {

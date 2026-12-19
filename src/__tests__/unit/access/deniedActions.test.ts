@@ -5,9 +5,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  parseAllowedEntry,
   parseDeniedEntry,
   parseScriptOnlyEntry,
 } from '../../../lib/access/deniedActions';
+import { toolProfileOf } from '../../../lib/access/toolProfile';
+import { readAccessRestrictions } from '../../../lib/config/accessRestrictions';
 import { ParameterRefusal } from '../../../lib/config/authParameters';
 
 const ROW = 'deny-actions';
@@ -128,5 +131,81 @@ describe('parseScriptOnlyEntry', () => {
   it('accepts patterns over the script-run tools', () => {
     assert.equal(parseScriptOnlyEntry('Run*', FORM).tool, 'Run');
     assert.equal(parseScriptOnlyEntry('*', FORM).toolIsPrefix, true);
+  });
+});
+
+describe('an entry that names what moved to another tool', () => {
+  const MOVED = [
+    ['HandlerTransportCreate', 'HandlerTransport.create_request'],
+    ['HandlerTransportMoveObjects', 'HandlerTransport.move_objects'],
+    ['HandlerTransportSortAndCompress', 'HandlerTransport.sort_and_compress'],
+    ['HandlerCreate.TRANSPORT', 'HandlerTransport.create_request'],
+  ] as const;
+  const LISTS = [
+    ['--deny-actions', parseDeniedEntry],
+    ['--allow-actions', parseAllowedEntry],
+    ['--script-only-actions', parseScriptOnlyEntry],
+  ] as const;
+
+  for (const [old, now] of MOVED) {
+    for (const [form, parse] of LISTS) {
+      it(`${form} ${old} is refused with ${now}`, () => {
+        assert.throws(
+          () => parse(old, form),
+          (error: Error) => {
+            assert.ok(
+              error.message.startsWith(`Invalid ${form} entry "${old}": `),
+              error.message,
+            );
+            assert.ok(error.message.endsWith(`write ${now}`), error.message);
+            return true;
+          },
+        );
+        // The entry it gives is one every list takes.
+        assert.equal(parse(now, form).text, now);
+      });
+    }
+  }
+
+  it('stops a start, and a profile of its own', () => {
+    for (const [old, now] of MOVED) {
+      const stopped = (read: () => void) =>
+        assert.throws(read, (error: Error) => error.message.includes(now));
+      stopped(() => readAccessRestrictions([`--deny-actions=${old}`], {}));
+      stopped(() => readAccessRestrictions([`--allow-actions=${old}`], {}));
+      stopped(() =>
+        readAccessRestrictions([], { MCP_SCRIPT_ONLY_ACTIONS: old }),
+      );
+      stopped(() =>
+        toolProfileOf(
+          'mine',
+          { allow: [old] },
+          (list) => `profiles.mine.${list}`,
+        ),
+      );
+    }
+  });
+
+  it('a prefix that still covers the new tool keeps matching', () => {
+    for (const text of [
+      'HandlerTransport*',
+      'Handler*',
+      '*',
+      'HandlerCreate.T*',
+    ]) {
+      assert.equal(parseDeniedEntry(text, ROW).text, text);
+    }
+  });
+
+  it('a prefix that covered the old names alone is refused too', () => {
+    for (const [text, now] of [
+      ['HandlerTransportC*', 'HandlerTransport.create_request'],
+      ['HandlerTransportMove*', 'HandlerTransport.move_objects'],
+    ] as const) {
+      assert.throws(
+        () => parseDeniedEntry(text, ROW),
+        (error: Error) => error.message.endsWith(`write ${now}`),
+      );
+    }
   });
 });

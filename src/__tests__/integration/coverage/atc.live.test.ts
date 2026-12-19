@@ -1,6 +1,7 @@
 /**
- * `HandlerSystem`'s ATC reads, live, on both systems: `atc_findings`,
- * `atc_results` and `atc_result`, each through the server's dispatch
+ * `HandlerSystem`'s ATC actions, live, on both systems: `atc_run` and
+ * `atc_status` in the call, and the reads `atc_findings`, `atc_results` and
+ * `atc_result`, each through the server's dispatch
  * (`throughServer`) — with `background: false` in the call, and with
  * `background: true` as a run read once with `HandlerBackgroundRunGet`.
  *
@@ -11,6 +12,10 @@
  * it; the run's worklist and stored result are SAP's (the same as that
  * suite's runs leave).
  *
+ * - `atc_run` and `atc_status`, runs of their own over the same object: with
+ *   `wait` and the case's variant, the counts in the answer; without `wait`
+ *   and without a variant, the run read until it ended. Each run's worklist
+ *   is read with `atc_findings`;
  * - `atc_findings`: the run's worklist, its findings held to their shape and
  *   to the case's `min_findings`;
  * - `atc_results`: every user's results of the last day, the run's among
@@ -19,6 +24,7 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { pollUntilFinished } from '../helpers/atcRun';
 import { getTestCase } from '../helpers/configHelpers';
 import {
   type LiveAnswer,
@@ -125,22 +131,52 @@ function storedResult(): Promise<string> {
   return stored;
 }
 
-/** A findings answer of the run's worklist: its shape, and at least the case's count. */
+/** A findings answer of the file's run: its shape, and at least the case's count. */
 async function expectFindings(answer: LiveAnswer): Promise<void> {
+  expectFindingsOf(answer, await worklist(), atcCase().minFindings);
+}
+
+/** A findings answer of the worklist `id`: its shape, and at least `least` findings. */
+function expectFindingsOf(answer: LiveAnswer, id: string, least: number): void {
   const data = payloadOf(succeeded('HandlerSystem atc_findings', answer));
-  assert.equal(member(data, 'worklist_id'), await worklist());
+  assert.equal(member(data, 'worklist_id'), id);
   const checked = member(data, 'objects_checked');
   assert.ok(typeof checked === 'number' && checked >= 1);
   const findings = member(data, 'findings');
   if (!Array.isArray(findings)) throw new Error('no findings list');
   assert.equal(member(data, 'finding_count'), findings.length);
-  assert.ok(findings.length >= atcCase().minFindings);
+  assert.ok(findings.length >= least);
   for (const finding of findings) {
     assert.equal(typeof member(finding, 'object'), 'string');
     assert.equal(typeof member(finding, 'object_type'), 'string');
     assert.equal(typeof member(finding, 'check'), 'string');
     assert.equal(typeof member(finding, 'message'), 'string');
   }
+}
+
+/**
+ * What `atc_run` answered: whether it waited, the case's object, the check
+ * variant (the one given, else the system's own), and its worklist's id.
+ */
+function ranOver(answer: LiveAnswer, waited: boolean, variant?: string) {
+  const payload = payloadOf(succeeded('HandlerSystem atc_run', answer));
+  assert.equal(member(payload, 'success'), true, answer.text);
+  assert.equal(member(payload, 'waited'), waited, answer.text);
+  const atc = atcCase();
+  assert.deepEqual(member(payload, 'objects'), [
+    { name: atc.objectName, type: atc.objectType },
+  ]);
+  const used = member(payload, 'check_variant');
+  if (variant === undefined) {
+    assert.ok(typeof used === 'string' && used !== '', answer.text);
+  } else {
+    assert.equal(used, variant);
+  }
+  const worklistId = member(payload, 'worklist_id');
+  if (typeof worklistId !== 'string' || worklistId === '') {
+    throw new Error(`atc_run answered no worklist_id: ${answer.text}`);
+  }
+  return { payload, worklistId };
 }
 
 /** The results a list answer holds of the case's object (by title); the list's count checked. */
@@ -170,9 +206,73 @@ async function expectResult(answer: LiveAnswer): Promise<void> {
   assert.equal(member(result, 'finding_count'), findings.length);
 }
 
-liveSuite(['onprem', 'cloud'], 'HandlerSystem ATC reads', () => {
+liveSuite(['onprem', 'cloud'], 'HandlerSystem ATC', () => {
   describe('through the server', () => {
     throughServer();
+
+    it('atc_run with wait and a variant answers the counts, and atc_findings reads its worklist', async () => {
+      const atc = atcCase();
+      const done = await liveCall('HandlerSystem', {
+        action: 'atc_run',
+        atc_objects: [{ name: atc.objectName, type: atc.objectType }],
+        check_variant: atc.checkVariant,
+        max_findings: atc.maxFindings,
+        wait: true,
+      });
+      const { payload, worklistId } = ranOver(done, true, atc.checkVariant);
+      assert.equal(typeof member(payload, 'finding_stats'), 'string');
+      assert.equal(member(payload, 'run_id'), undefined);
+      const found = await liveCall('HandlerSystem', {
+        action: 'atc_findings',
+        worklist_id: worklistId,
+        // The fields read below: the JSON of detail medium.
+        detail: 'medium',
+      });
+      expectFindingsOf(found, worklistId, atc.minFindings);
+    });
+
+    it('atc_run without wait or variant starts a run that atc_status follows to its end', async () => {
+      const atc = atcCase();
+      const started = await liveCall('HandlerSystem', {
+        action: 'atc_run',
+        atc_objects: [{ name: atc.objectName, type: atc.objectType }],
+      });
+      const { payload, worklistId } = ranOver(started, false);
+      const runId = member(payload, 'run_id');
+      if (typeof runId !== 'string' || runId === '') {
+        throw new Error(`atc_run answered no run_id: ${started.text}`);
+      }
+      /** A status answer: the run asked, its word; whether it ended. */
+      const ended = (answer: LiveAnswer): boolean => {
+        const status = payloadOf(succeeded('HandlerSystem atc_status', answer));
+        assert.equal(member(status, 'run_id'), runId);
+        assert.ok(member(status, 'status'), answer.text);
+        const own = member(status, 'worklist_id');
+        if (own !== undefined) assert.equal(own, worklistId);
+        return member(status, 'is_finished') === true;
+      };
+      const first = await liveCall('HandlerSystem', {
+        action: 'atc_status',
+        run_id: runId,
+      });
+      if (!ended(first)) {
+        await pollUntilFinished(async () =>
+          ended(
+            await livePrepare('HandlerSystem', {
+              action: 'atc_status',
+              run_id: runId,
+            }),
+          ),
+        );
+      }
+      const found = await liveCall('HandlerSystem', {
+        action: 'atc_findings',
+        worklist_id: worklistId,
+        detail: 'medium',
+      });
+      // What the system's own variant finds is the system's.
+      expectFindingsOf(found, worklistId, 0);
+    });
 
     it('atc_findings with background false reads the run worklist in the call', async () => {
       const answer = await liveCall('HandlerSystem', {

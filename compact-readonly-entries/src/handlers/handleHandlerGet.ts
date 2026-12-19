@@ -50,6 +50,7 @@ import {
 import { return_error } from '@mcp-abap-adt/lib/utils';
 import type * as z from 'zod';
 import {
+  ACTION_LOG_REFUSALS,
   CONTENTS_REFUSALS,
   draftRefusals,
   FIELDS_REFUSALS,
@@ -60,6 +61,7 @@ import {
   URL_REFUSALS,
 } from './compactGetRefusals';
 import {
+  compactActionLogRoutes,
   compactContentsRoutes,
   compactDraftRoutes,
   compactFieldsRoutes,
@@ -185,6 +187,7 @@ function handlerGetListing(): ToolListing {
       urls: byObjectType(compactUrlRoutes),
       contents: byObjectType(compactContentsRoutes),
       fields: byObjectType(compactFieldsRoutes),
+      action_log: byObjectType(compactActionLogRoutes),
       main_programs: byObjectType(onEveryVariant(compactMainProgramsRoutes)),
       draft: byObjectType(onEveryVariant(compactDraftRoutes)),
       ...Object.fromEntries(
@@ -763,6 +766,7 @@ function partRefusals(
   if (part === 'metadata') return METADATA_REFUSALS;
   if (part === 'contents') return CONTENTS_REFUSALS;
   if (part === 'fields') return FIELDS_REFUSALS;
+  if (part === 'action_log') return ACTION_LOG_REFUSALS;
   if (part === 'main_programs') return mainProgramsRefusals(variant);
   if (part === 'draft') return draftRefusals(variant);
   return URL_REFUSALS;

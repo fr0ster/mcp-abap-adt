@@ -37,6 +37,7 @@ import {
   handleGetObjectDraft,
   handleGetPackageContents,
   handleGetServiceBindingPreviewUrl,
+  handleReadTransportActionLog,
   READ_DEFINITIONS,
 } from '@mcp-abap-adt/lib/handlers/read';
 import { return_error } from '@mcp-abap-adt/lib/utils';
@@ -91,6 +92,15 @@ export const compactUrlRoutes: Partial<
   SERVICE_BINDING: defineTool(
     READ_DEFINITIONS.GetServiceBindingPreviewUrl,
     handleGetServiceBindingPreviewUrl,
+  ),
+};
+
+export const compactActionLogRoutes: Partial<
+  Record<CompactObjectType, CompactRoute>
+> = {
+  TRANSPORT: defineTool(
+    READ_DEFINITIONS.ReadTransportActionLog,
+    handleReadTransportActionLog,
   ),
 };
 
@@ -231,6 +241,7 @@ export type CompactReadPart =
   | 'fields'
   | 'main_programs'
   | 'draft'
+  | 'action_log'
   | 'enhancements'
   | 'size';
 
@@ -267,6 +278,7 @@ export function partsFor(
   if (hasSizePart(objectType)) parts.push('size');
   if (compactMetadataRoutes[objectType]) parts.push('metadata');
   if (compactUrlRoutes[objectType]) parts.push('urls');
+  if (compactActionLogRoutes[objectType]) parts.push('action_log');
   if (compactContentsRoutes[objectType]) parts.push('contents');
   if (compactFieldsRoutes[objectType]) parts.push('fields');
   if (compactMainProgramsRoutes(variant)[objectType]) {
@@ -292,11 +304,13 @@ export async function routeCompactPart(
         ? compactContentsRoutes
         : part === 'fields'
           ? compactFieldsRoutes
-          : part === 'main_programs'
-            ? compactMainProgramsRoutes(variant)
-            : part === 'draft'
-              ? compactDraftRoutes(variant)
-              : compactUrlRoutes;
+          : part === 'action_log'
+            ? compactActionLogRoutes
+            : part === 'main_programs'
+              ? compactMainProgramsRoutes(variant)
+              : part === 'draft'
+                ? compactDraftRoutes(variant)
+                : compactUrlRoutes;
   const routed = routes[args.object_type];
   if (routed === undefined) {
     // Answered as a refusal rather than thrown, the way the router answers an

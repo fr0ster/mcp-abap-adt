@@ -78,7 +78,9 @@ export function membersOn(
   tool: ListedPromptTool,
   kind: AbapSystemKind | undefined,
 ): readonly string[] | undefined {
-  return tool.definition.variants?.[kind ?? 'onprem'].members;
+  // A tool whose actions are the same on every system type states them once.
+  const stated = tool.definition.variants?.[kind ?? 'onprem'];
+  return (stated ?? tool.definition).members;
 }
 
 /** Whether the listed schema of `tool` has the property `key`. */

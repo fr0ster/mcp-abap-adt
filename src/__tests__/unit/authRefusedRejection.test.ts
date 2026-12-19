@@ -18,6 +18,7 @@ import { handleGetEnhancements } from '../../handlers/enhancement/readonly/handl
 import { handleGetInclude } from '../../handlers/include/readonly/handleGetInclude';
 import { handleGetObjectNodeFromCache } from '../../handlers/system/readonly/handleGetObjectNodeFromCache';
 import { handleGetServiceBindingPreviewUrl } from '../../handlers/system/readonly/handleGetServiceBindingPreviewUrl';
+import { handleCreateTransport } from '../../handlers/transport/high/handleCreateTransport';
 import { handleCreateTransportTask } from '../../handlers/transport/high/handleCreateTransportTask';
 import { createBatchAvailability } from '../../lib/batch/availability';
 import * as clients from '../../lib/clients';
@@ -370,7 +371,7 @@ describe("a 401 SAP answered to a cleanup step is the call's credential failure"
     assert.deepStrictEqual(calls, ['unlock']);
   });
 
-  it('CreateTransportTask: the task type change answered 401: its error with its step, not a cleanup note', async () => {
+  it('CreateTransportTask: the task type change answered 401: its error with its step, and the created task named', async () => {
     fakeClient = fakeClientThroughSet((set) => ({
       createTask: async () =>
         answerThrough(
@@ -387,6 +388,37 @@ describe("a 401 SAP answered to a cleanup step is the call's credential failure"
     assert.equal(result.isError, true);
     const payload = payloadOf(result);
     assertMatchObject(payload, { status: 401, step: 'change task type' });
-    assert.equal(payload.cleanup, undefined);
+    assert.deepStrictEqual(payload.cleanup, {
+      message:
+        'the task SIDK907073 was created under SIDK907072; its type change to S was not confirmed',
+    });
+  });
+
+  it('CreateTransport: the task type change answered 401: its error, and the created request and task named', async () => {
+    fakeClient = fakeClientThroughSet((set) => ({
+      create: async () =>
+        answerThrough(
+          set,
+          'created',
+          '<?xml version="1.0" encoding="utf-8"?><tm:root xmlns:tm="http://www.sap.com/cts/adt/tm" tm:number="SIDK907072"/>',
+        ),
+      readObjects: async () =>
+        answerThrough(
+          set,
+          'objects',
+          '<?xml version="1.0" encoding="utf-8"?><tm:root xmlns:tm="http://www.sap.com/cts/adt/tm" xmlns:adtcore="http://www.sap.com/adt/core" adtcore:name="SIDK907072"><tm:request tm:number="SIDK907072" tm:type="K"><tm:task tm:number="SIDK907073" tm:type="X"/></tm:request></tm:root>',
+        ),
+      changeTaskType: async () => unauthorized(),
+    }));
+    const result: any = await handleCreateTransport(context as any, {
+      description: 'text',
+    });
+    assert.equal(result.isError, true);
+    const payload = payloadOf(result);
+    assertMatchObject(payload, { status: 401, step: 'change task type' });
+    assert.deepStrictEqual(payload.cleanup, {
+      message:
+        "the request SIDK907072 was created with the task SIDK907073; the task's type change to S was not confirmed",
+    });
   });
 });

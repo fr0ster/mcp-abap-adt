@@ -536,7 +536,7 @@
       {
         "name": "CreateTransport",
         "description": "Creates a workbench or customizing transport with its description, and gives the task SAP creates with it the type asked.",
-        "schema": "507695d6d30d432f28dad1807558535e1fa7429789174ee1e008756a8bc5d06e"
+        "schema": "cb91432e455399ba87d58239acc0916b452e2da996fed7f6b9f6acd1f3277b30"
       },
       {
         "name": "CreateTransportTask",
@@ -1834,7 +1834,7 @@
       {
         "name": "HandlerGet",
         "description": "[read-only] Reads the metadata of a package (DEVC), reads the contents of a package (DEVC), reads the metadata of a domain (DOMA), reads the metadata of a data element (DTEL), reads the source code of a table (TABL), reads the metadata of a table (TABL), reads the components of a table (TABL), reads the source code of a structure (TABL), reads the metadata of a structure (TABL), reads the components of a structure (TABL), reads the metadata of a table type (TTYP), reads the source code of a CDS view (DDLS), reads the metadata of a CDS view (DDLS), reads the source code of a service definition (SRVD), reads the metadata of a service definition (SRVD), reads the binding definition of a service binding (SRVB), reads the metadata of a service binding (SRVB), reads the URLs of a service binding (SRVB), reads the source code of a class (CLAS), reads the metadata of a class (CLAS), reads the local test classes of a class (CLAS), reads the local types of a class (CLAS), reads the local definitions of a class (CLAS), reads the local macros of a class (CLAS), reads the source code of a program (PROG), reads the metadata of a program (PROG), reads the source code of an include (PROG), reads the metadata of an include (PROG), reads the source code of a type group, reads the metadata of a type group, reads the source code of an interface (INTF), reads the metadata of an interface (INTF), reads the metadata of a function group (FUGR), reads the source code of a function module (FUGR), reads the metadata of a function module (FUGR), reads the source code of a behavior definition (BDEF), reads the metadata of a behavior definition (BDEF), reads the source code of a behavior implementation (CLAS), reads the metadata of a behavior implementation (CLAS), reads the source code of a metadata extension (DDLX), reads the metadata of a metadata extension (DDLX), reads an ABAP Unit run's result, reads a CDS unit test run's result, reads the objects of a transport, reads the header of a transport, reads the technical settings of a table (TABL), reads the text elements of a program (PROG) in its original language, reads the text elements of a function group (FUGR), reads the text elements of a class (CLAS), reads the source code of an enhancement implementation (ENHO), reads the metadata of an enhancement spot (ENHS), reads the active enhancement bindings of a class (CLAS), reads the active enhancement bindings of a program (PROG), reads the active enhancement bindings of an include (PROG), reads the active enhancement bindings of a function group (FUGR), reads the main programs (PROG) of an include (PROG), reads whether a repository object holds an unactivated change, and whose, reads a repository object's structure, reads a repository browser node, reads virtual folders, reads an activation run's status, reads an activation run's results. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "6d4e68fb83f7c4916d8323f420dc8806a7602a3021381fa9f70b3bd10c5d5bc3"
+        "schema": "688c648614f6dbd020ce964b67431658851799204c4b2a9a10b5e4266c064bb8"
       },
       {
         "name": "HandlerGetPartial",
@@ -1843,8 +1843,8 @@
       },
       {
         "name": "HandlerSystem",
-        "description": "[read-only] Searches ABAP source in packages (DEVC) for text whose object, include (PROG) or unit is unknown, finds repository objects by name, finds where a repository object is used, reads a package (DEVC) with its subpackages and their objects, reads a user's transports, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the ABAP keyword documentation. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "8440da6c535288748223b8231bb53447f8b1b56019281d90545996e497d562cc"
+        "description": "[read-only] Searches ABAP source in packages (DEVC) for text whose object, include (PROG) or unit is unknown, finds repository objects by name, finds where a repository object is used, reads a package (DEVC) with its subpackages and their objects, reads a user's transports, runs ATC checks on objects and packages (DEVC), reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the ABAP keyword documentation. Runs on an ABAP session of its own and answers its result in the call. An ATC run and its status answer in the call, on the instance's connection.",
+        "schema": "5861320cbdf08e3a1e3971bddc8913b7c47cadeb7ac4e64eb3662ecefa2a2d2b"
       },
       {
         "name": "HandlerValidate",
@@ -1913,8 +1913,8 @@
       },
       {
         "name": "HandlerCreate",
-        "description": "Creates a package (DEVC), creates a domain (DOMA), creates a data element (DTEL), creates a transport, creates a table (TABL), creates a structure (TABL), creates a table type (TTYP), creates a CDS view (DDLS), creates a service definition (SRVD), creates a service binding (SRVB), creates a class (CLAS), creates a program (PROG), creates an include (PROG), creates a type group, creates an interface (INTF), creates a function group (FUGR), creates a function module (FUGR), creates a behavior definition (BDEF), creates a behavior implementation (CLAS), creates a metadata extension (DDLX).",
-        "schema": "3c4be7d32b6f05c2381278d77f2dbf2201fcb802f86a441a24583a4647a53e47"
+        "description": "Creates a package (DEVC), creates a domain (DOMA), creates a data element (DTEL), creates a table (TABL), creates a structure (TABL), creates a table type (TTYP), creates a CDS view (DDLS), creates a service definition (SRVD), creates a service binding (SRVB), creates a class (CLAS), creates a program (PROG), creates an include (PROG), creates a type group, creates an interface (INTF), creates a function group (FUGR), creates a function module (FUGR), creates a behavior definition (BDEF), creates a behavior implementation (CLAS), creates a metadata extension (DDLX).",
+        "schema": "ec39a0efb5bb6411a33e680ba470ee5591669b400341ad31e9350b9d34831497"
       },
       {
         "name": "HandlerUpdate",
@@ -1937,19 +1937,9 @@
         "schema": "cf9eb4d1cbada5db26d63c5e9856823dfd906fbb93012e1e046cd8f49f5ce7b1"
       },
       {
-        "name": "HandlerTransportCreate",
-        "description": "Creates a workbench or customizing transport with its description, and gives the task SAP creates with it the type asked.",
-        "schema": "c79c50b279a00178db3b9db462e78a399a2ed163be7e572350d0215a365dc799"
-      },
-      {
-        "name": "HandlerTransportSortAndCompress",
-        "description": "Sorts the objects of a transport task and merges its duplicates.",
-        "schema": "d43a2a9e49f2ecf27b62ed55cfd7512f8cb95b011ad187098cf4a6011ea338af"
-      },
-      {
-        "name": "HandlerTransportMoveObjects",
-        "description": "Moves objects from one transport task to another, each at its position in the task it leaves.",
-        "schema": "415fe89201906d94e2164e374ff8b5a20a4835f73331a253239427c7420002b5"
+        "name": "HandlerTransport",
+        "description": "Creates a workbench or customizing transport with its first task, of the type asked, creates a task of the type asked under an existing transport, owned by the SAP user named, adds an existing ABAP object to a transport task, so it travels with the task's transport, removes a named object from a transport task, at its position among the task's objects, moves objects from one transport task to another, each at its position in the task it leaves, sorts the objects of a transport task and merges its duplicates.",
+        "schema": "f9f08162e5512e4fac5161792782438183d6b8cc27742d7a1a5c5c6ae1fe609a"
       },
       {
         "name": "HandlerLock",

@@ -40,6 +40,25 @@ export function stated(value: string | undefined): value is string {
   return typeof value === 'string' && value.trim() !== '';
 }
 
+/**
+ * The refusal of the first of `names` that `args` gives blank, `undefined`
+ * when none is: a blank optional text is not replaced by its default, which
+ * only an argument left out takes. `at` is the place of `args` in the call.
+ */
+export function blankOptional<const N extends string>(
+  args: { readonly [K in N]?: string | undefined },
+  names: readonly N[],
+  at = '',
+): string | undefined {
+  for (const name of names) {
+    const value = args[name];
+    if (value !== undefined && !stated(value)) {
+      return `${at}${name} is blank: leave it out to take its default`;
+    }
+  }
+  return undefined;
+}
+
 /** The schema each listed schema is listed as without `background`. */
 const IN_THE_CALL = new WeakMap<z.ZodObject, z.ZodObject>();
 

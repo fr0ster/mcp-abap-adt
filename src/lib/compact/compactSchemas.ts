@@ -28,6 +28,7 @@ import {
 import { activationParentDescription } from '../adtTypeCode';
 import { COMPACT_BACKGROUND_FIELD } from '../backgroundRuns/tools';
 import {
+  atcRunInCall,
   type DescriptionParts,
   longRunning,
   pairsPurpose,
@@ -43,7 +44,7 @@ import {
   withInCallSchema,
 } from '../handlers/argumentRules';
 import { createArguments } from '../handlers/createArguments';
-import type { ToolDefinition } from '../handlers/interfaces';
+import type { ToolArgs, ToolDefinition } from '../handlers/interfaces';
 import { listedValues } from '../handlers/listedValues';
 import { READ_DEFINITIONS } from '../handlers/readDefinitions';
 import { READ_VERSION_FIELD } from '../handlers/readVersion';
@@ -238,24 +239,6 @@ const CREATE_PROPERTIES = {
     .string()
     .optional()
     .describe('Application component (PACKAGE create).'),
-  transport_type: z
-    .enum(['workbench', 'customizing'])
-    .optional()
-    .describe('Transport request type (TRANSPORT create).'),
-  target_system: z
-    .string()
-    .optional()
-    .describe('Target system of the transport request (TRANSPORT create).'),
-  owner: z
-    .string()
-    .optional()
-    .describe('Owner of the transport request (TRANSPORT create).'),
-  task_type: z
-    .enum(['S', 'R', 'X'])
-    .optional()
-    .describe(
-      "The type given to the request's task (TRANSPORT create): S — Development/Correction (default), R — Repair, X — Unclassified, as SAP creates it.",
-    ),
   superclass: z.string().optional().describe('Superclass name (CLASS create).'),
   final: z
     .boolean()
@@ -356,7 +339,6 @@ export const COMPACT_CREATE_TAKES = takesOf<
     ],
     DOMAIN: ['domain_name', 'master_language'],
     DATA_ELEMENT: ['data_element_name', 'master_language'],
-    TRANSPORT: ['transport_type', 'target_system', 'owner', 'task_type'],
     TABLE: ['table_name', 'master_language'],
     STRUCTURE: ['structure_name', 'master_language'],
     TABLE_TYPE: ['table_type_name', 'master_language'],
@@ -694,10 +676,12 @@ function readPartFor(
   mainPrograms: readonly ReadMember[],
   draftTypes: readonly ReadMember[],
   enhancementHosts: readonly ReadMember[],
+  actionLog: readonly ReadMember[],
   scoped?: { readonly names: boolean; readonly codes: boolean },
 ) {
   const extra = [
     ...(enhancementHosts.length > 0 ? (['enhancements'] as const) : []),
+    ...(actionLog.length > 0 ? (['action_log'] as const) : []),
     ...(mainPrograms.length > 0 ? (['main_programs'] as const) : []),
     ...(draftTypes.length > 0 ? (['draft'] as const) : []),
   ];
@@ -725,6 +709,11 @@ function readPartFor(
       );
   }
   const words = [
+    ...(actionLog.length > 0
+      ? [
+          `action_log (${actionLog.join(', ')}): the events of a request or task, its objects added and taken out among them.`,
+        ]
+      : []),
     ...(enhancementHosts.length > 0
       ? [
           `enhancements (${enhancementHosts.join(', ')}): active plug-in bindings; supports multiple hosts and nested includes.`,
@@ -948,6 +937,7 @@ export function compactGetSchemaWithNamesFor<
       mainPrograms,
       draftTypes,
       members.filter(isEnhancementHost),
+      members.filter((member) => member === 'TRANSPORT'),
       allowUnnamed
         ? undefined
         : { names: members.length > 0, codes: codes?.length !== 0 },
@@ -980,6 +970,7 @@ export function compactGetSchemaWithoutNamesFor(
       [],
       mainPrograms,
       draftTypes,
+      [],
       [],
       allowUnnamed ? undefined : { names: false, codes: codes?.length !== 0 },
     ),
@@ -1790,37 +1781,26 @@ export const compactServiceBindingValidateSchema = z.object({
   description: z.string().optional().describe('Binding description.'),
 });
 
-export const compactTransportCreateSchema = z.object({
-  transport_type: z
-    .enum(['workbench', 'customizing'])
-    .default('workbench')
-    .optional()
-    .describe('Transport type.'),
-  description: z.string().describe('Transport description.'),
-  target_system: z.string().optional().describe('Target system id.'),
-  owner: z.string().optional().describe('Transport owner user.'),
-  task_type: z
-    .enum(['S', 'R', 'X'])
-    .default('S')
-    .optional()
-    .describe(
-      "Type given to the request's task: S Development/Correction (default), R Repair, X Unclassified.",
-    ),
-  ...DETAIL_SHAPE,
-});
+/** `HandlerTransport`'s actions, each one full tool's write. */
+export const TRANSPORT_ACTIONS = [
+  'create_request',
+  'create_task',
+  'add_object',
+  'remove_object',
+  'move_objects',
+  'sort_and_compress',
+] as const;
 
-export const compactTransportSortAndCompressSchema = z.object({
-  transport_number: z
-    .string()
-    .describe('Number of the transport task to sort and compress.'),
-});
+/** One of {@link TRANSPORT_ACTIONS}. */
+export type TransportAction = (typeof TRANSPORT_ACTIONS)[number];
 
 /**
  * One entry of `objects`, as a constant of its own: the tool docs are read
  * from the sources as text, and a nested `default` inside the `objects`
- * property would be reported as the default of `objects` itself.
+ * property would be reported as the default of `objects` itself. Strict: a
+ * key it does not take is refused by name.
  */
-const compactMovedTransportEntry = z.object({
+const compactMovedTransportEntry = createArguments('an entry of objects', {
   object_name: z.string().describe('Object name.'),
   object_type: z
     .string()
@@ -1830,7 +1810,7 @@ const compactMovedTransportEntry = z.object({
   position: z
     .string()
     .describe(
-      "Position of the object's entry in the source task's object list.",
+      "Position of the object's entry in the source task's object list, as HandlerGet with object_type TRANSPORT and the task as transport_number lists it.",
     ),
   pgmid: z
     .string()
@@ -1839,20 +1819,274 @@ const compactMovedTransportEntry = z.object({
     .describe("Program id. Defaults to R3TR, a workbench object's."),
 });
 
-export const compactTransportMoveObjectsSchema = z.object({
-  transport_number: z
-    .string()
-    .describe('Number of the transport task that holds the entries.'),
-  target_number: z
-    .string()
-    .describe('Number of the transport task the entries move to.'),
-  objects: z
-    .array(compactMovedTransportEntry)
-    .min(1)
-    .describe(
-      'The entries to move, at least one — each with object_name, object_type, position (in the source task) and an optional pgmid.',
+/** Each action as `action` lists it. */
+const TRANSPORT_ACTION_WORDS: Readonly<Record<TransportAction, string>> = {
+  create_request: 'create_request (a transport request with its first task)',
+  create_task: 'create_task (one more task under a request)',
+  add_object: 'add_object (record an existing object on a task)',
+  remove_object: "remove_object (take an object's entry off a task)",
+  move_objects: 'move_objects (entries from one task to another)',
+  sort_and_compress:
+    "sort_and_compress (sort a task's entries and merge its duplicates)",
+};
+
+const TASK_TYPE_WORDS =
+  "the task's type: S Development/Correction (default), R Repair, X Unclassified, which takes no objects on premise.";
+
+/** Every argument an action of `HandlerTransport` takes, its words naming those of `actions` that take it. */
+function transportProperties(actions: readonly TransportAction[]) {
+  const ofObject = (words: string) =>
+    said(actions, { add_object: words, remove_object: words });
+  return {
+    action: listedValues(actions).describe(
+      `The write, required: ${actions.map((action) => TRANSPORT_ACTION_WORDS[action]).join(', ')}.`,
     ),
-});
+    description: z
+      .string()
+      .optional()
+      .describe(
+        said(actions, { create_request: 'required, its description.' }),
+      ),
+    transport_type: z
+      .enum(['workbench', 'customizing'])
+      .optional()
+      .describe(
+        said(actions, {
+          create_request: 'workbench (default) or customizing.',
+        }),
+      ),
+    target_system: z
+      .string()
+      .optional()
+      .describe(said(actions, { create_request: 'target system id.' })),
+    owner: z
+      .string()
+      .optional()
+      .describe(
+        said(actions, {
+          create_request:
+            'its owner, an SAP user id; default the current user.',
+        }),
+      ),
+    transport_number: z
+      .string()
+      .optional()
+      .describe(
+        said(actions, {
+          create_task:
+            'required, number of the request it is created under, never of a task.',
+          add_object: 'required, number of the task.',
+          remove_object: 'required, number of the task.',
+          move_objects: 'required, number of the task that holds the entries.',
+          sort_and_compress: 'required, number of the task.',
+        }),
+      ),
+    target_user: z
+      .string()
+      .optional()
+      .describe(
+        said(actions, {
+          create_task: 'required, its owner, an SAP user id; none is assumed.',
+        }),
+      ),
+    task_type: z
+      .enum(['S', 'R', 'X'])
+      .optional()
+      .describe(
+        said(actions, {
+          create_request: TASK_TYPE_WORDS,
+          create_task: TASK_TYPE_WORDS,
+        }),
+      ),
+    object_name: z
+      .string()
+      .optional()
+      .describe(ofObject('required, object name.')),
+    object_type: z
+      .string()
+      .optional()
+      .describe(
+        ofObject(
+          'required, object-directory type — CLAS, FUGR, TABL, DOMA — not an ADT type code like CLAS/OC.',
+        ),
+      ),
+    position: z
+      .string()
+      .optional()
+      .describe(
+        said(actions, {
+          remove_object:
+            "required, position of the object's entry in the task's object list, as HandlerGet with object_type TRANSPORT and the same transport_number lists it.",
+        }),
+      ),
+    pgmid: z
+      .string()
+      .optional()
+      .describe(ofObject("program id; default R3TR, a workbench object's.")),
+    target_number: z
+      .string()
+      .optional()
+      .describe(
+        said(actions, {
+          move_objects: 'required, number of the task the entries move to.',
+        }),
+      ),
+    objects: z
+      .array(compactMovedTransportEntry)
+      .min(1)
+      .optional()
+      .describe(
+        said(actions, {
+          move_objects:
+            'required, the entries to move, at least one — each with object_name, object_type, position (in the source task) and an optional pgmid.',
+        }),
+      ),
+    ...DETAIL_SHAPE,
+  } as const;
+}
+
+/** An argument of `HandlerTransport` that belongs to some of its actions. */
+type TransportArgument = Exclude<
+  keyof ReturnType<typeof transportProperties>,
+  'action' | 'detail'
+>;
+
+/** What each action takes beside `detail`: the arguments it needs, and those it may be given. */
+const TRANSPORT_TAKES: {
+  readonly [A in TransportAction]: {
+    readonly needs: readonly TransportArgument[];
+    readonly may: readonly TransportArgument[];
+  };
+} = {
+  create_request: {
+    needs: ['description'],
+    may: ['transport_type', 'target_system', 'owner', 'task_type'],
+  },
+  create_task: {
+    needs: ['transport_number', 'target_user'],
+    may: ['task_type'],
+  },
+  add_object: {
+    needs: ['transport_number', 'object_name', 'object_type'],
+    may: ['pgmid'],
+  },
+  remove_object: {
+    needs: ['transport_number', 'object_name', 'object_type', 'position'],
+    may: ['pgmid'],
+  },
+  move_objects: {
+    needs: ['transport_number', 'target_number', 'objects'],
+    may: [],
+  },
+  sort_and_compress: { needs: ['transport_number'], may: [] },
+};
+
+/** What to give instead of an argument an action does not take, where that is no guess. */
+const TRANSPORT_INSTEAD: {
+  readonly [A in TransportAction]?: {
+    readonly [P in TransportArgument]?: string;
+  };
+} = {
+  create_task: { owner: "a task's owner is target_user" },
+  add_object: { position: 'an object not yet on the task has none' },
+  move_objects: { object_name: 'its entries are given as objects' },
+};
+
+/**
+ * Each action takes its own arguments: one it needs is required, any other
+ * action's is refused by name, before anything is sent.
+ */
+function transportRule(
+  args: ToolArgs & { readonly action: TransportAction },
+  ctx: z.RefinementCtx,
+): void {
+  const { action } = args;
+  const { needs, may } = TRANSPORT_TAKES[action];
+  const taken: readonly string[] = ['action', 'detail', ...needs, ...may];
+  const instead: Readonly<Record<string, string | undefined>> =
+    TRANSPORT_INSTEAD[action] ?? {};
+  for (const [name, value] of Object.entries(args)) {
+    if (value === undefined || taken.includes(name)) continue;
+    const hint = instead[name];
+    ctx.addIssue({
+      code: 'custom',
+      path: [name],
+      message: `${name} is not an argument of action ${action}${hint === undefined ? '' : `: ${hint}`}`,
+    });
+  }
+  for (const name of needs) {
+    const value = args[name];
+    if (typeof value === 'string' ? stated(value) : value !== undefined) {
+      continue;
+    }
+    ctx.addIssue({
+      code: 'custom',
+      path: [name],
+      message: `${name} is required`,
+    });
+  }
+}
+
+/** Each action as an action and object pair (owner). */
+const TRANSPORT_PAIRS: Readonly<Record<TransportAction, string>> = {
+  create_request:
+    'creates a workbench or customizing transport with its first task, of the type asked',
+  create_task:
+    'creates a task of the type asked under an existing transport, owned by the SAP user named',
+  add_object:
+    "adds an existing ABAP object to a transport task, so it travels with the task's transport",
+  remove_object:
+    "removes a named object from a transport task, at its position among the task's objects",
+  move_objects:
+    'moves objects from one transport task to another, each at its position in the task it leaves',
+  sort_and_compress:
+    'sorts the objects of a transport task and merges its duplicates',
+};
+
+/** `HandlerTransport`'s schema with every action. */
+export const compactTransportSchema = createArguments(
+  'HandlerTransport',
+  transportProperties(TRANSPORT_ACTIONS),
+).superRefine(transportRule);
+
+/** The schema with `actions` left: only their arguments, one every action left needs required. */
+function transportSchemaFor(actions: readonly TransportAction[]): z.ZodObject {
+  const properties = transportProperties(actions);
+  const takes = actions.map((action) => TRANSPORT_TAKES[action]);
+  const shape: Record<string, z.ZodType> = { action: properties.action };
+  for (const [name, field] of Object.entries(properties)) {
+    const taking = takes.filter(({ needs, may }) =>
+      [...needs, ...may].some((taken) => taken === name),
+    );
+    if (taking.length === 0) continue;
+    const needed = takes.every(({ needs }) =>
+      needs.some((needs) => needs === name),
+    );
+    shape[name] = needed
+      ? z
+          .nonoptional(field, `${name} is required`)
+          .describe(field.description ?? '')
+      : field;
+  }
+  return createArguments('HandlerTransport', {
+    ...shape,
+    action: properties.action,
+    detail: properties.detail,
+  }).superRefine(transportRule);
+}
+
+/** `HandlerTransport`'s description, schema and members with `actions`. */
+export function handlerTransportDefinition(
+  actions: readonly TransportAction[],
+) {
+  return {
+    description: toolDescription({
+      purpose: pairsPurpose(actions.map((action) => TRANSPORT_PAIRS[action])),
+    }),
+    inputSchema: transportSchemaFor(actions),
+    members: actions,
+  };
+}
 
 const lifecycleObjectSchema = <const M extends readonly string[]>(
   types: M,
@@ -2367,6 +2601,8 @@ export const SYSTEM_ACTIONS = [
   'where_used',
   'package_tree',
   'transports',
+  'atc_run',
+  'atc_status',
   'atc_findings',
   'atc_results',
   'atc_result',
@@ -2376,6 +2612,10 @@ export const SYSTEM_ACTIONS = [
 /** One of {@link SYSTEM_ACTIONS}. */
 export type SystemAction = (typeof SYSTEM_ACTIONS)[number];
 
+/** Whether `action` starts or follows an ATC run in SAP: an ordinary call, no long read. */
+const isAtcRun = (action: SystemAction): boolean =>
+  action === 'atc_run' || action === 'atc_status';
+
 /** The full tool each action calls, by its entry. */
 export const SYSTEM_ACTION_TOOLS = {
   search_source: 'SearchSource',
@@ -2383,25 +2623,24 @@ export const SYSTEM_ACTION_TOOLS = {
   where_used: 'GetWhereUsed',
   package_tree: 'GetPackageTree',
   transports: 'ListTransports',
+  atc_run: 'RunATC',
+  atc_status: 'GetATCRunStatus',
   atc_findings: 'GetATCFindings',
   atc_results: 'ListATCResults',
   atc_result: 'GetATCResult',
   keyword_documentation: 'GetAbapKeywordDocumentation',
 } as const satisfies Readonly<Record<SystemAction, string>>;
 
-/** What a property's words say, per action that takes it. */
-type SaidPerAction = { readonly [A in SystemAction]?: string };
-
 /**
- * The words of `said` for the actions of `actions` that take the property,
+ * The words of `words` for the actions of `actions` that take the property,
  * each prefixed by the actions that say the same: `a, b: words`. A narrowed
  * definition names only the actions left.
  */
-function said(actions: readonly SystemAction[], words: SaidPerAction): string {
-  const groups: Array<{
-    readonly names: SystemAction[];
-    readonly text: string;
-  }> = [];
+function said<A extends string>(
+  actions: readonly A[],
+  words: { readonly [K in A]?: string },
+): string {
+  const groups: Array<{ readonly names: A[]; readonly text: string }> = [];
   for (const action of actions) {
     const text = words[action];
     if (text === undefined) continue;
@@ -2422,6 +2661,8 @@ const ACTION_WORDS: Readonly<Record<SystemAction, string>> = {
   where_used: 'where_used (the objects that use an object)',
   package_tree: 'package_tree (a package tree)',
   transports: 'transports (transport requests)',
+  atc_run: 'atc_run (start an ATC run)',
+  atc_status: 'atc_status (the status of an ATC run)',
   atc_findings: 'atc_findings (the findings of an ATC run)',
   atc_results: 'atc_results (the stored ATC results)',
   atc_result: 'atc_result (one stored ATC result)',
@@ -2439,10 +2680,15 @@ function systemProperties(
   variant: ProjectionVariant,
   actions: readonly SystemAction[],
 ) {
+  const atc = READ_DEFINITIONS.RunATC.variants[variant].inputSchema.shape;
   return {
-    background: COMPACT_LONG_BACKGROUND_FIELD,
+    background: actions.some(isAtcRun)
+      ? COMPACT_LONG_BACKGROUND_FIELD.describe(
+          `${COMPACT_LONG_BACKGROUND_DESCRIPTION} ${actions.filter(isAtcRun).join(' and ')} answer in the call, and true is refused there.`,
+        )
+      : COMPACT_LONG_BACKGROUND_FIELD,
     action: listedValues(actions).describe(
-      `The read: ${actions.map((action) => ACTION_WORDS[action]).join(', ')}.`,
+      `The read or ATC run: ${actions.map((action) => ACTION_WORDS[action]).join(', ')}.`,
     ),
     query: z
       .string()
@@ -2771,6 +3017,26 @@ function systemProperties(
           transports: 'only modifiable (unreleased) requests (default true).',
         }),
       ),
+    atc_objects: atc.objects
+      .optional()
+      .describe(said(actions, { atc_run: atc.objects.description ?? '' })),
+    check_variant: atc.check_variant.describe(
+      said(actions, { atc_run: atc.check_variant.description ?? '' }),
+    ),
+    max_findings: atc.max_findings.describe(
+      said(actions, { atc_run: atc.max_findings.description ?? '' }),
+    ),
+    wait: z
+      .boolean()
+      .optional()
+      .describe(said(actions, { atc_run: atc.wait.description ?? '' })),
+    run_id: READ_DEFINITIONS.GetATCRunStatus.inputSchema.shape.run_id
+      .optional()
+      .describe(
+        said(actions, {
+          atc_status: 'run id an ATC run that did not wait answered.',
+        }),
+      ),
     worklist_id: z
       .string()
       .optional()
@@ -2863,6 +3129,8 @@ export const COMPACT_SYSTEM_TAKES = takesOf<SystemProperty, SystemAction>()({
       'detail',
     ],
     transports: ['user', 'modifiable_only', 'detail'],
+    atc_run: ['atc_objects', 'check_variant', 'max_findings', 'wait'],
+    atc_status: ['run_id'],
     atc_findings: ['worklist_id', 'detail'],
     atc_results: ['created_by', 'central_only', 'age_min', 'age_max', 'detail'],
     atc_result: ['display_id', 'detail'],
@@ -2894,11 +3162,17 @@ export function compactSystemSchemaFor(
     actions,
   );
   const rule = actionTargetRule(rules);
+  const inCall = z
+    .object({ ...taken, action: properties.action })
+    .superRefine(rule);
+  // With the ATC run's actions alone left there is no read to run in the
+  // background: the argument goes.
+  if (actions.every(isAtcRun)) return withInCallSchema(inCall, inCall);
   return withInCallSchema(
     z
       .object({ background, ...taken, action: properties.action })
       .superRefine(rule),
-    z.object({ ...taken, action: properties.action }).superRefine(rule),
+    inCall,
   );
 }
 
@@ -2910,10 +3184,36 @@ export function compactSystemSchemaFor(
  */
 function actionTargetRule(variant: ProjectionVariant | undefined) {
   return (
-    args: { action: SystemAction; background?: boolean | undefined },
+    args: ToolArgs & { readonly action: SystemAction },
     ctx: z.RefinementCtx,
   ): void => {
-    const { action, background: _background, ...given } = args;
+    const { action } = args;
+    const misplaced = misplacedAtcArguments(args);
+    for (const [name, message] of misplaced) {
+      ctx.addIssue({ code: 'custom', message, path: [name] });
+    }
+    if (misplaced.length > 0) return;
+    if (
+      action === 'atc_status' &&
+      (args.run_id === undefined ||
+        (typeof args.run_id === 'string' && !stated(args.run_id)))
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'run_id is required: an atc_run without wait answers one',
+        path: ['run_id'],
+      });
+      return;
+    }
+    if (action === 'atc_run' && args.atc_objects === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'atc_objects is required: the objects to check',
+        path: ['atc_objects'],
+      });
+      return;
+    }
+    const given = systemTargetArgs(args);
     const definition: ToolDefinition =
       READ_DEFINITIONS[SYSTEM_ACTION_TOOLS[action]];
     const schema =
@@ -2927,10 +3227,69 @@ function actionTargetRule(variant: ProjectionVariant | undefined) {
       ctx.addIssue({
         code: 'custom',
         message: `${definition.name}: ${issue.message}`,
-        path: issue.path,
+        path:
+          action === 'atc_run' && issue.path[0] === 'objects'
+            ? ['atc_objects', ...issue.path.slice(1)]
+            : issue.path,
       });
     }
   };
+}
+
+/** The arguments only an ATC run or its status read takes. */
+const ATC_RUN_ARGUMENTS: readonly string[] = [
+  ...COMPACT_SYSTEM_TAKES.members.atc_run,
+  ...COMPACT_SYSTEM_TAKES.members.atc_status,
+];
+
+/**
+ * The arguments an ATC run or its status read cannot use, and those of
+ * theirs given to another action, each with the words refusing it. A
+ * `false` asks for nothing, and neither answers at more than one level, so
+ * `detail` terse passes.
+ */
+function misplacedAtcArguments(
+  args: ToolArgs & { readonly action: SystemAction },
+): ReadonlyArray<readonly [string, string]> {
+  const { action } = args;
+  const runs = isAtcRun(action);
+  const taken: readonly string[] = [
+    ...COMPACT_SYSTEM_TAKES.every,
+    ...COMPACT_SYSTEM_TAKES.members[action],
+  ];
+  const misplaced: Array<readonly [string, string]> = [];
+  for (const [name, value] of Object.entries(args)) {
+    if (value === undefined || value === false || taken.includes(name)) {
+      continue;
+    }
+    if (!runs && !ATC_RUN_ARGUMENTS.includes(name)) continue;
+    if (name === 'detail') {
+      if (value === 'terse') continue;
+      misplaced.push([name, `action ${action} answers at detail terse alone`]);
+      continue;
+    }
+    const instead =
+      action === 'atc_run' && name === 'objects'
+        ? ': its objects are given as atc_objects'
+        : '';
+    misplaced.push([
+      name,
+      `${name} is not an argument of action ${action}${instead}`,
+    ]);
+  }
+  return misplaced;
+}
+
+/**
+ * The arguments `args.action`'s full tool takes: the ATC run's objects have
+ * a shape of their own, so they are given as `atc_objects` and handed on as
+ * the `objects` that tool reads.
+ */
+export function systemTargetArgs(
+  args: ToolArgs & { readonly action: SystemAction },
+): ToolArgs {
+  const { action, background: _background, atc_objects, ...given } = args;
+  return action === 'atc_run' ? { ...given, objects: atc_objects } : given;
 }
 
 /** What each read gives, in the purpose's words. */
@@ -2941,6 +3300,8 @@ const SYSTEM_PAIRS: Readonly<Record<SystemAction, string>> = {
   where_used: 'finds where a repository object is used',
   package_tree: 'reads a package with its subpackages and their objects',
   transports: "reads a user's transports",
+  atc_run: 'runs ATC checks on objects and packages',
+  atc_status: 'reads the status of an ATC run',
   atc_findings: "reads an ATC run's findings",
   atc_results: 'reads the stored ATC results',
   atc_result: 'reads one stored ATC result with its findings',
@@ -2957,7 +3318,10 @@ export function handlerSystemParts(
   return {
     tag: 'read-only',
     purpose: pairsPurpose(actions.map((action) => SYSTEM_PAIRS[action])),
-    notes: [longRunning],
+    notes: [
+      ...(actions.every(isAtcRun) ? [] : [longRunning]),
+      ...(actions.some(isAtcRun) ? [atcRunInCall] : []),
+    ],
   };
 }
 

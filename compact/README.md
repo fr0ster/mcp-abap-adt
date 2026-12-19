@@ -89,9 +89,9 @@ its elements, and retrieves selected code. See [Source Parts](../docs/user-guide
 the lock `HandlerLock` took (`FUNCTION_INCLUDE` for a function group's include).
 See [Changing a part](../docs/user-guide/SOURCE_PARTS.md#compact-handlerupdatepartial).
 
-**The binary fixes the tool set.** `mcp-abap-adt-compact` serves all 31 tools (every access, which
+**The binary fixes the tool set.** `mcp-abap-adt-compact` serves all 29 tools (every access, which
 is what a local server gives), the four debugger tools, the debugger batch (`HandlerDebugBatch`),
-the leftover-session list and logoff, the background-run tools and `HandlerBatch` — 41; `HandlerGetData`, one of the 31, only with `--enable-data-tools` (42). `mcp-abap-adt-compact-ro` serves the 18 tools that change nothing — the reads, searches,
+the leftover-session list and logoff, the background-run tools and `HandlerBatch` — 39; `HandlerGetData`, one of the 29, only with `--enable-data-tools` (40). `mcp-abap-adt-compact-ro` serves the 18 tools that change nothing — the reads, searches,
 where-used, checks and validations, the unit-test status and result reads, the profiler list and
 view, the dump list and view, the service-binding type list, the abapGit reads (`HandlerAbapGitGet`) — with the background-run tools, `HandlerBatch` and the
 leftover-session list — 22, `HandlerGetData` (one of the 18) only with `--enable-data-tools` (23); its tool list is exactly these, so a client calls only them. `--exposition`

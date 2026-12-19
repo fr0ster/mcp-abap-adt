@@ -26,6 +26,7 @@ export {
   withLibrarySection,
 } from './librarySection';
 export {
+  atcRunInCall,
   batchable,
   classLocalIncludes,
   envelopable,

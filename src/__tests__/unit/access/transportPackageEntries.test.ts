@@ -1,10 +1,11 @@
 /**
- * A transport entry of type `DEVC` (any case, whatever its program id:
+ * A transport entry whose type starts with `DEVC` (any case, `DEVC/K`
+ * included, whatever its program id:
  * absent, blank, whitespace, `R3TR` or another) names a package and
  * checks that package against the allowed packages before anything is sent:
- * each `objects[]` entry of `MoveTransportObjects` and compact
- * `HandlerTransportMoveObjects`, the `object_name` of `AddTransportObject`
- * and `RemoveTransportObject`. Any other entry is not checked: the server
+ * each `objects[]` entry of `MoveTransportObjects`, the `object_name` of
+ * `AddTransportObject` and `RemoveTransportObject`, and either under the
+ * actions of compact `HandlerTransport`. Any other entry is not checked: the server
  * never maps an object to its package.
  */
 import assert from 'node:assert/strict';
@@ -28,7 +29,7 @@ const CHECKS = listedAccessChecks({
 
 type Tool =
   | 'MoveTransportObjects'
-  | 'HandlerTransportMoveObjects'
+  | 'HandlerTransport'
   | 'AddTransportObject'
   | 'RemoveTransportObject';
 
@@ -56,7 +57,7 @@ function answerOf(result: object): { error?: unknown; message?: unknown } {
 }
 
 function serverFor(tool: Tool, connection: RecordingConnection) {
-  if (tool !== 'HandlerTransportMoveObjects') {
+  if (!tool.startsWith('Handler')) {
     return new TestMcpServer({
       connection,
       systemType: 'onprem',
@@ -96,11 +97,11 @@ const sentToTransport = (requests: RecordingConnection['requests']) =>
 const WORDS = (argument: string) =>
   `${argument} names a package outside the allowed packages: YFOO`;
 
-const MOVE = { transport_number: 'A4HK900124', target_number: 'A4HK900126' };
+const NUMBERS = { transport_number: 'A4HK900124', target_number: 'A4HK900126' };
 
-for (const tool of [
-  'MoveTransportObjects',
-  'HandlerTransportMoveObjects',
+for (const [tool, MOVE] of [
+  ['MoveTransportObjects', NUMBERS],
+  ['HandlerTransport', { action: 'move_objects', ...NUMBERS }],
 ] as const) {
   describe(`${tool}: DEVC entries of objects[]`, () => {
     for (const entry of [
@@ -110,6 +111,10 @@ for (const tool of [
       { object_type: 'DEVC', pgmid: '' },
       { object_type: 'DEVC', pgmid: '   ' },
       { object_type: 'DEVC', pgmid: 'LIMU' },
+      { object_type: 'DEVC/K' },
+      { object_type: ' devc/k ' },
+      { object_type: 'DEVC K' },
+      { object_type: 'DEVCX' },
     ]) {
       it(`refuses an outside package entry ${JSON.stringify(entry)}, nothing sent`, async () => {
         const { answer, requests } = await callOnce(tool, {
@@ -160,18 +165,24 @@ for (const tool of [
   });
 }
 
-for (const tool of ['AddTransportObject', 'RemoveTransportObject'] as const) {
-  const base = {
-    transport_number: 'A4HK900124',
-    ...(tool === 'RemoveTransportObject' ? { position: '000001' } : {}),
-  };
-  describe(`${tool}: a DEVC object`, () => {
+for (const [tool, own] of [
+  ['AddTransportObject', {}],
+  ['RemoveTransportObject', { position: '000001' }],
+  ['HandlerTransport', { action: 'add_object' }],
+  ['HandlerTransport', { action: 'remove_object', position: '000001' }],
+] as const) {
+  const base = { transport_number: 'A4HK900124', ...own };
+  describe(`${tool} ${JSON.stringify(own)}: a DEVC object`, () => {
     for (const entry of [
       { object_type: 'DEVC' },
       { object_type: 'devc', pgmid: 'r3tr' },
       { object_type: 'DEVC', pgmid: '' },
       { object_type: 'DEVC', pgmid: '   ' },
       { object_type: 'DEVC', pgmid: 'LIMU' },
+      { object_type: 'DEVC/K' },
+      { object_type: ' devc/k ' },
+      { object_type: 'DEVC K' },
+      { object_type: 'DEVCX' },
     ]) {
       it(`refuses an outside package ${JSON.stringify(entry)}, nothing sent`, async () => {
         const { answer, requests } = await callOnce(tool, {

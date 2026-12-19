@@ -143,6 +143,8 @@ const ACTION_BESIDES: Readonly<Record<string, Besides>> = {
   where_used: (args) => (states(args, 'objects') ? {} : ONE_OBJECT),
   package_tree: (args) =>
     states(args, 'package_name') ? {} : { package_names: ['ZX'] },
+  atc_run: () => ({ atc_objects: [{ name: 'ZX', type: 'class' }] }),
+  atc_status: () => ({ run_id: 'ZX' }),
   atc_findings: () => ({ worklist_id: 'ZX' }),
   atc_results: () => ({ created_by: '*' }),
   atc_result: () => ({ display_id: 'ZX' }),

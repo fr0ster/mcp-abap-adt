@@ -9,6 +9,11 @@
  * angle brackets comes from an earlier answer; the names are examples.
  */
 
+import type { TableMainOf } from '@mcp-abap-adt/lib/compact-shared';
+
+/** A class's object-directory type: the main type of its code. */
+const CLASS_DIRECTORY_TYPE: TableMainOf<'CLAS/OC'> = 'CLAS';
+
 /** An argument value as an example writes it. */
 export type ExampleValue =
   | string
@@ -49,6 +54,11 @@ export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
     { action: 'package_tree', package_name: 'ZDEMO' },
     { action: 'keyword_documentation', query: 'SELECT' },
     { action: 'transports' },
+    {
+      action: 'atc_run',
+      atc_objects: [{ name: 'ZCL_DEMO', type: 'class' }],
+    },
+    { action: 'atc_status', run_id: '<run_id>' },
     { action: 'atc_findings', worklist_id: '<worklist_id>' },
     { action: 'atc_results', created_by: '*' },
     { action: 'atc_result', display_id: '<display_id>' },
@@ -89,8 +99,40 @@ export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
   HandlerCdsUnitTestStatus: [{ run_id: '<run_id>' }],
   HandlerCdsUnitTestResult: [{ run_id: '<run_id>' }],
   HandlerServiceBindingListTypes: [{}],
-  HandlerTransportCreate: [{ description: 'Demo change' }],
-  HandlerTransportSortAndCompress: [{ transport_number: '<task number>' }],
+  HandlerTransport: [
+    { action: 'create_request', description: 'Demo change' },
+    {
+      action: 'create_task',
+      transport_number: '<request number>',
+      target_user: '<SAP user>',
+    },
+    {
+      action: 'add_object',
+      transport_number: '<task number>',
+      object_name: 'ZCL_DEMO',
+      object_type: CLASS_DIRECTORY_TYPE,
+    },
+    {
+      action: 'remove_object',
+      transport_number: '<task number>',
+      object_name: 'ZCL_DEMO',
+      object_type: CLASS_DIRECTORY_TYPE,
+      position: '<position>',
+    },
+    {
+      action: 'move_objects',
+      transport_number: '<task number>',
+      target_number: '<other task number>',
+      objects: [
+        {
+          object_name: 'ZCL_DEMO',
+          object_type: CLASS_DIRECTORY_TYPE,
+          position: '<position>',
+        },
+      ],
+    },
+    { action: 'sort_and_compress', transport_number: '<task number>' },
+  ],
   HandlerAbapGitGet: [{ action: 'repos' }],
   HandlerProfileList: [{}],
   HandlerProfileView: [{ trace_id_or_uri: '<trace id>', view: 'hitlist' }],

@@ -63,7 +63,8 @@ function dispatchOf(tool: string): string {
     tool === 'HandlerSession' ||
     tool === 'HandlerSystem' ||
     tool === 'HandlerAbapGitGet' ||
-    tool === 'HandlerAbapGit'
+    tool === 'HandlerAbapGit' ||
+    tool === 'HandlerTransport'
   ) {
     return 'action';
   }
@@ -246,7 +247,7 @@ describe('the narrowed cases the plan names', () => {
     assert.deepEqual(enumOf(definition, 'action'), ['begin', 'answers']);
   });
 
-  it('HandlerSystem with where_used removed lists the other seven actions and no argument where_used alone takes', () => {
+  it('HandlerSystem with where_used removed lists the other actions and no argument where_used alone takes', () => {
     const system = narrowing('HandlerSystem');
     for (const variant of VARIANTS) {
       const left = system

@@ -1,6 +1,6 @@
 /**
  * The compact transport tools, live, on requests and objects of the test's
- * own. Each request is created by HandlerTransportCreate with a unique
+ * own. Each request is created by HandlerTransport `create_request` with a unique
  * description (`prepareRequestCreate`), recorded at once
  * (`reconcileRequestCreate`), read back with the one task SAP created with
  * it, which the tool types S (SAP creates it Unclassified, and an
@@ -8,19 +8,27 @@
  * (read only), none where none is configured: a move between requests of
  * different targets is refused (measured, `TransportObjectToolsCrud.test.ts`).
  *
- * - **Both systems:** HandlerTransportCreate creates a request,
+ * - **Both systems:** HandlerTransport `create_request` creates a request,
  *   ListTransports lists the session user's modifiable requests by SAP's
  *   query (no saved search configuration), the request just created among
- *   them, and HandlerTransportSortAndCompress sorts and compresses the
+ *   them, and HandlerTransport `sort_and_compress` sorts and compresses the
  *   new request's task. On
  *   premise the task holds an own interface's entry (the package has a
  *   transport layer, so SAP records it there), still held once after. The
  *   cloud trial has only ZLOCAL packages and SAP records no local object on
  *   a request, so its task is empty and SAP's acceptance is asserted.
- * - **On premise only:** HandlerTransportMoveObjects moves an own
+ * - **On premise only:** HandlerTransport `move_objects` moves an own
  *   interface's entry between the tasks of two own requests (SAP refuses a
  *   move between two tasks of one request, TR 717), both tasks read again.
  *   The cloud side is a reason row of the ledger (`CLOUD_MOVE_REASON`).
+ *
+ * - **Both systems:** HandlerTransport `create_task` creates tasks of
+ *   type S and R under an own request, for that request's owner.
+ * - **On premise only:** HandlerTransport takes an own interface's
+ *   entry off its task, is refused on an Unclassified task, and puts it
+ *   back; the task is read again after each, and its action log after all.
+ *   A removal that names one interface at another's position leaves the
+ *   other's entry where it is.
  *
  * - **`HandlerSystem` `transports`, both systems, read only:** the session
  *   user's modifiable requests, through the server's dispatch
@@ -34,7 +42,7 @@
  */
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { after, describe, it } from 'node:test';
+import { after, afterEach, describe, it } from 'node:test';
 import {
   configuredSystemKind,
   resolvePackageName,
@@ -45,12 +53,15 @@ import {
   expectAbsent,
   expectNameFree,
   type LiveAnswer,
+  leftovers,
   liveCall,
   livePrepare,
   liveSuite,
   prepareRequestCreate,
+  prepareTaskCreate,
   type RequestCreatePlan,
   reconcileRequestCreate,
+  reconcileTaskCreate,
   recordCreated,
   recordCreatedRequest,
   throughServer,
@@ -63,6 +74,11 @@ const SUFFIX = randomBytes(2).toString('hex').toUpperCase();
 const SORTED = `ZIF_MCP_TS${SUFFIX}`;
 /** The interface whose entry is moved (on premise). */
 const MOVED = `ZIF_MCP_TM${SUFFIX}`;
+
+/** The interface whose entry is removed and added (on premise). */
+const ENTERED = `ZIF_MCP_TO${SUFFIX}`;
+/** The interface beside it, for a removal at a position that is another entry's (on premise). */
+const SHIFTED = `ZIF_MCP_TP${SUFFIX}`;
 
 /** Why the move has no live case on the cloud system (the ledger's reason row). */
 const CLOUD_MOVE_REASON =
@@ -181,15 +197,16 @@ interface OwnRequest {
   readonly task: string;
 }
 
-/** HandlerTransportCreate's arguments for a request of the test's own. */
+/** HandlerTransport `create_request`'s arguments for a request of the test's own. */
 const createArgs = (description: string, target: string) => ({
+  action: 'create_request',
   description,
   transport_type: 'workbench',
   ...(target === '' ? {} : { target_system: target }),
 });
 
 /**
- * After HandlerTransportCreate: the request recorded at once
+ * After HandlerTransport `create_request`: the request recorded at once
  * (`reconcileRequestCreate`), read back with its description and its one
  * task, typed S. The task is recorded after its request: it is deleted
  * first.
@@ -276,18 +293,250 @@ async function cleanUp(names: readonly string[]): Promise<void> {
   }
 }
 
+/**
+ * A suite's cleanup after each of its cases, whatever became of it: the
+ * objects, entries, tasks and requests it made. One that fails names all
+ * that is left, so that it can be removed by hand.
+ */
+async function cleanUpNaming(names: readonly string[]): Promise<void> {
+  try {
+    await cleanUp(names);
+  } catch (thrown) {
+    throw new Error(
+      [
+        `cleanup failed: ${thrown instanceof Error ? thrown.message : String(thrown)}`,
+        `left behind: ${leftovers().join('; ') || 'nothing recorded'}`,
+        `the case's objects: ${names.join(', ') || 'none'}`,
+      ].join('\n'),
+      { cause: thrown },
+    );
+  }
+}
+
+/** A request's owner, the session user, as GetTransport answers it. */
+async function ownerOf(request: string): Promise<string> {
+  const read = succeeded(
+    'GetTransport of the own request',
+    await livePrepare('GetTransport', { transport_number: request }),
+  );
+  const owner = member(member(payloadOf(read), 'transport'), 'owner');
+  if (typeof owner !== 'string' || owner === '') {
+    throw new Error('the own request names no owner');
+  }
+  return owner;
+}
+
+/** The lines of a request's or task's action log (an answer of detail medium). */
+function logLines(answer: LiveAnswer): string[] {
+  const read = succeeded('HandlerGet TRANSPORT action_log', answer);
+  const entries = member(payloadOf(read), 'entries');
+  return Array.isArray(entries) ? entries.map(String) : [];
+}
+
+liveSuite(['onprem', 'cloud'], 'Compact transport task create', () => {
+  afterEach(() => cleanUpNaming([]));
+
+  it('HandlerTransport create_task creates tasks of the type asked under an own request', async () => {
+    const plan = await prepareRequestCreate();
+    const { request } = await ownRequest(
+      plan,
+      await livePrepare(
+        'HandlerTransport',
+        createArgs(plan.description, await configuredTarget()),
+      ),
+    );
+    const owner = await ownerOf(request);
+
+    const first = await prepareTaskCreate(request);
+    const standard = await liveCall('HandlerTransport', {
+      action: 'create_task',
+      transport_number: request,
+      target_user: owner,
+    });
+    await reconcileTaskCreate(first, standard);
+    const second = await prepareTaskCreate(request);
+    const repair = await liveCall('HandlerTransport', {
+      action: 'create_task',
+      transport_number: request,
+      target_user: owner.toLowerCase(),
+      task_type: 'R',
+    });
+    await reconcileTaskCreate(second, repair);
+
+    const read = succeeded(
+      'GetTransport of the own request',
+      await livePrepare('GetTransport', {
+        transport_number: request,
+        detail: 'full',
+      }),
+    );
+    const tasks = taskAttributesIn(payloadOf(read));
+    for (const [answer, letter, type] of [
+      [standard, 'S', 'Development/Correction'],
+      [repair, 'R', 'Repair'],
+    ] as const) {
+      const created = payloadOf(answer);
+      assert.equal(member(created, 'task_type'), letter, answer.text);
+      assert.equal(member(created, 'task_type_error'), undefined);
+      const number = member(created, 'task_number');
+      const held = tasks.find((task) => member(task, 'tm:number') === number);
+      assert.equal(member(held, 'tm:owner'), owner, read.text);
+      assert.equal(member(held, 'tm:type'), type, read.text);
+    }
+  });
+});
+
+liveSuite(
+  ['onprem'],
+  `Compact transport object (cloud: ${CLOUD_MOVE_REASON})`,
+  () => {
+    afterEach(() => cleanUpNaming([ENTERED, SHIFTED]));
+
+    it('HandlerTransport takes the entry of an own interface off its task and puts it back', async () => {
+      const plan = await prepareRequestCreate();
+      const { request, task } = await ownRequest(
+        plan,
+        await livePrepare(
+          'HandlerTransport',
+          createArgs(plan.description, await configuredTarget()),
+        ),
+      );
+      await ownInterface(ENTERED, request);
+      const [entry] = await entriesOn(task, ENTERED);
+      if (entry === undefined || entry.position === '') {
+        throw new Error(`${task} holds no entry of ${ENTERED} to remove`);
+      }
+
+      const removed = await liveCall('HandlerTransport', {
+        action: 'remove_object',
+        transport_number: task,
+        object_name: ENTERED,
+        object_type: 'INTF',
+        position: entry.position,
+      });
+      const removal = payloadOf(
+        succeeded('HandlerTransport remove_object', removed),
+      );
+      assert.equal(member(removal, 'accepted'), true, removed.text);
+      assert.equal((await entriesOn(task, ENTERED)).length, 0);
+
+      // An Unclassified task takes no object: SAP refuses, and the entry
+      // is on neither task.
+      const taskPlan = await prepareTaskCreate(request);
+      const unclassified = await livePrepare('HandlerTransport', {
+        action: 'create_task',
+        transport_number: request,
+        target_user: await ownerOf(request),
+        task_type: 'X',
+      });
+      await reconcileTaskCreate(taskPlan, unclassified);
+      const untyped = member(payloadOf(unclassified), 'task_number');
+      if (typeof untyped !== 'string') throw new Error('no task number');
+      const refused = await livePrepare('HandlerTransport', {
+        action: 'add_object',
+        transport_number: untyped,
+        object_name: ENTERED,
+        object_type: entry.type,
+      });
+      assert.equal(refused.isError, true, refused.text);
+      assert.equal((await entriesOn(untyped, ENTERED)).length, 0);
+      assert.equal((await entriesOn(task, ENTERED)).length, 0);
+
+      const added = await liveCall('HandlerTransport', {
+        action: 'add_object',
+        transport_number: task,
+        object_name: ENTERED,
+        object_type: 'INTF',
+      });
+      const addition = payloadOf(
+        succeeded('HandlerTransport add_object', added),
+      );
+      assert.equal(member(addition, 'accepted'), true, added.text);
+      assert.equal((await entriesOn(task, ENTERED)).length, 1);
+
+      // The log confirms both, as the removal's answer says it does.
+      const log = await livePrepare('HandlerGet', {
+        object_type: 'TRANSPORT',
+        part: 'action_log',
+        transport_number: task,
+        detail: 'medium',
+      });
+      const named = logLines(log).filter((line) => line.includes(ENTERED));
+      assert.ok(named.length >= 2, log.text);
+      const requestLog = await livePrepare('HandlerGet', {
+        object_type: 'TRANSPORT',
+        part: 'action_log',
+        transport_number: request,
+        detail: 'medium',
+      });
+      assert.ok(logLines(requestLog).length > 0, requestLog.text);
+    });
+
+    it('a removal at a position that is another entry by now takes no other entry off', async (t) => {
+      const plan = await prepareRequestCreate();
+      const { request, task } = await ownRequest(
+        plan,
+        await livePrepare(
+          'HandlerTransport',
+          createArgs(plan.description, await configuredTarget()),
+        ),
+      );
+      await ownInterface(ENTERED, request);
+      await ownInterface(SHIFTED, request);
+      const [first] = await entriesOn(task, ENTERED);
+      const [second] = await entriesOn(task, SHIFTED);
+      if (first === undefined || second === undefined) {
+        throw new Error(`${task} does not hold both entries`);
+      }
+      assert.notEqual(first.position, second.position);
+
+      // The second interface, at the position the first one holds.
+      const removed = await liveCall('HandlerTransport', {
+        action: 'remove_object',
+        transport_number: task,
+        object_name: SHIFTED,
+        object_type: 'INTF',
+        position: first.position,
+      });
+      const left = {
+        at: await entriesOn(task, ENTERED),
+        named: await entriesOn(task, SHIFTED),
+      };
+      const happened = [
+        removed.isError === true ? 'refused' : 'accepted',
+        left.named.length === 0
+          ? 'the entry named is gone'
+          : 'the entry named stays',
+        left.at.length === 0
+          ? 'the entry at the position is gone'
+          : 'the entry at the position stays',
+      ].join('; ');
+      const shown = JSON.stringify({
+        happened,
+        before: { at: first, named: second },
+        left,
+        answer: removed.text,
+      });
+      t.diagnostic(shown);
+      // The entry at that position is not the one named: it stays.
+      assert.equal(left.at.length, 1, shown);
+    });
+  },
+);
+
 liveSuite(['onprem', 'cloud'], 'Compact transports', () => {
   const own: OwnRequest[] = [];
   after(async () => {
     await cleanUp(configuredSystemKind() === 'onprem' ? [SORTED] : []);
   });
 
-  it('HandlerTransportCreate creates a request of the test own and types its task', async () => {
+  it('HandlerTransport `create_request` creates a request of the test own and types its task', async () => {
     transportablePackage();
     const plan = await prepareRequestCreate();
     const target = await configuredTarget();
     // An empty target_system is LOCAL, as an absent one.
-    const created = await liveCall('HandlerTransportCreate', {
+    const created = await liveCall('HandlerTransport', {
+      action: 'create_request',
       description: plan.description,
       transport_type: 'workbench',
       target_system: target,
@@ -321,7 +570,7 @@ liveSuite(['onprem', 'cloud'], 'Compact transports', () => {
     }
   });
 
-  it('HandlerTransportSortAndCompress sorts and compresses the task of the test own', async () => {
+  it('HandlerTransport `sort_and_compress` sorts and compresses the task of the test own', async () => {
     const [mine] = own;
     if (mine === undefined) throw new Error('no request was created');
     // On premise the task holds an own interface's entry; the cloud system
@@ -331,12 +580,13 @@ liveSuite(['onprem', 'cloud'], 'Compact transports', () => {
       await ownInterface(SORTED, mine.request);
       assert.equal((await entriesOn(mine.task, SORTED)).length, 1);
     }
-    const sorted = await liveCall('HandlerTransportSortAndCompress', {
+    const sorted = await liveCall('HandlerTransport', {
+      action: 'sort_and_compress',
       transport_number: mine.task,
     });
     assert.equal(
       member(
-        payloadOf(succeeded('HandlerTransportSortAndCompress', sorted)),
+        payloadOf(succeeded('HandlerTransport sort_and_compress', sorted)),
         'accepted',
       ),
       true,
@@ -353,14 +603,13 @@ liveSuite(['onprem'], 'Compact transport create with a typed task', () => {
     await cleanUp([]);
   });
 
-  it('HandlerCreate TRANSPORT gives the task SAP creates with the request the type task_type asks (R)', async () => {
+  it('HandlerTransport create_request gives the task SAP creates with the request the type task_type asks (R)', async () => {
     transportablePackage();
     const plan = await prepareRequestCreate();
     const target = await configuredTarget();
-    // An empty target_system is LOCAL, as an absent one. HandlerCreate's
-    // members are no ledger keys: the call is made, its key not recorded.
-    const created = await livePrepare('HandlerCreate', {
-      object_type: 'TRANSPORT',
+    // An empty target_system is LOCAL, as an absent one.
+    const created = await livePrepare('HandlerTransport', {
+      action: 'create_request',
       description: plan.description,
       transport_type: 'workbench',
       target_system: target,
@@ -405,14 +654,14 @@ liveSuite(
       await cleanUp([MOVED]);
     });
 
-    it('HandlerTransportMoveObjects moves the entry of an own interface to the task of another own request', async () => {
+    it('HandlerTransport `move_objects` moves the entry of an own interface to the task of another own request', async () => {
       // Two requests: SAP refuses a move between two tasks of one request (TR 717).
       const target = await configuredTarget();
       const sourcePlan = await prepareRequestCreate();
       const source = await ownRequest(
         sourcePlan,
         await livePrepare(
-          'HandlerTransportCreate',
+          'HandlerTransport',
           createArgs(sourcePlan.description, target),
         ),
       );
@@ -420,7 +669,7 @@ liveSuite(
       const destination = await ownRequest(
         destinationPlan,
         await livePrepare(
-          'HandlerTransportCreate',
+          'HandlerTransport',
           createArgs(destinationPlan.description, target),
         ),
       );
@@ -431,7 +680,8 @@ liveSuite(
       if (entry === undefined || entry.position === '') {
         throw new Error('the entry has no position');
       }
-      const moved = await liveCall('HandlerTransportMoveObjects', {
+      const moved = await liveCall('HandlerTransport', {
+        action: 'move_objects',
         transport_number: source.task,
         target_number: destination.task,
         objects: [
@@ -447,7 +697,7 @@ liveSuite(
       if (!moved.isError) deleteArgs.transport_request = destination.request;
       assert.equal(
         member(
-          payloadOf(succeeded('HandlerTransportMoveObjects', moved)),
+          payloadOf(succeeded('HandlerTransport move_objects', moved)),
           'accepted',
         ),
         true,

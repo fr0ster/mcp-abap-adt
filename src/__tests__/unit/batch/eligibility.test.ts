@@ -136,7 +136,7 @@ describe('eligible', () => {
         },
       );
     }
-    // A transport request's task is typed from the create's answer.
+    // A request is HandlerTransport's, not a type created here.
     assert.deepStrictEqual(
       eligible(
         'HandlerCreate',
@@ -355,11 +355,7 @@ describe('eligible', () => {
   });
 
   it("the transport creates are not listed: each types its task from the create's answer", () => {
-    for (const tool of [
-      'CreateTransport',
-      'HandlerTransportCreate',
-      'CreateTransportTask',
-    ]) {
+    for (const tool of ['CreateTransport', 'CreateTransportTask']) {
       assert.deepStrictEqual(
         { tool, eligible: eligible(tool, {}, 'http', 'compact') },
         {
@@ -367,6 +363,22 @@ describe('eligible', () => {
           eligible: { ok: false, reason: 'not-listed' },
         },
       );
+    }
+  });
+
+  it('HandlerTransport is eligible by its action: the one-request writes, never a create', () => {
+    const of = (action: string) =>
+      eligible('HandlerTransport', { action }, 'http', 'compact');
+    for (const action of ['create_request', 'create_task']) {
+      assert.deepStrictEqual(of(action), { ok: false, reason: 'arguments' });
+    }
+    for (const action of [
+      'add_object',
+      'remove_object',
+      'move_objects',
+      'sort_and_compress',
+    ]) {
+      assert.deepStrictEqual(of(action), { ok: true });
     }
   });
 

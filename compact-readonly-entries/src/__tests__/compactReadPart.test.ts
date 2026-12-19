@@ -69,6 +69,7 @@ describe('the parts a compact read can answer', () => {
     assert.deepStrictEqual(partsFor('TRANSPORT' as never, true, 'onprem'), [
       'source',
       'metadata',
+      'action_log',
     ]);
   });
 

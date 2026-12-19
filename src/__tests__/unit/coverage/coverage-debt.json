@@ -214,7 +214,6 @@
   "HandlerCreate#STRUCTURE",
   "HandlerCreate#TABLE",
   "HandlerCreate#TABLE_TYPE",
-  "HandlerCreate#TRANSPORT",
   "HandlerDebugBreakpoints#createWatchpoint",
   "HandlerDebugBreakpoints#deleteBreakpoint",
   "HandlerDebugBreakpoints#deleteWatchpoint",

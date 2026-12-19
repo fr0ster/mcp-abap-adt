@@ -22,6 +22,7 @@ import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { purpose, toolDescription } from '../../../lib/description';
 import { runParts } from '../../../lib/description/runs';
+import { blankOptional, stated } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { detailOf } from '../../../lib/strategies/detail';
 import { project } from '../../../lib/strategies/projections';
@@ -83,20 +84,22 @@ type MoveTransportObjectsArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
 
 const ENTRY_FIELDS = ['object_name', 'object_type', 'position'] as const;
 
-/** The first missing argument, in fixed words naming it; `undefined` when all are there. */
+/** The first missing or blank argument, in fixed words naming it; `undefined` when there is none. */
 function missingArgument(args: MoveTransportObjectsArgs): string | undefined {
   for (const name of ['transport_number', 'target_number'] as const) {
-    if (!args?.[name]) return `${name} is required`;
+    if (!stated(args?.[name])) return `${name} is required`;
   }
   if (!Array.isArray(args.objects)) return 'objects is required';
   if (args.objects.length === 0) return 'objects must hold at least one entry';
   for (const [index, entry] of args.objects.entries()) {
     for (const field of ENTRY_FIELDS) {
       const value = entry?.[field];
-      if (typeof value !== 'string' || value === '') {
+      if (!stated(value)) {
         return `objects[${index}].${field} is required`;
       }
     }
+    const blank = blankOptional(entry, ['pgmid'], `objects[${index}].`);
+    if (blank !== undefined) return blank;
   }
   return undefined;
 }

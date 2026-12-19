@@ -61,7 +61,7 @@ describe('mcp-abap-adt-compact-http', () => {
         dataTools: false,
       })
       .flatMap((group) => group.getHandlers());
-    assert.equal(tools.length, 44);
+    assert.equal(tools.length, 42);
     assert.ok(
       tools.some((entry) => entry.toolDefinition.name === 'HandlerGetPartial'),
     );

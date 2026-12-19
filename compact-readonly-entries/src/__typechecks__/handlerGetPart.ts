@@ -13,6 +13,7 @@ type ReadPart =
   | 'urls'
   | 'contents'
   | 'main_programs'
+  | 'action_log'
   | 'enhancements'
   | 'draft'
   | 'object_structure'

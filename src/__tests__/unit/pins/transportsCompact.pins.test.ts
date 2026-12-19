@@ -1,9 +1,9 @@
 /**
  * The compact transport tools, pinned on each variant on
- * `recordingConnection` with real adt-clients code: HandlerTransportCreate
+ * `recordingConnection` with real adt-clients code: HandlerTransport
  * creates a workbench request for the responsible the system context
  * states (its target wrapped as SAP keeps a transport layer's), and
- * HandlerTransportMoveObjects and HandlerTransportSortAndCompress each send
+ * its move_objects and sort_and_compress each send
  * their one request on a task. SAP's answers: the created request's number,
  * and the empty `200` both actions answer (measured on premise).
  */
@@ -72,10 +72,14 @@ const TYPE_REFUSED = {
 describe('onprem', () => {
   pinCases([
     {
-      tool: 'HandlerTransportCreate',
+      tool: 'HandlerTransport',
       variant: 'onprem',
       stand: 'recording',
-      args: { description: 'Pin request', target_system: 'PIN' },
+      args: {
+        action: 'create_request',
+        description: 'Pin request',
+        target_system: 'PIN',
+      },
       answers: [REQUEST_CREATED, REQUEST_WITH_TASK, ACCEPTED],
       expected: [
         {
@@ -108,10 +112,14 @@ describe('onprem', () => {
       ran: taskIs('PINK900002', 'S'),
     },
     {
-      tool: 'HandlerTransportCreate',
+      tool: 'HandlerTransport',
       variant: 'onprem',
       stand: 'recording',
-      args: { description: 'Pin request', task_type: 'X' },
+      args: {
+        action: 'create_request',
+        description: 'Pin request',
+        task_type: 'X',
+      },
       answers: [REQUEST_CREATED, REQUEST_WITH_TASK],
       expected: [
         {
@@ -135,10 +143,10 @@ describe('onprem', () => {
       ran: taskIs('PINK900002', 'X'),
     },
     {
-      tool: 'HandlerTransportCreate',
+      tool: 'HandlerTransport',
       variant: 'onprem',
       stand: 'recording',
-      args: { description: 'Pin request' },
+      args: { action: 'create_request', description: 'Pin request' },
       answers: [REQUEST_CREATED, REQUEST_WITHOUT_TASK],
       expected: [
         {
@@ -162,10 +170,14 @@ describe('onprem', () => {
       ran: taskIs(null, null),
     },
     {
-      tool: 'HandlerTransportCreate',
+      tool: 'HandlerTransport',
       variant: 'onprem',
       stand: 'recording',
-      args: { description: 'Pin request', task_type: 'R' },
+      args: {
+        action: 'create_request',
+        description: 'Pin request',
+        task_type: 'R',
+      },
       answers: [REQUEST_CREATED, REQUEST_WITH_TASK, TYPE_REFUSED],
       expected: [
         {
@@ -205,10 +217,11 @@ describe('onprem', () => {
       },
     },
     {
-      tool: 'HandlerTransportMoveObjects',
+      tool: 'HandlerTransport',
       variant: 'onprem',
       stand: 'recording',
       args: {
+        action: 'move_objects',
         transport_number: 'PINK900002',
         target_number: 'PINK900004',
         objects: [
@@ -233,10 +246,10 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerTransportSortAndCompress',
+      tool: 'HandlerTransport',
       variant: 'onprem',
       stand: 'recording',
-      args: { transport_number: 'PINK900004' },
+      args: { action: 'sort_and_compress', transport_number: 'PINK900004' },
       answers: [{ status: 200, data: '' }],
       expected: [
         {
@@ -255,10 +268,14 @@ describe('onprem', () => {
 describe('cloud', () => {
   pinCases([
     {
-      tool: 'HandlerTransportCreate',
+      tool: 'HandlerTransport',
       variant: 'cloud',
       stand: 'recording',
-      args: { description: 'Pin request', target_system: 'PIN' },
+      args: {
+        action: 'create_request',
+        description: 'Pin request',
+        target_system: 'PIN',
+      },
       answers: [REQUEST_CREATED, REQUEST_WITH_TASK, ACCEPTED],
       expected: [
         {
@@ -291,10 +308,14 @@ describe('cloud', () => {
       ran: taskIs('PINK900002', 'S'),
     },
     {
-      tool: 'HandlerTransportCreate',
+      tool: 'HandlerTransport',
       variant: 'cloud',
       stand: 'recording',
-      args: { description: 'Pin request', task_type: 'X' },
+      args: {
+        action: 'create_request',
+        description: 'Pin request',
+        task_type: 'X',
+      },
       answers: [REQUEST_CREATED, REQUEST_WITH_TASK],
       expected: [
         {
@@ -318,10 +339,10 @@ describe('cloud', () => {
       ran: taskIs('PINK900002', 'X'),
     },
     {
-      tool: 'HandlerTransportCreate',
+      tool: 'HandlerTransport',
       variant: 'cloud',
       stand: 'recording',
-      args: { description: 'Pin request' },
+      args: { action: 'create_request', description: 'Pin request' },
       answers: [REQUEST_CREATED, REQUEST_WITHOUT_TASK],
       expected: [
         {
@@ -345,10 +366,14 @@ describe('cloud', () => {
       ran: taskIs(null, null),
     },
     {
-      tool: 'HandlerTransportCreate',
+      tool: 'HandlerTransport',
       variant: 'cloud',
       stand: 'recording',
-      args: { description: 'Pin request', task_type: 'R' },
+      args: {
+        action: 'create_request',
+        description: 'Pin request',
+        task_type: 'R',
+      },
       answers: [REQUEST_CREATED, REQUEST_WITH_TASK, TYPE_REFUSED],
       expected: [
         {
@@ -388,10 +413,11 @@ describe('cloud', () => {
       },
     },
     {
-      tool: 'HandlerTransportMoveObjects',
+      tool: 'HandlerTransport',
       variant: 'cloud',
       stand: 'recording',
       args: {
+        action: 'move_objects',
         transport_number: 'PINK900002',
         target_number: 'PINK900004',
         objects: [
@@ -416,10 +442,10 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerTransportSortAndCompress',
+      tool: 'HandlerTransport',
       variant: 'cloud',
       stand: 'recording',
-      args: { transport_number: 'PINK900004' },
+      args: { action: 'sort_and_compress', transport_number: 'PINK900004' },
       answers: [{ status: 200, data: '' }],
       expected: [
         {

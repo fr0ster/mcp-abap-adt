@@ -101,6 +101,8 @@ const SYSTEM_ACTIONS: Readonly<Record<string, string>> = {
   where_used: 'where-used',
   package_tree: 'read',
   transports: 'transport',
+  atc_run: 'check',
+  atc_status: 'check',
   atc_findings: 'check',
   atc_results: 'check',
   atc_result: 'check',

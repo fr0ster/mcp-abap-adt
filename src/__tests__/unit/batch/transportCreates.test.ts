@@ -1,6 +1,7 @@
 /**
  * The transport creates in a communication batch: `CreateTransport`,
- * `HandlerTransportCreate` and `CreateTransportTask` type the created task
+ * `HandlerTransport` `create_request` / `create_task` and
+ * `CreateTransportTask` type the created task
  * from the create's answer, and `HandlerCreate` with `object_type`
  * `TRANSPORT` is the same create. One envelope cannot hold a request built
  * from another's answer (`src/lib/batch/eligibility.ts`), so none of them is
@@ -28,12 +29,19 @@ process.env.SAP_SYSTEM_TYPE = 'onprem';
 
 const CALLS: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
   ['CreateTransport', { description: 'text' }],
-  ['HandlerTransportCreate', { description: 'text' }],
+  ['HandlerTransport', { action: 'create_request', description: 'text' }],
+  [
+    'HandlerTransport',
+    {
+      action: 'create_task',
+      transport_number: 'XXXK900001',
+      target_user: 'USER_A',
+    },
+  ],
   [
     'CreateTransportTask',
     { transport_number: 'XXXK900001', target_user: 'USER_A' },
   ],
-  ['HandlerCreate', { object_type: 'TRANSPORT', description: 'text' }],
 ];
 
 afterEach(() => mock.restoreAll());

@@ -2,12 +2,7 @@
  * Compact `HandlerCreate` is one operation, the create: no validate, lock,
  * write, unlock, check or activate, no service-group read, no read-back
  * (spec §4.6, the owner's rule: a compact tool does one operation, the
- * consumer chains). There is no flag and no mode. For every type but
- * TRANSPORT the create is the `POST` of the type's adt-clients `create()`.
- * A TRANSPORT create also types the task SAP creates with the request,
- * Unclassified (`CL_CTS_ADT_RES_OBJ_RECORD` inserts it with
- * `wi_trfunction = 'X'`): the `POST`, the read of the new request for its
- * task, and the `changetasktype` `PUT` on that task, and nothing else.
+ * consumer chains). There is no flag and no mode.
  *
  * Real adt-clients code runs over a recording connection; nothing of it is
  * doubled. Pinned per type:
@@ -48,7 +43,6 @@ import {
   handleCreateStructure,
   handleCreateTable,
   handleCreateTableType,
-  handleCreateTransport,
   handleCreateTypeGroup,
 } from '@mcp-abap-adt/lib/handlers/write';
 import {
@@ -162,16 +156,6 @@ async function run(
   return { sent, answer };
 }
 
-/**
- * What SAP answers a created transport request: its number — and, read
- * back, the request with the one task SAP created with it.
- */
-const TRANSPORT_DOCUMENT =
-  '<?xml version="1.0" encoding="utf-8"?><tm:root xmlns:tm="http://www.sap.com/cts/adt/tm" tm:number="XXXK900001"><tm:request tm:number="XXXK900001"><tm:task tm:number="XXXK900002" tm:type="X"/></tm:request></tm:root>';
-
-/** The answer body per type, where an empty one is not an answer of a create. */
-const BODY: Record<string, string> = { TRANSPORT: TRANSPORT_DOCUMENT };
-
 /** Every type `HandlerCreate` creates, each with the arguments its create needs. */
 const TYPES: Array<[string, Record<string, unknown>]> = [
   [
@@ -184,7 +168,6 @@ const TYPES: Array<[string, Record<string, unknown>]> = [
   ],
   ['DOMAIN', { domain_name: 'ZDOM_A', package_name: 'ZPKG_A' }],
   ['DATA_ELEMENT', { data_element_name: 'ZDTEL_A', package_name: 'ZPKG_A' }],
-  ['TRANSPORT', { description: 'A request' }],
   ['TABLE', { table_name: 'ZTAB_A', package_name: 'ZPKG_A' }],
   ['STRUCTURE', { structure_name: 'ZSTRU_A', package_name: 'ZPKG_A' }],
   ['DDL', { ddl_name: 'ZDDL_A', package_name: 'ZPKG_A' }],
@@ -263,7 +246,6 @@ const FULL: Record<string, [Full, Record<string, unknown>]> = {
   PACKAGE: [handleCreatePackage as Full, {}],
   DOMAIN: [handleCreateDomain as Full, {}],
   DATA_ELEMENT: [handleCreateDataElement as Full, {}],
-  TRANSPORT: [handleCreateTransport as Full, {}],
   TABLE: [handleCreateTable as Full, {}],
   STRUCTURE: [
     handleCreateStructure as Full,
@@ -333,108 +315,24 @@ describe('HandlerCreate is one POST', () => {
     );
   });
 
-  it('TRANSPORT: the create’s POST, the read of the new request, the type change of its task, and nothing else', async () => {
-    const fields = new Map(TYPES).get('TRANSPORT') ?? {};
-    const held = await run('pending', create('TRANSPORT', fields));
-    const answered = await run(
+  it('TRANSPORT is no type it creates: refused, nothing sent', async () => {
+    const refused = await run(
       'answered',
-      create('TRANSPORT', fields),
-      TRANSPORT_DOCUMENT,
+      create('TRANSPORT', { description: 'A request' }),
     );
-    const notFound = await run('not-found', create('TRANSPORT', fields));
-    const full = await run(
-      'answered',
-      fullCreate('TRANSPORT', fields),
-      TRANSPORT_DOCUMENT,
-    );
-    assert.deepStrictEqual(
-      held.sent.map((sent) => `${sent.method} ${sent.url}`),
-      ['POST /sap/bc/adt/cts/transportrequests'],
-    );
-    assert.deepStrictEqual(
-      answered.sent.map((sent) => `${sent.method} ${sent.url}`),
-      [
-        'POST /sap/bc/adt/cts/transportrequests',
-        'GET /sap/bc/adt/cts/transportrequests/XXXK900001',
-        'PUT /sap/bc/adt/cts/transportrequests/XXXK900002',
-      ],
-    );
-    assert.ok(
-      String(answered.sent[2]?.data).includes('tm:useraction="changetasktype"'),
-    );
-    assert.notEqual(answered.answer?.isError, true);
-    // A refused create is the answer: nothing follows it.
-    assert.deepStrictEqual(notFound.sent, held.sent);
-    assert.equal(notFound.answer?.isError, true);
-    // The same requests as the full set's CreateTransport.
-    assert.deepStrictEqual(full.sent, answered.sent);
+    assert.equal(refused.answer?.isError, true);
+    assert.deepStrictEqual(refused.sent, []);
   });
 
-  it('TRANSPORT task_type R: the task is typed R, as the full set’s CreateTransport types it', async () => {
-    const fields = { description: 'A request', task_type: 'R' };
-    const answered = await run(
-      'answered',
-      create('TRANSPORT', fields),
-      TRANSPORT_DOCUMENT,
-    );
-    const full = await run(
-      'answered',
-      fullCreate('TRANSPORT', fields),
-      TRANSPORT_DOCUMENT,
-    );
-    assert.notEqual(answered.answer?.isError, true);
-    assert.deepStrictEqual(
-      answered.sent.map((sent) => `${sent.method} ${sent.url}`),
-      [
-        'POST /sap/bc/adt/cts/transportrequests',
-        'GET /sap/bc/adt/cts/transportrequests/XXXK900001',
-        'PUT /sap/bc/adt/cts/transportrequests/XXXK900002',
-      ],
-    );
-    assert.ok(
-      String(answered.sent[2]?.data).includes(
-        '<tm:task tm:number="XXXK900002" tm:type="R"/>',
-      ),
-    );
-    assert.deepStrictEqual(full.sent, answered.sent);
-  });
-
-  it('TRANSPORT task_type X: the task stays as SAP created it, no type change sent', async () => {
-    const fields = { description: 'A request', task_type: 'X' };
-    const answered = await run(
-      'answered',
-      create('TRANSPORT', fields),
-      TRANSPORT_DOCUMENT,
-    );
-    const full = await run(
-      'answered',
-      fullCreate('TRANSPORT', fields),
-      TRANSPORT_DOCUMENT,
-    );
-    assert.notEqual(answered.answer?.isError, true);
-    assert.ok(!answered.sent.map((sent) => sent.method).includes('PUT'));
-    assert.deepStrictEqual(full.sent, answered.sent);
-  });
-
-  for (const [objectType, fields] of TYPES.filter(
-    ([type]) => type !== 'TRANSPORT',
-  )) {
+  for (const [objectType, fields] of TYPES) {
     it(
       format('%s: exactly one request, the create’s POST', objectType),
       async () => {
         const held = await run('pending', create(objectType, fields));
-        const answered = await run(
-          'answered',
-          create(objectType, fields),
-          BODY[objectType],
-        );
+        const answered = await run('answered', create(objectType, fields));
         const notFound = await run('not-found', create(objectType, fields));
         const badRequest = await run('bad-request', create(objectType, fields));
-        const full = await run(
-          'answered',
-          fullCreate(objectType, fields),
-          BODY[objectType],
-        );
+        const full = await run('answered', fullCreate(objectType, fields));
 
         assert.equal(held.sent.length, 1);
         assert.equal(held.sent[0].method, 'POST');
@@ -508,7 +406,6 @@ describe('HandlerCreate is one POST', () => {
   // naming the target, before any request (spec §3).
   for (const [objectType, change, target, at] of [
     ['PACKAGE', { package_type: 'X' }, 'CreatePackage', 'package_type'],
-    ['TRANSPORT', { description: undefined }, 'CreateTransport', 'description'],
     ['TABLE', { table_name: undefined }, 'CreateTable', 'table_name'],
     ['DDL', { ddl_name: undefined }, 'CreateDdl', 'ddl_name'],
     ['CLASS', { class_name: undefined }, 'CreateClass', 'class_name'],
@@ -638,7 +535,6 @@ const CARRIES: Record<string, string[]> = {
   ],
   DOMAIN: ['domain_name', 'master_language'],
   DATA_ELEMENT: ['data_element_name', 'master_language'],
-  TRANSPORT: ['transport_type', 'target_system', 'owner', 'task_type'],
   TABLE: ['table_name', 'master_language'],
   STRUCTURE: ['structure_name', 'master_language'],
   DDL: ['ddl_name', 'master_language'],
@@ -685,7 +581,6 @@ const ACCEPTED_EVERYWHERE = [
  * below does not expect them on the wire.
  */
 const ACCEPTED_NOT_SENT: Record<string, string[]> = {
-  TRANSPORT: ['transport_request', 'package_name'],
   TABLE: ['description'],
   SERVICE_BINDING: ['transport_request'],
   FUNCTION_MODULE: ['package_name'],

@@ -65,7 +65,7 @@ a use case nor a guide is something to choose.
   comes later; the present workaround page and its library scripts stay.
 
 **One description each, as data:** its name, its group, the goal in a user's words with the variants it covers (create and
-change, one object or a package), and the calls that reach it on core and on compact, each with example arguments. A
+change, one object or a package), the parameters its prompt takes (the object, the package, the request, …), and the calls that reach it on core and on compact, each with example arguments. A
 call made by a script is marked so. Nothing else lists a profile's tools.
 
 **Clusters** (owner) help to form the profiles and to check them. A cluster is a small set of tools that are of no use apart:
@@ -104,10 +104,11 @@ class, the workarounds and the scripts guide stay: under `tiny` they are how the
 **A prompt ties them together** (owner): a goal, the profile to reach it with and, where needed, guides. The server has its own,
 users add theirs (section 4).
 
-- **Ours** are generated at build from the use cases, one each: the use case's goal, its profile, a guide once one exists. They
+- **Ours** are generated at build from the use cases, one each: the use case's goal with its parameters, its profile, a guide where
+  one is needed. They
   take the place of the twelve pages' tools prompts; the prompts that run a library script stay. A prompt is the user's to pick;
   the model is not shown the list.
-- **The text** states the goal, asks the model to switch with `UseProfile` where another profile is in use, and names the guides to
+- **The text** states the goal with the values given, asks the model to switch with `UseProfile` where another profile is in use, and names the guides to
   read. Getting a prompt changes nothing on the server. Where `UseProfile` is not served, only the prompts of the profile in use
   are listed.
 

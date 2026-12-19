@@ -67,7 +67,9 @@ Task 0 first. Tasks 1 to 5 (use cases, guides) and tasks 6 to 9b (store) touch d
 ```ts
 interface UseCaseCall { tool: string; args: JsonObject; inScript?: true; when?: string }
 // `when`: the variant of the goal a call belongs to
-interface UseCase { name: string; title: string; group: 'analysis' | 'development' | 'support'; task: string; core: readonly UseCaseCall[]; compact: readonly UseCaseCall[] }
+interface UseCaseArgument { name: string; description: string; required: boolean }
+// `oneOf`: arguments of which at least one is given
+interface UseCase { name: string; title: string; group: 'analysis' | 'development' | 'support'; task: string; arguments: readonly UseCaseArgument[]; oneOf?: readonly string[]; core: readonly UseCaseCall[]; compact: readonly UseCaseCall[] }
 // a compact member is `Tool.value`; `writes`: the part `ro` leaves out
 interface ToolCluster { name: string; members: readonly string[]; writes?: readonly string[] }
 ```
@@ -83,7 +85,7 @@ interface ToolCluster { name: string; members: readonly string[]; writes?: reado
 ### Task 4: The 10 of `support`; the twelve pages go
 **Files:** `guides/src/useCases/support.ts`, `formerPages.ts`, `provider.ts`, `toolFacets.ts`, tests, fixtures.
 - [ ] As task 3, for support. `formerPages.ts` is empty and goes; the report lists each sentence of the twelve pages that says what no tool's description says; the controller decides whether it goes to the tool or is dropped.
-- [ ] Failing tests: no page and no index of a use case is listed, found, read or linked; the start instructions and `UseProfile`'s answer name the profile and its purpose; each use case has one prompt, made at build: its goal, its profile with `UseProfile` where another is in use, its arguments, no page that is gone; without `UseProfile` only the prompts of the profile in use are listed; the script prompts stay; `FindTool` finds tools by a use case's words; a page by object class, a workaround and the scripts guide link to nothing that is gone.
+- [ ] Failing tests: no page and no index of a use case is listed, found, read or linked; the start instructions and `UseProfile`'s answer name the profile and its purpose; each use case has one prompt, made at build: its goal, its profile with `UseProfile` where another is in use, its arguments (a required one absent, or none of `oneOf`, is refused by name), no page that is gone; without `UseProfile` only the prompts of the profile in use are listed; the script prompts stay; `FindTool` finds tools by a use case's words; a page by object class, a workaround and the scripts guide link to nothing that is gone.
 - [ ] Implement; workaround pages and scripts unchanged. Commit.
 
 ### Task 5: The old names go; the build check

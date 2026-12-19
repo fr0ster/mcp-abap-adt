@@ -9,8 +9,10 @@ import type { HandlerContext } from '../handlers/interfaces';
 import { globMatches } from '../plainText';
 import {
   assembleList,
+  kindOf,
   nodeStructureOn,
   type PackageItem,
+  type WalkOptions,
   walkPackage,
 } from '../strategies/packageWalk';
 import { ourUtils } from '../strategies/resultSets';
@@ -68,13 +70,24 @@ export interface EnumerateInput {
 }
 
 /**
+ * What the walk of one asked package is told: whether its subpackages are
+ * walked, the packages of the call (each asked once, `WalkOptions.walked`)
+ * and the type nodes the search needs (`WalkOptions.readsNode`).
+ */
+export interface PackageContentsOptions {
+  includeSubpackages: boolean;
+  walked: NonNullable<WalkOptions['walked']>;
+  readsNode: NonNullable<WalkOptions['readsNode']>;
+}
+
+/**
  * The walk of one asked package. It throws when the package's own root was
  * refused or is not there; a refused level below it excludes only its
  * branch (DO19).
  */
 export type PackageContentsFetcher = (
   packageName: string,
-  options: { includeSubpackages: boolean },
+  options: PackageContentsOptions,
 ) => Promise<PackageContentItem[]>;
 
 /** The family of each code a scan reads, by the tables' main type. */
@@ -134,6 +147,23 @@ function scannedAs(
   return code === undefined ? undefined : { code, name };
 }
 
+/**
+ * The type nodes a search over `objectTypes` asks for: those whose objects it
+ * scans — a logical database's with the programs, as its program is — and the
+ * packages', which name the subpackages.
+ */
+export function scannedNodes(
+  objectTypes: readonly ScanObjectType[],
+): (type: string) => boolean {
+  const wanted = new Set<ScanObjectType>(objectTypes);
+  return (type) => {
+    if (kindOf(type) === 'package') return true;
+    if (type === LOGICAL_DATABASE_TYPE) return wanted.has('PROG');
+    const code = scanCodeOf(type);
+    return code !== undefined && wanted.has(FAMILY_OF[code]);
+  };
+}
+
 /** Every family a scan reads: the default of `object_types`. */
 export const SCAN_OBJECT_TYPES = [
   'PROG',
@@ -180,12 +210,18 @@ export async function enumerateScanTargets(
   const notLoaded: NotLoadedNode[] = [];
   const incomplete: IncompleteTarget[] = [];
 
+  // The call's packages, shared by its walks: each is asked once.
+  const walked = new Set(input.packages.map((name) => name.toUpperCase()));
+  const readsNode = scannedNodes(input.object_types);
+
   for (const pkg of input.packages) {
     // A failed read of the walk is decided at its place (the walker's
     // branch rule, `failedRead`): a skipped package answers nothing, any
     // other outcome passes through as decided.
     const items = await fetch(pkg.toUpperCase(), {
       includeSubpackages: input.include_subpackages,
+      walked,
+      readsNode,
     });
     for (const item of items) {
       if (item.notLoaded === true) {
@@ -265,6 +301,8 @@ export function createPackageContentsFetcher(
       packageName,
       await walkPackage(utils, packageName, {
         includeSubpackages: options.includeSubpackages,
+        walked: options.walked,
+        readsNode: options.readsNode,
         // A level SAP answers 404 is scope the scan did not read: the root's
         // refusal, never an empty level; below the root, only that branch
         // is excluded.

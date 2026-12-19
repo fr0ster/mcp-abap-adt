@@ -31,6 +31,7 @@ import {
   SCAN_OBJECT_TYPES,
   type ScanCode,
   type ScanObjectType,
+  scannedNodes,
 } from './packageEnumerator';
 import {
   answeredSearch,
@@ -186,7 +187,7 @@ export interface OrchestratorResult {
   truncated: {
     /** A given `max_hits_per_object` left out an object's further hits. */
     by_object_cap: boolean;
-    /** Present when `max_hits` was given: the scan stopped with anything left. */
+    /** Present when `max_hits` was given: hits were omitted, or sources left unread. */
     by_max_hits?: boolean;
   };
   /** Present when a scanned package has a type node SAP could not load: its objects were not scanned. */
@@ -293,9 +294,15 @@ function checkInput(input: OrchestratorInput): void {
   }
 }
 
+/**
+ * The scan. `onMaxHits` is told each time a source's hits leave the shared
+ * count at `max_hits` or past it: what the batched version decides its next
+ * reads on.
+ */
 export async function runSearchSource(
   deps: OrchestratorDeps,
   input: OrchestratorInput,
+  onMaxHits?: () => void,
 ): Promise<OrchestratorResult> {
   checkInput(input);
 
@@ -462,6 +469,7 @@ export async function runSearchSource(
         object.total += scan.hits.length;
         if (firstOccurrence) matched += scan.hits.length;
         if (scan.capped) object.capped = true;
+        if (maxTotal !== undefined && matched >= maxTotal) onMaxHits?.();
       }
 
       answers[index] = [...objects.values()];
@@ -562,10 +570,9 @@ export interface SearchSourceStrategies {
  * ADT batch envelopes — (1) the quickSearch of every package mask, one
  * envelope per round of the masks not resolved yet; (2) the package walk's levels (`walkPackages`: per level the root
  * node structures, then their type nodes), one envelope each; (3) the source
- * reads of every target — with the consumer's bound (`partsPerEnvelope`) in
- * chunks of that many targets, so a chunk's first round (one read per
- * target) fills one envelope; without it in one chunk; with `max_hits`, bound
- * or not, one target per chunk, so the scan stops as soon as it is reached —,
+ * reads of every target — in one chunk; with `max_hits` in chunks of the
+ * consumer's bound (`partsPerEnvelope`), else in chunks that double from its
+ * requests in flight, so the scan stops as soon as it is reached —,
  * each chunk's rounds
  * (the objects' own sources and function group structures, then the function
  * groups' includes and function modules) in envelopes of at most the bound,
@@ -628,6 +635,8 @@ async function runSearchSourceInPhases(
       : await walkPackages(levels, names, {
           includeSubpackages:
             input.include_subpackages ?? DEFAULTS.include_subpackages,
+          walked: new Set(),
+          readsNode: scannedNodes(input.object_types ?? DEFAULTS.object_types),
           missingLevel: 'refused',
           branchRule: {
             onFailure: (failure, place) =>
@@ -659,17 +668,29 @@ async function runSearchSourceInPhases(
   // not answered yet — every source once, whichever objects name it. Without
   // `max_hits` every target is read together, each round's reads one phase
   // (`readSourcesInPhase`: one envelope, or the consumer's bound of reads per
-  // envelope). With `max_hits` the targets are read one at a time, each
-  // round's reads in the envelopes the consumer's bound allows, and the hits are
-  // counted after each envelope: once they reach `max_hits` nothing more is
-  // sent. Either way an envelope that answered what ends the call (a
-  // credential refusal) is the last one sent. No size is the server's own.
-  const perTarget = input.max_hits !== undefined;
-  const targetsPerChunk = perTarget ? 1 : targets.length;
+  // envelope). With `max_hits` a round reads as many targets as the consumer's
+  // bound on an envelope; none given, the rounds grow: the first reads as many
+  // as its requests in flight (absent, and over RFC, one), each next one twice
+  // the last, as a mask's search doubles its `maxResults`. A limit reached
+  // early then reads little, and one never reached costs few envelopes.
+  // The hits are counted after each envelope, one count
+  // for all: once they reach `max_hits` no new target is read, only what the
+  // targets before the last hit still miss, since those hits come first.
+  // Either way an envelope that answered what ends the call (a credential
+  // refusal) is the last one sent. No size is the server's own.
+  const limited = input.max_hits !== undefined;
+  const grows = limited && ctx.partsPerEnvelope === undefined;
+  let round = limited
+    ? (ctx.partsPerEnvelope ?? input.concurrency ?? 1)
+    : targets.length;
   const sources = noAnsweredReads();
   // The scan over the answers read so far: `runSearchSource` over the
   // phases' answers, the sequential version's own.
-  const scanAnswered = (asked: OrchestratorInput, unread: Read[] = []) =>
+  const scanAnswered = (
+    asked: OrchestratorInput,
+    unread: Read[] = [],
+    onMaxHits?: () => void,
+  ) =>
     runSearchSource(
       {
         lineMatch,
@@ -679,63 +700,99 @@ async function runSearchSourceInPhases(
         resolvePackages: async () => resolution,
       },
       { ...asked, concurrency: 1 },
+      onMaxHits,
     );
-  // Whether the answers now hold `max_hits` hits. A line match whose hits
-  // hold the query (`hitsHoldQuery`, the shipped one) finds none in a step
-  // whose sources hold no query text, so that step is not scanned again;
-  // any other line match is always asked.
-  const reachedMaxHits = async (reads: readonly Read[]): Promise<boolean> => {
-    const maxHits = input.max_hits;
-    if (maxHits === undefined) return false;
+  // Once the answers hold `max_hits` hits, the reads that can still change
+  // the answer: those not answered before the hit that reached the limit, in
+  // walk order. An object's cap is known only from all its sources, so with
+  // `max_hits_per_object` the rest of that hit's target belongs to them.
+  // `undefined` while the limit is not reached.
+  let missing: Read[] | undefined;
+  // Counts the hits again after `answered`. A line match whose hits hold the
+  // query (`hitsHoldQuery`, the shipped one) finds none in a step whose
+  // sources hold no query text, so that step does not reach the limit; any
+  // other line match is always asked.
+  const countHits = async (answered: readonly Read[]): Promise<void> => {
+    if (input.max_hits === undefined) return;
     if (
+      missing === undefined &&
       lineMatch.hitsHoldQuery === true &&
-      !reads.some((read) => holdsQuery(sources, read, input.query))
+      !answered.some((read) => holdsQuery(sources, read, input.query))
     ) {
-      return false;
+      return;
     }
-    const sofar = await scanAnswered({ ...input, answer: 'snippets' });
-    return sofar.results.length >= maxHits;
+    const unread: Read[] = [];
+    let before: number | undefined;
+    await scanAnswered({ ...input, answer: 'snippets' }, unread, () => {
+      before ??= unread.length;
+    });
+    if (before === undefined) return;
+    missing =
+      input.max_hits_per_object === undefined
+        ? unread.slice(0, before)
+        : unread;
   };
-  reading: for (let at = 0; at < targets.length; at += targetsPerChunk) {
-    const chunk = targets.slice(at, at + targetsPerChunk);
-    for (;;) {
-      const asked: Read[] = [];
-      const naming = answeredReaderDeps(sources, asked);
-      for (const target of chunk) {
-        for await (const _unit of readSourceUnits(
-          naming,
-          target,
-          version,
-          sapAnswers,
-        )) {
-          // Only the reads it names are wanted here; the scan below answers
-          // the units.
-        }
+  /** The reads of `chunk` not answered yet. */
+  const unansweredOf = async (
+    chunk: readonly EnumeratedObject[],
+  ): Promise<Read[]> => {
+    const asked: Read[] = [];
+    const naming = answeredReaderDeps(sources, asked);
+    for (const target of chunk) {
+      for await (const _unit of readSourceUnits(
+        naming,
+        target,
+        version,
+        sapAnswers,
+      )) {
+        // Only the reads it names are wanted here; the scan below answers
+        // the units.
       }
+    }
+    return asked;
+  };
+  let ended = false;
+  let at = 0;
+  reading: while (at < targets.length) {
+    const chunk = targets.slice(at, at + round);
+    at += round;
+    if (grows) round *= 2;
+    for (;;) {
+      const asked: Read[] = missing ?? (await unansweredOf(chunk));
       const unique = [
         ...new Map(asked.map((read) => [sourceReadKey(read), read])).values(),
       ];
-      if (unique.length === 0) break;
+      if (unique.length === 0) {
+        if (missing !== undefined) break reading;
+        break;
+      }
       // A round of one target reads as single requests — but for the
-      // one-target rounds of `max_hits`, whose reads stay in envelopes; a
-      // round of one read always does.
+      // rounds of `max_hits`, whose reads stay in envelopes; a round of one
+      // read always does.
       // With `max_hits`, each envelope's answers are counted as it answers
       // (`readSourcesInPhase`'s hook): a credential refusal or `max_hits`
-      // reached, and no later envelope is sent.
-      const stops = async (answered: readonly Read[]): Promise<boolean> =>
-        answeredAnEnd(sources, answered) || (await reachedMaxHits(answered));
+      // reached, and no later envelope of the round is sent.
+      let stopped = false;
+      const stops = async (answered: readonly Read[]): Promise<boolean> => {
+        if (!answeredAnEnd(sources, answered)) await countHits(answered);
+        stopped = answeredAnEnd(sources, answered) || missing !== undefined;
+        return stopped;
+      };
       await readSourcesInPhase(
         ctx,
         unique,
         sources,
-        (chunk.length < 2 && !perTarget) || unique.length < 2,
-        perTarget ? stops : undefined,
+        (chunk.length < 2 && !limited) || unique.length < 2,
+        limited ? stops : undefined,
       );
-      if (answeredAnEnd(sources, unique)) break reading;
-      // `max_hits` (DO23): reached, no read of a later object is sent.
-      if (await reachedMaxHits(unique)) break reading;
+      ended = answeredAnEnd(sources, unique);
+      if (ended) break reading;
+      if (!stopped) await countHits(unique);
     }
   }
+  // What ends the call ends it whatever the hits: the scan without the limit
+  // meets it and throws it as decided.
+  if (ended) await scanAnswered({ ...input, max_hits: undefined });
 
   // The scan, over the phases' answers: the sequential version's own. With
   // `max_hits`, `scanned.sources` counts the sources read — those of the

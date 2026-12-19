@@ -339,6 +339,8 @@ describe('SHAPE 2 — the lib files: no MCP result, and no removed member', () =
     );
     const contents = await fetcher('ZMCP_SHR_PKG', {
       includeSubpackages: false,
+      walked: new Set(['ZMCP_SHR_PKG']),
+      readsNode: () => true,
     });
     assert.ok(walked.includes('ZMCP_SHR_PKG'));
     assert.deepStrictEqual(contents, []);

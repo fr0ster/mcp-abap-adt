@@ -420,8 +420,8 @@ choice, not a rule: an envelope of one part would be as correct.
   included — has no description, and the call answers, on both paths.
 - **`SearchSource`.** Several targets' rounds go in envelopes; without `max_hits` a single target,
   and any phase of one read (one mask's quickSearch, a walk level of one node structure, a round of
-  one source read), goes as single requests (an implementation choice). With `max_hits` a target's
-  rounds of two or more reads go in envelopes (below).
+  one source read), goes as single requests (an implementation choice). With `max_hits` a round
+  holds one or several targets, and two or more reads of it go in envelopes (below).
 - **No bound of the server's own on an envelope.** By default all independent reads of
   a phase go in one envelope. The consumer may set a bound: `--batch-parts-per-envelope=<parts>`
   (`MCP_BATCH_PARTS_PER_ENVELOPE`, YAML `batch.partsPerEnvelope`; a positive whole number; an
@@ -447,10 +447,37 @@ choice, not a rule: an envelope of one part would be as correct.
   still answers, the next envelope sent; only a credential refusal ends it.
 - **`SearchSource` and `max_hits`.** Without `max_hits` every target is read and every hit
   answered: every target's round goes in one phase (one envelope, or the bound's). With
-  `max_hits` the targets are read one per round, bound or not, each target's reads still in
-  envelopes (of at most the bound), the hits counted after each envelope, and the scan stops as
-  soon as they reach `max_hits`: no later envelope is sent. SAP's own
-  envelope limit is not measured.
+  `max_hits` the targets are read in rounds. With a bound on an envelope
+  (`--batch-parts-per-envelope`) every round is that many targets. Without one the rounds grow:
+  the first reads as many targets as `--requests-in-flight` says (one when it is not given, and
+  over RFC), and each round that does not reach `max_hits` is followed by one twice as large. The
+  hits are counted after each envelope,
+  one count for all targets. Once they reach `max_hits` no new target is read; only what targets
+  earlier in walk order still miss is read, because their hits come first (with
+  `max_hits_per_object` also the rest of the target that reached the limit, so that
+  `truncated.by_object_cap` is known). The answer is the first `max_hits` hits in walk order.
+  A round reads objects past the limit too, so a credential refusal or a failed envelope there
+  fails the call, although the hits before it would have been enough. SAP's own envelope limit is
+  not measured.
+- **`SearchSource` lists its packages first.** The packages a mask finds and their subpackages are
+  all listed before the first source is read, so `max_hits` does not shorten that part. Each
+  package is asked once per call, and only for the object types searched. Narrow a wide mask, or
+  run the search with `background: true`.
+- **A large envelope of package lists costs more per part.** Measured on one on-premise system
+  (2026-12-19; the last row 2026-12-16): the same 5,404 package list reads (node structures),
+  sent with different `--batch-parts-per-envelope`.
+
+  | Bound | Parts in an envelope, about | SAP time for all 5,404 | Per part |
+  |-------|-----------------------------|------------------------|----------|
+  | 100 | 98 | 78 s | 14 ms |
+  | 500 | 492 | 122 s | 23 ms |
+  | 1000 | 901 | 187 s | 35 ms |
+  | none | 5,404 | 1,226 s | 227 ms |
+
+  Bound 100 was measured twice (76 s and 78 s; the second is shown), the others once. For about
+  25 s another measurement ran beside the end of the bound 1000 run and the start of the first
+  bound 100 run. Other systems and other reads may differ: source reads did not show
+  this on the same system (about 9,100 in one envelope took 106 s).
 - **Descriptions are never taken from a batched node structure.** Inside an envelope a node
   structure part can carry another part's `DESCRIPTION` (measured, 2026-10-18). The package
   listings with `include_descriptions: true` send each node structure as its own request and take
@@ -462,7 +489,7 @@ choice, not a rule: an envelope of one part would be as correct.
   batch — it keeps one request in flight unless the consumer sets more with
   `--requests-in-flight=<requests>` (`MCP_REQUESTS_IN_FLIGHT`, YAML `requests.inFlight`); 24.2.2
   and earlier kept 8. On the single-request path, `SearchSource` uses that concurrency with
-  `max_hits` too. Once the shared limit is reached, targets already in flight finish and
+  `max_hits` too; the growing rounds above are the batched path's only. Once the shared limit is reached, targets already in flight finish and
   no new target starts. The answer keeps the first hits in walk order. An RFC connection
   gets one at a time whatever is set
   (`readsInFlight`, `src/lib/connectionKind.ts`), a batch connection or another view over it

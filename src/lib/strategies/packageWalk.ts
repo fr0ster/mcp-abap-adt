@@ -308,6 +308,29 @@ export function childNodesOf(
     .filter((child) => child.nodeId !== 'NaN');
 }
 
+/** The type nodes of `level` a walk asks for (`WalkOptions.readsNode`). */
+function nodesToRead(
+  level: NodeLevel,
+  options: WalkOptions,
+): Array<{ type: string; nodeId: string }> {
+  const { readsNode } = options;
+  const nodes = childNodesOf(level);
+  return readsNode === undefined
+    ? nodes
+    : nodes.filter((node) => readsNode(node.type));
+}
+
+/**
+ * Whether the call walks the subpackage `name` here: not when another walk of
+ * it has it (`WalkOptions.walked`), which then names it.
+ */
+function takesPackage(name: string, options: WalkOptions): boolean {
+  if (options.walked === undefined) return true;
+  if (options.walked.has(name)) return false;
+  options.walked.add(name);
+  return true;
+}
+
 /** Whether SAP answered a level with a node it could not load. */
 export function isNotLoaded(level: NodeLevel): boolean {
   return (level.notLoaded ?? []).length > 0;
@@ -547,6 +570,20 @@ export interface WalkOptions {
   missingLevel?: MissingLevel | undefined;
   /** A refused level below the root excludes only its branch (`BranchRule`); absent, it ends the package's walk. */
   branchRule?: BranchRule | undefined;
+  /**
+   * The packages of one call, by name in upper case, shared by its walks: a
+   * subpackage in it is not walked again, and one walked is added. For a
+   * caller that reads the walks' objects as one list (`SearchSource`): the
+   * subpackage's objects come from its one walk. `walkPackages` adds the
+   * packages asked; a caller of `walkPackage` adds its own before the first
+   * walk. Absent: each asked package's walk is whole on its own.
+   */
+  walked?: Set<string> | undefined;
+  /**
+   * Whether a type node, by the type SAP lists it under, is asked for.
+   * Absent: every type node is.
+   */
+  readsNode?: ((type: string) => boolean) | undefined;
 }
 
 /** What a `404` on a level of a walk answers. */
@@ -702,6 +739,8 @@ export async function walkPackages(
     subs: [],
   }));
 
+  for (const walk of walks) options.walked?.add(walk.name);
+
   // The branches the branch rule excluded: a subpackage whose root was refused.
   const excluded = new Set<PackageWalk>();
   /** The level an answer carries, or undefined once its package failed. */
@@ -773,7 +812,7 @@ export async function walkPackages(
         walk.found,
         nodeItemsOf(root).map((o) => objectOf(o, walk.name)),
       );
-      for (const child of childNodesOf(root)) {
+      for (const child of nodesToRead(root, options)) {
         typeNodes.push({ walk, nodeId: child.nodeId, type: child.type });
       }
     });
@@ -816,6 +855,7 @@ export async function walkPackages(
         const own = seen[walk.root];
         if (own.has(name)) continue;
         own.add(name);
+        if (!takesPackage(name, options)) continue;
         const sub: PackageWalk = {
           root: walk.root,
           name,
@@ -884,7 +924,7 @@ export async function walkPackage(
   // package.
   found.push(...notLoadedRow(root, PACKAGE_CODE, pkg));
   appendUnlisted(found, nodeItemsOf(root).map(owned));
-  for (const child of childNodesOf(root)) {
+  for (const child of nodesToRead(root, options)) {
     const level = await underBranchRule(
       options,
       {
@@ -922,6 +962,8 @@ export async function walkPackage(
       continue;
     }
     if (depth >= limit) continue;
+    const name = item.name.toUpperCase();
+    if (!seen.has(name) && !takesPackage(name, options)) continue;
     appendAll(
       out,
       await walkPackage(utils, item.name, options, depth + 1, seen, asked),

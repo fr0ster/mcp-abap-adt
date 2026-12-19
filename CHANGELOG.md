@@ -236,6 +236,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Dependency: `@mcp-abap-adt/connection` `^25.2.3`** (2026-12-19; `@mcp-abap-adt/lib` and `server-runtime`; was `^25.2.2`), from the registry: a request goes only to the system the connection is for, a redirect to another host or port is not followed, and a cloud system is logged off over `https`. See [its README](https://github.com/fr0ster/mcp-abap-connection#where-a-request-goes).
 - Core and Compact enhancement reads report invalid ADT responses as failures at every detail level. Both recognize named plug-ins directly under the enhancements root, and a valid empty enhancements document still yields an empty result. An empty implementation-source response now yields an error that says the name may not exist. Invalid node structure bodies fail the enhancement walk. (2026-12-19)
 - Nested enhancement reads use the main program that listed each include. A batch retains separate results when two programs list the same include, and namespaced program contexts use an encoded URI segment. (2026-12-19)
 - Compact enhancement bindings use full detail when only `detailed: true` is supplied. Named enhancement reads validate name aliases and read options, accept explicit terse detail, and appear in the background description. Both surfaces accept nonnegative integer counts, and Compact requires a nested enhancement read when `max_includes` is supplied. (2026-12-19)

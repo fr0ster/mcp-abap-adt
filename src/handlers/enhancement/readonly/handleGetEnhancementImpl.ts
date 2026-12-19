@@ -7,8 +7,9 @@ import { createAdtClient } from '../../../lib/clients';
 import { purpose, toolDescription } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { carryingFailure } from '../../../lib/strategies/step';
-import { logger, return_error } from '../../../lib/utils';
+import { return_error } from '../../../lib/utils';
 import {
+  isWellFormed,
   orderedCdata,
   orderedElements,
   orderedHoldsMarkup,
@@ -16,6 +17,7 @@ import {
   parseOrdered,
 } from '../../../lib/xml/ordered';
 import { enhancementTypeOf, notThroughAdt } from './enhancementAvailability';
+import { enhancementRootOf } from './enhancementDocument';
 
 /**
  * Collections whose objects have no `/source/main`, so asking for one is
@@ -83,22 +85,42 @@ export type EnhancementByNameResponse = {
   source_code: string;
 };
 
-/**
- * Parses enhancement source XML to extract the source code
- * @param xmlData - Raw XML response from ADT
- * @returns Decoded source code
- */
-function parseEnhancementSourceFromXml(xmlData: string): string {
-  // The answer in its order (`xml/ordered`), so a source written as base64
-  // text and one written as CDATA are told apart; a body that is not XML —
-  // the plugin's source as text — has no source element and is answered as
-  // it is.
-  const sources = orderedElements(parseOrdered(xmlData)).filter(
+/** A leading field symbol followed by an ABAP assignment or selector. */
+function startsWithFieldSymbol(source: string): boolean {
+  const end = source.indexOf('>');
+  if (end < 2) return false;
+  const name = source.slice(1, end).toUpperCase();
+  if (
+    ![...name].every((char) =>
+      'ABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789'.includes(char),
+    )
+  ) {
+    return false;
+  }
+  const rest = source.slice(end + 1).trimStart();
+  return (
+    rest.startsWith('=') ||
+    (rest.length > 0 &&
+      '-[+(&*/'.includes(rest.charAt(0)) &&
+      (rest.includes('=') || rest.includes('(')))
+  );
+}
+
+/** The text response, or the source element of the supported XML form. */
+function enhancementSourceOf(body: string): string | undefined {
+  const start = body.trimStart();
+  if (start.startsWith('{') || start.startsWith('[')) return undefined;
+  if (!start.startsWith('<')) return body;
+  if (startsWithFieldSymbol(start) && !isWellFormed(body)) return body;
+  if (enhancementRootOf(body, 'enh:enhancement') === undefined)
+    return undefined;
+  const sources = orderedElements(parseOrdered(body));
+  const sourceElements = sources.filter(
     ({ name }) => name === 'source' || name === 'enh:source',
   );
 
   // A source written as base64 text: the first that holds text alone.
-  const base64 = sources.find(
+  const base64 = sourceElements.find(
     ({ content }) =>
       !orderedHoldsMarkup(content) && orderedText(content) !== '',
   );
@@ -107,29 +129,23 @@ function parseEnhancementSourceFromXml(xmlData: string): string {
   }
 
   // A source written as plain text in CDATA: the first that holds some.
-  const cdata = sources.find(({ content }) => orderedCdata(content) !== '');
-  if (cdata) return orderedCdata(cdata.content);
-
-  // No source element: the answer is the source itself.
-  logger?.warn(
-    'Could not find source code in expected format, returning raw XML',
+  const cdata = sourceElements.find(
+    ({ content }) => orderedCdata(content) !== '',
   );
-  return xmlData;
+  if (cdata) return orderedCdata(cdata.content);
 }
 
 /**
  * Handler to retrieve a specific enhancement implementation by name in an ABAP system.
  * This function is intended for retrieving the source code of a specific enhancement implementation (requires both spot and implementation name).
  * The source of a source code plugin (ENHO/XHH) is read through adt-clients'
- * `getEnhancement().read`; ADT answers a missing object with 200 and no body,
- * which is answered `not_found`.
+ * `getEnhancement().read`.
  *
  * @param args - Tool arguments containing:
  *   - enhancement_spot: The enhancement collection — 'enhoxhh' for a source code plugin. This is a required parameter.
  *   - enhancement_name: Name of the specific enhancement implementation (e.g., 'zpartner_update_pai'). This is a required parameter.
  * @returns Response object containing:
  *   - If successful: enhancement_spot, enhancement_name, source_code.
- *   - If SAP answered no source: enhancement_spot, enhancement_name, status as 'not_found' and a message.
  *   - In case of error: an error object with details about the failure.
  */
 export async function handleGetEnhancementImpl(
@@ -187,24 +203,15 @@ export async function handleGetEnhancementImpl(
 
     if (answer.ok) {
       const body = String(answer.getResult().value ?? '');
-      if (!body) {
-        return {
-          isError: false,
-          content: [
-            {
-              type: 'json',
-              json: {
-                enhancement_spot: enhancementSpot,
-                enhancement_name: enhancementName,
-                status: 'not_found',
-                message: `Enhancement implementation ${enhancementName} not found in spot ${enhancementSpot}.`,
-              },
-            },
-          ],
-        };
+      if (body.trim() === '') {
+        return return_error(
+          `SAP returned no source for ${name}; the name may not exist.`,
+        );
       }
-      // Parse the answer to extract source code
-      const sourceCode = parseEnhancementSourceFromXml(body);
+      const sourceCode = enhancementSourceOf(body);
+      if (sourceCode === undefined) {
+        return return_error('Expected ADT enhancement source');
+      }
 
       const enhancementResponse: EnhancementByNameResponse = {
         enhancement_spot: enhancementSpot,

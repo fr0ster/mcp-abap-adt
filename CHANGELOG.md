@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Compact `HandlerGet` reads active enhancement bindings of programs, includes, classes and function groups, with optional multiple hosts or nested includes. It reads named source-code implementations and BAdI enhancement spot metadata. At terse detail, `structuredContent` carries the exact text answer. See [Enhancements in Compact](docs/user-guide/HANDLERS_MANAGEMENT.md#enhancements-in-compact).
 
+### Fixed
+
+- Core and Compact enhancement reads report invalid ADT responses as failures at every detail level. Both recognize named plug-ins directly under the enhancements root, and a valid empty enhancements document still yields an empty result. An empty implementation-source response now yields an error that says the name may not exist. Invalid node structure bodies fail the enhancement walk.
+
+- Enhancement source reads preserve ABAP that contains markup literals and refuse truncated XML replies.
+
 ## [Unreleased] - 2026-12-13
 
 ### Added

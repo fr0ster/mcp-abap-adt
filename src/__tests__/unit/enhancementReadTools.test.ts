@@ -7,7 +7,10 @@ import {
 } from '../../../compact-readonly-entries/src/handlers/handleHandlerGet';
 import { handleGetEnhancementImpl } from '../../handlers/enhancement/readonly/handleGetEnhancementImpl';
 import { handleGetEnhancementSpot } from '../../handlers/enhancement/readonly/handleGetEnhancementSpot';
-import { handleGetEnhancements } from '../../handlers/enhancement/readonly/handleGetEnhancements';
+import {
+  TOOL_DEFINITION as coreEnhancements,
+  handleGetEnhancements,
+} from '../../handlers/enhancement/readonly/handleGetEnhancements';
 import { PROJECTION_VARIANTS } from '../../lib/adtProjections';
 import { compactGetSchemaFor } from '../../lib/compact/compactSchemas';
 import { schemaOn } from '../../lib/handlers';
@@ -171,6 +174,23 @@ describe('GetEnhancementSpot', () => {
     ]);
   });
 
+  it('accepts the enhancementSpot root covered by the request pins', async () => {
+    const connection = connectionAnswering([
+      [
+        /enhancements\/enhsxsb/,
+        {
+          status: 200,
+          data: '<enhs:enhancementSpot adtcore:name="ZSPOT" adtcore:type="ENHS/XSB"/>',
+        },
+      ],
+    ]);
+    const result = await handleGetEnhancementSpot(ctx(connection), {
+      enhancement_spot: 'ZSPOT',
+    });
+    assert.equal(result.isError, false);
+    assert.equal(json(result).metadata.name, 'ZSPOT');
+  });
+
   it('says a plain enhancement spot is not available through ADT', async () => {
     const connection = connectionAnswering([
       [/\/enhancements\/enhsxsb\//, { status: 500, data: I000 }],
@@ -289,19 +309,6 @@ describe('GetEnhancementImpl', () => {
       ),
       PLUGIN_SOURCE,
     );
-  });
-
-  it('answers not_found when SAP answers the plugin with no source', async () => {
-    const connection = connectionAnswering([
-      [/\/enhancements\/enhoxhh\//, { status: 200, data: '' }],
-    ]);
-    const r = await handleGetEnhancementImpl(ctx(connection), {
-      enhancement_spot: 'enhoxhh',
-      enhancement_name: 'ZGONE',
-    });
-    assert.equal(r.isError, false);
-    assert.equal(json(r).status, 'not_found');
-    assert.equal(connection.calls.length, 1);
   });
 
   for (const [collection, label] of [
@@ -698,5 +705,189 @@ describe('Compact enhancement bindings', () => {
     assert.equal(spot.isError, false);
     assert.equal(json(spot).metadata.type, 'ENHS/XSB');
     assert.equal(connection.calls.length, 2);
+  });
+});
+
+describe('Enhancement response validation', () => {
+  const html = '<html>Service unavailable</html>';
+  const schema = schemaOn(compactGet, 'onprem');
+  const program = { object_type: 'PROGRAM', object_name: 'ZMAIN' };
+
+  for (const detail of ['terse', 'medium', 'full', 'raw'] as const) {
+    it(`rejects a non-ADT host response in Core and Compact at ${detail}`, async () => {
+      const connection = connectionAnswering([
+        [/enhancements\/elements/, { status: 200, data: html }],
+      ]);
+      const core = await handleGetEnhancements(ctx(connection), {
+        ...program,
+        detail,
+      });
+      const compact = await handleHandlerGet(
+        ctx(connection),
+        schema.parse({ ...program, part: 'enhancements', detail }),
+      );
+      for (const result of [core, compact]) {
+        assert.equal(result.isError, true, text(result));
+        assert.match(text(result), /Expected an ADT enhancements document/);
+      }
+    });
+
+    it(`reports a failed list entry at ${detail} in Core and Compact`, async () => {
+      const connection = connectionAnswering([
+        [/enhancements\/elements/, { status: 200, data: html }],
+      ]);
+      const args = { objects: [program], detail };
+      const core = await handleGetEnhancements(ctx(connection), args);
+      const compact = await handleHandlerGet(
+        ctx(connection),
+        schema.parse({ ...args, part: 'enhancements' }),
+      );
+      for (const result of [core, compact]) {
+        assert.match(text(result), /Expected an ADT enhancements document/);
+        if (detail === 'raw') assert.equal(result.isError, true);
+      }
+    });
+  }
+
+  for (const data of [
+    '',
+    '<enh:enhancements>',
+    '<enh:enhancements/> <html/>',
+    '<enh:enhancements/><enh:enhancements/>',
+    '<enh:enhancements>Service unavailable</enh:enhancements>',
+  ]) {
+    it(`rejects an invalid enhancements document ${JSON.stringify(data)}`, async () => {
+      const connection = connectionAnswering([
+        [/enhancements\/elements/, { status: 200, data }],
+      ]);
+      const result = await handleGetEnhancements(ctx(connection), program);
+      assert.equal(result.isError, true, text(result));
+      assert.match(text(result), /Expected an ADT enhancements document/);
+    });
+  }
+
+  for (const data of [html, '', '<enhs:objectData>']) {
+    it(`rejects invalid spot metadata ${JSON.stringify(data)} in Core and Compact`, async () => {
+      const connection = connectionAnswering([
+        [/enhancements\/enhsxsb/, { status: 200, data }],
+      ]);
+      const core = await handleGetEnhancementSpot(ctx(connection), {
+        enhancement_spot: 'ZSPOT',
+      });
+      const compact = await handleHandlerGet(
+        ctx(connection),
+        schema.parse({
+          object_type: 'ENHANCEMENT_SPOT',
+          part: 'metadata',
+          object_name: 'ZSPOT',
+        }),
+      );
+      for (const result of [core, compact]) {
+        assert.equal(result.isError, true, text(result));
+        assert.match(text(result), /Expected an ADT enhancement spot document/);
+      }
+      assert.equal(connection.calls.length, 2);
+    });
+  }
+
+  for (const data of [
+    html,
+    '',
+    '  ',
+    '<enh:enhancement/>',
+    '<enh:enhancement><enh:source>',
+    '<unknown><truncated>',
+    '<html><source>WA==</source></html>',
+    '<html>-server = unavailable.</html>',
+    '{"error":"unavailable"}',
+  ]) {
+    it(`rejects invalid plugin source ${JSON.stringify(data)} in Core and Compact`, async () => {
+      const connection = connectionAnswering([
+        [/enhancements\/enhoxhh/, { status: 200, data }],
+      ]);
+      const core = await handleGetEnhancementImpl(ctx(connection), {
+        enhancement_name: 'ZPLUGIN',
+        enhancement_spot: 'enhoxhh',
+      });
+      const compact = await handleHandlerGet(
+        ctx(connection),
+        schema.parse({
+          object_type: 'ENHANCEMENT_IMPLEMENTATION',
+          object_name: 'ZPLUGIN',
+        }),
+      );
+      for (const result of [core, compact]) {
+        assert.equal(result.isError, true, text(result));
+        assert.equal(
+          text(result),
+          data.trim() === ''
+            ? 'SAP returned no source for ZPLUGIN; the name may not exist.'
+            : 'Expected ADT enhancement source',
+        );
+      }
+      assert.equal(connection.calls.length, 2);
+    });
+  }
+
+  for (const data of ['<fs>-a = 1.', "lv = '<html><body>x</body></html>'."]) {
+    it(`keeps ABAP source verbatim in Core and Compact: ${data}`, async () => {
+      const connection = connectionAnswering([
+        [/enhancements\/enhoxhh/, { status: 200, data }],
+      ]);
+      const core = await handleGetEnhancementImpl(ctx(connection), {
+        enhancement_name: 'ZPLUGIN',
+        enhancement_spot: 'enhoxhh',
+      });
+      const compact = await handleHandlerGet(
+        ctx(connection),
+        schema.parse({
+          object_type: 'ENHANCEMENT_IMPLEMENTATION',
+          object_name: 'ZPLUGIN',
+        }),
+      );
+      for (const result of [core, compact]) {
+        assert.equal(result.isError, false, text(result));
+        assert.equal(json(result).source_code, data);
+      }
+    });
+  }
+
+  it('keeps the same implementations in Core and Compact, including a root plugin', async () => {
+    for (const [data, names] of [
+      ['<enh:enhancements/>', []],
+      [
+        bindingsXml.replace(
+          '</enh:enhancements>',
+          '<enh:sourceCodePlugin adtcore:name="Z_PLUGIN" adtcore:type="ENHO/XHH"><enh:source>WA==</enh:source></enh:sourceCodePlugin></enh:enhancements>',
+        ),
+        ['ZIMPL', 'Z_PLUGIN'],
+      ],
+    ] as const) {
+      const connection = connectionAnswering([
+        [/enhancements\/elements/, { status: 200, data }],
+      ]);
+      const core = await handleGetEnhancements(ctx(connection), {
+        ...program,
+        detail: 'full',
+      });
+      const compact = await handleHandlerGet(
+        ctx(connection),
+        schema.parse({ ...program, part: 'enhancements' }),
+      );
+      assert.equal(core.isError, false, text(core));
+      assert.equal(compact.isError, false, text(compact));
+      assert.deepEqual(
+        JSON.parse(text(core)).enhancements.map(
+          ({ name }: { name: string }) => name,
+        ),
+        names,
+      );
+      assert.deepEqual(
+        JSON.parse(text(compact)).implementations.map(
+          ({ name }: { name: string }) => name,
+        ),
+        names,
+      );
+    }
   });
 });

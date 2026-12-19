@@ -27,7 +27,8 @@ export function refusedResponse(
 }
 
 /**
- * What a member a test names no answer for resolves to: an empty reading —
+ * Default successful responses. An enhancement elements read gets an empty ADT document.
+ * Other reads get an empty reading —
  * except `discovery`, whose default is the set `utilDiscoveryCollections`
  * reads from a system that offers background activation runs (S/4HANA 2025,
  * ABAP cloud), so a group activation takes the run sequence it took before
@@ -35,9 +36,11 @@ export function refusedResponse(
  * discovery itself answers it.
  */
 function defaultAnswer(member: string): IAdtResponse<unknown, IAdtError> {
-  return member === 'discovery'
-    ? okResponse(RUNS_OFFERED)
-    : okResponse(reading(undefined, '', 200));
+  if (member === 'discovery') return okResponse(RUNS_OFFERED);
+  if (member === 'readEnhancementElements') {
+    return okResponse('<enh:enhancements/>');
+  }
+  return okResponse(reading(undefined, '', 200));
 }
 
 /** The activation collections of a system that offers runs. */

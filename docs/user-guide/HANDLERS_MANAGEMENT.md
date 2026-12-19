@@ -537,8 +537,14 @@ implementation and `position_uri` points into the enhanced object. Use
 also use the Core read and formatting path. At terse detail the structured
 answer carries the same text in `answer.data.text`. An explicit `detail`
 selects the result format. Without it, `detailed: true` selects full detail.
+Core and Compact report invalid ADT success bodies as errors at every detail
+level. An empty ADT enhancements document still reports zero enhancements.
+For a list or nested walk, look for the failed object or include in the answer.
 
 Use `object_type: "ENHANCEMENT_IMPLEMENTATION"`, `enhancement_name` and
 `part: "source"` to read a source-code plug-in by name. Use
 `object_type: "ENHANCEMENT_SPOT"`, `enhancement_spot` and `part: "metadata"`
 to read an enhancement spot and its BAdI definitions, when SAP exposes them.
+An empty implementation-source body returns an error saying that the name may
+not exist. Core callers that
+used the previous `not_found` success status should handle the tool error.

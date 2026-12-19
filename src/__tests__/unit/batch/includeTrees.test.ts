@@ -1699,6 +1699,87 @@ describe('GetEnhancements', () => {
     assert.equal(progf.error, undefined);
   });
 
+  it('reports invalid 200 bodies at the host and nested include in each execution path', async () => {
+    const wrongDocument = ok('<html>Service unavailable</html>');
+    const model = {
+      answers: {
+        'elements:prog:ZPROGF': wrongDocument,
+        'elements:incl:ZEI1': wrongDocument,
+      },
+    };
+    const args = {
+      objects: [
+        { object_name: 'ZPROGE', object_type: 'PROGRAM' },
+        { object_name: 'ZPROGF', object_type: 'PROGRAM' },
+      ],
+      include_nested: true,
+    };
+    const { a, b, batched } = await bothWays(
+      handleGetEnhancements,
+      args,
+      model,
+    );
+    for (const answer of [a, b]) {
+      const [first, second] = payloadOf(answer);
+      assertMatchObject(first.includes_unread[0], {
+        include: 'ZEI1',
+        failures: [{ message: 'Expected an ADT enhancements document' }],
+      });
+      assertMatchObject(second, {
+        object_name: 'ZPROGF',
+        error: 'Expected an ADT enhancements document',
+      });
+    }
+    assert.ok(batched.envelopes.length > 0);
+    assert.ok(!phasesOf(batched).flat().includes('ns:PROG/P:ZPROGF:'));
+  });
+
+  for (const [name, node] of [
+    ['root', ''],
+    ['includes', '7'],
+  ] as const) {
+    for (const [body, data] of [
+      ['empty', ''],
+      ['HTML', '<html>Service unavailable</html>'],
+      ['truncated XML', '<asx:abap>'],
+    ]) {
+      it(`reports a ${body} ${name} node response in each execution path`, async () => {
+        const model = { answers: { [`ns:PROG/P:ZPROGF:${node}`]: ok(data) } };
+        const objects = [
+          { object_name: 'ZPROGE', object_type: 'PROGRAM' },
+          { object_name: 'ZPROGF', object_type: 'PROGRAM' },
+        ];
+        const single = await handleGetEnhancements(
+          contextOn(system(model), 'absent'),
+          {
+            ...objects[1],
+            include_nested: true,
+          },
+        );
+        assert.equal(single.isError, true, textOf(single));
+        assert.match(textOf(single), /Expected an ADT node structure document/);
+        const { a, b, batched } = await bothWays(
+          handleGetEnhancements,
+          { objects, include_nested: true },
+          model,
+        );
+        for (const result of [a, b]) {
+          const [first, second] = payloadOf(result);
+          assert.equal(first.error, undefined);
+          assertMatchObject(second, {
+            object_name: 'ZPROGF',
+            error: { message: 'Expected an ADT node structure document' },
+          });
+        }
+        assert.ok(
+          phasesOf(batched).some((phase) =>
+            phase.includes(`ns:PROG/P:ZPROGF:${node}`),
+          ),
+        );
+      });
+    }
+  }
+
   // 101 untyped objects: three probes each, 303 reads in one phase.
   const probedObjects = Array.from({ length: 101 }, (_, i) => ({
     object_name: `ZNONE_${i}`,

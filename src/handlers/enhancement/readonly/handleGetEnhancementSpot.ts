@@ -6,14 +6,14 @@ import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { readEnhancementSpotMetadata } from '../../../lib/strategies/metadataReads';
 import {
   attributeOf,
-  firstAttribute,
   firstAttributeOn,
   membersNamed,
-  parseStructure,
 } from '../../../lib/strategies/reading';
 import { carryingFailure } from '../../../lib/strategies/step';
 import { logger, return_error } from '../../../lib/utils';
+import type { XmlNode } from '../../../lib/xml/tree';
 import { enhancementTypeOf, notThroughAdt } from './enhancementAvailability';
+import { enhancementRootOf } from './enhancementDocument';
 
 export const TOOL_DEFINITION = {
   name: 'GetEnhancementSpot',
@@ -60,59 +60,47 @@ export type EnhancementSpotMetadata = {
 
 /**
  * Parses enhancement spot XML to extract metadata and function (implementation) descriptions.
- * @param xmlData - Raw XML response from ADT
+ * @param root - Root of the ADT spot document
  * @returns Metadata object with description, type, status, and functions (implementations)
  */
-function parseEnhancementSpotMetadata(
-  xmlData: string,
-): EnhancementSpotMetadata {
+function parseEnhancementSpotMetadata(root: XmlNode): EnhancementSpotMetadata {
   const metadata: EnhancementSpotMetadata = {};
-  try {
-    const document = parseStructure(xmlData);
-    // Spot name, description, type: the first element that states each — the
-    // spot's own root; its package off its package reference.
-    const name = firstAttribute(document, 'adtcore:name');
-    if (name) metadata.name = name;
-    const description = firstAttribute(document, 'adtcore:description');
-    if (description) metadata.description = description;
-    const type = firstAttribute(document, 'adtcore:type');
-    if (type) metadata.type = type;
-    const pkg = firstAttributeOn(
-      document,
-      'adtcore:packageRef',
-      'adtcore:name',
-    );
-    if (pkg) metadata.package = pkg;
+  // Spot name, description, type: the first element that states each — the
+  // spot's own root; its package off its package reference.
+  const name = attributeOf(root, 'adtcore:name');
+  if (name) metadata.name = name;
+  const description = attributeOf(root, 'adtcore:description');
+  if (description) metadata.description = description;
+  const type = attributeOf(root, 'adtcore:type');
+  if (type) metadata.type = type;
+  const pkg = firstAttributeOn(root, 'adtcore:packageRef', 'adtcore:name');
+  if (pkg) metadata.package = pkg;
 
-    // Interface reference
-    const iface = firstAttributeOn(document, 'enhs:interface', 'adtcore:name');
-    if (iface) metadata.interface = iface;
+  // Interface reference
+  const iface = firstAttributeOn(root, 'enhs:interface', 'adtcore:name');
+  if (iface) metadata.interface = iface;
 
-    // BAdI definitions
-    const badiDefs = membersNamed(document, 'enhs:badiDefinition').map(
-      ({ node }) => ({
-        name: attributeOf(node, 'enhs:name'),
-        shorttext: attributeOf(node, 'enhs:shorttext'),
-        interface: firstAttributeOn(node, 'enhs:interface', 'adtcore:name'),
-      }),
-    );
-    if (badiDefs.length > 0) metadata.badi_definitions = badiDefs;
+  // BAdI definitions
+  const badiDefs = membersNamed(root, 'enhs:badiDefinition').map(
+    ({ node }) => ({
+      name: attributeOf(node, 'enhs:name'),
+      shorttext: attributeOf(node, 'enhs:shorttext'),
+      interface: firstAttributeOn(node, 'enhs:interface', 'adtcore:name'),
+    }),
+  );
+  if (badiDefs.length > 0) metadata.badi_definitions = badiDefs;
 
-    // All atom:link rels
-    const links = membersNamed(document, 'atom:link').map(({ node }) => ({
-      href: attributeOf(node, 'href'),
-      rel: attributeOf(node, 'rel'),
-      type: attributeOf(node, 'type'),
-      title: attributeOf(node, 'title'),
-    }));
-    if (links.length > 0) metadata.links = links;
+  // All atom:link rels
+  const links = membersNamed(root, 'atom:link').map(({ node }) => ({
+    href: attributeOf(node, 'href'),
+    rel: attributeOf(node, 'rel'),
+    type: attributeOf(node, 'type'),
+    title: attributeOf(node, 'title'),
+  }));
+  if (links.length > 0) metadata.links = links;
 
-    logger?.info(`Parsed structured metadata for enhancement spot:`, metadata);
-    return metadata;
-  } catch (parseError) {
-    logger?.error('Failed to parse enhancement spot XML metadata:', parseError);
-    return {};
-  }
+  logger?.info(`Parsed structured metadata for enhancement spot:`, metadata);
+  return metadata;
 }
 
 /**
@@ -158,13 +146,15 @@ export async function handleGetEnhancementSpot(
 
     if (answer.ok) {
       const document = String(answer.getResult().value ?? '');
-      if (!document) {
-        return return_error(
-          `Failed to retrieve metadata for enhancement spot ${enhancementSpot}: SAP answered no document.`,
-        );
+      const root = enhancementRootOf(
+        document,
+        'enhs:objectData',
+        'enhs:enhancementSpot',
+      );
+      if (root === undefined) {
+        return return_error('Expected an ADT enhancement spot document');
       }
-      // Parse the XML to extract metadata
-      const metadata = parseEnhancementSpotMetadata(document);
+      const metadata = parseEnhancementSpotMetadata(root);
 
       const enhancementSpotResponse: EnhancementSpotResponse = {
         enhancement_spot: enhancementSpot,

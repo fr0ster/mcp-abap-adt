@@ -15,7 +15,8 @@ import {
   GUIDE_TOOL_NAMES,
   type ProviderView,
 } from '@mcp-abap-adt/lib/embeddable';
-import { registryOf, type ToolSet } from '@mcp-abap-adt/lib/tool-set';
+import type { ToolSet } from '@mcp-abap-adt/lib/tool-set';
+import { registryOf } from '../../../src/__tests__/helpers/tinySets';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
 import {
   COMPACT_GROUP_TOOLS,

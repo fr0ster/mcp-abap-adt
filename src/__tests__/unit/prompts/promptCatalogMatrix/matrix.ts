@@ -1,6 +1,6 @@
 /**
  * Nothing switched off is shown (prompt catalog spec §3.5, §6; owner,
- * 2026-12-15) — the cross product. Every set of `TOOL_SETS` × narrowing
+ * 2026-12-15) — the cross product. Every start of `STARTS` × narrowing
  * (none; the data tools off; each tool a row links — its page, its
  * requirements, its scripts' `@calls`, the run and resource tools — denied,
  * and script-only; each compact value a row links denied) × system kind
@@ -47,11 +47,12 @@
  * Runs in the unit suite: nothing leaves the process.
  */
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
 import { after, before, describe, it, mock } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
-import { TOOL_SETS } from '../../../../guides/src/__tests__/views';
+import { TOOL_SETS } from '../../../../../guides/src/__tests__/views';
 import {
   guidesProvider,
   type Link,
@@ -61,39 +62,46 @@ import {
   promptName,
   USE_CASES,
   WORKAROUNDS,
-} from '../../../../guides/src/index';
-import { scriptLibraryProvider } from '../../../../script-library/src/provider';
-import { InMemoryScriptRuns } from '../../../../script-runs/src/InMemoryScriptRuns';
-import { launcherResourceProviders } from '../../../../server-runtime/src/resourceProviders';
-import { MemoryResourceStore } from '../../../../server-runtime/src/resourceStore';
+} from '../../../../../guides/src/index';
+import { scriptLibraryProvider } from '../../../../../script-library/src/provider';
+import { InMemoryScriptRuns } from '../../../../../script-runs/src/InMemoryScriptRuns';
+import { launcherResourceProviders } from '../../../../../server-runtime/src/resourceProviders';
+import { MemoryResourceStore } from '../../../../../server-runtime/src/resourceStore';
 import {
   parseDeniedEntry,
   parseScriptOnlyEntry,
-} from '../../../lib/access/deniedActions';
-import { resetProcessLatchForTests } from '../../../lib/activeTools';
+} from '../../../../lib/access/deniedActions';
+import { resetProcessLatchForTests } from '../../../../lib/activeTools';
 import {
   ANALYTICS_CLIENTS,
   launchParagraph,
   scriptRunParagraph,
   subagentRouteParagraph,
-} from '../../../lib/prompts/analytics';
-import { renderInstruction } from '../../../lib/prompts/instruction';
-import { promptKitOf } from '../../../lib/prompts/kit';
+} from '../../../../lib/prompts/analytics';
+import { renderInstruction } from '../../../../lib/prompts/instruction';
+import { promptKitOf } from '../../../../lib/prompts/kit';
 import type {
   ProvidedPrompt,
   ResourceProvider,
-} from '../../../lib/resources/providers';
+} from '../../../../lib/resources/providers';
 import {
   offersValue,
   type ProviderView,
   runToolOf,
   type ViewTool,
-} from '../../../lib/resources/providerView';
-import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
-import { isScriptRunTool } from '../../../lib/scriptRuns/tools';
-import { registryOf, type ToolSet } from '../../../lib/toolSet';
-import { ProviderServer } from '../resources/providerStand';
-import { fakeRunner } from '../scriptRuns/runHarness';
+} from '../../../../lib/resources/providerView';
+import { ScriptRunOwner } from '../../../../lib/scriptRuns/owner';
+import { isScriptRunTool } from '../../../../lib/scriptRuns/tools';
+import type { ToolSet } from '../../../../lib/toolSet';
+import {
+  compactTinyHttpReadOnlyToolSet,
+  compactTinyHttpToolSet,
+  compactTinyReadOnlyToolSet,
+  compactTinyToolSet,
+  registryOf,
+} from '../../../helpers/tinySets';
+import { ProviderServer } from '../../resources/providerStand';
+import { fakeRunner } from '../../scriptRuns/runHarness';
 
 const OPERATIONS = [
   'create',
@@ -318,6 +326,22 @@ async function listedNames(client: Client): Promise<string[]> {
   return (await client.listPrompts()).prompts.map(({ name }) => name);
 }
 
+/**
+ * `read`, its answer kept by its argument: for a reading of a text, or of one
+ * view's page, which is the same each time. The cases repeat the same lines
+ * and the same links by the thousand.
+ */
+function kept<T>(read: (key: string) => T): (key: string) => T {
+  const answers = new Map<string, { readonly answer: T }>();
+  return (key) => {
+    const known = answers.get(key);
+    if (known !== undefined) return known.answer;
+    const answer = read(key);
+    answers.set(key, { answer });
+    return answer;
+  };
+}
+
 /** Asserts `request` is answered: no such prompt. */
 async function assertNotFound(
   request: Promise<unknown>,
@@ -358,9 +382,8 @@ function offersPart(tool: ViewTool, part: string, field = 'part'): boolean {
   return Array.isArray(values) && values.includes(part);
 }
 
-/** Whether `view` is tiny's: the core family under a model ceiling. */
-const isTiny = (view: ProviderView): boolean =>
-  view.setKind === 'core' && view.ceiling;
+/** Whether `view` is tiny's: either family under its model ceiling. */
+const isTiny = (view: ProviderView): boolean => view.ceiling;
 
 /** The tools `caller` may call in `view`. */
 const toolsOf = (
@@ -398,6 +421,31 @@ interface Reader {
   readonly view: ProviderView;
   readonly library: ResourceProvider | undefined;
   readonly guides: ResourceProvider;
+  /** The prompts the guides offer, on Streamable HTTP (`stateHandle`) or stdio. */
+  readonly offered: (stateHandle: boolean) => readonly ProvidedPrompt[];
+  /** Whether the library, and the guides, serve a URI in this view. */
+  readonly inLibrary: (uri: string) => boolean;
+  readonly inGuides: (uri: string) => boolean;
+}
+
+/** The reader of `view` with `library` (none: the guides alone). */
+function readerOf(
+  view: ProviderView,
+  library: ResourceProvider | undefined,
+): Reader {
+  const guides = guidesWith(library);
+  const offeredOn = (stateHandle: boolean): readonly ProvidedPrompt[] =>
+    guides.prompts?.(promptKitOf(view, stateHandle)) ?? [];
+  const onStdio = offeredOn(false);
+  const onHttp = offeredOn(true);
+  return {
+    view,
+    library,
+    guides,
+    offered: (stateHandle) => (stateHandle ? onHttp : onStdio),
+    inLibrary: kept((uri) => library?.read(uri, view) !== undefined),
+    inGuides: kept((uri) => guides.read(uri, view) !== undefined),
+  };
 }
 
 /**
@@ -446,16 +494,10 @@ function served(
   if ('script' in link) {
     // A tools prompt names no library script: the model takes each step.
     if (caller === 'model') return false;
-    return (
-      reader.library?.read(`${LIBRARY_PREFIX}${link.script}.js`, view) !==
-      undefined
-    );
+    return reader.inLibrary(`${LIBRARY_PREFIX}${link.script}.js`);
   }
   if ('hint' in link) {
-    return (
-      reader.guides.read(`${GUIDE_PREFIX}tools/${link.hint}`, view) !==
-      undefined
-    );
+    return reader.inGuides(`${GUIDE_PREFIX}tools/${link.hint}`);
   }
   return undefined;
 }
@@ -709,6 +751,18 @@ function linkedOf(full: ProviderView): {
   };
 }
 
+/**
+ * The starts walked: the guides' sets, and compact's two under `tiny` on each
+ * transport (`--set ro --profile tiny` is what its commands start with).
+ */
+const STARTS: Readonly<Record<string, ToolSet>> = {
+  ...TOOL_SETS,
+  'compact-tiny': compactTinyToolSet,
+  'compact-tiny-ro': compactTinyReadOnlyToolSet,
+  'compact-tiny-http': compactTinyHttpToolSet,
+  'compact-tiny-http-ro': compactTinyHttpReadOnlyToolSet,
+};
+
 /** The narrowings of a set whose view with everything on is `full`. */
 function narrowingsOf(full: ProviderView): Narrowing[] {
   const { tools, values } = linkedOf(full);
@@ -735,6 +789,11 @@ const tally = {
 
 /** Every tool name of every set on any kind: what a text may name. */
 const KNOWN = new Set<string>();
+
+/** What a line names: the known tools (read once every one is known), the library's URIs, the guides'. */
+const toolsNamed = kept((line) => toolsIn(line, KNOWN));
+const libraryUrisIn = kept((line) => urisOf(line, LIBRARY_PREFIX));
+const guideUrisIn = kept((line) => urisOf(line, GUIDE_PREFIX));
 
 /** The guides given `library` (none: the guides alone), as a launcher builds them. */
 const guidesWith = (library: ResourceProvider | undefined): ResourceProvider =>
@@ -776,7 +835,7 @@ function checkPrompt(
         `${name}: the script's URI`,
       );
       assert.ok(
-        reader.library?.read(uri.value, view) !== undefined,
+        reader.inLibrary(uri.value),
         `${name}: ${uri.value} is visible`,
       );
     }
@@ -785,23 +844,20 @@ function checkPrompt(
       if (caller === 'script') {
         assert.ok(!tools && isTiny(view), `${name}: a twin step on tiny only`);
       }
-      for (const { name: tool, value } of toolsIn(line, KNOWN)) {
+      for (const { name: tool, value } of toolsNamed(line)) {
         assert.ok(
           callable(view, caller, tool, value),
           `${name}: ${tool}${value === undefined ? '' : ` ${value}`} is the ${caller}'s\n${line}`,
         );
       }
-      for (const uri of urisOf(line, LIBRARY_PREFIX)) {
+      for (const uri of libraryUrisIn(line)) {
         assert.ok(
-          !tools && reader.library?.read(uri, view) !== undefined,
+          !tools && reader.inLibrary(uri),
           `${name}: ${uri} is visible\n${line}`,
         );
       }
-      for (const uri of urisOf(line, GUIDE_PREFIX)) {
-        assert.ok(
-          reader.guides.read(uri, view) !== undefined,
-          `${name}: ${uri} is served\n${line}`,
-        );
+      for (const uri of guideUrisIn(line)) {
+        assert.ok(reader.inGuides(uri), `${name}: ${uri} is served\n${line}`);
       }
     }
     if (tools) {
@@ -829,7 +885,7 @@ function checkPrompt(
       );
       // A step to take: a tool of the model's, a tool hint or a workaround.
       assert.ok(
-        toolsIn(text, KNOWN).length > 0 ||
+        toolsNamed(text).length > 0 ||
           urisOf(text, `${GUIDE_PREFIX}tools/`).length > 0 ||
           urisOf(text, `${GUIDE_PREFIX}workaround/`).length > 0,
         `${name}: a step to take`,
@@ -873,27 +929,32 @@ function checkPrompt(
   }
 }
 
+/** The reader of `view` with the library `mode`; `every` shows what `full` shows. */
+function readerIn(
+  mode: LibraryMode,
+  view: ProviderView,
+  full: ProviderView,
+): Reader {
+  if (mode === 'absent') return readerOf(view, undefined);
+  return readerOf(
+    view,
+    mode === 'served' ? scriptLibraryProvider() : everyScript(full),
+  );
+}
+
 /**
- * Checks what the guides offer in `view` with the library `mode`, on both
- * transports: what is listed, and every text.
+ * Checks what the guides offer through `reader`, the library in `mode`, on
+ * both transports: what is listed, and every text.
  */
 function checkListing(
   label: string,
-  view: ProviderView,
+  reader: Reader,
   kind: Kind,
   mode: LibraryMode,
-  full: ProviderView,
 ): void {
-  const library =
-    mode === 'absent'
-      ? undefined
-      : mode === 'served'
-        ? scriptLibraryProvider()
-        : everyScript(full);
-  const guides = guidesWith(library);
-  const reader: Reader = { view, library, guides };
+  const { view } = reader;
   for (const stateHandle of HANDLES) {
-    const prompts = guides.prompts?.(promptKitOf(view, stateHandle)) ?? [];
+    const prompts = reader.offered(stateHandle);
     tally.listings += 1;
     const names = prompts.map(({ name }) => name);
     const where = `${label} library ${mode} handle ${stateHandle}`;
@@ -972,7 +1033,7 @@ function checkLibrary(label: string, view: ProviderView, kind: Kind): void {
 }
 
 /** The view of `set` with everything on, on `kind`. */
-async function fullView(
+async function readFullView(
   set: ToolSet,
   transport: 'stdio' | 'http',
   kind: Kind,
@@ -989,6 +1050,23 @@ async function fullView(
   });
   await server.close();
   return server.view;
+}
+
+/** The full views read, by set, transport and kind: a view is data, asked for twice by every file. */
+const FULL_VIEWS = new Map<ToolSet, Map<string, Promise<ProviderView>>>();
+
+/** {@link readFullView}, read once. */
+function fullView(
+  set: ToolSet,
+  transport: 'stdio' | 'http',
+  kind: Kind,
+): Promise<ProviderView> {
+  const ofSet = FULL_VIEWS.get(set) ?? new Map<string, Promise<ProviderView>>();
+  FULL_VIEWS.set(set, ofSet);
+  const key = `${transport} ${kind}`;
+  const known = ofSet.get(key) ?? readFullView(set, transport, kind);
+  ofSet.set(key, known);
+  return known;
 }
 
 /**
@@ -1037,10 +1115,11 @@ function casesOf(narrowings: readonly Narrowing[]): Case[] {
   return cases;
 }
 
-/** The set whose tools tiny's scripts reach: core for tiny, core-ro for tiny-ro. */
+/** The whole set a tiny start's scripts reach: core's or compact's, `ro` or `rw`. */
 function reachedBy(setName: string): string | undefined {
-  if (!setName.startsWith('tiny')) return undefined;
-  return setName.endsWith('-ro') ? 'core-ro' : 'core';
+  if (!setName.includes('tiny')) return undefined;
+  const family = setName.startsWith('compact') ? 'compact' : 'core';
+  return setName.endsWith('-ro') ? `${family}-ro` : family;
 }
 
 /**
@@ -1059,7 +1138,7 @@ function checkTinyReach(
     assert.deepEqual(
       [...view.scriptTools.keys()].sort(),
       [...reached.scriptTools.keys()].sort(),
-      `${label}: tiny's scripts reach the whole core set`,
+      `${label}: tiny's scripts reach the whole set of its family`,
     );
   }
   for (const entry of narrowing.denied ?? []) {
@@ -1075,16 +1154,17 @@ function checkTinyReach(
   }
 }
 
-/** Walks the cases of the set `setName`. */
-async function walk(setName: string): Promise<void> {
-  const set = TOOL_SETS[setName];
+/** Walks the cases of the start `setName` on `kinds`. */
+async function walk(setName: string, kinds: readonly Kind[]): Promise<void> {
+  const set = STARTS[setName];
   assert.ok(set);
   const transport = setName.includes('-http') ? 'http' : 'stdio';
   const fulls = new Map<Kind, ProviderView>();
   const reaches = new Map<Kind, ProviderView>();
   const reachedName = reachedBy(setName);
   const reachedSet =
-    reachedName === undefined ? undefined : TOOL_SETS[reachedName];
+    reachedName === undefined ? undefined : STARTS[reachedName];
+  // The narrowings are the same whatever the file walks: `onprem`'s full view gives them.
   for (const kind of KINDS) {
     fulls.set(kind, await fullView(set, transport, kind));
     if (reachedSet !== undefined) {
@@ -1093,9 +1173,10 @@ async function walk(setName: string): Promise<void> {
   }
   const onprem = fulls.get('onprem');
   assert.ok(onprem);
-  for (const { narrowing, kind, nestingDepth, sessionKeys } of casesOf(
-    narrowingsOf(onprem),
-  )) {
+  const cases = casesOf(narrowingsOf(onprem)).filter((each) =>
+    kinds.includes(each.kind),
+  );
+  for (const { narrowing, kind, nestingDepth, sessionKeys } of cases) {
     const full = fulls.get(kind);
     assert.ok(full);
     const label = `${setName} ${narrowing.label} ${kind} nesting ${nestingDepth} keys ${sessionKeys}`;
@@ -1115,11 +1196,8 @@ async function walk(setName: string): Promise<void> {
       checkTinyReach(label, view, narrowing, reaches.get(kind));
       // The server lists the operations, then what the guides offer.
       const listed = await listedNames(client);
-      const offered = (
-        guidesWith(scriptLibraryProvider()).prompts?.(
-          promptKitOf(view, false),
-        ) ?? []
-      ).map(({ name }) => name);
+      const served = readerIn('served', view, full);
+      const offered = served.offered(false).map(({ name }) => name);
       assert.deepEqual(
         listed.filter((name) => !OPERATIONS.includes(name)),
         offered,
@@ -1135,7 +1213,8 @@ async function walk(setName: string): Promise<void> {
         );
       }
       for (const mode of LIBRARY_MODES) {
-        checkListing(label, view, kind, mode, full);
+        const reader = mode === 'served' ? served : readerIn(mode, view, full);
+        checkListing(label, reader, kind, mode);
       }
       checkLibrary(label, view, kind);
     } finally {
@@ -1144,11 +1223,12 @@ async function walk(setName: string): Promise<void> {
   }
 }
 
-describe('nothing switched off is shown, over every set and switch', () => {
+/** What every matrix file does first and last: the names a text may hold, and the count. */
+function matrixHooks(): void {
   before(async () => {
     mock.method(console, 'error', () => {});
     // Every tool any set lists on any kind: what a text may name.
-    for (const [setName, set] of Object.entries(TOOL_SETS)) {
+    for (const [setName, set] of Object.entries(STARTS)) {
       const transport = setName.includes('-http') ? 'http' : 'stdio';
       for (const kind of KINDS) {
         const view = await fullView(set, transport, kind);
@@ -1167,137 +1247,215 @@ describe('nothing switched off is shown, over every set and switch', () => {
     mock.restoreAll();
     process.stderr.write(`prompt matrix: ${JSON.stringify(tally)}\n`);
   });
+}
 
-  for (const setName of Object.keys(TOOL_SETS)) {
-    it(`${setName}: every narrowing, kind, library, nesting, keys, client and transport`, async () => {
-      await walk(setName);
+/**
+ * The files of the walk, each a start and the system kinds it walks, so they
+ * fit the limit of one file and run side by side. The starts with the most
+ * cases are cut by kind, which a case has one of, so no server starts twice:
+ * `onprem`, where the most is listed, goes with `legacy`, where nothing is.
+ * `together.test.ts` checks that every start and kind is walked by exactly
+ * one file.
+ */
+const WALKS = {
+  'core.onprem-legacy': { start: 'core', kinds: ['onprem', 'legacy'] },
+  'core.cloud-none': { start: 'core', kinds: ['cloud', 'none'] },
+  'core-ro': { start: 'core-ro', kinds: KINDS },
+  compact: { start: 'compact', kinds: KINDS },
+  'compact-ro': { start: 'compact-ro', kinds: KINDS },
+  'tiny.onprem-legacy': { start: 'tiny', kinds: ['onprem', 'legacy'] },
+  'tiny.cloud': { start: 'tiny', kinds: ['cloud'] },
+  'tiny.none': { start: 'tiny', kinds: ['none'] },
+  'tiny-ro': { start: 'tiny-ro', kinds: KINDS },
+  'tiny-http.onprem-legacy': {
+    start: 'tiny-http',
+    kinds: ['onprem', 'legacy'],
+  },
+  'tiny-http.cloud': { start: 'tiny-http', kinds: ['cloud'] },
+  'tiny-http.none': { start: 'tiny-http', kinds: ['none'] },
+  'tiny-http-ro': { start: 'tiny-http-ro', kinds: KINDS },
+  'compact-tiny.onprem-legacy': {
+    start: 'compact-tiny',
+    kinds: ['onprem', 'legacy'],
+  },
+  'compact-tiny.cloud-none': {
+    start: 'compact-tiny',
+    kinds: ['cloud', 'none'],
+  },
+  'compact-tiny-ro': { start: 'compact-tiny-ro', kinds: KINDS },
+  'compact-tiny-http.onprem-legacy': {
+    start: 'compact-tiny-http',
+    kinds: ['onprem', 'legacy'],
+  },
+  'compact-tiny-http.cloud-none': {
+    start: 'compact-tiny-http',
+    kinds: ['cloud', 'none'],
+  },
+  'compact-tiny-http-ro': { start: 'compact-tiny-http-ro', kinds: KINDS },
+} as const satisfies Readonly<
+  Record<string, { readonly start: string; readonly kinds: readonly Kind[] }>
+>;
+
+/** The walk `name` of `WALKS`: the file `<name>.test.ts`. */
+export function describeMatrixOf(name: keyof typeof WALKS): void {
+  const { start, kinds } = WALKS[name];
+  describe(`nothing switched off is shown, over every switch of ${start} on ${kinds.join(', ')}`, () => {
+    matrixHooks();
+
+    it(`${start}: every narrowing, library, nesting, keys, client and transport`, async () => {
+      await walk(start, kinds);
     });
-  }
+  });
+}
 
-  it('everything on is shown: full core and full compact their 37 rows, tiny its 16, each answered by prompts/get', async () => {
-    for (const [setName, rows] of [
-      ['core', CATALOG],
-      ['compact', CATALOG],
-      ['tiny', SCRIPTS_NAMES],
-    ] as const) {
-      const set = TOOL_SETS[setName];
-      assert.ok(set);
-      for (const sessionKeys of KEYS) {
-        const server = await serverOf({
-          set,
-          transport: 'stdio',
-          narrowing: { label: 'none' },
-          kind: 'onprem',
-          nestingDepth: 1,
-          sessionKeys,
-          library: true,
-          guides: true,
-        });
-        try {
-          const listed = await listedNames(server.client);
-          assert.deepEqual(
-            listed.filter((name) => !OPERATIONS.includes(name)),
-            rows,
-            setName,
-          );
-          // Each listed row, asked with valid arguments, answers the text the guides render.
-          const prompts =
-            guidesWith(scriptLibraryProvider()).prompts?.(
-              promptKitOf(server.view, false),
-            ) ?? [];
-          // Tiny words a tool step as a call inside a script of the model's own.
-          let scriptCalls = 0;
-          for (const prompt of prompts) {
-            const client =
-              TOOLS_NAMES.includes(prompt.name) &&
-              !('client' in prompt.argsSchema)
-                ? undefined
-                : 'other';
-            const args = argumentsFor(prompt, client);
-            const { messages } = await server.client.getPrompt({
-              name: prompt.name,
-              arguments: args,
-            });
-            const content = messages[0]?.content;
-            assert.ok(content && 'text' in content, prompt.name);
-            assert.equal(
-              content.text,
-              renderInstruction(prompt.instruction(args)),
-              `${setName} ${prompt.name}`,
+/** What is checked over all the starts at once. */
+export function describeMatrixTogether(): void {
+  describe('nothing switched off is shown, over every start together', () => {
+    matrixHooks();
+
+    it('every start and system kind is walked by exactly one file', () => {
+      const walked = Object.values(WALKS).flatMap(({ start, kinds }) =>
+        kinds.map((kind) => `${start} ${kind}`),
+      );
+      const every = Object.keys(STARTS).flatMap((start) =>
+        KINDS.map((kind) => `${start} ${kind}`),
+      );
+      assert.deepEqual(walked.sort(), every.sort());
+      const files = readdirSync(__dirname)
+        .filter((file) => file.endsWith('.test.js'))
+        .map((file) => file.slice(0, -'.test.js'.length));
+      assert.deepEqual(
+        files.sort(),
+        [...Object.keys(WALKS), 'together'].sort(),
+      );
+    });
+
+    it('everything on is shown: full core and full compact their 37 rows, tiny of both their 16, each answered by prompts/get', async () => {
+      for (const [setName, rows] of [
+        ['core', CATALOG],
+        ['compact', CATALOG],
+        ['tiny', SCRIPTS_NAMES],
+        ['compact-tiny', SCRIPTS_NAMES],
+      ] as const) {
+        const set = STARTS[setName];
+        assert.ok(set);
+        for (const sessionKeys of KEYS) {
+          const server = await serverOf({
+            set,
+            transport: 'stdio',
+            narrowing: { label: 'none' },
+            kind: 'onprem',
+            nestingDepth: 1,
+            sessionKeys,
+            library: true,
+            guides: true,
+          });
+          try {
+            const listed = await listedNames(server.client);
+            assert.deepEqual(
+              listed.filter((name) => !OPERATIONS.includes(name)),
+              rows,
+              setName,
             );
-            scriptCalls += content.text
-              .split('\n')
-              .filter((line) => line.startsWith(SCRIPT_CALL)).length;
+            // Each listed row, asked with valid arguments, answers the text the guides render.
+            const prompts =
+              guidesWith(scriptLibraryProvider()).prompts?.(
+                promptKitOf(server.view, false),
+              ) ?? [];
+            // Tiny words a tool step as a call inside a script of the model's own.
+            let scriptCalls = 0;
+            for (const prompt of prompts) {
+              const client =
+                TOOLS_NAMES.includes(prompt.name) &&
+                !('client' in prompt.argsSchema)
+                  ? undefined
+                  : 'other';
+              const args = argumentsFor(prompt, client);
+              const { messages } = await server.client.getPrompt({
+                name: prompt.name,
+                arguments: args,
+              });
+              const content = messages[0]?.content;
+              assert.ok(content && 'text' in content, prompt.name);
+              assert.equal(
+                content.text,
+                renderInstruction(prompt.instruction(args)),
+                `${setName} ${prompt.name}`,
+              );
+              scriptCalls += content.text
+                .split('\n')
+                .filter((line) => line.startsWith(SCRIPT_CALL)).length;
+            }
+            assert.equal(
+              scriptCalls > 0,
+              isTiny(server.view),
+              `${setName}: ${scriptCalls} script-call lines`,
+            );
+          } finally {
+            await server.close();
           }
-          assert.equal(
-            scriptCalls > 0,
-            setName === 'tiny',
-            `${setName}: ${scriptCalls} script-call lines`,
-          );
-        } finally {
-          await server.close();
         }
       }
-    }
-  });
+    });
 
-  it('with the guides off, no prompt — the operation prompts alone with --tool-prompts=on — on every set, kind and library', async () => {
-    for (const [setName, set] of Object.entries(TOOL_SETS)) {
-      const transport = setName.includes('-http') ? 'http' : 'stdio';
-      for (const kind of KINDS) {
-        for (const library of [true, false]) {
-          for (const toolPrompts of [false, true]) {
-            const server = await serverOf({
-              set,
-              transport,
-              narrowing: { label: 'none' },
-              kind,
-              nestingDepth: 1,
-              sessionKeys: 2,
-              library,
-              guides: false,
-              toolPrompts,
-            });
-            try {
-              const label = `${setName} ${kind} library ${library} tool prompts ${toolPrompts}`;
-              const listed = await listedNames(server.client);
-              if (!toolPrompts) {
-                // Nothing to list: no prompts capability, as any server with no prompt.
-                assert.equal(
-                  server.client.getServerCapabilities()?.prompts,
-                  undefined,
+    it('with the guides off, no prompt — the operation prompts alone with --tool-prompts=on — on every set, kind and library', async () => {
+      for (const [setName, set] of Object.entries(STARTS)) {
+        const transport = setName.includes('-http') ? 'http' : 'stdio';
+        for (const kind of KINDS) {
+          for (const library of [true, false]) {
+            for (const toolPrompts of [false, true]) {
+              const server = await serverOf({
+                set,
+                transport,
+                narrowing: { label: 'none' },
+                kind,
+                nestingDepth: 1,
+                sessionKeys: 2,
+                library,
+                guides: false,
+                toolPrompts,
+              });
+              try {
+                const label = `${setName} ${kind} library ${library} tool prompts ${toolPrompts}`;
+                const listed = await listedNames(server.client);
+                if (!toolPrompts) {
+                  // Nothing to list: no prompts capability, as any server with no prompt.
+                  assert.equal(
+                    server.client.getServerCapabilities()?.prompts,
+                    undefined,
+                    label,
+                  );
+                  for (const name of OPERATIONS) {
+                    await assertNotFound(
+                      server.client.getPrompt({ name, arguments: {} }),
+                      `${label} ${name}`,
+                    );
+                  }
+                }
+                assert.deepEqual(
+                  listed.filter((name) => !OPERATIONS.includes(name)),
+                  [],
                   label,
                 );
-                for (const name of OPERATIONS) {
+                if (kind === 'legacy' || !toolPrompts) {
+                  assert.deepEqual(listed, [], label);
+                }
+                if (setName === 'core' && kind === 'onprem' && toolPrompts) {
+                  assert.deepEqual([...listed].sort(), [...OPERATIONS].sort());
+                }
+                for (const name of CATALOG) {
                   await assertNotFound(
                     server.client.getPrompt({ name, arguments: {} }),
                     `${label} ${name}`,
                   );
                 }
+              } finally {
+                await server.close();
               }
-              assert.deepEqual(
-                listed.filter((name) => !OPERATIONS.includes(name)),
-                [],
-                label,
-              );
-              if (kind === 'legacy' || !toolPrompts) {
-                assert.deepEqual(listed, [], label);
-              }
-              if (setName === 'core' && kind === 'onprem' && toolPrompts) {
-                assert.deepEqual([...listed].sort(), [...OPERATIONS].sort());
-              }
-              for (const name of CATALOG) {
-                await assertNotFound(
-                  server.client.getPrompt({ name, arguments: {} }),
-                  `${label} ${name}`,
-                );
-              }
-            } finally {
-              await server.close();
             }
           }
         }
       }
-    }
+    });
   });
-});
+}

@@ -20,9 +20,10 @@
  * - the bindings (`part: "enhancements"`) of a program, an include, a class
  *   and a function group, against `GetEnhancements` of the same object: the
  *   same implementations, compared both ways. On premise the hosts come from
- *   the plugins the search finds: ENHOBJ names the objects each hooks, and
- *   the first of a type whose bindings core lists is read; a type with none
- *   is skipped with that reason. On the cloud SAP reads no plugin, so no
+ *   the plugins the search answers: ENHOBJ names the objects each hooks, and
+ *   the first of a type that core lists with its plugin is read; the plugin
+ *   must be in both lists. A type ENHOBJ names none of is skipped with that
+ *   reason. On the cloud SAP reads no plugin, so no
  *   host known to have one is found there: the case states that SAP answers
  *   the read of a host and refuses none (measured for a class and a function
  *   group in adt-clients' corpus, `headers/abap-cloud`; not yet for a
@@ -97,17 +98,17 @@ function expectBindings(
   const bindings = payloadOf(succeeded(`HandlerGet ${host.name}`, compact));
   assert.equal(member(bindings, 'object_name'), host.name);
   assert.equal(member(bindings, 'object_type'), objectType);
-  assert.deepEqual(
-    namesOf(member(bindings, 'implementations')),
-    host.implementations,
-  );
+  const listed = namesOf(member(bindings, 'implementations'));
+  assert.deepEqual(listed, host.implementations);
+  if (host.plugin !== undefined) assert.ok(listed.includes(host.plugin));
 }
 
 type HostType = 'program' | 'include' | 'class' | 'function_group';
 
-/** An object, with the implementations core lists of it. */
+/** An object, with the implementations core lists of it; `plugin`, one known to hook it. */
 interface Host {
   readonly name: string;
+  readonly plugin?: string;
   readonly implementations: readonly string[];
 }
 
@@ -125,17 +126,23 @@ const inHundreds = (list: readonly string[]): string[][] =>
     list.slice(part * 100, (part + 1) * 100),
   );
 
-/** The objects of `type` `plugins` hook, by ENHOBJ. */
+/** A plugin and an object it hooks. */
+interface Hook {
+  readonly plugin: string;
+  readonly name: string;
+}
+
+/** The objects of `type` each of `plugins` hooks, by ENHOBJ. */
 async function hooked(
   plugins: readonly string[],
   type: HostType,
-): Promise<string[]> {
+): Promise<Hook[]> {
   const named = plugins.map((name) => `'${name}'`).join(', ');
   const read = succeeded(
     'GetSqlQuery ENHOBJ',
     await livePrepare('GetSqlQuery', {
-      sql_query: `SELECT DISTINCT obj_name FROM enhobj WHERE version = 'A' AND obj_type = '${HOST_OBJECTS[type]}' AND enhname IN ( ${named} )`,
-      row_number: 100,
+      sql_query: `SELECT DISTINCT enhname, obj_name FROM enhobj WHERE version = 'A' AND obj_type = '${HOST_OBJECTS[type]}' AND enhname IN ( ${named} )`,
+      row_number: 1000,
       detail: 'medium',
     }),
   );
@@ -143,41 +150,45 @@ async function hooked(
   assert.ok(Array.isArray(listed), read.text);
   return (
     listed
-      .map((row) => String(member(row, 'OBJ_NAME')))
+      .map((row) => ({
+        plugin: String(member(row, 'ENHNAME')),
+        name: String(member(row, 'OBJ_NAME')),
+      }))
       // A function group's main program: compact reads it as its group.
-      .filter((name) => type !== 'program' || !name.startsWith('SAPL'))
+      .filter(({ name }) => type !== 'program' || !name.startsWith('SAPL'))
   );
 }
 
 /**
- * The first object of `type` the plugins hook whose bindings core lists some
- * of; undefined where none does. Hosts SAP refused tell nothing about that:
- * with one of them and no host found the case fails, with SAP's answer.
+ * A host of `type` of the plugins the first search answered (that set, no
+ * more): the first whose bindings core lists with the plugin ENHOBJ names
+ * for it. Undefined where ENHOBJ names no object of the type for any of
+ * them. Where it names some and core lists the plugin on none, the case
+ * fails, with each object's answer.
  */
 async function hostWithPlugins(type: HostType): Promise<Host | undefined> {
-  const plugins = names.plugins ?? [];
-  const tried = new Set<string>();
-  let refused: LiveAnswer | undefined;
-  for (const some of inHundreds(plugins)) {
-    for (const name of await hooked(some, type)) {
-      if (tried.has(name)) continue;
-      tried.add(name);
+  const failed: string[] = [];
+  for (const some of inHundreds(names.plugins ?? [])) {
+    for (const { plugin, name } of await hooked(some, type)) {
       const read = await coreRead(type, name);
       if (read.isError) {
-        refused ??= read;
+        failed.push(`${name}: ${read.text}`);
         continue;
       }
       const implementations = coreNames(read);
-      if (implementations.length > 0) return { name, implementations };
+      if (implementations.includes(plugin)) {
+        return { name, plugin, implementations };
+      }
+      failed.push(`${name}: ${plugin} is not listed`);
     }
   }
-  if (refused !== undefined) succeeded(`GetEnhancements of a ${type}`, refused);
+  assert.deepEqual(failed, [], `GetEnhancements of each ${type} ENHOBJ names`);
   return undefined;
 }
 
-/** The reason a case without a host is skipped with. */
+/** The reason a case without a host is skipped with: what was checked. */
 const noHost = (type: HostType) =>
-  `no ${type} of this system lists a source code plugin the search finds`;
+  `ENHOBJ names no ${type} as a host of the ${names.plugins?.length ?? 0} source code plugins the search answered${type === 'program' ? ' (main programs of function groups aside)' : ''}`;
 
 /**
  * What the search found: the first BAdI spot, the source code plugins, and

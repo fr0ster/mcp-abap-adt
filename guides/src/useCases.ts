@@ -322,7 +322,11 @@ export const USE_CASES: readonly UseCase[] = [
         ],
       },
       {
-        text: 'Find out whether code outside the object runs inside it: the bindings of the program, include, class or function group that holds the flow list the active source code plug-ins added there. SAP’s own objects carry them too. A program’s or function group’s bindings leave out those of its includes: ask each include by its name, or give `include_nested` with the host.',
+        text: {
+          core: 'Find out whether code outside the object runs inside it: the bindings of the program, include, class or function group that holds the flow list the active source code plug-ins added there. SAP’s own objects carry them too. A program’s or function group’s bindings leave out those of its includes: ask each include by its name, or give `include_nested` with the host. Name the object’s type as `object_type`: `program`, `include`, `class` or `function_group`.',
+          compact:
+            'Find out whether code outside the object runs inside it: the bindings of the program, include, class or function group that holds the flow list the active source code plug-ins added there. SAP’s own objects carry them too. A program’s or function group’s bindings leave out those of its includes: ask each include by its name, or give `include_nested` with the host.',
+        },
         needs: [{ anyOf: ENHANCEMENT_BINDINGS }],
         see: ENHANCEMENT_BINDINGS,
       },
@@ -450,7 +454,11 @@ export const USE_CASES: readonly UseCase[] = [
         ],
       },
       {
-        text: 'For an impact assessment, find out which enhancements run inside the object you change: the bindings of the program, include, class or function group list the active source code plug-ins added there. One at the place you change is affected, and it can change what your code does. A program’s or function group’s bindings leave out those of its includes: ask each include by its name, or give `include_nested` with the host.',
+        text: {
+          core: 'For an impact assessment, find out which enhancements run inside the object you change: the bindings of the program, include, class or function group list the active source code plug-ins added there. One at the place you change is affected, and it can change what your code does. A program’s or function group’s bindings leave out those of its includes: ask each include by its name, or give `include_nested` with the host. Name the object’s type as `object_type`: `program`, `include`, `class` or `function_group`.',
+          compact:
+            'For an impact assessment, find out which enhancements run inside the object you change: the bindings of the program, include, class or function group list the active source code plug-ins added there. One at the place you change is affected, and it can change what your code does. A program’s or function group’s bindings leave out those of its includes: ask each include by its name, or give `include_nested` with the host.',
+        },
         needs: [{ anyOf: ENHANCEMENT_BINDINGS }],
         see: ENHANCEMENT_BINDINGS,
       },

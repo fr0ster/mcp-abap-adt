@@ -241,6 +241,13 @@ describe('a page whose requirements are gone', () => {
         for (const text of [onprem, cloud]) {
           assert.ok(text.includes('do not list its class enhancements'), text);
           assert.ok(text.includes('give `include_nested`'), text);
+          assert.equal(
+            text.includes(
+              '`object_type`: `program`, `include`, `class` or `function_group`',
+            ),
+            set === fullToolSet,
+            text,
+          );
         }
         assert.ok(onprem.includes(`\`${script}\``), onprem);
         assert.ok(onprem.includes(`\`${page}\``), onprem);

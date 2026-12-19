@@ -10,7 +10,8 @@
  * changelog, the migration guides, the former sets' lists) and the working
  * documents under `docs/superpowers`.
  *
- * Runs in the unit suite; it reads the checkout and nothing leaves the process.
+ * In the platform part because it starts `git`, which lists the tracked files;
+ * it reads the checkout and changes nothing.
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -51,7 +52,7 @@ const RECORDS = [
   'docs/MIGRATION-',
   'docs/superpowers/',
   'tests/fixtures/sets/former-sets.json',
-  'src/__tests__/unit/packages/removedPackages.test.ts',
+  'src/__tests__/unit/platform/removedPackages.test.ts',
 ];
 
 const isTokenCharacter = (character: string): boolean =>

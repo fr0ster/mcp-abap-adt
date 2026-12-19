@@ -114,6 +114,7 @@ import {
   type ServedTransport,
   type ToolSetKind,
 } from './config/binaries';
+import { FULL_PROFILE, TINY_PROFILE } from './config/profiles';
 import type { ToolSetName } from './config/toolSetName';
 import { AbapGitHandlersGroup } from './handlers/groups/AbapGitHandlersGroup.js';
 import { BackgroundRunHandlersGroup } from './handlers/groups/BackgroundRunHandlersGroup.js';
@@ -146,6 +147,7 @@ import {
 import { listedTool, statedEnvironment } from './listedTool';
 import { ResourceHandlersGroup } from './resources/group';
 import { GUIDE_TOOL_NAMES } from './resources/guideTools';
+import type { ProfileRules } from './resources/ownProfiles';
 import {
   type ProviderView,
   providerViewOf,
@@ -179,6 +181,7 @@ export {
   type ToolSetKind,
 } from './config/binaries';
 export type { ToolSetName } from './config/toolSetName';
+export type { ProfileRules } from './resources/ownProfiles';
 export {
   type ProfileGrants,
   type ToolAccessOptions,
@@ -974,6 +977,7 @@ export interface FamilyNames {
  * the tools a server adds beside its set (resources, guides, `UseProfile`).
  */
 function servableNames(tools: ToolSets): readonly string[] {
+  const compact = familyOf(tools.rw) === 'compact';
   const context = noConnectionContext();
   const transports: readonly ServedTransport[] = ['stdio', 'http'];
   return [
@@ -985,10 +989,22 @@ function servableNames(tools: ToolSets): readonly string[] {
       ),
       new ResourceHandlersGroup(context),
     ]),
+    ...(compact
+      ? [...COMPACT_READ_ONLY_TOOL_NAMES, ...COMPACT_MODIFY_TOOL_NAMES]
+      : []),
     ...GUIDE_TOOL_NAMES,
     USE_PROFILE,
   ];
 }
+
+/** The compact sets without the halves their packages build: for their names, which lib holds as constants. */
+const compactNameSets = (): ToolSets =>
+  compactToolSetsOf({
+    readOnly: () => [],
+    data: () => [],
+    modify: () => [],
+    run: () => [],
+  });
 
 /**
  * The names of the family `tools` is, and of both families. A tool only this
@@ -997,19 +1013,11 @@ function servableNames(tools: ToolSets): readonly string[] {
  */
 export function familyNames(tools: ToolSets): FamilyNames {
   const own = servableNames(tools);
-  const halves: CompactHalves = {
-    readOnly: () => [],
-    data: () => [],
-    modify: () => [],
-    run: () => [],
-  };
   const both = [
     ...new Set([
       ...own,
       ...servableNames(coreToolSets),
-      ...servableNames(compactToolSetsOf(halves)),
-      ...COMPACT_READ_ONLY_TOOL_NAMES,
-      ...COMPACT_MODIFY_TOOL_NAMES,
+      ...servableNames(compactNameSets()),
     ]),
   ];
   return {
@@ -1020,6 +1028,35 @@ export function familyNames(tools: ToolSets): FamilyNames {
         ? unmatchedAsNamed(both, list)
         : unmatchedAmong(both, list),
   };
+}
+
+/**
+ * What a server of the family `tools` is judges an own profile by. The
+ * family's names are gathered at the first judgement. `taken`: the names no
+ * own profile may take, each with whose it is; not given, `tiny` and `full`.
+ */
+export function profileRulesOf(
+  tools: ToolSets,
+  taken: ReadonlyMap<string, string> = new Map(
+    [TINY_PROFILE, FULL_PROFILE].map((name) => [name, 'a shipped profile']),
+  ),
+): ProfileRules {
+  let names: FamilyNames | undefined;
+  return {
+    family: familyOf(tools.rw),
+    unmatched: (list) => {
+      names ??= familyNames(tools);
+      return names.unmatched(list);
+    },
+    taken,
+  };
+}
+
+/** The rules of a server whose host gives none: its family's own. */
+export function defaultProfileRules(family: BinaryFamily): ProfileRules {
+  return profileRulesOf(
+    family === 'compact' ? compactNameSets() : coreToolSets,
+  );
 }
 
 /**

@@ -17,15 +17,20 @@
  * other list: what is denied, and what scripts alone reach, stands in
  * `restrictions`.
  */
-import { parseAllowedEntry } from '../access/deniedActions.js';
+import {
+  type AllowedEntry,
+  type DeniedActions,
+  parseAllowedEntry,
+} from '../access/deniedActions.js';
 import type { ToolProfile } from '../access/toolAccess.js';
 import { isJsonObject, type JsonValue } from '../json.js';
-import { readEntries } from './accessRestrictions.js';
+import { type ReadEntries, readEntries } from './accessRestrictions.js';
 import {
   type Parameter,
   ParameterRefusal,
   type YamlMapping,
 } from './authParameters.js';
+import type { BinaryFamily } from './binaries.js';
 import type { YamlConfig } from './yamlConfig.js';
 
 export const PROFILE_CLI = '--profile';
@@ -33,8 +38,8 @@ export const PROFILE_ENV = 'MCP_PROFILE';
 export const PROFILE_YAML = 'profile';
 export const PROFILES_YAML = 'profiles';
 
-/** The one key a profile in YAML holds: the list of what it shows. */
-const PROFILE_LIST = 'allow-actions';
+/** The key of a profile's list, the one key a profile in the config file holds: what it shows. */
+export const PROFILE_LIST = 'allow-actions';
 
 /**
  * The profile `tiny`: the model works with the script runs, the guides, the
@@ -70,6 +75,73 @@ export const PROFILE_ROW: Parameter = {
 /** The form the list of the custom profile `name` is read from. */
 export function profileListForm(name: string): string {
   return `${PROFILES_YAML}.${name}.${PROFILE_LIST} (config file)`;
+}
+
+/** A profile's list as read: its entries, and every fault of its grammar. */
+export interface ReadProfileList extends ReadEntries<AllowedEntry> {
+  /** No list, or an empty one. */
+  readonly listsNothing: boolean;
+}
+
+/** The list of a profile, stated in `form` (the config file's, a stored document's). */
+export function readProfileList(
+  raw: JsonValue | undefined,
+  form: string,
+): ReadProfileList {
+  const { entries, faults } = readEntries(raw ?? [], form, parseAllowedEntry);
+  return {
+    entries,
+    faults,
+    listsNothing: entries.length === 0 && faults.length === 0,
+  };
+}
+
+/** The fault of the entries of `form` that name nothing in `family`; none where every one does. */
+export function namesNothingFaults(
+  form: string,
+  family: string,
+  unmatched: readonly string[],
+): readonly string[] {
+  return unmatched.length === 0
+    ? []
+    : [
+        `${form} names nothing among the ${family} tools: ${unmatched.map((entry) => `"${entry}"`).join(', ')}`,
+      ];
+}
+
+/**
+ * What is wrong with the list a profile states in `form`, beside its
+ * grammar: that there is none, and, by `names`, the entries that name
+ * nothing. The one judgement of the config file's profiles and the stored
+ * ones.
+ */
+export function profileListFaults(
+  form: string,
+  list: Pick<ReadProfileList, 'entries' | 'listsNothing'>,
+  names?:
+    | {
+        readonly family: BinaryFamily;
+        unmatched(entries: DeniedActions): readonly string[];
+      }
+    | undefined,
+): readonly string[] {
+  return [
+    ...(list.listsNothing
+      ? [`${form} is missing or empty: a profile lists what it serves`]
+      : []),
+    ...(names === undefined
+      ? []
+      : namesNothingFaults(form, names.family, names.unmatched(list.entries))),
+  ];
+}
+
+/** The rule of a profile's name, wherever it is stated. */
+export const PROFILE_NAME_RULE =
+  'a profile name is not empty and has no white space around it';
+
+/** Whether `name` keeps {@link PROFILE_NAME_RULE}. */
+export function isProfileName(name: string): boolean {
+  return name !== '' && name === name.trim();
 }
 
 /** A custom profile as the config file states it, and what is wrong with it. */
@@ -135,12 +207,9 @@ export function readCustomProfiles(
 
 /** The custom profile `name` of its YAML `stated`. */
 function profileOf(name: string, stated: JsonValue): ReadProfile {
-  const named =
-    name.trim() === '' || name !== name.trim()
-      ? [
-          `Invalid ${PROFILES_YAML} (config file): a profile name is not empty and has no white space around it`,
-        ]
-      : [];
+  const named = isProfileName(name)
+    ? []
+    : [`Invalid ${PROFILES_YAML} (config file): ${PROFILE_NAME_RULE}`];
   if (!isJsonObject(stated)) {
     return {
       profile: { name, allowed: [] },
@@ -157,15 +226,11 @@ function profileOf(name: string, stated: JsonValue): ReadProfile {
       (key) =>
         `Invalid ${PROFILES_YAML}.${name} (config file): "${key}" is no key of a profile, which holds ${PROFILE_LIST}`,
     );
-  const allowed = readEntries(
-    stated[PROFILE_LIST] ?? [],
-    profileListForm(name),
-    parseAllowedEntry,
-  );
+  const allowed = readProfileList(stated[PROFILE_LIST], profileListForm(name));
   return {
     profile: { name, allowed: allowed.entries },
     faults: [...named, ...unknown, ...allowed.faults],
-    listsNothing: allowed.entries.length === 0 && allowed.faults.length === 0,
+    listsNothing: allowed.listsNothing,
   };
 }
 

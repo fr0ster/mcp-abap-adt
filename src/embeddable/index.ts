@@ -174,6 +174,17 @@ export {
   throwIfRequestAborted,
 } from '../lib/requestSignal.js';
 /**
+ * A user's own guides and tool profiles, kept as resources: the frontmatter
+ * of a guide or a prompt read (`readFrontmatter`), a profile read
+ * (`parseOwnProfile`), and the stored ones of a server's family judged
+ * (`storedOwn`, by the `ProfileRules` of `profileRulesOf`,
+ * `@mcp-abap-adt/lib/tool-set`).
+ */
+export {
+  type Frontmatter,
+  readFrontmatter,
+} from '../lib/resources/frontmatter.js';
+/**
  * The guide tools (FindGuide, ReadGuide, FindTool): what a provider offers
  * as guidance pages (`guidePages`) and tool cards (`toolCards`).
  */
@@ -234,6 +245,18 @@ export {
   RESOURCE_NOT_FOUND,
   registerNativeResources,
 } from '../lib/resources/native.js';
+export {
+  GUIDE_FORMAT_WORDS,
+  guideFaults,
+} from '../lib/resources/ownGuides.js';
+export {
+  type OwnProfile,
+  type PlacedProfile,
+  PROFILE_FORMAT_WORDS,
+  type ProfileRules,
+  parseOwnProfile,
+  storedOwn,
+} from '../lib/resources/ownProfiles.js';
 export {
   type ListedResource,
   PROVIDER_SCOPE,

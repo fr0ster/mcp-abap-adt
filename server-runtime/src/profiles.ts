@@ -29,7 +29,9 @@ import {
   DEFAULT_PROFILE,
   DEFAULT_SET,
   FULL_PROFILE,
+  namesNothingFaults,
   ParameterRefusal,
+  profileListFaults,
   profileListForm,
   readActionLists,
   readProfiles,
@@ -40,6 +42,8 @@ import {
   type AccessRestrictions,
   familyNames,
   keptAgainstLists,
+  type ProfileRules,
+  profileRulesOf,
   profileSwitchOf,
   profileTools,
   type ServedBeside,
@@ -108,6 +112,24 @@ const SHIPPED_NAMES: readonly string[] = [
 ];
 
 /**
+ * What a launcher's server judges an own profile by: the family `tools` is,
+ * and as taken names the shipped profiles and the config file's `custom`.
+ */
+export function launcherProfileRules(
+  tools: ToolSets,
+  custom: ReadonlyMap<string, ToolProfile> | undefined,
+): ProfileRules {
+  const names = [...(custom?.keys() ?? [])];
+  return profileRulesOf(
+    tools,
+    new Map([
+      ...names.map((name) => [name, 'a profile of the config file'] as const),
+      ...SHIPPED_NAMES.map((name) => [name, 'a shipped profile'] as const),
+    ]),
+  );
+}
+
+/**
  * Refuses a start whose action lists hold a fault — `--deny-actions`,
  * `--script-only-actions`, `--allow-actions` in any form, and every profile
  * of the config file, selected or not: a malformed entry, one that names
@@ -129,20 +151,10 @@ export function refuseActionFaults(
     return;
   }
   const names = familyNames(tools);
-  const nothing = (
-    form: string,
-    family: string,
-    unmatched: readonly string[],
-  ) =>
-    unmatched.length === 0
-      ? []
-      : [
-          `${form} names nothing among the ${family} tools: ${unmatched.map((entry) => `"${entry}"`).join(', ')}`,
-        ];
   const faults = [
     ...lists.flatMap((list) => [
       ...list.faults,
-      ...nothing(
+      ...namesNothingFaults(
         list.form,
         'core or compact',
         names.unmatchedInBoth(
@@ -161,10 +173,11 @@ export function refuseActionFaults(
             ]
           : []),
         ...faults,
-        ...(listsNothing
-          ? [`${allowForm} is missing or empty: a profile lists what it serves`]
-          : []),
-        ...nothing(allowForm, names.family, names.unmatched(profile.allowed)),
+        ...profileListFaults(
+          allowForm,
+          { entries: profile.allowed, listsNothing },
+          names,
+        ),
       ];
       return found.length === 0
         ? []

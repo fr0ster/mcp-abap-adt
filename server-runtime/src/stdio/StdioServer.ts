@@ -47,7 +47,10 @@ import {
   type StateLogger,
   stateLoggerOf,
 } from '@mcp-abap-adt/lib/state';
-import type { ToolProfileSwitch } from '@mcp-abap-adt/lib/tool-set';
+import type {
+  ProfileRules,
+  ToolProfileSwitch,
+} from '@mcp-abap-adt/lib/tool-set';
 import type { Logger } from '@mcp-abap-adt/logger';
 import { responsibleRules } from '@mcp-abap-adt/responsible-rules';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
@@ -158,6 +161,8 @@ export interface StdioServerOptions {
   providerPrompts?: ReadonlySet<string> | undefined;
   /** `UseProfile`: the switch the launcher built (`profileSwitch` of `BaseMcpServer`). */
   profileSwitch?: ToolProfileSwitch | undefined;
+  /** What an own profile is judged by when it is written (`profileRules` of `BaseMcpServer`). */
+  profileRules?: ProfileRules | undefined;
   /**
    * `--profile`: the guide page the instructions start from (the
    * profile's). Absent: the use cases in general.
@@ -309,6 +314,7 @@ export class StdioServer extends BaseMcpServer {
       ...(opts?.providerPrompts !== undefined && {
         providerPrompts: opts.providerPrompts,
       }),
+      profileRules: opts?.profileRules,
       ...(opts?.profileSwitch !== undefined && {
         profileSwitch: opts.profileSwitch,
       }),

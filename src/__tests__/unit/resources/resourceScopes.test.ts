@@ -48,6 +48,7 @@ import type { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
 import type { SessionKey } from '../../../lib/state/sessionKeys';
 import { LiveSessionKeys } from '../../../lib/state/sessionKeys';
 import { fullToolSet, registryOf } from '../../../lib/toolSet';
+import { documentOf, OWN_GUIDE } from '../../helpers/ownDocuments';
 import { recordingConnection } from '../../helpers/recordingConnection';
 import { TestMcpServer } from '../../helpers/TestMcpServer';
 import { clientOf } from '../backgroundRuns/harness';
@@ -423,8 +424,7 @@ describe('WriteResource passes scope through and maps the refusal', () => {
     const other = await servedOver(refusing);
     try {
       for (const kind of ['guide', 'profile', 'prompt'] as const) {
-        // Any text: what it holds is not looked at here.
-        const args = { kind, text: 'any text' };
+        const args = { kind, text: documentOf(kind) };
         const write = await one.call('WriteResource', args);
         assert.equal(write.isError, false, JSON.stringify(write.payload));
         assert.equal(write.payload.kind, kind);
@@ -494,7 +494,7 @@ describe('a store is asked only for the kinds its scopes list', () => {
     { name: 'a', description: 'a', kinds: ['prompt', 'checkpoint'] },
     { name: 'b', description: 'b', kinds: ['checkpoint', 'guide'] },
   ];
-  const KEPT = ['checkpoint', 'guide', 'prompt'];
+  const KEPT = ['checkpoint', 'guide', 'prompt'] as const;
 
   /** The `kind` property of WriteResource's listed schema, as JSON Schema data. */
   async function kindProperty(served: Awaited<ReturnType<typeof servedOver>>) {
@@ -538,7 +538,7 @@ describe('a store is asked only for the kinds its scopes list', () => {
       for (const kept of KEPT) {
         const write = await served.call('WriteResource', {
           kind: kept,
-          text: 'x',
+          text: documentOf(kept),
         });
         assert.equal(write.isError, false, JSON.stringify(write.payload));
       }
@@ -595,7 +595,10 @@ describe('a store is asked only for the kinds its scopes list', () => {
       try {
         assert.deepEqual((await kindProperty(served)).enum, RESOURCE_KINDS);
         for (const kind of RESOURCE_KINDS) {
-          const write = await served.call('WriteResource', { kind, text: 'x' });
+          const write = await served.call('WriteResource', {
+            kind,
+            text: documentOf(kind),
+          });
           assert.equal(write.payload.kind, kind);
         }
         assert.equal(store.inputs.length, RESOURCE_KINDS.length);
@@ -661,8 +664,11 @@ describe('a store is asked only for the kinds its scopes list', () => {
       standaloneResourceStore({ directory: root }),
     );
     try {
-      for (const kind of ['guide', 'profile', 'prompt']) {
-        const refused = await served.call('WriteResource', { kind, text: 'x' });
+      for (const kind of ['guide', 'profile', 'prompt'] as const) {
+        const refused = await served.call('WriteResource', {
+          kind,
+          text: documentOf(kind),
+        });
         assert.equal(refused.isError, true);
         assert.equal(refused.payload.error, 'resource_store_unavailable');
         assert.equal(
@@ -823,7 +829,7 @@ describe('the exporter and script runs carry scope the same way', () => {
     const text = refused.content[0]?.text ?? '';
     assert.ok(text.includes(RESOURCE_SCOPE_REFUSED_WORDS), text);
     assert.ok(text.includes('resource_scope_refused'), text);
-    child.call(3, 'WriteResource', { kind: 'guide', text: 'any text' });
+    child.call(3, 'WriteResource', { kind: 'guide', text: OWN_GUIDE });
     const guide = await answerTo(child, 3);
     assert.notEqual(guide.isError, true, guide.content[0]?.text);
     assert.equal(store.inputs.at(-1)?.kind, 'guide');

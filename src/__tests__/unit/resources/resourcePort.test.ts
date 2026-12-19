@@ -41,7 +41,12 @@ import {
   LiveSessionKeys,
   type SessionKey,
 } from '../../../lib/state/sessionKeys';
-import { fullToolSet, registryOf } from '../../../lib/toolSet';
+import {
+  defaultProfileRules,
+  fullToolSet,
+  registryOf,
+} from '../../../lib/toolSet';
+import { ownProfile } from '../../helpers/ownDocuments';
 import { TestMcpServer } from '../../helpers/TestMcpServer';
 import { deferred, sapConnection, stand } from '../scriptRuns/runHarness';
 
@@ -87,7 +92,13 @@ describe('the live-key port', () => {
     const keys = new LiveSessionKeys();
     const key = keys.begin();
     const { store, asked } = recordingStore(standaloneResourceStore());
-    const tools = resourceTools({ store, kinds: RESOURCE_KINDS, keys, key });
+    const tools = resourceTools({
+      profileRules: defaultProfileRules('core'),
+      store,
+      kinds: RESOURCE_KINDS,
+      keys,
+      key,
+    });
     const written = await tools.write({ kind: 'transfer', text: 't' });
     assert.equal((await tools.read(written.uri)).text, 't');
     assert.deepEqual(await tools.list(), [written]);
@@ -107,7 +118,13 @@ describe('the live-key port', () => {
     const unknown = new LiveSessionKeys().begin();
     const { store, asked } = recordingStore(standaloneResourceStore());
     for (const key of [retired, unknown]) {
-      const tools = resourceTools({ store, kinds: RESOURCE_KINDS, keys, key });
+      const tools = resourceTools({
+        profileRules: defaultProfileRules('core'),
+        store,
+        kinds: RESOURCE_KINDS,
+        keys,
+        key,
+      });
       const uri = 'mcp-abap://resource/0123456789abcdef0123456789abcdef';
       for (const operation of [
         () => tools.write({ kind: 'transfer', text: 't' }),
@@ -129,7 +146,13 @@ describe('the live-key port', () => {
     const { store, asked } = recordingStore(standaloneResourceStore());
     const key = keys.begin();
     const kinds = ['checkpoint', 'guide'] as const;
-    const tools = resourceTools({ store, kinds, keys, key });
+    const tools = resourceTools({
+      profileRules: defaultProfileRules('core'),
+      store,
+      kinds,
+      keys,
+      key,
+    });
     for (const kind of ['script', 'profile'] as const) {
       await assert.rejects(tools.write({ kind, text: 't' }), (error) => {
         const refusal = serverRefusalOf(error);
@@ -140,8 +163,38 @@ describe('the live-key port', () => {
     }
     assert.deepEqual(asked, []);
     assert.equal(
-      (await tools.write({ kind: 'guide', text: 't' })).kind,
+      (
+        await tools.write({
+          kind: 'guide',
+          text: '---\nname: a\ndescription: b\n---\n',
+        })
+      ).kind,
       'guide',
+    );
+  });
+
+  it('a write cancelled while a profile is judged by the stored ones is not made', async () => {
+    const keys = new LiveSessionKeys();
+    const cancel = new AbortController();
+    const { store, asked } = recordingStore(standaloneResourceStore());
+    const tools = resourceTools({
+      store: {
+        ...store,
+        list: (key) => {
+          cancel.abort();
+          return store.list(key);
+        },
+      },
+      kinds: RESOURCE_KINDS,
+      profileRules: defaultProfileRules('core'),
+      keys,
+      key: keys.begin(),
+      signal: cancel.signal,
+    });
+    await assert.rejects(tools.write({ kind: 'profile', text: ownProfile() }));
+    assert.deepEqual(
+      asked.map(([operation]) => operation),
+      ['list'],
     );
   });
 
@@ -150,7 +203,13 @@ describe('the live-key port', () => {
     const key = keys.begin();
     keys.retire(key);
     const { store, asked } = recordingStore(standaloneResourceStore());
-    const tools = resourceTools({ store, kinds: ['guide'], keys, key });
+    const tools = resourceTools({
+      profileRules: defaultProfileRules('core'),
+      store,
+      kinds: ['guide'],
+      keys,
+      key,
+    });
     await assert.rejects(
       tools.write({ kind: 'checkpoint', text: 't' }),
       (error) => refusalCode(error) === 'state_unavailable',
@@ -188,6 +247,7 @@ describe('the live-key port', () => {
       endSession: async () => undefined,
     };
     const tools = resourceTools({
+      profileRules: defaultProfileRules('core'),
       store,
       kinds: RESOURCE_KINDS,
       keys,
@@ -202,6 +262,7 @@ describe('the live-key port', () => {
     const keys = new LiveSessionKeys();
     const { store, asked } = recordingStore(standaloneResourceStore());
     const tools = resourceTools({
+      profileRules: defaultProfileRules('core'),
       store,
       kinds: RESOURCE_KINDS,
       keys,
@@ -240,6 +301,7 @@ describe('the live-key port', () => {
       endSession: async () => undefined,
     };
     const tools = resourceTools({
+      profileRules: defaultProfileRules('core'),
       store: failing,
       kinds: RESOURCE_KINDS,
       keys,
@@ -281,7 +343,13 @@ describe('a session ends while a write is in flight', () => {
     const { store, arrived, release } = gatedStore(inner);
     const keys = new LiveSessionKeys({ stores: [store] });
     const key = keys.begin();
-    const tools = resourceTools({ store, kinds: RESOURCE_KINDS, keys, key });
+    const tools = resourceTools({
+      profileRules: defaultProfileRules('core'),
+      store,
+      kinds: RESOURCE_KINDS,
+      keys,
+      key,
+    });
     const session = tools.write({ kind: 'transfer', text: 'in flight' });
     const global = tools.write({ kind: 'script', text: 'return 9' });
     while (arrived.length < 2) await new Promise((r) => setImmediate(r));

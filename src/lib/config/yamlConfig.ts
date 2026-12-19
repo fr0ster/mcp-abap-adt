@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { load as parseYaml } from 'js-yaml';
 import { isJsonObject, type JsonObject, jsonValueOf } from '../json';
-import { childAt } from '../thrownValue';
+import { yamlPosition } from '../yamlText';
 import {
   CONF_ROW,
   ParameterRefusal,
@@ -92,14 +92,8 @@ export function loadYamlConfig(
     parsed = parseYaml(text);
   } catch (error) {
     // js-yaml's message quotes the file; only the position is passed on.
-    const line = childAt(error, 'mark', 'line');
-    const column = childAt(error, 'mark', 'column');
-    const at =
-      typeof line === 'number' && typeof column === 'number'
-        ? ` (line ${line + 1}, column ${column + 1})`
-        : '';
     throw new ParameterRefusal(
-      `The config file ${configPath} is not valid YAML${at}`,
+      `The config file ${configPath} is not valid YAML${yamlPosition(error)}`,
     );
   }
   if (parsed === undefined || parsed === null) return {};

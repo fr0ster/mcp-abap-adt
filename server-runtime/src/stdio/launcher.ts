@@ -55,7 +55,11 @@ import {
   thrownAs,
 } from '@mcp-abap-adt/lib/utils';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
-import { launcherSet, launcherStart } from '../profiles.js';
+import {
+  launcherProfileRules,
+  launcherSet,
+  launcherStart,
+} from '../profiles.js';
 import { launcherResourceProviders } from '../resourceProviders.js';
 import { launcherScriptRuns } from '../scriptRuns.js';
 import { secondCopyLine } from '../secondCopy.js';
@@ -1103,6 +1107,7 @@ async function launchStdio(
       // The operation prompts only with --tool-prompts=on.
       toolPrompts: config.toolPrompts === true,
       // UseProfile and choose-profile, within the launch's bound.
+      profileRules: launcherProfileRules(options.toolSet, config.profiles),
       ...(start.profileSwitch !== undefined && {
         profileSwitch: start.profileSwitch,
       }),

@@ -28,6 +28,7 @@ export type ServerRefusalCode =
   | 'resource_not_available'
   | 'resource_kind_mismatch'
   | 'resource_kind_not_kept'
+  | 'resource_content_invalid'
   | 'resource_too_large'
   | 'resource_scope_refused'
   | 'script_owner_unknown'
@@ -282,6 +283,18 @@ export function resourceTooLargeWords(maxMegabytes: number): string {
  */
 export function resourceKindNotKeptWords(kinds: readonly string[]): string {
   return `this server's resource store keeps no resource of this kind; it keeps: ${kinds.join(', ')}; nothing was stored`;
+}
+
+/**
+ * A write of a `kind` whose document has `faults`: every one of them, and in
+ * `format` what such a document is, so it is corrected from this alone.
+ */
+export function resourceContentRefusalWords(
+  kind: string,
+  faults: readonly string[],
+  format: string,
+): string {
+  return `the ${kind} was not stored: ${faults.join('; ')}. ${format}`;
 }
 
 /** A write that names no kind, where the store offers no default one. */
@@ -614,6 +627,7 @@ type WordedCode =
   | 'script_header_invalid'
   | 'resource_too_large'
   | 'resource_kind_not_kept'
+  | 'resource_content_invalid'
   | 'batch_not_recordable'
   | 'batch_other_kind'
   | 'batch_parts_mismatch'
@@ -745,7 +759,8 @@ export class ServerRefusal extends Error {
    * `script_args_invalid` in `scriptArgsRefusalWords`;
    * `script_header_invalid` in `scriptHeaderRefusalWords`;
    * `resource_too_large` in `resourceTooLargeWords`;
-   * `resource_kind_not_kept` in `resourceKindNotKeptWords`.
+   * `resource_kind_not_kept` in `resourceKindNotKeptWords`;
+   * `resource_content_invalid` in `resourceContentRefusalWords`.
    * `batch_not_recordable` in `batchNotRecordableWords` or
    * `batchNotServedWords`; `batch_other_kind` in `batchOtherKindWords`;
    * `batch_parts_mismatch` in `batchPartsMismatchWords` or
@@ -789,6 +804,7 @@ export class ServerRefusal extends Error {
               code === 'script_header_invalid' ||
               code === 'resource_too_large' ||
               code === 'resource_kind_not_kept' ||
+              code === 'resource_content_invalid' ||
               code === 'batch_not_recordable' ||
               code === 'batch_other_kind' ||
               code === 'batch_parts_mismatch' ||

@@ -85,6 +85,7 @@ import {
   type NativeResourcesTransport,
   registerNativeResources,
 } from '../resources/native.js';
+import type { ProfileRules } from '../resources/ownProfiles.js';
 import { type ResourceTools, resourceTools } from '../resources/port.js';
 import type { ResourceProvider } from '../resources/providers.js';
 import {
@@ -122,7 +123,7 @@ import {
 } from '../structuredAnswers/registration';
 import { statedCodeRuns, statedSystemKind } from '../systemKind.js';
 import { plainToolAnswer } from '../toolResult.js';
-import { readOnlyToolNames } from '../toolSet.js';
+import { defaultProfileRules, readOnlyToolNames } from '../toolSet.js';
 import { return_error } from '../utils.js';
 import type { BaseHandlerGroup } from './base/BaseHandlerGroup.js';
 import { AbapGitHandlersGroup } from './groups/AbapGitHandlersGroup.js';
@@ -398,6 +399,7 @@ interface ExporterResources {
         readonly store: IResourceStore;
         readonly kinds: readonly ResourceKind[];
         readonly keys: LiveSessionKeys;
+        readonly profileRules: ProfileRules;
       }
     | undefined;
   readonly entries: Readonly<Record<Caller, readonly HandlerEntry[]>>;
@@ -687,6 +689,12 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
    * none.
    */
   resourceProviders?: readonly ResourceProvider[] | undefined;
+  /**
+   * What a tool profile written as a resource is judged by
+   * (`profileRulesOf`). Absent: the core tools, and the names `tiny` and
+   * `full`. A server given `createRegistry()` goes by its own option.
+   */
+  profileRules?: ProfileRules | undefined;
 }
 
 /**
@@ -1027,6 +1035,8 @@ export class HandlerExporter {
                     store,
                     kinds: offeredResourceKinds(resourceScopes),
                     keys: this.scriptRuns.keys,
+                    profileRules:
+                      options?.profileRules ?? defaultProfileRules('core'),
                   },
             entries: resourceEntries,
             // Either view serving ReadResource (script-only spec §5.5).
@@ -1378,6 +1388,7 @@ export class HandlerExporter {
           store: backing.store,
           kinds: backing.kinds,
           keys: backing.keys,
+          profileRules: backing.profileRules,
           key,
           signal,
           ...providers,

@@ -40,6 +40,7 @@ import type {
   SystemContextResolver,
   SystemContextRules,
 } from '../../lib/requestSystemResolution';
+import type { ProfileRules } from '../../lib/resources/ownProfiles';
 import type { ScriptRunOwner } from '../../lib/scriptRuns/owner';
 import type { LineMatchStrategy } from '../../lib/search-source/lineMatch';
 import type { SapAnswerStrategy } from '../../lib/search-source/readFailure';
@@ -459,6 +460,8 @@ export interface TestMcpServerBaseOptions {
    * @default false
    */
   toolPrompts?: boolean;
+  /** What an own profile is judged by when it is written (`profileRules` of `BaseMcpServer`). */
+  profileRules?: ProfileRules;
 }
 
 /**
@@ -527,6 +530,7 @@ export class TestMcpServer extends BaseMcpServer {
       stateLogger: options.stateLogger,
       prompts: options.prompts,
       toolPrompts: options.toolPrompts,
+      profileRules: options.profileRules,
       ...(options.transportCloseEndsSession !== undefined && {
         transportCloseEndsSession: options.transportCloseEndsSession,
       }),

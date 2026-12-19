@@ -30,7 +30,11 @@ import {
   type ToolSets,
 } from '@mcp-abap-adt/lib/tool-set';
 import { listenerSystemTypeRequiredWords } from '@mcp-abap-adt/responsible-rules';
-import { launcherSet, launcherStart } from '../profiles.js';
+import {
+  launcherProfileRules,
+  launcherSet,
+  launcherStart,
+} from '../profiles.js';
 import { launcherResourceProviders } from '../resourceProviders.js';
 import { launcherScriptRuns } from '../scriptRuns.js';
 import { secondCopyLine } from '../secondCopy.js';
@@ -281,6 +285,7 @@ export async function launch(
     ...(start.prompts !== undefined && { providerPrompts: start.prompts }),
     startPage: start.startPage,
     // UseProfile and choose-profile, within the launch's bound.
+    profileRules: launcherProfileRules(options.toolSet, config.profiles),
     ...(start.profileSwitch !== undefined && {
       profileSwitch: start.profileSwitch,
     }),

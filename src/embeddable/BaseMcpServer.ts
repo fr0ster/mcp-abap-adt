@@ -282,6 +282,7 @@ import {
   type NativeResourcesTransport,
   registerNativeResources,
 } from '../lib/resources/native.js';
+import type { ProfileRules } from '../lib/resources/ownProfiles.js';
 import { type ResourceTools, resourceTools } from '../lib/resources/port.js';
 import type {
   InstructionScope,
@@ -397,7 +398,7 @@ import {
   plainToolAnswer,
   type ToolResultLike,
 } from '../lib/toolResult.js';
-import { readOnlyToolNames } from '../lib/toolSet.js';
+import { defaultProfileRules, readOnlyToolNames } from '../lib/toolSet.js';
 import { return_error } from '../lib/utils.js';
 import {
   type CallAnswer,
@@ -788,6 +789,8 @@ export abstract class BaseMcpServer extends McpServer {
   >();
   /** `UseProfile`'s switch; absent: none served. */
   private readonly profileSwitch: ToolProfileSwitch | undefined;
+  /** What an own profile is judged by when it is written. */
+  private readonly profileRules: ProfileRules;
   /** Whether `UseProfile` is registered (`serveProfileSwitch`). */
   private profileSwitchServed = false;
   /** The profile served now; `undefined`: none named (no start profile, no switch yet). */
@@ -1302,6 +1305,13 @@ export abstract class BaseMcpServer extends McpServer {
      */
     profileSwitch?: ToolProfileSwitch | undefined;
     /**
+     * What a tool profile written as a resource is judged by
+     * (`profileRulesOf`): the family's tools and the names already taken.
+     * Absent: the tools of the instance's family (`toolSetKind`), and the
+     * names `tiny` and `full`.
+     */
+    profileRules?: ProfileRules | undefined;
+    /**
      * What the instructions may point to, fixed at construction (owner,
      * 2026-12-16: never a route or a tool for something switched off):
      * whether the model is served a script run, and a tool profile's start
@@ -1497,6 +1507,7 @@ export abstract class BaseMcpServer extends McpServer {
     this.toolPromptsServed = options.toolPrompts === true;
     this.providerPromptNames = options.providerPrompts;
     this.profileSwitch = options.profileSwitch;
+    this.profileRules = options.profileRules ?? defaultProfileRules(setKind);
     this.adtHeaderPairs = options.adtHeaderPairs ?? new AdtHeaderPairs();
     // One kind per server, fixed here: the stated `systemType`, else
     // `SAP_SYSTEM_TYPE` as it is now (an embedder's fallback). Nothing
@@ -4801,6 +4812,7 @@ export abstract class BaseMcpServer extends McpServer {
           store,
           kinds: offeredResourceKinds(this.resourceScopes),
           keys: this.liveSessionKeys,
+          profileRules: this.profileRules,
           key,
           signal,
           ...providers,

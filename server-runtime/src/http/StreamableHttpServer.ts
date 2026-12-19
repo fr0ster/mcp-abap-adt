@@ -69,6 +69,7 @@ import {
   stateLoggerOf,
 } from '@mcp-abap-adt/lib/state';
 import {
+  type ProfileRules,
   type ToolProfileSwitch,
   USE_PROFILE,
 } from '@mcp-abap-adt/lib/tool-set';
@@ -307,6 +308,8 @@ export interface StreamableHttpServerOptions {
    * to every instance. Absent: no `UseProfile`.
    */
   profileSwitch?: ToolProfileSwitch | undefined;
+  /** What an own profile is judged by when it is written (`profileRules` of `BaseMcpServer`), for every instance. */
+  profileRules?: ProfileRules | undefined;
   /**
    * `--protocol` (spec §7.8): `auto` (absent) serves the 2026-07-28 era
    * beside the legacy one, per POST (`postEraOf`); `legacy` serves every
@@ -486,6 +489,8 @@ export class StreamableHttpServer extends BaseMcpServer {
   private readonly instanceStartPage: string | undefined;
   /** `UseProfile`'s switch every instance serves (`profileSwitch`). */
   private readonly instanceProfileSwitch: ToolProfileSwitch | undefined;
+  /** What an own profile is judged by when it is written (`profileRules`). */
+  private readonly instanceProfileRules: ProfileRules | undefined;
   /** The long sessions' listen streams and held `UseProfile` answers. */
   private readonly listens = new ListenStreams<PerRequestServerApi>();
   private readonly batchSettings:
@@ -555,6 +560,7 @@ export class StreamableHttpServer extends BaseMcpServer {
     this.instanceProviderPrompts = opts?.providerPrompts;
     this.instanceStartPage = opts?.startPage;
     this.instanceProfileSwitch = opts?.profileSwitch;
+    this.instanceProfileRules = opts?.profileRules;
     // An instance leaving the pool ends its listens and releases its held answers.
     this.pool.onLeave((instance) => this.listens.closeFor(instance));
     this.batchSettings =
@@ -1196,6 +1202,7 @@ export class StreamableHttpServer extends BaseMcpServer {
           toolPrompts: boolean;
           providerPrompts?: ReadonlySet<string>;
           profileSwitch?: ToolProfileSwitch;
+          profileRules?: ProfileRules | undefined;
           instructionScope: InstructionScope;
           toolSetKind?: 'core' | 'compact';
         },
@@ -1340,6 +1347,7 @@ export class StreamableHttpServer extends BaseMcpServer {
         ...(this.instanceProviderPrompts !== undefined && {
           providerPrompts: this.instanceProviderPrompts,
         }),
+        profileRules: this.instanceProfileRules,
         ...(this.instanceProfileSwitch !== undefined && {
           profileSwitch: this.instanceProfileSwitch,
         }),

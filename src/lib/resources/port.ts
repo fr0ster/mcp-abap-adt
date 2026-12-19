@@ -1,4 +1,5 @@
 import {
+  resourceContentRefusalWords,
   resourceKindNotKeptWords,
   resourceTooLargeWords,
   ServerRefusal,
@@ -14,6 +15,12 @@ import {
   type ResourceRecord,
   type ResourceReference,
 } from './index.js';
+import { GUIDE_FORMAT_WORDS, guideFaults } from './ownGuides.js';
+import {
+  ownProfileFaults,
+  PROFILE_FORMAT_WORDS,
+  type ProfileRules,
+} from './ownProfiles.js';
 import {
   matchesQuery,
   type ProviderEntry,
@@ -70,6 +77,8 @@ type ResourceToolsStore =
       readonly kinds: readonly ResourceKind[];
       /** The host's registry of live keys: the one port to the store. */
       readonly keys: LiveSessionKeys;
+      /** What a write of an own profile is judged by. */
+      readonly profileRules: ProfileRules;
       /** `all` (the default): the store and the providers. */
       readonly mode?: 'all' | undefined;
     }
@@ -77,6 +86,7 @@ type ResourceToolsStore =
       readonly store?: undefined;
       readonly kinds?: undefined;
       readonly keys?: undefined;
+      readonly profileRules?: undefined;
       /**
        * No store: the providers alone, listed and read; a write is
        * `resource_store_unavailable`. A store is never given with this
@@ -116,13 +126,38 @@ function listedEntryOf(entry: ProviderEntry): ListedResource {
 }
 
 /**
+ * What is wrong with the document of a write, and what its kind's format
+ * is; `undefined` where nothing is, and for a kind whose text is not read.
+ */
+async function contentFaults(
+  { kind, text }: ResourceInput,
+  store: IResourceStore,
+  key: SessionKey,
+  rules: ProfileRules,
+): Promise<
+  { readonly faults: readonly string[]; readonly format: string } | undefined
+> {
+  const found =
+    kind === 'guide'
+      ? { faults: guideFaults(text), format: GUIDE_FORMAT_WORDS }
+      : kind === 'profile'
+        ? {
+            faults: await ownProfileFaults(text, store, key, rules),
+            format: PROFILE_FORMAT_WORDS,
+          }
+        : undefined;
+  return found === undefined || found.faults.length === 0 ? undefined : found;
+}
+
+/**
  * Binds the store to the call's session key through the live-key port:
  * every operation under a key passes `keys.operate`, which refuses a key
  * that is not live (`state_unavailable`: the session ended) and counts the
  * operation as in flight until it settles. Without a key the store is asked
  * for what no session owns; a write is refused `long_session_required`. A
  * write of a kind the store does not offer (`kinds`) is refused
- * `resource_kind_not_kept`, the store not asked. A
+ * `resource_kind_not_kept`, the store not asked; one of a guide or a
+ * profile with a fault `resource_content_invalid`, nothing written. A
  * store's own failure is `resource_store_unavailable`; a write larger than
  * the store's bound `resource_too_large`; a write the store refused for its
  * scope `resource_scope_refused`, in fixed words (the store's reason is
@@ -145,7 +180,12 @@ export function resourceTools(options: ResourceToolsOptions): ResourceTools {
   const store =
     own.store === undefined
       ? undefined
-      : { store: own.store, keys: own.keys, kinds: own.kinds };
+      : {
+          store: own.store,
+          keys: own.keys,
+          kinds: own.kinds,
+          profileRules: own.profileRules,
+        };
 
   function operation<T>(
     run: (key: SessionKey | undefined) => Promise<T>,
@@ -197,16 +237,37 @@ export function resourceTools(options: ResourceToolsOptions): ResourceTools {
       }
       if (key === undefined) throw new ServerRefusal('long_session_required');
       // Inside the operation: a session that ended is told so first.
-      const written = await operation(async () =>
-        store.kinds.includes(input.kind)
-          ? store.store.write(key, input)
-          : { refused: 'kind' as const },
-      );
+      const written = await operation(async () => {
+        if (!store.kinds.includes(input.kind)) {
+          return { refused: 'kind' as const };
+        }
+        const invalid = await contentFaults(
+          input,
+          store.store,
+          key,
+          store.profileRules,
+        );
+        if (invalid !== undefined) {
+          return { refused: 'content' as const, ...invalid };
+        }
+        if (signal !== undefined) throwIfRequestAborted(signal);
+        return store.store.write(key, input);
+      });
       if ('refused' in written) {
         if (written.refused === 'kind') {
           throw new ServerRefusal(
             'resource_kind_not_kept',
             resourceKindNotKeptWords(store.kinds),
+          );
+        }
+        if (written.refused === 'content') {
+          throw new ServerRefusal(
+            'resource_content_invalid',
+            resourceContentRefusalWords(
+              input.kind,
+              written.faults,
+              written.format,
+            ),
           );
         }
         if (written.refused === 'scope') {

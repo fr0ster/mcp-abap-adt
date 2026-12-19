@@ -90,6 +90,7 @@ import {
 } from '../../../lib/toolSet';
 import { ACCESS_DOC } from '../../helpers/accessDocsExamples';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
+import { ownProfile } from '../../helpers/ownDocuments';
 import { repositoryRoot } from '../../helpers/repoRoot';
 
 const USER = 'PROFILE_USER';
@@ -251,6 +252,7 @@ async function stdioStart(
 async function httpCall(
   port: number,
   method: string,
+  called?: { readonly name: string; readonly arguments: object },
 ): Promise<unknown | undefined> {
   const response = await fetch(`http://127.0.0.1:${port}/mcp/stream/http`, {
     method: 'POST',
@@ -266,6 +268,7 @@ async function httpCall(
       jsonrpc: '2.0',
       id: 1,
       method,
+      ...(called !== undefined && { params: called }),
       ...(method === 'initialize' && {
         params: {
           protocolVersion: '2025-06-18',
@@ -294,6 +297,7 @@ async function httpStart(
   served: Served,
   argv: readonly string[],
   yaml: YamlConfig | null = null,
+  inspect?: (port: number) => Promise<void>,
 ): Promise<Surface | Stopped> {
   const config = configured(
     httpParameters(served.tools, 'mcp-abap-adt-http'),
@@ -333,6 +337,7 @@ async function httpStart(
     const initialized = z
       .object({ instructions: z.string().optional() })
       .parse(await httpCall(port, 'initialize'));
+    await inspect?.(port);
     return {
       tools: listed.tools,
       lines,
@@ -364,6 +369,121 @@ function stopped(start: Surface | Stopped): Stopped {
   assert.deepEqual(start.exits, [1]);
   return start;
 }
+
+/** The words an answered tool call says. */
+const wordsOf = (answer: unknown): string =>
+  CallToolResultSchema.parse(answer)
+    .content.map((block) => (block.type === 'text' ? block.text : ''))
+    .join('');
+
+describe('an own profile is judged by the launch when it is written', () => {
+  /** Each taken name and each entry beside the words of its refusal; `undefined`: stored. */
+  const cases = (
+    own: 'core' | 'compact',
+    entry: string,
+    foreign: string,
+  ): ReadonlyArray<readonly [string, string | undefined]> => [
+    [
+      ownProfile({ name: 'support/debug', tools: own, allow: [entry] }),
+      'the name "support/debug" is taken by a shipped profile',
+    ],
+    [
+      ownProfile({ name: 'team', tools: own, allow: [entry] }),
+      'the name "team" is taken by a profile of the config file',
+    ],
+    [
+      ownProfile({ name: 'x', tools: own, allow: [foreign] }),
+      `names nothing among the ${own} tools: "${foreign}"`,
+    ],
+    [ownProfile({ name: 'mine', tools: own, allow: [entry] }), undefined],
+  ];
+  const judged = (words: string, refusal: string | undefined) => {
+    assert.ok(
+      refusal === undefined
+        ? words.includes('"uri"')
+        : words.includes('resource_content_invalid') &&
+            words.includes(JSON.stringify(refusal).slice(1, -1)),
+      words,
+    );
+  };
+
+  before(async () => {
+    standIn = await adtStandIn();
+  });
+  after(async () => {
+    await standIn.close();
+  });
+
+  for (const [family, entry, foreign] of [
+    // A tool this launch leaves out is no fault.
+    ['core', 'GetSqlQuery', 'HandlerGet'],
+    ['compact', 'HandlerGet.CLASS', 'GetClass'],
+  ] as const) {
+    const yaml: YamlConfig = {
+      profiles: {
+        team: {
+          'allow-actions': [
+            family === 'core' ? 'RunScript' : 'HandlerScriptRun',
+          ],
+        },
+      },
+    };
+    const tools = family === 'core' ? CORE : COMPACT;
+    it(`${family}, stdio`, async () => {
+      surface(
+        await stdioStart(tools, [], yaml, async (client) => {
+          for (const [text, refusal] of cases(family, entry, foreign)) {
+            judged(
+              wordsOf(
+                await client.callTool({
+                  name: 'WriteResource',
+                  arguments: { kind: 'profile', text },
+                }),
+              ),
+              refusal,
+            );
+          }
+        }),
+      );
+    });
+  }
+
+  it('core, Streamable HTTP, in a long session', async () => {
+    surface(
+      await httpStart(
+        CORE,
+        [WHOLE],
+        { profiles: { team: { 'allow-actions': ['RunScript'] } } },
+        async (port) => {
+          const opened = wordsOf(
+            await httpCall(port, 'tools/call', {
+              name: 'SessionOpen',
+              arguments: {},
+            }),
+          );
+          const { state_handle } = z
+            .object({ state_handle: z.string() })
+            .parse(JSON.parse(opened));
+          for (const [text, refusal] of cases(
+            'core',
+            'GetSqlQuery',
+            'HandlerGet',
+          )) {
+            judged(
+              wordsOf(
+                await httpCall(port, 'tools/call', {
+                  name: 'WriteResource',
+                  arguments: { kind: 'profile', text, state_handle },
+                }),
+              ),
+              refusal,
+            );
+          }
+        },
+      ),
+    );
+  });
+});
 
 /** The tool names of `grants` (`Tool` of `Tool.value`). */
 const toolsOf = (grants: readonly string[]): Set<string> =>

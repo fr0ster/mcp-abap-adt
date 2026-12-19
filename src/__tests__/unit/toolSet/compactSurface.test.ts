@@ -124,6 +124,13 @@ describe('the compact tool surface', () => {
     HandlerGetData: ['max_rows'],
   };
 
+  /** The parameters no longer required of every call by decision, by tool. */
+  const LOOSENED: Readonly<Record<string, readonly string[]>> = {
+    // 26.6.0: a message class's and a message's update takes its own locks;
+    // every other type's is refused without one.
+    HandlerUpdate: ['lock_handle'],
+  };
+
   it('loses no parameter and changes none from optional to required', () => {
     const byName = new Map(frozen.map((row) => [row.name, row]));
     for (const row of current) {
@@ -141,6 +148,9 @@ describe('the compact tool surface', () => {
               !(REMOVED[row.name] ?? []).includes(p) &&
               !(
                 (TIGHTENED[row.name] ?? []).includes(p) && now.includes(`${p}*`)
+              ) &&
+              !(LOOSENED[row.name] ?? []).some(
+                (name) => p === `${name}*` && now.includes(name),
               ),
           ),
         },

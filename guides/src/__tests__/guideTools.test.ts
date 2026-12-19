@@ -433,6 +433,49 @@ describe('FindGuide, ReadGuide and FindTool', () => {
     }
   });
 
+  it('FindTool finds the message classes of compact only where they are served', async () => {
+    const found = async (
+      denied: readonly string[],
+      args: Record<string, string>,
+    ) => {
+      const served = await connect(compactSet, { denied });
+      try {
+        return listOf(
+          (await call(served.client, 'FindTool', args)).json,
+          'matches',
+        ).map((entry) => stringOf(entry, 'name'));
+      } finally {
+        await served.close();
+      }
+    };
+    const tools = [
+      'HandlerGet',
+      'HandlerCreate',
+      'HandlerUpdate',
+      'HandlerDelete',
+    ];
+    const types = ['MESSAGE_CLASS', 'MESSAGE_CLASS_MESSAGE'];
+    for (const args of [
+      { query: 'MSAG' },
+      { query: 'message number' },
+      { object: 'message-class' },
+    ]) {
+      const words = Object.values(args).join(' ');
+      const open = await found([], args);
+      for (const tool of tools) assert.ok(open.includes(tool), open.join(' '));
+      const narrowed = await found(
+        types.flatMap((type) => [
+          `HandlerGet.${type}`,
+          `HandlerDelete.${type}`,
+        ]),
+        args,
+      );
+      assert.equal(narrowed.includes('HandlerGet'), false, words);
+      assert.equal(narrowed.includes('HandlerDelete'), false, words);
+      assert.ok(narrowed.includes('HandlerUpdate'), narrowed.join(' '));
+    }
+  });
+
   it('ReadGuide lists no tool schema page in its enum on tiny, yet reads one', async () => {
     const served = await connect(tinyToolSet);
     try {

@@ -14,11 +14,14 @@ import {
   ENHANCEMENT_HOST_OPTIONS,
   HANDLER_GET_DRAFT_TYPES,
   isEnhancementHost,
+  isMessageClassType,
+  messageMemberArguments,
   routedListing,
   subResourceRefusal,
   supported,
   TABLE_CODES,
   toolDescription,
+  withoutMessageArguments,
 } from '@mcp-abap-adt/lib/compact-shared';
 import type { ToolArgs, ToolResultLike } from '@mcp-abap-adt/lib/handlers';
 import {
@@ -30,6 +33,7 @@ import {
   type HandlerContext,
   moduleGroupOf,
   outputSchemaField,
+  ruledOnAllGiven,
   schemaOn as schemaOnVariant,
   structuredGetRoute,
   type ToolDefinition,
@@ -97,9 +101,11 @@ type HandlerGetGiven = z.output<ReturnType<typeof fieldsOn>>;
 function schemaOn(variant: AbapSystemKind) {
   const fields = fieldsOn(variant);
   const rules = handlerGetRules(variant);
+  // Undeclared arguments reach the rules, which refuse them beside a message
+  // class or a message; for any other type they are left unread, as before.
   return withInCallSchema(
-    fields.superRefine(rules),
-    fields.omit({ background: true }).superRefine(rules),
+    ruledOnAllGiven(fields, rules),
+    ruledOnAllGiven(fields.omit({ background: true }), rules),
   );
 }
 
@@ -389,6 +395,44 @@ function enhancementArgumentRefusal(
   return undefined;
 }
 
+/** What every `HandlerGet` call may state beside what the message reads take. */
+const MESSAGE_READ_COMMON = [
+  'object_type',
+  'object_name',
+  'part',
+  'background',
+  // The host's, routed before the call.
+  'state_handle',
+];
+
+/**
+ * The first argument a read of a message class or of a message does not
+ * take, or that only those reads take, given for another one.
+ */
+function messageArgumentRefusal(
+  args: HandlerGetArgs,
+  part: NonNullable<HandlerGetArgs['part']>,
+): { path: string; message: string } | undefined {
+  const type = args.object_type;
+  const given =
+    type !== undefined && isMessageClassType(type) && part === 'metadata'
+      ? messageMemberArguments(type, args, [
+          ...MESSAGE_READ_COMMON,
+          ...Object.keys(
+            (type === 'MESSAGE_CLASS'
+              ? READ_DEFINITIONS.GetMessageClass
+              : READ_DEFINITIONS.GetMessageClassMessage
+            ).inputSchema.shape,
+          ),
+        ])
+      : isMessageClassType(type)
+        ? undefined
+        : withoutMessageArguments(type, args);
+  return given === undefined || given.ok
+    ? undefined
+    : { path: given.name, message: given.refusal };
+}
+
 async function readEnhancements(context: HandlerContext, args: HandlerGetArgs) {
   const target = enhancementReadOf(args);
   if (!target.ok) return return_error(new Error(target.refusal));
@@ -526,6 +570,8 @@ const NAME_ARGUMENT: Readonly<
   PROGRAM_TEXT_ELEMENTS: 'program_name',
   FUNCTION_GROUP_TEXT_ELEMENTS: 'function_group_name',
   CLASS_TEXT_ELEMENTS: 'class_name',
+  MESSAGE_CLASS: 'message_class_name',
+  MESSAGE_CLASS_MESSAGE: 'message_class_name',
 };
 
 /**
@@ -647,7 +693,9 @@ export async function handleHandlerGet(
     args = { ...given, object_type: undefined };
   }
   const part = args.part ?? defaultReadPart(args.object_type);
-  const refusal = enhancementArgumentRefusal(args, part);
+  const refusal =
+    enhancementArgumentRefusal(args, part) ??
+    messageArgumentRefusal(args, part);
   if (refusal !== undefined) return return_error(new Error(refusal.message));
   const result = await dispatchHandlerGet(context, args, part);
   return compactAnswer(
@@ -798,7 +846,9 @@ function handlerGetRules(variant: AbapSystemKind) {
       read = { ...given, object_type: undefined };
     }
     const part = read.part ?? defaultReadPart(read.object_type);
-    const argument = enhancementArgumentRefusal(read, part);
+    const argument =
+      enhancementArgumentRefusal(read, part) ??
+      messageArgumentRefusal(read, part);
     if (argument !== undefined) {
       refuse(argument.message, argument.path);
       return;

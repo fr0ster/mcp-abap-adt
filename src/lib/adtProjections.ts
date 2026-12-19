@@ -1154,6 +1154,8 @@ export const COMPACT_CREATE_ROUTES = {
     operation: 'create',
   },
   METADATA_EXTENSION: { api: 'metadataExtension', operation: 'create' },
+  MESSAGE_CLASS: { api: 'messageClass', operation: 'create' },
+  MESSAGE_CLASS_MESSAGE: { api: 'messageClassMessage', operation: 'update' },
 } as const satisfies Readonly<Partial<Record<CompactObjectType, AdtNeed>>>;
 
 const CREATE_ONPREM = [
@@ -1176,6 +1178,8 @@ const CREATE_ONPREM = [
   'BEHAVIOR_DEFINITION',
   'BEHAVIOR_IMPLEMENTATION',
   'METADATA_EXTENSION',
+  'MESSAGE_CLASS',
+  'MESSAGE_CLASS_MESSAGE',
 ] as const;
 
 /** HandlerCreate's `object_type`. */
@@ -1224,6 +1228,8 @@ export const COMPACT_READ_ROUTES = {
   PROGRAM_TEXT_ELEMENTS: { api: 'textElements', operation: 'read' },
   FUNCTION_GROUP_TEXT_ELEMENTS: { api: 'textElements', operation: 'read' },
   CLASS_TEXT_ELEMENTS: { api: 'textElements', operation: 'read' },
+  MESSAGE_CLASS: { api: 'messageClass', operation: 'readMetadata' },
+  MESSAGE_CLASS_MESSAGE: { api: 'messageClassMessage', operation: 'read' },
 } as const satisfies Readonly<Partial<Record<CompactObjectType, AdtNeed>>>;
 
 const READ_ONPREM = [
@@ -1259,6 +1265,8 @@ const READ_ONPREM = [
   'CLASS_TEXT_ELEMENTS',
   'ENHANCEMENT_IMPLEMENTATION',
   'ENHANCEMENT_SPOT',
+  'MESSAGE_CLASS',
+  'MESSAGE_CLASS_MESSAGE',
 ] as const;
 
 /** HandlerGet's `object_type`: a program and an include are read on both variants. */
@@ -1301,6 +1309,8 @@ export const COMPACT_UPDATE_ROUTES = {
   PROGRAM_TEXT_ELEMENTS: { api: 'textElements', operation: 'update' },
   FUNCTION_GROUP_TEXT_ELEMENTS: { api: 'textElements', operation: 'update' },
   CLASS_TEXT_ELEMENTS: { api: 'textElements', operation: 'update' },
+  MESSAGE_CLASS: { api: 'messageClass', operation: 'updateMetadata' },
+  MESSAGE_CLASS_MESSAGE: { api: 'messageClassMessage', operation: 'update' },
 } as const satisfies Readonly<Partial<Record<CompactObjectType, AdtNeed>>>;
 
 const UPDATE_ONPREM = [
@@ -1333,6 +1343,8 @@ const UPDATE_ONPREM = [
   'PROGRAM_TEXT_ELEMENTS',
   'FUNCTION_GROUP_TEXT_ELEMENTS',
   'CLASS_TEXT_ELEMENTS',
+  'MESSAGE_CLASS',
+  'MESSAGE_CLASS_MESSAGE',
 ] as const;
 
 /** HandlerUpdate's `object_type`. */
@@ -1390,6 +1402,8 @@ export const COMPACT_DELETE_ROUTES = {
   LOCAL_DEFINITIONS: { api: 'localDefinitions', operation: 'update' },
   LOCAL_MACROS: { api: 'localMacros', operation: 'update' },
   UNIT_TEST: { api: 'localTestClass', operation: 'update' },
+  MESSAGE_CLASS: { api: 'messageClass', operation: 'delete' },
+  MESSAGE_CLASS_MESSAGE: { api: 'messageClassMessage', operation: 'update' },
 } as const satisfies Readonly<Partial<Record<CompactObjectType, AdtNeed>>>;
 
 const DELETE_ONPREM = [
@@ -1418,6 +1432,8 @@ const DELETE_ONPREM = [
   'LOCAL_DEFINITIONS',
   'LOCAL_MACROS',
   'UNIT_TEST',
+  'MESSAGE_CLASS',
+  'MESSAGE_CLASS_MESSAGE',
 ] as const;
 
 /** HandlerDelete's `object_type`. */
@@ -1687,6 +1703,7 @@ export const COMPACT_DELETION_CHECK_ROUTES = {
     operation: 'deletionCheck',
   },
   METADATA_EXTENSION: { api: 'metadataExtension', operation: 'deletionCheck' },
+  MESSAGE_CLASS: { api: 'messageClass', operation: 'deletionCheck' },
 } as const satisfies Readonly<Partial<Record<CompactObjectType, AdtNeed>>>;
 
 const DELETION_CHECK_ONPREM = [
@@ -1709,6 +1726,7 @@ const DELETION_CHECK_ONPREM = [
   'BEHAVIOR_DEFINITION',
   'BEHAVIOR_IMPLEMENTATION',
   'METADATA_EXTENSION',
+  'MESSAGE_CLASS',
 ] as const;
 
 /** HandlerDeletionCheck's `object_type`: a program's and an include's on both variants. */

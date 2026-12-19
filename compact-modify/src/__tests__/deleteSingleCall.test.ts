@@ -214,7 +214,14 @@ const INCLUDES: Array<[string, string]> = [
   ['UNIT_TEST', 'testclasses'],
 ];
 
+/**
+ * The message class and its messages run their core tools' chains, held to
+ * them in `src/__tests__/unit/compact/messageClasses.test.ts`.
+ */
+const CORE_CHAINS = ['MESSAGE_CLASS', 'MESSAGE_CLASS_MESSAGE'];
+
 const ALL_TYPES = [
+  ...CORE_CHAINS,
   ...DELETIONS.map(([t]) => t),
   ...INCLUDES.map(([t]) => t),
   'TYPE_GROUP',
@@ -231,7 +238,8 @@ describe('HandlerDelete is one request', () => {
 
   it('deletes by the deletion request exactly the types the deletion check asks about', () => {
     assert.deepStrictEqual(
-      DELETIONS.map(([t]) => t).sort(),
+      // A message class's delete makes its deletion check itself.
+      [...DELETIONS.map(([t]) => t), 'MESSAGE_CLASS'].sort(),
       [...DELETION_TYPES].sort(),
     );
   });

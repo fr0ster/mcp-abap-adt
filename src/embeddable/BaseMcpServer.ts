@@ -78,6 +78,7 @@ import {
 import {
   batchNotRecordableWords,
   batchNotServedWords,
+  batchWholeChainWords,
   envelopeNotRecordableWords,
   ServerRefusal,
 } from '../lib/auth/serverRefusal.js';
@@ -139,6 +140,7 @@ import {
   withBatchSentence,
 } from '../lib/batch/sentence.js';
 import { CompactBackgroundRunHandlersGroup } from '../lib/compact/backgroundRuns/group.js';
+import { isMessageClassType } from '../lib/compact/compactObjectTypes.js';
 import { CompactScriptRunHandlersGroup } from '../lib/compact/scriptRuns/group.js';
 import {
   readOnlyHintAnnotations,
@@ -4302,9 +4304,12 @@ export abstract class BaseMcpServer extends McpServer {
     const connection = call.context.connection;
     const kind = isRfcConnection(connection) ? 'rfc' : 'http';
     if (!eligible(call.tool, call.args, kind, 'compact').ok) {
+      const objectType = call.args.object_type;
       throw new ServerRefusal(
         'batch_not_recordable',
-        batchNotRecordableWords(call.tool),
+        typeof objectType === 'string' && isMessageClassType(objectType)
+          ? batchWholeChainWords(call.tool, objectType)
+          : batchNotRecordableWords(call.tool),
       );
     }
     throwIfRequestAborted(call.signal);

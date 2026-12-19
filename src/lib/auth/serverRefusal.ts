@@ -460,6 +460,14 @@ export function batchNotRecordableWords(tool: string): string {
 }
 
 /**
+ * The same for a call whose steps no low-level tool offers: a message class's
+ * update and delete and a message's writes lock, check and write in one call.
+ */
+export function batchWholeChainWords(tool: string, objectType: string): string {
+  return `${tool} of ${objectType} builds a request from another's answer and cannot be recorded in batch mode; it runs its whole chain in one call: end the batch, then call it`;
+}
+
+/**
  * A tool refused only because a batch is open (a debugger tool, a
  * leftover-session tool, a registry's own tool), answered as
  * `batch_not_recordable`.

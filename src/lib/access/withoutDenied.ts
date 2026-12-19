@@ -7,7 +7,6 @@
  * denied, nothing changes: the same groups and entries.
  */
 import type { ProjectionVariant } from '../adtProjections.js';
-import { ENHANCEMENT_HOST_OPTIONS } from '../compact/compactSchemas';
 import { COMPACT_SOURCE_PART_CODES } from '../compact/sourceParts';
 import { systemKindOf } from '../connectionFactory.js';
 import { withRulesOf } from '../handlers/argumentRules.js';
@@ -377,9 +376,7 @@ function narrowed(
     let inputSchema = withRulesOf(
       schemaOn(entry.toolDefinition, variant),
       narrowed.inputSchema,
-      entry.toolDefinition.name === 'HandlerGet'
-        ? [...ENHANCEMENT_HOST_OPTIONS, 'program', 'enhancement_spot']
-        : [],
+      entry.toolDefinition.name === 'HandlerGet',
     );
     const allowsPair = left.allowsPair;
     if (

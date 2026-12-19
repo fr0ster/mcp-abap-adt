@@ -1,8 +1,8 @@
 import * as z from 'zod';
 import { createArguments } from '../../../lib/handlers/createArguments';
 /**
- * CreateMessageClassMessage Handler - Add (upsert) a single message to a
- * Message Class (MSAG). The parent message class must already exist (create
+ * CreateMessageClassMessage Handler - Add a single message to a
+ * Message Class (MSAG); a number the class already holds is refused. The parent message class must already exist (create
  * it with CreateMessageClass).
  *
  * **The lock window is the server's** (adt-clients 48). A message has one
@@ -27,7 +27,10 @@ import { answer } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { createTool } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
-import { inMessageClassMessageWindow } from '../../../lib/messageClassMessageWrite';
+import {
+  inMessageClassMessageWindow,
+  messageNumberRefusal,
+} from '../../../lib/messageClassMessageWrite';
 import { return_error } from '../../../lib/utils';
 
 export const TOOL_DEFINITION = {
@@ -80,6 +83,8 @@ export async function handleCreateMessageClassMessage(
   if (!args?.msgno) {
     return return_error(new Error('msgno is required'));
   }
+  const badNumber = messageNumberRefusal(args.msgno);
+  if (badNumber) return return_error(badNumber);
   if (args?.msgtext === undefined || args?.msgtext === null) {
     return return_error(new Error('msgtext is required'));
   }
@@ -111,6 +116,7 @@ export async function handleCreateMessageClassMessage(
               headers,
               analyse: analyseException,
             }),
+          'free',
         ),
       ),
     () => ({

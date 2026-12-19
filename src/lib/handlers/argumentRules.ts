@@ -35,6 +35,23 @@ export function nonBlankText(words: string) {
     .optional();
 }
 
+/**
+ * `schema` with `rule` reading every argument given, the undeclared ones
+ * too. Its listing says nothing of further arguments, as `schema`'s own.
+ */
+export function ruledOnAllGiven<T extends z.core.$ZodShape>(
+  schema: z.ZodObject<T>,
+  rule: (
+    value: z.output<z.ZodObject<T, z.core.$catchall<z.ZodUnknown>>>,
+    ctx: z.RefinementCtx,
+  ) => void,
+) {
+  return schema
+    .catchall(z.unknown())
+    .superRefine(rule)
+    .meta({ additionalProperties: undefined });
+}
+
 /** A text the call states: a string that is not blank. */
 export function stated(value: string | undefined): value is string {
   return typeof value === 'string' && value.trim() !== '';
@@ -121,7 +138,7 @@ export function onEveryVariant<S extends z.ZodObject>(
 export function withRulesOf(
   rules: z.ZodObject,
   schema: z.ZodObject,
-  checkUnlisted: readonly string[] = [],
+  checkUnlisted: boolean = false,
 ): z.ZodObject {
   if (
     (rules._zod.def.checks ?? []).length === 0 ||
@@ -142,27 +159,17 @@ export function withRulesOf(
     }
   };
   const checked = (input: z.ZodObject) => {
-    if (checkUnlisted.length === 0) return input.superRefine(ruling);
+    if (!checkUnlisted) return input.superRefine(ruling);
     const listed = (name: string) => Object.hasOwn(input.shape, name);
-    // Check the designated arguments before the narrowed shape drops them.
-    // Only the listed arguments are handed to the tool.
-    return input
-      .catchall(z.unknown())
-      .superRefine((value, ctx) =>
-        ruling(
-          Object.fromEntries(
-            Object.entries(value).filter(
-              ([name]) => listed(name) || checkUnlisted.includes(name),
-            ),
-          ),
-          ctx,
-        ),
-      )
+    // The rules read the arguments as given, before the narrowed shape drops
+    // any. Only the listed arguments are handed to the tool.
+    return ruledOnAllGiven(input, ruling)
       .overwrite((value) =>
         Object.fromEntries(
           Object.entries(value).filter(([name]) => listed(name)),
         ),
-      );
+      )
+      .meta({ additionalProperties: undefined });
   };
   const ruled = checked(schema);
   return Object.keys(schema.shape).includes('background')

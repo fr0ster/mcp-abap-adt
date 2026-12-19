@@ -1,15 +1,28 @@
 /**
  * A message class and its messages, live, on both systems: the case creates
  * a message class of its own in the package the coverage suites create in
- * (`ownPackage`), its name read free first and recorded for cleanup before
- * its create; it reads it, changes its description, creates a message,
- * reads it, changes its text, deletes it and reads it absent, then deletes
+ * (`ownPackage`), its name read free first; only once SAP answered the
+ * create is it recorded for cleanup, and every later case asserts that first,
+ * so nothing is written into or deleted from a class this run did not create.
+ * It reads it, changes its description, creates a message,
+ * reads it, changes its text, deletes it and reads it absent (the delete of a
+ * message that is not there and the create of one that is are refused, the
+ * class unchanged), then deletes
  * the class and reads it absent. The cleanup deletes whatever is still
- * there (a record whose object is gone goes) and reads the class absent.
+ * there (a record whose object is gone goes) and reads the class absent; a
+ * name found taken is left alone.
+ *
+ * Then the same on compact, with a class of its own: `HandlerCreate`,
+ * `HandlerGet`, `HandlerUpdate`, `HandlerDeletionCheck` and `HandlerDelete`
+ * of `MESSAGE_CLASS` and `MESSAGE_CLASS_MESSAGE`, and the class's delete
+ * with a `msgno`, refused where the single message's delete is denied.
+ * Its calls are `livePrepare`'s: compact's keys of these types are in
+ * `coverage-debt.json` until each has its pin beside this case.
  */
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { after, it } from 'node:test';
+import { parseDeniedEntry } from '../../../lib/access/deniedActions';
 import {
   deleteRecorded,
   expectAbsent,
@@ -18,16 +31,34 @@ import {
   livePrepare,
   liveSuite,
   recordCreated,
+  withRestriction,
 } from '../helpers/live';
-import { onRequest, ownPackage, request, succeeded } from './ownObjects';
+import {
+  member,
+  onRequest,
+  ownPackage,
+  payloadOf,
+  request,
+  succeeded,
+} from './ownObjects';
 
 const SUFFIX = randomBytes(2).toString('hex').toUpperCase();
 const CLASS = `ZMCP_MC_${SUFFIX}`;
+const COMPACT_CLASS = `ZMCP_MD_${SUFFIX}`;
 const NUMBER = '001';
+const KEPT = '002';
+const ABSENT = '999';
+
+/** What a case says when the class is not this run's. */
+const NOT_OURS = 'this run did not create the class: nothing is sent';
 
 liveSuite(['onprem', 'cloud'], 'A message class and its messages', () => {
+  let nameWasFree = false;
+  let classCreated = false;
+
   after(async () => {
     await deleteRecorded();
+    if (!nameWasFree) return;
     await expectAbsent({
       tool: 'GetMessageClass',
       args: { message_class_name: CLASS },
@@ -39,10 +70,7 @@ liveSuite(['onprem', 'cloud'], 'A message class and its messages', () => {
       tool: 'GetMessageClass',
       args: { message_class_name: CLASS },
     });
-    recordCreated('DeleteMessageClass', {
-      message_class_name: CLASS,
-      ...onRequest(),
-    });
+    nameWasFree = true;
     const created = await liveCall('CreateMessageClass', {
       message_class_name: CLASS,
       description: 'MCP message class live case',
@@ -50,6 +78,11 @@ liveSuite(['onprem', 'cloud'], 'A message class and its messages', () => {
       transport_request: request(),
     });
     succeeded('CreateMessageClass', created);
+    classCreated = true;
+    recordCreated('DeleteMessageClass', {
+      message_class_name: CLASS,
+      ...onRequest(),
+    });
     const read = await liveCall('GetMessageClass', {
       message_class_name: CLASS,
     });
@@ -69,6 +102,7 @@ liveSuite(['onprem', 'cloud'], 'A message class and its messages', () => {
   });
 
   it('CreateMessageClassMessage, GetMessageClassMessage, UpdateMessageClassMessage, DeleteMessageClassMessage', async () => {
+    assert.ok(classCreated, NOT_OURS);
     const created = await liveCall('CreateMessageClassMessage', {
       message_class_name: CLASS,
       msgno: NUMBER,
@@ -97,6 +131,38 @@ liveSuite(['onprem', 'cloud'], 'A message class and its messages', () => {
       }),
     );
     assert.ok(changed.text.includes('MCP message changed &1'));
+    const before = succeeded(
+      'GetMessageClass before the refused writes',
+      await livePrepare('GetMessageClass', { message_class_name: CLASS }),
+    );
+    const absent = await livePrepare('DeleteMessageClassMessage', {
+      message_class_name: CLASS,
+      msgno: ABSENT,
+      ...onRequest(),
+    });
+    assert.equal(absent.isError, true, absent.text);
+    assert.ok(absent.text.includes(`${ABSENT} does not exist`), absent.text);
+    const taken = await livePrepare('CreateMessageClassMessage', {
+      message_class_name: CLASS,
+      msgno: NUMBER,
+      msgtext: 'MCP message overwritten',
+      ...onRequest(),
+    });
+    assert.equal(taken.isError, true, taken.text);
+    assert.ok(taken.text.includes('already exists'), taken.text);
+    const unchanged = succeeded(
+      'GetMessageClass after the refused writes',
+      await livePrepare('GetMessageClass', { message_class_name: CLASS }),
+    );
+    assert.equal(unchanged.text, before.text);
+    const still = succeeded(
+      'GetMessageClassMessage after the refused writes',
+      await livePrepare('GetMessageClassMessage', {
+        message_class_name: CLASS,
+        msgno: NUMBER,
+      }),
+    );
+    assert.equal(still.text, changed.text);
     const deleted = await liveCall('DeleteMessageClassMessage', {
       message_class_name: CLASS,
       msgno: NUMBER,
@@ -110,6 +176,7 @@ liveSuite(['onprem', 'cloud'], 'A message class and its messages', () => {
   });
 
   it('DeleteMessageClass deletes the class', async () => {
+    assert.ok(classCreated, NOT_OURS);
     const deleted = await liveCall('DeleteMessageClass', {
       message_class_name: CLASS,
       transport_request: request(),
@@ -121,3 +188,223 @@ liveSuite(['onprem', 'cloud'], 'A message class and its messages', () => {
     });
   });
 });
+
+liveSuite(
+  ['onprem', 'cloud'],
+  'A message class and its messages, compact',
+  () => {
+    const ofClass = { object_type: 'MESSAGE_CLASS' } as const;
+    const named = { message_class_name: COMPACT_CLASS };
+    const reading = { tool: 'HandlerGet', args: { ...ofClass, ...named } };
+    const readOf = (msgno: string) => ({
+      tool: 'HandlerGet',
+      args: { object_type: 'MESSAGE_CLASS_MESSAGE', ...named, msgno },
+    });
+    let nameWasFree = false;
+    let classCreated = false;
+    let keptCreated = false;
+
+    after(async () => {
+      await deleteRecorded();
+      if (!nameWasFree) return;
+      await expectAbsent(reading);
+    });
+
+    it('HandlerCreate, HandlerGet and HandlerUpdate of MESSAGE_CLASS', async () => {
+      await expectNameFree(reading);
+      nameWasFree = true;
+      succeeded(
+        'HandlerCreate MESSAGE_CLASS',
+        await livePrepare('HandlerCreate', {
+          object_type: 'MESSAGE_CLASS',
+          message_class_name: COMPACT_CLASS,
+          description: 'MCP message class live case',
+          package_name: ownPackage(),
+          transport_request: request(),
+        }),
+      );
+      classCreated = true;
+      recordCreated('HandlerDelete', { ...ofClass, ...named, ...onRequest() });
+      const read = succeeded(
+        'HandlerGet MESSAGE_CLASS',
+        await livePrepare('HandlerGet', {
+          object_type: 'MESSAGE_CLASS',
+          part: 'metadata',
+          message_class_name: COMPACT_CLASS,
+        }),
+      );
+      assert.ok(read.text.includes('MCP message class live case'));
+      succeeded(
+        'HandlerUpdate MESSAGE_CLASS',
+        await livePrepare('HandlerUpdate', {
+          object_type: 'MESSAGE_CLASS',
+          message_class_name: COMPACT_CLASS,
+          description: 'MCP message class changed',
+          transport_request: request(),
+        }),
+      );
+      const changed = succeeded(
+        'HandlerGet after the update',
+        await livePrepare('HandlerGet', { ...ofClass, ...named }),
+      );
+      assert.ok(changed.text.includes('MCP message class changed'));
+    });
+
+    it('HandlerCreate, HandlerGet, HandlerUpdate and HandlerDelete of MESSAGE_CLASS_MESSAGE', async () => {
+      assert.ok(classCreated, NOT_OURS);
+      succeeded(
+        'HandlerCreate of the message kept',
+        await livePrepare('HandlerCreate', {
+          object_type: 'MESSAGE_CLASS_MESSAGE',
+          ...named,
+          msgno: KEPT,
+          msgtext: 'MCP message kept',
+          ...onRequest(),
+        }),
+      );
+      keptCreated = true;
+      succeeded(
+        'HandlerCreate MESSAGE_CLASS_MESSAGE',
+        await livePrepare('HandlerCreate', {
+          object_type: 'MESSAGE_CLASS_MESSAGE',
+          message_class_name: COMPACT_CLASS,
+          msgno: NUMBER,
+          msgtext: 'MCP message &1',
+          self_explanatory: true,
+          transport_request: request(),
+        }),
+      );
+      const read = succeeded(
+        'HandlerGet MESSAGE_CLASS_MESSAGE',
+        await livePrepare('HandlerGet', {
+          object_type: 'MESSAGE_CLASS_MESSAGE',
+          part: 'metadata',
+          message_class_name: COMPACT_CLASS,
+          msgno: NUMBER,
+        }),
+      );
+      assert.ok(read.text.includes('MCP message &1'));
+      succeeded(
+        'HandlerUpdate MESSAGE_CLASS_MESSAGE',
+        await livePrepare('HandlerUpdate', {
+          object_type: 'MESSAGE_CLASS_MESSAGE',
+          message_class_name: COMPACT_CLASS,
+          msgno: NUMBER,
+          msgtext: 'MCP message changed &1',
+          transport_request: request(),
+        }),
+      );
+      const changed = succeeded(
+        'HandlerGet after the update',
+        await livePrepare('HandlerGet', readOf(NUMBER).args),
+      );
+      assert.ok(changed.text.includes('MCP message changed &1'));
+      succeeded(
+        'HandlerDelete MESSAGE_CLASS_MESSAGE',
+        await livePrepare('HandlerDelete', {
+          object_type: 'MESSAGE_CLASS_MESSAGE',
+          message_class_name: COMPACT_CLASS,
+          msgno: NUMBER,
+          transport_request: request(),
+        }),
+      );
+      await expectAbsent(readOf(NUMBER));
+      const kept = succeeded(
+        'HandlerGet of the message kept',
+        await livePrepare('HandlerGet', readOf(KEPT).args),
+      );
+      assert.ok(kept.text.includes('MCP message kept'));
+    });
+
+    it('the delete of an absent message and the create of a held one are refused, nothing written', async () => {
+      assert.ok(classCreated, NOT_OURS);
+      assert.ok(keptCreated, 'message 002 was not created');
+      const before = succeeded(
+        'HandlerGet of the class before',
+        await livePrepare('HandlerGet', reading.args),
+      );
+      const absent = await livePrepare('HandlerDelete', {
+        ...readOf(ABSENT).args,
+        ...onRequest(),
+      });
+      assert.equal(absent.isError, true, absent.text);
+      assert.ok(absent.text.includes(`${ABSENT} does not exist`), absent.text);
+      const taken = await livePrepare('HandlerCreate', {
+        ...readOf(KEPT).args,
+        msgtext: 'MCP message overwritten',
+        ...onRequest(),
+      });
+      assert.equal(taken.isError, true, taken.text);
+      assert.ok(taken.text.includes('already exists'), taken.text);
+      const unchanged = succeeded(
+        'HandlerGet of the class after',
+        await livePrepare('HandlerGet', reading.args),
+      );
+      assert.equal(unchanged.text, before.text);
+      const kept = succeeded(
+        'HandlerGet of the message kept',
+        await livePrepare('HandlerGet', readOf(KEPT).args),
+      );
+      assert.ok(kept.text.includes('MCP message kept'));
+    });
+
+    withRestriction(
+      "with the single message's delete denied",
+      {
+        deniedActions: [
+          parseDeniedEntry(
+            'HandlerDelete.MESSAGE_CLASS_MESSAGE',
+            'deny-actions',
+          ),
+        ],
+      },
+      () => {
+        it('HandlerDelete of the class refuses a msgno, the class and its message still there', async () => {
+          assert.ok(classCreated, NOT_OURS);
+          assert.ok(keptCreated, 'message 002 was not created');
+          const refused = await livePrepare('HandlerDelete', {
+            ...ofClass,
+            ...named,
+            msgno: KEPT,
+            ...onRequest(),
+          });
+          assert.equal(refused.isError, true, refused.text);
+          assert.ok(
+            refused.text.includes('msgno is not an argument of'),
+            refused.text,
+          );
+          succeeded(
+            'HandlerGet of the class',
+            await livePrepare('HandlerGet', reading.args),
+          );
+          const kept = succeeded(
+            'HandlerGet of the message kept',
+            await livePrepare('HandlerGet', readOf(KEPT).args),
+          );
+          assert.ok(kept.text.includes('MCP message kept'));
+        });
+      },
+    );
+
+    it('HandlerDeletionCheck and HandlerDelete of MESSAGE_CLASS', async () => {
+      assert.ok(classCreated, NOT_OURS);
+      const checked = succeeded(
+        'HandlerDeletionCheck MESSAGE_CLASS',
+        await livePrepare('HandlerDeletionCheck', {
+          object_type: 'MESSAGE_CLASS',
+          object_name: COMPACT_CLASS,
+        }),
+      );
+      assert.equal(member(payloadOf(checked), 'deletable'), true);
+      succeeded(
+        'HandlerDelete MESSAGE_CLASS',
+        await livePrepare('HandlerDelete', {
+          object_type: 'MESSAGE_CLASS',
+          message_class_name: COMPACT_CLASS,
+          transport_request: request(),
+        }),
+      );
+      await expectAbsent(reading);
+    });
+  },
+);

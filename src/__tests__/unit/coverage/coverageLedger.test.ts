@@ -32,6 +32,7 @@ import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import { compactModifyEntries } from '../../../../compact-modify/src/group';
 import { PART_TYPES } from '../../../handlers/common/low/handleUpdateUnderLock';
+import { isMessageClassType } from '../../../lib/compact/compactObjectTypes';
 import { declareSystemKind } from '../../../lib/systemKind';
 import { listedJson } from '../../helpers/listedJson';
 import { recordingConnection } from '../../helpers/recordingConnection';
@@ -295,31 +296,22 @@ describe('the declared key tables', () => {
         if (keys.has(`HandlerUpdate#${type}#${part}`)) continue;
         const connection = recordingConnection();
         declareSystemKind(connection, 'onprem');
-        const answer = toolAnswer(
-          await entry.call(
-            { connection },
-            { object_type: type, part, lock_handle: 'LOCK_HANDLE' },
-          ),
+        await assert.rejects(
+          async () =>
+            entry.call(
+              { connection },
+              {
+                object_type: type,
+                part,
+                ...(!isMessageClassType(type) && {
+                  lock_handle: 'LOCK_HANDLE',
+                }),
+              },
+            ),
+          ({ message }: Error) =>
+            message.includes(`part is not an argument of object_type ${type}`),
         );
-        assertEquals(
-          {
-            type,
-            part,
-            isError: answer.isError,
-            requests: connection.requests,
-          },
-          {
-            type,
-            part,
-            isError: true,
-            requests: [],
-          },
-        );
-        assert.ok(
-          answer.content[0]?.text.includes(
-            `part is taken only by ${PART_TYPES.join(', ')} (${INCLUDE_PARTS.join(' or ')}); leave it out for ${type}`,
-          ),
-        );
+        assert.deepEqual(connection.requests, []);
         refused += 1;
       }
     }

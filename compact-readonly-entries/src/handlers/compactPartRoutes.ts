@@ -81,6 +81,8 @@ export const compactMetadataRoutes: Partial<
   BEHAVIOR_DEFINITION: route.BEHAVIOR_DEFINITION,
   BEHAVIOR_IMPLEMENTATION: route.BEHAVIOR_IMPLEMENTATION,
   METADATA_EXTENSION: route.METADATA_EXTENSION,
+  MESSAGE_CLASS: route.MESSAGE_CLASS,
+  MESSAGE_CLASS_MESSAGE: route.MESSAGE_CLASS_MESSAGE,
   // A transport request's or task's document: GetTransport's read (the
   // source part is the entries' read, ReadTransportObjects').
   TRANSPORT: transportRoute,

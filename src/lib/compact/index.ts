@@ -63,6 +63,7 @@ export {
 export {
   COMPACT_OBJECT_TYPES,
   type CompactObjectType,
+  isMessageClassType,
 } from './compactObjectTypes.js';
 export {
   type CompactHandler,
@@ -150,6 +151,10 @@ export {
   textsOf,
   when,
 } from './memberTexts.js';
+export {
+  messageMemberArguments,
+  withoutMessageArguments,
+} from './messageArguments.js';
 export {
   COMPACT_METADATA_MEMBERS,
   COMPACT_SIZE_MEMBERS,

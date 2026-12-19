@@ -152,7 +152,8 @@ describe("lib's read and write handler barrels", () => {
     // for `HandlerGet` TRANSPORT part `action_log`, and the ATC run and its
     // status, for `HandlerSystem` `atc_run` / `atc_status` (98).
     // The compact repository and version history reads: eleven more (109).
-    assert.equal(read.length, 109);
+    // The message class's and one message's, for `HandlerGet` (111).
+    assert.equal(read.length, 111);
     // 78 handlers plus TYPE_TO_FAMILY, the activation family map. 15.0.0
     // added the eight unit-test tools per carrier (report, function group,
     // module, CDS run) and the compact facade's run start. 19.0.0 deleted the
@@ -198,7 +199,9 @@ describe("lib's read and write handler barrels", () => {
     // `HandlerActivate` (113).
     // 26.6.0: the task create, the object added and the object removed, for
     // compact's `HandlerTransport`, and the critical section it holds (117).
-    assert.equal(write.length, 117);
+    // The message class's and one message's create, update and delete, for
+    // compact's CRUD tools, which hold the same critical section (123).
+    assert.equal(write.length, 123);
   });
 
   it('share not one symbol', () => {

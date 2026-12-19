@@ -3275,7 +3275,12 @@
       "metadata extension",
       "service definition",
       "service binding",
-      "package"
+      "package",
+      "message class",
+      "MSAG",
+      "T100",
+      "message text",
+      "message number"
     ],
     "semantic": {
       "before": "Create a new ABAP object: ",
@@ -3326,7 +3331,9 @@
       "FUNCTION_GROUP": ["function group"],
       "FUNCTION_MODULE": ["function module", "BAPI"],
       "BEHAVIOR_DEFINITION": ["behavior definition"],
-      "METADATA_EXTENSION": ["metadata extension"]
+      "METADATA_EXTENSION": ["metadata extension"],
+      "MESSAGE_CLASS": ["message class", "MSAG", "T100"],
+      "MESSAGE_CLASS_MESSAGE": ["message text", "message number"]
     }
   },
   "HandlerDebugBatch": {
@@ -3528,7 +3535,12 @@
       "metadata extension",
       "service definition",
       "service binding",
-      "package"
+      "package",
+      "message class",
+      "MSAG",
+      "T100",
+      "message text",
+      "message number"
     ],
     "semantic": {
       "before": "Delete an ABAP object: ",
@@ -3571,7 +3583,9 @@
       "FUNCTION_GROUP": ["function group"],
       "FUNCTION_MODULE": ["function module", "BAPI"],
       "BEHAVIOR_DEFINITION": ["behavior definition"],
-      "METADATA_EXTENSION": ["metadata extension"]
+      "METADATA_EXTENSION": ["metadata extension"],
+      "MESSAGE_CLASS": ["message class", "MSAG", "T100"],
+      "MESSAGE_CLASS_MESSAGE": ["message text", "message number"]
     }
   },
   "HandlerDeletionCheck": {
@@ -3653,7 +3667,12 @@
       "source-code plug-in",
       "enhancement spot",
       "ENHS",
-      "BAdI definition"
+      "BAdI definition",
+      "message class",
+      "MSAG",
+      "T100",
+      "message text",
+      "message number"
     ],
     "semantic": {
       "before": "Read ABAP repository objects and their documents: ",
@@ -3718,7 +3737,9 @@
       "METADATA_EXTENSION": ["metadata extension"],
       "TRANSPORT": ["transport"],
       "ENHANCEMENT_IMPLEMENTATION": ["enhancement source", "ENHO", "source-code plug-in"],
-      "ENHANCEMENT_SPOT": ["enhancement spot", "ENHS", "BAdI definition"]
+      "ENHANCEMENT_SPOT": ["enhancement spot", "ENHS", "BAdI definition"],
+      "MESSAGE_CLASS": ["message class", "MSAG", "T100"],
+      "MESSAGE_CLASS_MESSAGE": ["message text", "message number"]
     }
   },
   "HandlerGetData": {
@@ -4050,7 +4071,12 @@
       "metadata extension",
       "service definition",
       "service binding",
-      "package"
+      "package",
+      "message class",
+      "MSAG",
+      "T100",
+      "message text",
+      "message number"
     ],
     "semantic": {
       "before": "Change an existing ABAP object: write the new source code of ",
@@ -4089,7 +4115,9 @@
       "FUNCTION_MODULE": ["function module", "BAPI"],
       "BEHAVIOR_DEFINITION": ["behavior definition"],
       "METADATA_EXTENSION": ["metadata extension"],
-      "SERVICE_BINDING": ["service binding"]
+      "SERVICE_BINDING": ["service binding"],
+      "MESSAGE_CLASS": ["message class", "MSAG", "T100"],
+      "MESSAGE_CLASS_MESSAGE": ["message text", "message number"]
     }
   },
   "HandlerUpdatePartial": {

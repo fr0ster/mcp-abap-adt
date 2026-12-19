@@ -10,8 +10,8 @@
  *   and the PUT stateless;
  * - the two `403` fallbacks: no message lock (the class handle stands in on
  *   the PUT), and the plain class lock;
- * - every lock given up on every way out, class first, and the first error
- *   thrown the one that leaves.
+ * - every lock given up on every way out, class first; an unlock that failed
+ *   is a note beside the write's own answer or error.
  */
 
 import assert from 'node:assert/strict';
@@ -28,6 +28,7 @@ import { handleUpdateMessageClassMessage } from '../../handlers/message_class/hi
 import { DEFAULT_ADT_HEADERS } from '../../lib/adtHeaders/defaultPairs';
 import { createAdtClient } from '../../lib/clients';
 import { inMessageClassMessageWindow } from '../../lib/messageClassMessageWrite';
+import { LockNotReleased } from '../../lib/strategies/withLock';
 import { resetSystemContextCache } from '../../lib/systemContext';
 import { setSystemContext } from '../helpers/processSystemContext';
 
@@ -325,33 +326,108 @@ describe('the message write: the lock window composed from one-request members',
     ]);
   });
 
-  it('a refused class unlock is the answer, and the class and the messages are given up again', async () => {
-    const { connection, sent } = windowConnection({
-      unlockClass: { status: 500, data: 'the unlock refusal' },
+  for (const step of ['unlockClass', 'unlockMessages']) {
+    it(`a refused ${step} after the PUT landed: the write is the answer, and the note says a lock may be left`, async () => {
+      const { connection, sent } = windowConnection({
+        [step]: { status: 500, data: 'the unlock refusal' },
+      });
+      const result = await create(connection);
+      assert.equal(result.isError, false);
+      const said = JSON.parse(result.content[0]?.text ?? '');
+      assert.equal(said.success, true);
+      assert.equal(said.cleanup.left_locked, true);
+      assert.ok(said.cleanup.warning.includes('may be left locked'));
+      assert.deepStrictEqual(
+        said.cleanup.object,
+        step === 'unlockClass'
+          ? { type: 'MESSAGE_CLASS', name: 'ZMC' }
+          : { type: 'MESSAGE_CLASS_MESSAGE', name: 'ZMC 001' },
+      );
+      assert.deepStrictEqual(steps(sent), [
+        'read',
+        'lockMessage',
+        'lockClassForMessage',
+        'put',
+        'unlockClass',
+        'unlockMessages',
+      ]);
     });
-    const answer = await upsert(connection);
-    assert.equal(answer.ok, false);
-    if (!answer.ok) {
-      const error = answer.getError();
-      assert.equal(error.response?.status, 500);
-      assert.equal(error.response?.data, 'the unlock refusal');
-    }
-    assert.deepStrictEqual(steps(sent), [
-      'read',
-      'lockMessage',
-      'lockClassForMessage',
-      'put',
-      'unlockClass',
-      'unlockClass',
-      'unlockMessages',
-    ]);
-    const tool = await create(
-      windowConnection({ unlockClass: { status: 500 } }).connection,
+  }
+
+  for (const [ending, put] of [
+    ['landed', undefined],
+    ['was refused', { status: 400 }],
+  ] as const) {
+    it(`both unlocks refused after the PUT ${ending}: the note names both locks and carries both failures`, async () => {
+      const { connection } = windowConnection({
+        ...(put === undefined ? {} : { put }),
+        unlockClass: { status: 500 },
+        unlockMessages: { status: 500 },
+      });
+      const result = await create(connection);
+      assert.equal(result.isError, put !== undefined);
+      const { cleanup } = JSON.parse(result.content[0]?.text ?? '');
+      assert.equal(cleanup.object.type, 'MESSAGE_CLASS');
+      assert.ok(cleanup.warning.includes('MESSAGE_CLASS ZMC: '));
+      assert.ok(cleanup.warning.includes('MESSAGE_CLASS_MESSAGE ZMC 001: '));
+      assert.equal(cleanup.failures.length, 2);
+    });
+  }
+
+  it('deleting a message the class does not hold is refused by name after the read: no lock, no write', async () => {
+    const { connection, sent } = windowConnection();
+    const result = await handleDeleteMessageClassMessage(
+      { connection, logger: undefined },
+      { message_class_name: 'ZMC', msgno: '999' },
     );
-    assert.equal(tool.isError, true);
+    assert.equal(result.isError, true);
+    assert.ok(
+      result.content[0]?.text.includes(
+        'Message 999 does not exist in message class ZMC; nothing was written',
+      ),
+    );
+    assert.deepStrictEqual(steps(sent), ['read']);
   });
 
-  it('a throw at the PUT still gives every lock up, and the first error thrown leaves, not a later cleanup one', async () => {
+  it('creating a message the class holds is refused after the read: no lock, no write', async () => {
+    const { connection, sent } = windowConnection();
+    const result = await handleCreateMessageClassMessage(
+      { connection, logger: undefined },
+      { message_class_name: 'ZMC', msgno: '000', msgtext: 'Other' },
+    );
+    assert.equal(result.isError, true);
+    assert.ok(
+      result.content[0]?.text.includes(
+        'Message 000 already exists in message class ZMC',
+      ),
+    );
+    assert.deepStrictEqual(steps(sent), ['read']);
+  });
+
+  for (const msgno of ['1', '0001', ' ', ' 1 ', 'abc', '１２３']) {
+    it(`a number that is not three digits is refused, nothing sent: "${msgno}"`, async () => {
+      const { connection, sent } = windowConnection();
+      const context = { connection, logger: undefined };
+      const named = { message_class_name: 'ZMC', msgno };
+      for (const result of [
+        await handleCreateMessageClassMessage(context, {
+          ...named,
+          msgtext: 'x',
+        }),
+        await handleUpdateMessageClassMessage(context, {
+          ...named,
+          msgtext: 'x',
+        }),
+        await handleDeleteMessageClassMessage(context, named),
+      ]) {
+        assert.equal(result.isError, true);
+        assert.ok(result.content[0]?.text.includes('three digits'));
+      }
+      assert.deepStrictEqual(sent, []);
+    });
+  }
+
+  it('a throw at the PUT still gives every lock up, and leaves as the error, the lock a throwing unlock may have left beside it', async () => {
     const first = refusal('the PUT was refused');
     const later = refusal('the class unlock was refused');
     let unlocks = 0;
@@ -372,7 +448,10 @@ describe('the message write: the lock window composed from one-request members',
     };
     await assert.rejects(
       () => upsert(connection),
-      (error: unknown) => error === first,
+      (error: unknown) =>
+        error instanceof LockNotReleased &&
+        error.cause === first &&
+        error.cleanup?.object?.type === 'MESSAGE_CLASS',
     );
     assert.equal(unlocks, 1);
     assert.deepStrictEqual(steps(sent), [
@@ -385,16 +464,18 @@ describe('the message write: the lock window composed from one-request members',
     ]);
   });
 
-  it('a throw in a cleanup alone leaves as the error, after every other lock is given up', async () => {
+  it('a throw in a cleanup is a note beside the refusal of the PUT, after every other lock is given up', async () => {
     const thrown = refusal('the message unlock was refused');
     const { connection, sent } = windowConnection({
       put: { status: 400 },
       unlockMessages: { throws: thrown },
     });
-    await assert.rejects(
-      () => upsert(connection),
-      (error: unknown) => error === thrown,
-    );
+    const answered = await upsert(connection);
+    assert.ok(!answered.ok);
+    assert.equal(answered.getError().response?.status, 400);
+    const { cleanup } = answered.getError();
+    assert.ok(cleanup !== undefined && 'object' in cleanup);
+    assert.equal(cleanup.object?.type, 'MESSAGE_CLASS_MESSAGE');
     assert.deepStrictEqual(steps(sent), [
       'read',
       'lockMessage',

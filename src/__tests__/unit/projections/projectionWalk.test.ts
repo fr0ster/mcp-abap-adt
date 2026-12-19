@@ -107,6 +107,7 @@ import {
   isObjectTypeTool,
   memberTokens,
 } from '../../../lib/compact/compactDescriptions';
+import { isMessageClassType } from '../../../lib/compact/compactObjectTypes';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { resetSystemContextCache } from '../../../lib/systemContext';
 import { declareSystemKind } from '../../../lib/systemKind';
@@ -285,6 +286,9 @@ const VALUES: Readonly<Record<string, string>> = {
   run_id: 'RUN0001',
   transport_number: 'XXXK900001',
   object_name: 'ZOBJ_A',
+  message_class_name: 'ZMSAG_A',
+  msgno: '001',
+  msgtext: 'X',
 };
 
 /** The arguments of one compact member, from its tool's description. */
@@ -309,6 +313,8 @@ const METADATA_ONLY = new Set<string>([
   'FUNCTION_GROUP',
   'TABLE_TYPE',
   'ENHANCEMENT_SPOT',
+  'MESSAGE_CLASS',
+  'MESSAGE_CLASS_MESSAGE',
 ]);
 
 /** The object name a lifecycle tool takes: a function module's as GROUP|MODULE. */
@@ -438,7 +444,8 @@ const WALKS: Readonly<Record<string, Walk>> = {
         ...(value.endsWith('_TEXT_ELEMENTS')
           ? { symbols: [{ key: '001', text: 'Text', max_length: 10 }] }
           : {}),
-        lock_handle: 'LOCKHANDLE',
+        // The message types' writes take their own locks.
+        lock_handle: isMessageClassType(value) ? undefined : 'LOCKHANDLE',
         object_type: value,
       }),
     routes: routesOf(COMPACT_UPDATE_ROUTES),

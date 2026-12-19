@@ -41,6 +41,8 @@ import {
   handleGetLocalTestClass,
   handleGetLocalTypes,
   handleGetMainPrograms,
+  handleGetMessageClass,
+  handleGetMessageClassMessage,
   handleGetMetadataExtension,
   handleGetPackage,
   handleGetProgram,
@@ -161,6 +163,11 @@ const route = {
     D.GetMetadataExtension,
     handleGetMetadataExtension,
   ),
+  MESSAGE_CLASS: defineTool(D.GetMessageClass, handleGetMessageClass),
+  MESSAGE_CLASS_MESSAGE: defineTool(
+    D.GetMessageClassMessage,
+    handleGetMessageClassMessage,
+  ),
   TABLE_SETTINGS: defineTool(D.GetTableSettings, handleGetTableSettings),
   // The text elements of the object HandlerGet names by its own argument:
   // GetTextElements' read of every part the kind has.
@@ -276,6 +283,8 @@ export const compactSourceEntries = {
   BEHAVIOR_DEFINITION: route.BEHAVIOR_DEFINITION,
   BEHAVIOR_IMPLEMENTATION: route.BEHAVIOR_IMPLEMENTATION,
   METADATA_EXTENSION: route.METADATA_EXTENSION,
+  MESSAGE_CLASS: route.MESSAGE_CLASS,
+  MESSAGE_CLASS_MESSAGE: route.MESSAGE_CLASS_MESSAGE,
   TABLE_SETTINGS: route.TABLE_SETTINGS,
   PROGRAM_TEXT_ELEMENTS: route.PROGRAM_TEXT_ELEMENTS,
   FUNCTION_GROUP_TEXT_ELEMENTS: route.FUNCTION_GROUP_TEXT_ELEMENTS,
@@ -312,6 +321,8 @@ export const compactSourceRoutes = {
   BEHAVIOR_DEFINITION: route.BEHAVIOR_DEFINITION.call,
   BEHAVIOR_IMPLEMENTATION: route.BEHAVIOR_IMPLEMENTATION.call,
   METADATA_EXTENSION: route.METADATA_EXTENSION.call,
+  MESSAGE_CLASS: route.MESSAGE_CLASS.call,
+  MESSAGE_CLASS_MESSAGE: route.MESSAGE_CLASS_MESSAGE.call,
   TABLE_SETTINGS: route.TABLE_SETTINGS.call,
   PROGRAM_TEXT_ELEMENTS: route.PROGRAM_TEXT_ELEMENTS.call,
   FUNCTION_GROUP_TEXT_ELEMENTS: route.FUNCTION_GROUP_TEXT_ELEMENTS.call,
@@ -370,6 +381,10 @@ export const compactReadRouterMap: ReadonlyRouterMap = frozenRouterMap({
     get: compactSourceEntries.BEHAVIOR_IMPLEMENTATION.call,
   },
   METADATA_EXTENSION: { get: compactSourceEntries.METADATA_EXTENSION.call },
+  MESSAGE_CLASS: { get: compactSourceEntries.MESSAGE_CLASS.call },
+  MESSAGE_CLASS_MESSAGE: {
+    get: compactSourceEntries.MESSAGE_CLASS_MESSAGE.call,
+  },
   // No CRUD: a profiler run and a dump are read through their own tools.
   RUNTIME_PROFILE: {},
   RUNTIME_DUMP: {},

@@ -26,6 +26,7 @@ import {
   isObjectTypeTool,
   memberTokens,
 } from '../../../lib/compact/compactDescriptions';
+import { isMessageClassType } from '../../../lib/compact/compactObjectTypes';
 import { LOCK_ACTIONS } from '../../../lib/compact/compactSchemas';
 import type {
   HandlerContext,
@@ -101,6 +102,9 @@ const VALUES: Readonly<Record<string, unknown>> = {
   test_class_source: 'SOURCE',
   implementation_code: 'SOURCE',
   service_name: 'SERVICE_A',
+  message_class_name: 'MSAG_A',
+  msgno: '001',
+  msgtext: 'Text',
 };
 
 /** Enum arguments a case takes, each at the first value its schema lists. */
@@ -236,7 +240,10 @@ function argsFor(
     : [];
   const wanted = [
     ...(named.length > 0 ? named : ['object_name']),
-    ...(BESIDE[tool] ?? []),
+    // The message types' writes take their own locks.
+    ...(tool === 'HandlerUpdate' && isMessageClassType(member)
+      ? []
+      : (BESIDE[tool] ?? [])),
     ...(member === 'FUNCTION_MODULE' || member === 'FUNCTION_INCLUDE'
       ? ['function_group_name']
       : []),
@@ -486,12 +493,33 @@ function canonical(request: ParityRequest): ParityRequest {
   };
 }
 
+/** A message class holding message 001, the one message a delete can name. */
+const CLASS_WITH_MESSAGE =
+  '<?xml version="1.0" encoding="utf-8"?><mc:messageClass xmlns:mc="http://www.sap.com/adt/MessageClass" xmlns:adtcore="http://www.sap.com/adt/core" adtcore:name="MSAG_A"><mc:messages mc:msgno="001" mc:msgtext="Text" mc:selfexplainatory="false"/></mc:messageClass>';
+
+/** The recording connection, its message class holding 001 where `held`. */
+function connectionOf(held: boolean): ReturnType<typeof parityConnection> {
+  const connection = parityConnection();
+  if (!held) return connection;
+  const send = connection.makeAdtRequest.bind(connection);
+  connection.makeAdtRequest = async (request) => {
+    const answered = await send(request);
+    return request.method === 'GET'
+      ? ({ ...answered, data: CLASS_WITH_MESSAGE } as never)
+      : (answered as never);
+  };
+  return connection;
+}
+
 async function record(
   variant: Variant,
   entry: HandlerEntry,
   args: Readonly<Record<string, unknown>>,
 ): Promise<Recorded> {
-  const connection = parityConnection();
+  const connection = connectionOf(
+    entry.toolDefinition.name === 'HandlerDelete' &&
+      args.object_type === 'MESSAGE_CLASS_MESSAGE',
+  );
   declareSystemKind(connection, variant);
   const context: HandlerContext = {
     connection,

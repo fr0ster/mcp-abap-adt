@@ -4,11 +4,13 @@
  * `@mcp-abap-adt/server-runtime/stdio`, so an importer sees the names it saw
  * before.
  *
- * And it takes 19.1.0's options: `LauncherOptions`, `main` and `launch` here
- * accept `{ toolSet, program, version }` as before. `packageName` — required
- * on the runtime's own path — is optional here and defaults to
- * `@mcp-abap-adt/core`, the package a second copy of lib then asks to
- * reinstall; a value given passes through.
+ * `LauncherOptions`, `main` and `launch` here take
+ * `{ toolSet, program, version, packageName? }`. `toolSet` is a family's two
+ * sets (`ToolSets` of `@mcp-abap-adt/lib/tool-set`, such as `coreToolSets`),
+ * of which `--set` chooses one; a single `ToolSet`, which this path took
+ * before, is not accepted. `packageName` — required on the runtime's own
+ * path — is optional here and defaults to `@mcp-abap-adt/core`, the package a
+ * second copy of lib then asks to reinstall; a value given passes through.
  */
 import {
   type LauncherDeps,
@@ -21,7 +23,7 @@ import { CORE_PACKAGE } from './coreVersion.js';
 
 export * from '@mcp-abap-adt/server-runtime/stdio';
 
-/** 19.1.0's options; `packageName` optional, `@mcp-abap-adt/core` when not given. */
+/** The runtime's options (`toolSet` a family's two sets, `ToolSets`); `packageName` optional, `@mcp-abap-adt/core` when not given. */
 export interface LauncherOptions
   extends Omit<RuntimeLauncherOptions, 'packageName'> {
   /** The command's own npm package: the one a second copy of lib asks to reinstall. Default `@mcp-abap-adt/core`. */

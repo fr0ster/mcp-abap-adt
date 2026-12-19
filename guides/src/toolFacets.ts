@@ -85,6 +85,8 @@ const OBJECT_TYPES: Readonly<Record<string, string>> = {
   TABLE_SETTINGS: 'table',
   TABLE_TYPE: 'table-type',
   TYPE_GROUP: 'type-group',
+  MESSAGE_CLASS: 'message-class',
+  MESSAGE_CLASS_MESSAGE: 'message-class',
   BEHAVIOR_DEFINITION: 'rap',
   BEHAVIOR_IMPLEMENTATION: 'rap',
   SERVICE_DEFINITION: 'rap',

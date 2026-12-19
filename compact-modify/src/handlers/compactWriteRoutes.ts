@@ -21,15 +21,32 @@ import {
   compactUpdateParts,
   compactUpdateSchema,
   dispatchCompact,
+  isMessageClassType,
+  messageMemberArguments,
   toolDescription,
 } from '@mcp-abap-adt/lib/compact-shared';
-import type { ToolArgs, ToolResultLike } from '@mcp-abap-adt/lib/handlers';
+import type {
+  HandlerContext,
+  ToolArgs,
+  ToolDefinition,
+  ToolResultLike,
+} from '@mcp-abap-adt/lib/handlers';
 import { defineTool } from '@mcp-abap-adt/lib/handlers';
 import {
+  handleCreateMessageClass,
+  handleCreateMessageClassMessage,
   handleCreateOnly,
+  handleDeleteMessageClass,
+  handleDeleteMessageClassMessage,
   handleDeleteOnly,
+  handleUpdateMessageClass,
+  handleUpdateMessageClassMessage,
   handleUpdateUnderLock,
+  WRITE_DEFINITIONS,
+  withCriticalSection,
 } from '@mcp-abap-adt/lib/handlers/write';
+import { return_error } from '@mcp-abap-adt/lib/utils';
+import type * as z from 'zod';
 
 /*
  * Each route parses its arguments with the compact schema it serves: a
@@ -78,6 +95,30 @@ const remove: CompactHandler = defineTool(
   },
   handleDeleteOnly,
 ).call;
+
+const D = WRITE_DEFINITIONS;
+
+/**
+ * A message class's or a message's write: its core tool's, the same requests
+ * and answer — the locks and the deletion check it needs are its own. It is
+ * handed only what it takes; anything else given is refused by name.
+ */
+function ofMessages<S extends z.ZodObject, R extends ToolResultLike>(
+  definition: ToolDefinition<S>,
+  handler: (context: HandlerContext, args: z.output<S>) => Promise<R>,
+): CompactHandler {
+  const entry = defineTool(definition, handler);
+  const taken = Object.keys(definition.inputSchema.shape);
+  // Uninterruptible for the whole call, as core's Create/Update/Delete tools.
+  const inSection = (context: HandlerContext, args: ToolArgs) =>
+    withCriticalSection(entry.call, () => context.connection)(context, args);
+  return async (context, { object_type, ...args }) => {
+    const given = messageMemberArguments(String(object_type), args, taken);
+    return given.ok
+      ? inSection(context, given.args)
+      : return_error(new Error(given.refusal));
+  };
+}
 
 export const compactWriteRouterMap: CompactRouterMap = {
   ENHANCEMENT_IMPLEMENTATION: {},
@@ -205,6 +246,25 @@ export const compactWriteRouterMap: CompactRouterMap = {
     update,
     delete: remove,
   },
+  MESSAGE_CLASS: {
+    create: ofMessages(D.CreateMessageClass, handleCreateMessageClass),
+    update: ofMessages(D.UpdateMessageClass, handleUpdateMessageClass),
+    delete: ofMessages(D.DeleteMessageClass, handleDeleteMessageClass),
+  },
+  MESSAGE_CLASS_MESSAGE: {
+    create: ofMessages(
+      D.CreateMessageClassMessage,
+      handleCreateMessageClassMessage,
+    ),
+    update: ofMessages(
+      D.UpdateMessageClassMessage,
+      handleUpdateMessageClassMessage,
+    ),
+    delete: ofMessages(
+      D.DeleteMessageClassMessage,
+      handleDeleteMessageClassMessage,
+    ),
+  },
   // No CRUD: a profiler run and a dump are read through their own tools.
   RUNTIME_PROFILE: {},
   RUNTIME_DUMP: {},
@@ -223,5 +283,20 @@ export async function routeCompactWrite(
   operation: Exclude<CompactCrudOperation, 'get'>,
   args: { readonly object_type?: CompactObjectType | undefined } & ToolArgs,
 ): Promise<ToolResultLike> {
+  const { object_type } = args;
+  if (object_type === undefined || isMessageClassType(object_type)) {
+    return dispatchCompact(context, compactWriteRouterMap, operation, args);
+  }
+  if (operation === 'create') {
+    // What a create does not send is refused, named, by `handleCreateOnly`;
+    // an explicit false of the messages' own flag asks for nothing.
+    const { self_explanatory, ...others } = args;
+    return dispatchCompact(
+      context,
+      compactWriteRouterMap,
+      operation,
+      self_explanatory === false ? { ...others, object_type } : args,
+    );
+  }
   return dispatchCompact(context, compactWriteRouterMap, operation, args);
 }

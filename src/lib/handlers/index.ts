@@ -64,6 +64,7 @@ export {
   onEveryVariant,
   type RuleVariant,
   requiredText,
+  ruledOnAllGiven,
   stated,
   withInCallSchema,
 } from './argumentRules.js';

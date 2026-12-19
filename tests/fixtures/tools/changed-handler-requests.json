@@ -779,6 +779,67 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerCreate MESSAGE_CLASS": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/messageclass?corrNr=XXXK900001",
+        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><mc:messageClass xmlns:mc=\"http://www.sap.com/adt/MessageClass\" xmlns:adtcore=\"http://www.sap.com/adt/core\" adtcore:name=\"MSAG_A\" adtcore:description=\"Description\" adtcore:masterSystem=\"SYSTEM_PLACEHOLDER\" adtcore:responsible=\"USER_PLACEHOLDER\" adtcore:type=\"MSAG/N\"><adtcore:packageRef adtcore:name=\"PKG_A\"/></mc:messageClass>",
+        "headers": {
+          "Accept": "application/xml",
+          "Content-Type": "application/xml"
+        }
+      }
+    ],
+    "ended": "answered"
+  },
+  "onprem HandlerCreate MESSAGE_CLASS_MESSAGE": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/messageclass/msag_a?version=workingArea",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.mc.messageclass+xml, application/xml"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/messageclass/msag_a/messages/001?_action=LOCK_MSG&accessMode=MODIFY",
+        "data": null,
+        "headers": {
+          "Accept": "application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.StatusMessage"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/messageclass/msag_a?_action=LOCK&accessMode=MODIFY&msgNo=001&onSave=X",
+        "data": null,
+        "headers": {
+          "Accept": "application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result;q=0.8, application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result2;q=0.9"
+        }
+      },
+      {
+        "method": "PUT",
+        "url": "/sap/bc/adt/messageclass/msag_a?lockHandle=B92E65858E83454C783181344F429D4BFD8E395D&corrNr=XXXK900001",
+        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><mc:messageClass xmlns:mc=\"http://www.sap.com/adt/MessageClass\" xmlns:adtcore=\"http://www.sap.com/adt/core\" adtcore:name=\"\" adtcore:type=\"MSAG/N\"><mc:messages mc:msgno=\"001\" mc:msgtext=\"Text\" mc:selfexplainatory=\"false\" adtcore:description=\"Description\" mc:lockhandle=\"B92E65858E83454C783181344F429D4BFD8E395D\"/></mc:messageClass>",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.mc.messageclass+xml",
+          "Content-Type": "application/vnd.sap.adt.mc.messageclass+xml; charset=utf-8"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/messageclass/msag_a?_action=UNLOCK&lockHandle=B92E65858E83454C783181344F429D4BFD8E395D",
+        "data": null
+      },
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/messageclass/msag_a/messages/001?_action=UNLOCK_ALL",
+        "data": "[001]"
+      }
+    ],
+    "ended": "answered"
+  },
   "onprem HandlerDelete PACKAGE": {
     "requests": [
       {
@@ -1120,6 +1181,76 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerDelete MESSAGE_CLASS": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/deletion/check",
+        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<del:checkRequest xmlns:del=\"http://www.sap.com/adt/deletion\" xmlns:adtcore=\"http://www.sap.com/adt/core\">\n  <del:object adtcore:uri=\"/sap/bc/adt/messageclass/msag_a\"/>\n</del:checkRequest>",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.deletion.check.response.v1+xml",
+          "Content-Type": "application/vnd.sap.adt.deletion.check.request.v1+xml"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/deletion/delete",
+        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<del:deletionRequest xmlns:del=\"http://www.sap.com/adt/deletion\" xmlns:adtcore=\"http://www.sap.com/adt/core\">\n  <del:object adtcore:uri=\"/sap/bc/adt/messageclass/msag_a\">\n    <del:transportNumber>XXXK900001</del:transportNumber>\n  </del:object>\n</del:deletionRequest>",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.deletion.response.v1+xml",
+          "Content-Type": "application/vnd.sap.adt.deletion.request.v1+xml"
+        }
+      }
+    ],
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"DeleteMessageClass\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for DeleteMessageClass\"}"
+  },
+  "onprem HandlerDelete MESSAGE_CLASS_MESSAGE": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/messageclass/msag_a?version=workingArea",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.mc.messageclass+xml, application/xml"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/messageclass/msag_a/messages/001?_action=LOCK_MSG&accessMode=MODIFY",
+        "data": null,
+        "headers": {
+          "Accept": "application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.StatusMessage"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/messageclass/msag_a?_action=LOCK&accessMode=MODIFY&msgNo=001&onSave=X",
+        "data": null,
+        "headers": {
+          "Accept": "application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result;q=0.8, application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result2;q=0.9"
+        }
+      },
+      {
+        "method": "PUT",
+        "url": "/sap/bc/adt/messageclass/msag_a?lockHandle=B92E65858E83454C783181344F429D4BFD8E395D&corrNr=XXXK900001",
+        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><mc:messageClass xmlns:mc=\"http://www.sap.com/adt/MessageClass\" xmlns:adtcore=\"http://www.sap.com/adt/core\" adtcore:name=\"MSAG_A\" adtcore:type=\"MSAG/N\"><mc:deletedmessages mc:msgno=\"001\" mc:msgtext=\"Text\" mc:selfexplainatory=\"false\" mc:lockhandle=\"B92E65858E83454C783181344F429D4BFD8E395D\"/></mc:messageClass>",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.mc.messageclass+xml",
+          "Content-Type": "application/vnd.sap.adt.mc.messageclass+xml; charset=utf-8"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/messageclass/msag_a?_action=UNLOCK&lockHandle=B92E65858E83454C783181344F429D4BFD8E395D",
+        "data": null
+      },
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/messageclass/msag_a/messages/001?_action=UNLOCK_ALL",
+        "data": "[001]"
+      }
+    ],
+    "ended": "answered"
+  },
   "onprem HandlerDeletionCheck PACKAGE": {
     "requests": [
       {
@@ -1385,6 +1516,20 @@
         "method": "POST",
         "url": "/sap/bc/adt/deletion/check",
         "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<del:checkRequest xmlns:del=\"http://www.sap.com/adt/deletion\" xmlns:adtcore=\"http://www.sap.com/adt/core\">\n  <del:object adtcore:uri=\"/sap/bc/adt/ddic/ddlx/sources/obj_a\"/>\n</del:checkRequest>",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.deletion.check.response.v1+xml",
+          "Content-Type": "application/vnd.sap.adt.deletion.check.request.v1+xml"
+        }
+      }
+    ],
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+  },
+  "onprem HandlerDeletionCheck MESSAGE_CLASS": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/deletion/check",
+        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<del:checkRequest xmlns:del=\"http://www.sap.com/adt/deletion\" xmlns:adtcore=\"http://www.sap.com/adt/core\">\n  <del:object adtcore:uri=\"/sap/bc/adt/messageclass/obj_a\"/>\n</del:checkRequest>",
         "headers": {
           "Accept": "application/vnd.sap.adt.deletion.check.response.v1+xml",
           "Content-Type": "application/vnd.sap.adt.deletion.check.request.v1+xml"
@@ -3798,6 +3943,102 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=ENHANCEMENT_SPOT. It offers: metadata. at part"
   },
+  "onprem HandlerGet MESSAGE_CLASS part=source": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source is not available for object_type=MESSAGE_CLASS. It offers: metadata. at part"
+  },
+  "onprem HandlerGet MESSAGE_CLASS part=metadata": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/messageclass/msag_a?version=active",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.mc.messageclass+xml, application/xml"
+        }
+      }
+    ],
+    "ended": "answered"
+  },
+  "onprem HandlerGet MESSAGE_CLASS part=urls": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=MESSAGE_CLASS. It offers: metadata. at part"
+  },
+  "onprem HandlerGet MESSAGE_CLASS part=contents": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=MESSAGE_CLASS. It offers: metadata. at part"
+  },
+  "onprem HandlerGet MESSAGE_CLASS part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=MESSAGE_CLASS. It offers: metadata. at part"
+  },
+  "onprem HandlerGet MESSAGE_CLASS part=size": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=MESSAGE_CLASS. It offers: metadata. at part"
+  },
+  "onprem HandlerGet MESSAGE_CLASS part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
+  "onprem HandlerGet MESSAGE_CLASS part=action_log": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=action_log is not available for object_type=MESSAGE_CLASS. It offers: metadata. at part"
+  },
+  "onprem HandlerGet MESSAGE_CLASS part=main_programs": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=MESSAGE_CLASS. It offers: metadata. at part"
+  },
+  "onprem HandlerGet MESSAGE_CLASS part=draft": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=MESSAGE_CLASS. It offers: metadata. at part"
+  },
+  "onprem HandlerGet MESSAGE_CLASS_MESSAGE part=source": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source is not available for object_type=MESSAGE_CLASS_MESSAGE. It offers: metadata. at part"
+  },
+  "onprem HandlerGet MESSAGE_CLASS_MESSAGE part=metadata": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/messageclass/msag_a?version=active",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.mc.messageclass+xml, application/xml"
+        }
+      }
+    ],
+    "ended": "error answer: {\"message\":\"Message 001: the answer is not a message class document\",\"origin\":\"refusal\",\"status\":200,\"code\":\"ADT_OBJECT_NOT_FOUND\",\"request\":{\"method\":\"GET\",\"url\":\"/sap/bc/adt/messageclass/msag_a?version=active\"},\"messages\":[{\"type\":\"E\",\"text\":\"Message 001: the answer is not a message class document\"}]}"
+  },
+  "onprem HandlerGet MESSAGE_CLASS_MESSAGE part=urls": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=MESSAGE_CLASS_MESSAGE. It offers: metadata. at part"
+  },
+  "onprem HandlerGet MESSAGE_CLASS_MESSAGE part=contents": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=MESSAGE_CLASS_MESSAGE. It offers: metadata. at part"
+  },
+  "onprem HandlerGet MESSAGE_CLASS_MESSAGE part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=MESSAGE_CLASS_MESSAGE. It offers: metadata. at part"
+  },
+  "onprem HandlerGet MESSAGE_CLASS_MESSAGE part=size": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=MESSAGE_CLASS_MESSAGE. It offers: metadata. at part"
+  },
+  "onprem HandlerGet MESSAGE_CLASS_MESSAGE part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
+  "onprem HandlerGet MESSAGE_CLASS_MESSAGE part=action_log": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=action_log is not available for object_type=MESSAGE_CLASS_MESSAGE. It offers: metadata. at part"
+  },
+  "onprem HandlerGet MESSAGE_CLASS_MESSAGE part=main_programs": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=MESSAGE_CLASS_MESSAGE. It offers: metadata. at part"
+  },
+  "onprem HandlerGet MESSAGE_CLASS_MESSAGE part=draft": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=MESSAGE_CLASS_MESSAGE. It offers: metadata. at part"
+  },
   "onprem HandlerLock CLASS": {
     "requests": [
       {
@@ -4476,6 +4717,65 @@
   "onprem HandlerUpdate CLASS_TEXT_ELEMENTS": {
     "requests": [],
     "ended": "error answer: {\"message\":\"Give at least one of symbols, selections, headings\",\"origin\":\"refusal\",\"step\":\"update\"}"
+  },
+  "onprem HandlerUpdate MESSAGE_CLASS": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/messageclass/msag_a?version=workingArea",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.mc.messageclass+xml, application/xml"
+        }
+      }
+    ],
+    "ended": "error answer: {\"message\":\"The read of message class MSAG_A answered no document that can be patched; nothing was written. ADT answers a read of an object that is not ready yet with HTTP 200 and an empty body.\",\"origin\":\"refusal\",\"step\":\"patch\",\"code\":\"DOCUMENT_NOT_PATCHED\"}"
+  },
+  "onprem HandlerUpdate MESSAGE_CLASS_MESSAGE": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/messageclass/msag_a?version=workingArea",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.mc.messageclass+xml, application/xml"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/messageclass/msag_a/messages/001?_action=LOCK_MSG&accessMode=MODIFY",
+        "data": null,
+        "headers": {
+          "Accept": "application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.StatusMessage"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/messageclass/msag_a?_action=LOCK&accessMode=MODIFY&msgNo=001&onSave=X",
+        "data": null,
+        "headers": {
+          "Accept": "application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result;q=0.8, application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result2;q=0.9"
+        }
+      },
+      {
+        "method": "PUT",
+        "url": "/sap/bc/adt/messageclass/msag_a?lockHandle=B92E65858E83454C783181344F429D4BFD8E395D&corrNr=XXXK900001",
+        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><mc:messageClass xmlns:mc=\"http://www.sap.com/adt/MessageClass\" xmlns:adtcore=\"http://www.sap.com/adt/core\" adtcore:name=\"\" adtcore:type=\"MSAG/N\"><mc:messages mc:msgno=\"001\" mc:msgtext=\"Text\" adtcore:description=\"Description\" mc:lockhandle=\"B92E65858E83454C783181344F429D4BFD8E395D\"/></mc:messageClass>",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.mc.messageclass+xml",
+          "Content-Type": "application/vnd.sap.adt.mc.messageclass+xml; charset=utf-8"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/messageclass/msag_a?_action=UNLOCK&lockHandle=B92E65858E83454C783181344F429D4BFD8E395D",
+        "data": null
+      },
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/messageclass/msag_a/messages/001?_action=UNLOCK_ALL",
+        "data": "[001]"
+      }
+    ],
+    "ended": "answered"
   },
   "onprem HandlerValidate CLASS": {
     "requests": [
@@ -5585,6 +5885,67 @@
     ],
     "ended": "answered"
   },
+  "cloud HandlerCreate MESSAGE_CLASS": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/messageclass?corrNr=XXXK900001",
+        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><mc:messageClass xmlns:mc=\"http://www.sap.com/adt/MessageClass\" xmlns:adtcore=\"http://www.sap.com/adt/core\" adtcore:name=\"MSAG_A\" adtcore:description=\"Description\" adtcore:masterSystem=\"SYSTEM_PLACEHOLDER\" adtcore:responsible=\"USER_PLACEHOLDER\" adtcore:type=\"MSAG/N\"><adtcore:packageRef adtcore:name=\"PKG_A\"/></mc:messageClass>",
+        "headers": {
+          "Accept": "application/xml",
+          "Content-Type": "application/xml"
+        }
+      }
+    ],
+    "ended": "answered"
+  },
+  "cloud HandlerCreate MESSAGE_CLASS_MESSAGE": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/messageclass/msag_a?version=workingArea",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.mc.messageclass+xml, application/xml"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/messageclass/msag_a/messages/001?_action=LOCK_MSG&accessMode=MODIFY",
+        "data": null,
+        "headers": {
+          "Accept": "application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.StatusMessage"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/messageclass/msag_a?_action=LOCK&accessMode=MODIFY&msgNo=001&onSave=X",
+        "data": null,
+        "headers": {
+          "Accept": "application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result;q=0.8, application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result2;q=0.9"
+        }
+      },
+      {
+        "method": "PUT",
+        "url": "/sap/bc/adt/messageclass/msag_a?lockHandle=B92E65858E83454C783181344F429D4BFD8E395D&corrNr=XXXK900001",
+        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><mc:messageClass xmlns:mc=\"http://www.sap.com/adt/MessageClass\" xmlns:adtcore=\"http://www.sap.com/adt/core\" adtcore:name=\"\" adtcore:type=\"MSAG/N\"><mc:messages mc:msgno=\"001\" mc:msgtext=\"Text\" mc:selfexplainatory=\"false\" adtcore:description=\"Description\" mc:lockhandle=\"B92E65858E83454C783181344F429D4BFD8E395D\"/></mc:messageClass>",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.mc.messageclass+xml",
+          "Content-Type": "application/vnd.sap.adt.mc.messageclass+xml; charset=utf-8"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/messageclass/msag_a?_action=UNLOCK&lockHandle=B92E65858E83454C783181344F429D4BFD8E395D",
+        "data": null
+      },
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/messageclass/msag_a/messages/001?_action=UNLOCK_ALL",
+        "data": "[001]"
+      }
+    ],
+    "ended": "answered"
+  },
   "cloud HandlerDelete PACKAGE": {
     "requests": [
       {
@@ -5894,6 +6255,76 @@
     ],
     "ended": "answered"
   },
+  "cloud HandlerDelete MESSAGE_CLASS": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/deletion/check",
+        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<del:checkRequest xmlns:del=\"http://www.sap.com/adt/deletion\" xmlns:adtcore=\"http://www.sap.com/adt/core\">\n  <del:object adtcore:uri=\"/sap/bc/adt/messageclass/msag_a\"/>\n</del:checkRequest>",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.deletion.check.response.v1+xml",
+          "Content-Type": "application/vnd.sap.adt.deletion.check.request.v1+xml"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/deletion/delete",
+        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<del:deletionRequest xmlns:del=\"http://www.sap.com/adt/deletion\" xmlns:adtcore=\"http://www.sap.com/adt/core\">\n  <del:object adtcore:uri=\"/sap/bc/adt/messageclass/msag_a\">\n    <del:transportNumber>XXXK900001</del:transportNumber>\n  </del:object>\n</del:deletionRequest>",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.deletion.response.v1+xml",
+          "Content-Type": "application/vnd.sap.adt.deletion.request.v1+xml"
+        }
+      }
+    ],
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"DeleteMessageClass\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for DeleteMessageClass\"}"
+  },
+  "cloud HandlerDelete MESSAGE_CLASS_MESSAGE": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/messageclass/msag_a?version=workingArea",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.mc.messageclass+xml, application/xml"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/messageclass/msag_a/messages/001?_action=LOCK_MSG&accessMode=MODIFY",
+        "data": null,
+        "headers": {
+          "Accept": "application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.StatusMessage"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/messageclass/msag_a?_action=LOCK&accessMode=MODIFY&msgNo=001&onSave=X",
+        "data": null,
+        "headers": {
+          "Accept": "application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result;q=0.8, application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result2;q=0.9"
+        }
+      },
+      {
+        "method": "PUT",
+        "url": "/sap/bc/adt/messageclass/msag_a?lockHandle=B92E65858E83454C783181344F429D4BFD8E395D&corrNr=XXXK900001",
+        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><mc:messageClass xmlns:mc=\"http://www.sap.com/adt/MessageClass\" xmlns:adtcore=\"http://www.sap.com/adt/core\" adtcore:name=\"MSAG_A\" adtcore:type=\"MSAG/N\"><mc:deletedmessages mc:msgno=\"001\" mc:msgtext=\"Text\" mc:selfexplainatory=\"false\" mc:lockhandle=\"B92E65858E83454C783181344F429D4BFD8E395D\"/></mc:messageClass>",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.mc.messageclass+xml",
+          "Content-Type": "application/vnd.sap.adt.mc.messageclass+xml; charset=utf-8"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/messageclass/msag_a?_action=UNLOCK&lockHandle=B92E65858E83454C783181344F429D4BFD8E395D",
+        "data": null
+      },
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/messageclass/msag_a/messages/001?_action=UNLOCK_ALL",
+        "data": "[001]"
+      }
+    ],
+    "ended": "answered"
+  },
   "cloud HandlerDeletionCheck PACKAGE": {
     "requests": [
       {
@@ -6159,6 +6590,20 @@
         "method": "POST",
         "url": "/sap/bc/adt/deletion/check",
         "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<del:checkRequest xmlns:del=\"http://www.sap.com/adt/deletion\" xmlns:adtcore=\"http://www.sap.com/adt/core\">\n  <del:object adtcore:uri=\"/sap/bc/adt/ddic/ddlx/sources/obj_a\"/>\n</del:checkRequest>",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.deletion.check.response.v1+xml",
+          "Content-Type": "application/vnd.sap.adt.deletion.check.request.v1+xml"
+        }
+      }
+    ],
+    "ended": "error answer: {\"error\":\"projection_failed\",\"tool\":\"HandlerDeletionCheck\",\"detail\":\"terse\",\"message\":\"the terse projection produced no value for HandlerDeletionCheck\"}"
+  },
+  "cloud HandlerDeletionCheck MESSAGE_CLASS": {
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/deletion/check",
+        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<del:checkRequest xmlns:del=\"http://www.sap.com/adt/deletion\" xmlns:adtcore=\"http://www.sap.com/adt/core\">\n  <del:object adtcore:uri=\"/sap/bc/adt/messageclass/obj_a\"/>\n</del:checkRequest>",
         "headers": {
           "Accept": "application/vnd.sap.adt.deletion.check.response.v1+xml",
           "Content-Type": "application/vnd.sap.adt.deletion.check.request.v1+xml"
@@ -8528,6 +8973,102 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=ENHANCEMENT_SPOT. It offers: metadata. at part"
   },
+  "cloud HandlerGet MESSAGE_CLASS part=source": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source is not available for object_type=MESSAGE_CLASS. It offers: metadata. at part"
+  },
+  "cloud HandlerGet MESSAGE_CLASS part=metadata": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/messageclass/msag_a?version=active",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.mc.messageclass+xml, application/xml"
+        }
+      }
+    ],
+    "ended": "answered"
+  },
+  "cloud HandlerGet MESSAGE_CLASS part=urls": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=MESSAGE_CLASS. It offers: metadata. at part"
+  },
+  "cloud HandlerGet MESSAGE_CLASS part=contents": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=MESSAGE_CLASS. It offers: metadata. at part"
+  },
+  "cloud HandlerGet MESSAGE_CLASS part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=MESSAGE_CLASS. It offers: metadata. at part"
+  },
+  "cloud HandlerGet MESSAGE_CLASS part=size": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=MESSAGE_CLASS. It offers: metadata. at part"
+  },
+  "cloud HandlerGet MESSAGE_CLASS part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
+  "cloud HandlerGet MESSAGE_CLASS part=action_log": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=action_log is not available for object_type=MESSAGE_CLASS. It offers: metadata. at part"
+  },
+  "cloud HandlerGet MESSAGE_CLASS part=main_programs": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=MESSAGE_CLASS. It offers: metadata. at part"
+  },
+  "cloud HandlerGet MESSAGE_CLASS part=draft": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=MESSAGE_CLASS. It offers: metadata. at part"
+  },
+  "cloud HandlerGet MESSAGE_CLASS_MESSAGE part=source": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source is not available for object_type=MESSAGE_CLASS_MESSAGE. It offers: metadata. at part"
+  },
+  "cloud HandlerGet MESSAGE_CLASS_MESSAGE part=metadata": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/messageclass/msag_a?version=active",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.mc.messageclass+xml, application/xml"
+        }
+      }
+    ],
+    "ended": "error answer: {\"message\":\"Message 001: the answer is not a message class document\",\"origin\":\"refusal\",\"status\":200,\"code\":\"ADT_OBJECT_NOT_FOUND\",\"request\":{\"method\":\"GET\",\"url\":\"/sap/bc/adt/messageclass/msag_a?version=active\"},\"messages\":[{\"type\":\"E\",\"text\":\"Message 001: the answer is not a message class document\"}]}"
+  },
+  "cloud HandlerGet MESSAGE_CLASS_MESSAGE part=urls": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=MESSAGE_CLASS_MESSAGE. It offers: metadata. at part"
+  },
+  "cloud HandlerGet MESSAGE_CLASS_MESSAGE part=contents": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=MESSAGE_CLASS_MESSAGE. It offers: metadata. at part"
+  },
+  "cloud HandlerGet MESSAGE_CLASS_MESSAGE part=fields": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=MESSAGE_CLASS_MESSAGE. It offers: metadata. at part"
+  },
+  "cloud HandlerGet MESSAGE_CLASS_MESSAGE part=size": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=MESSAGE_CLASS_MESSAGE. It offers: metadata. at part"
+  },
+  "cloud HandlerGet MESSAGE_CLASS_MESSAGE part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
+  "cloud HandlerGet MESSAGE_CLASS_MESSAGE part=action_log": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=action_log is not available for object_type=MESSAGE_CLASS_MESSAGE. It offers: metadata. at part"
+  },
+  "cloud HandlerGet MESSAGE_CLASS_MESSAGE part=main_programs": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=MESSAGE_CLASS_MESSAGE. It offers: metadata. at part"
+  },
+  "cloud HandlerGet MESSAGE_CLASS_MESSAGE part=draft": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=MESSAGE_CLASS_MESSAGE. It offers: metadata. at part"
+  },
   "cloud HandlerLock CLASS": {
     "requests": [
       {
@@ -9119,6 +9660,65 @@
   "cloud HandlerUpdate CLASS_TEXT_ELEMENTS": {
     "requests": [],
     "ended": "error answer: {\"message\":\"Give at least one of symbols, selections, headings\",\"origin\":\"refusal\",\"step\":\"update\"}"
+  },
+  "cloud HandlerUpdate MESSAGE_CLASS": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/messageclass/msag_a?version=workingArea",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.mc.messageclass+xml, application/xml"
+        }
+      }
+    ],
+    "ended": "error answer: {\"message\":\"The read of message class MSAG_A answered no document that can be patched; nothing was written. ADT answers a read of an object that is not ready yet with HTTP 200 and an empty body.\",\"origin\":\"refusal\",\"step\":\"patch\",\"code\":\"DOCUMENT_NOT_PATCHED\"}"
+  },
+  "cloud HandlerUpdate MESSAGE_CLASS_MESSAGE": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/messageclass/msag_a?version=workingArea",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.mc.messageclass+xml, application/xml"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/messageclass/msag_a/messages/001?_action=LOCK_MSG&accessMode=MODIFY",
+        "data": null,
+        "headers": {
+          "Accept": "application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.StatusMessage"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/messageclass/msag_a?_action=LOCK&accessMode=MODIFY&msgNo=001&onSave=X",
+        "data": null,
+        "headers": {
+          "Accept": "application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result;q=0.8, application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.lock.result2;q=0.9"
+        }
+      },
+      {
+        "method": "PUT",
+        "url": "/sap/bc/adt/messageclass/msag_a?lockHandle=B92E65858E83454C783181344F429D4BFD8E395D&corrNr=XXXK900001",
+        "data": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><mc:messageClass xmlns:mc=\"http://www.sap.com/adt/MessageClass\" xmlns:adtcore=\"http://www.sap.com/adt/core\" adtcore:name=\"\" adtcore:type=\"MSAG/N\"><mc:messages mc:msgno=\"001\" mc:msgtext=\"Text\" adtcore:description=\"Description\" mc:lockhandle=\"B92E65858E83454C783181344F429D4BFD8E395D\"/></mc:messageClass>",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.mc.messageclass+xml",
+          "Content-Type": "application/vnd.sap.adt.mc.messageclass+xml; charset=utf-8"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/messageclass/msag_a?_action=UNLOCK&lockHandle=B92E65858E83454C783181344F429D4BFD8E395D",
+        "data": null
+      },
+      {
+        "method": "POST",
+        "url": "/sap/bc/adt/messageclass/msag_a/messages/001?_action=UNLOCK_ALL",
+        "data": "[001]"
+      }
+    ],
+    "ended": "answered"
   },
   "cloud HandlerValidate CLASS": {
     "requests": [

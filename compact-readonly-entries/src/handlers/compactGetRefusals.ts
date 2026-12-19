@@ -105,6 +105,8 @@ export const SOURCE_REFUSALS: Partial<Record<CompactObjectType, RouteRefusal>> =
     BEHAVIOR_DEFINITION: of(D.GetBehaviorDefinition),
     BEHAVIOR_IMPLEMENTATION: of(D.GetBehaviorImplementation),
     METADATA_EXTENSION: of(D.GetMetadataExtension),
+    MESSAGE_CLASS: of(D.GetMessageClass),
+    MESSAGE_CLASS_MESSAGE: of(D.GetMessageClassMessage),
     TABLE_SETTINGS: of(D.GetTableSettings),
     PROGRAM_TEXT_ELEMENTS: (args, variant, ctx) =>
       of(D.GetTextElements)(
@@ -157,6 +159,8 @@ export const METADATA_REFUSALS: Partial<
   BEHAVIOR_DEFINITION: of(D.GetBehaviorDefinition),
   BEHAVIOR_IMPLEMENTATION: of(D.GetBehaviorImplementation),
   METADATA_EXTENSION: of(D.GetMetadataExtension),
+  MESSAGE_CLASS: of(D.GetMessageClass),
+  MESSAGE_CLASS_MESSAGE: of(D.GetMessageClassMessage),
   TRANSPORT: of(D.GetTransport),
 };
 

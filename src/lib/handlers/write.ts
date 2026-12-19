@@ -75,6 +75,12 @@ export { handleUpdateIncludeMetadata } from '../../handlers/include/high/handleU
 export { handleCreateInterface } from '../../handlers/interface/high/handleCreateInterface.js';
 export { handleDeleteInterface } from '../../handlers/interface/high/handleDeleteInterface.js';
 export { handleUpdateInterface } from '../../handlers/interface/high/handleUpdateInterface.js';
+export { handleCreateMessageClass } from '../../handlers/message_class/high/handleCreateMessageClass.js';
+export { handleCreateMessageClassMessage } from '../../handlers/message_class/high/handleCreateMessageClassMessage.js';
+export { handleDeleteMessageClass } from '../../handlers/message_class/high/handleDeleteMessageClass.js';
+export { handleDeleteMessageClassMessage } from '../../handlers/message_class/high/handleDeleteMessageClassMessage.js';
+export { handleUpdateMessageClass } from '../../handlers/message_class/high/handleUpdateMessageClass.js';
+export { handleUpdateMessageClassMessage } from '../../handlers/message_class/high/handleUpdateMessageClassMessage.js';
 export { handleDeleteMetadataExtension } from '../../handlers/metadata_extension/high/handleDeleteMetadataExtension.js';
 export { handleCreatePackage } from '../../handlers/package/high/handleCreatePackage.js';
 export { handleDeletePackage } from '../../handlers/package/high/handleDeletePackage.js';

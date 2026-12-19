@@ -4,6 +4,8 @@
  * the write whatever it answered.
  */
 import * as z from 'zod';
+import { COMPACT_UPDATE_TAKES } from '../compact/compactSchemas.js';
+import { takesArgument } from '../compact/messageArguments.js';
 import { jsonLiteral } from './instruction.js';
 import {
   compactNamed,
@@ -97,7 +99,10 @@ export function updatePrompt(source: PromptSource): AbapPrompt | undefined {
             ...compactNamed(row, named),
             ...handle,
             ...contentArgument(row),
-            ...optionalArguments(row.tool, args, ['transport_request']),
+            ...(row.family === 'full' ||
+            takesArgument(COMPACT_UPDATE_TAKES, row.type, 'transport_request')
+              ? optionalArguments(row.tool, args, ['transport_request'])
+              : []),
             ...state,
           ],
           { lead: 'Write it' },

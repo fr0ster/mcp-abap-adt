@@ -26,8 +26,10 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { format, isDeepStrictEqual } from 'node:util';
 import {
+  COMPACT_UPDATE,
   compactLockSchema,
   compactUpdateSchema,
+  compactUpdateSchemaFor,
   memberTokens,
 } from '@mcp-abap-adt/lib/compact-shared';
 import type { HandlerContext } from '@mcp-abap-adt/lib/handlers';
@@ -296,6 +298,12 @@ const underLock = (fields: Record<string, unknown>) => ({
   transport_request: TRANSPORT,
 });
 
+/** A publication under the lock: it takes no transport request. */
+const publicationUnderLock = (fields: Record<string, unknown>) => ({
+  ...fields,
+  lock_handle: LOCK,
+});
+
 const withSystemContext = () => {
   beforeEach(() => {
     setSystemContext({
@@ -305,6 +313,12 @@ const withSystemContext = () => {
   });
   afterEach(() => resetSystemContextCache());
 };
+
+/**
+ * The message class and its messages run their core tools' chains, held to
+ * them in `src/__tests__/unit/compact/messageClasses.test.ts`.
+ */
+const CORE_CHAINS = ['MESSAGE_CLASS', 'MESSAGE_CLASS_MESSAGE'];
 
 describe('HandlerUpdate is one write under lock_handle', () => {
   withSystemContext();
@@ -316,7 +330,10 @@ describe('HandlerUpdate is one write under lock_handle', () => {
       .sort();
     assert.deepStrictEqual(
       withUpdate,
-      [...new Set([...TYPES, ...SUB_RESOURCES].map(([t]) => t))].sort(),
+      [
+        ...new Set([...TYPES, ...SUB_RESOURCES].map(([t]) => t)),
+        ...CORE_CHAINS,
+      ].sort(),
     );
   });
 
@@ -350,7 +367,12 @@ describe('HandlerUpdate is one write under lock_handle', () => {
         objectType,
       ),
       async () => {
-        const call = update(objectType, underLock(fields));
+        const call = update(
+          objectType,
+          objectType === 'SERVICE_BINDING'
+            ? publicationUnderLock(fields)
+            : underLock(fields),
+        );
         const held = await run('pending', call);
         const answered = await run('answered', call);
         const notFound = await run('not-found', call);
@@ -437,11 +459,11 @@ describe('HandlerUpdate is one write under lock_handle', () => {
     const [, unpublish] = PUBLICATIONS[1];
     const one = await run(
       'pending',
-      update('SERVICE_BINDING', underLock(publish)),
+      update('SERVICE_BINDING', publicationUnderLock(publish)),
     );
     const two = await run(
       'pending',
-      update('SERVICE_BINDING', underLock(unpublish)),
+      update('SERVICE_BINDING', publicationUnderLock(unpublish)),
     );
     assert.ok(one.sent[0].url.includes('publish'));
     assert.ok(two.sent[0].url.includes('unpublish'));
@@ -451,7 +473,10 @@ describe('HandlerUpdate is one write under lock_handle', () => {
     const [, v2] = PUBLICATIONS[1];
     const held = await run(
       'pending',
-      update('SERVICE_BINDING', underLock({ ...v2, service_version: '0002' })),
+      update(
+        'SERVICE_BINDING',
+        publicationUnderLock({ ...v2, service_version: '0002' }),
+      ),
     );
     const wire = JSON.stringify(held.sent[0]);
     assert.ok(wire.includes('ZSRV_A'));
@@ -564,8 +589,7 @@ describe('HandlerUpdate is one write under lock_handle', () => {
 });
 
 /** The types `part` is taken by, as the refusal names them. */
-const PART_WORDS =
-  'part is taken only by INCLUDE (source or metadata); leave it out for';
+const PART_WORDS = 'part is not an argument of object_type';
 
 describe('HandlerUpdate part: the include’s source or its metadata', () => {
   withSystemContext();
@@ -660,16 +684,29 @@ describe('HandlerUpdate part: the include’s source or its metadata', () => {
 const schemaProperties = listedJson(compactUpdateSchema).properties ?? {};
 
 describe('the HandlerUpdate schema and description', () => {
-  it('requires object_type and lock_handle', () => {
-    assert.deepStrictEqual([...declaredRequired(compactUpdateSchema)].sort(), [
-      'lock_handle',
-      'object_type',
-    ]);
+  it('requires object_type, and lock_handle of every type but the message types', () => {
+    assert.deepStrictEqual(
+      [...declaredRequired(compactUpdateSchema)],
+      ['object_type'],
+    );
+    const underLock = COMPACT_UPDATE.onprem.filter(
+      (type) => !CORE_CHAINS.includes(type),
+    );
+    assert.deepStrictEqual(
+      [...declaredRequired(compactUpdateSchemaFor(underLock))].sort(),
+      ['lock_handle', 'object_type'],
+    );
+    for (const object_type of COMPACT_UPDATE.onprem) {
+      assert.equal(
+        compactUpdateSchema.safeParse({ object_type }).success,
+        CORE_CHAINS.includes(object_type),
+        object_type,
+      );
+    }
   });
 
   for (const name of [
     'properties',
-    'description',
     'datatype',
     'length',
     'decimals',
@@ -739,7 +776,10 @@ describe('the HandlerUpdate schema and description', () => {
     ) as Array<[string, string[]]>;
     assert.deepStrictEqual(
       advertised.map(([type]) => type).sort(),
-      [...new Set([...TYPES, ...SUB_RESOURCES].map(([t]) => t))].sort(),
+      [
+        ...new Set([...TYPES, ...SUB_RESOURCES].map(([t]) => t)),
+        ...CORE_CHAINS,
+      ].sort(),
     );
     for (const [type, args] of advertised) {
       assert.deepStrictEqual(

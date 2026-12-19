@@ -89,10 +89,14 @@ A call to a tool its family does not have fails the build.
 
 **What the model gets** is the profile's tools, whose descriptions and schemas must be enough.
 
+**A guide is a skill** (owner), in the format of the Agent Skills specification (agentskills.io): a `SKILL.md` whose
+frontmatter holds `name` and `description` (what it does and when to use it), then how the goal is reached with the tools.
+It is what a use case becomes when a model is given it.
+
 **Guides** (owner). Ideally none is needed. 26.6.0 ships no guide of a use case: the twelve pages go, with the group indexes
-made of them. A recorded misuse of a tool by a model is first closed in the code: the tool, its schema, its description, its
-refusal. A guide comes out in a patch when a problem is found that a change of the code cannot close, and names its
-record. What serves them stays: `FindGuide`, `ReadGuide` and own guides (section 4). The pages that describe the tools by object
+made of them. A patch corrects a recorded
+misuse where its fault lies: the tool, its schema, its description, its refusal, or a guide. A guide comes out when a
+problem is found that a change of the code cannot close, and names its record. What serves them stays: `FindGuide`, `ReadGuide` and own guides (section 4). The pages that describe the tools by object
 class, the workarounds and the scripts guide stay: under `tiny` they are how the model learns the tools scripts call.
 
 The start instructions and the answer of `UseProfile` name the profile and its purpose, and its guide only where an own
@@ -122,8 +126,10 @@ resources in memory and global ones in `MCP_RESOURCE_DIR`; an embedder may give 
 
 - **Two kinds, `guide` and `profile`,** beside `transfer`, `script` and `checkpoint`, written by `WriteResource` with
   the same scopes as a script. No new tool. On disk: `guides/` and `profiles/` beside `scripts/`.
-- **A guide** is Markdown text. Its `description` is its line in `FindGuide`, which finds it beside the shipped pages;
-  `ReadGuide` reads it, so its `uri` is a string, no longer a fixed list. With guides off, `ReadResource` reads it.
+- **A guide** is one `SKILL.md`. Its frontmatter is checked at the write by the specification's rules for `name` and
+  `description`; other fields pass unchanged and grant nothing, `allowed-tools` included. Its `description` is its line in
+  `FindGuide`, which finds it beside the shipped pages; `ReadGuide` reads it, so its `uri` is a string, no longer a
+  fixed list. With guides off, `ReadResource` reads it. A skill's further files (`scripts/`, `references/`) are not kept in 26.6.0.
 - **A profile** is a YAML document: `name`, `purpose`, `tools` (`core` or `compact`), `allow-actions`, optional
   `guide` (a URI). It has no `deny-actions`: a profile is the list of what it shows, and what is forbidden stands in the
   restrictions. `tools` is needed because one store may serve both families, whose tool
@@ -168,6 +174,8 @@ Discarding a guide that a stored profile names is refused, and the answer names 
 - **A tool of its own for saving a profile:** one more description in every list, for what `WriteResource` does.
 - **A guide for every use case:** words without a recorded problem; what models did get wrong was mostly the tool's own form.
 - **Use cases the model must choose from:** no measured gain, and a wrong choice costs a detour.
+- **The MCP extension for skills** (`io.modelcontextprotocol/skills`, beta): it hands skills to the client itself, and some clients
+  support it. Later, with the first shipped guide; the format chosen now is the one it needs.
 - **Many small profiles (one per use case):** the smallest lists, but a switch at every turn of real work.
 
 ## Proof

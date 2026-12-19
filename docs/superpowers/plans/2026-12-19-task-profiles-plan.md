@@ -21,6 +21,7 @@
 - 26.6.0 ships no guide of a use case. A recorded misuse is closed in the code; a guide comes in a later patch, only for what code cannot close. The guide tools, own guides, the pages by object class, the workarounds and the scripts guide stay.
 - A profile holds a cluster whole or not at all, core and compact, `ro` and `rw`.
 - `analysis` grants only `[read-only]` tools. Scripts are never limited by a profile.
+- A guide is a skill: one `SKILL.md` by the Agent Skills specification.
 - Kinds: `transfer`, `script`, `checkpoint`, `guide`, `profile`. No new tool.
 - Any faulty user profile stops the start, selected or not; all faults in one message, each with its place. Shipped profiles are checked at build.
 - A tool only this launch does not serve is no fault.
@@ -111,6 +112,7 @@ function storedOwn(store: IResourceStore, key: SessionKey | undefined, rules: Pr
 ```
 `ProfileRules` holds the family, the judgement of an entry, the taken names and the reading of a guide.
 - [ ] Failing tests, each fault of the spec alone and all together; another family's profile is neither offered nor a fault; a global profile naming a session's guide is refused.
+- [ ] `WriteResource` of a guide checks the `SKILL.md`: no frontmatter, a missing or malformed `name` or `description` is refused with every fault named, other fields pass; nothing is stored.
 - [ ] `WriteResource` of a profile answers every fault and stores nothing; `DiscardResource` of a guide in use is refused and names the profile; the same from a script and from the exporter.
 - [ ] Implement; commit.
 
@@ -124,7 +126,7 @@ function storedOwn(store: IResourceStore, key: SessionKey | undefined, rules: Pr
 
 ### Task 9: Own guides in the guide tools
 **Files:** `guides/src/provider.ts`, `render.ts`, `src/lib/access/profileSwitch.ts`, `src/lib/resources/guideTools.ts`, `BaseMcpServer.ts`, tests.
-- [ ] Failing tests: `FindGuide` finds a stored guide by its description, marked as the user's own; `ReadGuide` reads it; another session's is not available; with guides off `ReadResource` reads it; on HTTP outside a long session the global ones only.
+- [ ] Failing tests: `FindGuide` finds a stored guide by the name and description of its frontmatter, marked as the user's own; `ReadGuide` reads it; another session's is not available; with guides off `ReadResource` reads it; on HTTP outside a long session the global ones only.
 - [ ] Implement; commit.
 
 ### Task 10: Every walk offline

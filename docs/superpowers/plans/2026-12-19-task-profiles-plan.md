@@ -151,6 +151,7 @@ function parseOwnPrompt(text: string): OwnPrompt | 'plain' | { faults: readonly 
 After both lines are merged. **Files:** create `guides/src/useCases/own.ts`; `types.ts` (`group` takes `'tiny'`), `makeProfiles.ts`, the generated prompts, `src/lib/resources/group.ts`, tests.
 
 - [ ] Failing tests: `WriteScript` takes `scope` with the words and the values of `WriteResource`, offered where the store has more than one; without it nothing changes; its text and `WriteResource`'s say where this server keeps what is written, that the answer gives the URI, and that a change is a new copy; each of the four prompts names its writing call.
+- [ ] Failing tests: core and compact each have the four in their own words: the example names tools of that family alone, carries its `tools` and the profile in use (`tiny` under `tiny`), and passes the judgement on that server.
 - [ ] Failing tests: the four (a script, a prompt, a guide, a profile; a new one and a changed one) are listed as prompts under every profile and name `tiny`; the switch is asked for only where the profile in use lacks a tool they call (a user's own profile without the resource tools); the build fails where `tiny`, or a shipped profile, lacks a tool they call that its set serves; each text states its format, and a document written by the example in it passes the judgement of tasks 7 and 9b; format words have one source with the refusals; no tool they call is served, the prompt is not listed.
 - [ ] Implement; commit.
 

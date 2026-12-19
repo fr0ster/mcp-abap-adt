@@ -74,7 +74,10 @@ a use case nor a guide is something to choose.
   stays. **The model knows where and how to save** (owner), with a prompt or without one: each of the four names the call that
   writes it, and the tools' own texts say where it is kept on this server (for the session, or for every session where a
   directory is configured), that saving gives a URI and never overwrites, and that a change is a new copy and the discard of the
-  old one. `WriteScript` takes the same `scope` as `WriteResource`; today it has none and does not say where the script goes.
+  old one. `WriteScript` takes the same `scope` as `WriteResource`; today it has none and does not say where the script goes. **Each server writes for itself** (owner):
+  core and compact have the four in their own words, with examples of their own tools; what is written there carries that
+  server's `tools`, and names the profile in use unless the user's goal needs another. Under `tiny` that is a prompt for `tiny`:
+  a goal reached by scripts.
 
 **One description each, as data:** its name, its group, the goal in a user's words with the variants it covers (create and
 change, one object or a package), the parameters its prompt takes (the object, the package, the request, …), and the calls that reach it on core and on compact, each with example arguments. A

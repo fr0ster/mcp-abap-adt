@@ -8,9 +8,11 @@ import {
 import { handleGetEnhancementImpl } from '../../handlers/enhancement/readonly/handleGetEnhancementImpl';
 import { handleGetEnhancementSpot } from '../../handlers/enhancement/readonly/handleGetEnhancementSpot';
 import { handleGetEnhancements } from '../../handlers/enhancement/readonly/handleGetEnhancements';
+import { PROJECTION_VARIANTS } from '../../lib/adtProjections';
 import { compactGetSchemaFor } from '../../lib/compact/compactSchemas';
 import { schemaOn } from '../../lib/handlers';
 import { assertMatchObject } from '../helpers/assertions';
+import { checkedAnswer } from './structuredAnswers/checkAnswer';
 
 // The process declares its system type, as every launcher requires: the ADT
 // client is the declared variant's (`variantOf`), never a default.
@@ -500,6 +502,9 @@ describe('Compact enhancement bindings', () => {
     assert.equal(result.isError, false);
     assert.equal(connection.calls.length, 2);
     assert.deepEqual(connection.calls, coreConnection.calls);
+    const output = compactGet.variants[PROJECTION_VARIANTS[0]].outputSchema;
+    assert.ok(output);
+    await checkedAnswer(output, result);
     const request = new URL(
       connection.calls[1]?.url ?? '',
       'https://example.test',
@@ -509,29 +514,31 @@ describe('Compact enhancement bindings', () => {
       answer: {
         operation: 'INCLUDE.enhancements',
         kind: 'answer',
-        data: {
-          object_name: 'ZINC',
-          object_type: 'include',
-          context: '/sap/bc/adt/programs/programs/zmain',
-          implementations: [
+        detail: 'terse',
+        data: { text: text(result) },
+      },
+    });
+    assert.deepEqual(JSON.parse(text(result)), {
+      object_name: 'ZINC',
+      object_type: 'include',
+      context: '/sap/bc/adt/programs/programs/zmain',
+      implementations: [
+        {
+          name: 'ZIMPL',
+          type: 'ENHO/XHH',
+          switch: { name: 'ZSWITCH', state: 'off' },
+          anchors: [
             {
-              name: 'ZIMPL',
-              type: 'ENHO/XHH',
-              switch: { name: 'ZSWITCH', state: 'off' },
-              anchors: [
-                {
-                  id: '24',
-                  full_name: 'SAVE_29',
-                  source_uri: '/source/impl#start=349,0',
-                  position_uri: '/source/include#start=1918,0',
-                  mode: 'dynamic',
-                  replacing: false,
-                },
-              ],
+              id: '24',
+              full_name: 'SAVE_29',
+              source_uri: '/source/impl#start=349,0',
+              position_uri: '/source/include#start=1918,0',
+              mode: 'dynamic',
+              replacing: false,
             },
           ],
         },
-      },
+      ],
     });
   });
 
@@ -633,6 +640,33 @@ describe('Compact enhancement bindings', () => {
       }).success,
       false,
     );
+  });
+
+  it('uses the same terse text for a list of hosts even with detailed enabled', async () => {
+    const connection = connectionAnswering([
+      [/enhancements\/elements/, { status: 200, data: bindingsXml }],
+    ]);
+    const args = schemaOn(compactGet, PROJECTION_VARIANTS[0]).parse({
+      part: 'enhancements',
+      objects: [{ object_type: 'CLASS', object_name: 'ZHOST' }],
+      detailed: true,
+      detail: 'terse',
+    });
+    const result = await handleHandlerGet(ctx(connection), args);
+    assert.equal(result.isError, false, text(result));
+    assert.match(text(result), /ZIMPL/);
+    assert.doesNotMatch(text(result), /RU5IQU5DRU1FTlQ=/);
+    const output = compactGet.variants[PROJECTION_VARIANTS[0]].outputSchema;
+    assert.ok(output);
+    await checkedAnswer(output, result);
+    assert.deepEqual(result.structuredContent, {
+      answer: {
+        operation: 'enhancements',
+        kind: 'answer',
+        detail: 'terse',
+        data: { text: text(result) },
+      },
+    });
   });
 
   it('reads named source and spot metadata through the Core endpoints', async () => {

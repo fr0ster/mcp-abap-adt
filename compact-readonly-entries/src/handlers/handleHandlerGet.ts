@@ -261,34 +261,34 @@ async function readEnhancements(context: HandlerContext, args: HandlerGetArgs) {
   const target = enhancementReadOf(args);
   if (!target.ok) return return_error(new Error(target.refusal));
   const { input } = target;
-  if (
+  const detail = args.detail ?? (args.detailed === true ? 'full' : 'terse');
+  const result =
     'object_type' in input &&
     input.object_type !== undefined &&
     args.include_nested !== true &&
-    args.detailed !== true &&
-    (args.detail === undefined || args.detail === 'terse')
-  ) {
-    return handleGetEnhancementBindings(context, {
-      ...input,
-      program: args.program,
-    });
-  }
-  return handleGetEnhancements(
-    context,
-    {
-      ...input,
-      program: args.program,
-      include_nested: args.include_nested,
-      max_includes: args.max_includes,
-      detailed: args.detailed,
-      detail:
-        args.detailed === true &&
-        (args.detail === undefined || args.detail === 'terse')
-          ? 'full'
-          : args.detail,
-    },
-    true,
-  );
+    detail === 'terse'
+      ? await handleGetEnhancementBindings(context, {
+          ...input,
+          program: args.program,
+        })
+      : await handleGetEnhancements(
+          context,
+          {
+            ...input,
+            program: args.program,
+            include_nested: args.include_nested,
+            max_includes: args.max_includes,
+            detailed: args.detailed,
+            detail,
+          },
+          true,
+        );
+  if (result.isError || detail !== 'terse') return result;
+  const text = result.content.map((part) => part.text).join('\n');
+  return {
+    ...result,
+    structuredContent: { answer: { kind: 'answer', detail, data: { text } } },
+  };
 }
 
 /** The source-parts reads' entries: each tool's, so its schema parses the call. */

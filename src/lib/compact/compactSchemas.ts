@@ -669,11 +669,11 @@ export const COMPACT_MAIN_PROGRAMS = {
 function readPartFor(
   mainPrograms: readonly ReadMember[],
   draftTypes: readonly ReadMember[],
-  enhancements: boolean,
+  enhancementHosts: readonly ReadMember[],
   scoped?: { readonly names: boolean; readonly codes: boolean },
 ) {
   const extra = [
-    ...(enhancements ? (['enhancements'] as const) : []),
+    ...(enhancementHosts.length > 0 ? (['enhancements'] as const) : []),
     ...(mainPrograms.length > 0 ? (['main_programs'] as const) : []),
     ...(draftTypes.length > 0 ? (['draft'] as const) : []),
   ];
@@ -702,9 +702,9 @@ function readPartFor(
     );
   }
   const words = [
-    ...(enhancements
+    ...(enhancementHosts.length > 0
       ? [
-          'enhancements (PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP): active plug-in bindings; supports multiple hosts and nested includes.',
+          `enhancements (${enhancementHosts.join(', ')}): active plug-in bindings; supports multiple hosts and nested includes.`,
         ]
       : []),
     ...(mainPrograms.length > 0
@@ -903,7 +903,7 @@ export function compactGetSchemaWithNamesFor<
     part: readPartFor(
       mainPrograms,
       draftTypes,
-      members.some(isEnhancementHost),
+      members.filter(isEnhancementHost),
       allowUnnamed
         ? undefined
         : { names: members.length > 0, codes: codes?.length !== 0 },
@@ -935,7 +935,7 @@ export function compactGetSchemaWithoutNamesFor(
     part: readPartFor(
       mainPrograms,
       draftTypes,
-      false,
+      [],
       allowUnnamed ? undefined : { names: false, codes: codes?.length !== 0 },
     ),
     ...codeArgument,

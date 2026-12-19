@@ -61,7 +61,6 @@ import {
   rows,
   sections,
   type TextResult,
-  terseListing,
   values,
   type Written,
   wholeEntries,
@@ -813,7 +812,6 @@ export async function handleGetEnhancementBindings(
     return {
       isError: false,
       content: [{ type: 'text', text: JSON.stringify(data) }],
-      structuredContent: { answer: { kind: 'answer', data } },
     };
   } catch (error) {
     return return_error(error);

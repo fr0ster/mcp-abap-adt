@@ -10,7 +10,7 @@ import { isSourceless } from '../compact/sourceless';
 import type { ToolArgs } from '../handlers/interfaces';
 import { isJsonObject } from '../json';
 import type { ToolResultLike } from '../toolResult';
-import { EnhancementBindingsArm } from './enhancementBindings';
+import { EnhancementTerseTextArm } from './enhancementBindings';
 import {
   NodeStructureSchema,
   PackageContentsSchema,
@@ -125,7 +125,7 @@ export function compactGetOutputSchema(
       const operation = getOperation(member, 'enhancements');
       arms.push(
         ...operationArms(operation, [
-          EnhancementBindingsArm,
+          EnhancementTerseTextArm,
           RawResponsesArm.extend({ detail: z.literal('raw') }),
           ErrorArm,
         ]),
@@ -142,6 +142,7 @@ export function compactGetOutputSchema(
   if (members.some(isEnhancementHost)) {
     arms.push(
       ...operationArms('enhancements', [
+        EnhancementTerseTextArm,
         RawResponsesArm.extend({ detail: z.literal('raw') }),
         ErrorArm,
       ]),

@@ -534,7 +534,9 @@ IDs, switch states and URIs supplied by SAP. `source_uri` points into the
 implementation and `position_uri` points into the enhanced object. Use
 `detail: "full"` for the Core result including the implementation source, or
 `detail: "raw"` for the underlying ADT replies. Nested and multi-object calls
-also use the Core read and formatting path.
+also use the Core read and formatting path. At terse detail the structured
+answer carries the same text in `answer.data.text`. An explicit `detail`
+selects the result format. Without it, `detailed: true` selects full detail.
 
 Use `object_type: "ENHANCEMENT_IMPLEMENTATION"`, `enhancement_name` and
 `part: "source"` to read a source-code plug-in by name. Use

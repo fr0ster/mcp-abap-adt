@@ -15,6 +15,7 @@ import { PROJECTION_VARIANTS } from '../../lib/adtProjections';
 import { compactGetSchemaFor } from '../../lib/compact/compactSchemas';
 import { schemaOn } from '../../lib/handlers';
 import { assertMatchObject } from '../helpers/assertions';
+import { listedJson } from '../helpers/listedJson';
 import { checkedAnswer } from './structuredAnswers/checkAnswer';
 
 // The process declares its system type, as every launcher requires: the ADT
@@ -693,7 +694,10 @@ describe('Compact enhancement bindings', () => {
       }),
     );
     assert.equal(impl.isError, false);
-    assert.equal(json(impl).source_code, 'ENHANCEMENT 1 ZIMPL.');
+    assert.deepEqual(json(impl), {
+      enhancement_name: 'ZIMPL',
+      source_code: 'ENHANCEMENT 1 ZIMPL.',
+    });
     const spot = await handleHandlerGet(
       ctx(connection),
       schema.parse({
@@ -890,4 +894,207 @@ describe('Enhancement response validation', () => {
       );
     }
   });
+});
+
+describe('Enhancement read arguments', () => {
+  const schema = schemaOn(compactGet, 'onprem');
+  const host = {
+    part: 'enhancements',
+    object_type: 'PROGRAM',
+    object_name: 'ZMAIN',
+  };
+
+  it('uses full for detailed alone and honours explicit terse', async () => {
+    const connection = connectionAnswering([
+      [/enhancements\/elements/, { status: 200, data: bindingsXml }],
+    ]);
+    const full = await handleHandlerGet(
+      ctx(connection),
+      schema.parse({ ...host, detailed: true }),
+    );
+    assert.equal(full.isError, false, text(full));
+    assertMatchObject(JSON.parse(text(full)), {
+      detailed: true,
+      enhancements: [{ name: 'ZIMPL', sourceCode: 'ENHANCEMENT' }],
+    });
+    const terse = await handleHandlerGet(
+      ctx(connection),
+      schema.parse({ ...host, detailed: true, detail: 'terse' }),
+    );
+    assert.equal(terse.isError, false, text(terse));
+    assertMatchObject(JSON.parse(text(terse)), {
+      implementations: [{ name: 'ZIMPL' }],
+    });
+    assert.doesNotMatch(text(terse), /sourceCode/);
+  });
+
+  for (const args of [
+    {
+      object_type: 'ENHANCEMENT_IMPLEMENTATION',
+      part: 'source',
+      enhancement_name: 'ZA',
+    },
+    {
+      object_type: 'ENHANCEMENT_SPOT',
+      part: 'metadata',
+      enhancement_spot: 'ZA',
+    },
+  ]) {
+    for (const [extra, field] of [
+      [
+        { object_name: 'ZB' },
+        args.object_type === 'ENHANCEMENT_SPOT'
+          ? 'enhancement_spot'
+          : 'enhancement_name',
+      ],
+      [{ version: 'inactive' }, 'version'],
+      [{ detail: 'raw' }, 'detail'],
+      [{ detail: 'full' }, 'detail'],
+      [{ detail: 'medium' }, 'detail'],
+      [{ include_nested: false }, 'include_nested'],
+      [{ include_nested: true }, 'include_nested'],
+    ] as const) {
+      it(`refuses ${field} for ${args.object_type}`, () => {
+        const result = schema.safeParse({ ...args, ...extra });
+        assert.equal(result.success, false);
+        assert.ok(
+          result.error?.issues.some((issue) => issue.path[0] === field),
+        );
+      });
+    }
+
+    it(`accepts the same name and active version for ${args.object_type}`, async () => {
+      const connection = connectionAnswering([
+        [/enhancements\/enhoxhh/, { status: 200, data: 'ENHANCEMENT 1 ZA.' }],
+        [/enhancements\/enhsxsb/, { status: 200, data: BADI_SPOT_XML }],
+      ]);
+      const result = await handleHandlerGet(
+        ctx(connection),
+        schema.parse({
+          ...args,
+          object_name: 'za',
+          version: 'active',
+          detail: 'terse',
+        }),
+      );
+      assert.equal(result.isError, false, text(result));
+      assert.match(connection.calls[0]?.url ?? '', /version=active/);
+    });
+  }
+
+  it('asks Compact callers to name only the implementation', () => {
+    const narrow = listedJson(
+      compactGetSchemaFor(['ENHANCEMENT_IMPLEMENTATION']),
+    );
+    assert.equal(narrow.properties?.enhancement_spot, undefined);
+    assert.doesNotMatch(JSON.stringify(listedJson(schema)), /enhoxhh/i);
+    const attempted = schema.safeParse({
+      object_type: 'ENHANCEMENT_IMPLEMENTATION',
+      enhancement_name: 'ZA',
+      enhancement_spot: 'ZSPOT',
+    });
+    assert.equal(attempted.success, false);
+    const message = attempted.error?.issues[0]?.message ?? '';
+    assert.match(message, /enhancement_name or object_name/);
+    assert.doesNotMatch(message, /enhoxhh|enhancement_spot/i);
+  });
+
+  it('explains a BAdI implementation without Core collection instructions', async () => {
+    const connection = connectionAnswering([
+      [/enhancements\/enhoxhh/, { status: 404, data: '' }],
+      [
+        /informationsystem\/search/,
+        { status: 200, data: searchHit('ZBADI', 'ENHO/XHB') },
+      ],
+    ]);
+    const result = await handleHandlerGet(
+      ctx(connection),
+      schema.parse({
+        object_type: 'ENHANCEMENT_IMPLEMENTATION',
+        enhancement_name: 'ZBADI',
+      }),
+    );
+    assert.equal(result.isError, true);
+    assert.match(text(result), /BAdI implementation .*has no source/);
+    assert.doesNotMatch(text(result), /enhoxhh|enhancement_spot/i);
+  });
+
+  const enhancementOptions = {
+    detailed: false,
+    include_nested: false,
+    max_includes: 0,
+    objects: [{ object_type: 'PROGRAM', object_name: 'ZOTHER' }],
+    program: 'ZMAIN',
+  };
+
+  for (const input of [
+    { object_type: 'PROGRAM', program_name: 'ZMAIN', part: 'source' },
+    { object_type: 'INCLUDE', include_name: 'ZINC', part: 'main_programs' },
+    {
+      object_type: 'ENHANCEMENT_IMPLEMENTATION',
+      enhancement_name: 'ZA',
+      part: 'source',
+    },
+    {
+      object_type: 'ENHANCEMENT_SPOT',
+      enhancement_spot: 'ZA',
+      part: 'metadata',
+    },
+  ]) {
+    for (const [option, value] of Object.entries(enhancementOptions)) {
+      it(`refuses ${option} on ${input.object_type} ${input.part}`, () => {
+        const attempted = schema.safeParse({ ...input, [option]: value });
+        assert.equal(attempted.success, false);
+        const issue = attempted.error?.issues.find(
+          ({ path }) => path[0] === option,
+        );
+        assert.match(issue?.message ?? '', /part enhancements/);
+      });
+    }
+  }
+
+  for (const [args, field] of [
+    [
+      {
+        part: 'enhancements',
+        objects: [{ object_type: 'PROGRAM', object_name: 'ZMAIN' }],
+        program: 'ZOTHER',
+      },
+      'program',
+    ],
+    [{ ...host, enhancement_name: 'ZIMPL' }, 'enhancement_name'],
+    [{ ...host, class_name: 'ZCLASS' }, 'class_name'],
+    [{ ...host, domain_name: 'ZDOMAIN' }, 'domain_name'],
+  ] as const) {
+    it(`refuses ${field} on a program enhancement read`, () => {
+      const result = schema.safeParse(args);
+      assert.equal(result.success, false);
+      assert.equal(result.error?.issues[0]?.path[0], field);
+    });
+  }
+
+  for (const [surface, input] of [
+    ['Core', coreEnhancements.inputSchema],
+    ['Compact', schema],
+  ] as const) {
+    for (const [max_includes, include_nested, accepted] of [
+      [0, true, true],
+      [2, true, true],
+      [-1, true, false],
+      [0.5, true, false],
+      [0, false, surface === 'Core'],
+      [0, undefined, surface === 'Core'],
+    ] as const) {
+      it(`${surface} ${accepted ? 'accepts' : 'refuses'} max_includes=${max_includes} with include_nested=${include_nested}`, () => {
+        const result = input.safeParse({
+          ...host,
+          max_includes,
+          include_nested,
+        });
+        assert.equal(result.success, accepted);
+        if (!result.success)
+          assert.equal(result.error.issues[0]?.path[0], 'max_includes');
+      });
+    }
+  }
 });

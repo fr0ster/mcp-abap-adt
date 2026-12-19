@@ -1169,9 +1169,10 @@ export const TOOL_DEFINITION = {
     max_includes: z
       .number()
       .int()
+      .nonnegative()
       .optional()
       .describe(
-        '[read-only] With include_nested: how many includes are read; absent, every include found',
+        '[read-only] With include_nested true, the number of includes to read. Use 0 to read none. Omit to read every include found.',
       ),
     ...ASSEMBLED_DETAIL_SHAPE,
   }),

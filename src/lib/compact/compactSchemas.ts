@@ -56,7 +56,7 @@ import { MASTER_LANGUAGE_DESCRIPTION } from '../masterLanguage';
 import { ANSWER_LEVELS } from '../search-source/answerLevel';
 import { SCAN_OBJECT_TYPES } from '../search-source/packageEnumerator';
 import { SEARCH_TYPE_DESCRIPTION } from '../searchTypes';
-import { DETAIL_SHAPE } from '../strategies/detail';
+import { DETAIL_SHAPE, DETAIL_WORDS } from '../strategies/detail';
 import { FEED_PAGE_MAX } from '../strategies/feedPages';
 import { compactSystemOutputSchema } from '../structuredAnswers/compact';
 import { byVariant } from '../variantDefinition';
@@ -482,13 +482,21 @@ const BACKGROUND_READS = [
   'PROGRAM_TEXT_ELEMENTS',
   'FUNCTION_GROUP_TEXT_ELEMENTS',
   'CLASS_TEXT_ELEMENTS',
+  'ENHANCEMENT_IMPLEMENTATION',
+  'ENHANCEMENT_SPOT',
 ] as const;
 
 /** HandlerGet's `background`, listing the read types left. */
 function getBackground(left: Left) {
   const types = left.of(BACKGROUND_READS);
+  const parts = [
+    ...(types.some(isEnhancementHost) ? ['enhancements'] : []),
+    'object_structure',
+    'node_structure',
+    'virtual_folders',
+  ];
   return COMPACT_LONG_BACKGROUND_FIELD.describe(
-    `${COMPACT_LONG_BACKGROUND_DESCRIPTION} Applies to the repository reads: ${types.length > 0 ? `object_type ${types.join(', ')}, and ` : ''}the parts object_structure, node_structure, virtual_folders.`,
+    `${COMPACT_LONG_BACKGROUND_DESCRIPTION} Applies to the repository reads: ${types.length > 0 ? `object_type ${types.join(', ')}, and ` : ''}the parts ${parts.join(', ')}.`,
   );
 }
 
@@ -496,8 +504,9 @@ const GET_PROPERTIES = {
   part: readPartSchema,
   // The level of a read a changed full tool answers (compact parity): a
   // package's contents, an include's main programs, a transport's entries
-  // and its own document, an object's structure.
-  detail: DETAIL_SHAPE.detail,
+  // and its own document, an object's structure. Leave omissions visible
+  // for enhancement reads, where detailed supplies the default.
+  detail: z.enum(DETAIL_LEVELS).optional().describe(DETAIL_WORDS),
   package_name: z.string().optional().describe('Package name.'),
   package_names: z
     .array(z.string())
@@ -729,6 +738,14 @@ function readPartFor(
     );
 }
 
+/** Arguments for an enhancement host read, whichever host it reads. */
+export const ENHANCEMENT_HOST_OPTIONS = [
+  'objects',
+  'include_nested',
+  'max_includes',
+  'detailed',
+] as const;
+
 /**
  * What `HandlerGet` takes: the part, and the repository-address and
  * activation-run parts' arguments, on every call; per type the name its read
@@ -794,8 +811,8 @@ export const COMPACT_READ_TAKES = takesOf<
     PROGRAM_TEXT_ELEMENTS: ['program_name', 'version'],
     FUNCTION_GROUP_TEXT_ELEMENTS: ['function_group_name', 'version'],
     CLASS_TEXT_ELEMENTS: ['class_name', 'version'],
-    ENHANCEMENT_IMPLEMENTATION: ['enhancement_name'],
-    ENHANCEMENT_SPOT: ['enhancement_spot'],
+    ENHANCEMENT_IMPLEMENTATION: ['enhancement_name', 'version'],
+    ENHANCEMENT_SPOT: ['enhancement_spot', 'version'],
   },
 });
 
@@ -867,12 +884,17 @@ function enhancementFieldsOf(members: readonly ReadMember[]) {
     max_includes: z
       .number()
       .int()
+      .nonnegative()
       .optional()
-      .describe('Limit the nested enhancement includes to read.'),
+      .describe(
+        'With include_nested true, the number of nested includes to read. Use 0 to read none.',
+      ),
     detailed: z
       .boolean()
       .optional()
-      .describe('Include the full Core enhancement fields, including source.'),
+      .describe(
+        'With part enhancements, select full detail when detail is omitted.',
+      ),
   };
 }
 
@@ -2368,9 +2390,6 @@ function said(actions: readonly SystemAction[], words: SaidPerAction): string {
     .map((group) => `${group.names.join(', ')}: ${group.text}`)
     .join(' ');
 }
-
-/** The words of `detail`: the full tool's own, for each action that takes it. */
-const DETAIL_WORDS = DETAIL_SHAPE.detail.description ?? '';
 
 /** Each action as `action` lists it. */
 const ACTION_WORDS: Readonly<Record<SystemAction, string>> = {

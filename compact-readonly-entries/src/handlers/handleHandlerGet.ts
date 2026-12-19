@@ -10,6 +10,7 @@ import {
   COMPACT_READ,
   compactGetParts,
   compactGetSchemaWithNamesFor,
+  ENHANCEMENT_HOST_OPTIONS,
   HANDLER_GET_DRAFT_TYPES,
   isEnhancementHost,
   routedListing,
@@ -200,6 +201,20 @@ const ENHANCEMENT_NAME_FIELDS = {
   FUNCTION_GROUP: 'function_group_name',
 } as const;
 
+/** A typed object name outside the argument for this enhancement host. */
+function otherEnhancementName(
+  args: HandlerGetArgs,
+  allowed?: string,
+): string | undefined {
+  return Object.entries(args).find(
+    ([field, value]) =>
+      value !== undefined &&
+      field !== 'object_name' &&
+      field !== allowed &&
+      (field.endsWith('_name') || field === 'enhancement_spot'),
+  )?.[0];
+}
+
 function enhancementReadOf(args: HandlerGetArgs) {
   const type = args.object_type;
   if (args.version !== undefined && args.version !== 'active') {
@@ -213,9 +228,7 @@ function enhancementReadOf(args: HandlerGetArgs) {
     if (
       type !== undefined ||
       args.object_name !== undefined ||
-      Object.values(ENHANCEMENT_NAME_FIELDS).some(
-        (field) => args[field] !== undefined,
-      )
+      otherEnhancementName(args) !== undefined
     ) {
       return {
         ok: false,
@@ -234,6 +247,14 @@ function enhancementReadOf(args: HandlerGetArgs) {
     } as const;
   }
   const nameField = ENHANCEMENT_NAME_FIELDS[type];
+  const otherName = otherEnhancementName(args, nameField);
+  if (otherName !== undefined) {
+    return {
+      ok: false,
+      refusal: `${otherName} does not name a ${type} enhancement host`,
+      path: otherName,
+    } as const;
+  }
   const typedName = args[nameField]?.trim().toUpperCase();
   const genericName = args.object_name?.trim().toUpperCase();
   const name = typedName || genericName;
@@ -244,17 +265,83 @@ function enhancementReadOf(args: HandlerGetArgs) {
       path: nameField,
     } as const;
   }
-  if (type !== 'INCLUDE' && args.program !== undefined) {
-    return {
-      ok: false,
-      refusal: 'program is only used for INCLUDE enhancement bindings',
-      path: 'program',
-    } as const;
-  }
   return {
     ok: true,
     input: { object_type: type, object_name: name },
   } as const;
+}
+
+function enhancementArgumentRefusal(
+  args: HandlerGetArgs,
+  part: NonNullable<HandlerGetArgs['part']>,
+): { path: string; message: string } | undefined {
+  const hasInclude =
+    args.object_type === 'INCLUDE' ||
+    args.objects?.some((host) => host.object_type === 'INCLUDE');
+  const misplaced = [...ENHANCEMENT_HOST_OPTIONS, 'program' as const].find(
+    (option) =>
+      args[option] !== undefined &&
+      (part !== 'enhancements' ||
+        (option === 'program' && !hasInclude) ||
+        (option === 'max_includes' && args.include_nested !== true)),
+  );
+  if (misplaced !== undefined) {
+    const applies =
+      misplaced === 'program'
+        ? ' with an INCLUDE host'
+        : misplaced === 'max_includes'
+          ? ' and include_nested true'
+          : '';
+    return {
+      path: misplaced,
+      message: `${misplaced} requires part enhancements${applies}`,
+    };
+  }
+
+  const type = args.object_type;
+  if (
+    !(type === 'ENHANCEMENT_IMPLEMENTATION' && part === 'source') &&
+    !(type === 'ENHANCEMENT_SPOT' && part === 'metadata')
+  )
+    return undefined;
+
+  const nameField =
+    type === 'ENHANCEMENT_SPOT' ? 'enhancement_spot' : 'enhancement_name';
+  const typedName = args[nameField]?.trim().toUpperCase();
+  const genericName = args.object_name?.trim().toUpperCase();
+  if (
+    typedName !== undefined &&
+    genericName !== undefined &&
+    typedName !== genericName
+  ) {
+    return {
+      path: nameField,
+      message: `Give the name as ${nameField} or object_name; both must name the same object`,
+    };
+  }
+  if (args.version !== undefined && args.version !== 'active') {
+    return {
+      path: 'version',
+      message: 'Named enhancement reads take only the active version',
+    };
+  }
+  if (args.detail !== undefined && args.detail !== 'terse') {
+    return {
+      path: 'detail',
+      message: 'Named enhancement reads accept only terse detail',
+    };
+  }
+  if (
+    type === 'ENHANCEMENT_IMPLEMENTATION' &&
+    args.enhancement_spot !== undefined
+  ) {
+    return {
+      path: 'enhancement_spot',
+      message:
+        'Use enhancement_name or object_name to name an enhancement implementation',
+    };
+  }
+  return undefined;
 }
 
 async function readEnhancements(context: HandlerContext, args: HandlerGetArgs) {
@@ -426,6 +513,8 @@ export async function handleHandlerGet(
     args = { ...given, object_type: undefined };
   }
   const part = args.part ?? 'source';
+  const refusal = enhancementArgumentRefusal(args, part);
+  if (refusal !== undefined) return return_error(new Error(refusal.message));
   const result = await dispatchHandlerGet(context, args, part);
   return compactAnswer(
     result,
@@ -564,6 +653,11 @@ function handlerGetRules(variant: AbapSystemKind) {
       read = { ...given, object_type: undefined };
     }
     const part = read.part ?? 'source';
+    const argument = enhancementArgumentRefusal(read, part);
+    if (argument !== undefined) {
+      refuse(argument.message, argument.path);
+      return;
+    }
     if (part === 'enhancements') {
       const target = enhancementReadOf(read);
       if (!target.ok) refuse(target.refusal, target.path);

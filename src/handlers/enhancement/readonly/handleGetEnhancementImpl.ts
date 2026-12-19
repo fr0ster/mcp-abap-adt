@@ -43,13 +43,21 @@ const NO_SOURCE: Record<string, string> = {
 function explainByType(
   name: string,
   type: string,
-  collection: string,
+  collection: string | undefined,
 ): string | undefined {
   const notExposed = notThroughAdt(name, type);
   if (notExposed) return notExposed;
   const code = tableCodeOf(type);
-  if (code === 'ENHO/XHB') return `${name}: ${NO_SOURCE.enhoxhb}`;
-  if (code === 'ENHO/XHH' && collection !== 'enhoxhh')
+  if (code === 'ENHO/XHB') {
+    return collection === undefined
+      ? `${name}: A BAdI implementation (ENHO/XHB) has no source. Only a source code plug-in has source.`
+      : `${name}: ${NO_SOURCE.enhoxhb}`;
+  }
+  if (
+    code === 'ENHO/XHH' &&
+    collection !== undefined &&
+    collection !== 'enhoxhh'
+  )
     return `${name} is a source code plugin (ENHO/XHH): read it with enhancement_spot "enhoxhh".`;
   return undefined;
 }
@@ -152,46 +160,38 @@ export async function handleGetEnhancementImpl(
   context: HandlerContext,
   args: z.output<typeof TOOL_DEFINITION.inputSchema>,
 ) {
-  const { connection, logger } = context;
+  if (!args?.enhancement_spot)
+    return return_error('Enhancement spot is required');
+  if (!args?.enhancement_name)
+    return return_error('Enhancement name is required');
+  const { enhancement_spot: spot, enhancement_name: name } = args;
+
+  const collection = spot.toLowerCase();
+  const noSource = NO_SOURCE[collection];
+  if (noSource) return return_error(noSource);
+  if (collection === 'enhoxhh')
+    return handleGetEnhancementSource(context, args, spot);
+
   try {
-    logger?.info('handleGetEnhancementByName called with args:', args);
-
-    if (!args?.enhancement_spot) {
-      return return_error('Enhancement spot is required');
-    }
-
-    if (!args?.enhancement_name) {
-      return return_error('Enhancement name is required');
-    }
-
-    const enhancementSpot = args.enhancement_spot;
-    const enhancementName = args.enhancement_name;
-
-    const noSource = NO_SOURCE[String(enhancementSpot).toLowerCase()];
-    if (noSource) return return_error(noSource);
-
-    logger?.info(
-      `Getting enhancement: ${enhancementName} from spot: ${enhancementSpot}`,
+    const type = await enhancementTypeOf(context.connection, name, 'ENHO/XHH');
+    const why = type ? explainByType(name, type, collection) : undefined;
+    return return_error(
+      why ??
+        `"${spot}" is not an enhancement collection with source: a source code plugin (ENHO/XHH) is read with enhancement_spot "enhoxhh".`,
     );
+  } catch (error) {
+    return return_error(error);
+  }
+}
 
-    const collection = String(enhancementSpot).toLowerCase();
-    const name = String(enhancementName);
-    /** What the name's type says about this read, after the search. */
-    const explained = async () => {
-      const type = await enhancementTypeOf(connection, name, 'ENHO/XHH');
-      return type ? explainByType(name, type, collection) : undefined;
-    };
-
-    // Only a source code plugin has source; any other collection name is no
-    // ADT enhancement collection at all — say what the name is, if known.
-    if (collection !== 'enhoxhh') {
-      const why = await explained();
-      return return_error(
-        why ??
-          `"${enhancementSpot}" is not an enhancement collection with source: a source code plugin (ENHO/XHH) is read with enhancement_spot "enhoxhh".`,
-      );
-    }
-
+/** Read the active plug-in by name. The Core response also carries its collection. */
+export async function handleGetEnhancementSource(
+  { connection, logger }: HandlerContext,
+  { enhancement_name: name }: { enhancement_name: string },
+  coreSpot?: string,
+) {
+  if (!name) return return_error('Enhancement name is required');
+  try {
     // adt-clients' source code plugin read, with the strategy every other
     // read uses.
     const step = 'read enhancement source';
@@ -213,9 +213,9 @@ export async function handleGetEnhancementImpl(
         return return_error('Expected ADT enhancement source');
       }
 
-      const enhancementResponse: EnhancementByNameResponse = {
-        enhancement_spot: enhancementSpot,
-        enhancement_name: enhancementName,
+      const enhancementResponse = {
+        ...(coreSpot === undefined ? {} : { enhancement_spot: coreSpot }),
+        enhancement_name: name,
         source_code: sourceCode,
       };
 
@@ -240,7 +240,10 @@ export async function handleGetEnhancementImpl(
       error.response?.status !== 403 &&
       !isCredentialPayload(failureEntry(error, step))
     ) {
-      const why = await explained();
+      const type = await enhancementTypeOf(connection, name, 'ENHO/XHH');
+      const why = type
+        ? explainByType(name, type, coreSpot?.toLowerCase())
+        : undefined;
       if (why) return return_error(why);
     }
     return return_error(carryingFailure(new Error(error.message), error, step));

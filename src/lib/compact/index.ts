@@ -117,6 +117,7 @@ export {
   DELETABLE_TYPES,
   DELETION_CHECK_TYPES,
   EMPTIED_INCLUDE_TYPES,
+  ENHANCEMENT_HOST_OPTIONS,
   HANDLER_SYSTEM_DESCRIPTION,
   handlerGetDataDefinition,
   handlerGetDataWithoutSqlDefinition,

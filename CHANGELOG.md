@@ -17,7 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Nested enhancement reads use the main program that listed each include. A batch retains separate results when two programs list the same include, and namespaced program contexts use an encoded URI segment.
 
+- Compact enhancement bindings use full detail when only `detailed: true` is supplied. Named enhancement reads validate name aliases and read options, accept explicit terse detail, and appear in the background description. Both surfaces accept nonnegative integer counts, and Compact requires a nested enhancement read when `max_includes` is supplied.
+
 - Enhancement source reads preserve ABAP that contains markup literals and refuse truncated XML replies.
+
+- Compact publishes enhancement options only for the hosts that use them and refuses them on other reads. A named implementation read takes its name alone.
 
 ## [Unreleased] - 2026-12-13
 

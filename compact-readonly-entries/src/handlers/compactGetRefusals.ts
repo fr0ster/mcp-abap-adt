@@ -22,6 +22,7 @@ import type * as z from 'zod';
 import { draftArgsOf } from './compactPartRoutes';
 import {
   implementationArgsOf,
+  implementationSourceDefinition,
   spotArgsOf,
   textElementsArgsOf,
 } from './compactReadRoutes';
@@ -93,7 +94,11 @@ export const SOURCE_REFUSALS: Partial<Record<CompactObjectType, RouteRefusal>> =
     INTERFACE: of(D.GetInterface),
     FUNCTION_GROUP: of(D.GetFunctionGroup),
     ENHANCEMENT_IMPLEMENTATION: (args, variant, ctx) =>
-      of(D.GetEnhancementImpl)(implementationArgsOf(args), variant, ctx),
+      of(implementationSourceDefinition)(
+        implementationArgsOf(args),
+        variant,
+        ctx,
+      ),
     ENHANCEMENT_SPOT: (args, variant, ctx) =>
       of(D.GetEnhancementSpot)(spotArgsOf(args), variant, ctx),
     FUNCTION_MODULE: of(D.GetFunctionModule),

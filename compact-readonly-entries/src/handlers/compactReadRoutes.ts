@@ -30,7 +30,7 @@ import {
   handleGetDataElement,
   handleGetDdl,
   handleGetDomain,
-  handleGetEnhancementImpl,
+  handleGetEnhancementSource,
   handleGetEnhancementSpot,
   handleGetFunctionGroup,
   handleGetFunctionModule,
@@ -76,16 +76,23 @@ export function textElementsArgsOf(
   };
 }
 
+export const implementationSourceDefinition = {
+  ...D.GetEnhancementImpl,
+  description:
+    'Reads the active source code of an enhancement implementation by name.',
+  inputSchema: D.GetEnhancementImpl.inputSchema.pick({
+    enhancement_name: true,
+  }),
+};
 const implementation = defineTool(
-  D.GetEnhancementImpl,
-  handleGetEnhancementImpl,
+  implementationSourceDefinition,
+  handleGetEnhancementSource,
 );
 const spot = defineTool(D.GetEnhancementSpot, handleGetEnhancementSpot);
 
 export function implementationArgsOf(args: ToolArgs): ToolArgs {
   return {
     enhancement_name: args.enhancement_name ?? args.object_name,
-    enhancement_spot: 'enhoxhh',
   };
 }
 

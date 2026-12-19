@@ -526,7 +526,8 @@ Use `HandlerGet` with `part: "enhancements"` for one active program, include,
 class or function group. Give the object type and its name, or give `objects`
 with the type and name of each host. Use `include_nested: true` to read the
 enhancements of a program's or function group's includes, and `max_includes`
-to limit the walk. A direct include read uses SAP's main-program context
+to limit the walk. The count must be a nonnegative integer and requires
+`include_nested: true`. A direct include read uses SAP's main-program context
 unless `program` supplies an explicit override. Each nested include uses
 the main program that listed it, so a shared include can return a separate
 result for each program in a batch.
@@ -547,6 +548,11 @@ Use `object_type: "ENHANCEMENT_IMPLEMENTATION"`, `enhancement_name` and
 `part: "source"` to read a source-code plug-in by name. Use
 `object_type: "ENHANCEMENT_SPOT"`, `enhancement_spot` and `part: "metadata"`
 to read an enhancement spot and its BAdI definitions, when SAP exposes them.
-An empty implementation-source body returns an error saying that the name may
-not exist. Core callers that
-used the previous `not_found` success status should handle the tool error.
+Either named read accepts `object_name` in place of the typed name. When both
+are supplied, they must agree. Both reads support `background: true` and
+`version: "active"`. They accept explicit `detail: "terse"` and refuse other
+detail levels. The options `detailed`, `include_nested`, `max_includes`,
+and `objects` are for `part: "enhancements"`. The `program` override applies
+to include hosts in that part. A named implementation read requires only the
+implementation name. An empty implementation-source body returns an error
+saying that the name may not exist.

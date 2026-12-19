@@ -45,7 +45,10 @@ export { handleGetObjectDraft } from '../../handlers/common/readonly/handleGetOb
 export { handleGetDataElement } from '../../handlers/data_element/high/handleGetDataElement.js';
 export { handleGetDdl } from '../../handlers/ddl/high/handleGetDdl.js';
 export { handleGetDomain } from '../../handlers/domain/high/handleGetDomain.js';
-export { handleGetEnhancementImpl } from '../../handlers/enhancement/readonly/handleGetEnhancementImpl.js';
+export {
+  handleGetEnhancementImpl,
+  handleGetEnhancementSource,
+} from '../../handlers/enhancement/readonly/handleGetEnhancementImpl.js';
 export { handleGetEnhancementSpot } from '../../handlers/enhancement/readonly/handleGetEnhancementSpot.js';
 export {
   handleGetEnhancementBindings,

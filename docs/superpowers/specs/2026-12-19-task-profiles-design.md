@@ -50,20 +50,24 @@ The profile is generated from its use cases. The use case itself is our source, 
 all that is stated** (owner): with its tools, and the guides a prompt names, the model decides how to reach the goal. Neither
 a use case nor a guide is something to choose.
 
-- **analysis (12):** explain a development, whatever it is: a report, a transaction, a class, a function module, a BAdI with its
+- **analysis (10):** explain a development, whatever it is: a report, a transaction, a class, a function module, a BAdI with its
   implementations, an enhancement (a source code plug-in, a class enhancement), a CDS view, a RAP application or an OData
-  service; assess the impact of a change; write a specification; review a change, of one
-  object before activation or of a whole transport; find a business rule; find the enhancements and BAdIs of a process;
-  trace a field; find a reusable API; what changed between versions; overview
+  service; write a specification; examine a change, made, saved or only
+  planned, of an object, between two versions or since a date, or of a whole transport: why it was made, what it differs in,
+  whether it is sound, what it has affected or will affect (owner: one class of goals; a planned change is checked too, as a
+  source not stored); find a business rule; find the enhancements and BAdIs of a process;
+  trace a field; find a reusable API; overview
   of a package; which authorizations the code checks; check data against an assumption.
-  A use case is a goal; a single check on the way to one is not (owner: reading a transport's contents belongs to the review).
+  A use case is a goal; a single check on the way to one is not (owner: reading a transport's contents or comparing versions belongs to the review; debugging and
+  tracing are means, and one means serves several goals).
 - **development (19):** create a report; change a report; ALV report; create a class or interface; change a class;
   function module; dictionary objects; CDS view; RAP application, with AMDP when needed; OData UI service; OData Web
   API; change the class of an existing BAdI implementation; write and run tests; fix ATC findings; prepare a transport;
   restore an earlier version; fix activation errors; delete objects (script); abapGit (script).
-- **support (10):** cause of a dump; wrong result; slow program; debug an execution; profile an execution; failing OData
-  or RAP request; where an error message comes from; missing authorization; debug an AMDP method (script); memory growth
-  (script).
+- **support (5):** analyse a dump, with the debugger where the dump does not show the cause; analyse an execution (owner: these
+  are two cases): a wrong result, how a value came to be, slowness, growing memory, an AMDP method, by debugging, or by tracing
+  where a debugger cannot be used or time is the question (memory and AMDP by script); failing OData or RAP request; where an
+  error message comes from; missing authorization.
 - **workaround:** what ADT does not offer, done by a script or a driver class; releasing a lock is one. Its own design
   comes later; the present workaround page and its library scripts stay.
 
@@ -85,6 +89,10 @@ a use case nor a guide is something to choose.
 **One description each, as data:** its name, its group, the goal in a user's words with the variants it covers (create and
 change, one object or a package), the parameters its prompt takes (the object, the package, the request, …), and the calls that reach it on core and on compact, each with example arguments. A
 call made by a script is marked so. Nothing else lists a profile's tools.
+**The prompt says what the action is for** (owner): a use case that covers a class of goals (examine a change, analyse an
+execution, analyse a dump, explain a development) takes a parameter `purpose`, the reason in the user's words ("why was it
+made", "who is affected", "this total is wrong", "it is slow"), which stands in `<goal>` and decides what the model looks for.
+It is required where the goal means nothing without it (an execution); elsewhere, not given, the whole task is answered.
 
 **Clusters** (owner) help to form the profiles and to check them. A cluster is a small set of tools that are of no use apart:
 lock, write, unlock, check and activate one kind of object; set, list and delete a watchpoint; start an ATC run, ask for

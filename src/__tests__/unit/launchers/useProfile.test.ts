@@ -55,6 +55,7 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import * as z from 'zod';
 import {
+  guidesProvider,
   profilePageUri,
   profilePromptNames,
   profilePurpose,
@@ -995,7 +996,15 @@ describe('choose-profile', () => {
   it('renders exactly the profiles given, grouped, with both branches, "something else" and the wait', () => {
     const text = chooseProfileText(
       {
-        names: ['analysis', 'mine', 'support', 'tiny', 'team/reads'],
+        names: [
+          'analysis',
+          'mine',
+          'support',
+          'tiny',
+          'team/reads',
+          'by the work/x',
+          'any task, by scripts/y',
+        ],
         initial: 'analysis',
         purpose: (name) =>
           name === 'analysis'
@@ -1014,22 +1023,35 @@ describe('choose-profile', () => {
       'analysis',
       'support',
       'mine',
-      'tiny',
       'team/reads',
+      'by the work/x',
+      'any task, by scripts/y',
+      'tiny',
     ]);
     const lines = text.split('\n');
     for (const group of [
       'by the work:',
       'any task, by scripts:',
-      'team:',
       "this server's configuration:",
     ]) {
-      assert.ok(lines.includes(group), group);
+      assert.equal(lines.filter((line) => line === group).length, 1, group);
     }
-    // The shipped ones stand apart from the configuration's own.
-    const own = lines.indexOf("this server's configuration:");
-    assert.equal(lines[own + 1], '- `mine`');
-    assert.equal(lines[own + 2], '');
+    /** The names listed under `heading`. */
+    const under = (heading: string): string[] => {
+      const from = lines.indexOf(heading) + 1;
+      return listedProfiles(
+        lines.slice(from, lines.indexOf('', from)).join('\n'),
+      );
+    };
+    // What a profile is decides its section, whatever its name says.
+    assert.deepEqual(under('by the work:'), ['analysis', 'support']);
+    assert.deepEqual(under('any task, by scripts:'), ['tiny']);
+    assert.deepEqual(under("this server's configuration:"), [
+      'mine',
+      'team/reads',
+      'by the work/x',
+      'any task, by scripts/y',
+    ]);
     assert.ok(lines.includes('- `analysis` — Understand code.'));
     assert.ok(text.includes('served at the start: `analysis`'));
     assert.ok(text.includes('ask which of these fits their work'));
@@ -1976,6 +1998,71 @@ describe('UseProfile from a narrow start profile (Streamable HTTP)', () => {
 });
 
 describe('a failed switch leaves the served lists as they were', () => {
+  it('the profile’s index page that cannot be looked up fails the switch; tools and prompts unchanged, nothing notified', async () => {
+    resetProcessLatchForTests();
+    const guides = guidesProvider();
+    let failing = true;
+    const server = new StdioServer(
+      registryOf(fullToolSet, 'stdio', { dataTools: false }, [], undefined, {
+        profile: toolProfileOf(
+          'start',
+          { allow: ['GetProgram'] },
+          () => 'test',
+        ),
+      }),
+      undefined,
+      {
+        systemType: 'onprem',
+        protocol: 'legacy',
+        profileSwitch: coreSwitch(),
+        resourceProviders: [
+          {
+            ...guides,
+            read: (uri, view) => {
+              if (failing && uri === profilePageUri(BIG)) {
+                throw new Error('injected read failure');
+              }
+              return guides.read(uri, view);
+            },
+          },
+        ],
+      },
+    );
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    await server.start(undefined, serverSide);
+    const client = new Client({ name: 'failed-lookup', version: '1' });
+    let changes = 0;
+    client.setNotificationHandler(ToolListChangedNotificationSchema, () => {
+      changes += 1;
+    });
+    try {
+      await client.connect(clientSide);
+      const toolsBefore = (await client.listTools()).tools;
+      const call = () =>
+        client.callTool({ name: USE_PROFILE, arguments: { name: BIG } });
+      const failed = await call();
+      assert.equal(failed.isError, true);
+      assert.equal(textOf(failed), switchFailedWords(BIG));
+      await client.ping();
+      assert.equal(changes, 0);
+      assert.deepEqual((await client.listTools()).tools, toolsBefore);
+      failing = false;
+      const switched = await call();
+      assert.notEqual(switched.isError, true, textOf(switched));
+      const answer = SwitchAnswer.parse(JSON.parse(textOf(switched)));
+      assert.ok(answer.tools.includes(ONLY_BIG));
+      assert.ok(answer.start_here?.includes(`${profilePageUri(BIG)}`));
+      // The profile served now, named again: the same words.
+      failing = true;
+      const again = await call();
+      assert.equal(again.isError, true);
+      assert.equal(textOf(again), switchFailedWords(BIG));
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
   it('stdio: a registration failing mid-switch answers a tool error; tools, prompts and FindTool unchanged, nothing notified', async () => {
     const server = await stdioStart(CORE, [`--profile=${SMALL}`]);
     try {

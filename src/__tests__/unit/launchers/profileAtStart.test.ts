@@ -632,6 +632,32 @@ for (const [label, start] of [
       );
     });
 
+    it('instructions: the reader left is named, and no page where the index cannot be read', async () => {
+      const uri = profilePageUri(ANALYSIS);
+      const startLine = async (argv: readonly string[]) =>
+        surface(await start(CORE, [`--profile=${ANALYSIS}`, ...argv]))
+          .instructions.split('\n')
+          .find((line) => line.includes("Know an object's structure"));
+      const readGuide = await startLine(['--deny-actions=ReadResource']);
+      assert.ok(readGuide !== undefined);
+      assert.ok(readGuide.includes(`read ${uri} with ReadGuide —`), readGuide);
+      assert.equal(readGuide.includes('ReadResource'), false, readGuide);
+      // ReadGuide reads guides alone.
+      assert.equal(readGuide.includes('mcp-abap://library'), false, readGuide);
+      for (const argv of [
+        // No tool reads it.
+        ['--deny-actions=ReadResource,ReadGuide'],
+        // It is read, but none of its pages is served.
+        ['--allow-actions=ReadResource,ReadGuide,WriteResource'],
+      ]) {
+        const closed = await startLine(argv);
+        assert.ok(closed !== undefined, argv.join());
+        assert.equal(closed.includes('mcp-abap://'), false, closed);
+        assert.equal(closed.includes('ReadResource'), false, closed);
+        assert.equal(closed.includes('ReadGuide'), false, closed);
+      }
+    });
+
     it('reports tools/list bytes per profile (measured)', async (t) => {
       for (const [kind, set] of [
         ['core', CORE],

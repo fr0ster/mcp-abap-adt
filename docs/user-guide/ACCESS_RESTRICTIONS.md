@@ -792,7 +792,7 @@ profile: my-reads
 ```
 
 **The three shipped profiles** are kinds of work, each made from one group of use cases. A profile
-serves the tools named in the steps of its group's pages, including the steps of any workaround
+serves the tools named in the steps of its group's pages the set serves, including the steps of any workaround
 those steps link, along with the available guide, resource and session tools. A scripts route adds
 the set's script-run tools; a step that says to work in one script adds them alone, not the tools
 the script calls. A background run route keeps the result tools where served. Tool hints grant
@@ -808,7 +808,7 @@ names an action or object type grants that specific value, such as `HandlerGet.P
 
 The table covers stdio and Streamable HTTP. The steps available on a launch depend on the SAP
 system type, tool set and access restrictions. Under `--set ro`, `development` starts and is offered
-without its writing tools: it still runs code and tests.
+without its writing tools: it still runs code.
 
 Workaround pages are guides. `support/script-generation` is also a guide and has the
 `support-script-generation-script` prompt. Startup profile selection accepts the names in the
@@ -816,7 +816,8 @@ table and custom profiles.
 
 **Under a profile** the guides' prompt catalog lists only the prompts of the profile's pages (tools and scripts prompts, as
 the set serves them; none for a config-file profile); the operation prompts still follow `--tool-prompts`. The
-server's instructions start from the profile's index page, `mcp-abap://guide/usecase/<group>`, one line per use case.
+server's instructions start from the profile's index page, `mcp-abap://guide/usecase/<group>`, one line per use case,
+where it is served and the model has `ReadResource` or `ReadGuide` to read it.
 
 **Refused at start** (`[MCP] Tool profile "<name>": <reason>; the server did not start`, exit `1`), with no fallback:
 an unknown name; a profile that leaves the model no tool; a config-file profile named like a shipped one. A

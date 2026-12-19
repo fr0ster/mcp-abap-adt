@@ -171,6 +171,7 @@ export {
   type ToolSetKind,
 } from './config/binaries';
 export type { ToolSetName } from './config/toolSetName';
+export type { InstructionStart } from './resources/providers';
 export {
   type ProfileGrants,
   type ToolAccessOptions,
@@ -990,10 +991,10 @@ export interface SetViewHost {
 }
 
 /**
- * The provider view of `toolSet` on `transport` before any restriction or
- * profile: what the set serves the model and
- * a script (`scriptEligible`, where script runs are served), each tool
- * with its schema on the stated system kind, and the host's run bounds.
+ * The provider view of `toolSet` on `transport` under `restrictions` and
+ * `profile`; with neither, before any restriction or profile: what the set
+ * serves the model and a script (`scriptEligible`, where script runs are
+ * served), each tool with its schema on the stated system kind, and the host's run bounds.
  * What a launcher derives the shipped tool profiles from (the guides'
  * `shippedProfiles`) before it builds its registry; the guide tools, which
  * a server adds from its providers, are not in it.
@@ -1003,8 +1004,10 @@ export function setProviderView(
   transport: ServedTransport,
   served: ServedTools,
   host: SetViewHost,
+  restrictions: AccessRestrictions = { deniedActions: [], lists: {} },
+  profile?: ToolAccessOptions,
 ): ProviderView {
-  const access = toolAccess([]);
+  const access = toolAccess(restrictions.deniedActions, restrictions, profile);
   const systemKind = statedSystemKind(host.systemType);
   const groups = [
     ...toolSet.groups(noConnectionContext(), transport, served),

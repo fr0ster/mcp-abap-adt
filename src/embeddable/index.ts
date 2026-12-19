@@ -173,6 +173,8 @@ export {
   runWithRequestSignal,
   throwIfRequestAborted,
 } from '../lib/requestSignal.js';
+/** The tool that reads a resource, a provider's included, by its URI. */
+export { READ_RESOURCE } from '../lib/resources/group.js';
 /**
  * The guide tools (FindGuide, ReadGuide, FindTool): what a provider offers
  * as guidance pages (`guidePages`) and tool cards (`toolCards`).

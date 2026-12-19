@@ -47,7 +47,10 @@ import {
   type StateLogger,
   stateLoggerOf,
 } from '@mcp-abap-adt/lib/state';
-import type { ToolProfileSwitch } from '@mcp-abap-adt/lib/tool-set';
+import type {
+  InstructionStart,
+  ToolProfileSwitch,
+} from '@mcp-abap-adt/lib/tool-set';
 import type { Logger } from '@mcp-abap-adt/logger';
 import { responsibleRules } from '@mcp-abap-adt/responsible-rules';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
@@ -162,7 +165,7 @@ export interface StdioServerOptions {
    * `--profile`: the guide page the instructions start from (the
    * profile's). Absent: the use cases in general.
    */
-  startPage?: string | undefined;
+  startPage?: InstructionStart | undefined;
   /**
    * The owner of this instance's batch state (the launcher's, one for the
    * process's one instance). Absent: the batch tools answer

@@ -592,29 +592,6 @@ describe('the shipped tool profiles', () => {
 
   for (const [kind, set] of SETS) {
     describe(`on ${kind}`, () => {
-      it('a profile is the union of what its group’s pages grant', async () => {
-        const view = await viewOf(set, { backgroundRuns: true });
-        for (const group of USE_CASE_GROUPS) {
-          const profile = profileOf(view, group, library);
-          assert.ok(profile, group);
-          const union = new Set(
-            USE_CASES.filter(
-              (page) => page.group === group && page.profile !== false,
-            ).flatMap((page) => pageGrants(view, `${page.group}/${page.name}`)),
-          );
-          // A whole tool granted by one page includes the values of another's.
-          const whole = [...union].filter((grant) => {
-            const [tool = ''] = grant.split('.');
-            return grant === tool || !union.has(tool);
-          });
-          assert.deepEqual([...profile.allow].sort(), whole.sort(), group);
-          assert.deepEqual(
-            shippedProfiles(view, library).get(PROFILE_OF[group]),
-            profile,
-          );
-        }
-      });
-
       it('every name a profile holds is served by the set, in the grammar of its list', async () => {
         const view = await viewOf(set);
         const profiles = shippedProfiles(view, library);
@@ -797,17 +774,19 @@ describe('the shipped tool profiles', () => {
           see: [
             { tool: { core: 'GetProgram' } },
             { tool: { core: 'CreateProgram' } },
-            { workaround: 'run-sequence' },
+            { workaround: 'helper-class' },
           ],
         },
       ],
     };
     const profile = grantsOf(view, 'analytics', [page]);
     assert.ok(profile !== undefined);
-    // The same page in another group keeps its writes: the group decides.
-    assert.ok(
-      grantsOf(view, 'development', [page])?.allow.includes('CreateProgram'),
-    );
+    // The same page in another group keeps both writes, the step's own and
+    // the workaround's: the group decides.
+    const writing = grantsOf(view, 'development', [page])?.allow ?? [];
+    for (const tool of ['CreateProgram', 'CreateClass']) {
+      assert.ok(writing.includes(tool), tool);
+    }
     assert.ok(profile.allow.includes('GetProgram'));
     assert.ok(profile.allow.includes('GetDdicFields'));
     assert.ok(profile.allow.includes('RunScript'));
@@ -865,18 +844,18 @@ describe('the shipped tool profiles', () => {
     }
   });
 
-  it('the set ro derives all three with no tool of rw alone; development still runs code and tests', async () => {
+  it('the set ro derives all three with no tool of rw alone; development still runs code', async () => {
     for (const [writing, reading, runs, write] of [
       [
         fullToolSet,
         fullReadOnlyToolSet,
-        ['RuntimeRunClass', 'RunUnitTest', 'GetClass'],
+        ['RuntimeRunClass', 'RuntimeRunProgram'],
         'CreateClass',
       ],
       [
         compactSet,
         compactReadOnlySet,
-        ['HandlerProfileRun.CLASS', 'HandlerUnitTestRun', 'HandlerGet.CLASS'],
+        ['HandlerProfileRun.CLASS', 'HandlerProfileRun.PROGRAM'],
         'HandlerCreate.CLASS',
       ],
     ] as const) {
@@ -1013,6 +992,119 @@ describe('the shipped tool profiles', () => {
       assert.ok(analysis.includes(name), name);
     }
     assert.deepEqual([...profilePromptNames('mine')], []);
+  });
+});
+
+describe('a profile and the pages the server serves', () => {
+  const provider = guidesProvider({ library });
+  const PAGE = 'mcp-abap://guide/';
+  /** The text of each served page of `group` and of each workaround they link. */
+  const servedTexts = (view: ProviderView, group: UseCaseGroup) => {
+    const texts = new Map<string, string>();
+    const take = (uri: string): void => {
+      if (texts.has(uri)) return;
+      const text = provider.read(uri, view)?.text;
+      if (text === undefined) return;
+      texts.set(uri, text);
+      for (const { name } of WORKAROUNDS) {
+        const linked = `${PAGE}workaround/${name}`;
+        if (text.includes(`\`${linked}\``)) take(linked);
+      }
+    };
+    for (const page of USE_CASES) {
+      if (page.group === group && page.profile !== false) {
+        take(`${PAGE}usecase/${group}/${page.name}`);
+      }
+    }
+    return texts;
+  };
+  /** What a profile holds beside its pages' tools: the guides, the store, the runs. */
+  const BESIDE = new Set([
+    ...GUIDE_TOOLS,
+    ...DIRECT_SETS.flatMap(({ results }) => results),
+    'ListResources',
+    'ReadResource',
+    'WriteResource',
+    'WriteScript',
+    'DiscardResource',
+    'RunScript',
+    'GetScriptRun',
+    'StopScript',
+    'HandlerScriptRun',
+    'HandlerScriptGet',
+    'HandlerScriptStop',
+  ]);
+
+  for (const [kind, set] of [
+    ...SETS,
+    ['core, ro', fullReadOnlyToolSet],
+    ['compact, ro', compactReadOnlySet],
+  ] as const) {
+    it(`${kind}: every SAP tool a profile grants stands on a page the server serves`, async () => {
+      const view = await viewOf(set, { backgroundRuns: true });
+      for (const group of USE_CASE_GROUPS) {
+        const profile = shippedProfiles(view, library).get(PROFILE_OF[group]);
+        assert.ok(profile, group);
+        const named = new Set(
+          [...servedTexts(view, group).values()].flatMap(identifiers),
+        );
+        assert.deepEqual(
+          profile.allow.filter((grant) => {
+            const [tool = ''] = grant.split('.');
+            return !BESIDE.has(tool) && !named.has(tool);
+          }),
+          [],
+          group,
+        );
+      }
+    });
+
+    it(`${kind}: every served page gives its group’s profile all it grants`, async () => {
+      const view = await viewOf(set, { backgroundRuns: true });
+      for (const group of USE_CASE_GROUPS) {
+        const served = [...servedTexts(view, group).keys()];
+        const profile = shippedProfiles(view, library).get(PROFILE_OF[group]);
+        assert.ok(profile, group);
+        for (const page of USE_CASES) {
+          const id = `${page.group}/${page.name}`;
+          if (!served.includes(`${PAGE}usecase/${id}`)) continue;
+          for (const grant of pageGrants(view, id)) {
+            const [tool = ''] = grant.split('.');
+            assert.ok(
+              profile.allow.includes(grant) || profile.allow.includes(tool),
+              `${id}: ${grant}`,
+            );
+          }
+        }
+      }
+    });
+  }
+
+  it('under ro development takes nothing from change-activate, which is not served there', async () => {
+    for (const [ro, rw, only] of [
+      [fullReadOnlyToolSet, fullToolSet, 'RunUnitTest'],
+      [compactReadOnlySet, compactSet, 'HandlerUnitTestRun'],
+    ] as const) {
+      const of = async (set: ToolSet) => {
+        const view = await viewOf(set);
+        return {
+          served:
+            provider.read(
+              `${PAGE}usecase/development/change-activate`,
+              view,
+            ) !== undefined,
+          allow: shippedProfiles(view, library).get('development')?.allow ?? [],
+          tool: view.modelTools.has(only),
+        };
+      };
+      const under = await of(ro);
+      assert.equal(under.served, false);
+      assert.equal(under.tool, true, 'the set serves it');
+      assert.equal(under.allow.includes(only), false, only);
+      const writing = await of(rw);
+      assert.equal(writing.served, true);
+      assert.ok(writing.allow.includes(only), only);
+    }
   });
 });
 

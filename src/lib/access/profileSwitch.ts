@@ -65,15 +65,15 @@ export const CHOOSE_PROFILE = 'choose-profile';
 export const CHOOSE_PROFILE_DESCRIPTION =
   'Choose a tool profile with the user — by the kind of work, or from the task already discussed — then switch to it with UseProfile.';
 
-/** The group a profile is listed under: a shipped one, which has a guide page, by the work; else its name's first segment or the configuration's own. */
+/** The group a profile is listed under: a shipped one, which has a guide page, by the work; every one of the configuration's own under it, whatever its name says. */
 function groupOf(
   name: string,
   profiles: Pick<ToolProfileSwitch, 'page'>,
 ): string {
   if (name === TINY_PROFILE) return 'any task, by scripts';
-  if (profiles.page(name) !== undefined) return 'by the work';
-  const slash = name.indexOf('/');
-  return slash > 0 ? name.slice(0, slash) : "this server's configuration";
+  return profiles.page(name) !== undefined
+    ? 'by the work'
+    : "this server's configuration";
 }
 
 /**

@@ -724,11 +724,8 @@ for (const transport of TRANSPORTS) {
       it(`${family}: development starts under ro without its writing tools, and with them under rw`, async () => {
         const [write, kept] =
           family === 'core'
-            ? ['CreateClass', ['GetClass', 'RunUnitTest', 'RuntimeRunClass']]
-            : [
-                'HandlerCreate',
-                ['HandlerGet', 'HandlerUnitTestRun', 'HandlerProfileRun'],
-              ];
+            ? ['CreateClass', ['RuntimeRunClass', 'RuntimeRunProgram']]
+            : ['HandlerCreate', ['HandlerProfileRun']];
         for (const set of ['ro', 'rw']) {
           const started = await at(
             [`--set=${set}`, '--profile=development'],

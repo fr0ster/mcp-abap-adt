@@ -3373,7 +3373,7 @@ export abstract class BaseMcpServer extends McpServer {
         return refused(STATE_UNAVAILABLE_WORDS);
       }
     }
-    const outcome = this.useProfile(name);
+    const outcome = this.switchTo(name);
     if (outcome === 'unknown') return refused(unknownProfileWords(name));
     if (outcome === 'failed') return refused(switchFailedWords(name));
     return {
@@ -3383,9 +3383,9 @@ export abstract class BaseMcpServer extends McpServer {
           text: JSON.stringify(
             useProfileAnswer(
               name,
-              outcome,
+              outcome.tools,
               this.switchRoutes(),
-              this.startPageOf(name),
+              outcome.start,
             ),
           ),
         },
@@ -3399,15 +3399,37 @@ export abstract class BaseMcpServer extends McpServer {
    * (`registerModelProfile`); then one `tools/list_changed` where the tool
    * list changed and one `prompts/list_changed` where the prompts did. A
    * switch to the profile served now changes nothing. All or nothing: where
-   * any of it throws, what was served before is registered again, nothing
-   * is announced, and the answer is `'failed'`. Answers the model's tools
+   * any of it throws, the lookup of its guide page included, what was
+   * served before is registered again, nothing is announced, and the answer is `'failed'`. Answers the model's tools
    * now, by name; `'unknown'` for a name the switch does not offer.
    */
   useProfile(name: string): readonly string[] | 'unknown' | 'failed' {
+    const outcome = this.switchTo(name);
+    return typeof outcome === 'string' ? outcome : outcome.tools;
+  }
+
+  /** {@link useProfile}, with the guide page the profile starts from. */
+  private switchTo(name: string):
+    | {
+        readonly tools: readonly string[];
+        readonly start: StartPage | undefined;
+      }
+    | 'unknown'
+    | 'failed' {
     const profiles = this.profileSwitch;
     const profile = profiles?.profile(name);
     if (profiles === undefined || profile === undefined) return 'unknown';
-    if (name !== this.currentProfile) {
+    let start: StartPage | undefined;
+    if (name === this.currentProfile) {
+      try {
+        start = this.startPageOf(name);
+      } catch {
+        this.logger.warn(
+          `UseProfile: the guide page of "${name}" could not be read`,
+        );
+        return 'failed';
+      }
+    } else {
       const toolsBefore = this.modelListing();
       const promptsBefore = this.promptListing();
       const served = this.servedRecipe;
@@ -3415,6 +3437,7 @@ export abstract class BaseMcpServer extends McpServer {
       try {
         try {
           this.registerModelProfile(profile, profiles);
+          start = this.startPageOf(name);
         } catch {
           // What the failed registration held of a tool it did not get
           // to register, forgotten; then what was served before,
@@ -3443,7 +3466,10 @@ export abstract class BaseMcpServer extends McpServer {
         for (const listener of this.listChangeListeners) listener('prompts');
       }
     }
-    return [...this.modelToolsRegistered.keys(), USE_PROFILE];
+    return {
+      tools: [...this.modelToolsRegistered.keys(), USE_PROFILE],
+      start,
+    };
   }
 
   /**

@@ -17,6 +17,7 @@
  * the start, in words naming the profile and the reason. No fallback.
  */
 import {
+  guidesProvider,
   profilePageUri,
   profilePromptNames,
   profilePurpose,
@@ -30,7 +31,14 @@ import {
   TINY_PROFILE,
 } from '@mcp-abap-adt/lib/config';
 import {
+  type ProviderView,
+  READ_GUIDE,
+  READ_RESOURCE,
+  type ResourceProvider,
+} from '@mcp-abap-adt/lib/embeddable';
+import {
   type AccessRestrictions,
+  type InstructionStart,
   keptAgainstLists,
   profileSwitchOf,
   profileTools,
@@ -77,8 +85,8 @@ export type LauncherStart =
       readonly startLines: readonly string[];
       /** The provider prompts listed: the profile's pages' (none for a custom profile); `undefined`: all. */
       readonly prompts: ReadonlySet<string> | undefined;
-      /** The guide page the instructions start from: a shipped profile's index of use cases; none else. */
-      readonly startPage: string | undefined;
+      /** The guide page the instructions start from: a shipped profile's index of use cases (`closed` where it cannot be read); none else. */
+      readonly startPage: InstructionStart | undefined;
       /** `UseProfile` and `choose-profile`; none under `full`. */
       readonly profileSwitch: ToolProfileSwitch | undefined;
     }
@@ -198,7 +206,12 @@ export function launcherStart(
     options,
     startLines: [startLine, ...fixedToolsLine(fixed)],
     prompts: promptsOf(name),
-    startPage: profilePageUri(name),
+    startPage: startPageOf(
+      name,
+      settings,
+      profileTools(set, transport, served, beside, options, lists),
+      setProviderView(set, transport, served, host, lists, options),
+    ),
     profileSwitch: profileSwitchOf(
       set,
       transport,
@@ -221,6 +234,29 @@ export function launcherStart(
   };
 }
 
+/** Where the instructions of a start with the profile `name` start: its guide page, where `view` serves it and a tool of `tools` reads it. */
+function startPageOf(
+  name: string,
+  settings: LauncherProfileSettings,
+  tools: ReadonlySet<string>,
+  view: ProviderView,
+): InstructionStart | undefined {
+  const uri = profilePageUri(name);
+  if (uri === undefined) return undefined;
+  const reader = [READ_RESOURCE, READ_GUIDE].find((tool) => tools.has(tool));
+  const guides = guidesProvider({ library: libraryOf(settings) });
+  return reader === undefined || guides.read(uri, view) === undefined
+    ? 'closed'
+    : { uri, reader };
+}
+
+/** The script library a start serves beside the guides, if any. */
+function libraryOf(
+  settings: LauncherProfileSettings,
+): ResourceProvider | undefined {
+  return settings.scriptLibrary === false ? undefined : scriptLibraryProvider();
+}
+
 /** The provider prompts of the profile `name`: all under `tiny`, none of a custom profile, which has no page. */
 function promptsOf(name: string): ReadonlySet<string> | undefined {
   return name === TINY_PROFILE ? undefined : new Set(profilePromptNames(name));
@@ -239,8 +275,7 @@ function profilesOf(
   served: ServedTools,
   host: SetViewHost,
 ): ReadonlyMap<string, ToolAccessOptions> {
-  const library =
-    settings.scriptLibrary === false ? undefined : scriptLibraryProvider();
+  const library = libraryOf(settings);
   const profiles = new Map<string, ToolAccessOptions>();
   const view = setProviderView(set, transport, served, host);
   for (const [name, grants] of shippedProfiles(view, library)) {

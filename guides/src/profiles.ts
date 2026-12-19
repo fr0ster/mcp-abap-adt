@@ -1,7 +1,7 @@
 /**
  * The shipped profiles, one per group of use cases: the union of the tools
- * its pages' steps name in the set's view. A step can name a tool, link a
- * workaround's steps or open a scripts route; a step marked for a script
+ * the steps of its pages served in the set's view name. A step can name a
+ * tool, link a workaround's steps or open a scripts route; a step marked for a script
  * opens that route and grants none of the tools it names. Guide and
  * resource tools support those routes. `analysis` filters page and house
  * tools to [read-only]. `tiny` and `full` are no group's: the launcher
@@ -13,11 +13,12 @@ import {
   type ResourceProvider,
   toolFields,
 } from '@mcp-abap-adt/lib/embeddable';
+import { GUIDE_PIECES } from './guidePieces.js';
 import { GUIDE_PREFIX, libraryUri, needsOf, toolNeed } from './needs.js';
 import type { Link, Page, ToolNames } from './pages.js';
 import { PROMPT_ROWS, type PromptRow, promptName } from './promptRows.js';
 import { linksOf } from './provider.js';
-import { allServed, type Links, toolServed } from './select.js';
+import { allServed, type Links, pageServed, toolServed } from './select.js';
 import {
   USE_CASE_GROUPS,
   USE_CASE_INDEXES,
@@ -114,6 +115,7 @@ function walkLink(links: Links, link: Link, found: StepGrants): void {
     if (grant !== undefined) found.tools.add(grant);
   } else if ('workaround' in link) {
     if (found.workarounds.has(link.workaround)) return;
+    if (!links.workaround(link.workaround)) return;
     found.workarounds.add(link.workaround);
     const page = WORKAROUNDS.find((each) => each.name === link.workaround);
     if (page !== undefined) walkSteps(links, page, found);
@@ -149,6 +151,17 @@ function walkSteps(links: Links, page: Page, found: StepGrants): void {
 
 function pagesOf(group: UseCaseGroup): UseCase[] {
   return USE_CASES.filter((page) => page.group === group);
+}
+
+/** The pages of `group` served in `links`' view, as the provider serves them. */
+function servedPagesOf(links: Links, group: UseCaseGroup): UseCase[] {
+  const { pages } = GUIDE_PIECES[links.view.setKind];
+  return pagesOf(group).filter((page) => {
+    const piece = pages.find(
+      (each) => each.name === `usecase/${group}/${page.name}`,
+    );
+    return piece !== undefined && pageServed(links, piece);
+  });
 }
 
 function rowsOf(page: UseCase): PromptRow[] {
@@ -236,13 +249,18 @@ export function grantsOf(
   };
 }
 
-/** The profile of `group` in one set's unrestricted view: what its pages grant together. */
+/** The profile of `group` in one set's unrestricted view: what its pages served there grant together. */
 export function profileOf(
   view: ProviderView,
   group: UseCaseGroup,
   library?: ResourceProvider,
 ): ProfileGrants | undefined {
-  return grantsOf(view, group, pagesOf(group), library);
+  return grantsOf(
+    view,
+    group,
+    servedPagesOf(linksOf(view, library), group),
+    library,
+  );
 }
 
 /** The shipped profiles on this set's view before restrictions and profiles. */

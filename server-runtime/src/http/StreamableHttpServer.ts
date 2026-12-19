@@ -69,6 +69,7 @@ import {
   stateLoggerOf,
 } from '@mcp-abap-adt/lib/state';
 import {
+  type InstructionStart,
   type ToolProfileSwitch,
   USE_PROFILE,
 } from '@mcp-abap-adt/lib/tool-set';
@@ -300,7 +301,7 @@ export interface StreamableHttpServerOptions {
    * `--profile`: the guide page every instance's instructions start from
    * (the profile's). Absent: the use cases in general.
    */
-  startPage?: string | undefined;
+  startPage?: InstructionStart | undefined;
   /**
    * `UseProfile`: the profiles the model may switch a long session's tools
    * to, within the launch bound (`profileSwitch` of `BaseMcpServer`), handed
@@ -483,7 +484,7 @@ export class StreamableHttpServer extends BaseMcpServer {
   /** Which of the providers' prompts every instance lists (`providerPrompts`). */
   private readonly instanceProviderPrompts: ReadonlySet<string> | undefined;
   /** The guide page the instructions start from (`startPage`). */
-  private readonly instanceStartPage: string | undefined;
+  private readonly instanceStartPage: InstructionStart | undefined;
   /** `UseProfile`'s switch every instance serves (`profileSwitch`). */
   private readonly instanceProfileSwitch: ToolProfileSwitch | undefined;
   /** The long sessions' listen streams and held `UseProfile` answers. */

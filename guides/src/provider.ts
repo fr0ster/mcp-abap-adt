@@ -30,6 +30,7 @@ import {
   type ProviderEntry,
   type ProviderView,
   providedWhenRead,
+  READ_GUIDE,
   type ResourceProvider,
   type ToolCard,
   toolFields,
@@ -970,18 +971,29 @@ export function guidesProvider(options: GuidesOptions = {}): ResourceProvider {
       // tool may be denied ("where served"), naming pages that always
       // exist beside the guides; no script, run or library where the
       // model is served no run (owner, 2026-12-16), and under a profile
-      // its own page.
+      // its own page with the tool that reads it, or none where none does.
       const scripts = scope.scriptRuns && library !== undefined;
+      const { startPage } = scope;
+      const reading =
+        "Know an object's structure before you read it; read whole what you must understand, a single unit where the question is about that unit.";
+      // ReadGuide reads guides alone, no library catalog.
+      const catalogRead =
+        startPage === undefined ||
+        (startPage !== 'closed' && startPage.reader !== READ_GUIDE);
       const start =
-        scope.startPage === undefined
+        startPage === undefined
           ? `read the use case of the task with ReadResource — ${GUIDE_PREFIX}usecase/analytics/understand-development (understanding an object or documenting a package or transport), ${GUIDE_PREFIX}usecase/analytics/change-impact (the impact of a change), the others in ${GUIDE_PREFIX}index —,`
-          : `read ${scope.startPage} with ReadResource — the use cases this server's tools were chosen for, one line each —, then the page nearest the task,`;
+          : startPage === 'closed'
+            ? undefined
+            : `read ${startPage.uri} with ${startPage.reader} — the use cases this server's tools were chosen for, one line each —, then the page nearest the task,`;
       return [
-        `Start here, before any other tool call: ${start} even where you can call every tool yourself${
-          scripts
-            ? ', and for an analysis the catalog of ready scripts, mcp-abap://library/analytics'
-            : ''
-        }; then follow the use case's steps, which name the tools each one takes. Know an object's structure before you read it; read whole what you must understand, a single unit where the question is about that unit.`,
+        start === undefined
+          ? reading
+          : `Start here, before any other tool call: ${start} even where you can call every tool yourself${
+              scripts && catalogRead
+                ? ', and for an analysis the catalog of ready scripts, mcp-abap://library/analytics'
+                : ''
+            }; then follow the use case's steps, which name the tools each one takes. ${reading}`,
         `Guides: ${GUIDE_PREFIX}index lists them by layer — use cases for typical tasks, tool hints by object class, workarounds for what no tool does.`,
         ...(scope.scriptRuns
           ? [

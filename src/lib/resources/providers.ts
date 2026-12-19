@@ -8,6 +8,7 @@
  * to the model and to scripts, and the access decision. It reads no
  * environment.
  */
+import type { StartPage } from '../access/profileSwitch.js';
 import type { LibraryScriptInterface } from '../description/librarySection.js';
 import type { JsonValue } from '../json.js';
 import type {
@@ -105,6 +106,9 @@ export interface ProvidedPrompt {
   ): PromptInstruction;
 }
 
+/** Where a profile's work starts: its guide page and the tool that reads it, or `closed` where the model cannot read it. */
+export type InstructionStart = StartPage | 'closed';
+
 /**
  * What the server's instructions may point to (owner, 2026-12-16: never a
  * route or a tool for something switched off), known when the server is
@@ -114,8 +118,12 @@ export interface ProvidedPrompt {
 export interface InstructionScope {
   /** The model's run tool (`RunScript`, compact `HandlerScriptRun`) is served. */
   readonly scriptRuns: boolean;
-  /** The guide page to start from (a profile's page); absent: the use cases in general. */
-  readonly startPage?: string | undefined;
+  /**
+   * The guide page to start from (a profile's page) and the tool that reads
+   * it; `closed`: the profile's page cannot be read; absent: the use cases
+   * in general.
+   */
+  readonly startPage?: InstructionStart | undefined;
 }
 
 /** A provider's resource as it is read: its entry and its text. */

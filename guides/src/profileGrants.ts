@@ -3,7 +3,12 @@
  * what every profile holds beside them: the guide and the resource tools,
  * the script run, and the results of a background run.
  */
-import { type ProviderView, toolFields } from '@mcp-abap-adt/lib/embeddable';
+import type { AdtCodes } from '@mcp-abap-adt/lib/compact-shared';
+import {
+  offersValue,
+  type ProviderView,
+  toolFields,
+} from '@mcp-abap-adt/lib/embeddable';
 
 /** A profile's allow list in the grammar of `allow-actions`. */
 export interface ProfileGrants {
@@ -36,6 +41,32 @@ const BACKGROUND_RESULT_TOOLS = {
     'HandlerBackgroundRunDiscard',
   ],
 };
+
+/** An include of a function group, its main program among them: no `object_type` of HandlerActivate stands for it. */
+const GROUP_INCLUDE: AdtCodes<'FUGR/I'> = 'FUGR/I';
+
+/**
+ * The ADT codes a profile names beside the values of a tool: no value opens
+ * them, and what is written needs them.
+ */
+const GRANTED_CODES: ReadonlyMap<string, readonly string[]> = new Map([
+  ['HandlerActivate', [GROUP_INCLUDE]],
+]);
+
+/** The codes a grant of `tool` may name beside its values. */
+export function grantedCodes(tool: string): readonly string[] {
+  return GRANTED_CODES.get(tool) ?? [];
+}
+
+/** Whether `view` serves `grant`: the tool, with the value or the code it names. */
+export function servesGrant(view: ProviderView, grant: string): boolean {
+  const name = toolName(grant);
+  const tool = view.modelTools.get(name);
+  if (tool === undefined) return false;
+  if (grant === name) return true;
+  const value = grant.slice(name.length + 1);
+  return offersValue(tool, value) || grantedCodes(name).includes(value);
+}
 
 /** The tool of a grant: `HandlerGet` of `HandlerGet.CLASS`. */
 export function toolName(grant: string): string {

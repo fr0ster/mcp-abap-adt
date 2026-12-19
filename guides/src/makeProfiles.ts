@@ -13,7 +13,12 @@
  * of system and set. Whatever breaks these rules fails the build, with the
  * name of what to correct.
  */
-import { argMember, isArgList } from '@mcp-abap-adt/lib/compact-shared';
+import {
+  ACTIVATION_CODES,
+  activationCallOf,
+  argMember,
+  isArgList,
+} from '@mcp-abap-adt/lib/compact-shared';
 import {
   isReadTool,
   type ProviderView,
@@ -21,7 +26,7 @@ import {
 } from '@mcp-abap-adt/lib/embeddable';
 import { profileOffers } from '@mcp-abap-adt/lib/tool-set';
 import type { FamilyClusters, ToolCluster } from './clusters/types.js';
-import { toolName } from './profileGrants.js';
+import { grantedCodes, toolName } from './profileGrants.js';
 import type { ProfileTools } from './profiles.js';
 import {
   type SystemKind,
@@ -91,10 +96,12 @@ function splitOf(
   return undefined;
 }
 
-/** A tool of `view` as grants name it: whole, or one name per value it is split by. */
+/** A tool of `view` as grants name it: whole, or one name per value it is split by and per code it is granted by beside them. */
 function membersOf(view: ProviderView, tool: string): readonly string[] {
   return (
-    splitOf(view, tool)?.values.map((value) => `${tool}.${value}`) ?? [tool]
+    splitOf(view, tool)
+      ?.values.concat(grantedCodes(tool))
+      .map((value) => `${tool}.${value}`) ?? [tool]
   );
 }
 
@@ -285,12 +292,24 @@ export function checkClusters(
   refuseFaults(faults);
 }
 
+/** The compact tool that activates: by a list, a code or the name of a kind. */
+const ACTIVATE = 'HandlerActivate';
+
+/** How an activation names its objects, as the tool itself reads the call. */
+function activationOf({ args }: UseCaseCall) {
+  return activationCallOf({
+    objects: isArgList(args.objects) ? args.objects : [],
+    object_adt_type: args.object_adt_type,
+    object_type: args.object_type,
+  });
+}
+
 /**
  * The tools a call may name no value of: an activation's result is read by
  * its run id, a list is activated by the ADT codes of its objects. A profile
  * that holds a value of the tool serves the call.
  */
-const SERVED_UNNAMED: readonly string[] = ['HandlerGet', 'HandlerActivate'];
+const SERVED_UNNAMED: readonly string[] = ['HandlerGet', ACTIVATE];
 
 /**
  * What `call` is granted as, the bare tool where it names no value and the
@@ -308,7 +327,10 @@ export function grantOf(
     );
   }
   if (tool.field === undefined) return call.tool;
-  const value = call.args[tool.field];
+  const value =
+    call.tool === ACTIVATE && activationOf(call).by !== 'name'
+      ? undefined
+      : call.args[tool.field];
   if (value === undefined && SERVED_UNNAMED.includes(call.tool)) {
     return call.tool;
   }
@@ -321,13 +343,21 @@ export function grantOf(
 }
 
 /** The ADT codes `call` names its objects by, alone or in a list. */
-function codesOf({ args }: UseCaseCall): readonly string[] {
-  const listed = isArgList(args.objects) ? args.objects : [];
-  return [
-    args.object_adt_type,
-    ...listed.map((each) => argMember(each, 'type')),
-  ].filter((code) => typeof code === 'string');
+function codesOf(call: UseCaseCall): readonly string[] {
+  if (call.tool !== ACTIVATE) return [];
+  const named = activationOf(call);
+  const codes =
+    named.by === 'list'
+      ? named.objects.map((each) => argMember(each, 'type'))
+      : named.by === 'code'
+        ? [named.code]
+        : [];
+  return codes.filter((code) => typeof code === 'string');
 }
+
+/** Whether `code` is an ADT code an activation takes, on premise at least: the name of a kind is none. */
+const isActivationCode = (code: string): boolean =>
+  ACTIVATION_CODES.onprem.some((each) => each === code);
 
 /**
  * What is wrong with a call that names no value of its tool under a profile
@@ -352,6 +382,9 @@ function unnamedFaults(
       (call.system === undefined || call.system === systemType),
   );
   return codesOf(call).flatMap((code) => {
+    if (!isActivationCode(code)) {
+      return [`${says} for ${code}, which is no ADT code it activates`];
+    }
     const without = launches.filter(({ members }) => {
       const allow = [...grants].filter((grant) => members.has(grant));
       return !profileOffers({ allow }, call.tool, code);

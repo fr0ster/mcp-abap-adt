@@ -8,15 +8,24 @@
  */
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
+import { COMPACT_ACTIVATE_ROUTES } from '@mcp-abap-adt/lib/compact-shared';
 import { toolFields } from '@mcp-abap-adt/lib/embeddable';
 import { toolFamily } from '../../../scripts/lib/toolFamilies';
+import { silentLogger } from '../../../src/__tests__/helpers/lowToCompact';
+import { recordingConnection } from '../../../src/__tests__/helpers/recordingConnection';
 import { registryOf } from '../../../src/__tests__/helpers/tinySets';
-import { toolProfileOf } from '../../../src/lib/access/toolProfile';
+import { toolAccess } from '../../../src/lib/access/toolAccess';
+import {
+  profileOffers,
+  toolProfileOf,
+} from '../../../src/lib/access/toolProfile';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
 import {
   argumentsRefusalOf,
   type ToolDefinition,
 } from '../../../src/lib/handlers/interfaces';
+import { noConnectionContext } from '../../../src/lib/handlers/registry/expositionRegistry';
+import { declareSystemKind } from '../../../src/lib/systemKind';
 import { COMPACT_CLUSTERS } from '../clusters/compact';
 import { CORE_CLUSTERS } from '../clusters/core';
 import type { FamilyClusters } from '../clusters/types';
@@ -34,7 +43,7 @@ import { PROFILE_PIECES } from '../profilePieces';
 import { servedTools } from '../profiles';
 import { SHIPPED_USE_CASES } from '../useCases';
 import type { UseCase, UseCaseCall, UseCaseProfile } from '../useCases/types';
-import { TOOL_SETS, viewOf } from './views';
+import { compactSet, TOOL_SETS, viewOf } from './views';
 
 afterEach(() => {
   resetProcessLatchForTests();
@@ -443,10 +452,21 @@ describe('the use cases of development', () => {
     });
   }
 
-  it('compact: a use case that activates reads the result of the run', () => {
+  it('compact: a use case that activates, by its own call or by what its write brings, reads the result of the run', () => {
     let activating = 0;
-    for (const { name, compact } of DEVELOPMENT) {
-      if (!compact.some(({ tool }) => tool === 'HandlerActivate')) continue;
+    for (const useCase of DEVELOPMENT) {
+      const { name, compact } = useCase;
+      const called = compact
+        .filter(({ inScript }) => inScript !== true)
+        .map((call) => grantOf(COMPACT.family, useCase, call));
+      const held = COMPACT.clusters.clusters
+        .filter(({ members }) => members.some((each) => called.includes(each)))
+        .flatMap(({ members }) => members);
+      if (
+        ![...called, ...held].some((each) => each.startsWith('HandlerActivate'))
+      ) {
+        continue;
+      }
       activating += 1;
       assert.ok(
         compact.some(
@@ -458,6 +478,94 @@ describe('the use cases of development', () => {
     }
     assert.ok(activating >= 4);
   });
+});
+
+describe('what compact development writes it activates', () => {
+  /** The code each kind is activated by beside the ones its name stands for. */
+  const BESIDE: Readonly<Record<string, readonly string[]>> = {
+    // SAP regenerates the main program when an include of the group changes.
+    FUNCTION_INCLUDE: ['FUGR/I', 'FUGR/F'],
+    // Written under the lock of the class, the settings under the table's.
+    TABLE_SETTINGS: ['TABL/DT'],
+  };
+  const madeCompactDevelopment = (): readonly string[] => {
+    const made = PROFILE_PIECES.compact.development;
+    assert.ok(made);
+    return made;
+  };
+  const codes = new Map<string, string>(
+    Object.entries(COMPACT_ACTIVATE_ROUTES),
+  );
+
+  for (const variant of SYSTEM_KINDS) {
+    it(`${variant}: the list with the codes of every kind it locks is taken`, () => {
+      const launch = COMPACT.family.launches.find(
+        ({ set, systemType }) => set === 'rw' && systemType === variant,
+      );
+      assert.ok(launch);
+      const allow = madeCompactDevelopment().filter((each) =>
+        launch.members.has(each),
+      );
+      const locked = allow
+        .filter((each) => each.startsWith('HandlerLock.'))
+        .map((each) => each.slice('HandlerLock.'.length));
+      assert.ok(locked.includes('FUNCTION_INCLUDE'));
+      for (const kind of locked) {
+        const opened = BESIDE[kind] ?? [codes.get(kind) ?? kind];
+        for (const code of opened) {
+          assert.ok(
+            profileOffers({ allow }, 'HandlerActivate', code),
+            `${kind}: ${code}`,
+          );
+        }
+      }
+    });
+
+    it(`${variant}: an include of a function group goes out with the main program and the group`, async () => {
+      const profile = toolProfileOf(
+        'development',
+        { allow: madeCompactDevelopment() },
+        'a test',
+      );
+      const entry = toolAccess([], {}, { profile })
+        .forModel(
+          compactSet.groups(noConnectionContext(), 'stdio', {
+            dataTools: true,
+          }),
+        )
+        .flatMap((group) => group.getHandlers())
+        .find(
+          ({ toolDefinition }) => toolDefinition.name === 'HandlerActivate',
+        );
+      assert.ok(entry);
+      const connection = recordingConnection([
+        {
+          status: 202,
+          headers: { location: '/sap/bc/adt/activation/runs/RUN0001' },
+        },
+      ]);
+      declareSystemKind(connection, variant);
+      await entry.call(
+        { connection, logger: silentLogger },
+        {
+          objects: [
+            { name: 'LZDEMOT99', type: 'FUGR/I', parentName: 'ZDEMO' },
+            { name: 'ZDEMO', type: 'FUGR/F' },
+            { name: 'SAPLZDEMO', type: 'FUGR/I', parentName: 'ZDEMO' },
+          ],
+        },
+      );
+      const sent = connection.requests.find(({ method }) => method === 'POST');
+      const body = String(sent?.data).toLowerCase();
+      for (const address of [
+        '/functions/groups/zdemo/includes/lzdemot99"',
+        '/functions/groups/zdemo/includes/saplzdemo"',
+        '/functions/groups/zdemo"',
+      ]) {
+        assert.ok(body.includes(address), `${address} in ${body}`);
+      }
+    });
+  }
 });
 
 describe('the clusters', () => {
@@ -760,6 +868,67 @@ describe('a compact call that names no value of its tool', () => {
     assert.ok(
       madeOf(COMPACT, 'development', [...calls, list('PROG/P', 'onprem')]),
     );
+  });
+
+  it('is read as the handler reads it: the list, then the code, then the name', () => {
+    const classes: UseCaseCall = {
+      tool: 'HandlerUpdate',
+      args: { object_type: 'CLASS', class_name: 'ZCL_DEMO' },
+    };
+    const single = { object_name: 'ZCL_DEMO', object_type: 'CLASS' };
+    for (const args of [
+      { ...single, objects: [{ name: 'ZDEMO_DOM', type: 'DOMA/DD' }] },
+      { ...single, object_adt_type: 'DOMA/DD' },
+    ]) {
+      assert.match(
+        failureOf(() =>
+          madeOf(COMPACT, 'development', [
+            UPDATE,
+            READ_TABLE,
+            classes,
+            { tool: 'HandlerActivate', args },
+          ]),
+        ),
+        /HandlerActivate for DOMA\/DD, which development does not open/,
+      );
+      // The name beside them decides nothing, so it grants nothing.
+      assert.match(
+        failureOf(() =>
+          madeOf(COMPACT, 'development', [
+            UPDATE,
+            READ_TABLE,
+            { tool: 'HandlerActivate', args },
+          ]),
+        ),
+        /DOMA\/DD/,
+      );
+    }
+    assert.ok(
+      madeOf(COMPACT, 'development', [
+        UPDATE,
+        READ_TABLE,
+        classes,
+        { tool: 'HandlerActivate', args: { ...single, objects: [] } },
+      ]),
+    );
+  });
+
+  it('is refused where the name of a kind stands in the place of a code', () => {
+    for (const args of [
+      { objects: [{ name: 'ZDEMO_TAB', type: 'TABLE' }] },
+      { object_name: 'ZDEMO_TAB', object_adt_type: 'TABLE' },
+    ]) {
+      assert.equal(
+        failureOf(() =>
+          madeOf(COMPACT, 'development', [
+            UPDATE,
+            READ_TABLE,
+            { tool: 'HandlerActivate', args },
+          ]),
+        ),
+        'the use case a-test-goal calls HandlerActivate for TABLE, which is no ADT code it activates',
+      );
+    }
   });
 
   it('an activation without the tool that reads its result is refused', () => {

@@ -378,6 +378,7 @@ export const SHIPPED_PROFILES: Readonly<
         'HandlerActivate.DATA_ELEMENT',
         'HandlerActivate.DDL',
         'HandlerActivate.DOMAIN',
+        'HandlerActivate.FUGR/I',
         'HandlerActivate.FUNCTION_GROUP',
         'HandlerActivate.FUNCTION_GROUP_TEXT_ELEMENTS',
         'HandlerActivate.FUNCTION_MODULE',

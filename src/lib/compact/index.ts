@@ -54,6 +54,7 @@ export { DETAIL_SHAPE } from '../strategies/detail.js';
 export { LOCK_WENT_WITH_SESSION_WORDS } from '../strategies/withLock.js';
 export { argMember, isArgList, isArgObject } from '../toolArgValue.js';
 export { byVariant } from '../variantDefinition.js';
+export { type ActivationCall, activationCallOf } from './activationCall.js';
 export { handlerBatchDefinition } from './batch/handleHandlerBatch.js';
 export * from './compactDescriptions.js';
 export {
@@ -156,8 +157,12 @@ export {
   withoutMessageArguments,
 } from './messageArguments.js';
 export {
+  type COMPACT_ACTION_LOG_MEMBERS,
+  type COMPACT_CONTENTS_MEMBERS,
+  type COMPACT_FIELDS_MEMBERS,
   COMPACT_METADATA_MEMBERS,
   COMPACT_SIZE_MEMBERS,
+  type COMPACT_URL_MEMBERS,
   isEnhancementHost,
 } from './readParts';
 export {

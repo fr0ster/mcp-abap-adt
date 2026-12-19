@@ -41,6 +41,7 @@ import {
 } from '../index';
 import type { Link } from '../pages';
 import { READ_CLASS, READ_INTERFACE, RUN_CLASS } from '../pageTools';
+import { servesGrant, toolName } from '../profileGrants';
 import { linksOf } from '../provider';
 import { SHIPPED_PROFILES } from './fixtures/shippedProfiles';
 import { hasProperty, servedTool, setText, stepLine } from './sourcePages';
@@ -430,12 +431,7 @@ describe('use-case routes under their shipped profiles', () => {
 
 /** Whether `view`'s set serves `grant` (`Tool` or `Tool.value`), the guide tools as the server adds them. */
 function servedGrant(view: ProviderView, grant: string): boolean {
-  const dot = grant.indexOf('.');
-  const name = dot === -1 ? grant : grant.slice(0, dot);
-  if (GUIDE_TOOLS.includes(name)) return true;
-  const tool = view.modelTools.get(name) ?? view.scriptTools.get(name);
-  if (tool === undefined) return false;
-  return dot === -1 || offersValue(tool, grant.slice(dot + 1));
+  return GUIDE_TOOLS.includes(toolName(grant)) || servesGrant(view, grant);
 }
 
 describe('the shipped tool profiles', () => {

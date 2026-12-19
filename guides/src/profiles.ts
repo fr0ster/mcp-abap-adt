@@ -6,10 +6,9 @@
  * profile holds. A profile that has no use case yet is made from the former
  * pages. `tiny` and `full` are no group's: the launcher serves them.
  */
-import {
-  offersValue,
-  type ProviderView,
-  type ResourceProvider,
+import type {
+  ProviderView,
+  ResourceProvider,
 } from '@mcp-abap-adt/lib/embeddable';
 import {
   USE_CASE_GROUPS,
@@ -22,7 +21,7 @@ import { GUIDE_PREFIX } from './needs.js';
 import {
   type ProfileGrants,
   profileGrants,
-  toolName,
+  servesGrant,
 } from './profileGrants.js';
 import { PROFILE_PIECES } from './profilePieces.js';
 import { PROMPT_ROWS, promptName } from './promptRows.js';
@@ -57,12 +56,7 @@ export function servedTools(
   view: ProviderView,
   tools: readonly string[],
 ): readonly string[] {
-  return tools.filter((grant) => {
-    const name = toolName(grant);
-    const tool = view.modelTools.get(name);
-    if (tool === undefined) return false;
-    return grant === name || offersValue(tool, grant.slice(name.length + 1));
-  });
+  return tools.filter((grant) => servesGrant(view, grant));
 }
 
 /** The profile of `group` in one set's unrestricted view. */

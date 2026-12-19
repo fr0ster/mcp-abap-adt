@@ -1,5 +1,6 @@
 import {
   acceptedOf,
+  activationCallOf,
   byVariant,
   COMPACT_ACTIVATE,
   COMPACT_ACTIVATE_ROUTES,
@@ -65,9 +66,10 @@ export async function handleHandlerActivate(
   context: HandlerContext,
   args: HandlerActivateArgs,
 ) {
-  if (args.objects && args.objects.length > 0) {
+  const called = activationCallOf(args);
+  if (called.by === 'list') {
     return handleActivateObjectOnce(context, {
-      objects: args.objects,
+      objects: [...called.objects],
       preaudit: args.preaudit,
     });
   }
@@ -81,19 +83,19 @@ export async function handleHandlerActivate(
   // An ADT type code given as such is the list form's one object, with the
   // parent the caller named, checked at that boundary (`objects[].type`,
   // `objects[].parentName`).
-  if (args.object_adt_type) {
+  if (called.by === 'code') {
     return handleActivateObjectOnce(context, {
       objects: [
         {
           name: args.object_name,
-          type: args.object_adt_type,
+          type: called.code,
           ...(args.parentName ? { parentName: args.parentName } : {}),
         },
       ],
       preaudit: args.preaudit,
     });
   }
-  if (!args.object_type) {
+  if (called.by === 'nothing') {
     throw new Error(
       'Provide either objects[] or object_name + (object_type or object_adt_type) for activation',
     );
@@ -106,10 +108,10 @@ export async function handleHandlerActivate(
   // directly through that API, every other one in a group activation typed
   // by the declared variant.
   const variant = variantOf(context.connection);
-  const member = acceptedOf(args.object_type, COMPACT_ACTIVATE[variant]);
+  const member = acceptedOf(called.name, COMPACT_ACTIVATE[variant]);
   if (member === undefined) {
     throw new Error(
-      `HandlerActivate cannot turn object_type "${args.object_type}" into an ADT type code — pass object_adt_type instead (e.g. "CLAS/OC"). Known without it: ${compactActivatableTypes(context.connection).join(', ')}.`,
+      `HandlerActivate cannot turn object_type "${called.name}" into an ADT type code — pass object_adt_type instead (e.g. "CLAS/OC"). Known without it: ${compactActivatableTypes(context.connection).join(', ')}.`,
     );
   }
   const legacy = subResourceRefusal(context, member);

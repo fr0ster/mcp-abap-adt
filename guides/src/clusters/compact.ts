@@ -328,7 +328,8 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
       members: ['HandlerLock.FUNCTION_GROUP', 'HandlerUpdate.FUNCTION_GROUP'],
       writes: ['HandlerLock.FUNCTION_GROUP', 'HandlerUpdate.FUNCTION_GROUP'],
     },
-    // An include of a group is locked by itself and written as a part of the group.
+    // An include of a group is locked by itself and written as a part of the group;
+    // it is activated with the group and the group's main program, an include too.
     {
       name: 'change-function-include',
       members: [
@@ -336,11 +337,13 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
         'HandlerUpdatePartial.FUNCTION_GROUP',
         'HandlerCheckRun.FUNCTION_GROUP',
         'HandlerActivate.FUNCTION_GROUP',
+        'HandlerActivate.FUGR/I',
       ],
       writes: [
         'HandlerLock.FUNCTION_INCLUDE',
         'HandlerUpdatePartial.FUNCTION_GROUP',
         'HandlerActivate.FUNCTION_GROUP',
+        'HandlerActivate.FUGR/I',
       ],
     },
     // Deleting one kind of object.

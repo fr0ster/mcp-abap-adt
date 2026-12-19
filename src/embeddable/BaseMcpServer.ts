@@ -274,6 +274,7 @@ import {
 } from '../lib/resources/group.js';
 import { FIND_TOOL, guideToolsGroup } from '../lib/resources/guideTools.js';
 import {
+  offeredResourceKinds,
   offeredResourceScopes,
   type ResourceScopeInfo,
 } from '../lib/resources/index.js';
@@ -4798,6 +4799,7 @@ export abstract class BaseMcpServer extends McpServer {
       ? resourceTools({ mode: 'providers-only', key, signal, ...providers })
       : resourceTools({
           store,
+          kinds: offeredResourceKinds(this.resourceScopes),
           keys: this.liveSessionKeys,
           key,
           signal,

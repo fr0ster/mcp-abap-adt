@@ -1,6 +1,9 @@
 import * as z from 'zod';
 import type { HandlerContext } from '../../handlers/interfaces.js';
-import { ServerRefusal } from '../auth/serverRefusal.js';
+import {
+  resourceKindNotKeptWords,
+  ServerRefusal,
+} from '../auth/serverRefusal.js';
 import {
   purpose,
   resourceListingFrame,
@@ -14,12 +17,12 @@ import {
   scriptSignature,
 } from '../scriptHeader/index.js';
 import {
-  type AnyResourceKind,
   descriptionOf,
   isPrintableResourceText,
+  offeredResourceKinds,
   RESOURCE_DESCRIPTION_WORDS,
-  RESOURCE_KINDS,
   type ResourceInput,
+  type ResourceKind,
   type ResourceReference,
   type ResourceScopeInfo,
 } from './index.js';
@@ -122,6 +125,27 @@ export function scriptDescription(
   return scriptSignature(header);
 }
 
+/** What each kind is, in WriteResource's schema. */
+const KIND_WORDS: Readonly<Record<ResourceKind, string>> = Object.freeze({
+  transfer: 'data handed between calls',
+  script: 'JavaScript, run by its uri as script_uri',
+  checkpoint: 'saved results',
+  guide: 'a SKILL.md document',
+  profile: 'a tool profile in YAML',
+  prompt: 'an MCP prompt in Markdown',
+});
+
+/** WriteResource's `kind`: the kinds the store offers, `transfer` by default where it is one of them. */
+function kindField(kinds: readonly ResourceKind[]) {
+  const offered = z.enum(kinds, { error: resourceKindNotKeptWords(kinds) });
+  const words = `${kinds
+    .map((kind) => `${kind}: ${KIND_WORDS[kind]}`)
+    .join('; ')}. Where it is kept is the server's store's.`;
+  return kinds.includes('transfer')
+    ? offered.default('transfer').describe(words)
+    : offered.describe(words);
+}
+
 /**
  * WriteResource's `scope` description: what the argument is, then each
  * offered scope's name and the store's words for it.
@@ -146,7 +170,8 @@ function scopeDescription(scopes: readonly ResourceScopeInfo[]): string {
  * WriteResource shows the scopes the server's store offers (`scopes`, as
  * `offeredResourceScopes` answers them) as an optional `scope` argument —
  * the enum of their names, each name's description in the schema — and
- * passes it to the store as given; none offered: no `scope` argument. The
+ * passes it to the store as given; none offered: no `scope` argument. Its
+ * `kind` lists the kinds those scopes list (`offeredResourceKinds`). The
  * group routes nothing.
  *
  * WriteResource and WriteScript take an optional `description` (printable
@@ -215,12 +240,7 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
       }),
     };
     const writeFields = {
-      kind: z
-        .enum(RESOURCE_KINDS)
-        .default('transfer')
-        .describe(
-          "transfer: data handed between calls; script: JavaScript, run by its uri as script_uri; checkpoint: saved results; guide: a SKILL.md document; profile: a tool profile in YAML; prompt: an MCP prompt in Markdown. Where it is kept is the server's store's.",
-        ),
+      kind: kindField(offeredResourceKinds(this.scopes)),
       text: z.string().describe('The text to store.'),
       mime_type: z
         .string()
@@ -230,10 +250,7 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
         .describe('The MIME type of the text.'),
       ...descriptionField(SCRIPT_NOTE_RESOURCE),
     };
-    const written = async (
-      context: HandlerContext,
-      input: ResourceInput<AnyResourceKind>,
-    ) => {
+    const written = async (context: HandlerContext, input: ResourceInput) => {
       const described =
         input.kind === 'script'
           ? scriptDescription(input.text, input.description)

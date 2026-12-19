@@ -67,6 +67,9 @@
  * configured directory (or in its parent, for the directory itself): write
  * permission there: whoever the directory's owner and mode allow to write in it — the
  * operator's to set (the store creates a missing directory 0700).
+ * So can a first write, which makes `guides/`, `profiles/` or `prompts/`: in
+ * a directory put in the configured one's place meanwhile it can leave that
+ * subdirectory, empty, before it is refused.
  * The files are that one user's: the owner accepted this residual
  * (2026-12-05) — no `openat` mechanism and no further re-check.
  */
@@ -83,7 +86,6 @@ import {
 } from 'node:fs/promises';
 import { isAbsolute, join, sep } from 'node:path';
 import {
-  type AnyResourceKind,
   DEFAULT_RESOURCE_MAX_MB,
   descriptionOf,
   type IResourceStore,
@@ -96,6 +98,7 @@ import {
   RESOURCE_URI_LENGTH,
   RESOURCE_URI_PREFIX,
   type ResourceInput,
+  type ResourceKind,
   type ResourceRecord,
   type ResourceReference,
   type ResourceRefused,
@@ -132,7 +135,7 @@ function boundOf(options: ResourceStoreOptions): Bound {
 
 /** The input checked against the store's domain: refused for its size, thrown outside the domain. */
 function admitted(
-  input: ResourceInput<AnyResourceKind>,
+  input: ResourceInput,
   bound: Bound,
 ): ResourceTooLarge | undefined {
   const problem = resourceInputProblem(input, bound.bytes);
@@ -145,7 +148,7 @@ function admitted(
 }
 
 function newRecord(
-  input: ResourceInput<AnyResourceKind>,
+  input: ResourceInput,
   scope: 'session' | 'global',
 ): ResourceRecord {
   return {
@@ -168,7 +171,7 @@ function referenceOf(record: ResourceRecord): ResourceReference {
  * Session resources in memory, under the session key: no expiry, no count,
  * no total. Each ends by its discard or by its session's end.
  */
-export class MemoryResourceStore implements IResourceStore<AnyResourceKind> {
+export class MemoryResourceStore implements IResourceStore {
   private readonly sessions = new Map<
     SessionKey,
     Map<string, ResourceRecord>
@@ -181,7 +184,7 @@ export class MemoryResourceStore implements IResourceStore<AnyResourceKind> {
 
   async write(
     key: SessionKey,
-    input: ResourceInput<AnyResourceKind>,
+    input: ResourceInput,
   ): Promise<ResourceReference | ResourceTooLarge> {
     const refused = admitted(input, this.bound);
     if (refused !== undefined) return refused;
@@ -439,7 +442,7 @@ export class FileResourceStore {
   }
 
   async write(
-    input: ResourceInput<AnyResourceKind>,
+    input: ResourceInput,
   ): Promise<ResourceReference | ResourceTooLarge> {
     const refused = admitted(input, this.bound);
     if (refused !== undefined) return refused;
@@ -793,7 +796,7 @@ export const GLOBAL_RESOURCE_SCOPE: ResourceScopeInfo = Object.freeze({
  */
 export function standaloneResourceStore(
   options: StandaloneResourceStoreOptions = {},
-): IResourceStore<AnyResourceKind> {
+): IResourceStore {
   const own = { ...options };
   const bound = boundOf(own);
   const memory = new MemoryResourceStore({ maxMegabytes: bound.megabytes });

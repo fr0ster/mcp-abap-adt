@@ -15,7 +15,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { chmod, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
@@ -24,15 +24,18 @@ import {
   standaloneResourceStore,
 } from '../../../../server-runtime/src/resourceStore';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
-import { RESOURCE_SCOPE_REFUSED_WORDS } from '../../../lib/auth/serverRefusal';
+import {
+  RESOURCE_SCOPE_REFUSED_WORDS,
+  resourceKindNotKeptWords,
+} from '../../../lib/auth/serverRefusal';
 import { noopLogger } from '../../../lib/handlerLogger';
 import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
 import type { HandlerEntry } from '../../../lib/handlers/interfaces';
 import { closeInstance } from '../../../lib/instanceClose';
 import {
-  type AnyResourceKind,
   type IResourceStore,
   offeredResourceScopes,
+  RESOURCE_KINDS,
   RESOURCE_SCOPES_REFUSAL_WORDS,
   type ResourceInput,
   type ResourceReference,
@@ -78,12 +81,15 @@ const TWO_SCOPES: readonly ResourceScopeInfo[] = [
   },
 ];
 
+/** One scope that takes every kind. */
+const EVERY_KIND: readonly ResourceScopeInfo[] = [
+  { name: 'user', description: 'the user', kinds: RESOURCE_KINDS },
+];
+
 /** How an `OfferingStore` answers a write: its decision, taken before anything is kept. */
 interface Decision {
   /** Refuse the write (nothing kept), with this extra field the store alone knows. */
-  readonly refuses?: (
-    input: ResourceInput<AnyResourceKind>,
-  ) => string | undefined;
+  readonly refuses?: (input: ResourceInput) => string | undefined;
   /** The scope the store answers for a write it kept. */
   readonly answers?: string;
 }
@@ -92,8 +98,8 @@ interface Decision {
  * A store that offers `scopes`, records every write's input and decides on
  * it before keeping anything — a hub-like store of an embedder's own.
  */
-class OfferingStore implements IResourceStore<AnyResourceKind> {
-  readonly inputs: ResourceInput<AnyResourceKind>[] = [];
+class OfferingStore implements IResourceStore {
+  readonly inputs: ResourceInput[] = [];
   private readonly memory = new MemoryResourceStore();
 
   constructor(
@@ -103,7 +109,7 @@ class OfferingStore implements IResourceStore<AnyResourceKind> {
 
   async write(
     key: SessionKey,
-    input: ResourceInput<AnyResourceKind>,
+    input: ResourceInput,
   ): Promise<ResourceReference | ResourceTooLarge | ResourceRefused> {
     this.inputs.push(input);
     const reason = this.decision.refuses?.(input);
@@ -401,8 +407,8 @@ describe('WriteResource passes scope through and maps the refusal', () => {
   });
 
   it('guide, profile and prompt reach the store as given; a store refusing the kind is answered as refused, nothing kept', async () => {
-    const taking = new OfferingStore(TWO_SCOPES);
-    const refusing = new OfferingStore(TWO_SCOPES, {
+    const taking = new OfferingStore(EVERY_KIND);
+    const refusing = new OfferingStore(EVERY_KIND, {
       refuses: (input) =>
         ['transfer', 'script', 'checkpoint'].includes(input.kind)
           ? undefined
@@ -474,6 +480,151 @@ describe('WriteResource passes scope through and maps the refusal', () => {
       );
     } finally {
       await served.close();
+    }
+  });
+});
+
+describe('a store is asked only for the kinds its scopes list', () => {
+  const LISTED: readonly ResourceScopeInfo[] = [
+    { name: 'a', description: 'a', kinds: ['prompt', 'checkpoint'] },
+    { name: 'b', description: 'b', kinds: ['checkpoint', 'guide'] },
+  ];
+  const KEPT = ['checkpoint', 'guide', 'prompt'];
+
+  /** The `kind` property of WriteResource's listed schema, as JSON Schema data. */
+  async function kindProperty(served: Awaited<ReturnType<typeof servedOver>>) {
+    const schema = await served.writeSchema();
+    const kind: { enum?: unknown; default?: unknown } | undefined =
+      schema.properties?.kind;
+    assert.ok(kind !== undefined);
+    return { enum: kind.enum, default: kind.default };
+  }
+
+  it('the kinds of every scope together are offered and written; any other is refused in words, WriteScript included, the store not asked', async () => {
+    const store = new OfferingStore(LISTED);
+    const served = await servedOver(store);
+    try {
+      const kind = await kindProperty(served);
+      assert.deepEqual(kind.enum, KEPT);
+      assert.equal(kind.default, undefined);
+      for (const other of ['transfer', 'script', 'profile']) {
+        const refused = await served.call('WriteResource', {
+          kind: other,
+          text: 'x',
+        });
+        assert.equal(refused.isError, true);
+        const text = JSON.stringify(refused.payload);
+        assert.ok(text.includes(resourceKindNotKeptWords(KEPT)), text);
+      }
+      const script = await served.call('WriteScript', { script: 'return 1' });
+      assert.equal(script.payload.error, 'resource_kind_not_kept');
+      assert.equal(store.inputs.length, 0);
+      for (const kept of KEPT) {
+        const write = await served.call('WriteResource', {
+          kind: kept,
+          text: 'x',
+        });
+        assert.equal(write.isError, false, JSON.stringify(write.payload));
+      }
+      assert.deepEqual(
+        store.inputs.map((input) => input.kind),
+        KEPT,
+      );
+    } finally {
+      await served.close();
+    }
+  });
+
+  for (const [label, scopes] of [
+    ['without scopes', undefined],
+    ['with an empty list of scopes', []],
+  ] as const) {
+    it(`a store ${label} is offered and asked for every kind`, async () => {
+      const store = new OfferingStore(scopes);
+      const served = await servedOver(store);
+      try {
+        assert.deepEqual((await kindProperty(served)).enum, RESOURCE_KINDS);
+        for (const kind of RESOURCE_KINDS) {
+          const write = await served.call('WriteResource', { kind, text: 'x' });
+          assert.equal(write.payload.kind, kind);
+        }
+        assert.equal(store.inputs.length, RESOURCE_KINDS.length);
+      } finally {
+        await served.close();
+      }
+    });
+  }
+
+  it("a script's own WriteResource and the exporter's refuse the same, the store not asked", async () => {
+    const s = stand();
+    const store = new OfferingStore(LISTED);
+    Object.assign(s.owner, { resources: store });
+    const call = caller(exporterOf(s).getHandlerEntries());
+    await assert.rejects(
+      async () => call('WriteResource', { kind: 'profile', text: 'x' }),
+      (error) =>
+        error instanceof Error &&
+        error.message.includes(resourceKindNotKeptWords(KEPT)),
+    );
+    const before = s.runner.children.length;
+    const answer = call('RunScript', { script: 'return 1', wait: false });
+    await until(() => s.runner.children.length === before + 1);
+    const child = s.runner.children[before];
+    assert.ok(child !== undefined);
+    child.ready();
+    await answer;
+    child.call(1, 'WriteResource', { kind: 'profile', text: 'x' });
+    const refused = await answerTo(child, 1);
+    assert.equal(refused.isError, true);
+    const text = refused.content[0]?.text ?? '';
+    assert.ok(text.includes(resourceKindNotKeptWords(KEPT)), text);
+    assert.equal(store.inputs.length, 0);
+    child.done(1);
+  });
+
+  it("our launchers' store offers every kind, transfer by default", async () => {
+    const served = await servedOver(standaloneResourceStore());
+    try {
+      const kind = await kindProperty(served);
+      assert.deepEqual(kind.enum, RESOURCE_KINDS);
+      assert.equal(kind.default, 'transfer');
+    } finally {
+      await served.close();
+    }
+  });
+
+  it('a first write into a read-only directory is refused in the usual words; the old records stay readable', async () => {
+    // Permissions do not hold for root.
+    if (process.platform === 'win32' || process.getuid?.() === 0) return;
+    const seeding = await servedOver(
+      standaloneResourceStore({ directory: root }),
+    );
+    let uri: unknown;
+    try {
+      uri = (await seeding.call('WriteScript', { script: 'return 26' })).payload
+        .uri;
+    } finally {
+      await seeding.close();
+    }
+    await chmod(root, 0o500);
+    const served = await servedOver(
+      standaloneResourceStore({ directory: root }),
+    );
+    try {
+      for (const kind of ['guide', 'profile', 'prompt']) {
+        const refused = await served.call('WriteResource', { kind, text: 'x' });
+        assert.equal(refused.isError, true);
+        assert.equal(refused.payload.error, 'resource_store_unavailable');
+        assert.equal(
+          refused.payload.message,
+          'resource storage is unavailable or refused the operation',
+        );
+      }
+      const read = await served.call('ReadResource', { uri });
+      assert.equal(read.payload.text, 'return 26');
+    } finally {
+      await served.close();
+      await chmod(root, 0o700);
     }
   });
 });
@@ -596,7 +747,7 @@ describe('the exporter and script runs carry scope the same way', () => {
 
   it("a script's own WriteResource carries scope to the store; a refusal reaches the script in fixed words", async () => {
     const s = stand();
-    const store = new OfferingStore(TWO_SCOPES, {
+    const store = new OfferingStore([...EVERY_KIND, ...TWO_SCOPES.slice(1)], {
       refuses: (input) => (input.scope === 'team' ? 'not here' : undefined),
     });
     Object.assign(s.owner, { resources: store });

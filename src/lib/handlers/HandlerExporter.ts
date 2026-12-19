@@ -77,7 +77,9 @@ import { READ_RESOURCE, ResourceHandlersGroup } from '../resources/group.js';
 import { guideToolsGroup } from '../resources/guideTools.js';
 import {
   type IResourceStore,
+  offeredResourceKinds,
   offeredResourceScopes,
+  type ResourceKind,
 } from '../resources/index.js';
 import {
   type NativeResourcesTransport,
@@ -392,7 +394,11 @@ interface ExporterScriptRuns {
 interface ExporterResources {
   /** The store and the live keys its port goes through; `undefined`: the providers alone. */
   readonly backing:
-    | { readonly store: IResourceStore; readonly keys: LiveSessionKeys }
+    | {
+        readonly store: IResourceStore;
+        readonly kinds: readonly ResourceKind[];
+        readonly keys: LiveSessionKeys;
+      }
     | undefined;
   readonly entries: Readonly<Record<Caller, readonly HandlerEntry[]>>;
   /**
@@ -938,19 +944,16 @@ export class HandlerExporter {
     // decides it from the tools it lists (`registerScriptTools`).
     const scriptRuns = options?.scriptRuns;
     const store = scriptRuns?.owner.resources;
+    // The store's scopes, an embedder's values: checked once, here — a
+    // malformed set refuses the construction.
+    const resourceScopes =
+      store === undefined ? [] : offeredResourceScopes(store);
     // The resource tools, as a server serves them beside an owner with a
     // store — or, without one, beside resource providers alone: subject to
     // the same access decision as any group, per view.
     const resourceGroups =
       store !== undefined
-        ? [
-            new ResourceHandlersGroup(
-              dummyContext,
-              // The store's scopes, an embedder's values: checked
-              // once, here — a malformed set refuses the construction.
-              offeredResourceScopes(store),
-            ),
-          ]
+        ? [new ResourceHandlersGroup(dummyContext, resourceScopes)]
         : this.resourceProviders.length > 0
           ? [new ResourceHandlersGroup(dummyContext, [], 'providers-only')]
           : [];
@@ -1020,7 +1023,11 @@ export class HandlerExporter {
             backing:
               store === undefined || this.scriptRuns === undefined
                 ? undefined
-                : { store, keys: this.scriptRuns.keys },
+                : {
+                    store,
+                    kinds: offeredResourceKinds(resourceScopes),
+                    keys: this.scriptRuns.keys,
+                  },
             entries: resourceEntries,
             // Either view serving ReadResource (script-only spec §5.5).
             readsScripts: [
@@ -1369,6 +1376,7 @@ export class HandlerExporter {
       ? resourceTools({ mode: 'providers-only', key, signal, ...providers })
       : resourceTools({
           store: backing.store,
+          kinds: backing.kinds,
           keys: backing.keys,
           key,
           signal,

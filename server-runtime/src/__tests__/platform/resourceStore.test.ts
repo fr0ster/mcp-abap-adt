@@ -11,6 +11,7 @@
  * Runs in `npm test`: temporary directories only, nothing leaves the
  * process.
  */
+
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fsPromises, {
@@ -592,6 +593,25 @@ describe('own guides, profiles and prompts', () => {
       );
     });
 
+    it(`${kind}: two servers write the first one at the same time, and each reads both`, async () => {
+      const stores = [new FileResourceStore(root), new FileResourceStore(root)];
+      const refs = await Promise.all(
+        stores.map(async (store, at) =>
+          written(await store.write({ kind, text: `${at}` })),
+        ),
+      );
+      const uris = refs.map((ref) => ref.uri).sort();
+      for (const store of stores) {
+        assert.deepEqual(
+          (await store.list()).map((ref) => ref.uri).sort(),
+          uris,
+        );
+        for (const [at, ref] of refs.entries()) {
+          assert.equal((await store.read(ref.uri))?.text, `${at}`);
+        }
+      }
+    });
+
     it(`${kind}: a directory another server made after this one's start is read`, async () => {
       const first = new FileResourceStore(root);
       const ref = written(
@@ -672,6 +692,28 @@ describe('own guides, profiles and prompts', () => {
       ]);
     } finally {
       await chmod(root, 0o700);
+    }
+  });
+
+  it('old and new kinds on disk are listed together; one discarded, the rest stay', async () => {
+    const store = standaloneResourceStore({ directory: root });
+    const refs: ResourceReference[] = [];
+    for (const kind of GLOBAL_RESOURCE_SCOPE.kinds) {
+      refs.push(written(await store.write(alice, { kind, text: kind })));
+    }
+    const sorted = (uris: readonly { uri: string }[]) =>
+      uris.map((ref) => ref.uri).sort();
+    assert.deepEqual(sorted(await store.list(bob)), sorted(refs));
+    for (const gone of ['checkpoint', 'profile']) {
+      const at = refs.findIndex((ref) => ref.kind === gone);
+      const [ref] = refs.splice(at, 1);
+      assert.ok(ref !== undefined);
+      assert.equal(await store.discard(bob, ref.uri), true);
+      assert.equal(await store.read(bob, ref.uri), undefined);
+      assert.deepEqual(sorted(await store.list(bob)), sorted(refs));
+      for (const kept of refs) {
+        assert.equal((await store.read(bob, kept.uri))?.text, kept.kind);
+      }
     }
   });
 

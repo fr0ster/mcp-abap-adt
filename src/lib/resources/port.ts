@@ -1,12 +1,16 @@
-import { resourceTooLargeWords, ServerRefusal } from '../auth/serverRefusal.js';
+import {
+  resourceKindNotKeptWords,
+  resourceTooLargeWords,
+  ServerRefusal,
+} from '../auth/serverRefusal.js';
 import { throwIfRequestAborted } from '../requestSignal.js';
 import type { LiveSessionKeys, SessionKey } from '../state/sessionKeys.js';
 import {
-  type AnyResourceKind,
   descriptionOf,
   type IResourceStore,
   type ProviderKind,
   type ResourceInput,
+  type ResourceKind,
   type ResourceRecord,
   type ResourceReference,
 } from './index.js';
@@ -40,7 +44,7 @@ export interface ReadResourceRecord extends ListedResource {
  */
 export interface ResourceTools {
   read(uri: string): Promise<ReadResourceRecord>;
-  write(input: ResourceInput<AnyResourceKind>): Promise<ResourceReference>;
+  write(input: ResourceInput): Promise<ResourceReference>;
   /** The resources the caller reaches whose URI or description holds every word of `query`. */
   list(query?: string): Promise<readonly ListedResource[]>;
   /** The URI discarded. */
@@ -62,6 +66,8 @@ interface ResourceToolsCommon {
 type ResourceToolsStore =
   | {
       readonly store: IResourceStore;
+      /** The kinds the store is asked to write (`offeredResourceKinds`). */
+      readonly kinds: readonly ResourceKind[];
       /** The host's registry of live keys: the one port to the store. */
       readonly keys: LiveSessionKeys;
       /** `all` (the default): the store and the providers. */
@@ -69,6 +75,7 @@ type ResourceToolsStore =
     }
   | {
       readonly store?: undefined;
+      readonly kinds?: undefined;
       readonly keys?: undefined;
       /**
        * No store: the providers alone, listed and read; a write is
@@ -114,6 +121,8 @@ function listedEntryOf(entry: ProviderEntry): ListedResource {
  * that is not live (`state_unavailable`: the session ended) and counts the
  * operation as in flight until it settles. Without a key the store is asked
  * for what no session owns; a write is refused `long_session_required`. A
+ * write of a kind the store does not offer (`kinds`) is refused
+ * `resource_kind_not_kept`, the store not asked. A
  * store's own failure is `resource_store_unavailable`; a write larger than
  * the store's bound `resource_too_large`; a write the store refused for its
  * scope `resource_scope_refused`, in fixed words (the store's reason is
@@ -133,12 +142,10 @@ export function resourceTools(options: ResourceToolsOptions): ResourceTools {
   const { key, signal } = own;
   const providers = own.providers ?? [];
   const view = own.view;
-  // Asked with every kind, also a store written for the earlier three
-  // (`IResourceStore`): what it does not take, it refuses.
-  const store:
-    | { store: IResourceStore<AnyResourceKind>; keys: LiveSessionKeys }
-    | undefined =
-    own.store === undefined ? undefined : { store: own.store, keys: own.keys };
+  const store =
+    own.store === undefined
+      ? undefined
+      : { store: own.store, keys: own.keys, kinds: own.kinds };
 
   function operation<T>(
     run: (key: SessionKey | undefined) => Promise<T>,
@@ -189,6 +196,12 @@ export function resourceTools(options: ResourceToolsOptions): ResourceTools {
         throw new ServerRefusal('resource_store_unavailable');
       }
       if (key === undefined) throw new ServerRefusal('long_session_required');
+      if (!store.kinds.includes(input.kind)) {
+        throw new ServerRefusal(
+          'resource_kind_not_kept',
+          resourceKindNotKeptWords(store.kinds),
+        );
+      }
       const written = await operation(() => store.store.write(key, input));
       if ('refused' in written) {
         if (written.refused === 'scope') {

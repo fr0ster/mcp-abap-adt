@@ -12,7 +12,11 @@
 import '../instance.js';
 import type { SessionKey, SessionScopedStore } from '../state/sessionKeys.js';
 
-/** Every kind a resource is written with. */
+/**
+ * Every kind a resource is written with. `guide` is one `SKILL.md` document,
+ * `profile` a tool profile in YAML, `prompt` an MCP prompt: one Markdown
+ * document with a YAML frontmatter.
+ */
 export const RESOURCE_KINDS = [
   'transfer',
   'script',
@@ -21,20 +25,7 @@ export const RESOURCE_KINDS = [
   'profile',
   'prompt',
 ] as const;
-/**
- * Every writable kind: what `WriteResource` passes to a store and what a
- * store's references carry. `guide` is one `SKILL.md` document, `profile` a
- * tool profile in YAML, `prompt` an MCP prompt: one Markdown document with a
- * YAML frontmatter.
- */
-export type AnyResourceKind = (typeof RESOURCE_KINDS)[number];
-/**
- * The kinds of the contract released before `guide`, `profile` and `prompt`, what a
- * store's input names unless it asks for more (`ResourceInput`): a store
- * written against that contract, with a table or a `switch` over these
- * three, still compiles. New code names `AnyResourceKind`.
- */
-export type ResourceKind = 'transfer' | 'script' | 'checkpoint';
+export type ResourceKind = (typeof RESOURCE_KINDS)[number];
 
 /**
  * The kinds a resource provider's entry may carry (`ResourceProvider`): the
@@ -86,16 +77,11 @@ export interface ResourceScopeInfo {
   /** Its words in the tool's schema. */
   readonly description: string;
   /** The kinds a write may name with this scope. */
-  readonly kinds: readonly AnyResourceKind[];
+  readonly kinds: readonly ResourceKind[];
 }
 
-/**
- * One write. `Kind` is what the store's code handles: the three kinds of
- * the earlier contract by default, `AnyResourceKind` for a store that takes
- * guides, profiles and prompts too.
- */
-export interface ResourceInput<Kind extends AnyResourceKind = ResourceKind> {
-  readonly kind: Kind;
+export interface ResourceInput {
+  readonly kind: ResourceKind;
   readonly text: string;
   readonly mime_type?: string | undefined;
   /** The scope the write asks for; absent: the store decides where it goes. */
@@ -110,7 +96,7 @@ export interface ResourceInput<Kind extends AnyResourceKind = ResourceKind> {
 
 export interface ResourceReference {
   readonly uri: string;
-  readonly kind: AnyResourceKind;
+  readonly kind: ResourceKind;
   /** The scope the write actually got: a name of the store's. */
   readonly scope: string;
   readonly mime_type: string;
@@ -152,20 +138,14 @@ export interface ResourceRefused {
  * not live; the store trusts the key it is given and keeps no record of
  * ended ones. What a key reaches, and what a call without one reaches, is
  * the store's to decide.
- *
- * `Kind` types the input of `write` alone. Every server passes each of
- * `RESOURCE_KINDS`, whatever it is: an `IResourceStore` without it is a
- * store written for the three earlier kinds, which keeps a later one
- * like any text or refuses it (`ResourceRefused`, or a throw). A
- * store that tells them apart implements `IResourceStore<AnyResourceKind>`.
  */
-export interface IResourceStore<Kind extends AnyResourceKind = ResourceKind>
-  extends SessionScopedStore {
+export interface IResourceStore extends SessionScopedStore {
   /**
    * The scopes this store offers. The library only shows them: as
    * WriteResource's optional `scope` argument, each name with its
-   * description. Absent or empty: WriteResource has no `scope`. Read once,
-   * when a server is built.
+   * description. Absent or empty: WriteResource has no `scope`. The kinds
+   * they list are the kinds the store is asked to write
+   * (`offeredResourceKinds`). Read once, when a server is built.
    */
   readonly scopes?: readonly ResourceScopeInfo[] | undefined;
   /**
@@ -177,7 +157,7 @@ export interface IResourceStore<Kind extends AnyResourceKind = ResourceKind>
    */
   write(
     key: SessionKey,
-    input: ResourceInput<Kind>,
+    input: ResourceInput,
   ): Promise<ResourceReference | ResourceTooLarge | ResourceRefused>;
   /** The record at `uri` the caller reaches; `undefined` when none is available. */
   read(
@@ -226,6 +206,20 @@ export function offeredResourceScopes(
   return Object.freeze(scopes);
 }
 
+/**
+ * The kinds a store offering `scopes` is asked to write: those its scopes
+ * list, every kind where they list none. The server refuses a write of
+ * another before the store is asked.
+ */
+export function offeredResourceKinds(
+  scopes: readonly ResourceScopeInfo[],
+): readonly ResourceKind[] {
+  const listed = RESOURCE_KINDS.filter((kind) =>
+    scopes.some((scope) => scope.kinds.includes(kind)),
+  );
+  return listed.length === 0 ? RESOURCE_KINDS : listed;
+}
+
 /** One offered scope, copied, when its fields are what the schema needs. */
 function scopeInfoOf(entry: unknown): ResourceScopeInfo | undefined {
   if (typeof entry !== 'object' || entry === null) return undefined;
@@ -241,7 +235,7 @@ function scopeInfoOf(entry: unknown): ResourceScopeInfo | undefined {
     return undefined;
   }
   const listed: readonly unknown[] = kinds;
-  const taken: AnyResourceKind[] = [];
+  const taken: ResourceKind[] = [];
   for (const kind of listed) {
     const known = RESOURCE_KINDS.find((candidate) => candidate === kind);
     if (known === undefined) return undefined;
@@ -453,7 +447,7 @@ export function descriptionOf(
  * description together exceed `maxBytes` (`resourceContentBytes`). `undefined` when the input is in the domain.
  */
 export function resourceInputProblem(
-  input: ResourceInput<AnyResourceKind>,
+  input: ResourceInput,
   maxBytes: number,
 ): 'outside-domain' | 'too-large' | undefined {
   const mimeType: unknown = input.mime_type;
@@ -484,17 +478,16 @@ export const RESOURCE_DESCRIPTION_WORDS =
   'must be printable text on one line, with at least one character other than a space';
 
 /** The MIME type of each kind where a write gives none. */
-const KIND_MIME_TYPES: Readonly<Record<AnyResourceKind, string>> =
-  Object.freeze({
-    transfer: 'text/plain',
-    script: 'text/javascript',
-    checkpoint: 'text/plain',
-    guide: 'text/markdown',
-    profile: 'application/yaml',
-    prompt: 'text/markdown',
-  });
+const KIND_MIME_TYPES: Readonly<Record<ResourceKind, string>> = Object.freeze({
+  transfer: 'text/plain',
+  script: 'text/javascript',
+  checkpoint: 'text/plain',
+  guide: 'text/markdown',
+  profile: 'application/yaml',
+  prompt: 'text/markdown',
+});
 
 /** A resource's MIME type: the one given, else the kind's. */
-export function mimeTypeOf(input: ResourceInput<AnyResourceKind>): string {
+export function mimeTypeOf(input: ResourceInput): string {
   return input.mime_type ?? KIND_MIME_TYPES[input.kind];
 }

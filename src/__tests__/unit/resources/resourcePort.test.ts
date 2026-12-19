@@ -9,6 +9,8 @@
  * - Without a key (a call outside a long session) the store is asked with
  *   none; a write is refused `long_session_required`.
  * - A store's failure is `resource_store_unavailable`.
+ * - A write of a kind not among the store's is refused
+ *   `resource_kind_not_kept`, the store not asked.
  * - A write in flight when the session ends completes, and its record is
  *   dropped by the end; a global write in flight completes and stays.
  * - A script run's own resource calls go under the key captured at its
@@ -24,11 +26,15 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { standaloneResourceStore } from '../../../../server-runtime/src/resourceStore';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
-import { serverRefusalOf } from '../../../lib/auth/serverRefusal';
+import {
+  resourceKindNotKeptWords,
+  serverRefusalOf,
+} from '../../../lib/auth/serverRefusal';
 import { closeInstance } from '../../../lib/instanceClose';
-import type {
-  IResourceStore,
-  ResourceInput,
+import {
+  type IResourceStore,
+  RESOURCE_KINDS,
+  type ResourceInput,
 } from '../../../lib/resources/index';
 import { resourceTools } from '../../../lib/resources/port';
 import {
@@ -81,7 +87,7 @@ describe('the live-key port', () => {
     const keys = new LiveSessionKeys();
     const key = keys.begin();
     const { store, asked } = recordingStore(standaloneResourceStore());
-    const tools = resourceTools({ store, keys, key });
+    const tools = resourceTools({ store, kinds: RESOURCE_KINDS, keys, key });
     const written = await tools.write({ kind: 'transfer', text: 't' });
     assert.equal((await tools.read(written.uri)).text, 't');
     assert.deepEqual(await tools.list(), [written]);
@@ -101,7 +107,7 @@ describe('the live-key port', () => {
     const unknown = new LiveSessionKeys().begin();
     const { store, asked } = recordingStore(standaloneResourceStore());
     for (const key of [retired, unknown]) {
-      const tools = resourceTools({ store, keys, key });
+      const tools = resourceTools({ store, kinds: RESOURCE_KINDS, keys, key });
       const uri = 'mcp-abap://resource/0123456789abcdef0123456789abcdef';
       for (const operation of [
         () => tools.write({ kind: 'transfer', text: 't' }),
@@ -118,10 +124,76 @@ describe('the live-key port', () => {
     assert.deepEqual(asked, []);
   });
 
+  it('a kind the store does not offer is refused resource_kind_not_kept; the store is never asked', async () => {
+    const keys = new LiveSessionKeys();
+    const { store, asked } = recordingStore(standaloneResourceStore());
+    const key = keys.begin();
+    const kinds = ['checkpoint', 'guide'] as const;
+    const tools = resourceTools({ store, kinds, keys, key });
+    for (const kind of ['script', 'profile'] as const) {
+      await assert.rejects(tools.write({ kind, text: 't' }), (error) => {
+        const refusal = serverRefusalOf(error);
+        assert.equal(refusal?.code, 'resource_kind_not_kept');
+        assert.equal(refusal.words, resourceKindNotKeptWords(kinds));
+        return true;
+      });
+    }
+    assert.deepEqual(asked, []);
+    assert.equal(
+      (await tools.write({ kind: 'guide', text: 't' })).kind,
+      'guide',
+    );
+  });
+
+  it("a store's reference that is an object of its own class, its fields getters, is answered whole", async () => {
+    class Row {
+      get uri() {
+        return 'row:1';
+      }
+      get kind() {
+        return 'script' as const;
+      }
+      get scope() {
+        return 'user';
+      }
+      get mime_type() {
+        return 'text/javascript';
+      }
+      get bytes() {
+        return 1;
+      }
+      get description() {
+        return 'a row';
+      }
+    }
+    const keys = new LiveSessionKeys();
+    const store: IResourceStore = {
+      write: async () => new Row(),
+      read: async () => undefined,
+      list: async () => [],
+      discard: async () => false,
+      endSession: async () => undefined,
+    };
+    const tools = resourceTools({
+      store,
+      kinds: RESOURCE_KINDS,
+      keys,
+      key: keys.begin(),
+    });
+    const written = await tools.write({ kind: 'script', text: 'x' });
+    assert.equal(written.uri, 'row:1');
+    assert.equal(written.bytes, 1);
+  });
+
   it('without a key the store is asked with none, and a write is refused long_session_required', async () => {
     const keys = new LiveSessionKeys();
     const { store, asked } = recordingStore(standaloneResourceStore());
-    const tools = resourceTools({ store, keys, key: undefined });
+    const tools = resourceTools({
+      store,
+      kinds: RESOURCE_KINDS,
+      keys,
+      key: undefined,
+    });
     await assert.rejects(
       tools.write({ kind: 'transfer', text: 't' }),
       (error) => refusalCode(error) === 'long_session_required',
@@ -154,7 +226,12 @@ describe('the live-key port', () => {
       },
       endSession: async () => undefined,
     };
-    const tools = resourceTools({ store: failing, keys, key: keys.begin() });
+    const tools = resourceTools({
+      store: failing,
+      kinds: RESOURCE_KINDS,
+      keys,
+      key: keys.begin(),
+    });
     await assert.rejects(
       tools.write({ kind: 'transfer', text: 't' }),
       (error) => refusalCode(error) === 'resource_store_unavailable',
@@ -191,7 +268,7 @@ describe('a session ends while a write is in flight', () => {
     const { store, arrived, release } = gatedStore(inner);
     const keys = new LiveSessionKeys({ stores: [store] });
     const key = keys.begin();
-    const tools = resourceTools({ store, keys, key });
+    const tools = resourceTools({ store, kinds: RESOURCE_KINDS, keys, key });
     const session = tools.write({ kind: 'transfer', text: 'in flight' });
     const global = tools.write({ kind: 'script', text: 'return 9' });
     while (arrived.length < 2) await new Promise((r) => setImmediate(r));

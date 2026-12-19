@@ -27,6 +27,7 @@ export type ServerRefusalCode =
   | 'resource_store_unavailable'
   | 'resource_not_available'
   | 'resource_kind_mismatch'
+  | 'resource_kind_not_kept'
   | 'resource_too_large'
   | 'resource_scope_refused'
   | 'script_owner_unknown'
@@ -272,6 +273,14 @@ export const RESOURCE_SCOPE_REFUSED_WORDS =
  */
 export function resourceTooLargeWords(maxMegabytes: number): string {
   return `the resource's text and description are larger than ${maxMegabytes} MiB together, the bound of one resource; the server's operator raises it with --resource-max-mb (MCP_RESOURCE_MAX_MB, YAML resources.max-mb); nothing was stored`;
+}
+
+/**
+ * A write of a kind this server's store does not offer, the store not
+ * asked: the kinds it keeps are named.
+ */
+export function resourceKindNotKeptWords(kinds: readonly string[]): string {
+  return `this server's resource store keeps no resource of this kind; it keeps: ${kinds.join(', ')}; nothing was stored`;
 }
 
 /**
@@ -598,6 +607,7 @@ type WordedCode =
   | 'script_args_invalid'
   | 'script_header_invalid'
   | 'resource_too_large'
+  | 'resource_kind_not_kept'
   | 'batch_not_recordable'
   | 'batch_other_kind'
   | 'batch_parts_mismatch'
@@ -728,7 +738,8 @@ export class ServerRefusal extends Error {
    * `script_nesting_depth` in `scriptNestingDepthWords`;
    * `script_args_invalid` in `scriptArgsRefusalWords`;
    * `script_header_invalid` in `scriptHeaderRefusalWords`;
-   * `resource_too_large` in `resourceTooLargeWords`.
+   * `resource_too_large` in `resourceTooLargeWords`;
+   * `resource_kind_not_kept` in `resourceKindNotKeptWords`.
    * `batch_not_recordable` in `batchNotRecordableWords` or
    * `batchNotServedWords`; `batch_other_kind` in `batchOtherKindWords`;
    * `batch_parts_mismatch` in `batchPartsMismatchWords` or
@@ -771,6 +782,7 @@ export class ServerRefusal extends Error {
               code === 'script_args_invalid' ||
               code === 'script_header_invalid' ||
               code === 'resource_too_large' ||
+              code === 'resource_kind_not_kept' ||
               code === 'batch_not_recordable' ||
               code === 'batch_other_kind' ||
               code === 'batch_parts_mismatch' ||

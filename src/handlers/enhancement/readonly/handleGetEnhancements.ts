@@ -1125,7 +1125,7 @@ export const TOOL_DEFINITION = {
   description: toolDescription({
     tag: 'read-only',
     purpose: purpose(
-      'Reads the enhancement implementations of ABAP programs, includes, function groups or classes at their active version, and of their includes when asked.',
+      'Reads the enhancement implementations of ABAP programs, includes, function groups or classes at their active version, and of their includes when asked. A program or function group lists those of its main source; an include and a function module have their own: read a module by its include, LZGROUPU01 for the first module of ZGROUP.',
     ),
   }),
   inputSchema: z.object({
@@ -1158,7 +1158,7 @@ export const TOOL_DEFINITION = {
       .boolean()
       .optional()
       .describe(
-        '[read-only] true: also the enhancements of every include of a program or function group',
+        '[read-only] true: also the enhancements of every include of a program or function group, the includes of its function modules left out: read each of those by name, as an include',
       ),
     detailed: z
       .boolean()

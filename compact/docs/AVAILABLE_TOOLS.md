@@ -77,7 +77,7 @@ per request.
 - `with_versions` — Include versions (virtual_folders).
 - `ignore_short_descriptions` — Leave out short descriptions (virtual_folders).
 - `objects` — Enhancement hosts (part enhancements), used instead of a single object.
-- `include_nested` — With part enhancements, also read nested program or function group includes.
+- `include_nested` — With part enhancements, also read nested program or function group includes. Those of function modules are left out: read each by the name of its include, LZGROUPU01 for the first module of ZGROUP.
 - `max_includes` — With include_nested true, the number of nested includes to read. Use 0 to read none.
 - `detailed` — With part enhancements, select full detail when detail is omitted.
 
@@ -131,7 +131,7 @@ per request.
 - `with_versions` — Include versions (virtual_folders).
 - `ignore_short_descriptions` — Leave out short descriptions (virtual_folders).
 - `objects` — Enhancement hosts (part enhancements), used instead of a single object.
-- `include_nested` — With part enhancements, also read nested program or function group includes.
+- `include_nested` — With part enhancements, also read nested program or function group includes. Those of function modules are left out: read each by the name of its include, LZGROUPU01 for the first module of ZGROUP.
 - `max_includes` — With include_nested true, the number of nested includes to read. Use 0 to read none.
 - `detailed` — With part enhancements, select full detail when detail is omitted.
 

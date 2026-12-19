@@ -17,13 +17,19 @@
  *   The tool stays served there, and that answer is the tool's (the owner's
  *   decision, 2026-11-29);
  * - compact `HandlerGet` beside each: the spot and the plugin by name;
- * - the bindings (`part: "enhancements"`) of a program, an include, a class
- *   and a function group, against `GetEnhancements` of the same object: the
+ * - the bindings (`part: "enhancements"`) of a program, an include, a class,
+ *   a function group and a function module (by its include), against `GetEnhancements` of the same object: the
  *   same implementations, compared both ways. On premise the hosts come from
  *   the plugins the search answers: ENHOBJ names the objects each hooks, and
  *   the first of a type that core lists with its plugin is read; the plugin
  *   must be in both lists. A type ENHOBJ names none of is skipped with that
- *   reason. On the cloud SAP reads no plugin, so no
+ *   reason. A function group lists only the plugins of its main source, and
+ *   ENHOBJ does not say which those are: it names the include (`REPS`) or
+ *   the function module (`FUNC`) a plugin sits in for some plugins only. So
+ *   the group's host is sought among the plugins without such a row that
+ *   are named after the group's main program (`…SAPL<group>`), and the first
+ *   core lists with its plugin is read. A module's plugin is read on the
+ *   module's include (measured 2026-12-19). On the cloud SAP reads no plugin, so no
  *   host known to have one is found there: the case states that SAP answers
  *   the read of a host and refuses none (measured for a class and a function
  *   group in adt-clients' corpus, `headers/abap-cloud`; not yet for a
@@ -112,12 +118,14 @@ interface Host {
   readonly implementations: readonly string[];
 }
 
-/** ENHOBJ's object type of each host type. */
-const HOST_OBJECTS: Readonly<Record<HostType, string>> = {
+/** The host types sought among the plugins the search answered. */
+type SearchedType = Exclude<HostType, 'function_group'>;
+
+/** ENHOBJ's object type of each of them. */
+const HOST_OBJECTS: Readonly<Record<SearchedType, string>> = {
   program: 'PROG',
   include: 'REPS',
   class: 'CLAS',
-  function_group: 'FUGR',
 };
 
 /** `list` in parts of a hundred, what one SQL read names. */
@@ -135,7 +143,7 @@ interface Hook {
 /** The objects of `type` each of `plugins` hooks, by ENHOBJ. */
 async function hooked(
   plugins: readonly string[],
-  type: HostType,
+  type: SearchedType,
 ): Promise<Hook[]> {
   const named = plugins.map((name) => `'${name}'`).join(', ');
   const read = succeeded(
@@ -159,6 +167,82 @@ async function hooked(
   );
 }
 
+/** The first of `hooks` core lists with its plugin; what it answered for the others goes to `failed`. */
+async function firstListed(
+  type: HostType,
+  hooks: readonly Hook[],
+  failed: string[],
+): Promise<Host | undefined> {
+  for (const { plugin, name } of hooks) {
+    const read = await coreRead(type, name);
+    if (read.isError) {
+      failed.push(`${name}: ${read.text}`);
+      continue;
+    }
+    const implementations = coreNames(read);
+    if (implementations.includes(plugin)) {
+      return { name, plugin, implementations };
+    }
+    failed.push(`${name}: ${plugin} is not listed`);
+  }
+  return undefined;
+}
+
+/** Source code plugins in function groups, by ENHOBJ: `joined` and `where` add to the read, `host` names the object of a row. */
+async function inGroups(
+  fields: string,
+  joined: string,
+  where: string,
+  host: (row: unknown) => string,
+): Promise<Hook[]> {
+  const read = succeeded(
+    'GetSqlQuery ENHOBJ',
+    await livePrepare('GetSqlQuery', {
+      sql_query: `SELECT o~enhname, ${fields} FROM enhobj AS o INNER JOIN enhheader AS h ON h~enhname = o~enhname AND h~version = o~version ${joined} WHERE o~version = 'A' AND h~enhtooltype = 'HOOK_IMPL' AND o~main_type = 'FUGR' AND o~main_name NOT LIKE '/%' AND ${where}`,
+      row_number: 200,
+      detail: 'medium',
+    }),
+  );
+  const listed = member(payloadOf(read), 'rows');
+  assert.ok(Array.isArray(listed), read.text);
+  return listed.map((row) => ({
+    plugin: String(member(row, 'ENHNAME')),
+    name: host(row),
+  }));
+}
+
+/** A function group whose main source holds a plugin: the first core lists, of the candidates the header names. */
+async function groupWithPlugin(): Promise<Host | undefined> {
+  const hooks = await inGroups(
+    'o~main_name',
+    '',
+    "o~obj_type = 'FUGR' AND o~enhname LIKE '%SAPL%' AND NOT EXISTS ( SELECT enhname FROM enhobj AS p WHERE p~enhname = o~enhname AND p~version = o~version AND p~pgmid = 'LIMU' )",
+    (row) => String(member(row, 'MAIN_NAME')),
+  );
+  const failed: string[] = [];
+  const host = await firstListed(
+    'function_group',
+    hooks.filter(({ plugin, name }) => plugin.endsWith(`SAPL${name}`)),
+    failed,
+  );
+  if (host === undefined) assert.deepEqual(failed, []);
+  return host;
+}
+
+/** The include of a function module a plugin sits in (TFDIR states its number). */
+async function moduleWithPlugin(): Promise<Host | undefined> {
+  const hooks = await inGroups(
+    'o~main_name, t~include',
+    'INNER JOIN tfdir AS t ON t~funcname = o~obj_name',
+    "o~obj_type = 'FUNC' AND o~pgmid = 'LIMU'",
+    (row) => `L${member(row, 'MAIN_NAME')}U${member(row, 'INCLUDE')}`,
+  );
+  const failed: string[] = [];
+  const host = await firstListed('include', hooks, failed);
+  if (host === undefined) assert.deepEqual(failed, []);
+  return host;
+}
+
 /**
  * A host of `type` of the plugins the first search answered (that set, no
  * more): the first whose bindings core lists with the plugin ENHOBJ names
@@ -166,28 +250,18 @@ async function hooked(
  * them. Where it names some and core lists the plugin on none, the case
  * fails, with each object's answer.
  */
-async function hostWithPlugins(type: HostType): Promise<Host | undefined> {
+async function hostWithPlugins(type: SearchedType): Promise<Host | undefined> {
   const failed: string[] = [];
   for (const some of inHundreds(names.plugins ?? [])) {
-    for (const { plugin, name } of await hooked(some, type)) {
-      const read = await coreRead(type, name);
-      if (read.isError) {
-        failed.push(`${name}: ${read.text}`);
-        continue;
-      }
-      const implementations = coreNames(read);
-      if (implementations.includes(plugin)) {
-        return { name, plugin, implementations };
-      }
-      failed.push(`${name}: ${plugin} is not listed`);
-    }
+    const host = await firstListed(type, await hooked(some, type), failed);
+    if (host !== undefined) return host;
   }
   assert.deepEqual(failed, [], `GetEnhancements of each ${type} ENHOBJ names`);
   return undefined;
 }
 
 /** The reason a case without a host is skipped with: what was checked. */
-const noHost = (type: HostType) =>
+const noHost = (type: SearchedType) =>
   `ENHOBJ names no ${type} as a host of the ${names.plugins?.length ?? 0} source code plugins the search answered${type === 'program' ? ' (main programs of function groups aside)' : ''}`;
 
 /**
@@ -312,14 +386,39 @@ liveSuite(['onprem'], 'Source code plugin reads', () => {
     });
 
     it('HandlerGet lists the plugins of a function group as GetEnhancements does', async (t) => {
-      const host = await hostWithPlugins('function_group');
-      if (!orSkipped(t, host, noHost('function_group'))) return;
+      const host = await groupWithPlugin();
+      if (
+        !orSkipped(
+          t,
+          host,
+          'ENHOBJ names no source code plugin in the main source of a function group',
+        )
+      )
+        return;
       const read = await liveCall('HandlerGet', {
         object_type: 'FUNCTION_GROUP',
         part: 'enhancements',
         function_group_name: host.name,
       });
       expectBindings(host, 'function_group', read);
+    });
+
+    it('HandlerGet lists the plugins of a function module on its include, as GetEnhancements does', async (t) => {
+      const host = await moduleWithPlugin();
+      if (
+        !orSkipped(
+          t,
+          host,
+          'ENHOBJ names no source code plugin in a function module',
+        )
+      )
+        return;
+      const read = await liveCall('HandlerGet', {
+        object_type: 'INCLUDE',
+        part: 'enhancements',
+        include_name: host.name,
+      });
+      expectBindings(host, 'include', read);
     });
   });
 });

@@ -526,7 +526,9 @@ Use `HandlerGet` with `part: "enhancements"` for one active program, include,
 class or function group. Give the object type and its name, or give `objects`
 with the type and name of each host. Use `include_nested: true` to read the
 enhancements of a program's or function group's includes, and `max_includes`
-to limit the walk. The count must be a nonnegative integer and requires
+to limit the walk. Neither the function group nor the walk lists the plug-ins
+inside its function modules: read a module's own include by name, as an include
+(`LZGROUPU01` for the first module of `ZGROUP`). The count must be a nonnegative integer and requires
 `include_nested: true`. A direct include read uses SAP's main-program context
 unless `program` supplies an explicit override. Each nested include uses
 the main program that listed it, so a shared include can return a separate

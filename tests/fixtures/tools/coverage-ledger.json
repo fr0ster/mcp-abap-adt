@@ -1612,6 +1612,13 @@
       "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
     }
   },
+  "HandlerGet#CLASS#enhancements": {
+    "unit": "src/__tests__/unit/pins/enhancements.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/enhancements.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/enhancements.live.test.ts"
+    }
+  },
   "HandlerGet#CLASS#size": {
     "unit": "src/__tests__/unit/pins/sourceParts.pins.test.ts",
     "live": {
@@ -1654,11 +1661,32 @@
       "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
     }
   },
+  "HandlerGet#ENHANCEMENT_IMPLEMENTATION#source": {
+    "unit": "src/__tests__/unit/pins/enhancements.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/enhancements.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/enhancements.live.test.ts"
+    }
+  },
+  "HandlerGet#ENHANCEMENT_SPOT#metadata": {
+    "unit": "src/__tests__/unit/pins/enhancements.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/enhancements.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/enhancements.live.test.ts"
+    }
+  },
   "HandlerGet#FUNCTION_GROUP#draft": {
     "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
       "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
+    }
+  },
+  "HandlerGet#FUNCTION_GROUP#enhancements": {
+    "unit": "src/__tests__/unit/pins/enhancements.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/enhancements.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/enhancements.live.test.ts"
     }
   },
   "HandlerGet#FUNCTION_GROUP#metadata": {
@@ -1707,6 +1735,13 @@
     "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
+    }
+  },
+  "HandlerGet#INCLUDE#enhancements": {
+    "unit": "src/__tests__/unit/pins/enhancements.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/enhancements.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/enhancements.live.test.ts"
     }
   },
   "HandlerGet#INCLUDE#main_programs": {
@@ -1783,6 +1818,13 @@
     "unit": "src/__tests__/unit/pins/draft.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
+    }
+  },
+  "HandlerGet#PROGRAM#enhancements": {
+    "unit": "src/__tests__/unit/pins/enhancements.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/enhancements.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/enhancements.live.test.ts"
     }
   },
   "HandlerGet#PROGRAM#size": {

@@ -11,7 +11,8 @@ Five changes in 26.6.0 can break what you have. The first one touches every inst
   [The operation prompts](#the-operation-prompts-are-off-by-default).
 - **Reads of source parts answer terse by default.** `detail: "full"` keeps the former shape: see
   [Source parts](#source-parts-answer-terse-by-default).
-- **At `detail: "medium"` the structured answer has another shape**, with `--structured-content` only: see
+- **At `detail: "medium"` the structured answer has another shape**: for scripts and direct calls, and over MCP with
+  `--structured-content`. See
   [Structured answers](#structured-answers-follow-detail-changed).
 
 The release also adds the MCP 2026-07-28 era and script runs as tasks.

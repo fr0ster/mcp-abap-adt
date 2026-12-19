@@ -526,8 +526,10 @@ Use `HandlerGet` with `part: "enhancements"` for one active program, include,
 class or function group. Give the object type and its name, or give `objects`
 with the type and name of each host. Use `include_nested: true` to read the
 enhancements of a program's or function group's includes, and `max_includes`
-to limit the walk. An include uses SAP's main-program context unless `program`
-supplies an explicit override.
+to limit the walk. A direct include read uses SAP's main-program context
+unless `program` supplies an explicit override. Each nested include uses
+the main program that listed it, so a shared include can return a separate
+result for each program in a batch.
 
 A single host at the default detail returns the implementation names, anchor
 IDs, switch states and URIs supplied by SAP. `source_uri` points into the

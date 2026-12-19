@@ -397,6 +397,21 @@ function answerOf(model: Model, label: string): PartAnswer {
   );
 }
 
+/** Allow a fixture for an include's response in one main program. */
+function answerTo(
+  model: Model,
+  method: string,
+  url: string,
+  params?: unknown,
+): PartAnswer {
+  const label = labelOf(method, url, params);
+  const context = new URL(url, 'https://system.invalid').searchParams.get(
+    'context',
+  );
+  const program = context?.split('/').at(-1)?.toUpperCase();
+  return model.answers?.[`${label}:${program}`] ?? answerOf(model, label);
+}
+
 /**
  * The system: envelopes answered part by part, direct requests one by one,
  * from the same model; `envelope` replaces the envelope's answer (an
@@ -412,14 +427,11 @@ function system(
       sent += 1;
       if (envelope !== undefined) return envelope(parts, sent);
       return envelopeResponse(
-        parts.map((p) => answerOf(model, labelOf(p.method, p.url))),
+        parts.map((p) => answerTo(model, p.method, p.url)),
       );
     },
     async (request: IAbapRequestOptions): Promise<IAdtWireResponse> => {
-      const a = answerOf(
-        model,
-        labelOf(request.method, request.url, request.params),
-      );
+      const a = answerTo(model, request.method, request.url, request.params);
       if (a.status >= 400) {
         throw statusError(a.status, a.statusText ?? '', a.body ?? '');
       }
@@ -1778,6 +1790,121 @@ describe('GetEnhancements', () => {
         );
       });
     }
+  }
+
+  const sharedIncludeModel = {
+    answers: {
+      'ns:PROG/P:ZPROGE:7': ok(nodeXml([{ type: 'PROG/I', name: 'ZSHARED' }])),
+      'ns:PROG/P:ZPROGF:7': ok(nodeXml([{ type: 'PROG/I', name: 'ZSHARED' }])),
+      'meta:incl:ZSHARED': ok(includeMetaXml('ZSHARED', 'ZPROGF')),
+      'elements:incl:ZSHARED:ZPROGE': ok(elementsXml('ZENH_E', 'WRITE / 7.')),
+      'elements:incl:ZSHARED:ZPROGF': ok(elementsXml('ZENH_F', 'WRITE / 8.')),
+    },
+  };
+
+  it('reads a nested include in the program that listed it', async () => {
+    const fake = system(sharedIncludeModel);
+    const result = await handleGetEnhancements(contextOn(fake, 'absent'), {
+      object_name: 'ZPROGE',
+      object_type: 'PROGRAM',
+      include_nested: true,
+      detailed: true,
+    });
+    assertMatchObject(payloadOf(result).objects[1], {
+      object_name: 'ZSHARED',
+      enhancements: [{ name: 'ZENH_E', sourceCode: 'WRITE / 7.' }],
+    });
+  });
+
+  it('keeps the same include under each program in sequential and phased reads', async () => {
+    const { a, b, batched, sequential } = await bothWays(
+      handleGetEnhancements,
+      {
+        objects: [
+          { object_name: 'ZPROGE', object_type: 'PROGRAM' },
+          { object_name: 'ZPROGF', object_type: 'PROGRAM' },
+        ],
+        include_nested: true,
+        detailed: true,
+      },
+      sharedIncludeModel,
+    );
+    for (const result of [a, b]) {
+      const [first, second] = payloadOf(result);
+      assertMatchObject(first.objects[1], {
+        object_name: 'ZSHARED',
+        enhancements: [{ name: 'ZENH_E', sourceCode: 'WRITE / 7.' }],
+      });
+      assertMatchObject(second.objects[1], {
+        object_name: 'ZSHARED',
+        enhancements: [{ name: 'ZENH_F', sourceCode: 'WRITE / 8.' }],
+      });
+    }
+    assert.equal(sequential.envelopes.length, 0);
+    assert.ok(
+      phasesOf(batched).some(
+        (phase) =>
+          phase.filter((part) => part === 'elements:incl:ZSHARED').length === 2,
+      ),
+    );
+  });
+
+  for (const [host, type, parent, expected, metadata] of [
+    ['ZFGE', 'FUNCTION_GROUP', 'FUGR/F', 'saplzfge', 'ZOTHER'],
+    ['ZEI1', 'INCLUDE', 'PROG/P', '%2fnsp%2fmain', '%2fnsp%2fmain'],
+  ] as const) {
+    it(`carries the ${type} host main program on its nested include requests`, async () => {
+      const model = {
+        answers: {
+          [`ns:${parent}:${host}:`]: ok(
+            nodeXml([], [{ type: 'PROG/I', nodeId: '000007' }]),
+          ),
+          [`ns:${parent}:${host}:7`]: ok(
+            nodeXml([{ type: 'PROG/I', name: 'ZCHILD' }]),
+          ),
+          'meta:incl:ZEI1': ok(includeMetaXml('ZEI1', metadata)),
+          'meta:incl:ZCHILD': ok(includeMetaXml('ZCHILD', 'ZOTHER')),
+          'elements:incl:ZCHILD': ok(
+            elementsXml('ZCHILD_PLUGIN', 'WRITE / 9.'),
+          ),
+        },
+      };
+      const objects = [
+        { object_name: host, object_type: type },
+        { object_name: 'ZPROGF', object_type: 'PROGRAM' },
+      ];
+      const { a, b, batched, sequential } = await bothWays(
+        handleGetEnhancements,
+        { objects, include_nested: true, detailed: true },
+        model,
+      );
+      for (const fake of [batched, sequential]) {
+        const requests = [
+          ...fake.directs,
+          ...fake.envelopes.flatMap((envelope) => envelope.parts),
+        ];
+        const children = requests.filter(({ url }) =>
+          url.includes('/zchild/source/main/enhancements/elements'),
+        );
+        assert.equal(children.length, 1);
+        const query = new URL(
+          children[0].url,
+          'https://example.test',
+        ).searchParams.get('context');
+        assert.equal(
+          query?.toLowerCase(),
+          `/sap/bc/adt/programs/programs/${expected}`,
+        );
+      }
+      assert.ok(batched.envelopes.length > 0);
+      for (const result of [a, b]) {
+        const [first] = payloadOf(result);
+        assertMatchObject(first.objects[1], {
+          object_name: 'ZCHILD',
+          context: `/sap/bc/adt/programs/programs/${expected}`,
+        });
+      }
+    });
   }
 
   // 101 untyped objects: three probes each, 303 reads in one phase.

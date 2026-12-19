@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Core and Compact enhancement reads report invalid ADT responses as failures at every detail level. Both recognize named plug-ins directly under the enhancements root, and a valid empty enhancements document still yields an empty result. An empty implementation-source response now yields an error that says the name may not exist. Invalid node structure bodies fail the enhancement walk.
 
+- Nested enhancement reads use the main program that listed each include. A batch retains separate results when two programs list the same include, and namespaced program contexts use an encoded URI segment.
+
 - Enhancement source reads preserve ABAP that contains markup literals and refuse truncated XML replies.
 
 ## [Unreleased] - 2026-12-13

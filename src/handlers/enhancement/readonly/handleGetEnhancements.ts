@@ -432,7 +432,7 @@ async function determineObjectTypeAndPath(
     let context: string | undefined;
     let mainProgram: string | undefined;
     if (manualProgramContext) {
-      context = `/sap/bc/adt/programs/programs/${manualProgramContext}`;
+      context = programContextUri(manualProgramContext);
       mainProgram = manualProgramContext;
     } else {
       context = includeContextUriOf(metadata);
@@ -519,6 +519,10 @@ function beforeAny(text: string, stops: string): string {
 /** Whether a node structure type is an includes folder: `PROG/I`, `FUGR/I`, any `…/I`. */
 function isIncludesFolder(type: string): boolean {
   return type.endsWith('/I');
+}
+
+function programContextUri(program: string): string {
+  return `/sap/bc/adt/programs/programs/${encodeURIComponent(program).toLowerCase()}`;
 }
 
 /**
@@ -1332,6 +1336,7 @@ async function enhancementsOf(
 
       // Sequential processing. No deadline of the server's: each read waits
       // for SAP's answer.
+      const program = nestedIncludeProgram(mainEnhancementResponse);
       for (const includeName of includesList) {
         try {
           logger?.info(`Getting enhancements for include: ${includeName}`);
@@ -1339,7 +1344,7 @@ async function enhancementsOf(
           const includeEnhancements = await getEnhancementsForSingleObject(
             connection,
             includeName,
-            manualProgram,
+            program,
             'include',
           );
 
@@ -1702,8 +1707,13 @@ function envelopeFailureOf(
 }
 
 /** The object a read is about: the host it names, or the node's parent. */
-const ownerOf = (read: EnhancementRead): string =>
-  read.kind === 'node' ? read.parentName : read.name;
+function ownerOf(read: EnhancementRead): string {
+  if (read.kind === 'node') return read.parentName;
+  if (read.kind === 'elements' && read.host === 'include') {
+    return nestedIncludeKey(read.name, read.program);
+  }
+  return read.name;
+}
 
 /** A resolved object: what kind it is, and the read of its elements. */
 interface EnhancementPath {
@@ -1782,7 +1792,7 @@ function pathFromAnswers(
     let context: string | undefined;
     let mainProgram: string | undefined;
     if (manualProgramContext) {
-      context = `/sap/bc/adt/programs/programs/${manualProgramContext}`;
+      context = programContextUri(manualProgramContext);
       mainProgram = manualProgramContext;
     } else {
       context = includeContextUriOf(metadata);
@@ -1881,6 +1891,12 @@ function probesOf(
   return asked;
 }
 
+type EnhancementTarget = {
+  name: string;
+  type?: string | undefined;
+  program?: string | undefined;
+};
+
 /**
  * Every object's path. Two or more objects that probe: every probe of each
  * (class, program and include metadata — independent reads) goes in one
@@ -1893,15 +1909,14 @@ function probesOf(
  */
 async function resolvePaths(
   answers: EnhancementAnswers,
-  objects: ReadonlyArray<{ name: string; type?: string | undefined }>,
-  manualProgramContext?: string,
+  objects: readonly EnhancementTarget[],
   probesDecide = false,
 ): Promise<Resolved[]> {
   // Objects counted as the decision reads them: two spellings of one
   // object ask the same probes, and are one object.
   const probing = new Map<string, DocumentRead[]>();
   for (const o of objects) {
-    const probes = probesOf(o.name, manualProgramContext, o.type);
+    const probes = probesOf(o.name, o.program, o.type);
     if (probes.length > 0)
       probing.set(probes.map(enhancementKey).join(), probes);
   }
@@ -1916,7 +1931,7 @@ async function resolvePaths(
       try {
         resolved[i] = {
           ok: true,
-          path: pathFromAnswers(answers, o.name, manualProgramContext, o.type),
+          path: pathFromAnswers(answers, o.name, o.program, o.type),
         };
       } catch (error) {
         const unanswered = thrownAs(error, Unanswered);
@@ -1936,7 +1951,7 @@ async function resolvePaths(
 function includesParentOf(
   objectName: string,
   objectType: EnhancementPath['type'],
-): { parentType: AdtTypeCode; parentName: string } {
+): { parentType: 'FUGR/F' | 'PROG/P'; parentName: string } {
   const upper = objectName.toUpperCase();
   const isGroup =
     objectType === 'function_group' ||
@@ -1945,6 +1960,25 @@ function includesParentOf(
     parentName: isGroup && upper.startsWith('SAPL') ? upper.slice(4) : upper,
     parentType: isGroup ? 'FUGR/F' : 'PROG/P',
   };
+}
+
+/** Use the main program that owns the walk rather than the include's own metadata. */
+function nestedIncludeProgram(
+  host: Pick<EnhancementResponse, 'object_name' | 'object_type' | 'context'>,
+): string | undefined {
+  if (host.object_type === 'include') {
+    return host.context === undefined ? undefined : mainProgramOf(host.context);
+  }
+  const parent = includesParentOf(host.object_name, host.object_type);
+  return (
+    parent.parentType === 'FUGR/F'
+      ? `SAPL${parent.parentName}`
+      : parent.parentName
+  ).toLowerCase();
+}
+
+function nestedIncludeKey(name: string, program: string | undefined): string {
+  return `${name.toUpperCase()}|${program?.toUpperCase() ?? ''}`;
 }
 
 /** The includes node's read, once the root node structure answered one. */
@@ -2131,9 +2165,12 @@ function enhancementsAnswerFrom(
       const listed = includes ?? { thrown: undefined };
       if (!Array.isArray(listed)) throw listed.thrown;
       allEnhancementResponses = [mainEnhancementResponse];
+      const program = nestedIncludeProgram(mainEnhancementResponse);
       for (const includeName of listed) {
         try {
-          const includePath = includePaths.get(includeName);
+          const includePath = includePaths.get(
+            nestedIncludeKey(includeName, program),
+          );
           if (includePath === undefined) {
             throw new Error(`Include ${includeName} was not resolved.`);
           }
@@ -2201,8 +2238,7 @@ async function enhancementsInPhases(
   const answers = enhancementAnswers(context);
   const resolvedAll = await resolvePaths(
     answers,
-    every,
-    options.manualProgram,
+    every.map((target) => ({ ...target, program: options.manualProgram })),
     true,
   );
   // A credential refusal a probe met ends the list there, as the
@@ -2266,7 +2302,7 @@ async function enhancementsInPhases(
       if (node !== undefined) third.push(node);
     });
     await answers.phase(third);
-    const names = new Set<string>();
+    const targets = new Map<string, EnhancementTarget>();
     objects.forEach((o, i) => {
       const resolved = paths[i];
       if (!resolved.ok || !answeredMain[i]) return;
@@ -2279,19 +2315,25 @@ async function enhancementsInPhases(
         );
         list = includesWithin(list, options.maxIncludes);
         includes[i] = list;
-        for (const name of list) names.add(name);
+        const program = nestedIncludeProgram({
+          object_name: o.name,
+          object_type: resolved.path.type,
+          context: resolved.path.context,
+        });
+        for (const name of list) {
+          targets.set(nestedIncludeKey(name, program), {
+            name,
+            type: 'include',
+            program,
+          });
+        }
       } catch (thrown) {
         includes[i] = { thrown };
       }
     });
-    const asked = [...names];
-    const resolvedIncludes = await resolvePaths(
-      answers,
-      asked.map((name) => ({ name, type: 'include' })),
-      options.manualProgram,
-    );
-    asked.forEach((name, i) => {
-      includePaths.set(name, resolvedIncludes[i]);
+    const resolvedIncludes = await resolvePaths(answers, [...targets.values()]);
+    [...targets.keys()].forEach((key, i) => {
+      includePaths.set(key, resolvedIncludes[i]);
     });
     await answers.phase(
       resolvedIncludes.flatMap((r) => (r.ok ? [r.path.elements] : [])),

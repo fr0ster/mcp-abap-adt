@@ -396,7 +396,9 @@ choice, not a rule: an envelope of one part would be as correct.
   kind; a probe the decision does not reach (the program probe of a class) decides nothing, a
   `401` there included; a `401` on a probe the decision reaches ends the list there, as the
   sequential version ends it. Then every object's enhancements; with `include_nested`, an object's
-  includes root only after its enhancements answered, in the next envelope. A phase left with one
+  includes root only after its enhancements answered, in the next envelope. Each nested include
+  uses its listing program's context, and the same include can be read in both programs' contexts.
+  A phase left with one
   object's reads sends them as single requests, and one object — `object_name`, or `objects`
   naming one — is read as the sequential version reads it (an implementation choice).
 - **`GetObjectsList`.** Pass 1 reads the node structures in envelopes, level by level, without

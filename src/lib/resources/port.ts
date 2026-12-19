@@ -2,6 +2,7 @@ import { resourceTooLargeWords, ServerRefusal } from '../auth/serverRefusal.js';
 import { throwIfRequestAborted } from '../requestSignal.js';
 import type { LiveSessionKeys, SessionKey } from '../state/sessionKeys.js';
 import {
+  type AnyResourceKind,
   descriptionOf,
   type IResourceStore,
   type ProviderKind,
@@ -39,7 +40,7 @@ export interface ReadResourceRecord extends ListedResource {
  */
 export interface ResourceTools {
   read(uri: string): Promise<ReadResourceRecord>;
-  write(input: ResourceInput): Promise<ResourceReference>;
+  write(input: ResourceInput<AnyResourceKind>): Promise<ResourceReference>;
   /** The resources the caller reaches whose URI or description holds every word of `query`. */
   list(query?: string): Promise<readonly ListedResource[]>;
   /** The URI discarded. */
@@ -132,7 +133,11 @@ export function resourceTools(options: ResourceToolsOptions): ResourceTools {
   const { key, signal } = own;
   const providers = own.providers ?? [];
   const view = own.view;
-  const store =
+  // Asked with every kind, also a store written for the earlier three
+  // (`IResourceStore`): what it does not take, it refuses.
+  const store:
+    | { store: IResourceStore<AnyResourceKind>; keys: LiveSessionKeys }
+    | undefined =
     own.store === undefined ? undefined : { store: own.store, keys: own.keys };
 
   function operation<T>(

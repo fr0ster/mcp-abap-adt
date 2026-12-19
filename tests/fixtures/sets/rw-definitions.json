@@ -381,6 +381,7 @@
     "core WriteScript": "41e726f8a8bc7a08"
   },
   "since": {
+    "compact DiscardResource": "811045c07e55fba4",
     "compact FindTool": "c739e69847034236",
     "compact HandlerCreate": "204e6ff8904e774a",
     "compact HandlerDelete": "7ea5da65d58bfaf8",
@@ -394,16 +395,19 @@
     "compact HandlerTransportSortAndCompress": null,
     "compact HandlerUpdate": "09ec43f45e7b6de6",
     "compact HandlerVersionHistory": "6bddbdf284684371",
+    "compact WriteResource": "e3ca4a0101434eb3",
     "core CreateTransport": "640f40ddee9184db",
+    "core DiscardResource": "2ceaa4d97461bcc9",
     "core FindTool": "eac49362bb05ca85",
     "core GetEnhancements": "cb52bc7565ecd86b",
     "core GetObjectVersionDiff": "c97b8695e618ebc1",
     "core GetObjectVersionSource": "69bd372725e85bf9",
     "core RemoveTransportObject": "3e76c8461f50afa8",
-    "core SearchSource": "165823b27028f3ec"
+    "core SearchSource": "165823b27028f3ec",
+    "core WriteResource": "28537ebfcacea4dc"
   },
   "pairs": {
-    "compact DiscardResource": "0ada9e1b642ddab2",
+    "compact DiscardResource": "95eaf264db80feb6",
     "compact FindGuide": "0c1d25d8b67e2b99",
     "compact FindTool": "ced0e11c80f979f0",
     "compact HandlerAbapGit": "1b1059193cc14b9a",
@@ -457,7 +461,7 @@
     "compact ReadGuide": "073ae184dc7837a8",
     "compact ReadResource": "89fa2046b4f381ac",
     "compact UseProfile": "d51842fb05050ea7",
-    "compact WriteResource": "9d783cff5734f0e5",
+    "compact WriteResource": "f477b10e95bb7550",
     "compact WriteScript": "0ccb809dc9261db5",
     "core ActivateBehaviorDefinition": "c6302780248aa1fc",
     "core ActivateClass": "119fa44ebd214b4e",
@@ -584,7 +588,7 @@
     "core DescribeByList": "39f727e91199fd52",
     "core DiscardBackgroundRun": "57e9110bdf9e5a0f",
     "core DiscardReadEnvelope": "4aa432a6a897824f",
-    "core DiscardResource": "a3bc6d161b77a888",
+    "core DiscardResource": "5e44020e12a25977",
     "core ExecuteReadEnvelope": "b5adc2567b6053a4",
     "core FindGuide": "c9597a4145527068",
     "core FindTool": "0c9b92eec3e3d0ff",
@@ -785,7 +789,7 @@
     "core UpdateUnitTest": "ae0ba52742b98cb1",
     "core UseProfile": "d51842fb05050ea7",
     "core ValidateServiceBinding": "25df19393313adf3",
-    "core WriteResource": "d75cddadf5faa415",
+    "core WriteResource": "a38244d83e6acc2b",
     "core WriteScript": "1822f525363e9970"
   },
   "prompts": {

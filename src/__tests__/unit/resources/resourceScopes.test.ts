@@ -30,6 +30,7 @@ import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
 import type { HandlerEntry } from '../../../lib/handlers/interfaces';
 import { closeInstance } from '../../../lib/instanceClose';
 import {
+  type AnyResourceKind,
   type IResourceStore,
   offeredResourceScopes,
   RESOURCE_SCOPES_REFUSAL_WORDS,
@@ -80,7 +81,9 @@ const TWO_SCOPES: readonly ResourceScopeInfo[] = [
 /** How an `OfferingStore` answers a write: its decision, taken before anything is kept. */
 interface Decision {
   /** Refuse the write (nothing kept), with this extra field the store alone knows. */
-  readonly refuses?: (input: ResourceInput) => string | undefined;
+  readonly refuses?: (
+    input: ResourceInput<AnyResourceKind>,
+  ) => string | undefined;
   /** The scope the store answers for a write it kept. */
   readonly answers?: string;
 }
@@ -89,8 +92,8 @@ interface Decision {
  * A store that offers `scopes`, records every write's input and decides on
  * it before keeping anything — a hub-like store of an embedder's own.
  */
-class OfferingStore implements IResourceStore {
-  readonly inputs: ResourceInput[] = [];
+class OfferingStore implements IResourceStore<AnyResourceKind> {
+  readonly inputs: ResourceInput<AnyResourceKind>[] = [];
   private readonly memory = new MemoryResourceStore();
 
   constructor(
@@ -100,7 +103,7 @@ class OfferingStore implements IResourceStore {
 
   async write(
     key: SessionKey,
-    input: ResourceInput,
+    input: ResourceInput<AnyResourceKind>,
   ): Promise<ResourceReference | ResourceTooLarge | ResourceRefused> {
     this.inputs.push(input);
     const reason = this.decision.refuses?.(input);
@@ -397,6 +400,42 @@ describe('WriteResource passes scope through and maps the refusal', () => {
     }
   });
 
+  it('guide, profile and prompt reach the store as given; a store refusing the kind is answered as refused, nothing kept', async () => {
+    const taking = new OfferingStore(TWO_SCOPES);
+    const refusing = new OfferingStore(TWO_SCOPES, {
+      refuses: (input) =>
+        ['transfer', 'script', 'checkpoint'].includes(input.kind)
+          ? undefined
+          : 'a kind of later releases',
+    });
+    const one = await servedOver(taking);
+    const other = await servedOver(refusing);
+    try {
+      for (const kind of ['guide', 'profile', 'prompt'] as const) {
+        // Any text: what it holds is not looked at here.
+        const args = { kind, text: 'any text' };
+        const write = await one.call('WriteResource', args);
+        assert.equal(write.isError, false, JSON.stringify(write.payload));
+        assert.equal(write.payload.kind, kind);
+        assert.equal(taking.inputs.at(-1)?.kind, kind);
+        const refused = await other.call('WriteResource', args);
+        assert.equal(refused.isError, true);
+        assert.equal(refused.payload.error, 'resource_scope_refused');
+        assert.equal(refused.payload.message, RESOURCE_SCOPE_REFUSED_WORDS);
+      }
+      const { payload } = await other.call('ListResources', {});
+      assert.deepEqual(payload.resources, []);
+      const kept = await other.call('WriteResource', {
+        kind: 'checkpoint',
+        text: 'x',
+      });
+      assert.equal(kept.isError, false, JSON.stringify(kept.payload));
+    } finally {
+      await one.close();
+      await other.close();
+    }
+  });
+
   it('a scope the store does not offer is refused by the schema before the store is asked', async () => {
     const store = new OfferingStore(TWO_SCOPES);
     const served = await servedOver(store);
@@ -583,6 +622,10 @@ describe('the exporter and script runs carry scope the same way', () => {
     const text = refused.content[0]?.text ?? '';
     assert.ok(text.includes(RESOURCE_SCOPE_REFUSED_WORDS), text);
     assert.ok(text.includes('resource_scope_refused'), text);
+    child.call(3, 'WriteResource', { kind: 'guide', text: 'any text' });
+    const guide = await answerTo(child, 3);
+    assert.notEqual(guide.isError, true, guide.content[0]?.text);
+    assert.equal(store.inputs.at(-1)?.kind, 'guide');
     child.done(1);
   });
 });

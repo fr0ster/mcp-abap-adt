@@ -314,7 +314,7 @@ describe('global resources (MCP_RESOURCE_DIR)', () => {
     assert.equal((await again.read(bob, kept.uri))?.text, '1');
   });
 
-  it('only the two subdirectories: a record at the directory’s root is not read', async () => {
+  it('only the subdirectories: a record at the directory’s root is not read', async () => {
     const store = new FileResourceStore(root);
     await writeFile(
       join(root, `${ID}.json`),
@@ -501,6 +501,193 @@ describe('global resources (MCP_RESOURCE_DIR)', () => {
       assert.ok(info.isDirectory());
       if (posix) assert.equal(info.mode & 0o077, 0);
     }
+  });
+});
+
+/** The kinds of a user's own guides, profiles and prompts: directory, MIME type. */
+const OWN_KINDS = [
+  ['guide', 'guides', 'text/markdown'],
+  ['profile', 'profiles', 'application/yaml'],
+  ['prompt', 'prompts', 'text/markdown'],
+] as const;
+
+describe('own guides, profiles and prompts', () => {
+  for (const [kind, subdirectory, mimeType] of OWN_KINDS) {
+    it(`${kind}: written, listed, read and discarded in the session, the writer's alone`, async () => {
+      const directory = join(root, 'dir');
+      for (const store of [
+        new MemoryResourceStore(),
+        standaloneResourceStore({ directory }),
+      ]) {
+        const ref = written(
+          await store.write(alice, { kind, text: 'own', scope: 'session' }),
+        );
+        assert.equal(ref.kind, kind);
+        assert.equal(ref.scope, 'session');
+        assert.equal(ref.mime_type, mimeType);
+        assert.deepEqual(await store.list(alice), [ref]);
+        assert.deepEqual(await store.list(bob), []);
+        assert.equal((await store.read(alice, ref.uri))?.text, 'own');
+        assert.equal(await store.read(bob, ref.uri), undefined);
+        assert.equal(await store.discard(bob, ref.uri), false);
+        assert.equal(await store.discard(alice, ref.uri), true);
+        assert.deepEqual(await store.list(alice), []);
+      }
+      // A session's resource makes no directory.
+      assert.deepEqual((await readdir(directory)).sort(), [
+        'checkpoints',
+        'scripts',
+      ]);
+    });
+
+    it(`${kind}: global on disk in ${subdirectory}/, made at the first write, reached by any caller and after a restart`, async () => {
+      const store = standaloneResourceStore({ directory: root });
+      assert.deepEqual(await store.list(undefined), []);
+      assert.equal(await store.read(alice, URI), undefined);
+      assert.equal(await store.discard(alice, URI), false);
+      assert.deepEqual((await readdir(root)).sort(), [
+        'checkpoints',
+        'scripts',
+      ]);
+      const ref = written(
+        await store.write(alice, { kind, text: 'own', description: 'mine' }),
+      );
+      assert.equal(ref.scope, 'global');
+      assert.equal(ref.mime_type, mimeType);
+      assert.deepEqual(
+        (await readdir(root)).sort(),
+        ['checkpoints', 'scripts', subdirectory].sort(),
+      );
+      assert.deepEqual(await readdir(join(root, subdirectory)), [
+        `${idOf(ref.uri)}.json`,
+      ]);
+      if (posix) {
+        const directory = await stat(join(root, subdirectory));
+        assert.equal(directory.mode & 0o777, 0o700);
+      }
+      const restarted = standaloneResourceStore({ directory: root });
+      for (const reader of [store, restarted]) {
+        for (const caller of [alice, bob, undefined]) {
+          assert.deepEqual(await reader.list(caller), [ref]);
+          assert.deepEqual(await reader.read(caller, ref.uri), {
+            ...ref,
+            text: 'own',
+          });
+        }
+      }
+      assert.equal(await restarted.discard(undefined, ref.uri), true);
+      assert.deepEqual(await store.list(alice), []);
+    });
+
+    it(`${kind}: first writes at the same time are all kept`, async () => {
+      const store = new FileResourceStore(root);
+      const refs = await Promise.all(
+        ['1', '2', '3', '4'].map(async (text) =>
+          written(await store.write({ kind, text })),
+        ),
+      );
+      assert.deepEqual(
+        (await store.list()).map((ref) => ref.uri).sort(),
+        refs.map((ref) => ref.uri).sort(),
+      );
+    });
+
+    it(`${kind}: a directory another server made after this one's start is read`, async () => {
+      const first = new FileResourceStore(root);
+      const ref = written(
+        await new FileResourceStore(root).write({ kind, text: 'own' }),
+      );
+      assert.deepEqual(await first.list(), [ref]);
+      assert.equal((await first.read(ref.uri))?.text, 'own');
+    });
+
+    it(`${kind}: ${subdirectory}/ a link stops the start; one made later is never followed`, async () => {
+      if (!posix) return;
+      const elsewhere = join(root, 'elsewhere');
+      const ref = written(
+        await new FileResourceStore(elsewhere).write({ kind, text: 'x' }),
+      );
+      const directory = join(root, 'dir');
+      const store = new FileResourceStore(directory);
+      await symlink(
+        join(elsewhere, subdirectory),
+        join(directory, subdirectory),
+      );
+      assert.throws(
+        () => new FileResourceStore(directory),
+        ResourceDirectoryRefusal,
+      );
+      await assert.rejects(store.read(ref.uri));
+      await assert.rejects(store.list());
+      await assert.rejects(store.discard(ref.uri));
+      await assert.rejects(store.write({ kind, text: 'y' }));
+      assert.deepEqual(await readdir(join(elsewhere, subdirectory)), [
+        `${idOf(ref.uri)}.json`,
+      ]);
+    });
+
+    it(`${kind}: ${subdirectory}/ swapped for another directory after its first write is refused`, async () => {
+      const store = new FileResourceStore(root);
+      const ref = written(await store.write({ kind, text: 'x' }));
+      await rename(join(root, subdirectory), join(root, 'old'));
+      await mkdir(join(root, subdirectory));
+      await assert.rejects(store.read(ref.uri));
+      await assert.rejects(store.list());
+      await assert.rejects(store.write({ kind, text: 'y' }));
+      assert.deepEqual(await readdir(join(root, subdirectory)), []);
+    });
+
+    it(`${kind}: ${subdirectory}/ there at start and swapped before the first operation is refused`, async () => {
+      const ref = written(
+        await new FileResourceStore(root).write({ kind, text: 'x' }),
+      );
+      const store = new FileResourceStore(root);
+      await rename(join(root, subdirectory), join(root, 'old'));
+      await mkdir(join(root, subdirectory));
+      await assert.rejects(store.list());
+      await assert.rejects(store.read(ref.uri));
+    });
+  }
+
+  it('a read-only directory of 26.5 starts, lists and reads as before; a write of a new kind fails and makes nothing', async () => {
+    // Permissions do not hold for root.
+    if (!posix || process.getuid?.() === 0) return;
+    await mkdir(join(root, 'scripts'));
+    await mkdir(join(root, 'checkpoints'));
+    await recordFile('scripts', ID, valid(), 'a'.repeat(64));
+    await chmod(root, 0o500);
+    try {
+      const store = standaloneResourceStore({ directory: root });
+      assert.deepEqual(
+        (await store.list(undefined)).map((ref) => ref.uri),
+        [URI],
+      );
+      assert.equal((await store.read(undefined, URI))?.text, 'return 26');
+      for (const [kind] of OWN_KINDS) {
+        await assert.rejects(store.write(alice, { kind, text: 'x' }));
+      }
+      assert.deepEqual((await readdir(root)).sort(), [
+        'checkpoints',
+        'scripts',
+      ]);
+    } finally {
+      await chmod(root, 0o700);
+    }
+  });
+
+  it('files the store did not write are no resources', async () => {
+    const store = new FileResourceStore(root);
+    for (const [, subdirectory] of OWN_KINDS) {
+      await mkdir(join(root, subdirectory));
+      await writeFile(join(root, subdirectory, 'SKILL.md'), '---\n');
+      await writeFile(join(root, subdirectory, 'own.yaml'), 'name: x\n');
+      await writeFile(join(root, subdirectory, `${ID}.json`), '{}');
+    }
+    await mkdir(join(root, 'notes'));
+    await writeFile(join(root, 'notes', `${ID}.json`), '{}');
+    assert.deepEqual(await store.list(), []);
+    assert.equal(await store.read(URI), undefined);
+    assert.equal(await store.discard(URI), false);
   });
 });
 
@@ -696,18 +883,30 @@ describe('scopes (#474): session, and global where a directory is configured', (
       'transfer',
       'script',
       'checkpoint',
+      'guide',
+      'profile',
+      'prompt',
     ]);
-    assert.deepEqual(GLOBAL_RESOURCE_SCOPE.kinds, ['script', 'checkpoint']);
+    assert.deepEqual(GLOBAL_RESOURCE_SCOPE.kinds, [
+      'script',
+      'checkpoint',
+      'guide',
+      'profile',
+      'prompt',
+    ]);
     const memory: IResourceStore = new MemoryResourceStore();
     assert.equal(memory.scopes, undefined);
   });
 
-  it('without scope: by kind, as before — a transfer in the session, a script and a checkpoint global', async () => {
+  it('without scope: by kind, as before — a transfer in the session, every other kind global', async () => {
     const store = standaloneResourceStore({ directory: join(root, 'dir') });
     for (const [kind, scope] of [
       ['transfer', 'session'],
       ['script', 'global'],
       ['checkpoint', 'global'],
+      ['guide', 'global'],
+      ['profile', 'global'],
+      ['prompt', 'global'],
     ] as const) {
       assert.equal(
         written(await store.write(alice, { kind, text: 'x' })).scope,

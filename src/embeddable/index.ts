@@ -195,6 +195,7 @@ export {
  * and checked once when a server is built (`offeredResourceScopes`).
  */
 export {
+  type AnyResourceKind,
   DEFAULT_RESOURCE_MAX_MB,
   descriptionOf,
   type IResourceStore,

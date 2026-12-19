@@ -14,6 +14,7 @@ import {
   scriptSignature,
 } from '../scriptHeader/index.js';
 import {
+  type AnyResourceKind,
   descriptionOf,
   isPrintableResourceText,
   RESOURCE_DESCRIPTION_WORDS,
@@ -218,7 +219,7 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
         .enum(RESOURCE_KINDS)
         .default('transfer')
         .describe(
-          "transfer: data handed between calls; script: JavaScript, run by its uri as script_uri; checkpoint: saved results. Where it is kept is the server's store's.",
+          "transfer: data handed between calls; script: JavaScript, run by its uri as script_uri; checkpoint: saved results; guide: a SKILL.md document; profile: a tool profile in YAML; prompt: an MCP prompt in Markdown. Where it is kept is the server's store's.",
         ),
       text: z.string().describe('The text to store.'),
       mime_type: z
@@ -229,7 +230,10 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
         .describe('The MIME type of the text.'),
       ...descriptionField(SCRIPT_NOTE_RESOURCE),
     };
-    const written = async (context: HandlerContext, input: ResourceInput) => {
+    const written = async (
+      context: HandlerContext,
+      input: ResourceInput<AnyResourceKind>,
+    ) => {
       const described =
         input.kind === 'script'
           ? scriptDescription(input.text, input.description)

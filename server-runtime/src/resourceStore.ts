@@ -8,10 +8,10 @@
  * ## The scopes (`standaloneResourceStore`)
  *
  * - A **session** resource lives in memory under the session key: every
- *   `transfer`, and a `script` or `checkpoint` where no directory is
- *   configured or the write asks for `session`. It ends by its discard or
- *   by its session's end (`endSession`).
- * - A **global** resource is a `script` or `checkpoint` on disk, where the
+ *   `transfer`, and every other kind where no directory is configured or
+ *   the write asks for `session`. It ends by its discard or by its
+ *   session's end (`endSession`).
+ * - A **global** resource is one of any kind but `transfer` on disk, where the
  *   operator configured a directory: every caller of the server reads,
  *   lists and discards it, from any long session, and with no session at
  *   all.
@@ -29,11 +29,16 @@
  * `checkpoints/` subdirectories are created when missing (mode `0700`),
  * then each is `lstat`ed as configured — not a resolved path — and must be
  * a directory, not a link; its device and inode are recorded. Any failure
- * throws `ResourceDirectoryRefusal`: the start stops.
+ * throws `ResourceDirectoryRefusal`: the start stops. `guides/`,
+ * `profiles/` and `prompts/` (26.6.0) are not created then, so a read-only directory
+ * without them still starts: one that is there passes the same check, one
+ * that is missing holds nothing and is made by the first write into it
+ * (mode `0700`). Where one appears after the start, by this store's write or
+ * another server's, the first operation that meets it checks and records
+ * it.
  *
  * Every later operation keeps the invariant "every file the store opens,
- * creates or removes is an entry of one of the two subdirectories recorded
- * at start" by one mechanism, the same for read, write, list and discard:
+ * creates or removes is an entry of one of the subdirectories recorded" by one mechanism, the same for read, write, list and discard:
  *
  * 1. **Reach** (`reach`): `lstat` of the configured directory and of the
  *    subdirectory, each a directory (not a link) whose device and inode are
@@ -78,6 +83,7 @@ import {
 } from 'node:fs/promises';
 import { isAbsolute, join, sep } from 'node:path';
 import {
+  type AnyResourceKind,
   DEFAULT_RESOURCE_MAX_MB,
   descriptionOf,
   type IResourceStore,
@@ -90,7 +96,6 @@ import {
   RESOURCE_URI_LENGTH,
   RESOURCE_URI_PREFIX,
   type ResourceInput,
-  type ResourceKind,
   type ResourceRecord,
   type ResourceReference,
   type ResourceRefused,
@@ -127,7 +132,7 @@ function boundOf(options: ResourceStoreOptions): Bound {
 
 /** The input checked against the store's domain: refused for its size, thrown outside the domain. */
 function admitted(
-  input: ResourceInput,
+  input: ResourceInput<AnyResourceKind>,
   bound: Bound,
 ): ResourceTooLarge | undefined {
   const problem = resourceInputProblem(input, bound.bytes);
@@ -140,7 +145,7 @@ function admitted(
 }
 
 function newRecord(
-  input: ResourceInput,
+  input: ResourceInput<AnyResourceKind>,
   scope: 'session' | 'global',
 ): ResourceRecord {
   return {
@@ -163,7 +168,7 @@ function referenceOf(record: ResourceRecord): ResourceReference {
  * Session resources in memory, under the session key: no expiry, no count,
  * no total. Each ends by its discard or by its session's end.
  */
-export class MemoryResourceStore implements IResourceStore {
+export class MemoryResourceStore implements IResourceStore<AnyResourceKind> {
   private readonly sessions = new Map<
     SessionKey,
     Map<string, ResourceRecord>
@@ -176,7 +181,7 @@ export class MemoryResourceStore implements IResourceStore {
 
   async write(
     key: SessionKey,
-    input: ResourceInput,
+    input: ResourceInput<AnyResourceKind>,
   ): Promise<ResourceReference | ResourceTooLarge> {
     const refused = admitted(input, this.bound);
     if (refused !== undefined) return refused;
@@ -216,18 +221,27 @@ export class MemoryResourceStore implements IResourceStore {
   }
 }
 
-/** The kinds kept on disk, each in its subdirectory (the layout of 26.5.0). */
+/** The kinds kept on disk, each in its subdirectory (the first two: the layout of 26.5.0). */
 const SUBDIRECTORIES = {
   script: 'scripts',
   checkpoint: 'checkpoints',
+  guide: 'guides',
+  profile: 'profiles',
+  prompt: 'prompts',
 } as const;
 type StoredKind = keyof typeof SUBDIRECTORIES;
-const STORED_KINDS: readonly StoredKind[] = ['script', 'checkpoint'];
+/** The kinds whose subdirectory the start creates; the others' is made at the first write. */
+const KINDS_MADE_AT_START = ['script', 'checkpoint'] as const;
+const KINDS_MADE_AT_WRITE = ['guide', 'profile', 'prompt'] as const;
+const STORED_KINDS: readonly StoredKind[] = Object.freeze([
+  ...KINDS_MADE_AT_START,
+  ...KINDS_MADE_AT_WRITE,
+]);
 
-const isStoredKind = (kind: ResourceKind): kind is StoredKind =>
-  kind === 'script' || kind === 'checkpoint';
+const storedKindOf = (kind: JsonValue | undefined): StoredKind | undefined =>
+  STORED_KINDS.find((stored) => stored === kind);
 
-/** A directory recorded at start: where it is, and which one it is. */
+/** A recorded directory: where it is, and which one it is. */
 interface RecordedDirectory {
   readonly path: string;
   readonly dev: bigint;
@@ -236,7 +250,7 @@ interface RecordedDirectory {
 
 /** The start of a file store refused: its words name no path. */
 export const RESOURCE_DIRECTORY_REFUSAL_WORDS =
-  'the resource directory and its scripts and checkpoints subdirectories must be directories reached without following a link (created when missing, mode 0700)';
+  'the resource directory and its scripts, checkpoints, guides, profiles and prompts subdirectories must be directories reached without following a link (the directory, scripts and checkpoints are created at start when missing, mode 0700)';
 
 /** The file store's start failed: the configured directory cannot be used. */
 export class ResourceDirectoryRefusal extends Error {
@@ -249,7 +263,7 @@ export class ResourceDirectoryRefusal extends Error {
 /** A directory or an entry is not the one recorded or looked up: nothing is read or written. */
 class ConfinementBroken extends Error {
   constructor() {
-    super('the resource directory is not the one recorded at start');
+    super('the resource directory is not the one recorded');
     this.name = 'ConfinementBroken';
   }
 }
@@ -271,12 +285,45 @@ function recordedDirectory(path: string): RecordedDirectory {
   return { path, dev: stat.dev, ino: stat.ino };
 }
 
+/** `recordedDirectory`, or `undefined` where nothing is at `path`. */
+function recordedWhenPresent(path: string): RecordedDirectory | undefined {
+  try {
+    return recordedDirectory(path);
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT') return undefined;
+    throw error;
+  }
+}
+
 /** Creates `path` when missing, mode `0700`; an existing entry is checked after. */
 function createdWhenMissing(path: string, recursive: boolean): void {
   try {
     mkdirSync(path, { recursive, mode: 0o700 });
   } catch (error) {
     if (errorCode(error) !== 'EEXIST') throw error;
+  }
+}
+
+/** The directory at `path`, not a link; `undefined` where nothing is there. */
+async function directoryAt(
+  path: string,
+): Promise<RecordedDirectory | undefined> {
+  let stat: BigIntStats;
+  try {
+    stat = await lstat(path, { bigint: true });
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT') return undefined;
+    throw new ConfinementBroken();
+  }
+  if (!stat.isDirectory()) throw new ConfinementBroken();
+  return { path, dev: stat.dev, ino: stat.ino };
+}
+
+/** Refuses a directory that is not the one `recorded` any more. */
+async function unchanged(recorded: RecordedDirectory): Promise<void> {
+  const now = await directoryAt(recorded.path);
+  if (now?.dev !== recorded.dev || now.ino !== recorded.ino) {
+    throw new ConfinementBroken();
   }
 }
 
@@ -307,22 +354,23 @@ function resourceId(uri: string): string | undefined {
 /** The opened, validated record of an entry; its descriptor stays open for a discard. */
 interface Validated {
   readonly record: ResourceRecord;
+  /** The recorded subdirectory the entry is in. */
+  readonly directory: RecordedDirectory;
   readonly handle: FileHandle;
   readonly opened: BigIntStats;
 }
 
 /**
- * Global resources on disk: `<dir>/scripts/<id>.json`,
- * `<dir>/checkpoints/<id>.json`, each `{owner, record}` (the 26.5.0 layout).
+ * Global resources on disk: `<id>.json` in the kind's subdirectory of
+ * `<dir>` (`SUBDIRECTORIES`), each `{owner, record}` (the 26.5.0 layout).
  * `owner` is written `null` and read nowhere: a 26.5.0 record's owner key
  * is ignored, so it is global like the rest. The global half of
  * `standaloneResourceStore`; not a store of session resources.
  */
 export class FileResourceStore {
   private readonly root: RecordedDirectory;
-  private readonly subdirectories: Readonly<
-    Record<StoredKind, RecordedDirectory>
-  >;
+  /** The subdirectories recorded: at start, or when first made or met. */
+  private readonly subdirectories = new Map<StoredKind, RecordedDirectory>();
   private readonly bound: Bound;
   /** The largest record on disk this store reads (spec §3.4). */
   readonly recordMax: number;
@@ -343,52 +391,64 @@ export class FileResourceStore {
     try {
       createdWhenMissing(path, true);
       this.root = recordedDirectory(path);
-      const subdirectory = (kind: StoredKind): RecordedDirectory => {
+      for (const kind of KINDS_MADE_AT_START) {
         const sub = under(path, SUBDIRECTORIES[kind]);
         createdWhenMissing(sub, false);
-        return recordedDirectory(sub);
-      };
-      this.subdirectories = {
-        script: subdirectory('script'),
-        checkpoint: subdirectory('checkpoint'),
-      };
+        this.subdirectories.set(kind, recordedDirectory(sub));
+      }
+      for (const kind of KINDS_MADE_AT_WRITE) {
+        const sub = recordedWhenPresent(under(path, SUBDIRECTORIES[kind]));
+        if (sub !== undefined) this.subdirectories.set(kind, sub);
+      }
     } catch {
       throw new ResourceDirectoryRefusal();
     }
   }
 
-  /** Steps 1 and 5: the directory and the subdirectory are the ones recorded. */
-  private async reach(kind: StoredKind): Promise<RecordedDirectory> {
-    const sub = this.subdirectories[kind];
-    for (const recorded of [this.root, sub]) {
-      let stat: BigIntStats;
-      try {
-        stat = await lstat(recorded.path, { bigint: true });
-      } catch {
-        throw new ConfinementBroken();
-      }
-      if (
-        !stat.isDirectory() ||
-        stat.dev !== recorded.dev ||
-        stat.ino !== recorded.ino
-      ) {
-        throw new ConfinementBroken();
-      }
+  /**
+   * Steps 1 and 5: the directory and the subdirectory are the ones
+   * recorded. `undefined` where the subdirectory was never made. One met
+   * for the first time is checked as at start and recorded, between two
+   * checks of the configured directory.
+   */
+  private async reach(
+    kind: StoredKind,
+  ): Promise<RecordedDirectory | undefined> {
+    await unchanged(this.root);
+    if (!this.subdirectories.has(kind)) {
+      const path = under(this.root.path, SUBDIRECTORIES[kind]);
+      const met = await directoryAt(path);
+      if (met === undefined) return undefined;
+      await unchanged(this.root);
+      // Another operation may have recorded it meanwhile: that one stands.
+      if (!this.subdirectories.has(kind)) this.subdirectories.set(kind, met);
     }
+    const sub = this.subdirectories.get(kind);
+    if (sub !== undefined) await unchanged(sub);
     return sub;
   }
 
+  /** `reach` for a write: the subdirectory is made where it was not yet (mode `0700`). */
+  private async reachForWrite(kind: StoredKind): Promise<RecordedDirectory> {
+    const reached = await this.reach(kind);
+    if (reached !== undefined) return reached;
+    createdWhenMissing(under(this.root.path, SUBDIRECTORIES[kind]), false);
+    const made = await this.reach(kind);
+    if (made === undefined) throw new ConfinementBroken();
+    return made;
+  }
+
   async write(
-    input: ResourceInput,
+    input: ResourceInput<AnyResourceKind>,
   ): Promise<ResourceReference | ResourceTooLarge> {
     const refused = admitted(input, this.bound);
     if (refused !== undefined) return refused;
-    const kind = input.kind;
-    if (!isStoredKind(kind))
+    const kind = storedKindOf(input.kind);
+    if (kind === undefined)
       throw new TypeError(RESOURCE_INPUT_OUTSIDE_DOMAIN_WORDS);
     const record = newRecord(input, 'global');
     const id = record.uri.slice(RESOURCE_URI_PREFIX.length);
-    const sub = await this.reach(kind);
+    const sub = await this.reachForWrite(kind);
     const path = under(sub.path, `${id}.json`);
     const handle = await open(
       path,
@@ -441,11 +501,12 @@ export class FileResourceStore {
     return undefined;
   }
 
-  /** Every valid record of both subdirectories; what fails the read's checks is skipped. */
+  /** Every valid record of every subdirectory; what fails the read's checks is skipped. */
   async list(): Promise<readonly ResourceReference[]> {
     const references: ResourceReference[] = [];
     for (const kind of STORED_KINDS) {
       const sub = await this.reach(kind);
+      if (sub === undefined) continue;
       const names = await readdir(sub.path);
       await this.reach(kind);
       for (const name of names) {
@@ -482,8 +543,8 @@ export class FileResourceStore {
       const validated = await this.validated(kind, id);
       if (validated === undefined) continue;
       try {
-        const sub = await this.reach(kind);
-        const path = under(sub.path, `${id}.json`);
+        const path = under(validated.directory.path, `${id}.json`);
+        await this.reach(kind);
         let entry: BigIntStats;
         try {
           entry = await lstat(path, { bigint: true });
@@ -525,6 +586,7 @@ export class FileResourceStore {
     id: string,
   ): Promise<Validated | undefined> {
     const sub = await this.reach(kind);
+    if (sub === undefined) return undefined;
     const path = under(sub.path, `${id}.json`);
     let entry: BigIntStats;
     try {
@@ -564,7 +626,7 @@ export class FileResourceStore {
       const record = this.recordOf(parsed, RESOURCE_URI_PREFIX + id);
       if (record === undefined) return undefined;
       kept = true;
-      return { record, handle, opened };
+      return { record, directory: sub, handle, opened };
     } finally {
       if (!kept) await handle.close();
     }
@@ -578,14 +640,14 @@ export class FileResourceStore {
    */
   private recordOf(parsed: JsonValue, uri: string): ResourceRecord | undefined {
     const at = (field: string) => jsonAt(parsed, 'record', field);
-    const kind = at('kind');
+    const kind = storedKindOf(at('kind'));
     const text = at('text');
     const mimeType = at('mime_type');
     const description = at('description');
     if (
       !isAbsentOrPrintable(description) ||
       at('uri') !== uri ||
-      (kind !== 'script' && kind !== 'checkpoint') ||
+      kind === undefined ||
       typeof text !== 'string' ||
       typeof mimeType !== 'string' ||
       mimeType.length < 1 ||
@@ -707,7 +769,7 @@ export interface StandaloneResourceStoreOptions extends ResourceStoreOptions {
 export const SESSION_RESOURCE_SCOPE: ResourceScopeInfo = Object.freeze({
   name: 'session',
   description:
-    'kept for this long session only, until it is discarded or the session ends; any kind; without scope, every transfer, and a script or checkpoint where the server keeps no global resources',
+    'kept for this long session only, until it is discarded or the session ends; any kind; without scope, every transfer, and every other kind where the server keeps no global resources',
   kinds: RESOURCE_KINDS,
 });
 
@@ -715,14 +777,14 @@ export const SESSION_RESOURCE_SCOPE: ResourceScopeInfo = Object.freeze({
 export const GLOBAL_RESOURCE_SCOPE: ResourceScopeInfo = Object.freeze({
   name: 'global',
   description:
-    'kept on the server for every caller, from any session, until it is discarded; script and checkpoint only; without scope, every script and checkpoint',
-  kinds: Object.freeze(['script', 'checkpoint'] as const),
+    'kept on the server for every caller, from any session, until it is discarded; any kind but transfer; without scope, every kind but transfer',
+  kinds: STORED_KINDS,
 });
 
 /**
- * The launchers' store: transfers — and scripts and checkpoints where no
- * directory is configured — are session resources in memory; scripts and
- * checkpoints are global on disk where one is; operator scripts are read
+ * The launchers' store: transfers — and every other kind where no
+ * directory is configured — are session resources in memory; every kind but
+ * `transfer` is global on disk where one is; operator scripts are read
  * from their catalog. It offers `session`, and `global` where a directory
  * is configured; a write naming one goes there, and a write naming another
  * scope, or a kind its scope does not take, is refused (`ResourceRefused`).
@@ -731,7 +793,7 @@ export const GLOBAL_RESOURCE_SCOPE: ResourceScopeInfo = Object.freeze({
  */
 export function standaloneResourceStore(
   options: StandaloneResourceStoreOptions = {},
-): IResourceStore {
+): IResourceStore<AnyResourceKind> {
   const own = { ...options };
   const bound = boundOf(own);
   const memory = new MemoryResourceStore({ maxMegabytes: bound.megabytes });

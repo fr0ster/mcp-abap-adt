@@ -71,6 +71,20 @@ const WHOLE_BESIDE_PARTIAL: Advice = {
   names: ['HandlerGetPartial'],
 };
 
+const PART_ENHANCEMENTS = [{ field: 'part', values: ['enhancements'] }];
+
+/** What part `enhancements` of a class leaves out; where its code is read, named where served. */
+const BINDINGS_ALONE: Advice = {
+  text: 'Part `enhancements` lists the source code plugins at a class’s enhancement points; a class enhancement (pre-, post- and overwrite methods, added methods) is not among them.',
+  fieldValues: PART_ENHANCEMENTS,
+};
+const CLASS_BINDINGS: Advice = {
+  text: 'Part `enhancements` lists the source code plugins at a class’s enhancement points; a class enhancement (pre-, post- and overwrite methods, added methods) is not among them: its code is read by `mcp-abap://library/workaround/read-class-enhancement.js`, by the enhancement’s name or by the class.',
+  fieldValues: PART_ENHANCEMENTS,
+  scripts: ['workaround/read-class-enhancement'],
+  otherwise: BINDINGS_ALONE,
+};
+
 /** The partial read: its views and its part reads, on every group that lists it. */
 const PARTIAL: Advice = {
   text: `Answers an object’s structure or chosen parts, several in one call: view \`kinds\` the counts of its elements by type and include, small whatever the object’s size; view \`index\` the elements’ names and addresses, growing with their number; view \`parts\` the elements with their interfaces and short refs — for a large program, even narrowed by element type, a large share of its source; a part read each part as large as its own source, by its address — its type and name, a form \`${ELEMENT_TYPES.programForm}\` — with no structure read first. A function module takes no view: its source or a range of it.`,
@@ -268,11 +282,16 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
   // The whole read beside the partial one: only where the partial read
   // serves the group's objects (sources), never on cds, ddic or rap.
   'class-interface:HandlerGet': {
-    text: `${WHOLE_BESIDE_PARTIAL.text} Part \`enhancements\` lists the source code plugins at a class’s enhancement points; a class enhancement (pre-, post- and overwrite methods, added methods) is not among them: its code is read by \`mcp-abap://library/workaround/read-class-enhancement.js\`, by the enhancement’s name or by the class.`,
+    text: `${WHOLE_BESIDE_PARTIAL.text} ${CLASS_BINDINGS.text}`,
     names: ['HandlerGetPartial'],
-    fieldValues: [{ field: 'part', values: ['enhancements'] }],
+    fieldValues: PART_ENHANCEMENTS,
     scripts: ['workaround/read-class-enhancement'],
-    otherwise: WHOLE_BESIDE_PARTIAL,
+    otherwise: {
+      text: `${WHOLE_BESIDE_PARTIAL.text} ${BINDINGS_ALONE.text}`,
+      names: ['HandlerGetPartial'],
+      fieldValues: PART_ENHANCEMENTS,
+      otherwise: { ...WHOLE_BESIDE_PARTIAL, otherwise: CLASS_BINDINGS },
+    },
   },
   'program-include:HandlerGet': {
     text: `${WHOLE_BESIDE_PARTIAL.text} A \`PROGRAM\` read answers the program’s own source; each of its includes is read as \`INCLUDE\` by the include’s name.`,

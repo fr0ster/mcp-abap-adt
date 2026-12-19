@@ -8,6 +8,7 @@
  * refuses, naming only the accepted ones (as
  * `activateObjectsRefusal.live.test.ts` does).
  */
+import type { TestContext } from 'node:test';
 import {
   configuredSystemKind,
   resolvePackageName,
@@ -67,6 +68,20 @@ export function member(value: unknown, key: string): unknown {
   return typeof value === 'object' && value !== null
     ? Reflect.get(value, key)
     : undefined;
+}
+
+/**
+ * `value`, or the case skipped with `reason`: the system holds nothing the
+ * case could be about, which is no pass.
+ */
+export function orSkipped<T>(
+  t: TestContext,
+  value: T | undefined,
+  reason: string,
+): value is T {
+  if (value !== undefined) return true;
+  t.skip(reason);
+  return false;
 }
 
 /** An answer's JSON payload. */

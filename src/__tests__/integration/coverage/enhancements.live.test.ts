@@ -16,10 +16,17 @@
  *   `conformance/abap-cloud/ENHO-XHH--enh_copy_test_03--03-metadata.body.xml`).
  *   The tool stays served there, and that answer is the tool's (the owner's
  *   decision, 2026-11-29);
- * - compact `HandlerGet` beside each: the spot and the plugin by name, and
- *   the bindings (`part: "enhancements"`) of a program, an include, a class
- *   and a function group SAP delivers, compared with `GetEnhancements` of the
- *   same object: the same implementations, or the same refusal.
+ * - compact `HandlerGet` beside each: the spot and the plugin by name;
+ * - the bindings (`part: "enhancements"`) of a program, an include, a class
+ *   and a function group, against `GetEnhancements` of the same object: the
+ *   same implementations, compared both ways. On premise the hosts come from
+ *   the plugins the search finds: ENHOBJ names the objects each hooks, and
+ *   the first of a type whose bindings core lists is read; a type with none
+ *   is skipped with that reason. On the cloud SAP reads no plugin, so no
+ *   host known to have one is found there: the case states that SAP answers
+ *   the read of a host and refuses none (measured for a class and a function
+ *   group in adt-clients' corpus, `headers/abap-cloud`; not yet for a
+ *   program and an include).
  *
  * The calls go through the in-process server (`throughServer`): these tools
  * answer a JSON content item, which the server's registration serialises to
@@ -35,14 +42,18 @@ import {
   throughServer,
 } from '../helpers/live';
 import { assertEquals } from '../helpers/liveAssert';
-import { member, payloadOf, succeeded } from './ownObjects';
+import { member, orSkipped, payloadOf, succeeded } from './ownObjects';
 
 /** The names a search table lists of `type`: a header, then name, type, … per line. */
-async function found(objectType: string, kind: string): Promise<string[]> {
+async function found(
+  objectType: string,
+  kind: string,
+  mask = '*',
+): Promise<string[]> {
   const table = succeeded(
     `SearchObject ${objectType}`,
     await livePrepare('SearchObject', {
-      object_name: '*',
+      object_name: mask,
       object_type: objectType,
       max_results: 1000,
     }),
@@ -55,54 +66,129 @@ async function found(objectType: string, kind: string): Promise<string[]> {
     .map(([name]) => name ?? '');
 }
 
-/** The `name` of each entry of a list, read by shape, in order. */
-function namesOf(list: unknown): unknown[] {
+/** The distinct `name`s of a list's entries, read by shape, sorted. */
+function namesOf(list: unknown): string[] {
   assert.ok(Array.isArray(list), 'a list of implementations');
-  return list.map((entry) => member(entry, 'name'));
+  return [
+    ...new Set(list.map((entry) => String(member(entry, 'name')))),
+  ].sort();
 }
 
-/**
- * Compact's bindings of an object against core's read of the same one: the
- * same implementations (core lists one entry per plugin's source, so a name
- * may repeat there), or the same refusal of both.
- */
-async function sameAsCore(
-  objectType: string,
-  objectName: string,
-  compact: LiveAnswer,
-  program?: string,
-): Promise<void> {
-  const core = await livePrepare('GetEnhancements', {
+/** Core's read of an object's enhancements. */
+const coreRead = (objectType: HostType, objectName: string) =>
+  livePrepare('GetEnhancements', {
     object_name: objectName,
     object_type: objectType,
     detail: 'full',
-    ...(program === undefined ? {} : { program }),
   });
-  assert.equal(compact.isError, core.isError, compact.text);
-  if (compact.isError) {
-    assert.equal(
-      member(payloadOf(compact), 'status'),
-      member(payloadOf(core), 'status'),
-      compact.text,
-    );
-    return;
-  }
-  const bindings = payloadOf(compact);
-  assert.equal(member(bindings, 'object_name'), objectName);
+
+/** The implementations core's read lists. */
+const coreNames = (read: LiveAnswer): string[] =>
+  namesOf(
+    member(payloadOf(succeeded('GetEnhancements', read)), 'enhancements'),
+  );
+
+/** Compact's bindings of `host`: the object asked, and core's implementations, no fewer and no more. */
+function expectBindings(
+  host: Host,
+  objectType: HostType,
+  compact: LiveAnswer,
+): void {
+  const bindings = payloadOf(succeeded(`HandlerGet ${host.name}`, compact));
+  assert.equal(member(bindings, 'object_name'), host.name);
   assert.equal(member(bindings, 'object_type'), objectType);
-  const listed = new Set(namesOf(member(bindings, 'implementations')));
-  const read = namesOf(member(payloadOf(core), 'enhancements'));
   assert.deepEqual(
-    read.filter((name) => !listed.has(name)),
-    [],
+    namesOf(member(bindings, 'implementations')),
+    host.implementations,
+  );
+}
+
+type HostType = 'program' | 'include' | 'class' | 'function_group';
+
+/** An object, with the implementations core lists of it. */
+interface Host {
+  readonly name: string;
+  readonly implementations: readonly string[];
+}
+
+/** ENHOBJ's object type of each host type. */
+const HOST_OBJECTS: Readonly<Record<HostType, string>> = {
+  program: 'PROG',
+  include: 'REPS',
+  class: 'CLAS',
+  function_group: 'FUGR',
+};
+
+/** `list` in parts of a hundred, what one SQL read names. */
+const inHundreds = (list: readonly string[]): string[][] =>
+  Array.from({ length: Math.ceil(list.length / 100) }, (_, part) =>
+    list.slice(part * 100, (part + 1) * 100),
+  );
+
+/** The objects of `type` `plugins` hook, by ENHOBJ. */
+async function hooked(
+  plugins: readonly string[],
+  type: HostType,
+): Promise<string[]> {
+  const named = plugins.map((name) => `'${name}'`).join(', ');
+  const read = succeeded(
+    'GetSqlQuery ENHOBJ',
+    await livePrepare('GetSqlQuery', {
+      sql_query: `SELECT DISTINCT obj_name FROM enhobj WHERE version = 'A' AND obj_type = '${HOST_OBJECTS[type]}' AND enhname IN ( ${named} )`,
+      row_number: 100,
+      detail: 'medium',
+    }),
+  );
+  const listed = member(payloadOf(read), 'rows');
+  assert.ok(Array.isArray(listed), read.text);
+  return (
+    listed
+      .map((row) => String(member(row, 'OBJ_NAME')))
+      // A function group's main program: compact reads it as its group.
+      .filter((name) => type !== 'program' || !name.startsWith('SAPL'))
   );
 }
 
 /**
- * What the search found: the first BAdI spot and the first source code
- * plugin, with the source core read of it.
+ * The first object of `type` the plugins hook whose bindings core lists some
+ * of; undefined where none does. Hosts SAP refused tell nothing about that:
+ * with one of them and no host found the case fails, with SAP's answer.
  */
-const names: { spot?: string; plugin?: string; source?: unknown } = {};
+async function hostWithPlugins(type: HostType): Promise<Host | undefined> {
+  const plugins = names.plugins ?? [];
+  const tried = new Set<string>();
+  let refused: LiveAnswer | undefined;
+  for (const some of inHundreds(plugins)) {
+    for (const name of await hooked(some, type)) {
+      if (tried.has(name)) continue;
+      tried.add(name);
+      const read = await coreRead(type, name);
+      if (read.isError) {
+        refused ??= read;
+        continue;
+      }
+      const implementations = coreNames(read);
+      if (implementations.length > 0) return { name, implementations };
+    }
+  }
+  if (refused !== undefined) succeeded(`GetEnhancements of a ${type}`, refused);
+  return undefined;
+}
+
+/** The reason a case without a host is skipped with. */
+const noHost = (type: HostType) =>
+  `no ${type} of this system lists a source code plugin the search finds`;
+
+/**
+ * What the search found: the first BAdI spot, the source code plugins, and
+ * the source core read of the first of them.
+ */
+const names: {
+  spot?: string;
+  plugin?: string;
+  plugins?: readonly string[];
+  source?: unknown;
+} = {};
 
 liveSuite(['onprem', 'cloud'], 'Enhancement reads', () => {
   // The search runs on the suite's own runner (the entry's answer, a
@@ -135,53 +221,18 @@ liveSuite(['onprem', 'cloud'], 'Enhancement reads', () => {
       });
       assert.ok(succeeded('HandlerGet spot', read).text.includes(spot));
     });
-
-    it('HandlerGet lists the bindings of a program', async () => {
-      const read = await liveCall('HandlerGet', {
-        object_type: 'PROGRAM',
-        part: 'enhancements',
-        program_name: 'SAPMV45A',
-      });
-      await sameAsCore('program', 'SAPMV45A', read);
-    });
-
-    it('HandlerGet lists the bindings of an include', async () => {
-      const read = await liveCall('HandlerGet', {
-        object_type: 'INCLUDE',
-        part: 'enhancements',
-        include_name: 'MV45AFZZ',
-        program: 'SAPMV45A',
-      });
-      await sameAsCore('include', 'MV45AFZZ', read, 'SAPMV45A');
-    });
-
-    it('HandlerGet lists the bindings of a class', async () => {
-      const read = await liveCall('HandlerGet', {
-        object_type: 'CLASS',
-        part: 'enhancements',
-        class_name: 'CL_GUI_ALV_GRID',
-      });
-      await sameAsCore('class', 'CL_GUI_ALV_GRID', read);
-    });
-
-    it('HandlerGet lists the bindings of a function group', async () => {
-      const read = await liveCall('HandlerGet', {
-        object_type: 'FUNCTION_GROUP',
-        part: 'enhancements',
-        function_group_name: 'SLVC_FULLSCREEN',
-      });
-      await sameAsCore('function_group', 'SLVC_FULLSCREEN', read);
-    });
   });
 });
 
 liveSuite(['onprem'], 'Source code plugin reads', () => {
   it('the search finds a source code plugin', async () => {
-    const [plugin] = await found('ENHO', 'ENHO/XHH');
+    const plugins = await found('ENHO', 'ENHO/XHH');
+    const [plugin] = plugins;
     if (plugin === undefined) {
       throw new Error('the search found no source code plugin');
     }
     names.plugin = plugin;
+    names.plugins = plugins;
   });
 
   describe('through the server', () => {
@@ -216,14 +267,48 @@ liveSuite(['onprem'], 'Source code plugin reads', () => {
       assert.equal(member(payload, 'source_code'), source);
     });
 
-    it('the bindings of a standard program name the plugins added to it', async () => {
+    it('HandlerGet lists the plugins of a program as GetEnhancements does', async (t) => {
+      const host = await hostWithPlugins('program');
+      if (!orSkipped(t, host, noHost('program'))) return;
       const read = await liveCall('HandlerGet', {
         object_type: 'PROGRAM',
         part: 'enhancements',
-        program_name: 'SAPMV45A',
+        program_name: host.name,
       });
-      const bindings = payloadOf(succeeded('HandlerGet bindings', read));
-      assert.notEqual(namesOf(member(bindings, 'implementations')).length, 0);
+      expectBindings(host, 'program', read);
+    });
+
+    it('HandlerGet lists the plugins of an include as GetEnhancements does', async (t) => {
+      const host = await hostWithPlugins('include');
+      if (!orSkipped(t, host, noHost('include'))) return;
+      const read = await liveCall('HandlerGet', {
+        object_type: 'INCLUDE',
+        part: 'enhancements',
+        include_name: host.name,
+      });
+      expectBindings(host, 'include', read);
+    });
+
+    it('HandlerGet lists the plugins of a class as GetEnhancements does', async (t) => {
+      const host = await hostWithPlugins('class');
+      if (!orSkipped(t, host, noHost('class'))) return;
+      const read = await liveCall('HandlerGet', {
+        object_type: 'CLASS',
+        part: 'enhancements',
+        class_name: host.name,
+      });
+      expectBindings(host, 'class', read);
+    });
+
+    it('HandlerGet lists the plugins of a function group as GetEnhancements does', async (t) => {
+      const host = await hostWithPlugins('function_group');
+      if (!orSkipped(t, host, noHost('function_group'))) return;
+      const read = await liveCall('HandlerGet', {
+        object_type: 'FUNCTION_GROUP',
+        part: 'enhancements',
+        function_group_name: host.name,
+      });
+      expectBindings(host, 'function_group', read);
     });
   });
 });
@@ -286,6 +371,78 @@ liveSuite(['cloud'], 'Source code plugin reads refused', () => {
       });
       assert.equal(read.isError, true, read.text);
       assert.equal(member(payloadOf(read), 'status'), 403, read.text);
+    });
+  });
+});
+
+liveSuite(['cloud'], 'Enhancement bindings of a host', () => {
+  const hosts: Partial<Record<HostType, string>> = {};
+  it('the search names an object of each type', async () => {
+    const [program] = await found('PROG', 'PROG/P');
+    if (program !== undefined) hosts.program = program;
+    const [include] = await found('PROG', 'PROG/I');
+    if (include !== undefined) hosts.include = include;
+    const [ownClass] = await found('CLAS', 'CLAS/OC', 'Z*');
+    if (ownClass !== undefined) hosts.class = ownClass;
+    const [ownGroup] = await found('FUGR', 'FUGR/F', 'Z*');
+    if (ownGroup !== undefined) hosts.function_group = ownGroup;
+  });
+
+  describe('through the server', () => {
+    throughServer();
+
+    it('SAP answers the bindings of a program, the same on both sets', async (t) => {
+      const name = hosts.program;
+      if (!orSkipped(t, name, 'the search finds no program on this system'))
+        return;
+      const read = await liveCall('HandlerGet', {
+        object_type: 'PROGRAM',
+        part: 'enhancements',
+        program_name: name,
+      });
+      const implementations = coreNames(await coreRead('program', name));
+      expectBindings({ name, implementations }, 'program', read);
+    });
+
+    it('SAP answers the bindings of an include, the same on both sets', async (t) => {
+      const name = hosts.include;
+      if (!orSkipped(t, name, 'the search finds no include on this system'))
+        return;
+      const read = await liveCall('HandlerGet', {
+        object_type: 'INCLUDE',
+        part: 'enhancements',
+        include_name: name,
+      });
+      const implementations = coreNames(await coreRead('include', name));
+      expectBindings({ name, implementations }, 'include', read);
+    });
+
+    it('SAP answers the bindings of a class, the same on both sets', async (t) => {
+      const name = hosts.class;
+      if (!orSkipped(t, name, 'the search finds no class on this system'))
+        return;
+      const read = await liveCall('HandlerGet', {
+        object_type: 'CLASS',
+        part: 'enhancements',
+        class_name: name,
+      });
+      const implementations = coreNames(await coreRead('class', name));
+      expectBindings({ name, implementations }, 'class', read);
+    });
+
+    it('SAP answers the bindings of a function group, the same on both sets', async (t) => {
+      const name = hosts.function_group;
+      if (
+        !orSkipped(t, name, 'the search finds no function_group on this system')
+      )
+        return;
+      const read = await liveCall('HandlerGet', {
+        object_type: 'FUNCTION_GROUP',
+        part: 'enhancements',
+        function_group_name: name,
+      });
+      const implementations = coreNames(await coreRead('function_group', name));
+      expectBindings({ name, implementations }, 'function_group', read);
     });
   });
 });

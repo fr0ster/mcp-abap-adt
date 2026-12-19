@@ -1641,6 +1641,56 @@ for (const set of SETS) {
       assert.equal(edge.to, 'PROG SAPDBZLDB');
       assert.deepEqual(edge.kinds, ['enhancement']);
     });
+
+    it('reads the bindings of a function group’s main program as its group’s; a plugin they give no source of is read by its name, else a gap', async () => {
+      const server = new FixtureServer();
+      const answer = await corpusOf(set, server, {
+        root: { type: 'PROG', name: 'ZROOT_GRP' },
+        packages: ['ZFIX_PKG', 'ZFIX_SUB'],
+      });
+      // `PERFORM … IN PROGRAM saplstd`: the group STD, asked as a group (the
+      // fixture refuses another type).
+      const asked = server.calls
+        .filter(
+          (call) =>
+            call.name === 'GetEnhancements' ||
+            objectOf(call.args).part === 'enhancements',
+        )
+        .map((call) => {
+          const { object_type, object_name } = objectOf(call.args);
+          return [object_type, object_name];
+        });
+      assert.deepEqual(asked, [
+        [set === 'core' ? 'function_group' : 'FUNCTION_GROUP', 'STD'],
+      ]);
+      const bare = entryOf(server, answer, 'ZENH_BARE');
+      assert.deepEqual(
+        [bare.kind, bare.changes, bare.units],
+        ['enhancement', 'FUGR/F STD', 1],
+      );
+      assert.equal(
+        server.described('ENHO ZENH_BARE / enhancement ZENH_BARE: full code')
+          ?.text,
+        "  WRITE 'bare'.",
+      );
+      const lost = entryOf(server, answer, 'ZENH_LOST');
+      assert.deepEqual([lost.changes, lost.units], ['FUGR/F STD', 0]);
+      const index = resourceJson(server, stringOf(answer.index_uri));
+      const unread = listOf(index.gaps)
+        .map(objectOf)
+        .filter((gap) =>
+          ['STD', 'ZENH_BARE', 'ZENH_LOST'].includes(
+            stringOf(gap.object_name ?? ''),
+          ),
+        );
+      assert.deepEqual(
+        unread.map((gap) => gap.object_name),
+        ['ZENH_LOST'],
+      );
+      assert.ok(
+        stringOf(unread[0]?.message ?? null).includes('no source to read'),
+      );
+    });
   });
 }
 

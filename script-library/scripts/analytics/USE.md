@@ -146,8 +146,8 @@ SAP once and kept in resources.
       step outside, else by its name (`GetEnhancementImpl`; on compact `HandlerGet`
       `ENHANCEMENT_IMPLEMENTATION`), each a development unit
       `ENHO <NAME> / enhancement <NAME>: full code`, linked to the object it hooks where that is
-      known (the hooked object, or ENHOBJ through the SQL read); one whose source SAP refuses is
-      listed unread, a gap;
+      known (the hooked object, or ENHOBJ through the SQL read); one the hooked object's read gives
+      no source of is read by its name, and one no read answers is listed unread, a gap;
     - a BAdI implementation (`BADI_IMPL`, through the SQL read): listed, linked to its
       enhancement spot, with `implementation`, its implementing classes, each read as an object of
       the development; without the SQL read its class is not known, and it is a gap;

@@ -1852,21 +1852,18 @@ async function listEnhancements(readNames, known) {
 /**
  * The enhancement implementations the development holds: those that hook
  * the standard objects the walk reached one step outside it (HandlerGet
- * part enhancements per object), kept when they are in the development's requests, or in its
- * package hierarchy (their packages in one batch). Each is a development
- * unit, its source read; the standard object stays a boundary node.
+ * part enhancements per object), kept when they are in the development's
+ * requests, or in its package hierarchy (their packages in one batch). Each
+ * is a development unit, its source the bindings' or, where they carry none,
+ * the read's by its name; with neither it is listed unread, a gap. The
+ * standard object stays a boundary node.
  */
 async function readEnhancements(boundaries) {
   const kinds = { 'PROG/P': 'PROGRAM', 'CLAS/OC': 'CLASS', 'FUGR/F': 'FUNCTION_GROUP' };
-  // A group's main program SAPL<group> is read as its group: the set refuses it as a program.
-  const hostOf = (object) =>
-    object.type === 'PROG/P' && object.name.startsWith('SAPL') && object.name.length > 4
-      ? { object_type: 'FUNCTION_GROUP', object_name: object.name.slice(4) }
-      : { object_type: kinds[object.type], object_name: object.name };
   const hooked = boundaries.filter((object) => kinds[object.type] !== undefined);
   const read = await inLanes(hooked, async (object, key) => {
     try {
-      const answer = await call('HandlerGet', { ...hostOf(object), part: 'enhancements', detail: 'medium' }, key);
+      const answer = await call('HandlerGet', { object_type: kinds[object.type], object_name: object.name, part: 'enhancements', detail: 'medium' }, key);
       return { found: (answer.enhancements ?? []).map((enhancement) => ({ object, enhancement })) };
     } catch (error) {
       return {
@@ -1890,15 +1887,30 @@ async function readEnhancements(boundaries) {
   const kept = all.filter(
     (each) => requested.has(each.name) || development.packages.has(String(packages.get(`ENHO ${each.name}`) ?? '').toUpperCase()),
   );
-  return inLanes(kept, async ({ object, enhancement, name }, key) =>
-    enhancementEntry(
-      name,
-      String(enhancement.sourceCode ?? ''),
-      `${object.type} ${object.name}`,
-      packages.get(`ENHO ${name}`),
-      key,
-    ),
-  );
+  const answered = await inLanes(kept, async ({ object, enhancement, name }, key) => {
+    const changes = `${object.type} ${object.name}`;
+    const pkg = packages.get(`ENHO ${name}`);
+    let text = enhancement.sourceCode;
+    let why = 'the bindings of the object it hooks and the read by its name answered no source';
+    if (!text) {
+      try {
+        text = await readHook(name, key);
+      } catch (error) {
+        why = `its source could not be read: ${String(error?.message ?? error)}`;
+      }
+    }
+    return text
+      ? { entry: await enhancementEntry(name, text, changes, pkg, key) }
+      : {
+          gap: { object_type: 'ENHO', object_name: name, code: 'enhancement_unread', message: why },
+          entry: await enhancementListed(name, 'ENHO/XHH', changes, pkg, [], key),
+        };
+  });
+  // The gaps in the plugins' order, not the order their reads end in.
+  for (const each of answered) {
+    if (each.gap !== undefined) modificationGaps.push(each.gap);
+  }
+  return answered.map((each) => each.entry);
 }
 
 /** A source code plugin's code, read by its name alone (HandlerGet ENHANCEMENT_IMPLEMENTATION). */

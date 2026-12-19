@@ -17,6 +17,7 @@
     "rootDir": "./src",
     "outDir": "./dist",
     "paths": {
+      "@mcp-abap-adt/lib/compact-shared": ["../dist/lib/compact/index.d.ts"],
       "@mcp-abap-adt/lib/embeddable": ["../dist/embeddable/index.d.ts"]
     }
   },

@@ -61,7 +61,6 @@ import {
   rows,
   sections,
   type TextResult,
-  terseListing,
   values,
   type Written,
   wholeEntries,
@@ -90,11 +89,7 @@ import {
   endsTheCall,
   nodeItemsOf,
 } from '../../../lib/strategies/packageWalk';
-import {
-  attributeOf,
-  parseStructure,
-  walkStructure,
-} from '../../../lib/strategies/reading';
+import { attributeOf, walkStructure } from '../../../lib/strategies/reading';
 import { ourUtils } from '../../../lib/strategies/resultSets';
 import {
   carryingFailure,
@@ -104,12 +99,16 @@ import {
 } from '../../../lib/strategies/step';
 import { thrownAs } from '../../../lib/thrownValue';
 import { logger, return_error } from '../../../lib/utils';
+import { bodyTextOf } from '../../../lib/wireValue';
 import {
   child,
   text,
+  type Visit,
+  type XmlNode,
   type XmlRead,
   entries as xmlEntries,
 } from '../../../lib/xml/tree';
+import { enhancementRootOf } from './enhancementDocument';
 
 /**
  * Raised deliberately by the enhancement helpers. Distinguishes "I decided this
@@ -202,80 +201,112 @@ function endingIn(node: XmlRead, suffix: string): string | undefined {
   return found ? attributeOf(node, found[0]) : undefined;
 }
 
-/**
- * Parses enhancement XML to extract enhancement implementations with their source code
- * @param xmlData - Raw XML response from ADT
- * @returns Array of enhancement implementations
- */
+const IMPLEMENTATION = 'enh:enhancementImplementations';
+const PLUGIN = 'enh:sourceCodePlugin';
+
+type Implementation = {
+  name: string;
+  type: string | undefined;
+  node: XmlNode | undefined;
+  plugin: boolean;
+  sources: XmlNode[];
+};
+
+function implementationName(node: XmlRead): string | undefined {
+  return (
+    attributeOf(node, 'adtcore:name') ??
+    attributeOf(node, 'enh:name') ??
+    endingIn(node, 'name')
+  );
+}
+
+function implementationType(node: XmlRead): string | undefined {
+  return (
+    attributeOf(node, 'adtcore:type') ??
+    attributeOf(node, 'enh:type') ??
+    endingIn(node, 'type')
+  );
+}
+
+/** Both projections identify implementations from the same elements. */
+function implementationsOf(document: string): Implementation[] {
+  const root = enhancementRootOf(document, 'enh:enhancements');
+  if (root === undefined) {
+    throw new EnhancementInputError('Expected an ADT enhancements document');
+  }
+
+  const implementations: Implementation[] = [];
+  const owners = new Map<Visit, Implementation>();
+  let sourceCount = 0;
+  for (const visit of walkStructure({ 'enh:enhancements': root })) {
+    const { name, node, path } = visit;
+    if (name === IMPLEMENTATION || name === PLUGIN) {
+      const ownerName = implementationName(node);
+      if (
+        ownerName &&
+        (name === IMPLEMENTATION || !path.some((parent) => owners.has(parent)))
+      ) {
+        const owner = {
+          name: ownerName,
+          type: implementationType(node),
+          node,
+          plugin: name === PLUGIN,
+          sources: [],
+        };
+        owners.set(visit, owner);
+        implementations.push(owner);
+      }
+    }
+    if (name !== 'enh:source') continue;
+
+    sourceCount++;
+    const around = [...path].reverse();
+    const ownerVisit = around.find((parent) => owners.has(parent));
+    const owner = ownerVisit && owners.get(ownerVisit);
+    const parent = around[0]?.node;
+    if (owner !== undefined) {
+      owner.type ??= implementationType(parent);
+      owner.sources.push(node);
+      continue;
+    }
+
+    // Some documents have source outside a named implementation or plug-in.
+    const named = around.find(
+      (ancestor) =>
+        ancestor.name.toLowerCase().includes('enhancement') &&
+        implementationName(ancestor.node) !== undefined,
+    )?.node;
+    implementations.push({
+      name:
+        implementationName(parent) ??
+        implementationName(named) ??
+        `enhancement_${sourceCount}`,
+      type: implementationType(parent),
+      node: parent,
+      plugin: around[0]?.name === PLUGIN,
+      sources: [node],
+    });
+  }
+  return implementations;
+}
+
+/** Read each source with the name and type of its implementation. */
 export function parseEnhancementsFromXml(
   xmlData: string,
 ): EnhancementImplementation[] {
-  const enhancements: EnhancementImplementation[] = [];
-
-  try {
-    // Every <enh:source> (in walkStructure's order), read through the XML parser:
-    // its text (CDATA included) is the base64 encoded source code.
-    const sources = walkStructure(parseStructure(xmlData)).filter(
-      ({ name }) => name === 'enh:source',
-    );
-    sources.forEach((source, index) => {
-      const enhancement: EnhancementImplementation = {
-        name: `enhancement_${index + 1}`, // Default name if not found in attributes
-        type: 'enhancement',
-      };
-
-      // The implementation a source sits in names it. Every source nests in
-      // `enh:enhancementImplementations adtcore:name="…"`, so the nearest one
-      // around it is its own — a search of the whole preceding document took
-      // its FIRST name, which named all five of SAPMV45A's implementations
-      // after the first (on premise, 2026-09-25). For a document without it,
-      // the element the source sits in names it, else the nearest enclosing
-      // element whose name says enhancement. (The text search named such a
-      // source after the first tag before it mentioning "enhancement" with a
-      // `name=` — typically the root, through its `xmlns:enh` URI — so two
-      // sources in `<a adtcore:name="A">` and `<b adtcore:name="B">` under a
-      // root named ROOT were ROOT, ROOT; they are A, B.)
-      const around = [...source.path].reverse();
-      const owner = around.find(
-        ({ name }) => name === 'enh:enhancementImplementations',
-      )?.node;
-      const parent = around[0]?.node;
-      const named = around.find(
-        ({ name, node }) =>
-          name.toLowerCase().includes('enhancement') &&
-          endingIn(node, 'name') !== undefined,
-      )?.node;
-      const name =
-        attributeOf(owner, 'adtcore:name') ??
-        attributeOf(parent, 'adtcore:name') ??
-        attributeOf(parent, 'enh:name') ??
-        endingIn(parent, 'name') ??
-        endingIn(named, 'name');
-      const type =
-        attributeOf(owner, 'adtcore:type') ??
-        attributeOf(parent, 'adtcore:type') ??
-        attributeOf(parent, 'enh:type') ??
-        endingIn(parent, 'type');
-      if (name) enhancement.name = name;
-      if (type) enhancement.type = type;
-
-      // Decode the base64 source code
-      const base64Source = text(source.node) ?? '';
-      if (base64Source) {
-        enhancement.sourceCode = Buffer.from(base64Source, 'base64').toString(
-          'utf-8',
-        );
-      }
-
-      enhancements.push(enhancement);
+  return implementationsOf(xmlData).flatMap(({ name, type, sources }) => {
+    const implementation = { name, type: type ?? 'enhancement' };
+    if (sources.length === 0) return [implementation];
+    return sources.map((source) => {
+      const base64 = text(source);
+      return base64
+        ? {
+            ...implementation,
+            sourceCode: Buffer.from(base64, 'base64').toString('utf-8'),
+          }
+        : implementation;
     });
-
-    logger?.info(`Parsed ${enhancements.length} enhancement implementations`);
-    return enhancements;
-  } catch (parseError) {
-    logger?.error('Failed to parse enhancement XML:', parseError);
-    return [];
-  }
+  });
 }
 
 /**
@@ -401,7 +432,7 @@ async function determineObjectTypeAndPath(
     let context: string | undefined;
     let mainProgram: string | undefined;
     if (manualProgramContext) {
-      context = `/sap/bc/adt/programs/programs/${manualProgramContext}`;
+      context = programContextUri(manualProgramContext);
       mainProgram = manualProgramContext;
     } else {
       context = includeContextUriOf(metadata);
@@ -490,6 +521,10 @@ function isIncludesFolder(type: string): boolean {
   return type.endsWith('/I');
 }
 
+function programContextUri(program: string): string {
+  return `/sap/bc/adt/programs/programs/${encodeURIComponent(program).toLowerCase()}`;
+}
+
 /**
  * The main program an include's `contextRef` URI names: a program's own name,
  * or `SAPL<group>` for a function group. `undefined` for any other URI.
@@ -529,119 +564,75 @@ async function getIncludesListInternal(
   objectType: 'program' | 'include' | 'class' | 'function_group',
 ): Promise<string[]> {
   const { connection, logger } = context;
-  try {
-    // Classes don't have includes in the traditional sense
-    if (objectType === 'class') {
-      logger?.info(
-        `Classes don't have includes. Returning empty list for class '${objectName}'`,
-      );
-      return [];
-    }
-
-    // A function group's main program is walked as the group.
-    const upper = objectName.toUpperCase();
-    const isGroup =
-      objectType === 'function_group' ||
-      (upper.startsWith('SAPL') && upper.length > 4);
-    const parentName =
-      isGroup && upper.startsWith('SAPL') ? upper.slice(4) : upper;
-    const parentType: AdtCodes<'FUGR/F' | 'PROG/P'> = isGroup
-      ? 'FUGR/F'
-      : 'PROG/P';
-
-    if (objectType === 'include') {
-      logger?.warn(
-        `Include processing: assuming parent program for include ${objectName}`,
-      );
-    }
-
-    // Create AdtClient and get utilities. `ourUtils` — not `resultsFor`'s
-    // generic `structured` reading — because the shape this function needs
-    // (objects at a level, and the type→nodeId pairs to descend into) is
-    // exactly the node reading's level (`utilNodeContents`), the one reading
-    // every node-structure caller reuses rather than re-derives.
-    const client = createAdtClient(connection, logger);
-    const utils = client.getUtils(ourUtils);
-
-    // Step 1: Get root node structure to find the includes node
-    const rootResponse = await withAdtHeaders(
-      context,
-      'utils.fetchNodeStructure',
-      (headers) =>
-        utils.fetchNodeStructure(parentType, parentName, {
-          headers,
-          analyse: analyseException,
-          nodeId: '000000', // Root node
-          withShortDescriptions: true,
-        }),
-    );
-
-    if (!rootResponse.ok) {
-      // SAP's refusal is the method's error as it is, with the step — not an
-      // empty list of includes.
-      throw carryingFailure(
-        new Error(rootResponse.getError().message),
-        rootResponse.getError(),
-        'read node structure',
-      );
-    }
-
-    // Step 2: Find the includes (PROG/I) node id among the type folders.
-    // The includes node is `PROG/I` or `FUGR/I` (SAPMV45A's is FUGR/I,
-    // with PROG/I objects under it — on premise, 2026-09-25).
-    const includesNode = childNodesOf(rootResponse.getResult().value).find(
-      (info) => isIncludesFolder(info.type),
-    );
-
-    if (!includesNode) {
-      logger?.info(`No includes node found for ${objectType} '${objectName}'`);
-      return [];
-    }
-
-    // Step 3: Get includes list using the found node ID
-    const includesResponse = await withAdtHeaders(
-      context,
-      'utils.fetchNodeStructure',
-      (headers) =>
-        utils.fetchNodeStructure(parentType, parentName, {
-          headers,
-          analyse: analyseException,
-          nodeId: includesNode.nodeId,
-          withShortDescriptions: true,
-        }),
-    );
-
-    if (!includesResponse.ok) {
-      throw carryingFailure(
-        new Error(includesResponse.getError().message),
-        includesResponse.getError(),
-        'read includes node',
-      );
-    }
-
-    // Step 4: Names of the objects under that node — de-duplicated, matching
-    // the pre-migration parser's `[...new Set(...)]`.
-    const includeNames = [
-      ...new Set(
-        nodeItemsOf(includesResponse.getResult().value).map((o) => o.name),
-      ),
-    ];
-
+  // Classes don't have includes in the traditional sense
+  if (objectType === 'class') {
     logger?.info(
-      `Found ${includeNames.length} includes for ${objectType} '${objectName}' using SAP ADT API`,
-    );
-    return includeNames;
-  } catch (error) {
-    // SAP's refusal carried with its step, or a credential failure as it
-    // came (adt-clients rejects with it): never an empty list of includes.
-    if (methodFailureOf(error) !== undefined || failureOf(error) !== undefined)
-      throw error;
-    logger?.error(
-      `Failed to get includes list for ${objectType} '${objectName}':`,
-      error,
+      `Classes don't have includes. Returning empty list for class '${objectName}'`,
     );
     return [];
   }
+
+  const { parentName, parentType } = includesParentOf(objectName, objectType);
+
+  if (objectType === 'include') {
+    logger?.warn(
+      `Include processing: assuming parent program for include ${objectName}`,
+    );
+  }
+
+  const parent = { kind: 'node' as const, parentType, parentName };
+  const rootResponse = await sendNodeRead(context, connection, {
+    ...parent,
+    nodeId: '000000',
+  });
+
+  if (!rootResponse.ok) {
+    // SAP's refusal is the method's error as it is, with the step — not an
+    // empty list of includes.
+    throw carryingFailure(
+      new Error(rootResponse.getError().message),
+      rootResponse.getError(),
+      'read node structure',
+    );
+  }
+
+  // Step 2: Find the includes (PROG/I) node id among the type folders.
+  // The includes node is `PROG/I` or `FUGR/I` (SAPMV45A's is FUGR/I,
+  // with PROG/I objects under it — on premise, 2026-09-25).
+  const includesNode = childNodesOf(rootResponse.getResult().value).find(
+    (info) => isIncludesFolder(info.type),
+  );
+
+  if (!includesNode) {
+    logger?.info(`No includes node found for ${objectType} '${objectName}'`);
+    return [];
+  }
+
+  const includesResponse = await sendNodeRead(context, connection, {
+    ...parent,
+    nodeId: includesNode.nodeId,
+  });
+
+  if (!includesResponse.ok) {
+    throw carryingFailure(
+      new Error(includesResponse.getError().message),
+      includesResponse.getError(),
+      'read includes node',
+    );
+  }
+
+  // Step 4: Names of the objects under that node — de-duplicated, matching
+  // the pre-migration parser's `[...new Set(...)]`.
+  const includeNames = [
+    ...new Set(
+      nodeItemsOf(includesResponse.getResult().value).map((o) => o.name),
+    ),
+  ];
+
+  logger?.info(
+    `Found ${includeNames.length} includes for ${objectType} '${objectName}' using SAP ADT API`,
+  );
+  return includeNames;
 }
 
 /**
@@ -675,8 +666,24 @@ async function getEnhancementsForSingleObject(
     logger?.info(`Using context for include: ${objectInfo.context}`);
   }
 
-  // The host's own adt-clients member, read with the strategy every other
-  // read uses: SAP's refusal is the method's error as it is, with the step.
+  const xml = await readEnhancementDocument(objectInfo, objectName);
+  return {
+    object_name: objectName,
+    object_type: objectInfo.type,
+    context: objectInfo.context,
+    enhancements: parseEnhancementsFromXml(xml),
+    ...(objectInfo.unreadable ? { unreadable: objectInfo.unreadable } : {}),
+  };
+}
+
+async function readEnhancementDocument(
+  objectInfo: Pick<
+    Awaited<ReturnType<typeof determineObjectTypeAndPath>>,
+    'readElements'
+  >,
+  objectName: string,
+): Promise<string> {
+  // Preserve the method's error and the step where SAP refused the read.
   const step = 'read enhancements';
   let answer: IAdtResponse<string, IAdtError>;
   try {
@@ -702,18 +709,96 @@ async function getEnhancementsForSingleObject(
     );
   }
 
-  // Parse the XML to extract enhancement implementations
-  const enhancements = parseEnhancementsFromXml(
-    String(answer.getResult().value ?? ''),
-  );
+  return String(answer.getResult().value ?? '');
+}
 
-  return {
-    object_name: objectName,
-    object_type: objectInfo.type,
-    context: objectInfo.context,
-    enhancements: enhancements,
-    ...(objectInfo.unreadable ? { unreadable: objectInfo.unreadable } : {}),
-  };
+function bindingsOf(document: string) {
+  return implementationsOf(document).map(({ name, type, node, plugin }) => {
+    const switchNode = child(node, 'enh:switch');
+    const switchName = attributeOf(
+      child(switchNode, 'enh:ref'),
+      'adtcore:name',
+    );
+    const state = attributeOf(switchNode, 'enh:state');
+    const plugins = plugin
+      ? [node]
+      : walkStructure(node)
+          .filter((visit) => visit.name === PLUGIN)
+          .map((visit) => visit.node);
+    const anchors = plugins.map((node) => {
+      const option = child(
+        child(node, 'enh:option'),
+        'enh:sourceCodePluginOption',
+      );
+      const id = attributeOf(node, 'enh:id')?.trim();
+      const fullName =
+        attributeOf(node, 'enh:full_name') ??
+        attributeOf(option, 'enh:full_name');
+      const mode = attributeOf(node, 'enh:mode');
+      const replacing = attributeOf(node, 'enh:replacing');
+      const sourceUri = attributeOf(node, 'enh:uri');
+      const positionUri = attributeOf(
+        child(option, 'enh:position'),
+        'adtcore:uri',
+      );
+      return {
+        ...(id ? { id } : {}),
+        ...(fullName ? { full_name: fullName } : {}),
+        ...(mode ? { mode } : {}),
+        ...(replacing === 'true' || replacing === 'false'
+          ? { replacing: replacing === 'true' }
+          : {}),
+        ...(sourceUri ? { source_uri: sourceUri } : {}),
+        ...(positionUri ? { position_uri: positionUri } : {}),
+      };
+    });
+    return {
+      name,
+      ...(type ? { type } : {}),
+      ...(switchName || state
+        ? {
+            switch: {
+              ...(switchName ? { name: switchName } : {}),
+              ...(state ? { state } : {}),
+            },
+          }
+        : {}),
+      anchors,
+    };
+  });
+}
+
+/** A compact projection of the same active elements read used by GetEnhancements. */
+export async function handleGetEnhancementBindings(
+  context: HandlerContext,
+  args: {
+    object_type: 'PROGRAM' | 'INCLUDE' | 'CLASS' | 'FUNCTION_GROUP';
+    object_name: string;
+    program?: string | undefined;
+  },
+): Promise<McpResult> {
+  try {
+    const object = await determineObjectTypeAndPath(
+      context.connection,
+      args.object_name,
+      args.program,
+      args.object_type,
+    );
+    const data = {
+      object_name: args.object_name.toUpperCase(),
+      object_type: object.type,
+      ...(object.context === undefined ? {} : { context: object.context }),
+      implementations: bindingsOf(
+        await readEnhancementDocument(object, args.object_name),
+      ),
+    };
+    return {
+      isError: false,
+      content: [{ type: 'text', text: JSON.stringify(data) }],
+    };
+  } catch (error) {
+    return return_error(error);
+  }
 }
 
 /**
@@ -1084,9 +1169,10 @@ export const TOOL_DEFINITION = {
     max_includes: z
       .number()
       .int()
+      .nonnegative()
       .optional()
       .describe(
-        '[read-only] With include_nested: how many includes are read; absent, every include found',
+        '[read-only] With include_nested true, the number of includes to read. Use 0 to read none. Omit to read every include found.',
       ),
     ...ASSEMBLED_DETAIL_SHAPE,
   }),
@@ -1251,6 +1337,7 @@ async function enhancementsOf(
 
       // Sequential processing. No deadline of the server's: each read waits
       // for SAP's answer.
+      const program = nestedIncludeProgram(mainEnhancementResponse);
       for (const includeName of includesList) {
         try {
           logger?.info(`Getting enhancements for include: ${includeName}`);
@@ -1258,7 +1345,7 @@ async function enhancementsOf(
           const includeEnhancements = await getEnhancementsForSingleObject(
             connection,
             includeName,
-            manualProgram,
+            program,
             'include',
           );
 
@@ -1357,6 +1444,19 @@ function enhancementStep(read: EnhancementRead): string {
     : 'read includes node';
 }
 
+/** The enhancement walk requires a node document at each level it reads. */
+const enhancementUtils = {
+  ...ourUtils,
+  node: (wire: Parameters<typeof ourUtils.node>[0]) => {
+    if (enhancementRootOf(bodyTextOf(wire), 'asx:abap') === undefined) {
+      throw new EnhancementInputError(
+        'Expected an ADT node structure document',
+      );
+    }
+    return ourUtils.node(wire);
+  },
+};
+
 /** A node structure level's read, sent on `connection`. */
 function sendNodeRead(
   context: AdtHeadersContext,
@@ -1366,7 +1466,7 @@ function sendNodeRead(
   const client = createAdtClient(connection, logger);
   return withAdtHeaders(context, 'utils.fetchNodeStructure', (headers) =>
     client
-      .getUtils(ourUtils)
+      .getUtils(enhancementUtils)
       .fetchNodeStructure(read.parentType, read.parentName, {
         headers,
         analyse: analyseException,
@@ -1608,8 +1708,13 @@ function envelopeFailureOf(
 }
 
 /** The object a read is about: the host it names, or the node's parent. */
-const ownerOf = (read: EnhancementRead): string =>
-  read.kind === 'node' ? read.parentName : read.name;
+function ownerOf(read: EnhancementRead): string {
+  if (read.kind === 'node') return read.parentName;
+  if (read.kind === 'elements' && read.host === 'include') {
+    return nestedIncludeKey(read.name, read.program);
+  }
+  return read.name;
+}
 
 /** A resolved object: what kind it is, and the read of its elements. */
 interface EnhancementPath {
@@ -1688,7 +1793,7 @@ function pathFromAnswers(
     let context: string | undefined;
     let mainProgram: string | undefined;
     if (manualProgramContext) {
-      context = `/sap/bc/adt/programs/programs/${manualProgramContext}`;
+      context = programContextUri(manualProgramContext);
       mainProgram = manualProgramContext;
     } else {
       context = includeContextUriOf(metadata);
@@ -1787,6 +1892,12 @@ function probesOf(
   return asked;
 }
 
+type EnhancementTarget = {
+  name: string;
+  type?: string | undefined;
+  program?: string | undefined;
+};
+
 /**
  * Every object's path. Two or more objects that probe: every probe of each
  * (class, program and include metadata — independent reads) goes in one
@@ -1799,15 +1910,14 @@ function probesOf(
  */
 async function resolvePaths(
   answers: EnhancementAnswers,
-  objects: ReadonlyArray<{ name: string; type?: string | undefined }>,
-  manualProgramContext?: string,
+  objects: readonly EnhancementTarget[],
   probesDecide = false,
 ): Promise<Resolved[]> {
   // Objects counted as the decision reads them: two spellings of one
   // object ask the same probes, and are one object.
   const probing = new Map<string, DocumentRead[]>();
   for (const o of objects) {
-    const probes = probesOf(o.name, manualProgramContext, o.type);
+    const probes = probesOf(o.name, o.program, o.type);
     if (probes.length > 0)
       probing.set(probes.map(enhancementKey).join(), probes);
   }
@@ -1822,7 +1932,7 @@ async function resolvePaths(
       try {
         resolved[i] = {
           ok: true,
-          path: pathFromAnswers(answers, o.name, manualProgramContext, o.type),
+          path: pathFromAnswers(answers, o.name, o.program, o.type),
         };
       } catch (error) {
         const unanswered = thrownAs(error, Unanswered);
@@ -1842,7 +1952,7 @@ async function resolvePaths(
 function includesParentOf(
   objectName: string,
   objectType: EnhancementPath['type'],
-): { parentType: AdtTypeCode; parentName: string } {
+): { parentType: AdtCodes<'FUGR/F' | 'PROG/P'>; parentName: string } {
   const upper = objectName.toUpperCase();
   const isGroup =
     objectType === 'function_group' ||
@@ -1851,6 +1961,25 @@ function includesParentOf(
     parentName: isGroup && upper.startsWith('SAPL') ? upper.slice(4) : upper,
     parentType: isGroup ? 'FUGR/F' : 'PROG/P',
   };
+}
+
+/** Use the main program that owns the walk rather than the include's own metadata. */
+function nestedIncludeProgram(
+  host: Pick<EnhancementResponse, 'object_name' | 'object_type' | 'context'>,
+): string | undefined {
+  if (host.object_type === 'include') {
+    return host.context === undefined ? undefined : mainProgramOf(host.context);
+  }
+  const parent = includesParentOf(host.object_name, host.object_type);
+  return (
+    parent.parentType === 'FUGR/F'
+      ? `SAPL${parent.parentName}`
+      : parent.parentName
+  ).toLowerCase();
+}
+
+function nestedIncludeKey(name: string, program: string | undefined): string {
+  return `${name.toUpperCase()}|${program?.toUpperCase() ?? ''}`;
 }
 
 /** The includes node's read, once the root node structure answered one. */
@@ -1886,63 +2015,53 @@ function includesFromAnswers(
   objectType: EnhancementPath['type'],
 ): string[] {
   const { logger } = context;
-  try {
-    if (objectType === 'class') {
-      logger?.info(
-        `Classes don't have includes. Returning empty list for class '${objectName}'`,
-      );
-      return [];
-    }
-    const parent = includesParentOf(objectName, objectType);
-    if (objectType === 'include') {
-      logger?.warn(
-        `Include processing: assuming parent program for include ${objectName}`,
-      );
-    }
-    const settled = (read: NodeRead) => {
-      const result = answers.answeredNode(read);
-      if (!result.ok) throw result.error;
-      return result.value;
-    };
-    const rootResponse = settled({ kind: 'node', ...parent, nodeId: '000000' });
-    if (!rootResponse.ok) {
-      throw carryingFailure(
-        new Error(rootResponse.getError().message),
-        rootResponse.getError(),
-        'read node structure',
-      );
-    }
-    const includesNode = includesNodeRead(answers, objectName, objectType);
-    if (includesNode === undefined) {
-      logger?.info(`No includes node found for ${objectType} '${objectName}'`);
-      return [];
-    }
-    const includesResponse = settled(includesNode);
-    if (!includesResponse.ok) {
-      throw carryingFailure(
-        new Error(includesResponse.getError().message),
-        includesResponse.getError(),
-        'read includes node',
-      );
-    }
-    const includeNames = [
-      ...new Set(
-        nodeItemsOf(includesResponse.getResult().value).map((o) => o.name),
-      ),
-    ];
+  if (objectType === 'class') {
     logger?.info(
-      `Found ${includeNames.length} includes for ${objectType} '${objectName}' using SAP ADT API`,
-    );
-    return includeNames;
-  } catch (error) {
-    if (methodFailureOf(error) !== undefined || failureOf(error) !== undefined)
-      throw error;
-    logger?.error(
-      `Failed to get includes list for ${objectType} '${objectName}':`,
-      error,
+      `Classes don't have includes. Returning empty list for class '${objectName}'`,
     );
     return [];
   }
+  const parent = includesParentOf(objectName, objectType);
+  if (objectType === 'include') {
+    logger?.warn(
+      `Include processing: assuming parent program for include ${objectName}`,
+    );
+  }
+  const settled = (read: NodeRead) => {
+    const result = answers.answeredNode(read);
+    if (!result.ok) throw result.error;
+    return result.value;
+  };
+  const rootResponse = settled({ kind: 'node', ...parent, nodeId: '000000' });
+  if (!rootResponse.ok) {
+    throw carryingFailure(
+      new Error(rootResponse.getError().message),
+      rootResponse.getError(),
+      'read node structure',
+    );
+  }
+  const includesNode = includesNodeRead(answers, objectName, objectType);
+  if (includesNode === undefined) {
+    logger?.info(`No includes node found for ${objectType} '${objectName}'`);
+    return [];
+  }
+  const includesResponse = settled(includesNode);
+  if (!includesResponse.ok) {
+    throw carryingFailure(
+      new Error(includesResponse.getError().message),
+      includesResponse.getError(),
+      'read includes node',
+    );
+  }
+  const includeNames = [
+    ...new Set(
+      nodeItemsOf(includesResponse.getResult().value).map((o) => o.name),
+    ),
+  ];
+  logger?.info(
+    `Found ${includeNames.length} includes for ${objectType} '${objectName}' using SAP ADT API`,
+  );
+  return includeNames;
 }
 
 /** `getEnhancementsForSingleObject` over a resolved path and the phases' answers. */
@@ -2047,9 +2166,12 @@ function enhancementsAnswerFrom(
       const listed = includes ?? { thrown: undefined };
       if (!Array.isArray(listed)) throw listed.thrown;
       allEnhancementResponses = [mainEnhancementResponse];
+      const program = nestedIncludeProgram(mainEnhancementResponse);
       for (const includeName of listed) {
         try {
-          const includePath = includePaths.get(includeName);
+          const includePath = includePaths.get(
+            nestedIncludeKey(includeName, program),
+          );
           if (includePath === undefined) {
             throw new Error(`Include ${includeName} was not resolved.`);
           }
@@ -2117,8 +2239,7 @@ async function enhancementsInPhases(
   const answers = enhancementAnswers(context);
   const resolvedAll = await resolvePaths(
     answers,
-    every,
-    options.manualProgram,
+    every.map((target) => ({ ...target, program: options.manualProgram })),
     true,
   );
   // A credential refusal a probe met ends the list there, as the
@@ -2182,7 +2303,7 @@ async function enhancementsInPhases(
       if (node !== undefined) third.push(node);
     });
     await answers.phase(third);
-    const names = new Set<string>();
+    const targets = new Map<string, EnhancementTarget>();
     objects.forEach((o, i) => {
       const resolved = paths[i];
       if (!resolved.ok || !answeredMain[i]) return;
@@ -2195,19 +2316,25 @@ async function enhancementsInPhases(
         );
         list = includesWithin(list, options.maxIncludes);
         includes[i] = list;
-        for (const name of list) names.add(name);
+        const program = nestedIncludeProgram({
+          object_name: o.name,
+          object_type: resolved.path.type,
+          context: resolved.path.context,
+        });
+        for (const name of list) {
+          targets.set(nestedIncludeKey(name, program), {
+            name,
+            type: 'include',
+            program,
+          });
+        }
       } catch (thrown) {
         includes[i] = { thrown };
       }
     });
-    const asked = [...names];
-    const resolvedIncludes = await resolvePaths(
-      answers,
-      asked.map((name) => ({ name, type: 'include' })),
-      options.manualProgram,
-    );
-    asked.forEach((name, i) => {
-      includePaths.set(name, resolvedIncludes[i]);
+    const resolvedIncludes = await resolvePaths(answers, [...targets.values()]);
+    [...targets.keys()].forEach((key, i) => {
+      includePaths.set(key, resolvedIncludes[i]);
     });
     await answers.phase(
       resolvedIncludes.flatMap((r) => (r.ok ? [r.path.elements] : [])),
@@ -2359,6 +2486,7 @@ function jsonList({ objects, results }: ListOf): Written<TextResult> {
 export async function handleGetEnhancements(
   context: HandlerContext,
   args: GetEnhancementsArgs,
+  structuredRaw = false,
 ) {
   if (levelOf(args) === 'raw') {
     return wireAnswer(
@@ -2366,6 +2494,8 @@ export async function handleGetEnhancements(
         connection: context.connection,
         tool: 'GetEnhancements',
         shape: 'assembled',
+        requireValidAnswer: true,
+        ...(structuredRaw ? { structuredErrors: () => [] } : {}),
       },
       () => answeredGetEnhancements(context, { ...args, detail: 'full' }),
     );

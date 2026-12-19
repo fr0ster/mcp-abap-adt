@@ -13,6 +13,7 @@ export const SOURCELESS: ReadonlySet<CompactObjectType> =
     'DOMAIN',
     'DATA_ELEMENT',
     'TABLE_TYPE',
+    'ENHANCEMENT_SPOT',
   ]);
 
 /** Whether the type is read as its metadata document, having no source. */

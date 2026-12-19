@@ -301,6 +301,8 @@ interface SizeCall {
   readonly context: (variant: Variant) => HandlerContext;
   /** A route with no structured form: its answer carries none. */
   readonly unstructured?: true;
+  /** A route structured at these levels alone; every level when absent. */
+  readonly structuredAt?: readonly Level[];
 }
 
 const levels = ['terse', 'medium', 'full', 'raw'] as const;
@@ -329,6 +331,13 @@ const nodeArgs = {
   parent_name: 'PACKAGE',
   with_short_descriptions: true,
 };
+
+const bindings = `<enh:enhancements xmlns:enh="http://www.sap.com/adt/abapsource/enhancements" xmlns:adtcore="http://www.sap.com/adt/core"><enh:enhancementImplementations adtcore:name="IMPL" adtcore:type="ENHO/XHH"><enh:elements><enh:sourceCodePlugin enh:id="1" enh:full_name="ANCHOR" enh:mode="dynamic"><enh:source>${Buffer.from(source).toString('base64')}</enh:source></enh:sourceCodePlugin></enh:elements></enh:enhancementImplementations></enh:enhancements>`;
+const includeMetadata =
+  '<include:abapInclude xmlns:include="http://www.sap.com/adt/programs/includes" xmlns:adtcore="http://www.sap.com/adt/core"><include:contextRef adtcore:uri="/sap/bc/adt/programs/programs/main"/></include:abapInclude>';
+const bindingsOn = (variant: Variant) => answering(variant, [bindings]);
+/** The bindings are structured at terse and raw; at medium and full the text is the answer. */
+const BINDINGS_STRUCTURED: readonly Level[] = ['terse', 'raw'];
 
 /**
  * The calls of every tool that answers structured content, by tool: the
@@ -419,6 +428,28 @@ const SIZE_CASES: Readonly<Record<string, readonly SizeCall[]>> = {
     })),
     CASES['HandlerGet PACKAGE.contents'] ?? contents,
     CASES['HandlerGet node_structure'] ?? nodes,
+    ...(['PROGRAM', 'CLASS', 'FUNCTION_GROUP'] as const).map((object_type) => ({
+      args: { object_type, object_name: 'OBJECT', part: 'enhancements' },
+      context: bindingsOn,
+      structuredAt: BINDINGS_STRUCTURED,
+    })),
+    {
+      args: {
+        object_type: 'INCLUDE',
+        object_name: 'OBJECT',
+        part: 'enhancements',
+      },
+      context: (variant) => answering(variant, [includeMetadata, bindings]),
+      structuredAt: BINDINGS_STRUCTURED,
+    },
+    {
+      args: {
+        part: 'enhancements',
+        objects: [{ object_type: 'CLASS', object_name: 'OBJECT' }],
+      },
+      context: bindingsOn,
+      structuredAt: BINDINGS_STRUCTURED,
+    },
     {
       args: { object_type: 'PROGRAM', program_name: 'OBJECT' },
       context: (variant) => answering(variant, [source]),
@@ -576,7 +607,11 @@ describe('structuredContent is never larger than its text, at any detail', () =>
               true,
               `${where}: ${JSON.stringify(result.content)}`,
             );
-            if (call.unstructured === true) {
+            const textAlone =
+              call.unstructured === true ||
+              (detail !== undefined &&
+                call.structuredAt?.includes(detail) === false);
+            if (textAlone) {
               // Its text alone: a client reads the text, never a stub.
               assert.equal(
                 Object.hasOwn(result, 'structuredContent'),

@@ -102,6 +102,7 @@ export function onEveryVariant<S extends z.ZodObject>(
 export function withRulesOf(
   rules: z.ZodObject,
   schema: z.ZodObject,
+  checkUnlisted: readonly string[] = [],
 ): z.ZodObject {
   if (
     (rules._zod.def.checks ?? []).length === 0 ||
@@ -121,11 +122,31 @@ export function withRulesOf(
       });
     }
   };
-  const ruled = schema.superRefine(ruling);
-  return Object.keys(schema.shape).includes('background')
-    ? withInCallSchema(
-        ruled,
-        schema.omit({ background: true }).superRefine(ruling),
+  const checked = (input: z.ZodObject) => {
+    if (checkUnlisted.length === 0) return input.superRefine(ruling);
+    const listed = (name: string) => Object.hasOwn(input.shape, name);
+    // Check the designated arguments before the narrowed shape drops them.
+    // Only the listed arguments are handed to the tool.
+    return input
+      .catchall(z.unknown())
+      .superRefine((value, ctx) =>
+        ruling(
+          Object.fromEntries(
+            Object.entries(value).filter(
+              ([name]) => listed(name) || checkUnlisted.includes(name),
+            ),
+          ),
+          ctx,
+        ),
       )
+      .overwrite((value) =>
+        Object.fromEntries(
+          Object.entries(value).filter(([name]) => listed(name)),
+        ),
+      );
+  };
+  const ruled = checked(schema);
+  return Object.keys(schema.shape).includes('background')
+    ? withInCallSchema(ruled, checked(schema.omit({ background: true })))
     : ruled;
 }

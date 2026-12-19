@@ -117,6 +117,7 @@ export {
   DELETABLE_TYPES,
   DELETION_CHECK_TYPES,
   EMPTIED_INCLUDE_TYPES,
+  ENHANCEMENT_HOST_OPTIONS,
   HANDLER_SYSTEM_DESCRIPTION,
   handlerGetDataDefinition,
   handlerGetDataWithoutSqlDefinition,
@@ -147,7 +148,11 @@ export {
   textsOf,
   when,
 } from './memberTexts.js';
-export { COMPACT_METADATA_MEMBERS, COMPACT_SIZE_MEMBERS } from './readParts';
+export {
+  COMPACT_METADATA_MEMBERS,
+  COMPACT_SIZE_MEMBERS,
+  isEnhancementHost,
+} from './readParts';
 export {
   defaultReadPart,
   isSourceless,

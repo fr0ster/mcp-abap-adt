@@ -374,7 +374,7 @@ describe('parseEnhancementsFromXml', () => {
 
   it('reads no source of a document without one', () => {
     assert.deepStrictEqual(parse(root('')), []);
-    assert.deepStrictEqual(parse(''), []);
+    assert.throws(() => parse(''), /Expected an ADT enhancements document/);
   });
 });
 

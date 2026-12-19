@@ -399,6 +399,41 @@ describe('FindGuide, ReadGuide and FindTool', () => {
     }
   });
 
+  it('FindTool finds the enhancement reads of compact only where they are served', async () => {
+    const hosts = ['PROGRAM', 'INCLUDE', 'CLASS', 'FUNCTION_GROUP'];
+    const named = ['ENHANCEMENT_IMPLEMENTATION', 'ENHANCEMENT_SPOT'];
+    const found = async (
+      denied: readonly string[],
+      query: string,
+    ): Promise<unknown> => {
+      const served = await connect(compactSet, {
+        denied: denied.map((type) => `HandlerGet.${type}`),
+      });
+      try {
+        const entry = listOf(
+          (await call(served.client, 'FindTool', { query })).json,
+          'matches',
+        ).find((each) => stringOf(each, 'name') === 'HandlerGet');
+        return entry === undefined
+          ? undefined
+          : (member(entry, 'route') ?? 'no route');
+      } finally {
+        await served.close();
+      }
+    };
+    const bindings = { field: 'part', value: 'enhancements' };
+    assert.deepEqual(await found([], 'enhancements'), bindings);
+    assert.deepEqual(
+      await found(['PROGRAM', 'INCLUDE', 'CLASS'], 'enhancements'),
+      bindings,
+    );
+    assert.equal(await found(hosts, 'enhancements'), undefined);
+    for (const query of ['ENHO', 'BAdI']) {
+      assert.equal(await found([], query), 'no route', query);
+      assert.equal(await found(named, query), undefined, query);
+    }
+  });
+
   it('ReadGuide lists no tool schema page in its enum on tiny, yet reads one', async () => {
     const served = await connect(tinyToolSet);
     try {

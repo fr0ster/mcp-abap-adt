@@ -50,9 +50,11 @@ The profile is generated from its use cases. The use case itself is our source, 
 all that is stated** (owner): with its tools, and the guides a prompt names, the model decides how to reach the goal. Neither
 a use case nor a guide is something to choose.
 
-- **analysis (13):** explain unfamiliar code; assess the impact of a change; write a specification; review a change, of one
+- **analysis (12):** explain a development, whatever it is: a report, a transaction, a class, a function module, a BAdI with its
+  implementations, an enhancement (a source code plug-in, a class enhancement), a CDS view, a RAP application or an OData
+  service; assess the impact of a change; write a specification; review a change, of one
   object before activation or of a whole transport; find a business rule; find the enhancements and BAdIs of a process;
-  trace a field; find a reusable API; what changed between versions; explain a RAP application or OData service; overview
+  trace a field; find a reusable API; what changed between versions; overview
   of a package; which authorizations the code checks; check data against an assumption.
   A use case is a goal; a single check on the way to one is not (owner: reading a transport's contents belongs to the review).
 - **development (19):** create a report; change a report; ALV report; create a class or interface; change a class;

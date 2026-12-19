@@ -1,9 +1,10 @@
 /**
  * The pairs of a set and the profile `tiny` as one value, for the suites that
- * walk tool sets: each is core's set, told apart by identity, and
+ * walk tool sets: each is a family's set, told apart by identity, and
  * {@link registryOf} and {@link profileOf} add the profile the launcher adds
  * (`tinyProfileOptions`). Every other set is served whole.
  */
+import { compactToolSets } from '../../../compact/src/launcher';
 import {
   coreToolSets,
   fullReadOnlyToolSet,
@@ -27,11 +28,23 @@ export const tinyHttpToolSet: ToolSet = { ...fullToolSet };
 /** `--set ro --profile tiny` over Streamable HTTP. */
 export const tinyHttpReadOnlyToolSet: ToolSet = { ...fullReadOnlyToolSet };
 
+/** The same four of compact: `ro` is what its commands start with. */
+export const compactTinyToolSet: ToolSet = { ...compactToolSets.rw };
+export const compactTinyReadOnlyToolSet: ToolSet = { ...compactToolSets.ro };
+export const compactTinyHttpToolSet: ToolSet = { ...compactToolSets.rw };
+export const compactTinyHttpReadOnlyToolSet: ToolSet = {
+  ...compactToolSets.ro,
+};
+
 const TINY: ReadonlyMap<ToolSet, ServedTransport> = new Map([
   [tinyToolSet, 'stdio'],
   [tinyReadOnlyToolSet, 'stdio'],
   [tinyHttpToolSet, 'http'],
   [tinyHttpReadOnlyToolSet, 'http'],
+  [compactTinyToolSet, 'stdio'],
+  [compactTinyReadOnlyToolSet, 'stdio'],
+  [compactTinyHttpToolSet, 'http'],
+  [compactTinyHttpReadOnlyToolSet, 'http'],
 ]);
 
 /** The profile options `set` is served under: `tiny`'s, or `options` alone. */

@@ -11,8 +11,8 @@
  */
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { registryOf } from '@mcp-abap-adt/lib/tool-set';
 import * as z from 'zod';
+import { registryOf } from '../../../src/__tests__/helpers/tinySets';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
 import {
   argumentsRefusalOf,

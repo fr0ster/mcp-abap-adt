@@ -311,13 +311,18 @@ subpath (`src/__typechecks__/`, `npm run test:check`).
 
 ### The prompt catalog's cross product: `npm run test:prompt-matrix` (`PROMPT_MATRIX_FULL`)
 
-`src/__tests__/unit/prompts/promptCatalogMatrix.test.ts` checks that nothing switched off is shown
-in the prompt catalog, one server instance per case. In `npm test` it walks a deterministic
-covering subset (about 2,900 instances, about 3 minutes): every pair of values of narrowing,
+`src/__tests__/unit/prompts/promptCatalogMatrix/` checks that nothing switched off is shown in the
+prompt catalog, one server instance per case: core and compact, each `--set ro` and `rw`, whole and
+under `--profile tiny` on both transports. Each file walks one start, the starts with the most cases
+cut further by system kind; `together.test.ts` checks that every start and kind is walked by exactly
+one file. The slowest, `tiny.onprem-legacy.test.ts`, takes 198 s and the others 92 to 187 s
+(`together.test.ts` 23 s; CPU time on a 16-core laptop, 2026-12-19). A file that nears the limit of
+`npm test` is cut the same way, in `WALKS` of `matrix.ts`. In `npm test`
+the files walk a deterministic covering subset (9,336 instances): every pair of values of narrowing,
 system kind, nesting depth and session keys, every value of one against everything else on, and
 on each instance every library mode, client and transport. `npm run test:prompt-matrix` sets
-`PROMPT_MATRIX_FULL=1` and walks the whole product (about 11,300 instances, about 11 minutes at
-concurrency 1); the release runs it ([Release](../../deployment/RELEASE.md)).
+`PROMPT_MATRIX_FULL=1` and walks the whole product (36,768 instances), four files at once; the
+release runs it ([Release](../../deployment/RELEASE.md)).
 
 ### The install suites: `npm run test:install` (`SKIP_INSTALL_MATRIX`)
 

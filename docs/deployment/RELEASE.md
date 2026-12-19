@@ -97,8 +97,7 @@ branches.
    npm run test:install   # binSmoke (packs all twenty-one, installs them, runs the twelve bins)
                           # and the install matrix (one lib per process in every layout)
    npm run test:prompt-matrix  # the prompt catalog's full cross product (PROMPT_MATRIX_FULL=1,
-                               # about 11,000 server instances, ~11 min); npm test walks its
-                               # covering subset
+                               # 36,768 server instances); npm test walks its covering subset
    npm --prefix server-runtime run test:check
    npm --prefix server run test:check
    npm --prefix http run test:check

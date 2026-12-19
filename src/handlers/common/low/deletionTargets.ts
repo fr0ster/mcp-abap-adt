@@ -26,6 +26,7 @@ import {
   functionModuleDocuments,
   includeDocuments,
   interfaceDocuments,
+  messageClassDocuments,
   metadataExtensionDocuments,
   packageDocuments,
   programDocuments,
@@ -290,6 +291,11 @@ export const DELETION_TARGETS: Readonly<
     (c) => c.getMetadataExtension(resultsFor(metadataExtensionDocuments)),
     ({ name }) => ({ name }),
     analyseException,
+  ),
+  MESSAGE_CLASS: target(
+    'messageClass',
+    (c) => c.getMessageClass(resultsFor(messageClassDocuments)),
+    ({ name }) => ({ name }),
   ),
 };
 

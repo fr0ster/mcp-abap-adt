@@ -25,7 +25,7 @@ export const TOOL_DEFINITION = {
 
 type HandlerUpdateArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
 
-/** One request: the type's write under `lock_handle` (`handleUpdateUnderLock`, spec §4.6). */
+/** The type's write under `lock_handle` (`handleUpdateUnderLock`, spec §4.6); a message class's and a message's takes its own locks. */
 export async function handleHandlerUpdate(
   context: HandlerContext,
   args: HandlerUpdateArgs,

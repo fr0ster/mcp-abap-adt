@@ -18,10 +18,18 @@ import { hasSourcePart, partsFor } from '../handlers/compactPartRoutes';
 const NOT_A_PART = new Set(['UNIT_TEST', 'CDS_UNIT_TEST', 'TRANSPORT']);
 
 describe('SOURCELESS', () => {
-  it('holds the five types read as their metadata document', () => {
+  it('holds the types read as their metadata', () => {
     assert.deepEqual(
       [...SOURCELESS],
-      ['PACKAGE', 'DOMAIN', 'DATA_ELEMENT', 'TABLE_TYPE', 'ENHANCEMENT_SPOT'],
+      [
+        'PACKAGE',
+        'DOMAIN',
+        'DATA_ELEMENT',
+        'TABLE_TYPE',
+        'ENHANCEMENT_SPOT',
+        'MESSAGE_CLASS',
+        'MESSAGE_CLASS_MESSAGE',
+      ],
     );
   });
 });

@@ -26,6 +26,7 @@ import {
   isObjectTypeTool,
   memberTokens,
 } from '../../../lib/compact/compactDescriptions';
+import { isMessageClassType } from '../../../lib/compact/compactObjectTypes';
 import { LOCK_ACTIONS } from '../../../lib/compact/compactSchemas';
 import type {
   HandlerContext,
@@ -101,6 +102,9 @@ const VALUES: Readonly<Record<string, unknown>> = {
   test_class_source: 'SOURCE',
   implementation_code: 'SOURCE',
   service_name: 'SERVICE_A',
+  message_class_name: 'MSAG_A',
+  msgno: '001',
+  msgtext: 'Text',
 };
 
 /** Enum arguments a case takes, each at the first value its schema lists. */
@@ -236,7 +240,10 @@ function argsFor(
     : [];
   const wanted = [
     ...(named.length > 0 ? named : ['object_name']),
-    ...(BESIDE[tool] ?? []),
+    // The message types' writes take their own locks.
+    ...(tool === 'HandlerUpdate' && isMessageClassType(member)
+      ? []
+      : (BESIDE[tool] ?? [])),
     ...(member === 'FUNCTION_MODULE' || member === 'FUNCTION_INCLUDE'
       ? ['function_group_name']
       : []),

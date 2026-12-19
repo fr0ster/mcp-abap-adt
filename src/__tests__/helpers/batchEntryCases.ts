@@ -332,6 +332,7 @@ const METADATA_READS: Array<[string, Record<string, unknown>]> = [
   ['BEHAVIOR_DEFINITION', { behavior_definition_name: 'BDEF_A' }],
   ['BEHAVIOR_IMPLEMENTATION', { behavior_implementation_name: 'BIMP_A' }],
   ['METADATA_EXTENSION', { metadata_extension_name: 'DDLX_A' }],
+  ['MESSAGE_CLASS', { message_class_name: 'MSAG_A' }],
 ];
 
 /** The object types `HandlerLock` / `HandlerUnlock` take but `PACKAGE`. */
@@ -446,6 +447,16 @@ const COMPACT: BatchEntryCase[] = [
     tool: 'HandlerGet',
     args: { object_type, part: 'metadata', ...names },
   })),
+  {
+    tool: 'HandlerGet',
+    args: {
+      object_type: 'MESSAGE_CLASS_MESSAGE',
+      part: 'metadata',
+      message_class_name: 'MSAG_A',
+      msgno: '001',
+    },
+    body: MESSAGE_CLASS_DOCUMENT,
+  },
   {
     tool: 'HandlerGet',
     args: {
@@ -739,6 +750,7 @@ const CREATES: Array<[string, Record<string, unknown>]> = [
   ['INCLUDE', { include_name: 'INCL_A', package_name: 'PKG_A' }],
   ['TYPE_GROUP', { type_group_name: 'TG_A', package_name: 'PKG_A' }],
   ['TABLE_TYPE', { table_type_name: 'TTYP_A', package_name: 'PKG_A' }],
+  ['MESSAGE_CLASS', { message_class_name: 'MSAG_A', package_name: 'PKG_A' }],
 ];
 
 const CREATE_CASES: BatchEntryCase[] = [

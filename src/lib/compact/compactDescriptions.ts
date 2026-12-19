@@ -28,7 +28,10 @@ import {
   withArticle,
 } from '../description/index';
 import { HANDLER_GET_DRAFT_TYPES } from '../draft/draftTypes';
-import type { CompactObjectType } from './compactObjectTypes';
+import {
+  type CompactObjectType,
+  isMessageClassType,
+} from './compactObjectTypes';
 import { LOCK_ACTIONS } from './compactSchemas';
 import { leftOf } from './memberTexts';
 import { isEnhancementHost } from './readParts';
@@ -65,6 +68,8 @@ const TYPE_WORDS: { readonly [K in CompactObjectType]: string } = {
   BEHAVIOR_DEFINITION: 'behavior definition',
   BEHAVIOR_IMPLEMENTATION: 'behavior implementation',
   METADATA_EXTENSION: 'metadata extension',
+  MESSAGE_CLASS: 'message class',
+  MESSAGE_CLASS_MESSAGE: 'message of a message class',
   RUNTIME_PROFILE: 'profiler trace',
   RUNTIME_DUMP: 'short dump',
   PROGRAM_TEXT_ELEMENTS: 'the text elements of a program',
@@ -100,6 +105,7 @@ function typeWords(
  */
 const DELETION_WORDS: Partial<Record<CompactObjectType, string>> = {
   CDS_UNIT_TEST: 'the global test class (CLAS) of a CDS view',
+  MESSAGE_CLASS: 'message class with all its messages',
 };
 
 type CreateMember = (typeof COMPACT_CREATE.onprem)[number];
@@ -130,6 +136,10 @@ const CREATE_TOKENS: Tokens<CreateMember> = {
   BEHAVIOR_IMPLEMENTATION:
     'BEHAVIOR_IMPLEMENTATION(class_name*, behavior_definition*, package_name*)',
   METADATA_EXTENSION: 'METADATA_EXTENSION(name*, package_name*)',
+  MESSAGE_CLASS:
+    'MESSAGE_CLASS(message_class_name*, package_name*, description, master_language, transport_request, detail)',
+  MESSAGE_CLASS_MESSAGE:
+    'MESSAGE_CLASS_MESSAGE(message_class_name*, msgno*, msgtext*, self_explanatory, description, transport_request)',
 };
 
 /** A HandlerCreate member with the arguments it takes, as the description names it. */
@@ -188,6 +198,8 @@ const READ_TOKENS: Tokens<ReadMember> = {
   CDS_UNIT_TEST: 'CDS_UNIT_TEST(run_id*)',
   TRANSPORT: 'TRANSPORT(transport_number*)',
   TABLE_SETTINGS: 'TABLE_SETTINGS(table_name*)',
+  MESSAGE_CLASS: 'MESSAGE_CLASS(message_class_name*)',
+  MESSAGE_CLASS_MESSAGE: 'MESSAGE_CLASS_MESSAGE(message_class_name*, msgno*)',
   PROGRAM_TEXT_ELEMENTS: 'PROGRAM_TEXT_ELEMENTS(program_name*)',
   FUNCTION_GROUP_TEXT_ELEMENTS:
     'FUNCTION_GROUP_TEXT_ELEMENTS(function_group_name*)',
@@ -219,6 +231,8 @@ const METADATA_ONLY: readonly ReadMember[] = [
   'DATA_ELEMENT',
   'FUNCTION_GROUP',
   'TABLE_TYPE',
+  'MESSAGE_CLASS',
+  'MESSAGE_CLASS_MESSAGE',
 ];
 
 /** What HandlerGet reads of `member`, one pair per part it offers. */
@@ -358,6 +372,10 @@ const UPDATE_TOKENS: Tokens<UpdateMember> = {
     'METADATA_EXTENSION(name*, source_code*, transport_request)',
   SERVICE_BINDING:
     'SERVICE_BINDING(service_binding_name*, desired_publication_state*, binding_variant*, service_name, service_version)',
+  MESSAGE_CLASS:
+    'MESSAGE_CLASS(message_class_name*, description*, transport_request, detail)',
+  MESSAGE_CLASS_MESSAGE:
+    'MESSAGE_CLASS_MESSAGE(message_class_name*, msgno*, msgtext*, self_explanatory, description, transport_request)',
   TABLE_SETTINGS:
     'TABLE_SETTINGS(table_name*, data_class, size_category, buffering, storage_type, sharing_type, load_unit, translation, logging_enabled, is_writable_by_amdp, transport_request)',
   PROGRAM_TEXT_ELEMENTS:
@@ -384,10 +402,20 @@ export function compactUpdateParts(
       members.flatMap((member) =>
         member === 'SERVICE_BINDING'
           ? ['publishes or unpublishes a service binding']
-          : pairsOf('updates', [member]),
+          : member === 'MESSAGE_CLASS'
+            ? [
+                'updates the description of a message class under a lock of its own',
+              ]
+            : member === 'MESSAGE_CLASS_MESSAGE'
+              ? [
+                  'updates a message of a message class under locks of its own, creating it when the class lacks it',
+                ]
+              : pairsOf('updates', [member]),
       ),
     ),
-    notes: [underLock],
+    notes: members.some((member) => !isMessageClassType(member))
+      ? [underLock]
+      : [],
   };
 }
 
@@ -434,6 +462,10 @@ const DELETE_TOKENS: Tokens<DeleteMember> = {
     'LOCAL_DEFINITIONS(class_name*, lock_handle*, transport_request)',
   LOCAL_MACROS: 'LOCAL_MACROS(class_name*, lock_handle*, transport_request)',
   UNIT_TEST: 'UNIT_TEST(class_name*, lock_handle*, transport_request)',
+  MESSAGE_CLASS:
+    'MESSAGE_CLASS(message_class_name*, transport_request, detail)',
+  MESSAGE_CLASS_MESSAGE:
+    'MESSAGE_CLASS_MESSAGE(message_class_name*, msgno*, transport_request)',
 };
 
 /** A HandlerDelete member with the arguments it takes, as the description names it. */

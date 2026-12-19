@@ -28,6 +28,8 @@ import { TOOL_DEFINITION as GetFunctionModule } from '../../handlers/function_mo
 import { TOOL_DEFINITION as GetInclude } from '../../handlers/include/readonly/handleGetInclude.js';
 import { TOOL_DEFINITION as GetMainPrograms } from '../../handlers/include/readonly/handleGetMainPrograms.js';
 import { TOOL_DEFINITION as GetInterface } from '../../handlers/interface/high/handleGetInterface.js';
+import { TOOL_DEFINITION as GetMessageClass } from '../../handlers/message_class/high/handleGetMessageClass.js';
+import { TOOL_DEFINITION as GetMessageClassMessage } from '../../handlers/message_class/high/handleGetMessageClassMessage.js';
 import { TOOL_DEFINITION as GetMetadataExtension } from '../../handlers/metadata_extension/high/handleGetMetadataExtension.js';
 import { TOOL_DEFINITION as GetPackage } from '../../handlers/package/high/handleGetPackage.js';
 import { TOOL_DEFINITION as GetPackageContents } from '../../handlers/package/readonly/handleGetPackageContents.js';
@@ -70,6 +72,8 @@ import { TOOL_DEFINITION as GetUnitTestResult } from '../../handlers/unit_test/h
 import { TOOL_DEFINITION as GetUnitTestStatus } from '../../handlers/unit_test/high/handleGetUnitTestStatus.js';
 
 export const READ_DEFINITIONS = {
+  GetMessageClass,
+  GetMessageClassMessage,
   GetAbapKeywordDocumentation,
   GetBehaviorDefinition,
   GetBehaviorImplementation,

@@ -319,6 +319,12 @@ const withSystemContext = () => {
   afterEach(() => resetSystemContextCache());
 };
 
+/**
+ * The message class and its messages run their core tools' chains, held to
+ * them in `src/__tests__/unit/compact/messageClasses.test.ts`.
+ */
+const CORE_CHAINS = ['MESSAGE_CLASS', 'MESSAGE_CLASS_MESSAGE'];
+
 describe('HandlerCreate is one POST', () => {
   withSystemContext();
 
@@ -329,7 +335,11 @@ describe('HandlerCreate is one POST', () => {
       .sort();
     assert.deepStrictEqual(
       withCreate,
-      [...TYPES.map(([type]) => type), ...CHAINS.map(([type]) => type)].sort(),
+      [
+        ...TYPES.map(([type]) => type),
+        ...CHAINS.map(([type]) => type),
+        ...CORE_CHAINS,
+      ].sort(),
     );
   });
 
@@ -668,6 +678,13 @@ const CARRIES: Record<string, string[]> = {
   INCLUDE: ['include_name', 'master_language'],
   TABLE_TYPE: ['table_type_name', 'master_language'],
   TYPE_GROUP: ['type_group_name', 'master_language'],
+  MESSAGE_CLASS: ['message_class_name', 'master_language'],
+  MESSAGE_CLASS_MESSAGE: [
+    'message_class_name',
+    'msgno',
+    'msgtext',
+    'self_explanatory',
+  ],
 };
 
 /** Accepted for every type: the common three, and what is not a request argument. */
@@ -793,6 +810,8 @@ function notSentCases(objectType: string): NotSentCase[] {
   for (const name of DECLARED) {
     if (accepted.has(name)) continue;
     for (const [shown, value] of valuesOf(name)) {
+      // An explicit false of the messages' flag asks for nothing: it passes.
+      if (name === 'self_explanatory' && value === false) continue;
       cases.push([objectType, name, shown, value]);
     }
   }
@@ -1046,7 +1065,7 @@ describe('the HandlerCreate schema and description', () => {
     ) as Array<[string, string[]]>;
     assert.deepStrictEqual(
       advertised.map(([type]) => type).sort(),
-      TYPES.map(([type]) => type).sort(),
+      [...TYPES.map(([type]) => type), ...CORE_CHAINS].sort(),
     );
     for (const [type, args] of advertised) {
       const accepted = new Set([...ACCEPTED_EVERYWHERE, ...CARRIES[type]]);

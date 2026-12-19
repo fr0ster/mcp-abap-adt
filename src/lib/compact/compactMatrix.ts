@@ -34,6 +34,8 @@ export const COMPACT_CRUD_MATRIX: Record<
   BEHAVIOR_DEFINITION: ['create', 'get', 'update', 'delete'],
   BEHAVIOR_IMPLEMENTATION: ['create', 'get', 'update', 'delete'],
   METADATA_EXTENSION: ['create', 'get', 'update', 'delete'],
+  MESSAGE_CLASS: ['create', 'get', 'update', 'delete'],
+  MESSAGE_CLASS_MESSAGE: ['create', 'get', 'update', 'delete'],
   RUNTIME_PROFILE: [],
   RUNTIME_DUMP: [],
   // An object's sub-resources: read, and written under the caller's lock.

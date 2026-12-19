@@ -172,6 +172,8 @@ import type { ObjectOperation } from './types.js';
  * vocabulary, whatever a tool's members say.
  */
 export type ONE_FAMILY_TYPES =
+  | 'MESSAGE_CLASS'
+  | 'MESSAGE_CLASS_MESSAGE'
   | 'FUNCTION_INCLUDE'
   | 'TABLE_SETTINGS'
   | 'PROGRAM_TEXT_ELEMENTS'
@@ -512,6 +514,8 @@ function inVocabulary<T extends CompactObjectType>(
   type: T,
 ): type is Exclude<T, ONE_FAMILY_TYPES> {
   return (
+    type !== 'MESSAGE_CLASS' &&
+    type !== 'MESSAGE_CLASS_MESSAGE' &&
     type !== 'FUNCTION_INCLUDE' &&
     type !== 'TABLE_SETTINGS' &&
     type !== 'PROGRAM_TEXT_ELEMENTS' &&
@@ -528,7 +532,9 @@ export const PROMPT_OBJECT_TYPES: readonly PromptObjectType[] =
 export const COMPACT_ROWS = {
   create: compactRow<typeof COMPACT_CREATE_TAKES>()({
     tool: 'HandlerCreate',
-    members: COMPACT_CREATE.onprem.filter((member) => member !== 'TRANSPORT'),
+    members: COMPACT_CREATE.onprem.filter(
+      (member) => member !== 'TRANSPORT' && inVocabulary(member),
+    ),
     name: {
       PACKAGE: 'package_name',
       DOMAIN: 'domain_name',
@@ -651,7 +657,7 @@ export const COMPACT_ROWS = {
   }),
   delete: compactRow<typeof COMPACT_DELETE_TAKES>()({
     tool: 'HandlerDelete',
-    members: COMPACT_DELETE.onprem,
+    members: COMPACT_DELETE.onprem.filter(inVocabulary),
     name: {
       PACKAGE: 'package_name',
       DOMAIN: 'domain_name',
@@ -755,7 +761,7 @@ type LockMember = (typeof COMPACT_LOCK.onprem)[number];
  */
 export const LOCKED_AS: {
   readonly [M in
-    | Exclude<UpdateMember, LockMember>
+    | Exclude<UpdateMember & PromptObjectType, LockMember>
     | 'BEHAVIOR_IMPLEMENTATION']: LockMember;
 } = {
   LOCAL_TEST_CLASS: 'CLASS',

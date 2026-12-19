@@ -157,6 +157,7 @@ const TYPES: Array<[string, string, string]> = [
   ['METADATA_EXTENSION', 'ZDDLX_A', '/sap/bc/adt/ddic/ddlx/sources/zddlx_a'],
   ['INCLUDE', 'ZINCL_A', '/sap/bc/adt/programs/includes/zincl_a'],
   ['TABLE_TYPE', 'ZTTYP_A', '/sap/bc/adt/ddic/tabletypes/zttyp_a'],
+  ['MESSAGE_CLASS', 'ZMSAG_A', '/sap/bc/adt/messageclass/zmsag_a'],
 ];
 
 describe('HandlerDeletionCheck is the one deletion check', () => {

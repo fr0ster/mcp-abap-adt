@@ -119,6 +119,8 @@ export const COMPACT_GROUP_TOOLS: Readonly<
         'TABLE_SETTINGS',
         'TABLE_TYPE',
         'TYPE_GROUP',
+        'MESSAGE_CLASS',
+        'MESSAGE_CLASS_MESSAGE',
       ],
       WHOLE_TOOLS,
     ),

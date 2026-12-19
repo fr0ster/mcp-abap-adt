@@ -25,7 +25,7 @@ export const TOOL_DEFINITION = {
 
 type HandlerCreateArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
 
-/** One request: the type's create alone (`handleCreateOnly`, spec §4.6). */
+/** The type's create alone (`handleCreateOnly`, spec §4.6); a message class's and a message's, its core tool's. */
 export async function handleHandlerCreate(
   context: HandlerContext,
   args: HandlerCreateArgs,

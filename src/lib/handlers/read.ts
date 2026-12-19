@@ -59,6 +59,8 @@ export { handleGetFunctionModule } from '../../handlers/function_module/high/han
 export { handleGetIncludePart } from '../../handlers/include/readonly/handleGetInclude.js';
 export { handleGetMainPrograms } from '../../handlers/include/readonly/handleGetMainPrograms.js';
 export { handleGetInterface } from '../../handlers/interface/high/handleGetInterface.js';
+export { handleGetMessageClass } from '../../handlers/message_class/high/handleGetMessageClass.js';
+export { handleGetMessageClassMessage } from '../../handlers/message_class/high/handleGetMessageClassMessage.js';
 export { handleGetMetadataExtension } from '../../handlers/metadata_extension/high/handleGetMetadataExtension.js';
 export { handleGetPackage } from '../../handlers/package/high/handleGetPackage.js';
 export { handleGetPackageContents } from '../../handlers/package/readonly/handleGetPackageContents.js';

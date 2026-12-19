@@ -148,8 +148,9 @@ describe("lib's read and write handler barrels", () => {
     // `HandlerGet` TABLE and STRUCTURE part `fields` (79). 26.6.0: the
     // eleven granular reads, for `HandlerGetPartial` `read` and `list` (90). The
     // enhancement reads, for `HandlerGet` part `enhancements`,
-    // ENHANCEMENT_IMPLEMENTATION and ENHANCEMENT_SPOT (95).
-    assert.equal(read.length, 95);
+    // ENHANCEMENT_IMPLEMENTATION and ENHANCEMENT_SPOT (95). The
+    // message class's and one message's, for `HandlerGet` (97).
+    assert.equal(read.length, 97);
     // 78 handlers plus TYPE_TO_FAMILY, the activation family map. 15.0.0
     // added the eight unit-test tools per carrier (report, function group,
     // module, CDS run) and the compact facade's run start. 19.0.0 deleted the
@@ -192,8 +193,9 @@ describe("lib's read and write handler barrels", () => {
     // 26.6.0: where a package lock lives, `packageLockSession`, for compact's
     // `HandlerLock` PACKAGE (112). 26.6.0: the activation's objects with a
     // function module's group from the repository search, for compact
-    // `HandlerActivate` (113).
-    assert.equal(write.length, 113);
+    // `HandlerActivate` (113). The message class's and one message's create,
+    // update and delete, for compact's CRUD tools (119).
+    assert.equal(write.length, 119);
   });
 
   it('share not one symbol', () => {

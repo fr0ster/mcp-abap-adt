@@ -26,6 +26,8 @@ export type CompactObjectType =
   | 'BEHAVIOR_DEFINITION'
   | 'BEHAVIOR_IMPLEMENTATION'
   | 'METADATA_EXTENSION'
+  | 'MESSAGE_CLASS'
+  | 'MESSAGE_CLASS_MESSAGE'
   | 'RUNTIME_PROFILE'
   | 'RUNTIME_DUMP'
   | 'PROGRAM_TEXT_ELEMENTS'
@@ -63,6 +65,8 @@ export const COMPACT_OBJECT_TYPES: CompactObjectType[] = [
   'BEHAVIOR_DEFINITION',
   'BEHAVIOR_IMPLEMENTATION',
   'METADATA_EXTENSION',
+  'MESSAGE_CLASS',
+  'MESSAGE_CLASS_MESSAGE',
   'RUNTIME_PROFILE',
   'RUNTIME_DUMP',
   'PROGRAM_TEXT_ELEMENTS',
@@ -72,3 +76,8 @@ export const COMPACT_OBJECT_TYPES: CompactObjectType[] = [
   'ENHANCEMENT_IMPLEMENTATION',
   'ENHANCEMENT_SPOT',
 ];
+
+/** The class and its numbered messages are edited by the server's own workflow. */
+export function isMessageClassType(type: string | undefined): boolean {
+  return type === 'MESSAGE_CLASS' || type === 'MESSAGE_CLASS_MESSAGE';
+}

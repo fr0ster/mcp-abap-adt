@@ -148,9 +148,13 @@ export interface ToolAccess {
    * of the model view, and no script may call them (spec §5.2 row 20). The
    * script-run tools are not counted: script-only never closes them. Nor is
    * a tool deny, allow or the default close anyway; under a ceiling, only
-   * the tools the script-only list names.
+   * the tools the script-only list names; nor, where `environment` is
+   * stated, a tool that system does not serve.
    */
-  closedForEveryone(groups: readonly IHandlerGroup[]): number;
+  closedForEveryone(
+    groups: readonly IHandlerGroup[],
+    environment?: SapEnvironment | undefined,
+  ): number;
 }
 
 /** `groups` with each `BaseHandlerGroup` cut to the tools the ceiling keeps. */
@@ -353,8 +357,9 @@ export function toolAccess(
         scriptOnly: unmatchedEntries(groups, scriptOnly, environment),
       };
     },
-    closedForEveryone(groups) {
+    closedForEveryone(groups, environment) {
       if (!scriptOnlyGiven) return 0;
+      const served = new Set(toolNamesOf(groups, environment));
       const namesIn = (view: readonly IHandlerGroup[]) =>
         new Set(
           view.flatMap((group) =>
@@ -377,6 +382,7 @@ export function toolAccess(
         .flatMap((group) => group.getHandlers())
         .filter(
           (entry) =>
+            served.has(entry.toolDefinition.name) &&
             !scriptEligible(entry) &&
             !isScriptRunTool(entry.toolDefinition.name) &&
             !seen.has(entry.toolDefinition.name) &&

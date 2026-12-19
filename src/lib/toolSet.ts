@@ -892,7 +892,8 @@ export function restrictedStart(
     restrictions.lists.allowedPackages?.some(
       (entry) => entry.kind === 'subtree',
     ) === true;
-  const nothing = access.unmatched(groups, statedEnvironment(systemType));
+  const environment = statedEnvironment(systemType);
+  const nothing = access.unmatched(groups, environment);
   const unmatched = guideTools
     ? {
         allowed: withoutGuideTools(
@@ -917,7 +918,7 @@ export function restrictedStart(
     ),
     accessChecks: accessChecksFor(restrictions.lists),
     startLine: accessStartLine(restrictions, unmatched, tree, {
-      closedForEveryone: access.closedForEveryone(groups),
+      closedForEveryone: access.closedForEveryone(groups, environment),
       ceiling:
         options?.modelCeiling === undefined
           ? undefined

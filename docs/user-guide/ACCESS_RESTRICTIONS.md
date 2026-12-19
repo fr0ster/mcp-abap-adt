@@ -124,7 +124,7 @@ YAML key alike. One message names every fault of all three lists and of the conf
   ABAP Cloud. The entry changes nothing here, and [the start line](#the-start-line) names it. Read that line where a list
   seems to have no effect: a name of the other family shows there.
 - The config file's own profiles are judged by the binary's own family ([Tool profiles](#tool-profiles)).
-- A list without a value (`--deny-actions` alone), an unknown or repeated option and an unknown key of the config file
+- A list without a value (`--deny-actions` alone) and an unknown key of the config file outside its profiles
   stop the start first, each in words of its own, before the entries are read.
 - The config file is checked whole: a list in it is checked also where a flag or a variable overrides it.
 - The 23.x name `HandlerUnlock` still works in `deny-actions` and `script-only-actions` of the compact binaries

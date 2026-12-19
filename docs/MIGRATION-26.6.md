@@ -290,8 +290,8 @@ call `GetClass` alone. A list written to keep scripts from the model (`--deny-ac
 Before 26.6.0 an entry of `--deny-actions` or `--script-only-actions` that matched nothing was named in the start line and
 ignored, and one of `--allow-actions` was ignored without a word. Now such an entry stops the start, as a flag, an
 environment variable (`MCP_DENY_ACTIONS`, `MCP_ALLOW_ACTIONS`, `MCP_SCRIPT_ONLY_ACTIONS`) and a YAML key under
-`restrictions` alike. One message names every faulty entry and the place it stands in (an option
-without a value or an unknown key of the config file stops the start before that):
+`restrictions` alike. One message names every faulty entry and the place it stands in (one of the three
+options without a value, or an unknown key of the config file outside its profiles, stops the start before that):
 
 ```
 [MCP] --deny-actions names nothing among the core or compact tools: "DeleteClas", "Foo*"; the server did not start

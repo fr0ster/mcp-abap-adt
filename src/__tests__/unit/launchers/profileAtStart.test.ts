@@ -1284,6 +1284,33 @@ for (const [label, start] of [
       }
     });
 
+    it('a tool the stated system type does not serve is not counted as closed by the script-only list', async () => {
+      for (const [served, entry] of [
+        [CORE, 'DebugBatchBegin'],
+        [COMPACT, 'HandlerDebugBatch'],
+      ] as const) {
+        for (const [kind, words] of [
+          ['legacy', `(matching nothing here: ${entry})`],
+          ['onprem', '(closed for everyone: 1)'],
+        ] as const) {
+          const { lines } = surface(
+            await start(served, [
+              '--set=rw',
+              WHOLE,
+              `--system-type=${kind}`,
+              `--script-only-actions=${entry}`,
+            ]),
+          );
+          assert.ok(
+            lines.some((line) =>
+              line.includes(`script-only-actions 1 ${words}`),
+            ),
+            lines.join('\n'),
+          );
+        }
+      }
+    });
+
     it('a real tool this launch does not serve is no fault of a list: the start line names it', async () => {
       for (const [served, entry, argv, servedOn] of [
         [CORE, 'UpdateClass', ['--set=ro'], 'none'],

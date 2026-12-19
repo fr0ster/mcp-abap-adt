@@ -566,6 +566,8 @@ Published in the official MCP Registry and listed on Glama.ai.
   <a href="https://glama.ai/mcp/servers/@fr0ster/mcp-abap-adt">
     <img width="380" height="200" src="https://glama.ai/mcp/servers/@fr0ster/mcp-abap-adt/badge" />
   </a>
+- DuoM:
+  [![DuoM](https://duom.cloud/badge/io.github.fr0ster/mcp-abap-adt)](https://duom.cloud/servers/io.github.fr0ster/mcp-abap-adt)
 
 ## Features
 

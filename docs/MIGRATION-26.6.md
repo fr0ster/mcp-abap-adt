@@ -290,7 +290,8 @@ call `GetClass` alone. A list written to keep scripts from the model (`--deny-ac
 Before 26.6.0 an entry of `--deny-actions` or `--script-only-actions` that matched nothing was named in the start line and
 ignored, and one of `--allow-actions` was ignored without a word. Now such an entry stops the start, as a flag, an
 environment variable (`MCP_DENY_ACTIONS`, `MCP_ALLOW_ACTIONS`, `MCP_SCRIPT_ONLY_ACTIONS`) and a YAML key under
-`restrictions` alike. One message names every faulty entry and the place it stands in:
+`restrictions` alike. One message names every faulty entry and the place it stands in (an option
+without a value or an unknown key of the config file stops the start before that):
 
 ```
 [MCP] --deny-actions names nothing among the core or compact tools: "DeleteClas", "Foo*"; the server did not start
@@ -309,8 +310,9 @@ What to correct in your lists:
 one config file or one `MCP_DENY_ACTIONS` with `Delete*` and `HandlerDelete` still starts all four binaries.
 
 A real tool that only this start does not serve is no mistake either and the start goes on: a writing tool under
-`--set ro`, a data tool without `--enable-data-tools`, the long session over stdio. The start line names every such
-entry, the other family's included (`matching nothing here: …`); new in 26.6.0, it does so for `--allow-actions` too.
+`--set ro`, a data tool without `--enable-data-tools`, the long session over stdio, a tool the
+stated system type does not have. The start line names every such entry, the other family's included
+(`matching nothing here: …`); new in 26.6.0, it does so for `--allow-actions` and for the system type too.
 
 The profiles of the config file, also new, are checked the same way but by the binary's own family:
 [A mistake in an action list](user-guide/ACCESS_RESTRICTIONS.md#a-mistake-in-an-action-list).

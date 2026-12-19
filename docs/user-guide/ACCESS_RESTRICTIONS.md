@@ -120,10 +120,12 @@ YAML key alike. One message names every fault of all three lists and of the conf
 
 - An entry is judged against everything the four binaries serve: core and compact, either set, either transport, every
   system type, the data tools on or off. A real tool that only this launch does not serve is no mistake: `HandlerDelete`
-  on a core binary, `UpdateClass` under `--set ro`, `SessionOpen` over stdio. The entry changes nothing here, and
-  [the start line](#the-start-line) names it. Read that line where a list seems to have no effect: a name of the other
-  family shows there.
+  on a core binary, `UpdateClass` under `--set ro`, `SessionOpen` over stdio, `RuntimeRunProgram` on
+  ABAP Cloud. The entry changes nothing here, and [the start line](#the-start-line) names it. Read that line where a list
+  seems to have no effect: a name of the other family shows there.
 - The config file's own profiles are judged by the binary's own family ([Tool profiles](#tool-profiles)).
+- A list without a value (`--deny-actions` alone), an unknown or repeated option and an unknown key of the config file
+  stop the start first, each in words of its own, before the entries are read.
 - The config file is checked whole: a list in it is checked also where a flag or a variable overrides it.
 - The 23.x name `HandlerUnlock` still works in `deny-actions` and `script-only-actions` of the compact binaries
   ([below](#denied-actions)); a core binary names it in the start line. In `allow-actions` it opened nothing and stops the start: write `HandlerLock.unlock`.
@@ -692,7 +694,8 @@ Each server writes one line on stderr at start (a pooled http server once):
 
 It names list counts, any explicit default action, the package-tree read when a subtree entry
 is configured, and the allow and deny entries that name a tool or value this launch does not serve (one of the other
-family, a writing tool under `--set ro`, a data tool without `--enable-data-tools`). The script-only clause
+family, a writing tool under `--set ro`, a data tool without `--enable-data-tools`, one the stated system type does not
+have). The script-only clause
 counts its entries, names the same kind of entries and counts the tools it closed for everyone
 (the tools no script may call); each part appears only when there is something to say. A model
 ceiling (the profile `tiny`, or an embedder's) adds `model ceiling <n>`: how many of the

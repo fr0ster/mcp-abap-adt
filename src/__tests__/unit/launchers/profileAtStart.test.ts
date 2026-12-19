@@ -19,7 +19,14 @@
  */
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { readdirSync, readFileSync } from 'node:fs';
+import {
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import {
   after,
@@ -53,12 +60,18 @@ import {
   httpParameters,
   readHttpConfig,
 } from '../../../../server-runtime/src/http/config/httpParameters';
-import { launch as launchHttp } from '../../../../server-runtime/src/http/launcher';
+import {
+  launch as launchHttp,
+  main as mainHttp,
+} from '../../../../server-runtime/src/http/launcher';
 import {
   coreParameters,
   readCoreConfig,
 } from '../../../../server-runtime/src/stdio/config/coreParameters';
-import { launch as launchStdio } from '../../../../server-runtime/src/stdio/launcher';
+import {
+  launch as launchStdio,
+  main as mainStdio,
+} from '../../../../server-runtime/src/stdio/launcher';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import {
   ParameterRefusal,
@@ -147,6 +160,9 @@ interface Stopped {
   readonly lines: readonly string[];
 }
 
+/** The file check of a launcher: the action lists' faults are its reader's. */
+const AT_START = { actionListsAtStart: true } as const;
+
 /**
  * The configuration `read` gives as a binary reads it: the file validated
  * by its table first; a refusal is the start's one line.
@@ -157,7 +173,8 @@ function configured<T>(
   read: () => T,
 ): T | Stopped {
   try {
-    const errors = yaml === null ? [] : validateYamlParameters(table, yaml);
+    const errors =
+      yaml === null ? [] : validateYamlParameters(table, yaml, AT_START);
     assert.deepEqual(errors, [], 'refused before the lists are checked');
     return read();
   } catch (error) {
@@ -463,6 +480,45 @@ function docsExamples(): readonly DocsExample[] {
       }),
   );
 }
+
+it('the program names a fault of the config file’s lists once, on every binary', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'mcp-lists-'));
+  const file = path.join(dir, 'config.yaml');
+  writeFileSync(
+    file,
+    'restrictions:\n  deny-actions: [Bad-Name, GhostD]\nprofiles:\n  own:\n    allow-actions: [GhostP]\n',
+  );
+  try {
+    for (const served of [CORE, COMPACT]) {
+      for (const main of [mainStdio, mainHttp]) {
+        const lines: string[] = [];
+        const exits: number[] = [];
+        await main(
+          {
+            toolSet: served.tools,
+            program: 'mcp-abap-adt',
+            version: '0.0.0-test',
+            packageName: '@mcp-abap-adt/core',
+          },
+          {
+            argv: [`--conf=${file}`, '--system-type=onprem'],
+            stdout: () => assert.fail('nothing goes to stdout'),
+            stderr: (line) => lines.push(line),
+            exit: (code) => exits.push(code),
+            processLike: processLike(),
+          },
+        );
+        assert.deepEqual(exits, [1]);
+        assert.equal(lines.length, 1, lines.join('\n'));
+        for (const name of ['"Bad-Name"', '"GhostD"', '"GhostP"']) {
+          assert.equal(lines[0]?.split(name).length, 2, lines[0]);
+        }
+      }
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 const EXPLAIN = 'analytics/understand-development';
 const RUN_CODE = 'development/run-code';
@@ -917,7 +973,7 @@ for (const [label, start] of [
         'write HandlerTransport.create_request',
         'Tool profile "key": Invalid profiles.key (config file): "allow" is no key of a profile, which holds allow-actions',
         'Tool profile "shape": Invalid profiles.shape (config file): a mapping that holds allow-actions',
-        'Tool profile "number": Invalid profiles.number.allow-actions (config file): every item is a string',
+        'Tool profile "number": Invalid profiles.number.allow-actions (config file): item 2 (42) is not a string (an entry)',
         'Tool profile " ": Invalid profiles (config file): a profile name is not empty',
         `Tool profile "unknown": profiles.unknown.allow-actions (config file) ${NOTHING} "GetProgramm"; the server`,
       ]) {
@@ -1068,7 +1124,8 @@ for (const [label, start] of [
         `[MCP] ${[
           'Invalid --deny-actions entry "Del*ete": a tool name holds ASCII letters and digits only, and "*" only at its end',
           `--deny-actions ${NOTHING_ANYWHERE} "DeleteClas", "Foo*"`,
-          'Invalid restrictions.script-only-actions (config file): every item is a string (an entry)',
+          'Invalid restrictions.script-only-actions (config file): item 2 (7) is not a string (an entry)',
+          `restrictions.script-only-actions (config file) ${NOTHING_ANYWHERE} "GetTabl"`,
           'Invalid MCP_ALLOW_ACTIONS entry "Get*": allow entries require an exact tool or action name',
           `MCP_ALLOW_ACTIONS ${NOTHING_ANYWHERE} "GetProgramm"`,
           'Tool profile "own": Invalid profiles.own.allow-actions (config file) entry "Get*": allow entries require an exact tool or action name',
@@ -1151,6 +1208,79 @@ for (const [label, start] of [
           }),
           `[MCP] Tool profile "own": profiles.own.allow-actions (config file) ${nothing} "${other}"; the server did not start`,
         );
+      }
+    });
+
+    it('names each faulty item of a list that holds more than strings', async () => {
+      for (const [served, nothing] of [
+        [CORE, NOTHING],
+        [COMPACT, NOTHING_COMPACT],
+      ] as const) {
+        for (const list of [
+          'deny-actions',
+          'script-only-actions',
+          'allow-actions',
+        ]) {
+          const line = await stoppedLine(served, [], {
+            restrictions: {
+              [list]: ['GhostD', 42, 'Bad-D', false, null, ['x'], { a: 'b' }],
+            },
+            profiles: {
+              own: { 'allow-actions': ['GhostP', true, 'Bad-P', 99] },
+            },
+          });
+          const inList = `Invalid restrictions.${list} (config file)`;
+          const inProfile = 'Invalid profiles.own.allow-actions (config file)';
+          for (const words of [
+            `${inList}: item 2 (42) is not a string (an entry)`,
+            `${inList} entry "Bad-D": `,
+            `${inList}: item 4 (false) is not a string (an entry)`,
+            `${inList}: item 5 (null) is not a string (an entry)`,
+            `${inList}: item 6 (a list) is not a string (an entry)`,
+            `${inList}: item 7 (a mapping) is not a string (an entry)`,
+            `restrictions.${list} (config file) ${NOTHING_ANYWHERE} "GhostD"`,
+            `${inProfile}: item 2 (true) is not a string (an entry)`,
+            `${inProfile} entry "Bad-P": `,
+            `${inProfile}: item 4 (99) is not a string (an entry)`,
+            `profiles.own.allow-actions (config file) ${nothing} "GhostP"`,
+          ]) {
+            assert.equal(line.split(words).length, 2, `${words}\n${line}`);
+          }
+        }
+      }
+    });
+
+    it('the start line names what the stated system type does not serve, in each list', async () => {
+      for (const [served, entry, here] of [
+        [CORE, 'RuntimeRunProgram', 'GetClass'],
+        [COMPACT, 'HandlerProfileRun.PROGRAM', 'HandlerGet.CLASS'],
+        [COMPACT, 'HandlerCreate.PROGRAM', 'HandlerGet.CLASS'],
+      ] as const) {
+        for (const [list, cli] of FORMS) {
+          for (const [kind, named] of [
+            ['cloud', true],
+            ['onprem', false],
+          ] as const) {
+            const { lines } = surface(
+              await start(served, [
+                WHOLE,
+                `--system-type=${kind}`,
+                `${cli}=${entry},${here}`,
+              ]),
+            );
+            assert.equal(
+              lines.some((line) =>
+                line.includes(`${list} 2 (matching nothing here: ${entry}`),
+              ),
+              named,
+              lines.join('\n'),
+            );
+            assert.equal(
+              lines.some((line) => line.includes(`here: ${entry}, `)),
+              false,
+            );
+          }
+        }
       }
     });
 

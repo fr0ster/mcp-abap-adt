@@ -868,7 +868,8 @@ function servedToolCount(groups: readonly IHandlerGroup[]): number {
  * groups), so an entry naming one of them matches something here; likewise
  * `guideTools`, the guide tools it adds from its providers.
  * `options`: what the model is shown of the set, handed to `registryOf`; its
- * ceiling is named on the start line.
+ * ceiling is named on the start line. `systemType`: the stated one; an entry
+ * only another system serves matches nothing here.
  */
 export function restrictedStart(
   toolSet: ToolSet,
@@ -878,6 +879,7 @@ export function restrictedStart(
   resourceTools = false,
   options?: ToolAccessOptions,
   guideTools = false,
+  systemType?: string | undefined,
 ): RestrictedStart {
   const access = toolAccess(restrictions.deniedActions, restrictions, options);
   const groups = [
@@ -890,7 +892,7 @@ export function restrictedStart(
     restrictions.lists.allowedPackages?.some(
       (entry) => entry.kind === 'subtree',
     ) === true;
-  const nothing = access.unmatched(groups);
+  const nothing = access.unmatched(groups, statedEnvironment(systemType));
   const unmatched = guideTools
     ? {
         allowed: withoutGuideTools(

@@ -4,6 +4,7 @@ import {
   ParameterRefusal,
   type ParameterTable,
   refuseUnreadArguments,
+  type YamlCheck,
 } from './authParameters.js';
 import { readConfigFile, type YamlConfig } from './yamlConfig.js';
 
@@ -20,7 +21,8 @@ export interface StartupEdges {
  * file gets the table's template, and the start ends `0`), then every row. A
  * refusal — a removed parameter, an invalid value, a refused config file —
  * is reported in its words and ends the start `1`; undefined is returned
- * then, and the launcher stops.
+ * then, and the launcher stops. `check`: what of the config file `read`
+ * checks itself.
  */
 export function readStartupConfig<T>(
   table: ParameterTable,
@@ -32,11 +34,12 @@ export function readStartupConfig<T>(
     env: NodeJS.ProcessEnv,
     yaml: YamlConfig | null,
   ) => T,
+  check?: YamlCheck,
 ): T | undefined {
   try {
     // Every argument is read, or the start ends naming the one that is not.
     refuseUnreadArguments(table, argv);
-    const file = readConfigFile(table, argv);
+    const file = readConfigFile(table, argv, check);
     if (file.template) {
       edges.stderr(
         '[MCP-CONFIG] Template generated. Edit it and rerun with --conf.',

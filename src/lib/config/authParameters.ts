@@ -101,8 +101,8 @@ export interface Parameter {
   readonly parse?: (raw: JsonValue, name: string) => ParameterValue;
   /**
    * The row's faults are told at start together with those of other lists
-   * (`readActionLists`), so the config file's own validation leaves its
-   * value alone instead of refusing the file for this one first.
+   * (`readActionLists`), so a launcher has the config file checked without
+   * this row's value (`YamlCheck.actionListsAtStart`).
    */
   readonly refusedAtStart?: true;
   /** The value when no form gives one; also the template's value. */
@@ -839,10 +839,21 @@ function sectionShapeErrors(table: ParameterTable, yaml: YamlConfig): string[] {
   return found;
 }
 
+/** How a config file is checked; the whole of it by default. */
+export interface YamlCheck {
+  /**
+   * The caller tells the faults of the action lists itself, with those of
+   * their other forms (`readActionLists`): a launcher at its start. Their
+   * values are then left unchecked here.
+   */
+  readonly actionListsAtStart?: true;
+}
+
 /** Every refusal of a YAML file against the table: removed keys, secrets, values. */
 export function validateYamlParameters(
   table: ParameterTable,
   yaml: YamlConfig,
+  check: YamlCheck = {},
 ): string[] {
   const errors: string[] = removedYamlHits(table, yaml).map(
     ({ form, value, removed }) => removed.words(form, value),
@@ -856,7 +867,10 @@ export function validateYamlParameters(
   errors.push(...sectionShapeErrors(table, yaml));
   errors.push(...unknownYamlKeys(table, yaml));
   for (const p of table.rows) {
-    if (p.yaml === undefined || p.refusedAtStart === true) continue;
+    if (p.yaml === undefined) continue;
+    if (check.actionListsAtStart === true && p.refusedAtStart === true) {
+      continue;
+    }
     try {
       convert(p, nameIn(p, 'yaml'), yamlAt(yaml, p.yaml));
     } catch (error) {

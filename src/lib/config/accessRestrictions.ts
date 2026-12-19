@@ -26,7 +26,7 @@ import {
   parseDeniedEntry,
   parseScriptOnlyEntry,
 } from '../access/deniedActions.js';
-import type { JsonValue } from '../json.js';
+import { isJsonObject, type JsonValue } from '../json.js';
 import { thrownAs } from '../thrownValue';
 import {
   type Parameter,
@@ -43,7 +43,7 @@ import type { YamlConfig } from './yamlConfig.js';
 const SECTION = 'ACCESS RESTRICTIONS';
 
 /** The entries of one form's value, each trimmed: a list, or one text separated by `,`. */
-export function entriesOf(raw: JsonValue, name: string): readonly string[] {
+function entriesOf(raw: JsonValue, name: string): readonly string[] {
   if (Array.isArray(raw)) {
     const entries: string[] = [];
     for (const item of raw) {
@@ -223,15 +223,29 @@ function readOrWords<T>(
   }
 }
 
+/** The value of a list's item that is no string, as a refusal names it. */
+function itemWords(item: JsonValue): string {
+  if (Array.isArray(item)) return 'a list';
+  return isJsonObject(item) ? 'a mapping' : String(item);
+}
+
 /** The entries of `raw`, given in `form`, each read by `parse`: every fault, not the first alone. */
 export function readEntries<E>(
   raw: JsonValue,
   form: string,
   parse: (text: string, form: string) => E,
 ): ReadEntries<E> {
-  const texts = readOrWords(() => entriesOf(raw, form));
-  if ('words' in texts) return { entries: [], faults: [texts.words] };
-  const read = texts.read.map((text) => readOrWords(() => parse(text, form)));
+  const items = Array.isArray(raw)
+    ? { read: raw }
+    : readOrWords(() => entriesOf(raw, form));
+  if ('words' in items) return { entries: [], faults: [items.words] };
+  const read = items.read.map((item, i) =>
+    typeof item === 'string'
+      ? readOrWords(() => parse(item.trim(), form))
+      : {
+          words: `Invalid ${form}: item ${i + 1} (${itemWords(item)}) is not a string (an entry)`,
+        },
+  );
   return {
     entries: read.flatMap((each) => ('read' in each ? [each.read] : [])),
     faults: read.flatMap((each) => ('words' in each ? [each.words] : [])),

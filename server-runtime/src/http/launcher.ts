@@ -149,6 +149,8 @@ export async function main(
     process.env,
     { stderr, exit },
     (args, env, yaml) => readHttpConfig(args, env, yaml, options.toolSet),
+    // readHttpConfig tells the action lists' faults of every form together.
+    { actionListsAtStart: true },
   );
   if (config === undefined) return undefined;
   return launch(config, options, {
@@ -222,6 +224,7 @@ export async function launch(
     // What the model sees of the set: the profile's options.
     start.options,
     config.guides !== false,
+    config.systemType,
   );
   deps.stderr(restricted.startLine);
   for (const line of start.startLines) deps.stderr(line);

@@ -18,7 +18,7 @@
  * Nothing configured, nothing changes: the same groups in both views.
  */
 import { BaseHandlerGroup } from '../handlers/base/BaseHandlerGroup.js';
-import type { IHandlerGroup } from '../handlers/interfaces.js';
+import type { IHandlerGroup, SapEnvironment } from '../handlers/interfaces.js';
 import { scriptEligible } from '../scriptRuns/eligibility.js';
 import {
   accessBaseOf,
@@ -134,8 +134,11 @@ export interface ToolAccess {
   may(caller: Caller, tool: string, value?: string): boolean;
   /** Whether a script-only list or a model ceiling is given. */
   hasScriptView(): boolean;
-  /** The entries of each list that name nothing of `groups`. */
-  unmatched(groups: readonly IHandlerGroup[]): {
+  /** The entries of each list that name nothing of `groups` on `environment` (not stated: on any). */
+  unmatched(
+    groups: readonly IHandlerGroup[],
+    environment?: SapEnvironment | undefined,
+  ): {
     readonly allowed: readonly string[];
     readonly denied: readonly string[];
     readonly scriptOnly: readonly string[];
@@ -339,14 +342,15 @@ export function toolAccess(
       // of their own beside it.
       return scriptOnlyGiven || ceiling !== undefined || profile !== undefined;
     },
-    unmatched(groups) {
+    unmatched(groups, environment) {
       return {
         allowed: unmatchedAsNamed(
-          toolNamesOf(groups),
+          toolNamesOf(groups, environment),
           policy.allowedActions ?? [],
+          environment,
         ),
-        denied: unmatchedEntries(groups, denied),
-        scriptOnly: unmatchedEntries(groups, scriptOnly),
+        denied: unmatchedEntries(groups, denied, environment),
+        scriptOnly: unmatchedEntries(groups, scriptOnly, environment),
       };
     },
     closedForEveryone(groups) {

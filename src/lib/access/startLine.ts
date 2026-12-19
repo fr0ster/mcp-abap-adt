@@ -1,8 +1,8 @@
 /**
  * The start line (spec §2.3): written once per process after the table is
  * read. It names counts, not entries — but the entries that match nothing
- * in this start (a tool only the other family, another set, transport or
- * switch serves; a mistyped name stops a launcher's start before it) — and the
+ * in this start (a tool only the other family, another set, transport,
+ * system type or switch serves; a mistyped name stops a launcher's start before it) — and the
  * strategy only for the tree strategy. The script-only list counts its
  * entries, names those matching nothing and the tools it closed for everyone,
  * and a model ceiling how many of its tools the model is served (script-only

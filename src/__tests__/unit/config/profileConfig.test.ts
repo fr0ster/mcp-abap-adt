@@ -9,7 +9,10 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { readHttpConfig } from '../../../../server-runtime/src/http/config/httpParameters';
+import {
+  httpParameters,
+  readHttpConfig,
+} from '../../../../server-runtime/src/http/config/httpParameters';
 import {
   CORE_PARAMETERS,
   readCoreConfig,
@@ -17,9 +20,11 @@ import {
 import {
   ParameterRefusal,
   readCustomProfiles,
+  validateYamlConfig,
   validateYamlParameters,
 } from '../../../lib/config';
 import type { YamlConfig } from '../../../lib/config/yamlConfig';
+import { coreToolSets } from '../../../lib/toolSet';
 
 type Reader = (
   argv: readonly string[],
@@ -115,12 +120,40 @@ describe('YAML profiles', () => {
     );
   });
 
+  it('the published validator refuses a malformed entry of an action list, as in 26.5', () => {
+    for (const list of [
+      'deny-actions',
+      'allow-actions',
+      'script-only-actions',
+    ]) {
+      for (const table of [CORE_PARAMETERS, httpParameters(coreToolSets)]) {
+        for (const value of [['Bad-Name'], [42], { a: 'b' }]) {
+          const read = validateYamlConfig(table, {
+            restrictions: { [list]: value },
+          });
+          assert.equal(read.valid, false, list);
+          assert.equal(read.errors.length, 1);
+          assert.ok(read.errors[0]?.includes(`restrictions.${list}`));
+        }
+        assert.deepEqual(
+          validateYamlConfig(table, { restrictions: { [list]: ['GetClass'] } }),
+          { valid: true, errors: [] },
+        );
+      }
+    }
+  });
+
   it('a fault of it is the start’s to tell, with the action lists’, not the file validation’s', () => {
     const yaml = {
       profiles: { reads: { allow: ['GetProgram'] } },
       restrictions: { 'deny-actions': ['Del*ete'] },
     };
-    assert.deepEqual(validateYamlParameters(CORE_PARAMETERS, yaml), []);
+    assert.deepEqual(
+      validateYamlParameters(CORE_PARAMETERS, yaml, {
+        actionListsAtStart: true,
+      }),
+      [],
+    );
     for (const read of [readCoreConfig, readHttpConfig]) {
       assert.throws(
         () => read([], {}, yaml),

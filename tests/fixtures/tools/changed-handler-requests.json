@@ -1445,6 +1445,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
   },
+  "onprem HandlerGet PACKAGE part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "onprem HandlerGet PACKAGE part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
@@ -1480,6 +1484,10 @@
   "onprem HandlerGet DOMAIN part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=DOMAIN. It offers: metadata, draft. at part"
+  },
+  "onprem HandlerGet DOMAIN part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
   },
   "onprem HandlerGet DOMAIN part=main_programs": {
     "requests": [],
@@ -1538,6 +1546,10 @@
   "onprem HandlerGet DATA_ELEMENT part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=DATA_ELEMENT. It offers: metadata, draft. at part"
+  },
+  "onprem HandlerGet DATA_ELEMENT part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
   },
   "onprem HandlerGet DATA_ELEMENT part=main_programs": {
     "requests": [],
@@ -1613,6 +1625,10 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerGet TABLE part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "onprem HandlerGet TABLE part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=TABLE. It offers: source, size, metadata, draft. at part"
@@ -1687,6 +1703,10 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerGet STRUCTURE part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "onprem HandlerGet STRUCTURE part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=STRUCTURE. It offers: source, size, metadata, draft. at part"
@@ -1744,6 +1764,10 @@
   "onprem HandlerGet TABLE_TYPE part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=TABLE_TYPE. It offers: metadata, draft. at part"
+  },
+  "onprem HandlerGet TABLE_TYPE part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
   },
   "onprem HandlerGet TABLE_TYPE part=main_programs": {
     "requests": [],
@@ -1819,6 +1843,10 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerGet DDL part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "onprem HandlerGet DDL part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=DDL. It offers: source, size, metadata, draft. at part"
@@ -1892,6 +1920,10 @@
       }
     ],
     "ended": "answered"
+  },
+  "onprem HandlerGet SERVICE_DEFINITION part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
   },
   "onprem HandlerGet SERVICE_DEFINITION part=main_programs": {
     "requests": [],
@@ -1986,6 +2018,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=SERVICE_BINDING. It offers: source, metadata, urls. at part"
   },
+  "onprem HandlerGet SERVICE_BINDING part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "onprem HandlerGet SERVICE_BINDING part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=SERVICE_BINDING. It offers: source, metadata, urls. at part"
@@ -2020,11 +2056,11 @@
   },
   "onprem HandlerGet CLASS part=urls": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=CLASS. It offers: source, size, metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=CLASS. It offers: source, size, metadata, draft, enhancements. at part"
   },
   "onprem HandlerGet CLASS part=contents": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=CLASS. It offers: source, size, metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=CLASS. It offers: source, size, metadata, draft, enhancements. at part"
   },
   "onprem HandlerGet CLASS part=size": {
     "requests": [
@@ -2038,9 +2074,21 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerGet CLASS part=enhancements": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/oo/classes/clas_a/source/main/enhancements/elements",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.enhancements.v3+xml"
+        }
+      }
+    ],
+    "ended": "error answer: Expected an ADT enhancements document"
+  },
   "onprem HandlerGet CLASS part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=CLASS. It offers: source, size, metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=CLASS. It offers: source, size, metadata, draft, enhancements. at part"
   },
   "onprem HandlerGet CLASS part=draft": {
     "requests": [
@@ -2167,6 +2215,10 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerGet LOCAL_TEST_CLASS part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "onprem HandlerGet LOCAL_TEST_CLASS part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=LOCAL_TEST_CLASS. It offers: source, size. at part"
@@ -2210,6 +2262,10 @@
       }
     ],
     "ended": "answered"
+  },
+  "onprem HandlerGet LOCAL_TYPES part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
   },
   "onprem HandlerGet LOCAL_TYPES part=main_programs": {
     "requests": [],
@@ -2255,6 +2311,10 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerGet LOCAL_DEFINITIONS part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "onprem HandlerGet LOCAL_DEFINITIONS part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=LOCAL_DEFINITIONS. It offers: source, size. at part"
@@ -2299,6 +2359,10 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerGet LOCAL_MACROS part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "onprem HandlerGet LOCAL_MACROS part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=LOCAL_MACROS. It offers: source, size. at part"
@@ -2333,11 +2397,11 @@
   },
   "onprem HandlerGet PROGRAM part=urls": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=PROGRAM. It offers: source, size, metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=PROGRAM. It offers: source, size, metadata, draft, enhancements. at part"
   },
   "onprem HandlerGet PROGRAM part=contents": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=PROGRAM. It offers: source, size, metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=PROGRAM. It offers: source, size, metadata, draft, enhancements. at part"
   },
   "onprem HandlerGet PROGRAM part=size": {
     "requests": [
@@ -2351,9 +2415,21 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerGet PROGRAM part=enhancements": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/programs/programs/prog_a/source/main/enhancements/elements",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.enhancements.v3+xml"
+        }
+      }
+    ],
+    "ended": "error answer: Expected an ADT enhancements document"
+  },
   "onprem HandlerGet PROGRAM part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=PROGRAM. It offers: source, size, metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=PROGRAM. It offers: source, size, metadata, draft, enhancements. at part"
   },
   "onprem HandlerGet PROGRAM part=draft": {
     "requests": [
@@ -2407,11 +2483,11 @@
   },
   "onprem HandlerGet INCLUDE part=urls": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=INCLUDE. It offers: source, size, metadata, main_programs, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=INCLUDE. It offers: source, size, metadata, main_programs, draft, enhancements. at part"
   },
   "onprem HandlerGet INCLUDE part=contents": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=INCLUDE. It offers: source, size, metadata, main_programs, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=INCLUDE. It offers: source, size, metadata, main_programs, draft, enhancements. at part"
   },
   "onprem HandlerGet INCLUDE part=size": {
     "requests": [
@@ -2424,6 +2500,18 @@
       }
     ],
     "ended": "answered"
+  },
+  "onprem HandlerGet INCLUDE part=enhancements": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/programs/includes/incl_a?version=active",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.programs.includes.v2+xml"
+        }
+      }
+    ],
+    "ended": "error answer: Could not determine parent program context for include: INCL_A. No contextRef found in metadata. Consider providing the 'program' parameter manually."
   },
   "onprem HandlerGet INCLUDE part=main_programs": {
     "requests": [
@@ -2483,6 +2571,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=TYPE_GROUP. It offers: source, metadata. at part"
   },
+  "onprem HandlerGet TYPE_GROUP part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "onprem HandlerGet TYPE_GROUP part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=TYPE_GROUP. It offers: source, metadata. at part"
@@ -2535,6 +2627,10 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerGet INTERFACE part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "onprem HandlerGet INTERFACE part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=INTERFACE. It offers: source, size, metadata, draft. at part"
@@ -2567,7 +2663,7 @@
   },
   "onprem HandlerGet FUNCTION_GROUP part=source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft, enhancements. at part"
   },
   "onprem HandlerGet FUNCTION_GROUP part=metadata": {
     "requests": [
@@ -2583,19 +2679,31 @@
   },
   "onprem HandlerGet FUNCTION_GROUP part=urls": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft, enhancements. at part"
   },
   "onprem HandlerGet FUNCTION_GROUP part=contents": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft, enhancements. at part"
   },
   "onprem HandlerGet FUNCTION_GROUP part=size": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft, enhancements. at part"
+  },
+  "onprem HandlerGet FUNCTION_GROUP part=enhancements": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/functions/groups/fugr_a/source/main/enhancements/elements",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.enhancements.v3+xml"
+        }
+      }
+    ],
+    "ended": "error answer: Expected an ADT enhancements document"
   },
   "onprem HandlerGet FUNCTION_GROUP part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft, enhancements. at part"
   },
   "onprem HandlerGet FUNCTION_GROUP part=draft": {
     "requests": [
@@ -2681,6 +2789,10 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerGet FUNCTION_MODULE part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "onprem HandlerGet FUNCTION_MODULE part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=FUNCTION_MODULE. It offers: source, size, metadata, draft. at part"
@@ -2755,6 +2867,10 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerGet BEHAVIOR_DEFINITION part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "onprem HandlerGet BEHAVIOR_DEFINITION part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=BEHAVIOR_DEFINITION. It offers: source, size, metadata, draft. at part"
@@ -2828,6 +2944,10 @@
       }
     ],
     "ended": "answered"
+  },
+  "onprem HandlerGet BEHAVIOR_IMPLEMENTATION part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
   },
   "onprem HandlerGet BEHAVIOR_IMPLEMENTATION part=main_programs": {
     "requests": [],
@@ -2966,6 +3086,10 @@
     ],
     "ended": "answered"
   },
+  "onprem HandlerGet METADATA_EXTENSION part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "onprem HandlerGet METADATA_EXTENSION part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=METADATA_EXTENSION. It offers: source, size, metadata, draft. at part"
@@ -3024,6 +3148,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=UNIT_TEST. It offers: source. at part"
   },
+  "onprem HandlerGet UNIT_TEST part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "onprem HandlerGet UNIT_TEST part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=UNIT_TEST. It offers: source. at part"
@@ -3059,6 +3187,10 @@
   "onprem HandlerGet CDS_UNIT_TEST part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=CDS_UNIT_TEST. It offers: source. at part"
+  },
+  "onprem HandlerGet CDS_UNIT_TEST part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
   },
   "onprem HandlerGet CDS_UNIT_TEST part=main_programs": {
     "requests": [],
@@ -3104,6 +3236,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=TRANSPORT. It offers: source, metadata. at part"
   },
+  "onprem HandlerGet TRANSPORT part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "onprem HandlerGet TRANSPORT part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=TRANSPORT. It offers: source, metadata. at part"
@@ -3139,6 +3275,10 @@
   "onprem HandlerGet TABLE_SETTINGS part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=TABLE_SETTINGS. It offers: source. at part"
+  },
+  "onprem HandlerGet TABLE_SETTINGS part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
   },
   "onprem HandlerGet TABLE_SETTINGS part=main_programs": {
     "requests": [],
@@ -3190,6 +3330,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=PROGRAM_TEXT_ELEMENTS. It offers: source. at part"
   },
+  "onprem HandlerGet PROGRAM_TEXT_ELEMENTS part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "onprem HandlerGet PROGRAM_TEXT_ELEMENTS part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=PROGRAM_TEXT_ELEMENTS. It offers: source. at part"
@@ -3240,6 +3384,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=FUNCTION_GROUP_TEXT_ELEMENTS. It offers: source. at part"
   },
+  "onprem HandlerGet FUNCTION_GROUP_TEXT_ELEMENTS part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "onprem HandlerGet FUNCTION_GROUP_TEXT_ELEMENTS part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=FUNCTION_GROUP_TEXT_ELEMENTS. It offers: source. at part"
@@ -3276,6 +3424,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=CLASS_TEXT_ELEMENTS. It offers: source. at part"
   },
+  "onprem HandlerGet CLASS_TEXT_ELEMENTS part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "onprem HandlerGet CLASS_TEXT_ELEMENTS part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=CLASS_TEXT_ELEMENTS. It offers: source. at part"
@@ -3283,6 +3435,86 @@
   "onprem HandlerGet CLASS_TEXT_ELEMENTS part=draft": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=CLASS_TEXT_ELEMENTS. It offers: source. at part"
+  },
+  "onprem HandlerGet ENHANCEMENT_IMPLEMENTATION part=source": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/enhancements/enhoxhh/impl_a/source/main?version=active",
+        "headers": {
+          "Accept": "text/plain"
+        }
+      }
+    ],
+    "ended": "error answer: SAP returned no source for IMPL_A; the name may not exist."
+  },
+  "onprem HandlerGet ENHANCEMENT_IMPLEMENTATION part=metadata": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=metadata is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source. at part"
+  },
+  "onprem HandlerGet ENHANCEMENT_IMPLEMENTATION part=urls": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source. at part"
+  },
+  "onprem HandlerGet ENHANCEMENT_IMPLEMENTATION part=contents": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source. at part"
+  },
+  "onprem HandlerGet ENHANCEMENT_IMPLEMENTATION part=size": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source. at part"
+  },
+  "onprem HandlerGet ENHANCEMENT_IMPLEMENTATION part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
+  "onprem HandlerGet ENHANCEMENT_IMPLEMENTATION part=main_programs": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source. at part"
+  },
+  "onprem HandlerGet ENHANCEMENT_IMPLEMENTATION part=draft": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source. at part"
+  },
+  "onprem HandlerGet ENHANCEMENT_SPOT part=source": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source is not available for object_type=ENHANCEMENT_SPOT. It offers: metadata. at part"
+  },
+  "onprem HandlerGet ENHANCEMENT_SPOT part=metadata": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/enhancements/enhsxsb/spot_a?version=active",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.enh.enhs.v2+xml"
+        }
+      }
+    ],
+    "ended": "error answer: Expected an ADT enhancement spot document"
+  },
+  "onprem HandlerGet ENHANCEMENT_SPOT part=urls": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=ENHANCEMENT_SPOT. It offers: metadata. at part"
+  },
+  "onprem HandlerGet ENHANCEMENT_SPOT part=contents": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=ENHANCEMENT_SPOT. It offers: metadata. at part"
+  },
+  "onprem HandlerGet ENHANCEMENT_SPOT part=size": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=ENHANCEMENT_SPOT. It offers: metadata. at part"
+  },
+  "onprem HandlerGet ENHANCEMENT_SPOT part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
+  "onprem HandlerGet ENHANCEMENT_SPOT part=main_programs": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=ENHANCEMENT_SPOT. It offers: metadata. at part"
+  },
+  "onprem HandlerGet ENHANCEMENT_SPOT part=draft": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=ENHANCEMENT_SPOT. It offers: metadata. at part"
   },
   "onprem HandlerLock CLASS": {
     "requests": [
@@ -5705,6 +5937,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
   },
+  "cloud HandlerGet PACKAGE part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "cloud HandlerGet PACKAGE part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=PACKAGE. It offers: metadata, contents. at part"
@@ -5740,6 +5976,10 @@
   "cloud HandlerGet DOMAIN part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=DOMAIN. It offers: metadata, draft. at part"
+  },
+  "cloud HandlerGet DOMAIN part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
   },
   "cloud HandlerGet DOMAIN part=main_programs": {
     "requests": [],
@@ -5798,6 +6038,10 @@
   "cloud HandlerGet DATA_ELEMENT part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=DATA_ELEMENT. It offers: metadata, draft. at part"
+  },
+  "cloud HandlerGet DATA_ELEMENT part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
   },
   "cloud HandlerGet DATA_ELEMENT part=main_programs": {
     "requests": [],
@@ -5873,6 +6117,10 @@
     ],
     "ended": "answered"
   },
+  "cloud HandlerGet TABLE part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "cloud HandlerGet TABLE part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=TABLE. It offers: source, size, metadata, draft. at part"
@@ -5947,6 +6195,10 @@
     ],
     "ended": "answered"
   },
+  "cloud HandlerGet STRUCTURE part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "cloud HandlerGet STRUCTURE part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=STRUCTURE. It offers: source, size, metadata, draft. at part"
@@ -6004,6 +6256,10 @@
   "cloud HandlerGet TABLE_TYPE part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=TABLE_TYPE. It offers: metadata, draft. at part"
+  },
+  "cloud HandlerGet TABLE_TYPE part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
   },
   "cloud HandlerGet TABLE_TYPE part=main_programs": {
     "requests": [],
@@ -6079,6 +6335,10 @@
     ],
     "ended": "answered"
   },
+  "cloud HandlerGet DDL part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "cloud HandlerGet DDL part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=DDL. It offers: source, size, metadata, draft. at part"
@@ -6152,6 +6412,10 @@
       }
     ],
     "ended": "answered"
+  },
+  "cloud HandlerGet SERVICE_DEFINITION part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
   },
   "cloud HandlerGet SERVICE_DEFINITION part=main_programs": {
     "requests": [],
@@ -6246,6 +6510,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=SERVICE_BINDING. It offers: source, metadata, urls. at part"
   },
+  "cloud HandlerGet SERVICE_BINDING part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "cloud HandlerGet SERVICE_BINDING part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=SERVICE_BINDING. It offers: source, metadata, urls. at part"
@@ -6280,11 +6548,11 @@
   },
   "cloud HandlerGet CLASS part=urls": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=CLASS. It offers: source, size, metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=CLASS. It offers: source, size, metadata, draft, enhancements. at part"
   },
   "cloud HandlerGet CLASS part=contents": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=CLASS. It offers: source, size, metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=CLASS. It offers: source, size, metadata, draft, enhancements. at part"
   },
   "cloud HandlerGet CLASS part=size": {
     "requests": [
@@ -6298,9 +6566,21 @@
     ],
     "ended": "answered"
   },
+  "cloud HandlerGet CLASS part=enhancements": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/oo/classes/clas_a/source/main/enhancements/elements",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.enhancements.v3+xml"
+        }
+      }
+    ],
+    "ended": "error answer: Expected an ADT enhancements document"
+  },
   "cloud HandlerGet CLASS part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=CLASS. It offers: source, size, metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=CLASS. It offers: source, size, metadata, draft, enhancements. at part"
   },
   "cloud HandlerGet CLASS part=draft": {
     "requests": [
@@ -6427,6 +6707,10 @@
     ],
     "ended": "answered"
   },
+  "cloud HandlerGet LOCAL_TEST_CLASS part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "cloud HandlerGet LOCAL_TEST_CLASS part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=LOCAL_TEST_CLASS. It offers: source, size. at part"
@@ -6470,6 +6754,10 @@
       }
     ],
     "ended": "answered"
+  },
+  "cloud HandlerGet LOCAL_TYPES part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
   },
   "cloud HandlerGet LOCAL_TYPES part=main_programs": {
     "requests": [],
@@ -6515,6 +6803,10 @@
     ],
     "ended": "answered"
   },
+  "cloud HandlerGet LOCAL_DEFINITIONS part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "cloud HandlerGet LOCAL_DEFINITIONS part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=LOCAL_DEFINITIONS. It offers: source, size. at part"
@@ -6559,6 +6851,10 @@
     ],
     "ended": "answered"
   },
+  "cloud HandlerGet LOCAL_MACROS part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "cloud HandlerGet LOCAL_MACROS part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=LOCAL_MACROS. It offers: source, size. at part"
@@ -6593,11 +6889,11 @@
   },
   "cloud HandlerGet PROGRAM part=urls": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=PROGRAM. It offers: source, size, metadata. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=PROGRAM. It offers: source, size, metadata, enhancements. at part"
   },
   "cloud HandlerGet PROGRAM part=contents": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=PROGRAM. It offers: source, size, metadata. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=PROGRAM. It offers: source, size, metadata, enhancements. at part"
   },
   "cloud HandlerGet PROGRAM part=size": {
     "requests": [
@@ -6611,13 +6907,25 @@
     ],
     "ended": "answered"
   },
+  "cloud HandlerGet PROGRAM part=enhancements": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/programs/programs/prog_a/source/main/enhancements/elements",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.enhancements.v3+xml"
+        }
+      }
+    ],
+    "ended": "error answer: Expected an ADT enhancements document"
+  },
   "cloud HandlerGet PROGRAM part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=PROGRAM. It offers: source, size, metadata. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=PROGRAM. It offers: source, size, metadata, enhancements. at part"
   },
   "cloud HandlerGet PROGRAM part=draft": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=PROGRAM. It offers: source, size, metadata. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=PROGRAM. It offers: source, size, metadata, enhancements. at part"
   },
   "cloud HandlerGet INCLUDE part=source": {
     "requests": [
@@ -6645,11 +6953,11 @@
   },
   "cloud HandlerGet INCLUDE part=urls": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=INCLUDE. It offers: source, size, metadata, main_programs. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=INCLUDE. It offers: source, size, metadata, main_programs, enhancements. at part"
   },
   "cloud HandlerGet INCLUDE part=contents": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=INCLUDE. It offers: source, size, metadata, main_programs. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=INCLUDE. It offers: source, size, metadata, main_programs, enhancements. at part"
   },
   "cloud HandlerGet INCLUDE part=size": {
     "requests": [
@@ -6662,6 +6970,18 @@
       }
     ],
     "ended": "answered"
+  },
+  "cloud HandlerGet INCLUDE part=enhancements": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/programs/includes/incl_a?version=active",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.programs.includes.v2+xml"
+        }
+      }
+    ],
+    "ended": "error answer: Could not determine parent program context for include: INCL_A. No contextRef found in metadata. Consider providing the 'program' parameter manually."
   },
   "cloud HandlerGet INCLUDE part=main_programs": {
     "requests": [
@@ -6677,7 +6997,7 @@
   },
   "cloud HandlerGet INCLUDE part=draft": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=INCLUDE. It offers: source, size, metadata, main_programs. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=INCLUDE. It offers: source, size, metadata, main_programs, enhancements. at part"
   },
   "cloud HandlerGet TYPE_GROUP part=source": {
     "requests": [],
@@ -6698,6 +7018,10 @@
   "cloud HandlerGet TYPE_GROUP part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=TYPE_GROUP. It offers: source, metadata. at part"
+  },
+  "cloud HandlerGet TYPE_GROUP part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
   },
   "cloud HandlerGet TYPE_GROUP part=main_programs": {
     "requests": [],
@@ -6751,6 +7075,10 @@
     ],
     "ended": "answered"
   },
+  "cloud HandlerGet INTERFACE part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "cloud HandlerGet INTERFACE part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=INTERFACE. It offers: source, size, metadata, draft. at part"
@@ -6783,7 +7111,7 @@
   },
   "cloud HandlerGet FUNCTION_GROUP part=source": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft, enhancements. at part"
   },
   "cloud HandlerGet FUNCTION_GROUP part=metadata": {
     "requests": [
@@ -6799,19 +7127,31 @@
   },
   "cloud HandlerGet FUNCTION_GROUP part=urls": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft, enhancements. at part"
   },
   "cloud HandlerGet FUNCTION_GROUP part=contents": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft, enhancements. at part"
   },
   "cloud HandlerGet FUNCTION_GROUP part=size": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft, enhancements. at part"
+  },
+  "cloud HandlerGet FUNCTION_GROUP part=enhancements": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/functions/groups/fugr_a/source/main/enhancements/elements",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.enhancements.v3+xml"
+        }
+      }
+    ],
+    "ended": "error answer: Expected an ADT enhancements document"
   },
   "cloud HandlerGet FUNCTION_GROUP part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=FUNCTION_GROUP. It offers: metadata, draft, enhancements. at part"
   },
   "cloud HandlerGet FUNCTION_GROUP part=draft": {
     "requests": [
@@ -6897,6 +7237,10 @@
     ],
     "ended": "answered"
   },
+  "cloud HandlerGet FUNCTION_MODULE part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "cloud HandlerGet FUNCTION_MODULE part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=FUNCTION_MODULE. It offers: source, size, metadata, draft. at part"
@@ -6971,6 +7315,10 @@
     ],
     "ended": "answered"
   },
+  "cloud HandlerGet BEHAVIOR_DEFINITION part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "cloud HandlerGet BEHAVIOR_DEFINITION part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=BEHAVIOR_DEFINITION. It offers: source, size, metadata, draft. at part"
@@ -7044,6 +7392,10 @@
       }
     ],
     "ended": "answered"
+  },
+  "cloud HandlerGet BEHAVIOR_IMPLEMENTATION part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
   },
   "cloud HandlerGet BEHAVIOR_IMPLEMENTATION part=main_programs": {
     "requests": [],
@@ -7182,6 +7534,10 @@
     ],
     "ended": "answered"
   },
+  "cloud HandlerGet METADATA_EXTENSION part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "cloud HandlerGet METADATA_EXTENSION part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=METADATA_EXTENSION. It offers: source, size, metadata, draft. at part"
@@ -7240,6 +7596,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=UNIT_TEST. It offers: source. at part"
   },
+  "cloud HandlerGet UNIT_TEST part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "cloud HandlerGet UNIT_TEST part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=UNIT_TEST. It offers: source. at part"
@@ -7275,6 +7635,10 @@
   "cloud HandlerGet CDS_UNIT_TEST part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=CDS_UNIT_TEST. It offers: source. at part"
+  },
+  "cloud HandlerGet CDS_UNIT_TEST part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
   },
   "cloud HandlerGet CDS_UNIT_TEST part=main_programs": {
     "requests": [],
@@ -7320,6 +7684,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=TRANSPORT. It offers: source, metadata. at part"
   },
+  "cloud HandlerGet TRANSPORT part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "cloud HandlerGet TRANSPORT part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=TRANSPORT. It offers: source, metadata. at part"
@@ -7355,6 +7723,10 @@
   "cloud HandlerGet TABLE_SETTINGS part=size": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=TABLE_SETTINGS. It offers: source. at part"
+  },
+  "cloud HandlerGet TABLE_SETTINGS part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
   },
   "cloud HandlerGet TABLE_SETTINGS part=main_programs": {
     "requests": [],
@@ -7406,6 +7778,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=PROGRAM_TEXT_ELEMENTS. It offers: source. at part"
   },
+  "cloud HandlerGet PROGRAM_TEXT_ELEMENTS part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "cloud HandlerGet PROGRAM_TEXT_ELEMENTS part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=PROGRAM_TEXT_ELEMENTS. It offers: source. at part"
@@ -7456,6 +7832,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=FUNCTION_GROUP_TEXT_ELEMENTS. It offers: source. at part"
   },
+  "cloud HandlerGet FUNCTION_GROUP_TEXT_ELEMENTS part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "cloud HandlerGet FUNCTION_GROUP_TEXT_ELEMENTS part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=FUNCTION_GROUP_TEXT_ELEMENTS. It offers: source. at part"
@@ -7492,6 +7872,10 @@
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=CLASS_TEXT_ELEMENTS. It offers: source. at part"
   },
+  "cloud HandlerGet CLASS_TEXT_ELEMENTS part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
   "cloud HandlerGet CLASS_TEXT_ELEMENTS part=main_programs": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=CLASS_TEXT_ELEMENTS. It offers: source. at part"
@@ -7499,6 +7883,86 @@
   "cloud HandlerGet CLASS_TEXT_ELEMENTS part=draft": {
     "requests": [],
     "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=CLASS_TEXT_ELEMENTS. It offers: source. at part"
+  },
+  "cloud HandlerGet ENHANCEMENT_IMPLEMENTATION part=source": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/enhancements/enhoxhh/impl_a/source/main?version=active",
+        "headers": {
+          "Accept": "text/plain"
+        }
+      }
+    ],
+    "ended": "error answer: SAP returned no source for IMPL_A; the name may not exist."
+  },
+  "cloud HandlerGet ENHANCEMENT_IMPLEMENTATION part=metadata": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=metadata is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source. at part"
+  },
+  "cloud HandlerGet ENHANCEMENT_IMPLEMENTATION part=urls": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source. at part"
+  },
+  "cloud HandlerGet ENHANCEMENT_IMPLEMENTATION part=contents": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source. at part"
+  },
+  "cloud HandlerGet ENHANCEMENT_IMPLEMENTATION part=size": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source. at part"
+  },
+  "cloud HandlerGet ENHANCEMENT_IMPLEMENTATION part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
+  "cloud HandlerGet ENHANCEMENT_IMPLEMENTATION part=main_programs": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source. at part"
+  },
+  "cloud HandlerGet ENHANCEMENT_IMPLEMENTATION part=draft": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source. at part"
+  },
+  "cloud HandlerGet ENHANCEMENT_SPOT part=source": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=source is not available for object_type=ENHANCEMENT_SPOT. It offers: metadata. at part"
+  },
+  "cloud HandlerGet ENHANCEMENT_SPOT part=metadata": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/enhancements/enhsxsb/spot_a?version=active",
+        "headers": {
+          "Accept": "application/vnd.sap.adt.enh.enhs.v2+xml"
+        }
+      }
+    ],
+    "ended": "error answer: Expected an ADT enhancement spot document"
+  },
+  "cloud HandlerGet ENHANCEMENT_SPOT part=urls": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=ENHANCEMENT_SPOT. It offers: metadata. at part"
+  },
+  "cloud HandlerGet ENHANCEMENT_SPOT part=contents": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=ENHANCEMENT_SPOT. It offers: metadata. at part"
+  },
+  "cloud HandlerGet ENHANCEMENT_SPOT part=size": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=ENHANCEMENT_SPOT. It offers: metadata. at part"
+  },
+  "cloud HandlerGet ENHANCEMENT_SPOT part=enhancements": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: enhancements requires PROGRAM, INCLUDE, CLASS, FUNCTION_GROUP or objects at object_type"
+  },
+  "cloud HandlerGet ENHANCEMENT_SPOT part=main_programs": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=ENHANCEMENT_SPOT. It offers: metadata. at part"
+  },
+  "cloud HandlerGet ENHANCEMENT_SPOT part=draft": {
+    "requests": [],
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=ENHANCEMENT_SPOT. It offers: metadata. at part"
   },
   "cloud HandlerLock CLASS": {
     "requests": [

@@ -752,7 +752,10 @@ export const ENHANCEMENT_HOST_OPTIONS = [
  * takes, and `version` where its `Get<Type>` reads one.
  */
 export const COMPACT_READ_TAKES = takesOf<
-  'background' | 'object_type' | keyof typeof GET_PROPERTIES,
+  | 'background'
+  | 'object_type'
+  | keyof typeof GET_PROPERTIES
+  | keyof ReturnType<typeof enhancementFieldsOf>,
   ReadMember
 >()({
   every: [
@@ -790,16 +793,25 @@ export const COMPACT_READ_TAKES = takesOf<
     DDL: ['ddl_name', 'version'],
     SERVICE_DEFINITION: ['service_definition_name', 'version'],
     SERVICE_BINDING: ['service_binding_name', 'response_format'],
-    CLASS: ['class_name', 'version'],
+    CLASS: ['class_name', 'version', ...ENHANCEMENT_HOST_OPTIONS],
     LOCAL_TEST_CLASS: ['class_name', 'version'],
     LOCAL_TYPES: ['class_name', 'version'],
     LOCAL_DEFINITIONS: ['class_name', 'version'],
     LOCAL_MACROS: ['class_name', 'version'],
-    PROGRAM: ['program_name', 'version'],
-    INCLUDE: ['include_name', 'program', 'version'],
+    PROGRAM: ['program_name', 'version', ...ENHANCEMENT_HOST_OPTIONS],
+    INCLUDE: [
+      'include_name',
+      'program',
+      'version',
+      ...ENHANCEMENT_HOST_OPTIONS,
+    ],
     TYPE_GROUP: ['type_group_name', 'version'],
     INTERFACE: ['interface_name', 'version'],
-    FUNCTION_GROUP: ['function_group_name', 'version'],
+    FUNCTION_GROUP: [
+      'function_group_name',
+      'version',
+      ...ENHANCEMENT_HOST_OPTIONS,
+    ],
     FUNCTION_MODULE: ['function_module_name', 'function_group_name', 'version'],
     BEHAVIOR_DEFINITION: ['behavior_definition_name', 'version'],
     BEHAVIOR_IMPLEMENTATION: ['behavior_implementation_name', 'version'],
@@ -842,6 +854,7 @@ function getParts<const M extends readonly ReadMember[]>(
     background: getBackground(left),
     object_type: objectTypeOf(members),
     ...redescribed(GET_PROPERTIES, getTexts(left)),
+    ...enhancementFieldsOf(members),
   } as const;
   const codeArgument =
     codes === undefined
@@ -921,7 +934,6 @@ export function compactGetSchemaWithNamesFor<
     ...offeredProperties,
     background: properties.background,
     object_type: properties.object_type,
-    ...enhancementFieldsOf(members),
     part: readPartFor(
       mainPrograms,
       draftTypes,

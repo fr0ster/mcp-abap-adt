@@ -114,7 +114,11 @@ const SOURCE_ONLY: Array<[string, Record<string, unknown>]> = [
 const SOURCELESS: Array<[string, Record<string, unknown>, string]> = [
   ['DOMAIN', { domain_name: 'DOM_A' }, 'metadata, draft'],
   ['DATA_ELEMENT', { data_element_name: 'DTEL_A' }, 'metadata, draft'],
-  ['FUNCTION_GROUP', { function_group_name: 'FUGR_A' }, 'metadata, draft'],
+  [
+    'FUNCTION_GROUP',
+    { function_group_name: 'FUGR_A' },
+    'metadata, draft, enhancements',
+  ],
   ['TABLE_TYPE', { table_type_name: 'TTYP_A' }, 'metadata, draft'],
   ['PACKAGE', { package_name: 'PKG_A' }, 'metadata, contents'],
 ];

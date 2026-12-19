@@ -44,6 +44,7 @@ import type {
 export type ServedRow =
   | {
       readonly family: 'full';
+      readonly fixed: FullRow['fixed'];
       readonly type: PromptObjectType;
       readonly tool: ListedPromptTool;
       readonly name: string;
@@ -101,7 +102,14 @@ function fullRowOf(
   const tool = row === undefined ? undefined : listed(source, row.tool);
   return row === undefined || tool === undefined
     ? undefined
-    : { family: 'full', type, tool, name: row.name, content: row.content };
+    : {
+        family: 'full',
+        type,
+        tool,
+        name: row.name,
+        content: row.content,
+        fixed: row.fixed,
+      };
 }
 
 /** `member`'s compact row, where its tool offers it and `alsoNeeds` holds. */
@@ -478,7 +486,16 @@ export function readStep(
   words: { readonly lead?: string } = {},
 ): PromptStep {
   if (row.family === 'full') {
-    return toolStep(row.tool, compactNamed(row, named), words);
+    return toolStep(
+      row.tool,
+      [
+        ...compactNamed(row, named),
+        ...(row.fixed ?? []).map(
+          ([key, value]) => [key, userValue(value)] as const,
+        ),
+      ],
+      words,
+    );
   }
   const part = READ_PART(row.type);
   return longToolStep(

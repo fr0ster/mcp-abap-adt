@@ -74,6 +74,8 @@ const VALUES: Readonly<Record<string, unknown>> = {
   class_name: 'CLAS_A',
   program_name: 'PROG_A',
   include_name: 'INCL_A',
+  enhancement_name: 'IMPL_A',
+  enhancement_spot: 'SPOT_A',
   interface_name: 'INTF_A',
   function_group_name: 'FUGR_A',
   function_module_name: 'FM_A',

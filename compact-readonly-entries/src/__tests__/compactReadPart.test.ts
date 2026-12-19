@@ -64,6 +64,7 @@ describe('the parts a compact read can answer', () => {
       'size',
       'metadata',
       'draft',
+      'enhancements',
     ]);
     assert.deepStrictEqual(partsFor('TRANSPORT' as never, true, 'onprem'), [
       'source',
@@ -78,12 +79,14 @@ describe('the parts a compact read can answer', () => {
       'metadata',
       'main_programs',
       'draft',
+      'enhancements',
     ]);
     assert.deepStrictEqual(partsFor('INCLUDE', true, 'cloud'), [
       'source',
       'size',
       'metadata',
       'main_programs',
+      'enhancements',
     ]);
   });
 

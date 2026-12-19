@@ -1378,6 +1378,8 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Source:** `src/handlers/enhancement/readonly/handleGetEnhancementImpl.ts`
 
+**Prompt:** the `get` prompt asks the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+
 **Parameters:**
 - `enhancement_name` (string, required) - [read-only] Name of the enhancement implementation
 - `enhancement_spot` (string, required) - Name of the enhancement spot
@@ -1407,6 +1409,8 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Description:** [read-only] Reads an enhancement spot (ENHS) at its active version.
 
 **Source:** `src/handlers/enhancement/readonly/handleGetEnhancementSpot.ts`
+
+**Prompt:** the `get` prompt asks the model to call this tool ([PROMPTS.md](PROMPTS.md)).
 
 **Parameters:**
 - `enhancement_spot` (string, required) - Name of the enhancement spot

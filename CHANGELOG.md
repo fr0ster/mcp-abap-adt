@@ -21,8 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Compact enhancement reads require `FUNCTION_GROUP` for function groups, including when callers previously used `PROGRAM` with a `SAPL<group>` name. Core keeps its alias.
 
-- Enhancement source reads preserve ABAP that contains markup literals and refuse truncated XML replies.
+- The Core `get` prompt covers named enhancement implementations and spots. Compact's capability tables include the enhancement arguments and search terms.
 
+- Enhancement source reads preserve ABAP that contains markup literals and refuse truncated XML replies.
 - Compact publishes enhancement options only for the hosts that use them and refuses them on other reads. A named implementation read takes its name alone.
 
 ## [Unreleased] - 2026-12-13

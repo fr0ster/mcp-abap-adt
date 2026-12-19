@@ -3521,7 +3521,17 @@
       "service definition",
       "service binding",
       "package",
-      "transport"
+      "transport",
+      "class enhancement bindings",
+      "program enhancement bindings",
+      "include enhancement bindings",
+      "function group enhancement bindings",
+      "enhancement source",
+      "ENHO",
+      "source-code plug-in",
+      "enhancement spot",
+      "ENHS",
+      "BAdI definition"
     ],
     "semantic": {
       "before": "Read ABAP repository objects and their documents: ",

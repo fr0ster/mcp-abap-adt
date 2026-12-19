@@ -15,7 +15,7 @@ import { PROJECTION_VARIANTS } from '../../lib/adtProjections';
 import { compactGetSchemaFor } from '../../lib/compact/compactSchemas';
 import { schemaOn } from '../../lib/handlers';
 import { assertMatchObject } from '../helpers/assertions';
-import { listedJson } from '../helpers/listedJson';
+import { jsonAt, listedJson } from '../helpers/listedJson';
 import { checkedAnswer } from './structuredAnswers/checkAnswer';
 
 // The process declares its system type, as every launcher requires: the ADT
@@ -1026,6 +1026,33 @@ describe('Enhancement read arguments', () => {
     objects: [{ object_type: 'PROGRAM', object_name: 'ZOTHER' }],
     program: 'ZMAIN',
   };
+
+  it('publishes enhancement options only with the permitted hosts', () => {
+    const noHosts = listedJson(compactGetSchemaFor(['DOMAIN']));
+    const oneHost = listedJson(compactGetSchemaFor(['CLASS', 'DOMAIN']));
+    const full = listedJson(schema);
+    for (const option of [
+      'detailed',
+      'include_nested',
+      'max_includes',
+      'objects',
+    ]) {
+      assert.equal(noHosts.properties?.[option], undefined, option);
+      assert.ok(oneHost.properties?.[option], option);
+      assert.ok(full.properties?.[option], option);
+    }
+    const only = jsonAt(oneHost, 'objects', '[]', 'object_type');
+    assert.deepEqual(
+      only.const ?? only.enum,
+      only.const === undefined ? ['CLASS'] : 'CLASS',
+    );
+    assert.deepEqual(jsonAt(full, 'objects', '[]', 'object_type').enum, [
+      'CLASS',
+      'PROGRAM',
+      'INCLUDE',
+      'FUNCTION_GROUP',
+    ]);
+  });
 
   for (const input of [
     { object_type: 'PROGRAM', program_name: 'ZMAIN', part: 'source' },

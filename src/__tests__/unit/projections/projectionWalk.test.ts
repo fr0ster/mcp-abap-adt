@@ -255,6 +255,8 @@ const VALUES: Readonly<Record<string, string>> = {
   class_name: 'ZCL_A',
   program_name: 'ZPROG_A',
   include_name: 'ZINCL_A',
+  enhancement_name: 'ZENHO_A',
+  enhancement_spot: 'ZENHS_A',
   type_group_name: 'ZTG_A',
   table_type_name: 'ZTTYP_A',
   interface_name: 'ZIF_A',
@@ -305,6 +307,7 @@ const METADATA_ONLY = new Set<string>([
   'DATA_ELEMENT',
   'FUNCTION_GROUP',
   'TABLE_TYPE',
+  'ENHANCEMENT_SPOT',
 ]);
 
 /** The object name a lifecycle tool takes: a function module's as GROUP|MODULE. */

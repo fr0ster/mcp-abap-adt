@@ -64,9 +64,10 @@ a use case nor a guide is something to choose.
   function module; dictionary objects; CDS view; RAP application, with AMDP when needed; OData UI service; OData Web
   API; change the class of an existing BAdI implementation; write and run tests; fix ATC findings; prepare a transport;
   restore an earlier version; fix activation errors; delete objects (script); abapGit (script).
-- **support (8):** cause of a dump, with the debugger where the dump does not show it; wrong result: how a value came to be, by
-  debugging the execution, or by tracing it where a debugger cannot be used; slow program, by tracing its execution; failing OData or RAP request; where an error message comes from;
-  missing authorization; debug an AMDP method (script); memory growth (script).
+- **support (5):** analyse a dump, with the debugger where the dump does not show the cause; analyse an execution (owner: these
+  are two cases): a wrong result, how a value came to be, slowness, growing memory, an AMDP method, by debugging, or by tracing
+  where a debugger cannot be used or time is the question (memory and AMDP by script); failing OData or RAP request; where an
+  error message comes from; missing authorization.
 - **workaround:** what ADT does not offer, done by a script or a driver class; releasing a lock is one. Its own design
   comes later; the present workaround page and its library scripts stay.
 

@@ -54,8 +54,9 @@ which is installed with this package; this package holds the `mcp-abap-adt` bina
 version. Its exports are unchanged, as re-exports: `@mcp-abap-adt/core` of
 `server-runtime/stdio/server` (its `StdioServer` answers core's version when constructed without
 one), `@mcp-abap-adt/core/launcher` of `server-runtime/stdio` (its `main` and `launch` take
-19.1.0's options, `{ toolSet, program, version }`: `packageName` — required on
-`server-runtime/stdio` — is optional here and defaults to `@mcp-abap-adt/core`),
+`{ toolSet, program, version }`: `packageName` — required on
+`server-runtime/stdio` — is optional here and defaults to `@mcp-abap-adt/core`; since 26.6.0 `toolSet` is a family's
+two sets, a `ToolSets` such as `coreToolSets` of `@mcp-abap-adt/lib/tool-set`),
 `@mcp-abap-adt/core/auth` of `server-runtime/auth`. No other server package depends on this one: `compact`
 runs the same launcher from `server-runtime`, so each server is installed on its own.
 

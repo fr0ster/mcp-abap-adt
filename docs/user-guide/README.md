@@ -95,7 +95,8 @@ mcp-abap-adt-http --port=3000 --system-type=<onprem|cloud>
 2. **Configure your client**:
    - **Auto (recommended)**: Use the configurator (`@mcp-abap-adt/configurator`, repo: `mcp-abap-adt-conf`)
    - **Manual**: See [CLIENT_CONFIGURATION.md](CLIENT_CONFIGURATION.md) for JSON/TOML examples
-3. **Explore available tools**:
+3. **Explore available tools** — a default start lists the model the script, resource and guide tools, and `--profile full`
+   or a task the tools below ([Three layers](ACCESS_RESTRICTIONS.md#three-layers-set-profile-restrictions)):
    - [Read-only tools](AVAILABLE_TOOLS_READONLY.md)
    - [High-level tools](AVAILABLE_TOOLS_HIGH.md)
    - [Compact tools](../../compact/docs/AVAILABLE_TOOLS.md) (the low set's analogue since 19.0.0)

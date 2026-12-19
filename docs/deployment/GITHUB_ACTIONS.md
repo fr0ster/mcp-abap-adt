@@ -188,7 +188,8 @@ Every step gates the run; none is `continue-on-error`.
   credentials reaches an ADT stand-in (`scripts/ci/adt-stand-in.mjs`, a container on the check's own
   Docker network) with exactly that credential. Started with `--set=ro` it lists no
   write tool, with `--set=rw` it does. Under the profile `tiny` a core image lists exactly that profile's tools (the
-  script runs and the resources, on Streamable HTTP also `SessionOpen` and `SessionClose`); on Streamable HTTP its call is `SessionOpen`,
+  script runs, the resources, the guide tools and `UseProfile`, on Streamable HTTP also `SessionOpen` and
+  `SessionClose`); on Streamable HTTP its call is `SessionOpen`,
   then `RunScripts` with the returned `state_handle` — its one script searching through the stand-in,
   finished with the script's result — then `SessionClose`, answering `closed: true`. The images and
   containers are removed at the end.

@@ -47,7 +47,7 @@ the access lists: [Three layers](ACCESS_RESTRICTIONS.md#three-layers-set-profile
 - `notifications/initialized` - Notification (no SAP config needed)
 - `tools/call` - **Execute a tool** (requires SAP configuration)
 
-This means you can query available tools, get tool descriptions, and initialize the connection without providing SAP credentials. Only when you actually call a tool (e.g., `GetProgram`, `CreateClass`) does the server require SAP authentication.
+This means you can query available tools, get tool descriptions, and initialize the connection without providing SAP credentials. Only when a tool that reaches SAP is called, by the model or by its script, does the server require SAP authentication.
 
 ## Streamable HTTP Configuration
 

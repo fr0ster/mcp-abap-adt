@@ -1339,12 +1339,14 @@ export async function handleCreatePackage(context: HandlerContext, args: CreateP
   definition with its zod schema, and its `call(context, args)`). The groups are
   `ReadOnlyHandlersGroup`, `HighLevelHandlersGroup`, `SystemHandlersGroup`,
   `SearchHandlersGroup` and `DebugHandlersGroup` (`LowLevelHandlersGroup` is gone since 19.0.0).
-- **Tool sets.** A binary's tools are its `ToolSet` (`@mcp-abap-adt/lib/tool-set`), fixed by the
-  binary (there is no `--exposition`) but for the data tools: its groups, the TOOLS section of its help, its removed
-  `--exposition` and whether it serves background runs. `fullToolSet` covers readonly, high, debug,
-  search, background runs and, on stdio, the leftover sessions; `fullReadOnlyToolSet` readonly,
-  search and, on stdio, the leftover-session list; `compactToolSetOf({ readOnly, data, modify })`
-  is the compact facade's, `compactReadOnlyToolSetOf({ readOnly, data })` its read-only half's. The
+- **Tool sets.** A binary is handed its family's two sets, a `ToolSets` (`@mcp-abap-adt/lib/tool-set`: `coreToolSets`,
+  `compactToolSetsOf(…)`): `ro` and `rw`, of which `--set` chooses one, the TOOLS section of its help (`toolsHelp`) and
+  its removed `--exposition` (`expositionRemoved`). A `ToolSet` is its groups and whether it serves background runs and
+  script runs. `fullToolSet` (`rw`) covers readonly, high, debug,
+  search, background runs and, on stdio, the leftover sessions; `fullReadOnlyToolSet` (`ro`) the same
+  without high: it changes no development object, and it runs and debugs code; `compactToolSetOf({ readOnly, data, modify })`
+  is the compact facade's, `compactReadOnlyToolSetOf({ readOnly, data, run })` its `ro`: the read-only half, the
+  debugger, and the runs where `run` is given. The
   transport is a set's other dimension: `groups(context, transport, served)` builds the
   leftover-session group for `'stdio'` only, and `registryOf(toolSet, transport, served)` builds the
   registry. `served` (`ServedTools`, `{ dataTools }`, required) adds the data tools —

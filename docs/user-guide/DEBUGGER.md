@@ -17,9 +17,9 @@ In every binary and under both sets. Debugging changes no development object, so
 model is listed the tools is the profile's; a script reaches them under every profile:
 
 ```bash
-mcp-abap-adt --profile support/debug --mcp=<destination>          # the tools of a debugging task
-mcp-abap-adt --profile full --mcp=<destination>                   # every tool of the set, the debugger among them
-mcp-abap-adt-compact --profile support/debug --mcp=<destination>  # compact: four debugger tools and HandlerDebugBatch
+mcp-abap-adt --profile support/debug --mcp=<destination> --system-type=<onprem|cloud>          # the tools of a debugging task
+mcp-abap-adt --profile full --mcp=<destination> --system-type=<onprem|cloud>                   # every tool of the set, the debugger among them
+mcp-abap-adt-compact --profile support/debug --mcp=<destination> --system-type=<onprem|cloud>  # compact: the four debugger tools; HandlerDebugBatch needs full
 ```
 
 In user mode a breakpoint catches every request of the request user — the connected SAP user unless another is named

@@ -115,15 +115,20 @@ loaded, and start without the line a second copy stops them with.
 
 **No script runs.** A portable build lists no `RunScript` / `HandlerScriptRun` tool: a script runs in a
 child process of its own from a runner file and a QuickJS module on disk, which one executable does not
-carry. The server says so once on stderr at start. The associated resource tools
-(`WriteResource`, `WriteScript`, `ReadResource`, `ListResources`, `DiscardResource`) are also absent in this build. Install the server from npm to run scripts
+carry. The server says so once on stderr at start. The tools that write or discard a resource
+(`WriteResource`, `WriteScript`, `DiscardResource`) are also absent in this build. Install the server from npm to run scripts
 ([Script runs](../user-guide/SCRIPT_RUNS.md)).
 
 Unpack the archive anywhere and start it as an MCP client would start the npm server:
 
 ```bash
-mcp-abap-adt --env-path=<your .env> --system-type=<onprem|cloud>
+mcp-abap-adt --env-path=<your .env> --system-type=<onprem|cloud> --profile full
 ```
+
+Choose a profile here: `--profile full`, or a task such as `support/debug`. The default, `tiny`, works through scripts,
+and without them the model sees only the guides, `ListResources`, `ReadResource` and `UseProfile`, and reaches SAP only
+after it switched to a task. To change development objects, add `--set rw`. See
+[Three layers](../user-guide/ACCESS_RESTRICTIONS.md#three-layers-set-profile-restrictions).
 
 Everything else — destinations, `.env`, authentications, the HTTP transport — is the npm server's: see
 [Authentication](../user-guide/AUTHENTICATION.md). SNC also needs the SNC product (SAP Secure Login

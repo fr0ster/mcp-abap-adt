@@ -28,7 +28,8 @@ by the authorizations of the SAP user and by the program's own checks. Nothing c
 
 **The profile.** It chooses what the model sees within the set:
 
-- `tiny` — the script tools, the resources, the guides and `UseProfile`. The model works through scripts.
+- `tiny` — the script tools, the resources, the guides and `UseProfile`. The model works through scripts. Where none are served (Node
+  22.0 to 22.12, a portable build), it reaches SAP only after `UseProfile`: start there with a task or `full`.
 - `full` — every tool of the set, and no `UseProfile`. A long list makes it harder for a model to choose, so prefer
   `tiny` or a task.
 - a task, such as `support/debug` — the tools its guide names ([Tool profiles](#tool-profiles)).
@@ -52,16 +53,16 @@ Examples:
 
 ```bash
 # The model works through scripts; nothing changes development objects
-mcp-abap-adt --mcp=<destination>
+mcp-abap-adt --mcp=<destination> --system-type=<onprem|cloud>
 
 # The same, and its scripts may also change them, but not delete
-mcp-abap-adt --set rw --deny-actions='Delete*' --mcp=<destination>
+mcp-abap-adt --set rw --deny-actions='Delete*' --mcp=<destination> --system-type=<onprem|cloud>
 
 # The model sees two tools and nothing else; no scripts
-mcp-abap-adt --profile full --allow-actions=GetClass,GetProgram --mcp=<destination>
+mcp-abap-adt --profile full --allow-actions=GetClass,GetProgram --mcp=<destination> --system-type=<onprem|cloud>
 
 # A debugging session with the tools of that task
-mcp-abap-adt --profile support/debug --mcp=<destination>
+mcp-abap-adt --profile support/debug --mcp=<destination> --system-type=<onprem|cloud>
 ```
 
 SAP's authorization of the connected user stays the boundary under all three.
@@ -723,7 +724,14 @@ affects the MCP host's store only.
 `StopScript`; compact `HandlerScriptRun`, `HandlerScriptRuns`, `HandlerScriptGet`, `HandlerScriptStop`), the resources
 (`ListResources`, `ReadResource`, `WriteResource`, `WriteScript`, `DiscardResource`), the guide tools (`FindGuide`,
 `ReadGuide`, `FindTool`) and `UseProfile`. Over Streamable HTTP it also has the long session (`SessionOpen`,
-`SessionClose`; compact `HandlerSession`). Allow, deny and script-only entries mean something else here:
+`SessionClose`; compact `HandlerSession`).
+
+On Node 22.0 to 22.12 and in a portable build no script runs are served ([Script runs](SCRIPT_RUNS.md)), and the tools that write
+or discard a resource are missing too. The model then has `FindGuide`, `FindTool`, `ReadGuide`, `ListResources`,
+`ReadResource` and `UseProfile`, and reaches SAP only after it switched to a task: start there with a task or with
+`--profile full`.
+
+Allow, deny and script-only entries mean something else here:
 
 - **They decide what scripts may call**, with the usual syntax and precedence. With nothing set, every script-eligible
   tool of the set is open to scripts. A deny entry closes a tool for scripts. An exact allow opens one even under a deny

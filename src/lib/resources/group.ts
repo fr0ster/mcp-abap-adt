@@ -1,6 +1,7 @@
 import * as z from 'zod';
 import type { HandlerContext } from '../../handlers/interfaces.js';
 import {
+  resourceKindMissingWords,
   resourceKindNotKeptWords,
   ServerRefusal,
 } from '../auth/serverRefusal.js';
@@ -137,7 +138,12 @@ const KIND_WORDS: Readonly<Record<ResourceKind, string>> = Object.freeze({
 
 /** WriteResource's `kind`: the kinds the store offers, `transfer` by default where it is one of them. */
 function kindField(kinds: readonly ResourceKind[]) {
-  const offered = z.enum(kinds, { error: resourceKindNotKeptWords(kinds) });
+  const offered = z.enum(kinds, {
+    error: ({ input }) =>
+      input === undefined
+        ? resourceKindMissingWords(kinds)
+        : resourceKindNotKeptWords(kinds),
+  });
   const words = `${kinds
     .map((kind) => `${kind}: ${KIND_WORDS[kind]}`)
     .join('; ')}. Where it is kept is the server's store's.`;
@@ -171,8 +177,9 @@ function scopeDescription(scopes: readonly ResourceScopeInfo[]): string {
  * `offeredResourceScopes` answers them) as an optional `scope` argument —
  * the enum of their names, each name's description in the schema — and
  * passes it to the store as given; none offered: no `scope` argument. Its
- * `kind` lists the kinds those scopes list (`offeredResourceKinds`). The
- * group routes nothing.
+ * `kind` lists the kinds those scopes list (`offeredResourceKinds`): where
+ * they list none, WriteResource is not served, and WriteScript is only where
+ * `script` is one of them. The group routes nothing.
  *
  * WriteResource and WriteScript take an optional `description` (printable
  * text on one line) and pass it to the store as given; a write answers
@@ -230,6 +237,7 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
         };
       },
     );
+    const kinds = offeredResourceKinds(this.scopes);
     const writeDefinition = {
       name: WRITE_RESOURCE,
       description: toolDescription({
@@ -240,7 +248,7 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
       }),
     };
     const writeFields = {
-      kind: kindField(offeredResourceKinds(this.scopes)),
+      kind: kindField(kinds),
       text: z.string().describe('The text to store.'),
       mime_type: z
         .string()
@@ -367,8 +375,12 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
         ? [read, list]
         : [
             read,
-            { ...write, createsState: true as const },
-            { ...writeScript, createsState: true as const },
+            ...(kinds.length === 0
+              ? []
+              : [{ ...write, createsState: true as const }]),
+            ...(kinds.includes('script')
+              ? [{ ...writeScript, createsState: true as const }]
+              : []),
             list,
             discard,
           ];

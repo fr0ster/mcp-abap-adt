@@ -145,6 +145,19 @@ describe('the live-key port', () => {
     );
   });
 
+  it('an ended session is told so before the kind is judged', async () => {
+    const keys = new LiveSessionKeys();
+    const key = keys.begin();
+    keys.retire(key);
+    const { store, asked } = recordingStore(standaloneResourceStore());
+    const tools = resourceTools({ store, kinds: ['guide'], keys, key });
+    await assert.rejects(
+      tools.write({ kind: 'checkpoint', text: 't' }),
+      (error) => refusalCode(error) === 'state_unavailable',
+    );
+    assert.deepEqual(asked, []);
+  });
+
   it("a store's reference that is an object of its own class, its fields getters, is answered whole", async () => {
     class Row {
       get uri() {

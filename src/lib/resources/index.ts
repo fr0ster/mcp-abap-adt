@@ -208,16 +208,16 @@ export function offeredResourceScopes(
 
 /**
  * The kinds a store offering `scopes` is asked to write: those its scopes
- * list, every kind where they list none. The server refuses a write of
- * another before the store is asked.
+ * list, none where they list none; every kind only for a store that offers
+ * no scope. The server refuses a write of another before the store is asked.
  */
 export function offeredResourceKinds(
   scopes: readonly ResourceScopeInfo[],
 ): readonly ResourceKind[] {
-  const listed = RESOURCE_KINDS.filter((kind) =>
+  if (scopes.length === 0) return RESOURCE_KINDS;
+  return RESOURCE_KINDS.filter((kind) =>
     scopes.some((scope) => scope.kinds.includes(kind)),
   );
-  return listed.length === 0 ? RESOURCE_KINDS : listed;
 }
 
 /** One offered scope, copied, when its fields are what the schema needs. */

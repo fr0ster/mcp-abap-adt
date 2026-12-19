@@ -260,11 +260,12 @@ export const SCRIPT_RUN_DISCARD_FAILED_WORDS =
   'the store refused to discard this script run: it stays readable and can be discarded again';
 
 /**
- * A write the resource store refused for the scope it asked for. The
- * store's reason is never stated: the words are fixed.
+ * A write the resource store refused for its scope, the one the call named
+ * or the store's own choice. The store's reason is never stated: the words
+ * are fixed.
  */
 export const RESOURCE_SCOPE_REFUSED_WORDS =
-  'the resource store refused this write in the scope asked for; nothing was stored';
+  'the resource store does not take this write in its scope; nothing was stored';
 
 /**
  * A resource whose text and description together are larger than the
@@ -281,6 +282,11 @@ export function resourceTooLargeWords(maxMegabytes: number): string {
  */
 export function resourceKindNotKeptWords(kinds: readonly string[]): string {
   return `this server's resource store keeps no resource of this kind; it keeps: ${kinds.join(', ')}; nothing was stored`;
+}
+
+/** A write that names no kind, where the store offers no default one. */
+export function resourceKindMissingWords(kinds: readonly string[]): string {
+  return `kind is missing: give one of ${kinds.join(', ')}; nothing was stored`;
 }
 
 /**

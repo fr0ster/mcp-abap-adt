@@ -26,6 +26,7 @@ import {
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import {
   RESOURCE_SCOPE_REFUSED_WORDS,
+  resourceKindMissingWords,
   resourceKindNotKeptWords,
 } from '../../../lib/auth/serverRefusal';
 import { noopLogger } from '../../../lib/handlerLogger';
@@ -216,6 +217,10 @@ async function servedOver(resources: IResourceStore) {
   const client = await clientOf(server);
   return {
     ...client,
+    /** The names of the listed tools. */
+    async toolNames() {
+      return (await client.list()).tools.map((tool) => tool.name);
+    },
     /** WriteResource's listed input schema. */
     async writeSchema() {
       const { tools } = await client.list();
@@ -500,7 +505,7 @@ describe('a store is asked only for the kinds its scopes list', () => {
     return { enum: kind.enum, default: kind.default };
   }
 
-  it('the kinds of every scope together are offered and written; any other is refused in words, WriteScript included, the store not asked', async () => {
+  it('the kinds of every scope together are offered and written; any other is refused in words, the store not asked; WriteScript is not served', async () => {
     const store = new OfferingStore(LISTED);
     const served = await servedOver(store);
     try {
@@ -516,8 +521,19 @@ describe('a store is asked only for the kinds its scopes list', () => {
         const text = JSON.stringify(refused.payload);
         assert.ok(text.includes(resourceKindNotKeptWords(KEPT)), text);
       }
+      const missing = await served.call('WriteResource', { text: 'x' });
+      assert.equal(missing.isError, true);
+      const missingWords = JSON.stringify(missing.payload);
+      assert.ok(
+        missingWords.includes(resourceKindMissingWords(KEPT)),
+        missingWords,
+      );
+      assert.equal(missingWords.includes('keeps no resource'), false);
+      const names = await served.toolNames();
+      assert.equal(names.includes('WriteResource'), true);
+      assert.equal(names.includes('WriteScript'), false);
       const script = await served.call('WriteScript', { script: 'return 1' });
-      assert.equal(script.payload.error, 'resource_kind_not_kept');
+      assert.equal(script.isError, true);
       assert.equal(store.inputs.length, 0);
       for (const kept of KEPT) {
         const write = await served.call('WriteResource', {
@@ -533,6 +549,40 @@ describe('a store is asked only for the kinds its scopes list', () => {
     } finally {
       await served.close();
     }
+  });
+
+  it('scopes that list no kind offer none: neither write tool is served, by the server or the exporter; the rest are', async () => {
+    const store = new OfferingStore([
+      { name: 'db', description: 'a database', kinds: [] },
+    ]);
+    const served = await servedOver(store);
+    try {
+      const names = await served.toolNames();
+      for (const name of ['WriteResource', 'WriteScript']) {
+        assert.equal(names.includes(name), false, name);
+        const write = await served.call(name, {
+          kind: 'prompt',
+          text: 'x',
+          script: 'return 1',
+          scope: 'db',
+        });
+        assert.equal(write.isError, true);
+      }
+      for (const name of ['ReadResource', 'ListResources', 'DiscardResource']) {
+        assert.equal(names.includes(name), true, name);
+      }
+    } finally {
+      await served.close();
+    }
+    const s = stand();
+    Object.assign(s.owner, { resources: store });
+    const handed = exporterOf(s)
+      .getHandlerEntries()
+      .map((entry) => entry.toolDefinition.name);
+    assert.equal(handed.includes('WriteResource'), false);
+    assert.equal(handed.includes('WriteScript'), false);
+    assert.equal(handed.includes('ReadResource'), true);
+    assert.equal(store.inputs.length, 0);
   });
 
   for (const [label, scopes] of [

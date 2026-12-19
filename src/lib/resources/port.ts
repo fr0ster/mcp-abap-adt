@@ -196,14 +196,19 @@ export function resourceTools(options: ResourceToolsOptions): ResourceTools {
         throw new ServerRefusal('resource_store_unavailable');
       }
       if (key === undefined) throw new ServerRefusal('long_session_required');
-      if (!store.kinds.includes(input.kind)) {
-        throw new ServerRefusal(
-          'resource_kind_not_kept',
-          resourceKindNotKeptWords(store.kinds),
-        );
-      }
-      const written = await operation(() => store.store.write(key, input));
+      // Inside the operation: a session that ended is told so first.
+      const written = await operation(async () =>
+        store.kinds.includes(input.kind)
+          ? store.store.write(key, input)
+          : { refused: 'kind' as const },
+      );
       if ('refused' in written) {
+        if (written.refused === 'kind') {
+          throw new ServerRefusal(
+            'resource_kind_not_kept',
+            resourceKindNotKeptWords(store.kinds),
+          );
+        }
         if (written.refused === 'scope') {
           throw new ServerRefusal('resource_scope_refused');
         }

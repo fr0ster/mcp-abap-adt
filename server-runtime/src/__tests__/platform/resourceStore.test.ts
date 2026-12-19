@@ -697,7 +697,7 @@ describe('own guides, profiles and prompts', () => {
 
   it('old and new kinds on disk are listed together; one discarded, the rest stay', async () => {
     const store = standaloneResourceStore({ directory: root });
-    const refs: ResourceReference[] = [];
+    let refs: ResourceReference[] = [];
     for (const kind of GLOBAL_RESOURCE_SCOPE.kinds) {
       refs.push(written(await store.write(alice, { kind, text: kind })));
     }
@@ -705,9 +705,9 @@ describe('own guides, profiles and prompts', () => {
       uris.map((ref) => ref.uri).sort();
     assert.deepEqual(sorted(await store.list(bob)), sorted(refs));
     for (const gone of ['checkpoint', 'profile']) {
-      const at = refs.findIndex((ref) => ref.kind === gone);
-      const [ref] = refs.splice(at, 1);
-      assert.ok(ref !== undefined);
+      const ref = refs.find((each) => each.kind === gone);
+      assert.ok(ref !== undefined, `no ${gone} was written`);
+      refs = refs.filter((each) => each !== ref);
       assert.equal(await store.discard(bob, ref.uri), true);
       assert.equal(await store.read(bob, ref.uri), undefined);
       assert.deepEqual(sorted(await store.list(bob)), sorted(refs));

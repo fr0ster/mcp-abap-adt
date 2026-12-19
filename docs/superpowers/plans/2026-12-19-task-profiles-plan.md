@@ -86,7 +86,7 @@ interface ToolCluster { name: string; members: readonly string[]; writes?: reado
 ### Task 4: The 10 of `support`; the twelve pages go
 **Files:** `guides/src/useCases/support.ts`, `formerPages.ts`, `provider.ts`, `toolFacets.ts`, tests, fixtures.
 - [ ] As task 3, for support. `formerPages.ts` is empty and goes; the report lists each sentence of the twelve pages that says what no tool's description says; the controller decides whether it goes to the tool or is dropped.
-- [ ] Failing tests: no page and no index of a use case is listed, found, read or linked; the start instructions and `UseProfile`'s answer name the profile and its purpose; each use case has one prompt, made at build: its goal, its profile with `UseProfile` where another is in use, its arguments (a required one absent, or none of `oneOf`, is refused by name), no page that is gone; without `UseProfile` only the prompts of the profile in use are listed; the script prompts stay; `FindTool` finds tools by a use case's words; a page by object class, a workaround and the scripts guide link to nothing that is gone.
+- [ ] Failing tests: no page and no index of a use case is listed, found, read or linked; the start instructions and `UseProfile`'s answer name the profile and its purpose; each use case has one prompt, made at build, its sections in XML tags (`<goal>`, `<arguments>`, `<profile>`, `<guides>`): its goal, its profile with `UseProfile` where another is in use, its arguments (a required one absent, or none of `oneOf`, is refused by name), no page that is gone; without `UseProfile` only the prompts of the profile in use are listed; the script prompts stay; `FindTool` finds tools by a use case's words; a page by object class, a workaround and the scripts guide link to nothing that is gone.
 - [ ] Implement; workaround pages and scripts unchanged. Commit.
 
 ### Task 5: The old names go; the build check
@@ -140,11 +140,11 @@ function storedOwn(store: IResourceStore, key: SessionKey | undefined, rules: Pr
 
 **Produces:**
 ```ts
-interface OwnPrompt { name: string; description?: string; tools?: 'core' | 'compact'; profile?: string; guides: readonly string[]; arguments: readonly { name: string; description: string }[]; goal: string }
-// `plain`: no frontmatter; stored as it is, not listed, never judged
+interface OwnPrompt { name: string; description?: string; tools?: 'core' | 'compact'; profile?: string; guides: readonly string[]; arguments: readonly UseCaseArgument[]; goal?: string }
+// XML sections at the top level; `plain`: none of ours in it; stored as it is, not listed, never judged
 function parseOwnPrompt(text: string): OwnPrompt | 'plain' | { faults: readonly string[] }
 ```
-- [ ] Failing tests: a stored prompt is listed and got beside ours on stdio and HTTP (global ones only there); its text states the goal, the switch, the guides and the values given; `prompts/list_changed` on storing and discarding; each fault of the frontmatter at the write, and at start in the one message; a plain text and any body are stored without a word and stop no start; a frontmatter with a name alone is listed; another family's prompt is neither listed nor a fault; discarding the guide or profile a stored prompt names is refused and names the prompt.
+- [ ] Failing tests: a stored prompt is listed and got beside ours on stdio and HTTP (global ones only there); its text states the goal, the switch, the guides and the values given; `prompts/list_changed` on storing and discarding; each fault of a section (not closed, twice, an unknown profile or guide, a taken name) at the write, and at start in the one message; a plain text, a foreign tag and ABAP with `<fs>` or `a < b` in `<goal>` or outside are stored without a word, reach the model as written and stop no start; a text with a `<name>` alone is listed; another family's prompt is neither listed nor a fault; discarding the guide or profile a stored prompt names is refused and names the prompt.
 - [ ] Implement; commit.
 
 ### Task 10: Every walk offline

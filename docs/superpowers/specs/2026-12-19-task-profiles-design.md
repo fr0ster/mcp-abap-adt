@@ -44,9 +44,9 @@ corrected. Changing a variable and ending the debugged program stay in `support`
 
 ## 2. The use cases
 
-The owner's model: **a use case describes a goal or a class of goals; a profile is the set of tools; a guide is hints;
-the profile and the guide are generated from the use case.** The use case itself is our source. The model is never asked
-to choose one: the user's profile has narrowed the work already, and a second choice is a second place to go wrong.
+The owner's model: **a use case describes a goal or a class of goals; a profile is the set of tools; a guide is hints.**
+Different use cases are solved within one profile: they differ in how the tools are used, not in which profile is on.
+The profile is generated from its use cases. The use case itself is our source. The model is never asked to choose one.
 
 - **analysis (14):** explain unfamiliar code; assess the impact of a change; write a specification; review a change
   before activation; find a business rule; find the enhancements and BAdIs of a process; trace a field; find a reusable
@@ -63,9 +63,8 @@ to choose one: the user's profile has narrowed the work already, and a second ch
   comes later; the present workaround page and its library scripts stay.
 
 **One description each, as data:** its name, its group, the goal in a user's words with the variants it covers (create and
-change, one object or a package), and the calls that reach it on core and on compact, each with example arguments and,
-where it needs one, a hint: what to look at, what goes wrong, what usually follows. A call made by a script is marked
-so. Nothing else lists a profile's tools or a guide's steps.
+change, one object or a package), and the calls that reach it on core and on compact, each with example arguments. A
+call made by a script is marked so. Nothing else lists a profile's tools.
 
 **Clusters** (owner) help to form the profiles and to check them. A cluster is a small set of tools that are of no use apart:
 lock, write, unlock, check and activate one kind of object; set, list and delete a watchpoint; start an ATC run, ask for
@@ -83,26 +82,26 @@ its state, read its findings. Core and compact have their own, as data beside th
 
 - the profiles: the calls of the group's use cases with their clusters, the script's calls left out. Under `ro` the writing
   ones drop out. The appendix is what the union must give; a difference is reviewed, never silently accepted;
-- the guides, only where one is really needed (owner): a use case with hints gets a page, its goal and its calls in order with
-  the hints, each only where it is served; a use case without hints gets none;
 - `FindTool`'s search by task, from the use cases' words;
 - the offline check of every walk, and the calls of the live one (see Proof).
 
 A call to a tool its family does not have fails the build.
 
-**What the model gets** is the profile's tools, and the guides as hints it may look up, not a step it must pass. The words
-of the twelve pages become the goals and hints of the use cases they cover; a hint answers a real
-problem (owner): a model was seen using the tools wrongly. Its record names the run or report and what went wrong. Where the tool's own
-description or schema is at fault, that is corrected instead. No recorded problem, no hint, and so no guide; a sentence
-of the twelve pages without one goes. The group's index lists its guides; the start instructions and the answer of `UseProfile` name
-it. `FindGuide` answers the guides of the profile in use first, the others apart; a guide read under a profile that
-lacks its tools opens with one line: the profile that has them, and `UseProfile` where it is served. A prompt of today
-moves to the use case it starts. The tool hints by object class, the workarounds and the scripts guide stay written as
-they are.
+**What the model gets** is the profile's tools, whose descriptions and schemas must be enough.
+
+**Guides** (owner). Ideally none is needed. 26.6.0 ships no guide of a use case: the twelve pages go, with the group indexes
+made of them. A recorded misuse of a tool by a model is first closed in the code: the tool, its schema, its description, its
+refusal. A guide comes out in a patch when a problem is found that a change of the code cannot close, and names its
+record. What serves them stays: `FindGuide`, `ReadGuide` and own guides (section 4). The pages that describe the tools by object
+class, the workarounds and the scripts guide stay: under `tiny` they are how the model learns the tools scripts call.
+
+The start instructions and the answer of `UseProfile` name the profile and its purpose, and its guide only where an own
+profile gives one. A prompt of today states the goal of the use case it starts. A sentence of the twelve pages that says what
+no description says is listed for review: it belongs to the tool or is dropped.
 
 ## 3. What the tools cannot do
 
-The pages say this where the work meets it:
+Said in the documents, and in the description or the refusal of the tool the work meets it at:
 
 - no tool names the class that implements a BAdI, or changes that assignment;
 - no tool reads a recorded failed authorization check;
@@ -167,7 +166,7 @@ Discarding a guide that a stored profile names is refused, and the answer names 
 - **Profile files named in the YAML** (a path per guide): a second storage beside the one scripts have. Rejected by the
   owner.
 - **A tool of its own for saving a profile:** one more description in every list, for what `WriteResource` does.
-- **Guides written apart from the use cases:** two sources for one goal, which drift; the twelve pages did.
+- **A guide for every use case:** words without a recorded problem; what models did get wrong was mostly the tool's own form.
 - **Use cases the model must choose from:** no measured gain, and a wrong choice costs a detour.
 - **Many small profiles (one per use case):** the smallest lists, but a switch at every turn of real work.
 

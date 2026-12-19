@@ -77,16 +77,16 @@ interface ToolCluster { name: string; members: readonly string[]; writes?: reado
 - [ ] The renaming alone, its own commit.
 - [ ] Every tool of both families is in one cluster or named as standing alone; a test fails for a new tool in neither, and for one in two clusters.
 - [ ] Failing tests: a call brings its cluster whole, compact by tool and value; the build fails for a profile with a part of a cluster, naming profile, cluster and the missing members; members no use case calls are listed; a script's call grants nothing; `ro` drops writing tools; `pieces:generate` fails naming use case and tool for an unknown tool; under `ro` `development` keeps unit tests, ATC, the debugger and the reading tools.
-- [ ] Implement, with the 13 of `analysis`; its profiles equal the appendix. Differences go to the report with the reason; the controller decides. Commit.
+- [ ] Implement, with the 10 of `analysis`; its profiles equal the appendix. Differences go to the report with the reason; the controller decides. Commit.
 
 ### Task 3: The 19 of `development`
 **Files:** `guides/src/useCases/development.ts`, tests, fixtures.
 - [ ] As the last step of task 2, against the appendix. The debugger's calls stand in the use cases that run what was written. Commit.
 
-### Task 4: The 10 of `support`; the twelve pages go
+### Task 4: The 5 of `support`; the twelve pages go
 **Files:** `guides/src/useCases/support.ts`, `formerPages.ts`, `provider.ts`, `toolFacets.ts`, tests, fixtures.
 - [ ] As task 3, for support. `formerPages.ts` is empty and goes; the report lists each sentence of the twelve pages that says what no tool's description says; the controller decides whether it goes to the tool or is dropped.
-- [ ] Failing tests: no page and no index of a use case is listed, found, read or linked; the start instructions and `UseProfile`'s answer name the profile and its purpose; each use case has one prompt, made at build, its sections in XML tags (`<goal>`, `<arguments>`, `<profile>`, `<guides>`): its goal, its profile with `UseProfile` where another is in use, its arguments (a required one absent, or none of `oneOf`, is refused by name), no page that is gone; without `UseProfile` only the prompts of the profile in use are listed; the script prompts stay; `FindTool` finds tools by a use case's words; a page by object class, a workaround and the scripts guide link to nothing that is gone.
+- [ ] Failing tests: no page and no index of a use case is listed, found, read or linked; the start instructions and `UseProfile`'s answer name the profile and its purpose; each use case has one prompt, made at build, its sections in XML tags (`<goal>`, `<arguments>`, `<profile>`, `<guides>`): its goal, its profile with `UseProfile` where another is in use, its arguments (a required one absent, or none of `oneOf`, is refused by name), its `purpose` inside `<goal>` where the use case takes one, no page that is gone; without `UseProfile` only the prompts of the profile in use are listed; the script prompts stay; `FindTool` finds tools by a use case's words; a page by object class, a workaround and the scripts guide link to nothing that is gone.
 - [ ] Implement; workaround pages and scripts unchanged. Commit.
 
 ### Task 5: The old names go; the build check

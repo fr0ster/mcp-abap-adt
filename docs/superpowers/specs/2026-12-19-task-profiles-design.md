@@ -50,20 +50,22 @@ The profile is generated from its use cases. The use case itself is our source, 
 all that is stated** (owner): with its tools, and the guides a prompt names, the model decides how to reach the goal. Neither
 a use case nor a guide is something to choose.
 
-- **analysis (11):** explain a development, whatever it is: a report, a transaction, a class, a function module, a BAdI with its
+- **analysis (10):** explain a development, whatever it is: a report, a transaction, a class, a function module, a BAdI with its
   implementations, an enhancement (a source code plug-in, a class enhancement), a CDS view, a RAP application or an OData
-  service; assess the impact of a change; write a specification; review a change, of one
-  object before activation, between two versions or since a date, or of a whole transport; find a business rule; find the enhancements and BAdIs of a process;
+  service; write a specification; examine a change, made, saved or only
+  planned, of an object, between two versions or since a date, or of a whole transport: why it was made, what it differs in,
+  whether it is sound, what it has affected or will affect (owner: one class of goals; a planned change is checked too, as a
+  source not stored); find a business rule; find the enhancements and BAdIs of a process;
   trace a field; find a reusable API; overview
   of a package; which authorizations the code checks; check data against an assumption.
   A use case is a goal; a single check on the way to one is not (owner: reading a transport's contents or comparing versions belongs to the review; debugging and
-  profiling are means, to a wrong result and a slow program).
+  tracing are means, and one means serves several goals).
 - **development (19):** create a report; change a report; ALV report; create a class or interface; change a class;
   function module; dictionary objects; CDS view; RAP application, with AMDP when needed; OData UI service; OData Web
   API; change the class of an existing BAdI implementation; write and run tests; fix ATC findings; prepare a transport;
   restore an earlier version; fix activation errors; delete objects (script); abapGit (script).
-- **support (8):** cause of a dump, with the debugger where the dump does not show it; wrong result, found by debugging the
-  execution; slow program, by profiling its execution; failing OData or RAP request; where an error message comes from;
+- **support (8):** cause of a dump, with the debugger where the dump does not show it; wrong result: how a value came to be, by
+  debugging the execution, or by tracing it where a debugger cannot be used; slow program, by tracing its execution; failing OData or RAP request; where an error message comes from;
   missing authorization; debug an AMDP method (script); memory growth (script).
 - **workaround:** what ADT does not offer, done by a script or a driver class; releasing a lock is one. Its own design
   comes later; the present workaround page and its library scripts stay.

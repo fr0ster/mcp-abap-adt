@@ -77,7 +77,7 @@ interface ToolCluster { name: string; members: readonly string[]; writes?: reado
 - [ ] The renaming alone, its own commit.
 - [ ] Every tool of both families is in one cluster or named as standing alone; a test fails for a new tool in neither, and for one in two clusters.
 - [ ] Failing tests: a call brings its cluster whole, compact by tool and value; the build fails for a profile with a part of a cluster, naming profile, cluster and the missing members; members no use case calls are listed; a script's call grants nothing; `ro` drops writing tools; `pieces:generate` fails naming use case and tool for an unknown tool; under `ro` `development` keeps unit tests, ATC, the debugger and the reading tools.
-- [ ] Implement, with the 11 of `analysis`; its profiles equal the appendix. Differences go to the report with the reason; the controller decides. Commit.
+- [ ] Implement, with the 10 of `analysis`; its profiles equal the appendix. Differences go to the report with the reason; the controller decides. Commit.
 
 ### Task 3: The 19 of `development`
 **Files:** `guides/src/useCases/development.ts`, tests, fixtures.

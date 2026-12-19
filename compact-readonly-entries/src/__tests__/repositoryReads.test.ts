@@ -353,6 +353,8 @@ describe('Compact repository and version reads', () => {
       [
         'function_group',
         '/sap/bc/adt/functions/groups/zpin/fmodules%2Fzmod/versions/one',
+        '/sap/bc/adt/functions/groups/zpin/FMODULES/zmod/source/main/versions/one',
+        '/sap/bc/adt/functions/groups/zpin/versions/fmodules/zmod/source/main/versions/one',
       ],
       [
         'program',

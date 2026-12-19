@@ -343,11 +343,9 @@ export function checkVersionContentKind(
     versions === -1 ||
     !relative.slice(versions + 1).some((segment) => segment.length > 0) ||
     (kind === 'function_group' &&
-      relative
-        .slice(0, versions)
-        .some((segment) =>
-          segment.toLowerCase().split('/').includes('fmodules'),
-        ))
+      relative.some((segment) =>
+        segment.toLowerCase().split('/').includes('fmodules'),
+      ))
   ) {
     throw new Error(message);
   }

@@ -158,9 +158,9 @@ describe('readonlySingleCall handlers answer through the adapter and surface a r
       {
         object_type: 'class',
         content_uri_from:
-          '/sap/bc/adt/oo/classes/zcl_a/source/main/versions/20260101000000/00001/content',
+          '/sap/bc/adt/oo/classes/zcl_a/includes/main/versions/20260101000000/00001/content',
         content_uri_to:
-          '/sap/bc/adt/oo/classes/zcl_a/source/main/versions/20260102000000/00002/content',
+          '/sap/bc/adt/oo/classes/zcl_a/includes/main/versions/20260102000000/00002/content',
       },
     ],
   ]) {
@@ -428,19 +428,19 @@ describe('readonlySingleCall handlers call the member the brief names, with the 
     await handleGetObjectVersionDiff(context as any, {
       object_type: 'class',
       content_uri_from:
-        '/sap/bc/adt/oo/classes/zcl_a/source/main/versions/20260101000000/00001/content',
+        '/sap/bc/adt/oo/classes/zcl_a/includes/main/versions/20260101000000/00001/content',
       content_uri_to:
-        '/sap/bc/adt/oo/classes/zcl_a/source/main/versions/20260102000000/00002/content',
+        '/sap/bc/adt/oo/classes/zcl_a/includes/main/versions/20260102000000/00002/content',
     });
     const calls = seen.calls.filter((c) => c.member === 'getVersionSource');
     assert.deepStrictEqual(
       calls.map((c) => c.args),
       [
         [
-          '/sap/bc/adt/oo/classes/zcl_a/source/main/versions/20260101000000/00001/content',
+          '/sap/bc/adt/oo/classes/zcl_a/includes/main/versions/20260101000000/00001/content',
         ],
         [
-          '/sap/bc/adt/oo/classes/zcl_a/source/main/versions/20260102000000/00002/content',
+          '/sap/bc/adt/oo/classes/zcl_a/includes/main/versions/20260102000000/00002/content',
         ],
       ],
     );

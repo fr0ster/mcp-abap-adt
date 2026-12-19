@@ -528,7 +528,7 @@ export const PROMPT_OBJECT_TYPES: readonly PromptObjectType[] =
 export const COMPACT_ROWS = {
   create: compactRow<typeof COMPACT_CREATE_TAKES>()({
     tool: 'HandlerCreate',
-    members: COMPACT_CREATE.onprem.filter((member) => member !== 'TRANSPORT'),
+    members: COMPACT_CREATE.onprem,
     name: {
       PACKAGE: 'package_name',
       DOMAIN: 'domain_name',

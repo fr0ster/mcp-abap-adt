@@ -3,7 +3,7 @@
 Generated from the built packages, not from source text: these are the tool
 definitions a client receives.
 
-- Tools: 43
+- Tools: 40
 - Read-only half: `@mcp-abap-adt/compact-readonly-entries`
 - Modifying half: `@mcp-abap-adt/compact-modify`
 - Debugger verbs: `@mcp-abap-adt/compact`, served by the write binaries always, by no `-ro` binary
@@ -15,7 +15,7 @@ definitions a client receives.
 ## How it works
 
 One tool per OPERATION, with the object in `object_type`: `HandlerCreate` with
-`object_type: "CLASS"` rather than a `CreateClass` tool. 43 schemas instead of
+`object_type: "CLASS"` rather than a `CreateClass` tool. 40 schemas instead of
 the object-oriented surface's hundreds, for a host that cannot select tools
 per request.
 
@@ -170,13 +170,13 @@ per request.
 
 **Half:** `@mcp-abap-adt/compact-readonly-entries`
 
-**Description:** [read-only] Searches ABAP source in packages (DEVC) for text whose object, include (PROG) or unit is unknown, finds repository objects by name, finds where a repository object is used, reads a package (DEVC) with its subpackages and their objects, reads a user's transports, runs ATC checks on objects and packages (DEVC), reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the ABAP keyword documentation. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.
+**Description:** [read-only] Searches ABAP source in packages (DEVC) for text whose object, include (PROG) or unit is unknown, finds repository objects by name, finds where a repository object is used, reads a package (DEVC) with its subpackages and their objects, reads a user's transports, runs ATC checks on objects and packages (DEVC), reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the ABAP keyword documentation. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives. An ATC run and its status answer in the call, on the instance's connection.
 
 **Available in:** cloud, onprem
 
 **Parameters:**
 
-- `background` — Default false: the call answers the result itself, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerBackgroundRunGet answers its result once, and HandlerBackgroundRunDiscard cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused.
+- `background` — Default false: the call answers the result itself, however long the read takes. true: the read runs in the background on an ABAP session of its own and the call answers at once with a run_handle; HandlerBackgroundRunGet answers its result once, and HandlerBackgroundRunDiscard cancels it while it runs. Over Streamable HTTP without the state_handle of a long session, true is refused. atc_run and atc_status answer in the call, and true is refused there.
 - `action` (required) — The read or ATC run: search_source (ABAP source text in packages when its location is unknown), search_object (objects by name or mask), where_used (the objects that use an object), package_tree (a package tree), transports (transport requests), atc_run (start an ATC run), atc_status (the status of an ATC run), atc_findings (the findings of an ATC run), atc_results (the stored ATC results), atc_result (one stored ATC result), keyword_documentation (the ABAP keyword documentation).
 - `query` — search_source: primary substring to match (case-insensitive, ABAP CS). keyword_documentation: a word or phrase to search the documentation for; give query or topic, not both.
 - `topic` — keyword_documentation: a topic name, as a documentation link of an earlier answer carries it (its object); give query or topic, not both.
@@ -460,7 +460,7 @@ per request.
 
 **Half:** `@mcp-abap-adt/compact-modify`
 
-**Description:** Creates a package (DEVC), creates a domain (DOMA), creates a data element (DTEL), creates a transport, creates a table (TABL), creates a structure (TABL), creates a table type (TTYP), creates a CDS view (DDLS), creates a service definition (SRVD), creates a service binding (SRVB), creates a class (CLAS), creates a program (PROG), creates an include (PROG), creates a type group, creates an interface (INTF), creates a function group (FUGR), creates a function module (FUGR), creates a behavior definition (BDEF), creates a behavior implementation (CLAS), creates a metadata extension (DDLX).
+**Description:** Creates a package (DEVC), creates a domain (DOMA), creates a data element (DTEL), creates a table (TABL), creates a structure (TABL), creates a table type (TTYP), creates a CDS view (DDLS), creates a service definition (SRVD), creates a service binding (SRVB), creates a class (CLAS), creates a program (PROG), creates an include (PROG), creates a type group, creates an interface (INTF), creates a function group (FUGR), creates a function module (FUGR), creates a behavior definition (BDEF), creates a behavior implementation (CLAS), creates a metadata extension (DDLX).
 
 **Available in:** cloud, onprem
 
@@ -484,10 +484,6 @@ per request.
 - `transport_layer` — Transport layer (PACKAGE create).
 - `record_changes` — Record changes (PACKAGE create).
 - `application_component` — Application component (PACKAGE create).
-- `transport_type` — Transport request type (TRANSPORT create).
-- `target_system` — Target system of the transport request (TRANSPORT create).
-- `owner` — Owner of the transport request (TRANSPORT create).
-- `task_type` — The type given to the request's task (TRANSPORT create): S — Development/Correction (default), R — Repair, X — Unclassified, as SAP creates it.
 - `superclass` — Superclass name (CLASS create).
 - `final` — Mark the class final (CLASS create).
 - `create_protected` — Protected constructor (CLASS create).
@@ -508,7 +504,7 @@ per request.
 - `implementation_type` — Behavior definition implementation type.
 - `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 
-**On ABAP Cloud (`cloud`):** Creates a package (DEVC), creates a domain (DOMA), creates a data element (DTEL), creates a transport, creates a table (TABL), creates a structure (TABL), creates a table type (TTYP), creates a CDS view (DDLS), creates a service definition (SRVD), creates a service binding (SRVB), creates a class (CLAS), creates an interface (INTF), creates a function group (FUGR), creates a function module (FUGR), creates a behavior definition (BDEF), creates a behavior implementation (CLAS), creates a metadata extension (DDLX).
+**On ABAP Cloud (`cloud`):** Creates a package (DEVC), creates a domain (DOMA), creates a data element (DTEL), creates a table (TABL), creates a structure (TABL), creates a table type (TTYP), creates a CDS view (DDLS), creates a service definition (SRVD), creates a service binding (SRVB), creates a class (CLAS), creates an interface (INTF), creates a function group (FUGR), creates a function module (FUGR), creates a behavior definition (BDEF), creates a behavior implementation (CLAS), creates a metadata extension (DDLX).
 
 **Parameters (`cloud`):**
 
@@ -529,10 +525,6 @@ per request.
 - `transport_layer` — Transport layer (PACKAGE create).
 - `record_changes` — Record changes (PACKAGE create).
 - `application_component` — Application component (PACKAGE create).
-- `transport_type` — Transport request type (TRANSPORT create).
-- `target_system` — Target system of the transport request (TRANSPORT create).
-- `owner` — Owner of the transport request (TRANSPORT create).
-- `task_type` — The type given to the request's task (TRANSPORT create): S — Development/Correction (default), R — Repair, X — Unclassified, as SAP creates it.
 - `superclass` — Superclass name (CLASS create).
 - `final` — Mark the class final (CLASS create).
 - `create_protected` — Protected constructor (CLASS create).
@@ -775,69 +767,31 @@ per request.
 - `objects` — The objects activated together (list form).
 - `preaudit` — Run pre-audit checks before activation.
 
-### HandlerTransportCreate
+### HandlerTransport
 
 **Half:** `@mcp-abap-adt/compact-modify`
 
-**Description:** Creates a workbench or customizing transport with its first task, of the type asked, creates a task of the type asked under an existing transport, owned by the SAP user named.
+**Description:** Creates a workbench or customizing transport with its first task, of the type asked, creates a task of the type asked under an existing transport, owned by the SAP user named, adds an existing ABAP object to a transport task, so it travels with the task's transport, removes a named object from a transport task, at its position among the task's objects, moves objects from one transport task to another, each at its position in the task it leaves, sorts the objects of a transport task and merges its duplicates.
 
 **Available in:** cloud, onprem
 
 **Parameters:**
 
-- `action` — create_request (default): a transport request with its first task; create_task: one more task under a request.
+- `action` (required) — The write, required: create_request (a transport request with its first task), create_task (one more task under a request), add_object (record an existing object on a task), remove_object (take an object's entry off a task), move_objects (entries from one task to another), sort_and_compress (sort a task's entries and merge its duplicates).
+- `description` — create_request: required, its description.
 - `transport_type` — create_request: workbench (default) or customizing.
-- `description` — create_request, required: its description.
 - `target_system` — create_request: target system id.
 - `owner` — create_request: its owner, an SAP user id; default the current user.
-- `transport_number` — create_task, required: number of the transport request it is created under, never of a task.
-- `target_user` — create_task, required: its owner, an SAP user id; none is assumed.
-- `task_type` — Type given to the task, the request's first one or the new one: S Development/Correction (default), R Repair, X Unclassified, which takes no objects on premise.
+- `transport_number` — create_task: required, number of the request it is created under, never of a task. add_object, remove_object, sort_and_compress: required, number of the task. move_objects: required, number of the task that holds the entries.
+- `target_user` — create_task: required, its owner, an SAP user id; none is assumed.
+- `task_type` — create_request, create_task: the task's type: S Development/Correction (default), R Repair, X Unclassified, which takes no objects on premise.
+- `object_name` — add_object, remove_object: required, object name.
+- `object_type` — add_object, remove_object: required, object-directory type — CLAS, FUGR, TABL, DOMA — not an ADT type code like CLAS/OC.
+- `position` — remove_object: required, position of the object's entry in the task's object list.
+- `pgmid` — add_object, remove_object: program id; default R3TR, a workbench object's.
+- `target_number` — move_objects: required, number of the task the entries move to.
+- `objects` — move_objects: required, the entries to move, at least one — each with object_name, object_type, position (in the source task) and an optional pgmid.
 - `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
-
-### HandlerTransportObject
-
-**Half:** `@mcp-abap-adt/compact-modify`
-
-**Description:** Adds an existing ABAP object to a transport task, so it travels with the task's transport, removes a named object from a transport task, at its position among the task's objects.
-
-**Available in:** cloud, onprem
-
-**Parameters:**
-
-- `action` (required) — add: record an existing object on the task; remove: take the object's entry off the task.
-- `transport_number` (required) — Number of the transport task.
-- `object_name` (required) — Object name.
-- `object_type` (required) — Object-directory type — CLAS, FUGR, TABL, DOMA — not an ADT type code like CLAS/OC.
-- `pgmid` — Program id. Defaults to R3TR, a workbench object's.
-- `detail` — "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
-- `position` — remove, required: position of the object's entry in the task's object list.
-
-### HandlerTransportSortAndCompress
-
-**Half:** `@mcp-abap-adt/compact-modify`
-
-**Description:** Sorts the objects of a transport task and merges its duplicates.
-
-**Available in:** cloud, onprem
-
-**Parameters:**
-
-- `transport_number` (required) — Number of the transport task to sort and compress.
-
-### HandlerTransportMoveObjects
-
-**Half:** `@mcp-abap-adt/compact-modify`
-
-**Description:** Moves objects from one transport task to another, each at its position in the task it leaves.
-
-**Available in:** cloud, onprem
-
-**Parameters:**
-
-- `transport_number` (required) — Number of the transport task that holds the entries.
-- `target_number` (required) — Number of the transport task the entries move to.
-- `objects` (required) — The entries to move, at least one — each with object_name, object_type, position (in the source task) and an optional pgmid.
 
 ### HandlerLock
 

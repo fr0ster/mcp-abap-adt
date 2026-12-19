@@ -559,20 +559,6 @@
     ],
     "ended": "answered"
   },
-  "onprem HandlerCreate TRANSPORT": {
-    "requests": [
-      {
-        "method": "POST",
-        "url": "/sap/bc/adt/cts/transportrequests",
-        "data": "<?xml version=\"1.0\" encoding=\"ASCII\"?>\n<tm:root xmlns:tm=\"http://www.sap.com/cts/adt/tm\" tm:useraction=\"newrequest\">\n  <tm:request tm:desc=\"Description\" tm:type=\"K\" tm:target=\"LOCAL\" tm:cts_project=\"\">\n    <tm:task tm:owner=\"USER_PLACEHOLDER\"/>\n  </tm:request>\n</tm:root>",
-        "headers": {
-          "Accept": "application/vnd.sap.adt.transportorganizer.v1+xml",
-          "Content-Type": "text/plain"
-        }
-      }
-    ],
-    "ended": "error answer: {\"error\":\"client_threw\",\"tool\":\"CreateTransport\",\"detail\":\"terse\",\"message\":\"parseCreatedTransport: the answer names no created transport request or task\"}"
-  },
   "onprem HandlerCreate TABLE": {
     "requests": [
       {
@@ -5410,20 +5396,6 @@
       }
     ],
     "ended": "answered"
-  },
-  "cloud HandlerCreate TRANSPORT": {
-    "requests": [
-      {
-        "method": "POST",
-        "url": "/sap/bc/adt/cts/transportrequests",
-        "data": "<?xml version=\"1.0\" encoding=\"ASCII\"?>\n<tm:root xmlns:tm=\"http://www.sap.com/cts/adt/tm\" tm:useraction=\"newrequest\">\n  <tm:request tm:desc=\"Description\" tm:type=\"K\" tm:target=\"LOCAL\" tm:cts_project=\"\">\n    <tm:task tm:owner=\"USER_PLACEHOLDER\"/>\n  </tm:request>\n</tm:root>",
-        "headers": {
-          "Accept": "application/vnd.sap.adt.transportorganizer.v1+xml",
-          "Content-Type": "text/plain"
-        }
-      }
-    ],
-    "ended": "error answer: {\"error\":\"client_threw\",\"tool\":\"CreateTransport\",\"detail\":\"terse\",\"message\":\"parseCreatedTransport: the answer names no created transport request or task\"}"
   },
   "cloud HandlerCreate TABLE": {
     "requests": [

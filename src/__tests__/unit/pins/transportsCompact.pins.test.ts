@@ -1,9 +1,9 @@
 /**
  * The compact transport tools, pinned on each variant on
- * `recordingConnection` with real adt-clients code: HandlerTransportCreate
+ * `recordingConnection` with real adt-clients code: HandlerTransport
  * creates a workbench request for the responsible the system context
  * states (its target wrapped as SAP keeps a transport layer's), and
- * HandlerTransportMoveObjects and HandlerTransportSortAndCompress each send
+ * its move_objects and sort_and_compress each send
  * their one request on a task. SAP's answers: the created request's number,
  * and the empty `200` both actions answer (measured on premise).
  */
@@ -72,7 +72,7 @@ const TYPE_REFUSED = {
 describe('onprem', () => {
   pinCases([
     {
-      tool: 'HandlerTransportCreate',
+      tool: 'HandlerTransport',
       variant: 'onprem',
       stand: 'recording',
       args: {
@@ -112,7 +112,7 @@ describe('onprem', () => {
       ran: taskIs('PINK900002', 'S'),
     },
     {
-      tool: 'HandlerTransportCreate',
+      tool: 'HandlerTransport',
       variant: 'onprem',
       stand: 'recording',
       args: {
@@ -143,7 +143,7 @@ describe('onprem', () => {
       ran: taskIs('PINK900002', 'X'),
     },
     {
-      tool: 'HandlerTransportCreate',
+      tool: 'HandlerTransport',
       variant: 'onprem',
       stand: 'recording',
       args: { action: 'create_request', description: 'Pin request' },
@@ -170,7 +170,7 @@ describe('onprem', () => {
       ran: taskIs(null, null),
     },
     {
-      tool: 'HandlerTransportCreate',
+      tool: 'HandlerTransport',
       variant: 'onprem',
       stand: 'recording',
       args: {
@@ -217,10 +217,11 @@ describe('onprem', () => {
       },
     },
     {
-      tool: 'HandlerTransportMoveObjects',
+      tool: 'HandlerTransport',
       variant: 'onprem',
       stand: 'recording',
       args: {
+        action: 'move_objects',
         transport_number: 'PINK900002',
         target_number: 'PINK900004',
         objects: [
@@ -245,10 +246,10 @@ describe('onprem', () => {
       ],
     },
     {
-      tool: 'HandlerTransportSortAndCompress',
+      tool: 'HandlerTransport',
       variant: 'onprem',
       stand: 'recording',
-      args: { transport_number: 'PINK900004' },
+      args: { action: 'sort_and_compress', transport_number: 'PINK900004' },
       answers: [{ status: 200, data: '' }],
       expected: [
         {
@@ -267,7 +268,7 @@ describe('onprem', () => {
 describe('cloud', () => {
   pinCases([
     {
-      tool: 'HandlerTransportCreate',
+      tool: 'HandlerTransport',
       variant: 'cloud',
       stand: 'recording',
       args: {
@@ -307,7 +308,7 @@ describe('cloud', () => {
       ran: taskIs('PINK900002', 'S'),
     },
     {
-      tool: 'HandlerTransportCreate',
+      tool: 'HandlerTransport',
       variant: 'cloud',
       stand: 'recording',
       args: {
@@ -338,7 +339,7 @@ describe('cloud', () => {
       ran: taskIs('PINK900002', 'X'),
     },
     {
-      tool: 'HandlerTransportCreate',
+      tool: 'HandlerTransport',
       variant: 'cloud',
       stand: 'recording',
       args: { action: 'create_request', description: 'Pin request' },
@@ -365,7 +366,7 @@ describe('cloud', () => {
       ran: taskIs(null, null),
     },
     {
-      tool: 'HandlerTransportCreate',
+      tool: 'HandlerTransport',
       variant: 'cloud',
       stand: 'recording',
       args: {
@@ -412,10 +413,11 @@ describe('cloud', () => {
       },
     },
     {
-      tool: 'HandlerTransportMoveObjects',
+      tool: 'HandlerTransport',
       variant: 'cloud',
       stand: 'recording',
       args: {
+        action: 'move_objects',
         transport_number: 'PINK900002',
         target_number: 'PINK900004',
         objects: [
@@ -440,10 +442,10 @@ describe('cloud', () => {
       ],
     },
     {
-      tool: 'HandlerTransportSortAndCompress',
+      tool: 'HandlerTransport',
       variant: 'cloud',
       stand: 'recording',
-      args: { transport_number: 'PINK900004' },
+      args: { action: 'sort_and_compress', transport_number: 'PINK900004' },
       answers: [{ status: 200, data: '' }],
       expected: [
         {

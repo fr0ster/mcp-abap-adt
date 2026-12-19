@@ -446,7 +446,13 @@ describe('HandlerSystem', () => {
         'atc_status',
         'run_id',
         {},
-        'HandlerSystem: GetATCRunStatus: Invalid input: expected string, received undefined at run_id',
+        'HandlerSystem: run_id is required: an atc_run without wait answers one at run_id',
+      ],
+      [
+        'atc_status',
+        'run_id that is not blank',
+        { run_id: ' ' },
+        'HandlerSystem: run_id is required: an atc_run without wait answers one at run_id',
       ],
       [
         'atc_findings',

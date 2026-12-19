@@ -1,14 +1,12 @@
 /**
- * The compact tools that change the system, or run code on it — fourteen of the
- * thirty.
+ * The compact tools that change the system, or run code on it — ten of the
+ * twenty-seven.
  *
  * The other half of the capability split described in
  * `CompactReadOnlyHandlersGroup`. Everything here either writes to the repository
  * (`HandlerCreate`, `HandlerUpdate`, `HandlerUpdatePartial`, `HandlerDelete`,
  * `HandlerActivate`,
- * `HandlerTransportCreate`, `HandlerTransportObject`,
- * `HandlerTransportSortAndCompress`,
- * `HandlerTransportMoveObjects`), takes an enqueue (`HandlerLock`, lock and unlock — a
+ * `HandlerTransport`), takes an enqueue (`HandlerLock`, lock and unlock — a
  * lock changes state and blocks other users), or schedules a trace or
  * executes ABAP and leaves traces (`HandlerProfileSchedule`,
  * `HandlerUnitTestRun`, `HandlerProfileRun`).
@@ -49,21 +47,9 @@ import {
   handleHandlerProfileSchedule,
 } from './handlers/handleHandlerProfileSchedule';
 import {
-  TOOL_DEFINITION as HandlerTransportCreate_Tool,
-  handleHandlerTransportCreate,
-} from './handlers/handleHandlerTransportCreate';
-import {
-  TOOL_DEFINITION as HandlerTransportMoveObjects_Tool,
-  handleHandlerTransportMoveObjects,
-} from './handlers/handleHandlerTransportMoveObjects';
-import {
-  TOOL_DEFINITION as HandlerTransportObject_Tool,
-  handleHandlerTransportObject,
-} from './handlers/handleHandlerTransportObject';
-import {
-  TOOL_DEFINITION as HandlerTransportSortAndCompress_Tool,
-  handleHandlerTransportSortAndCompress,
-} from './handlers/handleHandlerTransportSortAndCompress';
+  TOOL_DEFINITION as HandlerTransport_Tool,
+  handleHandlerTransport,
+} from './handlers/handleHandlerTransport';
 import {
   TOOL_DEFINITION as HandlerUnitTestRun_Tool,
   handleHandlerUnitTestRun,
@@ -102,16 +88,7 @@ export function compactModifyEntries(): HandlerEntry[] {
       heldLockOf: deleteHeldLockOf,
     },
     defineTool(HandlerActivate_Tool, handleHandlerActivate),
-    defineTool(HandlerTransportCreate_Tool, handleHandlerTransportCreate),
-    defineTool(HandlerTransportObject_Tool, handleHandlerTransportObject),
-    defineTool(
-      HandlerTransportSortAndCompress_Tool,
-      handleHandlerTransportSortAndCompress,
-    ),
-    defineTool(
-      HandlerTransportMoveObjects_Tool,
-      handleHandlerTransportMoveObjects,
-    ),
+    defineTool(HandlerTransport_Tool, handleHandlerTransport),
     {
       ...defineTool(HandlerLock_Tool, handleHandlerLock),
       heldLockOf: lockHeldLockOf,

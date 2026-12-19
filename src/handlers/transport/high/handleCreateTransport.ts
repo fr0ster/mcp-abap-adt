@@ -361,6 +361,7 @@ async function answeredCreateTransport(
         created.getResult().value,
         changed.getError(),
         'change task type',
+        `the request ${number} was created with the task ${taskNumber}; the task's type change to ${taskType} was not confirmed`,
       );
     },
     // The answer composes the typed facts of several requests — the create,
@@ -372,16 +373,21 @@ async function answeredCreateTransport(
 
 /**
  * A step after the create refused: SAP's answer as it came, beside the
- * created request — a credential refusal is the call's failure.
+ * created request — a credential refusal is the call's failure, which still
+ * says what exists (`exists`).
  */
 function refusedAfterCreate<T>(
   value: T,
   error: Parameters<typeof failureEntry>[0],
   step: string,
+  exists: string,
 ) {
   const entry = failureEntry(error, step);
   if (isCredentialPayload(entry)) {
-    return failed(withStep(error, step), 'CreateTransport');
+    return failed(
+      { ...withStep(error, step), cleanup: { message: exists } },
+      'CreateTransport',
+    );
   }
   return succeeded(value, 'CreateTransport', {
     message: `the request was created, but ${step} was refused; its task is still Unclassified`,

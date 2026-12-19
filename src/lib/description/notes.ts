@@ -26,6 +26,12 @@ export class Note {
 /** A tool that runs on an ABAP session of its own, answered by a run handle. */
 export const longRunning: Note = new Note(minted, LONG_TOOL_ADVICE);
 
+/** The actions of a long tool that are no reads: an ATC run started, and its status. */
+export const atcRunInCall: Note = new Note(
+  minted,
+  "An ATC run and its status answer in the call, on the instance's connection.",
+);
+
 /** A tool that works under a lock a server instance holds: its state handle goes with every call. */
 export const underLock: Note = new Note(
   minted,

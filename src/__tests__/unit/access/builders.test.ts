@@ -64,8 +64,7 @@ function dispatchOf(tool: string): string {
     tool === 'HandlerSystem' ||
     tool === 'HandlerAbapGitGet' ||
     tool === 'HandlerAbapGit' ||
-    tool === 'HandlerTransportCreate' ||
-    tool === 'HandlerTransportObject'
+    tool === 'HandlerTransport'
   ) {
     return 'action';
   }

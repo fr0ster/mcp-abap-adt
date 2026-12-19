@@ -1,7 +1,7 @@
 /**
  * `HandlerGet` with `object_type: TRANSPORT` is the full set's
  * `ReadTransportObjects`: the objects a transport request or task holds, each
- * with the `position` that `HandlerTransportMoveObjects` takes (and the full
+ * with the `position` that `HandlerTransport` takes (and the full
  * set's `MoveTransportObjects` / `RemoveTransportObject`).
  *
  * Both run the real client over a recording connection and are compared whole.

@@ -1843,7 +1843,7 @@
       },
       {
         "name": "HandlerSystem",
-        "description": "[read-only] Searches ABAP source in packages (DEVC) for text whose object, include (PROG) or unit is unknown, finds repository objects by name, finds where a repository object is used, reads a package (DEVC) with its subpackages and their objects, reads a user's transports, runs ATC checks on objects and packages (DEVC), reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the ABAP keyword documentation. Runs on an ABAP session of its own and answers its result in the call.",
+        "description": "[read-only] Searches ABAP source in packages (DEVC) for text whose object, include (PROG) or unit is unknown, finds repository objects by name, finds where a repository object is used, reads a package (DEVC) with its subpackages and their objects, reads a user's transports, runs ATC checks on objects and packages (DEVC), reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the ABAP keyword documentation. Runs on an ABAP session of its own and answers its result in the call. An ATC run and its status answer in the call, on the instance's connection.",
         "schema": "fff1bdbd488681318204e7cfffb2e56a1862db17d639365dc02c13b81bc83b8a"
       },
       {
@@ -1913,8 +1913,8 @@
       },
       {
         "name": "HandlerCreate",
-        "description": "Creates a package (DEVC), creates a domain (DOMA), creates a data element (DTEL), creates a transport, creates a table (TABL), creates a structure (TABL), creates a table type (TTYP), creates a CDS view (DDLS), creates a service definition (SRVD), creates a service binding (SRVB), creates a class (CLAS), creates a program (PROG), creates an include (PROG), creates a type group, creates an interface (INTF), creates a function group (FUGR), creates a function module (FUGR), creates a behavior definition (BDEF), creates a behavior implementation (CLAS), creates a metadata extension (DDLX).",
-        "schema": "3c4be7d32b6f05c2381278d77f2dbf2201fcb802f86a441a24583a4647a53e47"
+        "description": "Creates a package (DEVC), creates a domain (DOMA), creates a data element (DTEL), creates a table (TABL), creates a structure (TABL), creates a table type (TTYP), creates a CDS view (DDLS), creates a service definition (SRVD), creates a service binding (SRVB), creates a class (CLAS), creates a program (PROG), creates an include (PROG), creates a type group, creates an interface (INTF), creates a function group (FUGR), creates a function module (FUGR), creates a behavior definition (BDEF), creates a behavior implementation (CLAS), creates a metadata extension (DDLX).",
+        "schema": "ec39a0efb5bb6411a33e680ba470ee5591669b400341ad31e9350b9d34831497"
       },
       {
         "name": "HandlerUpdate",
@@ -1937,24 +1937,9 @@
         "schema": "cf9eb4d1cbada5db26d63c5e9856823dfd906fbb93012e1e046cd8f49f5ce7b1"
       },
       {
-        "name": "HandlerTransportCreate",
-        "description": "Creates a workbench or customizing transport with its first task, of the type asked, creates a task of the type asked under an existing transport, owned by the SAP user named.",
-        "schema": "643abc9efa9d13b03b5606a2bf43a09cda8333c67aad6ec085538a7dbcb66bbc"
-      },
-      {
-        "name": "HandlerTransportObject",
-        "description": "Adds an existing ABAP object to a transport task, so it travels with the task's transport, removes a named object from a transport task, at its position among the task's objects.",
-        "schema": "ebb80a3bed32da47ca9984ccb63e6d1f13237696421f0405d23db3829ff1310f"
-      },
-      {
-        "name": "HandlerTransportSortAndCompress",
-        "description": "Sorts the objects of a transport task and merges its duplicates.",
-        "schema": "d43a2a9e49f2ecf27b62ed55cfd7512f8cb95b011ad187098cf4a6011ea338af"
-      },
-      {
-        "name": "HandlerTransportMoveObjects",
-        "description": "Moves objects from one transport task to another, each at its position in the task it leaves.",
-        "schema": "415fe89201906d94e2164e374ff8b5a20a4835f73331a253239427c7420002b5"
+        "name": "HandlerTransport",
+        "description": "Creates a workbench or customizing transport with its first task, of the type asked, creates a task of the type asked under an existing transport, owned by the SAP user named, adds an existing ABAP object to a transport task, so it travels with the task's transport, removes a named object from a transport task, at its position among the task's objects, moves objects from one transport task to another, each at its position in the task it leaves, sorts the objects of a transport task and merges its duplicates.",
+        "schema": "ca29e46a21c7d14eaf434f5c545587fbb80494e7c7b1bb67fe4cf5468f2bf544"
       },
       {
         "name": "HandlerLock",

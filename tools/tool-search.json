@@ -3275,8 +3275,7 @@
       "metadata extension",
       "service definition",
       "service binding",
-      "package",
-      "transport"
+      "package"
     ],
     "semantic": {
       "before": "Create a new ABAP object: ",
@@ -3316,7 +3315,6 @@
       "PACKAGE": ["package"],
       "DOMAIN": ["domain"],
       "DATA_ELEMENT": ["data element"],
-      "TRANSPORT": ["transport"],
       "TABLE": ["table"],
       "STRUCTURE": ["structure"],
       "DDL": ["CDS view", "DDL"],
@@ -3945,87 +3943,52 @@
       "after": "."
     }
   },
-  "HandlerTransportCreate": {
+  "HandlerTransport": {
     "keywords": [
+      "transport request",
+      "transport task",
+      "transport entry",
+      "object list",
       "new transport request",
       "create transport",
-      "transport request",
       "workbench request",
       "customizing request",
       "transport task to create",
       "new task",
-      "task for a user"
-    ],
-    "members": {
-      "create_request": [
-        "new transport request",
-        "create transport",
-        "workbench request",
-        "customizing request"
-      ],
-      "create_task": ["transport task to create", "new task", "task for a user"]
-    },
-    "semantic": {
-      "before": "Create ",
-      "items": [
-        {
-          "member": "create_request",
-          "text": "a new transport request to record changes"
-        },
-        {
-          "member": "create_task",
-          "text": "a new task for a user under a transport request"
-        }
-      ],
-      "join": "or",
-      "after": "."
-    }
-  },
-  "HandlerTransportObject": {
-    "keywords": [
-      "transport entry",
-      "transport task",
-      "object list",
+      "task for a user",
       "add to transport",
       "record on transport",
       "assign to transport",
       "remove from transport",
-      "take out of the transport"
-    ],
-    "members": {
-      "add": ["add to transport", "record on transport", "assign to transport"],
-      "remove": ["remove from transport", "take out of the transport"]
-    },
-    "semantic": {
-      "before": "For one object of a transport task: ",
-      "items": [
-        {
-          "member": "add",
-          "text": "add it, so it is transported with the task"
-        },
-        { "member": "remove", "text": "remove its entry" }
-      ],
-      "join": "or",
-      "after": "."
-    }
-  },
-  "HandlerTransportMoveObjects": {
-    "keywords": [
-      "move objects",
+      "take out of the transport",
       "move to another task",
       "reassign",
-      "transport task"
-    ],
-    "semantic": "Move objects from one transport task to another."
-  },
-  "HandlerTransportSortAndCompress": {
-    "keywords": [
       "sort and compress",
       "duplicate entries",
-      "clean up transport",
-      "transport task"
+      "clean up transport"
     ],
-    "semantic": "Sort the object list of a transport task and merge its duplicate entries."
+    "members": {
+      "create_request": ["new transport request", "create transport", "workbench request", "customizing request"],
+      "create_task": ["transport task to create", "new task", "task for a user"],
+      "add_object": ["add to transport", "record on transport", "assign to transport"],
+      "remove_object": ["remove from transport", "take out of the transport"],
+      "move_objects": ["move to another task", "reassign"],
+      "sort_and_compress": ["sort and compress", "duplicate entries", "clean up transport"]
+    },
+    "semantic": {
+      "before": "Change transport requests and tasks by action: ",
+      "items": [
+        { "member": "create_request", "text": "create a transport request to record changes" },
+        { "member": "create_task", "text": "create a task for a user under a request" },
+        { "member": "add_object", "text": "add an object to a task" },
+        { "member": "remove_object", "text": "remove an object from a task" },
+        { "member": "move_objects", "text": "move objects from one task to another" },
+        { "member": "sort_and_compress", "text": "sort a task's object list and merge its duplicate entries" }
+      ],
+      "join": "and",
+      "serial": true,
+      "after": "."
+    }
   },
   "HandlerUnitTestResult": {
     "keywords": [

@@ -108,7 +108,6 @@ const CREATE_TOKENS: Tokens<CreateMember> = {
   PACKAGE: 'PACKAGE(package_name*, super_package)',
   DOMAIN: 'DOMAIN(domain_name*, package_name*)',
   DATA_ELEMENT: 'DATA_ELEMENT(data_element_name*, package_name*)',
-  TRANSPORT: 'TRANSPORT(description*)',
   TABLE: 'TABLE(table_name*, package_name*)',
   STRUCTURE: 'STRUCTURE(structure_name*, package_name*)',
   TABLE_TYPE: 'TABLE_TYPE(table_type_name*, package_name*)',

@@ -293,10 +293,7 @@ const NO_OBJECT_READ: Readonly<Record<string, string>> = {
   HandlerSystem:
     'its search_source reads follow a package walk the fake does not answer (searchSourceVersions.test.ts asserts them); its other actions search the repository and read where-used lists, package trees, transports and ATC results',
   HandlerServiceBindingValidate: 'validates a binding name',
-  HandlerTransportCreate: 'works on transport requests',
-  HandlerTransportMoveObjects: 'works on transport requests',
-  HandlerTransportObject: 'works on transport requests',
-  HandlerTransportSortAndCompress: 'works on transport requests',
+  HandlerTransport: 'works on transport requests',
   HandlerUnitTestResult: 'runs ABAP Unit or reads a run',
   HandlerUnitTestRun: 'runs ABAP Unit or reads a run',
   HandlerUnitTestStatus: 'runs ABAP Unit or reads a run',

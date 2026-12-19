@@ -5,6 +5,7 @@
  * `ENTRY_ARGUMENT`, their `pgmid` carried.
  */
 import * as z from 'zod';
+import type { TransportAction as TransportWrite } from '../compact/compactSchemas.js';
 import { askValue } from './askValue.js';
 import { closedOptionalArgument } from './completion.js';
 import { jsonLiteral } from './instruction.js';
@@ -178,9 +179,9 @@ function objectWords(given: Given): string {
     : `the ${given.object} ${jsonLiteral(given.name)}`;
 }
 
-/** Compact's one-entry write under `action`, when its members offer it. */
-function compactObjectTool(source: PromptSource, action: 'add' | 'remove') {
-  const tool = source.tools.get('HandlerTransportObject');
+/** Compact's transport write, when its members offer `action`. */
+function compactWrite(source: PromptSource, action: TransportWrite) {
+  const tool = source.tools.get('HandlerTransport');
   return offers(source, tool, action) ? tool : undefined;
 }
 
@@ -193,12 +194,12 @@ function removeRow(source: PromptSource): ServedAction | undefined {
   );
 }
 
-/** `HandlerTransportObject` with `remove`, read and called, when both are offered. */
+/** `HandlerTransport` with `remove_object`, read and called, when both are offered. */
 function compactRemoveRow(source: PromptSource): ServedAction | undefined {
   return removal(
     compactEntryRead(source),
-    compactObjectTool(source, 'remove'),
-    [['action', userValue('remove')]],
+    compactWrite(source, 'remove_object'),
+    [['action', userValue('remove_object')]],
   );
 }
 
@@ -239,11 +240,12 @@ function removal(
 /** The entries read, then those chosen moved, each sent with its four fields. */
 function moveRow(
   readOf: (source: PromptSource) => EntryRead | undefined,
-  moveName: string,
+  moveOf: (source: PromptSource) => ReturnType<PromptSource['tools']['get']>,
+  opening: StepArguments,
 ): ActionRow {
   return (source) => {
     const read = readOf(source);
-    const move = source.tools.get(moveName);
+    const move = moveOf(source);
     if (read === undefined || move === undefined) return undefined;
     return {
       instruction: (given) => {
@@ -262,6 +264,7 @@ function moveRow(
             toolStep(
               move,
               [
+                ...opening,
                 ['transport_number', userValue(given.number)],
                 ['target_number', userValue(given.target)],
                 [
@@ -323,17 +326,9 @@ export const TRANSPORT_ACTIONS = {
         descriptionArgument,
       ),
       memberCall(
-        'HandlerTransportCreate',
+        'HandlerTransport',
         'create_request',
         [['action', userValue('create_request')]],
-        () => 'Create a transport request.',
-        descriptionArgument,
-        false,
-      ),
-      memberCall(
-        'HandlerCreate',
-        'TRANSPORT',
-        [['object_type', userValue('TRANSPORT')]],
         () => 'Create a transport request.',
         descriptionArgument,
         false,
@@ -354,7 +349,7 @@ export const TRANSPORT_ACTIONS = {
         ],
       ),
       memberCall(
-        'HandlerTransportCreate',
+        'HandlerTransport',
         'create_task',
         [['action', userValue('create_task')]],
         (given) => `Create a task in the request ${jsonLiteral(given.number)}.`,
@@ -468,9 +463,9 @@ export const TRANSPORT_ACTIONS = {
         addedEntryArguments,
       ),
       memberCall(
-        'HandlerTransportObject',
-        'add',
-        [['action', userValue('add')]],
+        'HandlerTransport',
+        'add_object',
+        [['action', userValue('add_object')]],
         (given) =>
           `Add ${objectWords(given)} to the task ${jsonLiteral(given.number)}.`,
         addedEntryArguments,
@@ -489,8 +484,16 @@ export const TRANSPORT_ACTIONS = {
     takes: ['number', 'target_number'],
     alsoReads: ['object_type', 'name'],
     rows: [
-      moveRow(fullEntryRead, 'MoveTransportObjects'),
-      moveRow(compactEntryRead, 'HandlerTransportMoveObjects'),
+      moveRow(
+        fullEntryRead,
+        (source) => source.tools.get('MoveTransportObjects'),
+        [],
+      ),
+      moveRow(
+        compactEntryRead,
+        (source) => compactWrite(source, 'move_objects'),
+        [['action', userValue('move_objects')]],
+      ),
     ],
   },
   sort_compress: {
@@ -503,10 +506,13 @@ export const TRANSPORT_ACTIONS = {
         (given) => `Sort and compress the task ${jsonLiteral(given.number)}.`,
         numberArgument,
       ),
-      oneCall(
-        'HandlerTransportSortAndCompress',
+      memberCall(
+        'HandlerTransport',
+        'sort_and_compress',
+        [['action', userValue('sort_and_compress')]],
         (given) => `Sort and compress the task ${jsonLiteral(given.number)}.`,
         numberArgument,
+        false,
       ),
     ],
   },

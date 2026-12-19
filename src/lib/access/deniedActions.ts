@@ -27,6 +27,39 @@ export interface DeniedEntry {
  */
 export const UNLOCK_TOOL = 'HandlerUnlock';
 
+/**
+ * The tools, and the values of a tool, that left for an action of another
+ * one: each with the entry that names it now. An entry of any restriction
+ * list that still names one stops the start with that entry, so no list
+ * goes on without what it stated. A later rename is one more line.
+ */
+const MOVED: ReadonlyMap<string, string> = new Map([
+  ['HandlerTransportCreate', 'HandlerTransport.create_request'],
+  ['HandlerTransportMoveObjects', 'HandlerTransport.move_objects'],
+  ['HandlerTransportSortAndCompress', 'HandlerTransport.sort_and_compress'],
+  ['HandlerCreate.TRANSPORT', 'HandlerTransport.create_request'],
+]);
+
+/**
+ * Where what `entry` names went, when it names something that left: the
+ * name itself, or a prefix that covers it and not the tool it went to
+ * (`HandlerTransport*` still covers `HandlerTransport`). A value prefix is
+ * left alone: what it covered was served under another name beside it.
+ */
+function movedTo(entry: DeniedEntry): readonly [string, string] | undefined {
+  for (const [old, now] of MOVED) {
+    const [tool = '', value] = old.split('.');
+    const [nowTool = ''] = now.split('.');
+    const named =
+      value === undefined
+        ? namesText(entry.tool, entry.toolIsPrefix, tool) &&
+          !(entry.toolIsPrefix && namesText(entry.tool, true, nowTool))
+        : entry.tool === tool && !entry.valueIsPrefix && entry.value === value;
+    if (named) return [old, now];
+  }
+  return undefined;
+}
+
 /** The denied actions of a start: none when nothing is configured. */
 export type DeniedActions = readonly DeniedEntry[];
 
@@ -86,6 +119,20 @@ function withoutStar(text: string): { body: string; prefix: boolean } {
  * `ParameterRefusal` naming that form for a malformed one.
  */
 export function parseDeniedEntry(text: string, name: string): DeniedEntry {
+  const entry = entryOf(text, name);
+  const moved = movedTo(entry);
+  if (moved === undefined) return entry;
+  const [old, now] = moved;
+  const [tool = '', action = ''] = now.split('.');
+  throw refused(
+    name,
+    text,
+    `${old} is ${tool}'s action ${action} since 26.6.0: write ${now}`,
+  );
+}
+
+/** One entry read by the grammar alone. */
+function entryOf(text: string, name: string): DeniedEntry {
   if (text.length === 0) throw refused(name, text, 'an entry is empty');
   // The tool from the value on the first `.`; a further `.` is not a value
   // character, so an entry holds at most one.

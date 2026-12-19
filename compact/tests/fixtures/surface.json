@@ -109,26 +109,8 @@
   },
   {
     "group": "compact",
-    "name": "HandlerTransportCreate",
-    "inputs": "transport_type, description*, target_system, owner",
-    "available_in": "cloud, onprem"
-  },
-  {
-    "group": "compact",
-    "name": "HandlerTransportObject",
-    "inputs": "action*, transport_number*, object_name*, object_type*, pgmid, detail, position",
-    "available_in": "cloud, onprem"
-  },
-  {
-    "group": "compact",
-    "name": "HandlerTransportSortAndCompress",
-    "inputs": "transport_number*",
-    "available_in": "cloud, onprem"
-  },
-  {
-    "group": "compact",
-    "name": "HandlerTransportMoveObjects",
-    "inputs": "transport_number*, target_number*, objects*",
+    "name": "HandlerTransport",
+    "inputs": "action*, description, transport_type, target_system, owner, transport_number, target_user, task_type, object_name, object_type, position, pgmid, target_number, objects, detail",
     "available_in": "cloud, onprem"
   },
   {

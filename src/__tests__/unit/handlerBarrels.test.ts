@@ -157,7 +157,7 @@ describe("lib's read and write handler barrels", () => {
     // module, CDS run) and the compact facade's run start. 19.0.0 deleted the
     // two deprecated `…WithProfiling` runs (76 handlers). 19.0.0 added the
     // transport organizer's sort-and-compress and move-objects, for compact's
-    // `HandlerTransportSortAndCompress` / `HandlerTransportMoveObjects` (78).
+    // transport tools of 19.0.0 (78).
     // 19.0.0: the write under the caller's lock and the package delete,
     // for compact's `HandlerUpdate` with lock_handle and `HandlerDelete` PACKAGE.
     // 19.0.0: the high UpdatePackage, for `HandlerUpdate`
@@ -196,8 +196,7 @@ describe("lib's read and write handler barrels", () => {
     // function module's group from the repository search, for compact
     // `HandlerActivate` (113).
     // 26.6.0: the task create, the object added and the object removed, for
-    // compact's `HandlerTransportCreate` and `HandlerTransportObject`, and
-    // the critical section compact's transport writes hold (117).
+    // compact's `HandlerTransport`, and the critical section it holds (117).
     assert.equal(write.length, 117);
   });
 

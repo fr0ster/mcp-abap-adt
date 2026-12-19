@@ -21,7 +21,7 @@ const COMPACT_CALLS: ReadonlyArray<readonly [string, string]> = [
     'HandlerGet with object_type TRANSPORT and part action_log',
   ],
   ['GetTransport', 'HandlerGet with object_type TRANSPORT and part metadata'],
-  ['AddTransportObject', 'HandlerTransportObject with action add'],
+  ['AddTransportObject', 'HandlerTransport with action add_object'],
 ];
 
 /** The fields of an answer that hold a sentence of the server's own. */

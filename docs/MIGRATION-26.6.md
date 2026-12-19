@@ -165,9 +165,20 @@ Only with structured delivery on (`--structured-content`), and for direct calls 
   an element's `include` an index into it), a `parts` element carries no record identity, and `GetObjectsByType`
   answers its terse text (`detail: "terse"`, `data.text`).
 
-## Compact `HandlerTransportCreate` refuses arguments it does not take (changed)
+## Compact transport writes under one name
 
-An argument the tool does not declare was dropped without a word; now the call is refused and names it,
-as `CreateTransport` already did. Send only `action`, `transport_type`, `description`, `target_system`,
-`owner` and `task_type` (a request), or `action: "create_task"` with `transport_number`, `target_user`
-and `task_type` (a task). A call that sent a request's arguments alone works as before.
+A model reads the tool list on every connection, so it needs nothing. An old name matters where a person
+wrote it down: in an access list or a tool profile, and in a script of your own that calls the tool.
+
+| Old call | `HandlerTransport` with | Access entry |
+| --- | --- | --- |
+| `HandlerTransportCreate` | `action: "create_request"` | `HandlerTransport.create_request` |
+| `HandlerCreate` with `object_type: "TRANSPORT"` | `action: "create_request"` | `HandlerTransport.create_request` (was `HandlerCreate.TRANSPORT`) |
+| `HandlerTransportMoveObjects` | `action: "move_objects"` | `HandlerTransport.move_objects` |
+| `HandlerTransportSortAndCompress` | `action: "sort_and_compress"` | `HandlerTransport.sort_and_compress` |
+
+The other arguments keep their names. An access entry with an old name (`--deny-actions`, `--allow-actions`,
+`--script-only-actions`, a profile of the YAML file) stops the start, and the message gives the new entry. So
+does a prefix that covered the old names alone, such as `HandlerTransportM*`; `HandlerTransport*` keeps working
+and covers every action. `HandlerTransport` also has `create_task`, `add_object` and `remove_object`: to keep them
+closed beside an open entry, allow the actions one by one or deny these three.

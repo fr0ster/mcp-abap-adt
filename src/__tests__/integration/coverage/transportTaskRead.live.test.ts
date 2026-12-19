@@ -12,11 +12,22 @@
  * - `GetTransport` given the parent's number answers `kind: 'request'`: the
  *   request, the task among its tasks.
  * - `HandlerGet` with `TRANSPORT` and part `metadata` answers the same two.
+ * - `HandlerGet` with `TRANSPORT` and part `action_log` answers the log of a
+ *   request and of a task, as `ReadTransportActionLog` does: the configured
+ *   request and its first task, else the configured task and its parent.
  */
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { loadTestConfig } from '../helpers/configHelpers';
-import { type LiveAnswer, liveCall, liveSuite } from '../helpers/live';
+import {
+  loadTestConfig,
+  resolveTransportRequest,
+} from '../helpers/configHelpers';
+import {
+  type LiveAnswer,
+  liveCall,
+  livePrepare,
+  liveSuite,
+} from '../helpers/live';
 import { member, payloadOf, succeeded } from './ownObjects';
 
 /** The configured task's number; the case fails naming the key when absent. */
@@ -66,6 +77,42 @@ function readRequest(answer: LiveAnswer, request: string, task: string): void {
   );
 }
 
+/** A request and a task of it, read only: the configured request's, else the configured task's. */
+async function requestAndTask(): Promise<{ request: string; task: string }> {
+  const request = resolveTransportRequest();
+  if (request === undefined) {
+    const task = configuredTask();
+    const read = await livePrepare('GetTransport', { transport_number: task });
+    return {
+      request: readTask(succeeded('GetTransport of the task', read), task),
+      task,
+    };
+  }
+  const read = succeeded(
+    'GetTransport of the configured request',
+    await livePrepare('GetTransport', { transport_number: request }),
+  );
+  const tasks = member(payloadOf(read), 'tasks');
+  const task = member(Array.isArray(tasks) ? tasks[0] : undefined, 'number');
+  if (typeof task !== 'string') {
+    throw new Error('the configured request holds no task');
+  }
+  return { request, task };
+}
+
+/** The log answered: the item asked, its events counted, each with its text. */
+function readLog(answer: LiveAnswer, number: string): number {
+  const payload = payloadOf(answer);
+  assert.equal(member(payload, 'transport_number'), number);
+  const entries = member(payload, 'entries');
+  assert.ok(Array.isArray(entries), answer.text);
+  assert.equal(member(payload, 'count'), entries.length);
+  for (const entry of entries) {
+    assert.ok(typeof entry === 'string' && entry.trim() !== '', answer.text);
+  }
+  return entries.length;
+}
+
 liveSuite(
   ['onprem', 'cloud'],
   'Transport request and task read (read only)',
@@ -87,6 +134,46 @@ liveSuite(
         parent,
         task,
       );
+    });
+
+    it('HandlerGet TRANSPORT part action_log reads the log of a request and of a task', async () => {
+      const { request, task } = await requestAndTask();
+      const requestLog = await liveCall('HandlerGet', {
+        object_type: 'TRANSPORT',
+        part: 'action_log',
+        transport_number: request,
+        // The entries read below: the JSON of detail medium.
+        detail: 'medium',
+      });
+      // A request's log holds at least its creation.
+      const events = readLog(
+        succeeded('HandlerGet TRANSPORT action_log of a request', requestLog),
+        request,
+      );
+      assert.ok(events > 0, requestLog.text);
+      const taskLog = await liveCall('HandlerGet', {
+        object_type: 'TRANSPORT',
+        part: 'action_log',
+        transport_number: task,
+        detail: 'medium',
+      });
+      readLog(
+        succeeded('HandlerGet TRANSPORT action_log of a task', taskLog),
+        task,
+      );
+      for (const detail of ['terse', 'medium']) {
+        const compact = await livePrepare('HandlerGet', {
+          object_type: 'TRANSPORT',
+          part: 'action_log',
+          transport_number: request,
+          detail,
+        });
+        const full = await livePrepare('ReadTransportActionLog', {
+          transport_number: request,
+          detail,
+        });
+        assert.equal(compact.text, full.text);
+      }
     });
 
     it('HandlerGet TRANSPORT part metadata reads a task and its parent request, each as itself', async () => {

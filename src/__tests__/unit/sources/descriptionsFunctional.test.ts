@@ -109,10 +109,7 @@ const CHANGING_BY_NAME: ReadonlySet<string> = new Set([
   'HandlerDelete',
   'HandlerActivate',
   'HandlerLock',
-  'HandlerTransportCreate',
-  'HandlerTransportSortAndCompress',
-  'HandlerTransportMoveObjects',
-  'HandlerTransportObject',
+  'HandlerTransport',
 ]);
 
 /**
@@ -382,7 +379,7 @@ describe('tool descriptions are purely functional', () => {
       'RemoveTransportObject',
       'HandlerUpdate',
       'HandlerLock',
-      'HandlerTransportCreate',
+      'HandlerTransport',
       'RunUnitTest',
       'RunAbapUnit',
       'HandlerUnitTestRun',

@@ -97,9 +97,8 @@ export const compactWriteRouterMap: CompactRouterMap = {
     update,
     delete: remove,
   },
-  TRANSPORT: {
-    create,
-  },
+  // Written by HandlerTransport alone.
+  TRANSPORT: {},
   TABLE: {
     create,
     update,

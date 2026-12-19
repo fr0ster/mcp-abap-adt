@@ -324,7 +324,7 @@ const NO_ACTION: readonly string[] = [
   'HandlerProfileView',
   'HandlerSession',
   'HandlerSystem',
-  'HandlerTransportObject',
+  'HandlerTransport',
   'HandlerUnitTestResult',
   'HandlerUnitTestStatus',
   'MemorySnapshotDelta',

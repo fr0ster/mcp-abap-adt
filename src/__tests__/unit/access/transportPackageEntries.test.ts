@@ -2,10 +2,9 @@
  * A transport entry of type `DEVC` (any case, whatever its program id:
  * absent, blank, whitespace, `R3TR` or another) names a package and
  * checks that package against the allowed packages before anything is sent:
- * each `objects[]` entry of `MoveTransportObjects` and compact
- * `HandlerTransportMoveObjects`, the `object_name` of `AddTransportObject`
- * and `RemoveTransportObject`, and of compact `HandlerTransportObject`
- * under either action. Any other entry is not checked: the server
+ * each `objects[]` entry of `MoveTransportObjects`, the `object_name` of
+ * `AddTransportObject` and `RemoveTransportObject`, and either under the
+ * actions of compact `HandlerTransport`. Any other entry is not checked: the server
  * never maps an object to its package.
  */
 import assert from 'node:assert/strict';
@@ -29,10 +28,9 @@ const CHECKS = listedAccessChecks({
 
 type Tool =
   | 'MoveTransportObjects'
-  | 'HandlerTransportMoveObjects'
+  | 'HandlerTransport'
   | 'AddTransportObject'
-  | 'RemoveTransportObject'
-  | 'HandlerTransportObject';
+  | 'RemoveTransportObject';
 
 /** The answer's error code and message, when it has them. */
 function answerOf(result: object): { error?: unknown; message?: unknown } {
@@ -98,11 +96,11 @@ const sentToTransport = (requests: RecordingConnection['requests']) =>
 const WORDS = (argument: string) =>
   `${argument} names a package outside the allowed packages: YFOO`;
 
-const MOVE = { transport_number: 'A4HK900124', target_number: 'A4HK900126' };
+const NUMBERS = { transport_number: 'A4HK900124', target_number: 'A4HK900126' };
 
-for (const tool of [
-  'MoveTransportObjects',
-  'HandlerTransportMoveObjects',
+for (const [tool, MOVE] of [
+  ['MoveTransportObjects', NUMBERS],
+  ['HandlerTransport', { action: 'move_objects', ...NUMBERS }],
 ] as const) {
   describe(`${tool}: DEVC entries of objects[]`, () => {
     for (const entry of [
@@ -165,8 +163,8 @@ for (const tool of [
 for (const [tool, own] of [
   ['AddTransportObject', {}],
   ['RemoveTransportObject', { position: '000001' }],
-  ['HandlerTransportObject', { action: 'add' }],
-  ['HandlerTransportObject', { action: 'remove', position: '000001' }],
+  ['HandlerTransport', { action: 'add_object' }],
+  ['HandlerTransport', { action: 'remove_object', position: '000001' }],
 ] as const) {
   const base = { transport_number: 'A4HK900124', ...own };
   describe(`${tool} ${JSON.stringify(own)}: a DEVC object`, () => {

@@ -112,12 +112,12 @@ const ACTIVATION_ADT_TYPE = 'object_adt_type';
  */
 const TRANSPORT_LIST_TOOLS: ReadonlySet<string> = new Set([
   'MoveTransportObjects',
-  'HandlerTransportMoveObjects',
+  'HandlerTransport',
 ]);
 const TRANSPORT_OBJECT_TOOLS: ReadonlySet<string> = new Set([
   'AddTransportObject',
   'RemoveTransportObject',
-  'HandlerTransportObject',
+  'HandlerTransport',
 ]);
 const TRANSPORT_OBJECTS = 'objects';
 /** A package's object-directory type: the main type of its code. */
@@ -153,9 +153,10 @@ export interface CheckedArguments {
   readonly activation: { readonly single: boolean } | undefined;
   /**
    * Transport entries (`TRANSPORT_LIST_TOOLS`, `TRANSPORT_OBJECT_TOOLS`):
-   * a `DEVC` entry's name is checked as a package.
+   * a `DEVC` entry's name is checked as a package; `both` for a tool whose
+   * actions take the one or the other.
    */
-  readonly transportEntries: 'list' | 'object' | undefined;
+  readonly transportEntries: 'list' | 'object' | 'both' | undefined;
 }
 
 /** Every property a definition declares, on any variant. */
@@ -214,16 +215,22 @@ export function checkedArgumentsOf(
             (declared.has(OBJECT_TYPE) || declared.has(ACTIVATION_ADT_TYPE)),
         }
       : undefined;
-  const transportEntries = !changes
-    ? undefined
-    : TRANSPORT_LIST_TOOLS.has(definition.name) &&
-        declared.has(TRANSPORT_OBJECTS)
-      ? 'list'
-      : TRANSPORT_OBJECT_TOOLS.has(definition.name) &&
-          declared.has(OBJECT_NAME) &&
-          declared.has(OBJECT_TYPE)
-        ? 'object'
-        : undefined;
+  const listed =
+    changes &&
+    TRANSPORT_LIST_TOOLS.has(definition.name) &&
+    declared.has(TRANSPORT_OBJECTS);
+  const single =
+    changes &&
+    TRANSPORT_OBJECT_TOOLS.has(definition.name) &&
+    declared.has(OBJECT_NAME) &&
+    declared.has(OBJECT_TYPE);
+  const transportEntries = listed
+    ? single
+      ? 'both'
+      : 'list'
+    : single
+      ? 'object'
+      : undefined;
   const requests = changes
     ? REQUEST_ARGUMENTS.filter((argument) => declared.has(argument))
     : [];
@@ -255,7 +262,11 @@ export function checkedArgumentsOf(
     requests,
     table,
     sql,
-    dispatch: DISPATCH_ARGUMENTS.find((argument) => declared.has(argument)),
+    // A transport entry's `object_type` names the object, not the operation.
+    dispatch: (transportEntries === undefined
+      ? DISPATCH_ARGUMENTS
+      : DISPATCH_ARGUMENTS.filter((argument) => argument !== OBJECT_TYPE)
+    ).find((argument) => declared.has(argument)),
     packageObject,
     activation,
     transportEntries,
@@ -362,13 +373,15 @@ function transportEntryValues(
   args: ToolArgs,
   entries: CheckedArguments['transportEntries'],
 ): NamedValue[] {
-  if (entries === 'object') {
-    return namesPackageEntry(args) ? namedValues(args, [OBJECT_NAME]) : [];
-  }
-  if (entries !== 'list') return [];
+  if (entries === undefined) return [];
+  const single =
+    entries !== 'list' && namesPackageEntry(args)
+      ? namedValues(args, [OBJECT_NAME])
+      : [];
+  if (entries === 'object') return single;
   const objects = args[TRANSPORT_OBJECTS];
-  if (!isArgList(objects)) return [];
-  const values: NamedValue[] = [];
+  if (!isArgList(objects)) return single;
+  const values: NamedValue[] = [...single];
   for (const entry of objects) {
     if (!isArgObject(entry) || !namesPackageEntry(entry)) continue;
     const value = named(entry, OBJECT_NAME);

@@ -12,7 +12,7 @@
  * waits for another's answer, so it can be recorded in batch mode.
  *
  * Where the full create already sends that one request and nothing else
- * (PACKAGE, TRANSPORT, TABLE, DDL, CLASS, PROGRAM, INCLUDE, INTERFACE,
+ * (PACKAGE, TABLE, DDL, CLASS, PROGRAM, INCLUDE, INTERFACE,
  * FUNCTION_MODULE),
  * it is that handler, so the two cannot drift; the others call the create step
  * of their full create here — a behavior definition without its root entity
@@ -111,10 +111,6 @@ import {
   handleCreateTable,
 } from '../../table/high/handleCreateTable';
 import {
-  TOOL_DEFINITION as CreateTransport_Tool,
-  handleCreateTransport,
-} from '../../transport/high/handleCreateTransport';
-import {
   TOOL_DEFINITION as CreateTypeGroup_Tool,
   handleCreateTypeGroup,
 } from '../../type_group/high/handleCreateTypeGroup';
@@ -196,7 +192,6 @@ function delegate<S extends z.ZodObject, R extends ToolResultLike>(
  */
 const create = {
   PACKAGE: delegate(CreatePackage_Tool, handleCreatePackage),
-  TRANSPORT: delegate(CreateTransport_Tool, handleCreateTransport),
   TABLE: delegate(CreateTable_Tool, handleCreateTable),
   DDL: delegate(CreateDdl_Tool, handleCreateDdl),
   CLASS: delegate(CreateClass_Tool, handleCreateClass),
@@ -305,8 +300,6 @@ export async function handleCreateOnly(
   switch (args.object_type) {
     case 'PACKAGE':
       return create.PACKAGE(context, args);
-    case 'TRANSPORT':
-      return create.TRANSPORT(context, args);
     case 'TABLE':
       return create.TABLE(context, args);
     case 'DDL':

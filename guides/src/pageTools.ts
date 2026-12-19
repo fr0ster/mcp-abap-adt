@@ -483,22 +483,23 @@ export const TRANSPORT_HEADER = tool(
 export const VERSION_SOURCE = tool('GetObjectVersionSource', undefined);
 export const TRANSPORT_CREATE = tool(
   'CreateTransport',
-  'HandlerTransportCreate',
+  'HandlerTransport',
   'create_request',
 );
 export const TRANSPORT_CREATE_TASK = tool(
   'CreateTransportTask',
-  'HandlerTransportCreate',
+  'HandlerTransport',
   'create_task',
 );
 export const TRANSPORT_ADD_OBJECT = tool(
   'AddTransportObject',
-  'HandlerTransportObject',
-  'add',
+  'HandlerTransport',
+  'add_object',
 );
 export const TRANSPORT_MOVE_OBJECTS = tool(
   'MoveTransportObjects',
-  'HandlerTransportMoveObjects',
+  'HandlerTransport',
+  'move_objects',
 );
 /** A table's rows. */
 export const TABLE_READ: ToolNames = {

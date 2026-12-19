@@ -400,6 +400,9 @@ does not see it and cannot call it. No call checks a deny list.
   (`HandlerUn*`) deny HandlerLock's action unlock and therefore remove unpaired locks.
   A value entry such as `HandlerUnlock.CLASS` stops the start and points to `HandlerLock.unlock`
   and `HandlerLock.<TYPE>`.
+- **A name that moved stops the start.** An entry that names a compact tool or value now an action of
+  another tool (`HandlerTransportCreate`, `HandlerCreate.TRANSPORT`) is refused in every list, and the
+  message gives the entry to write ([the names that moved](../MIGRATION-26.6.md#compact-transport-writes-under-one-name)).
 - **Denying `Activate*` closes only the activation tools**, not the `activate` argument of a
   write (`UpdateClass` with `activate: true`).
 - An entry that matches nothing in this binary is ignored and named in the start line.
@@ -459,9 +462,9 @@ list. A call that names several is refused whole when one is outside.
 - **An activation's package entries** (`ActivateObjects`, `ActivateObjectLow`, compact
   `HandlerActivate`): an entry is a package when the activation reads its type as `DEVC/K` — the
   code in either case, the main type `DEVC`, or the name `package`; any other entry is not checked.
-- **A transport entry of type `DEVC`** (`MoveTransportObjects` and compact
-  `HandlerTransportMoveObjects` for each `objects[]` entry, `AddTransportObject`,
-  `RemoveTransportObject` and compact `HandlerTransportObject` for the one object): the type in any case, whatever the program id
+- **A transport entry of type `DEVC`** (`MoveTransportObjects` for each `objects[]` entry,
+  `AddTransportObject` and `RemoveTransportObject` for the one object, and compact
+  `HandlerTransport` for both): the type in any case, whatever the program id
   (`pgmid`). Any other entry is not checked. A remove takes the entry matching the given type,
   name and position together, so the entry removed is the one whose name was checked.
 - A subtree entry makes the server read the package tree: a package below an allowed subtree is

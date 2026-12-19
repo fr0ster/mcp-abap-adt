@@ -105,7 +105,7 @@ in the compact ones — and declares an optional `state_handle` argument on ever
    - `HandlerProfileSchedule`, `HandlerProfileRun`, `HandlerProfileList`, `HandlerProfileView`
    - `HandlerDumpList`, `HandlerDumpView`
    - `HandlerServiceBindingListTypes`, `HandlerServiceBindingValidate`
-   - `HandlerTransportCreate` (`action`: `create_request`, the default, or `create_task` under a request), `HandlerTransportObject` (`action`: `add` one object to a task, or `remove` its entry at its position), `HandlerTransportSortAndCompress`, `HandlerTransportMoveObjects`
+   - `HandlerTransport` — every transport write by `action`: `create_request`, `create_task`, `add_object`, `remove_object`, `move_objects`, `sort_and_compress`
    - `HandlerCreate`
    - `HandlerGet` — includes `part: "enhancements"` for the active enhancement bindings of a program, include, class or function group.
    - `HandlerGetPartial` — a structure summary, filtered or paged index, and selected source elements. See [Source Parts](SOURCE_PARTS.md).

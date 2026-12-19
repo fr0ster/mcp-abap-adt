@@ -9,7 +9,7 @@ export const COMPACT_CRUD_MATRIX: Record<
   PACKAGE: ['create', 'get', 'update', 'delete'],
   DOMAIN: ['create', 'get', 'update', 'delete'],
   DATA_ELEMENT: ['create', 'get', 'update', 'delete'],
-  TRANSPORT: ['create', 'get'],
+  TRANSPORT: ['get'],
   TABLE: ['create', 'get', 'update', 'delete'],
   STRUCTURE: ['create', 'get', 'update', 'delete'],
   TABLE_TYPE: ['create', 'get', 'update', 'delete'],

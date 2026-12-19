@@ -623,8 +623,8 @@ and a `$batch` part keeps its `ETag` (measured).
 The data tool (compact `HandlerGetData`) is recorded as listed below where it is served: only by
 a binary started with `--enable-data-tools`.
 
-The transport creates are not recorded: `HandlerTransportCreate` and `HandlerCreate`
-`object_type: 'TRANSPORT'` type the task from the create's answer, and
+The transport creates are not recorded: `HandlerTransport` `create_request`
+and `create_task` type the task from the create's answer, and
 one envelope cannot hold a request built from another's answer. Each is refused
 `batch_not_recordable`, takes no number and sends nothing.
 
@@ -678,9 +678,9 @@ one envelope cannot hold a request built from another's answer. Each is refused
 | `HandlerSystem` | when action is atc_findings | atc_findings: GET /sap/bc/adt/atc/worklists/{id}?includeExemptedFindings=false |
 | `HandlerSystem` | when action is atc_results | atc_results: GET /sap/bc/adt/atc/results?createdBy={user}[&centralResult=true][&ageMin=N][&ageMax=N] |
 | `HandlerSystem` | when action is atc_result | atc_result: GET /sap/bc/adt/atc/results/{displayId} |
-| `HandlerTransportMoveObjects` | every call | POST /sap/bc/adt/cts/transportrequests/{number}/moveobjects with all the objects given |
-| `HandlerTransportObject` | every call | PUT /sap/bc/adt/cts/transportrequests/{number} with the one object added or removed |
-| `HandlerTransportSortAndCompress` | every call | POST /sap/bc/adt/cts/transportrequests/{number}/sortandcompress |
+| `HandlerTransport` | when action is one of add_object, remove_object | PUT /sap/bc/adt/cts/transportrequests/{number} with the one object added or removed |
+| `HandlerTransport` | when action is move_objects | POST /sap/bc/adt/cts/transportrequests/{number}/moveobjects with all the objects given |
+| `HandlerTransport` | when action is sort_and_compress | POST /sap/bc/adt/cts/transportrequests/{number}/sortandcompress |
 | `HandlerUnitTestResult` | when run_id is given | GET /sap/bc/adt/abapunit/results/{run_id}[?withNavigationUris=false] |
 | `HandlerUnitTestRun` | when runner is sync | POST /sap/bc/adt/abapunit/testruns: runs every test class of each container named and answers the finished result |
 | `HandlerUnitTestRun` | when runner is async (absent reads as async) | POST /sap/bc/adt/abapunit/runs: starts the run and answers its id; the result is read with HandlerUnitTestStatus / HandlerUnitTestResult |

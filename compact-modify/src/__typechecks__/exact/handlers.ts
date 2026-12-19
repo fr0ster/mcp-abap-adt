@@ -27,21 +27,9 @@ import {
   handleHandlerProfileRun,
 } from '../../handlers/handleHandlerProfileRun';
 import {
-  TOOL_DEFINITION as HandlerTransportCreate,
-  handleHandlerTransportCreate,
-} from '../../handlers/handleHandlerTransportCreate';
-import {
-  TOOL_DEFINITION as HandlerTransportMoveObjects,
-  handleHandlerTransportMoveObjects,
-} from '../../handlers/handleHandlerTransportMoveObjects';
-import {
-  TOOL_DEFINITION as HandlerTransportObject,
-  handleHandlerTransportObject,
-} from '../../handlers/handleHandlerTransportObject';
-import {
-  TOOL_DEFINITION as HandlerTransportSortAndCompress,
-  handleHandlerTransportSortAndCompress,
-} from '../../handlers/handleHandlerTransportSortAndCompress';
+  TOOL_DEFINITION as HandlerTransport,
+  handleHandlerTransport,
+} from '../../handlers/handleHandlerTransport';
 import {
   TOOL_DEFINITION as HandlerUnitTestRun,
   handleHandlerUnitTestRun,
@@ -68,13 +56,7 @@ export const pairings = [
   defineTool(HandlerLock, handleHandlerLock),
   defineTool(HandlerProfileRun, handleHandlerProfileRun),
   defineTool(HandlerUpdate, handleHandlerUpdate),
-  defineTool(HandlerTransportCreate, handleHandlerTransportCreate),
-  defineTool(HandlerTransportObject, handleHandlerTransportObject),
-  defineTool(HandlerTransportMoveObjects, handleHandlerTransportMoveObjects),
-  defineTool(
-    HandlerTransportSortAndCompress,
-    handleHandlerTransportSortAndCompress,
-  ),
+  defineTool(HandlerTransport, handleHandlerTransport),
   defineTool(HandlerUnitTestRun, handleHandlerUnitTestRun),
 ];
 

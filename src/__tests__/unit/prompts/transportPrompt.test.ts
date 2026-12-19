@@ -88,7 +88,7 @@ describe('the texts (spec §2.5)', () => {
       [
         'Move entries of the task "SOME_TASK" to the task "OTHER_TASK".',
         '1. Read the task\'s entries: call HandlerGet with object_type: "TRANSPORT", transport_number: "SOME_TASK", background: false.',
-        '2. Call HandlerTransportMoveObjects with transport_number: "SOME_TASK", target_number: "OTHER_TASK", objects: the entries to move from step 1, each as { object_name: the entry\'s name, object_type: the entry\'s type, position: the entry\'s position, pgmid: the entry\'s pgmid }. The entries to move are chosen with the user. An entry the read answers without a position is named to the user and left out of the call.',
+        '2. Call HandlerTransport with action: "move_objects", transport_number: "SOME_TASK", target_number: "OTHER_TASK", objects: the entries to move from step 1, each as { object_name: the entry\'s name, object_type: the entry\'s type, position: the entry\'s position, pgmid: the entry\'s pgmid }. The entries to move are chosen with the user. An entry the read answers without a position is named to the user and left out of the call.',
       ].join('\n'),
     );
   });
@@ -98,14 +98,14 @@ describe('the texts (spec §2.5)', () => {
       { action: 'create', description: 'some words' },
       [
         'Create a transport request.',
-        '1. Call HandlerTransportCreate with action: "create_request", description: "some words".',
+        '1. Call HandlerTransport with action: "create_request", description: "some words".',
       ],
     ],
     [
       { action: 'create_task', number: 'SOME_REQUEST', user: 'SOME_USER' },
       [
         'Create a task in the request "SOME_REQUEST".',
-        '1. Call HandlerTransportCreate with action: "create_task", transport_number: "SOME_REQUEST", target_user: "SOME_USER".',
+        '1. Call HandlerTransport with action: "create_task", transport_number: "SOME_REQUEST", target_user: "SOME_USER".',
       ],
     ],
     [
@@ -124,7 +124,7 @@ describe('the texts (spec §2.5)', () => {
       },
       [
         'Add the CLASS "SOME_CLASS" to the task "SOME_TASK".',
-        '1. Call HandlerTransportObject with action: "add", transport_number: "SOME_TASK", object_name: "SOME_CLASS", object_type: "CLAS".',
+        '1. Call HandlerTransport with action: "add_object", transport_number: "SOME_TASK", object_name: "SOME_CLASS", object_type: "CLAS".',
       ],
     ],
     [
@@ -137,7 +137,7 @@ describe('the texts (spec §2.5)', () => {
       [
         'Remove the CLASS "SOME_CLASS" from the task "SOME_TASK".',
         '1. Read the task\'s entries: call HandlerGet with object_type: "TRANSPORT", transport_number: "SOME_TASK", background: false. Take the entry whose name is "SOME_CLASS", type "CLAS" and pgmid "R3TR".',
-        '2. Call HandlerTransportObject with action: "remove", transport_number: "SOME_TASK", object_name: the name from step 1, object_type: the type from step 1, position: the position from step 1, pgmid: the pgmid from step 1. An entry the read answers without a position is named to the user and left out of the call.',
+        '2. Call HandlerTransport with action: "remove_object", transport_number: "SOME_TASK", object_name: the name from step 1, object_type: the type from step 1, position: the position from step 1, pgmid: the pgmid from step 1. An entry the read answers without a position is named to the user and left out of the call.',
       ],
     ],
   ] as const) {
@@ -344,9 +344,12 @@ describe('the deny list', () => {
   });
 
   for (const [denied, action] of [
-    ['HandlerTransportCreate.create_task', 'create_task'],
-    ['HandlerTransportObject.add', 'add_object'],
-    ['HandlerTransportObject.remove', 'remove_object'],
+    ['HandlerTransport.create_task', 'create_task'],
+    ['HandlerTransport.create_request', 'create'],
+    ['HandlerTransport.add_object', 'add_object'],
+    ['HandlerTransport.remove_object', 'remove_object'],
+    ['HandlerTransport.move_objects', 'move_objects'],
+    ['HandlerTransport.sort_and_compress', 'sort_compress'],
     ['HandlerGet.TRANSPORT', 'log'],
     ['HandlerGet.TRANSPORT', 'remove_object'],
   ] as const) {
@@ -354,33 +357,6 @@ describe('the deny list', () => {
       assert.ok(!(await actionsOf(compactToolSet, [denied])).includes(action));
     });
   }
-
-  it('HandlerTransportCreate routes create through HandlerCreate', () => {
-    assert.equal(
-      textOf(
-        promptOf(
-          transportPrompt,
-          sourceOf(compactToolSet, 'onprem', ['HandlerTransportCreate']),
-        ),
-        { action: 'create', description: 'some words' },
-      ),
-      [
-        'Create a transport request.',
-        '1. Call HandlerCreate with object_type: "TRANSPORT", description: "some words".',
-      ].join('\n'),
-    );
-  });
-
-  it('denying both leaves no create', async () => {
-    assert.ok(
-      !(
-        await actionsOf(compactToolSet, [
-          'HandlerTransportCreate',
-          'HandlerCreate.TRANSPORT',
-        ])
-      ).includes('create'),
-    );
-  });
 });
 
 describe('object_type', () => {

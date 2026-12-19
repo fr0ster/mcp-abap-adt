@@ -702,22 +702,40 @@
     "sends": "POST /sap/bc/adt/cts/transportchecks"
   },
   {
-    "tool": "HandlerTransportSortAndCompress",
+    "tool": "HandlerTransport",
     "set": "compact",
-    "handler": "compact-modify/src/handlers/handleHandlerTransportSortAndCompress.ts#handleHandlerTransportSortAndCompress",
-    "sends": "POST /sap/bc/adt/cts/transportrequests/{number}/sortandcompress"
+    "handler": "compact-modify/src/handlers/handleHandlerTransport.ts#handleHandlerTransport",
+    "sends": "PUT /sap/bc/adt/cts/transportrequests/{number} with the one object added or removed",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["add_object", "remove_object"]
+      }
+    ]
   },
   {
-    "tool": "HandlerTransportObject",
+    "tool": "HandlerTransport",
     "set": "compact",
-    "handler": "compact-modify/src/handlers/handleHandlerTransportObject.ts#handleHandlerTransportObject",
-    "sends": "PUT /sap/bc/adt/cts/transportrequests/{number} with the one object added or removed"
+    "handler": "compact-modify/src/handlers/handleHandlerTransport.ts#handleHandlerTransport",
+    "sends": "POST /sap/bc/adt/cts/transportrequests/{number}/moveobjects with all the objects given",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["move_objects"]
+      }
+    ]
   },
   {
-    "tool": "HandlerTransportMoveObjects",
+    "tool": "HandlerTransport",
     "set": "compact",
-    "handler": "compact-modify/src/handlers/handleHandlerTransportMoveObjects.ts#handleHandlerTransportMoveObjects",
-    "sends": "POST /sap/bc/adt/cts/transportrequests/{number}/moveobjects with all the objects given"
+    "handler": "compact-modify/src/handlers/handleHandlerTransport.ts#handleHandlerTransport",
+    "sends": "POST /sap/bc/adt/cts/transportrequests/{number}/sortandcompress",
+    "when": [
+      {
+        "argument": "action",
+        "equals": ["sort_and_compress"]
+      }
+    ]
   },
   {
     "tool": "HandlerProfileSchedule",

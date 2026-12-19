@@ -151,11 +151,8 @@ export const COMPACT_GROUP_TOOLS: Readonly<
   ],
   transport: [
     system(['transports']),
-    ...objectTools(['TRANSPORT'], ['HandlerGet', 'HandlerCreate']),
-    { tool: 'HandlerTransportCreate' },
-    { tool: 'HandlerTransportObject' },
-    { tool: 'HandlerTransportMoveObjects' },
-    { tool: 'HandlerTransportSortAndCompress' },
+    ...objectTools(['TRANSPORT'], ['HandlerGet']),
+    { tool: 'HandlerTransport' },
   ],
   search: [
     system([

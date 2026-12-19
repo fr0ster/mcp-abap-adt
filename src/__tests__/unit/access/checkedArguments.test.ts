@@ -186,12 +186,14 @@ const COMPACT: ReadonlyArray<readonly [string, readonly string[]]> = [
   ['HandlerDelete', ['package_name', 'transport_request']],
   ['HandlerLock', ['object_name']],
   [
-    'HandlerTransportMoveObjects',
-    ['objects[].object_name', 'transport_number', 'target_number'],
+    'HandlerTransport',
+    [
+      'object_name',
+      'objects[].object_name',
+      'transport_number',
+      'target_number',
+    ],
   ],
-  ['HandlerTransportCreate', ['transport_number']],
-  ['HandlerTransportObject', ['object_name', 'transport_number']],
-  ['HandlerTransportSortAndCompress', ['transport_number']],
   ['HandlerUnitTestRun', ['target.name']],
   ['HandlerActivate', ['object_name', 'objects[].name']],
 ];
@@ -206,8 +208,14 @@ const argumentsOf = (checked: CheckedArguments): string[] =>
     ...(checked.packageObject === undefined ? [] : [checked.packageObject]),
     ...(checked.activation === undefined ? [] : ['objects[].name']),
     ...(checked.activation?.single === true ? ['object_name'] : []),
-    ...(checked.transportEntries === 'list' ? ['objects[].object_name'] : []),
-    ...(checked.transportEntries === 'object' ? ['object_name'] : []),
+    ...(checked.transportEntries === 'list' ||
+    checked.transportEntries === 'both'
+      ? ['objects[].object_name']
+      : []),
+    ...(checked.transportEntries === 'object' ||
+    checked.transportEntries === 'both'
+      ? ['object_name']
+      : []),
   ].sort();
 
 describe('the checked package and request arguments', () => {

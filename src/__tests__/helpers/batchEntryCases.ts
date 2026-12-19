@@ -1052,9 +1052,9 @@ const WRITES: BatchEntryCase[] = [
     },
   },
   {
-    tool: 'HandlerTransportObject',
+    tool: 'HandlerTransport',
     args: {
-      action: 'remove',
+      action: 'remove_object',
       transport_number: TRANSPORT,
       object_name: 'CLAS_A',
       object_type: 'CLAS',
@@ -1062,20 +1062,31 @@ const WRITES: BatchEntryCase[] = [
     },
   },
   {
-    tool: 'HandlerTransportObject',
+    tool: 'HandlerTransport',
     args: {
-      action: 'add',
+      action: 'add_object',
       transport_number: TRANSPORT,
       object_name: 'CLAS_A',
       object_type: 'CLAS',
     },
   },
-  ...['SortAndCompressTransportTask', 'HandlerTransportSortAndCompress'].map(
-    (tool) => ({ tool, args: { transport_number: TRANSPORT } }),
-  ),
-  ...['MoveTransportObjects', 'HandlerTransportMoveObjects'].map((tool) => ({
+  {
+    tool: 'SortAndCompressTransportTask',
+    args: { transport_number: TRANSPORT },
+  },
+  {
+    tool: 'HandlerTransport',
+    args: { action: 'sort_and_compress', transport_number: TRANSPORT },
+  },
+  ...(
+    [
+      ['MoveTransportObjects', {}],
+      ['HandlerTransport', { action: 'move_objects' }],
+    ] as const
+  ).map(([tool, own]) => ({
     tool,
     args: {
+      ...own,
       transport_number: TRANSPORT,
       target_number: 'XXXK900002',
       objects: MOVED,

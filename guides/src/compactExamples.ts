@@ -99,30 +99,40 @@ export const COMPACT_EXAMPLES: Readonly<Record<string, readonly Example[]>> = {
   HandlerCdsUnitTestStatus: [{ run_id: '<run_id>' }],
   HandlerCdsUnitTestResult: [{ run_id: '<run_id>' }],
   HandlerServiceBindingListTypes: [{}],
-  HandlerTransportCreate: [
+  HandlerTransport: [
     { action: 'create_request', description: 'Demo change' },
     {
       action: 'create_task',
       transport_number: '<request number>',
       target_user: '<SAP user>',
     },
-  ],
-  HandlerTransportObject: [
     {
-      action: 'add',
+      action: 'add_object',
       transport_number: '<task number>',
       object_name: 'ZCL_DEMO',
       object_type: CLASS_DIRECTORY_TYPE,
     },
     {
-      action: 'remove',
+      action: 'remove_object',
       transport_number: '<task number>',
       object_name: 'ZCL_DEMO',
       object_type: CLASS_DIRECTORY_TYPE,
       position: '<position>',
     },
+    {
+      action: 'move_objects',
+      transport_number: '<task number>',
+      target_number: '<other task number>',
+      objects: [
+        {
+          object_name: 'ZCL_DEMO',
+          object_type: CLASS_DIRECTORY_TYPE,
+          position: '<position>',
+        },
+      ],
+    },
+    { action: 'sort_and_compress', transport_number: '<task number>' },
   ],
-  HandlerTransportSortAndCompress: [{ transport_number: '<task number>' }],
   HandlerAbapGitGet: [{ action: 'repos' }],
   HandlerProfileList: [{}],
   HandlerProfileView: [{ trace_id_or_uri: '<trace id>', view: 'hitlist' }],

@@ -4,8 +4,9 @@ before you create one: reuse an open request of the task at hand. A write names 
 request.
 
 Read a transport's objects with the read of object type \`TRANSPORT\`, and its part \`action_log\` to
-see what happened to it. Objects can be added, removed or moved between tasks later. Sort and
-compress a task to merge its duplicate entries.
+see what happened to it. One tool writes transports, by \`action\`: requests and tasks
+created, objects added to a task, removed from it or moved to another, a task sorted and its
+duplicate entries merged.
 
 Pitfalls: a local object ($TMP) takes no transport.
 `;

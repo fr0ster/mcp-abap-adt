@@ -57,6 +57,7 @@ import {
   readingAt,
   wireAnswer,
 } from '../../../lib/detail';
+import { stated } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { detailOf, levelOf } from '../../../lib/strategies/detail';
 import {
@@ -186,7 +187,9 @@ async function answeredCreateTransportTask(
   const { connection, logger } = context;
 
   for (const name of ['transport_number', 'target_user'] as const) {
-    if (!args?.[name]) return return_error(new Error(`${name} is required`));
+    if (!stated(args?.[name])) {
+      return return_error(new Error(`${name} is required`));
+    }
   }
 
   const taskType = args.task_type ?? 'S';
@@ -303,8 +306,14 @@ async function answeredCreateTransportTask(
           // A credential failure (a `401`) is the call's failure, as it came
           // with its step — not a cleanup note beside a creation.
           if (isCredentialPayload(failureEntry(failure, 'change task type'))) {
+            // The task exists all the same: its number rides along.
             return failed(
-              withStep(failure, 'change task type'),
+              {
+                ...withStep(failure, 'change task type'),
+                cleanup: {
+                  message: `the task ${number} was created under ${args.transport_number}; its type change to ${taskType} was not confirmed`,
+                },
+              },
               'CreateTransportTask',
             );
           }

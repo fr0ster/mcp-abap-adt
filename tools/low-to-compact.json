@@ -788,8 +788,9 @@
       },
       "compact": [
         {
-          "tool": "HandlerTransportCreate",
+          "tool": "HandlerTransport",
           "args": {
+            "action": "create_request",
             "description": "Text",
             "transport_type": "workbench"
           }

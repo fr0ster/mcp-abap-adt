@@ -17,7 +17,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { InMemoryBackgroundRuns } from '../../../../background-runs-memory/src/InMemoryBackgroundRuns';
-import { shippedLibrary } from '../../../../script-library/src/provider';
+import { shippedLibrary } from '../../../../script-library/src/shippedLibrary';
 import { launcherResourceProviders } from '../../../../server-runtime/src/resourceProviders';
 import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';

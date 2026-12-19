@@ -41,6 +41,101 @@ export interface ViewTool {
   readonly outputSchema?: unknown;
 }
 
+/** `value`'s member `key`, when `value` is an object. */
+function memberOf(value: unknown, key: string): unknown {
+  return typeof value === 'object' && value !== null
+    ? Reflect.get(value, key)
+    : undefined;
+}
+
+/** The strings a listed property offers: its `enum`, or its `const` (zod writes a one-value enum as one); none for neither. */
+function offeredBy(property: unknown): readonly string[] {
+  const single = memberOf(property, 'const');
+  if (typeof single === 'string') return [single];
+  const values: unknown = memberOf(property, 'enum');
+  return Array.isArray(values)
+    ? values.filter(
+        (value: unknown): value is string => typeof value === 'string',
+      )
+    : [];
+}
+
+/** What a tool's input schema says of its fields, asked one field at a time. */
+export interface ToolFields {
+  /** Whether the schema has the property `field`. */
+  has(field: string): boolean;
+  /** The values `field` offers: its `enum`, or its `const`; none for a field with neither. */
+  values(field: string): readonly string[];
+}
+
+/**
+ * The values each registered property offers, read once per property: a
+ * schema is never changed after it is made — a narrowed one is another
+ * object —, so every server and every view that registers the property
+ * reads the same answer, and nothing of a view is kept here.
+ */
+const offeredValues = new WeakMap<z.core.$ZodType, readonly string[]>();
+
+/** {@link ToolFields} of a schema as it is registered, without listing the whole of it. */
+function registeredFields(
+  shape: Readonly<Record<string, z.core.$ZodType>>,
+): ToolFields {
+  return {
+    has: (field) => Object.hasOwn(shape, field),
+    values: (field) => {
+      const property = Object.hasOwn(shape, field) ? shape[field] : undefined;
+      if (property === undefined) return [];
+      const known = offeredValues.get(property);
+      if (known !== undefined) return known;
+      const values = Object.freeze(
+        offeredBy(z.toJSONSchema(property, { target: 'draft-7', io: 'input' })),
+      );
+      offeredValues.set(property, values);
+      return values;
+    },
+  };
+}
+
+/** {@link ToolFields} of a JSON schema: a value from outside the type system, read with checks. */
+function listedFields(schema: () => unknown): ToolFields {
+  const property = (field: string) =>
+    memberOf(memberOf(schema(), 'properties'), field);
+  return {
+    has: (field) => property(field) !== undefined,
+    values: (field) => offeredBy(property(field)),
+  };
+}
+
+/** The fields of the tools {@link viewToolOf} made. */
+const fieldsOf = new WeakMap<ViewTool, ToolFields>();
+
+/**
+ * What `tool`'s input schema says of its fields: which it has and the
+ * values each offers. The one way a guide, a prompt or the library asks a
+ * schema about a field: the registered property answers, the schema is not
+ * converted to JSON for it.
+ */
+export function toolFields(tool: ViewTool): ToolFields {
+  return fieldsOf.get(tool) ?? listedFields(() => tool.inputSchema);
+}
+
+/** `tool` listed with `description`: the same schemas, still read lazily. */
+export function redescribed(tool: ViewTool, description: string): ViewTool {
+  const listed: ViewTool = {
+    name: tool.name,
+    description,
+    get inputSchema(): unknown {
+      return tool.inputSchema;
+    },
+    get outputSchema(): unknown {
+      return tool.outputSchema;
+    },
+    ...(tool.search === undefined ? {} : { search: tool.search }),
+  };
+  fieldsOf.set(listed, toolFields(tool));
+  return listed;
+}
+
 /**
  * A tool as a path registers it: `name`, the `description` it is listed
  * with, its input schema as the SDK lists it (JSON schema, draft 7, input
@@ -58,7 +153,7 @@ export function viewToolOf(
   const texts = search._meta?.[TOOL_SEARCH_META_KEY];
   let listed: { readonly schema: unknown } | undefined;
   let output: { readonly schema: unknown } | undefined;
-  return {
+  const tool: ViewTool = {
     name,
     description,
     get inputSchema(): unknown {
@@ -94,6 +189,13 @@ export function viewToolOf(
           },
         }),
   };
+  // An object schema answers for a field by itself; none has no field.
+  if (inputSchema === undefined) {
+    fieldsOf.set(tool, registeredFields({}));
+  } else if (inputSchema instanceof z.core.$ZodObject) {
+    fieldsOf.set(tool, registeredFields(inputSchema._zod.def.shape));
+  }
+  return tool;
 }
 
 /** A tool set's family: the core names (`RunScript`) or the compact ones (`HandlerScriptRun`). */
@@ -196,13 +298,6 @@ export const DISPATCH_FIELDS = [
   'target_type',
 ] as const;
 
-/** `value`'s member `key`, when `value` is an object. */
-function memberOf(value: unknown, key: string): unknown {
-  return typeof value === 'object' && value !== null
-    ? Reflect.get(value, key)
-    : undefined;
-}
-
 /**
  * Whether `tool`'s registered schema offers `value` in one of its dispatch
  * fields ({@link DISPATCH_FIELDS}): the field's `enum` lists it, or its
@@ -212,14 +307,8 @@ function memberOf(value: unknown, key: string): unknown {
  * the library's `@calls <tool> <value>` both ask it.
  */
 export function offersValue(tool: ViewTool, value: string): boolean {
-  const properties = memberOf(tool.inputSchema, 'properties');
-  return DISPATCH_FIELDS.some((field) => {
-    const property = memberOf(properties, field);
-    const single = memberOf(property, 'const');
-    if (typeof single === 'string') return single === value;
-    const values = memberOf(property, 'enum');
-    return Array.isArray(values) && values.includes(value);
-  });
+  const fields = toolFields(tool);
+  return DISPATCH_FIELDS.some((field) => fields.values(field).includes(value));
 }
 
 /**

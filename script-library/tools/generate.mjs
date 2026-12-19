@@ -4,8 +4,9 @@
 //
 // Every `scripts/<group>/<set>/<name>.js` becomes a shipped script and every
 // `scripts/<group>/USE.md` a group's use text, each a string constant. The
-// generated file is committed with the sources it mirrors; nothing generates
-// it during a build, and `shipped.test.ts` fails when it differs from them.
+// generated file is committed with the sources it mirrors; `npm run build`
+// generates it before it compiles (`npm run pieces:generate`), and `shipped.test.ts` fails
+// when it differs from them.
 // Plain code, no pattern.
 import {
   existsSync,

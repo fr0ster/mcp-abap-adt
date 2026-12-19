@@ -21,6 +21,7 @@ import {
   type ToolDefinition,
 } from '../../../src/lib/handlers/interfaces';
 import { COMPACT_EXAMPLES, type ExampleValue } from '../compactExamples';
+import { toolPiece } from '../makePieces';
 import { requiredOf, scriptCall } from '../render';
 import { SCRIPT_EXAMPLES } from '../scriptExamples';
 import { TOOL_SETS } from './views';
@@ -117,11 +118,14 @@ describe('the script calls the guides show', () => {
 
   it('a tool with an example is shown with its arguments', () => {
     assert.equal(
-      scriptCall({
-        name: 'GetIncludesList',
-        description: '',
-        inputSchema: { type: 'object', properties: {} },
-      }),
+      scriptCall(
+        {
+          name: 'GetIncludesList',
+          description: '',
+          inputSchema: { type: 'object', properties: {} },
+        },
+        toolPiece('GetIncludesList', 'core').call,
+      ),
       "mcp.call('GetIncludesList', { object_name: 'ZCL_DEMO', object_type: 'CLAS' })",
     );
   });

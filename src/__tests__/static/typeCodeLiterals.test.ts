@@ -127,6 +127,18 @@ const ALLOWED: ReadonlyMap<string, string> = new Map([
     'guides/src/scriptExamples.ts:PROG/P',
     "A guide's example argument, written as the model writes it: the guides package depends on lib alone, not on the type tables, so the value cannot be typed by them; `scriptCalls.test.ts` runs the example through the tool's registered schema. It is also the outline's program element type (no interfaces-adt table holds outline element types yet; the table is added in the capability-table redesign after 26.6.0, which removes this entry).",
   ],
+  [
+    'guides/src/guidePieces.ts:CLAS',
+    'The scriptExamples.ts value of the same code, in the words generated from it (`npm run pieces:generate`).',
+  ],
+  [
+    'guides/src/guidePieces.ts:PROG/PE',
+    'The scriptExamples.ts value of the same code, in the words generated from it (`npm run pieces:generate`).',
+  ],
+  [
+    'guides/src/guidePieces.ts:PROG/PU',
+    'The scriptExamples.ts value of the same code, in the words generated from it (`npm run pieces:generate`).',
+  ],
 ]);
 
 describe('type codes in production source come from the tables', () => {

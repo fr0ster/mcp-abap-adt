@@ -29,6 +29,8 @@ export interface LibraryScriptInterface {
   readonly group: string;
   readonly uri: string;
   readonly header: ScriptHeader;
+  /** Its lines of the section ({@link libraryScriptLines}), where the provider has them ready; absent, they are written from the header. */
+  readonly lines?: readonly string[] | undefined;
 }
 
 /** Only this module mints a section. */
@@ -79,7 +81,9 @@ function argsText(input: ScriptSchema): string {
  * One script's lines: its URI and what it does, its args, then the fields
  * it answers (`returns`, from `@output`; none when it declares no output).
  */
-function scriptLines(script: LibraryScriptInterface): string[] {
+export function libraryScriptLines(
+  script: Pick<LibraryScriptInterface, 'uri' | 'header'>,
+): readonly string[] {
   const output = script.header.output;
   return [
     `- ${script.uri}: ${script.header.description}`,
@@ -107,7 +111,7 @@ export function librarySection(
       `${group}:`,
       ...scripts
         .filter((script) => script.group === group)
-        .flatMap(scriptLines),
+        .flatMap((script) => script.lines ?? libraryScriptLines(script)),
     ]),
   ].join('\n');
   return { [minted]: true, text };

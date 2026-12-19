@@ -171,7 +171,6 @@ import {
   librarySection,
   partsOfDescription,
   toolDescription,
-  withLibrarySection,
   withParallelCallsNote,
   withScriptRunsParallelNote,
 } from '../lib/description';
@@ -292,9 +291,15 @@ import {
   type ProviderSetKind,
   type ProviderView,
   providerViewOf,
+  redescribed,
   type ViewTool,
   viewToolOf,
 } from '../lib/resources/providerView.js';
+import {
+  SelectedLibrary,
+  type StartFacts,
+  StartSelections,
+} from '../lib/resources/startSelections.js';
 import {
   detachedContext,
   type ScriptRunSnapshot,
@@ -728,6 +733,14 @@ export abstract class BaseMcpServer extends McpServer {
 
   /** The host's resource providers (`resourceProviders`); none by default. */
   private readonly resourceProviders: readonly ResourceProvider[];
+  /**
+   * What the providers serve from a start, selected once (`startSelections`):
+   * the server's, or this instance's own — from a profile switch on always
+   * its own, made at the switch for the view it makes.
+   */
+  private selections: StartSelections;
+  /** The registry given to `registerHandlers`, or the profile a switch registered: whose tools the view holds. */
+  private registeredFrom: object = this;
   /** The instance's one family (`toolSetKind`), resolved at construction. */
   private readonly setKind: ProviderSetKind;
   /** How the native resources are served (`nativeResources`); `false`: none. */
@@ -1115,6 +1128,14 @@ export abstract class BaseMcpServer extends McpServer {
      */
     resourceProviders?: readonly ResourceProvider[] | undefined;
     /**
+     * What the providers serve from a start — the run tools' library
+     * section, the prompts, the guide tools —, selected once for every
+     * instance of one server: a host that makes an instance per request
+     * creates one `StartSelections` and hands it to each. Absent: this
+     * instance selects for itself.
+     */
+    startSelections?: StartSelections | undefined;
+    /**
      * The family of the tool set this instance serves — the core names
      * (`RunScript`) or the compact ones (`HandlerScriptRun`). Resolved once,
      * here: what the `instructions` name (spec §5; sent at initialize and
@@ -1407,6 +1428,7 @@ export abstract class BaseMcpServer extends McpServer {
     this.resourceScopes =
       resourceStore === undefined ? [] : offeredResourceScopes(resourceStore);
     this.resourceProviders = [...(options.resourceProviders ?? [])];
+    this.selections = options.startSelections ?? new StartSelections();
     this.nativeResourcesMode = options.nativeResources ?? 'http';
     this.scriptRunTools = options.scriptRunTools;
     this.scriptRunStrategy = options.scriptRunStrategy;
@@ -3026,6 +3048,7 @@ export abstract class BaseMcpServer extends McpServer {
    * This ensures connection is injected but NOT exposed in MCP tool signature
    */
   protected registerHandlers(handlersRegistry: IHandlersRegistry): void {
+    this.registeredFrom = handlersRegistry;
     // Get handler groups from registry
     if (isCompositeRegistry(handlersRegistry)) {
       const registered = handlersRegistry.getHandlerGroups();
@@ -3119,30 +3142,26 @@ export abstract class BaseMcpServer extends McpServer {
   private describeLibraryScripts(): void {
     if (this.resourceProviders.length === 0) return;
     if (this.runToolsRegistered.size === 0) return;
-    const view = this.providerView();
-    const section = librarySection(
-      this.resourceProviders.flatMap(
-        (provider) => provider.scriptInterfaces?.(view) ?? [],
-      ),
+    const facts = this.startFacts();
+    const library = this.selections.library.take(
+      facts,
+      () =>
+        new SelectedLibrary(
+          librarySection(
+            this.resourceProviders.flatMap(
+              (provider) => provider.scriptInterfaces?.(facts.view) ?? [],
+            ),
+          ),
+        ),
     );
     for (const [name, registered] of this.runToolsRegistered) {
       const listed = this.modelViewTools.get(name);
       if (listed === undefined) continue;
-      const description = withLibrarySection(listed.description, section);
+      const description = library.describe(listed.description);
       if (description === listed.description) continue;
       registered.update({ description });
       // The view's tool as registered now: its schemas still read lazily.
-      const tool: ViewTool = {
-        name,
-        description,
-        get inputSchema(): unknown {
-          return listed.inputSchema;
-        },
-        get outputSchema(): unknown {
-          return listed.outputSchema;
-        },
-        ...(listed.search === undefined ? {} : { search: listed.search }),
-      };
+      const tool = redescribed(listed, description);
       this.modelViewTools.set(name, tool);
       if (this.scriptViewTools?.get(name) === listed) {
         this.scriptViewTools.set(name, tool);
@@ -3176,17 +3195,28 @@ export abstract class BaseMcpServer extends McpServer {
     );
   }
 
+  /** What a selection for the view now is made from. */
+  private startFacts(): StartFacts {
+    return {
+      registry: this.registeredFrom,
+      providers: this.resourceProviders,
+      view: this.providerView(),
+      stateHandle: this.stateHandleArgument,
+    };
+  }
+
   /** The guide tools' group in the provider view now; `undefined` where no provider offers guidance. */
   private guideGroup(): IHandlerGroup | undefined {
     if (this.resourceProviders.length === 0) return undefined;
-    const view = this.providerView();
-    const pages = this.resourceProviders.flatMap(
-      (provider) => provider.guidePages?.(view) ?? [],
+    const facts = this.startFacts();
+    const { providers, view } = facts;
+    return this.selections.guides.take(facts, () =>
+      guideToolsGroup(
+        noConnectionContext(),
+        providers.flatMap((provider) => provider.guidePages?.(view) ?? []),
+        providers.flatMap((provider) => provider.toolCards?.(view) ?? []),
+      ),
     );
-    const cards = this.resourceProviders.flatMap(
-      (provider) => provider.toolCards?.(view) ?? [],
-    );
-    return guideToolsGroup(noConnectionContext(), pages, cards);
   }
 
   /**
@@ -3453,6 +3483,9 @@ export abstract class BaseMcpServer extends McpServer {
     this.modelListings.clear();
     this.promptTools.length = 0;
     this.switchedAccess = { may: profile.may, ceiling: profile.ceiling };
+    // The view is this instance's own from here on, and so is what it serves.
+    this.selections = new StartSelections();
+    this.registeredFrom = profile;
     this.builtProviderView = undefined;
     const registered = [...profile.groups];
     const inferred = this.withScriptRunTools(
@@ -4083,10 +4116,13 @@ export abstract class BaseMcpServer extends McpServer {
       (provider) => provider.prompts !== undefined,
     );
     if (offering.length === 0) return;
-    const kit = promptKitOf(this.providerView(), this.stateHandleArgument);
+    const facts = this.startFacts();
     const listed = this.providerPromptNames;
-    this.providedPrompts = offering
-      .flatMap((provider) => provider.prompts?.(kit) ?? [])
+    this.providedPrompts = this.selections.prompts
+      .take(facts, () => {
+        const kit = promptKitOf(facts.view, facts.stateHandle);
+        return offering.flatMap((provider) => provider.prompts?.(kit) ?? []);
+      })
       // Under a profile, its page's prompts alone.
       .filter((prompt) => listed === undefined || listed.has(prompt.name));
     this.registerProvidedPromptsAgain();

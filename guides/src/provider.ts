@@ -9,10 +9,12 @@
  *   library;
  * - the workaround guides, `workaround/<name>`.
  *
- * Every guide is computed at read time from the view: it follows the
- * access decision the dispatcher enforces, so a denied tool is neither
- * listed nor described, and a guide with nothing left is neither listed
- * nor read. A use case names a library script only where the script
+ * The words are finished pieces (`guidePieces.ts`, generated at build):
+ * the provider selects those the view serves. It follows the access
+ * decision the dispatcher enforces, so a denied tool is neither listed nor
+ * described, and a guide with nothing left is neither listed nor read. A
+ * listing names its guides and puts no page together; a page is put
+ * together when it is read. A use case names a library script only where the script
  * library the host registers beside the guides serves it.
  */
 import {
@@ -24,42 +26,38 @@ import {
 import {
   GUIDE_TOOL_NAMES,
   type GuidePage,
+  type ProvidedResource,
   type ProviderEntry,
   type ProviderView,
+  providedWhenRead,
   type ResourceProvider,
   type ToolCard,
+  toolFields,
   type ViewTool,
 } from '@mcp-abap-adt/lib/embeddable';
-import { COMPACT_GROUP_TOOLS } from './compactGroups.js';
-import { CORE_GROUP_TOOLS } from './coreGroups.js';
-import { TOOL_GROUPS, TOOL_HINTS, type ToolGroup } from './groups.js';
-import { scriptsGuide } from './hint.js';
-import {
-  type Links,
-  renderPage,
-  servedTool,
-  setText,
-  toolsNamed,
-} from './pages.js';
+import type { ToolGroup } from './groups.js';
+import { CLIENT_PIECES, GUIDE_PIECES } from './guidePieces.js';
+import { scriptsGuide, scriptsGuideServed } from './hint.js';
+import { GUIDE_PREFIX } from './needs.js';
+import type { GuidePieces, HintPiece, ToolPiece } from './pieces.js';
 import { providedPrompts } from './prompts.js';
 import {
   adviceOf,
   compactEntry,
   coreEntry,
   entryValues,
-  enumOf,
   firstSentence,
-  hasProperty,
   scriptCall,
-  scriptServed,
 } from './render.js';
+import {
+  allServed,
+  type Links,
+  pageServed,
+  pageText,
+  toolsNamed,
+} from './select.js';
 import { actionsOf, objectsOf } from './toolFacets.js';
 import { toolPage } from './toolPage.js';
-import { USE_CASE_GROUPS, USE_CASES } from './useCases.js';
-import { WORKAROUNDS } from './workarounds.js';
-
-/** Every guide's URI starts with it. */
-export const GUIDE_PREFIX = 'mcp-abap://guide/';
 
 const MIME_TYPE = 'text/markdown';
 
@@ -76,52 +74,41 @@ export interface GuidesOptions {
 /** The layer a guide belongs to, as the index heads it. */
 type Layer = 'start' | 'tools' | 'usecase' | 'workaround';
 
-/** One guide: its name under the prefix, its line in the listing and its text in a view. */
+/** One guide: how it is listed, whether a view serves it and its text there. */
 interface Guide {
   readonly name: string;
   readonly layer: Layer;
   /** A use case's group, under which the index lists it. */
-  readonly group?: string;
+  readonly group?: string | undefined;
   /** Its title, as FindGuide answers it. */
   readonly title: string;
   /** Its group as FindGuide answers it: a use case's, a hint's object class. */
-  readonly pageGroup?: string;
+  readonly pageGroup?: string | undefined;
   readonly description: string;
-  readonly render: (view: ProviderView) => string | undefined;
+  /** The size of its text, where it is the same in every view. */
+  readonly bytes?: number;
+  readonly served: (links: Links) => boolean;
+  /** Its text where it is served. */
+  readonly text: (links: Links) => string;
 }
 
-/** Client hints are available to every view. The reader chooses its own page. */
-const CLIENT_HINTS = [
-  {
-    name: 'codex',
-    title: 'Codex',
-    description:
-      'Command wait time, MCP tool timeout, profile switches and source reads.',
-    paragraphs: [
-      'For long commands, use `yield_time_ms: 60000` in Codex command tools that offer the parameter.',
-      'For slow MCP calls, set `tool_timeout_sec` in the server’s `[mcp_servers.<name>]` table in `config.toml`. The value is in seconds.',
-      'In the stdio test with Codex 0.177.4, `features.mcp_tool_list_changed = true` in `config.toml` and `--protocol legacy` on the server let Codex refresh its tool list after a profile switch. The feature flag is under development and off by default. On Streamable HTTP, start the server with `--profile <name>` to set the tool list Codex sees.',
-      'Before each source read, say in one line why you read the whole object or only a unit. In the benchmark of 2026-12-17 (one case, two runs), whole-object reads fell from 48 to 18 a run when Codex was asked for that line.',
-    ],
-  },
-  {
-    name: 'claude-code',
-    title: 'Claude Code',
-    description: 'Structured content and keeping answers in context.',
-    paragraphs: [
-      'Claude Code uses `structuredContent` when the server sends it. In the benchmark, large answers were dropped from the model’s context and replaced by file references the model could not open in that setup.',
-      'By default, Claude Code drops successful foreground text answers longer than 50,000 characters from the conversation and replaces them with a file reference. Prefer `detail: "terse"` where supported and read one source unit or a small line range at a time. [Claude Code MCP output limits](https://code.claude.com/docs/en/mcp#mcp-output-limits-and-warnings).',
-    ],
-  },
-  {
-    name: 'antigravity',
-    title: 'Antigravity',
-    description: 'Large results and bounded source reads.',
-    paragraphs: [
-      'In the benchmark, Antigravity spilled large tool answers to files and read them back in pages. Prefer `detail: "terse"` where supported and read one source unit or a small line range at a time.',
-    ],
-  },
-];
+/** The pieces of `view`'s set. */
+function piecesOf(view: ProviderView): GuidePieces {
+  return GUIDE_PIECES[view.setKind];
+}
+
+/** What the guides know of `name`; of a tool no hint lists (an embedder's own), what its name says. */
+function toolPieceOf(view: ProviderView, name: string): ToolPiece {
+  const { tools } = piecesOf(view);
+  const known = Object.hasOwn(tools, name) ? tools[name] : undefined;
+  return (
+    known ?? {
+      groups: [],
+      actions: actionsOf(name),
+      objects: objectsOf(name, view.setKind, []),
+    }
+  );
+}
 
 /** The closing line of a hint: the tools with nothing to say, by name. */
 function alsoLine(names: readonly string[]): string[] {
@@ -133,21 +120,21 @@ function alsoLine(names: readonly string[]): string[] {
       ];
 }
 
-/** The tool hint of `group` on core and tiny; `undefined` where none of its tools is left. */
+/** The tools of `hint` on core and tiny. */
 function coreHint(
   view: ProviderView,
-  group: ToolGroup,
+  { group, entries }: HintPiece,
   library: ResourceProvider | undefined,
-): string | undefined {
+): string {
   const lines: string[] = [];
   const names: string[] = [];
-  for (const tool of CORE_GROUP_TOOLS[group]) {
-    const entry = coreEntry(view, group, tool, toolPageUri, library);
+  for (const { tool } of entries) {
+    const piece = toolPieceOf(view, tool);
+    const entry = coreEntry(view, group, tool, piece, toolPageUri, library);
     if (entry === undefined) continue;
     if ('line' in entry) lines.push(entry.line);
     else names.push(entry.name);
   }
-  if (lines.length === 0 && names.length === 0) return undefined;
   return [
     '## Tools',
     ...(lines.length === 0 ? [] : ['', ...lines]),
@@ -155,22 +142,23 @@ function coreHint(
   ].join('\n');
 }
 
-/** The tool hint of `group` on compact; `undefined` where none of its entries is left. */
+/** The tools of `hint` on compact. */
 function compactHint(
   view: ProviderView,
-  group: ToolGroup,
+  { group, entries }: HintPiece,
   library: ResourceProvider | undefined,
-): string | undefined {
+): string {
   const blocks: string[] = [];
   const names: string[] = [];
-  for (const entry of COMPACT_GROUP_TOOLS[group]) {
+  for (const entry of entries) {
     const left = entryValues(view, entry);
     if (left === undefined) continue;
-    const block = compactEntry(view, group, entry.tool, left, library);
+    const { tool } = entry;
+    const piece = toolPieceOf(view, tool);
+    const block = compactEntry(view, group, tool, piece, left, library);
     if (block !== undefined) blocks.push(block);
-    else if (!names.includes(entry.tool)) names.push(entry.tool);
+    else if (!names.includes(tool)) names.push(tool);
   }
-  if (blocks.length === 0 && names.length === 0) return undefined;
   return [
     '## Tools',
     ...(blocks.length === 0 ? [] : ['', blocks.join('\n\n')]),
@@ -178,36 +166,35 @@ function compactHint(
   ].join('\n');
 }
 
-/** The tool hint of `group` under `view`. */
-function hintGuide(
-  view: ProviderView,
-  group: ToolGroup,
-  library: ResourceProvider | undefined,
-): string | undefined {
-  const tools =
-    view.setKind === 'compact'
-      ? compactHint(view, group, library)
-      : coreHint(view, group, library);
-  if (tools === undefined) return undefined;
-  const text = TOOL_HINTS[group];
-  const extras = (text.extras ?? []).flatMap((extra) =>
-    extra.needs.every((names) => servedTool(view, names) !== undefined) &&
-    (extra.scripts ?? []).every((path) => scriptServed(view, library, path))
-      ? [setText(extra.text, view.setKind), '']
-      : [],
-  );
+/** Whether `view` serves `hint`: a tool it lists is left, with a value of the field its entry restricts. */
+function hintServed(view: ProviderView, hint: HintPiece): boolean {
+  return hint.entries.some((entry) => entryValues(view, entry) !== undefined);
+}
+
+/** The text of `hint` under `links`, where it is served. */
+function hintText(links: Links, hint: HintPiece): string {
+  const { view, library } = links;
   return [
-    `# ${text.title}`,
-    '',
-    view.setKind === 'compact' ? text.compact : text.core,
-    ...extras,
-    tools,
+    hint.head,
+    ...hint.extras.flatMap((extra) =>
+      allServed(links, extra.needs) ? [extra.text, ''] : [],
+    ),
+    view.setKind === 'compact'
+      ? compactHint(view, hint, library)
+      : coreHint(view, hint, library),
     '',
   ].join('\n');
 }
 
+/** Whether a tool `view` allows has search texts. */
+function toolSearchServed(view: ProviderView): boolean {
+  return [view.modelTools, view.scriptTools].some((tools) =>
+    [...tools.values()].some((tool) => tool.search !== undefined),
+  );
+}
+
 /** The tool-search index of the tools `view` allows, the model's first. */
-function toolSearchGuide(view: ProviderView): string | undefined {
+function toolSearchText(view: ProviderView): string {
   const blocks: string[] = [];
   const seen = new Set<string>();
   for (const tools of [view.modelTools, view.scriptTools]) {
@@ -223,7 +210,6 @@ function toolSearchGuide(view: ProviderView): string | undefined {
       );
     }
   }
-  if (blocks.length === 0) return undefined;
   return [
     '# Tool search',
     '',
@@ -239,43 +225,39 @@ export function linksOf(
   view: ProviderView,
   library: ResourceProvider | undefined,
 ): Links {
-  const hints = new Map<ToolGroup, boolean>();
+  const { hints, pages } = piecesOf(view);
+  const known = new Map<ToolGroup, boolean>();
   const workarounds = new Map<string, boolean>();
   const links: Links = {
     view,
-    guidePrefix: GUIDE_PREFIX,
     hint: (group) => {
-      let served = hints.get(group);
+      let served = known.get(group);
       if (served === undefined) {
-        served = hintGuide(view, group, library) !== undefined;
-        hints.set(group, served);
+        const hint = hints.find((each) => each.group === group);
+        served = hint !== undefined && hintServed(view, hint);
+        known.set(group, served);
       }
       return served;
     },
     workaround: (name) => {
-      const known = workarounds.get(name);
-      if (known !== undefined) return known;
+      const decided = workarounds.get(name);
+      if (decided !== undefined) return decided;
       // Not served while it is being decided: a cycle of workarounds
       // linking each other serves none of the links that close it.
       workarounds.set(name, false);
-      const page = WORKAROUNDS.find((each) => each.name === name);
-      const served =
-        page !== undefined && renderPage(links, page) !== undefined;
+      const page = pages.find((each) => each.name === `workaround/${name}`);
+      const served = page !== undefined && pageServed(links, page);
       workarounds.set(name, served);
       return served;
     },
-    scriptsGuide: () => scriptsGuide(view, library) !== undefined,
+    scriptsGuide: () => scriptsGuideServed(view),
     library,
   };
   return links;
 }
 
-/** Every guide but the index, in listing order. */
-function contentGuides(library: ResourceProvider | undefined): Guide[] {
-  const page =
-    (each: (typeof USE_CASES)[number] | (typeof WORKAROUNDS)[number]) =>
-    (view: ProviderView) =>
-      renderPage(linksOf(view, library), each);
+/** Every guide of a set but the index, in listing order. */
+function contentGuides({ hints, pages }: GuidePieces): Guide[] {
   return [
     {
       name: 'scripts',
@@ -283,7 +265,8 @@ function contentGuides(library: ResourceProvider | undefined): Guide[] {
       title: 'Working with scripts',
       description:
         'Guide: how to work here, scripts first, one per step, data through resources.',
-      render: (view) => scriptsGuide(view, library),
+      served: ({ view }) => scriptsGuideServed(view),
+      text: ({ view, library }) => scriptsGuide(view, library) ?? '',
     },
     {
       name: 'tool-search',
@@ -291,68 +274,79 @@ function contentGuides(library: ResourceProvider | undefined): Guide[] {
       title: 'Tool search',
       description:
         'Guide: tool search, the keywords and semantic text of every tool this server allows.',
-      render: toolSearchGuide,
+      served: ({ view }) => toolSearchServed(view),
+      text: ({ view }) => toolSearchText(view),
     },
-    ...CLIENT_HINTS.map(
-      ({ name, title, description, paragraphs }): Guide => ({
-        name: `clients/${name}`,
+    ...CLIENT_PIECES.map(
+      ({ text, ...listed }): Guide => ({
+        ...listed,
         layer: 'start',
-        title,
-        description: `Client hint for ${title}. ${description}`,
-        render: () => [`# ${title}`, ...paragraphs, ''].join('\n\n'),
+        served: () => true,
+        text: () => text,
       }),
     ),
-    ...TOOL_GROUPS.map(
-      (group): Guide => ({
-        name: `tools/${group}`,
+    ...hints.map(
+      (hint): Guide => ({
+        name: hint.name,
         layer: 'tools',
-        title: TOOL_HINTS[group].title,
-        pageGroup: group,
-        description: `Tool hint: ${TOOL_HINTS[group].summary}`,
-        render: (view) => hintGuide(view, group, library),
+        title: hint.title,
+        pageGroup: hint.group,
+        description: hint.description,
+        served: (links) => links.hint(hint.group),
+        text: (links) => hintText(links, hint),
       }),
     ),
-    ...USE_CASE_GROUPS.flatMap((group) =>
-      USE_CASES.filter((each) => each.group === group).map(
-        (each): Guide => ({
-          name: `usecase/${group}/${each.name}`,
-          layer: 'usecase',
-          group,
-          title: each.title,
-          pageGroup: group,
-          description: `Use case (${group}): ${each.summary}`,
-          render: page(each),
-        }),
-      ),
-    ),
-    ...WORKAROUNDS.map(
-      (each): Guide => ({
-        name: `workaround/${each.name}`,
-        layer: 'workaround',
-        title: each.title,
-        description: `Workaround: ${each.summary}`,
-        render: page(each),
+    ...pages.map(
+      (page): Guide => ({
+        name: page.name,
+        layer: page.group === undefined ? 'workaround' : 'usecase',
+        group: page.group,
+        title: page.title,
+        pageGroup: page.group,
+        description: page.description,
+        served: (links) => pageServed(links, page),
+        text: (links) => pageText(links, page) ?? '',
       }),
     ),
   ];
 }
 
-interface Rendered {
-  readonly entry: ProviderEntry;
-  readonly text: string;
-}
-
-function renderedOf(name: string, description: string, text: string): Rendered {
-  return {
-    entry: {
+/** The guide `name` as it is listed, its text put together when read. */
+function resourceOf(
+  name: string,
+  description: string,
+  text: () => string,
+): ProvidedResource {
+  return providedWhenRead(
+    {
       uri: `${GUIDE_PREFIX}${name}`,
       kind: 'catalog',
       description,
-      bytes: Buffer.byteLength(text, 'utf8'),
       mime_type: MIME_TYPE,
     },
     text,
-  };
+  );
+}
+
+/** `guide` under `links`, where it is served. */
+function guideResource(links: Links, guide: Guide): ProvidedResource {
+  const made = resourceOf(guide.name, guide.description, () =>
+    guide.text(links),
+  );
+  const { bytes } = guide;
+  // A text that is one whole piece has its size beside it.
+  return bytes === undefined
+    ? made
+    : {
+        entry: {
+          uri: made.entry.uri,
+          kind: made.entry.kind,
+          description: made.entry.description,
+          bytes,
+          mime_type: made.entry.mime_type,
+        },
+        text: guide.text(links),
+      };
 }
 
 /** The layers in the index's order. */
@@ -381,13 +375,12 @@ function indexLine(entry: {
  */
 function findingLines(
   view: ProviderView,
-  guides: readonly { readonly guide: Guide }[],
+  guides: readonly Guide[],
   catalogs: readonly ProviderEntry[],
 ): string[] {
-  const shown = (name: string) =>
-    guides.some((each) => each.guide.name === name);
-  const useCases = guides.some((each) => each.guide.layer === 'usecase');
-  const hints = guides.some((each) => each.guide.layer === 'tools');
+  const shown = (name: string) => guides.some((each) => each.name === name);
+  const useCases = guides.some((each) => each.layer === 'usecase');
+  const hints = guides.some((each) => each.layer === 'tools');
   const list = view.modelTools.has('ListResources');
   // The guide tools, where the model has them, before the listing.
   const findGuide = view.modelTools.has('FindGuide');
@@ -455,7 +448,7 @@ function findingLines(
 /** The index of `guides` and the library's catalogs, each layer under its heading. */
 function indexText(
   view: ProviderView,
-  guides: readonly { readonly guide: Guide; readonly rendered: Rendered }[],
+  guides: readonly Guide[],
   catalogs: readonly ProviderEntry[],
 ): string {
   // Each sentence only where what it points to is listed here, and a tool
@@ -463,8 +456,7 @@ function indexText(
   const has = (layer: Layer, name?: string) =>
     guides.some(
       (each) =>
-        each.guide.layer === layer &&
-        (name === undefined || each.guide.name === name),
+        each.layer === layer && (name === undefined || each.name === name),
     );
   const intro = [
     ...(has('start', 'scripts') ? ['Start with the scripts guide.'] : []),
@@ -485,17 +477,22 @@ function indexText(
     ...findingLines(view, guides, catalogs),
   ];
   for (const layer of LAYERS) {
-    const own = guides.filter((each) => each.guide.layer === layer);
+    const own = guides.filter((each) => each.layer === layer);
     if (own.length === 0) continue;
     lines.push('', `## ${LAYER_HEADINGS[layer]}`, '');
     let group: string | undefined;
-    for (const { guide, rendered } of own) {
+    for (const guide of own) {
       if (guide.group !== undefined && guide.group !== group) {
         if (group !== undefined) lines.push('');
         lines.push(`### ${guide.group}`, '');
         group = guide.group;
       }
-      lines.push(indexLine(rendered.entry));
+      lines.push(
+        indexLine({
+          uri: `${GUIDE_PREFIX}${guide.name}`,
+          description: guide.description,
+        }),
+      );
     }
   }
   if (catalogs.length > 0) {
@@ -522,19 +519,35 @@ function scriptOnlyTools(view: ProviderView): string[] {
   );
 }
 
-/** The schema page of `name` in `view`; `undefined` where it has none. */
+/** The schema page of `tool`, one only scripts call. */
 function toolPageText(
+  view: ProviderView,
+  tool: ViewTool,
+  library: ResourceProvider | undefined,
+): string {
+  const piece = toolPieceOf(view, tool.name);
+  const group = piece.groups[0];
+  return toolPage(
+    tool,
+    group === undefined
+      ? undefined
+      : adviceOf(view, group, tool.name, piece, library),
+    piece.call,
+  );
+}
+
+/** The schema page of `name` in `view`; `undefined` where it has none. */
+function toolPageResource(
   view: ProviderView,
   name: string,
   library: ResourceProvider | undefined,
-): string | undefined {
+): ProvidedResource | undefined {
   const tool = view.scriptTools.get(name);
-  if (tool === undefined || view.modelTools.has(name)) return undefined;
-  const group = groupsOf(view, name).groups[0];
-  return toolPage(
-    tool,
-    group === undefined ? undefined : adviceOf(view, group, name, library),
-  );
+  return tool === undefined || view.modelTools.has(name)
+    ? undefined
+    : resourceOf(`tool/${name}`, toolPageDescription(name), () =>
+        toolPageText(view, tool, library),
+      );
 }
 
 /** A schema page's listing description. */
@@ -542,49 +555,33 @@ function toolPageDescription(name: string): string {
   return `Tool ${name}: its arguments and result, for a call from a script.`;
 }
 
-/** The groups that list `name` in `view`'s set, and the compact entries' restrictions. */
-function groupsOf(
-  view: ProviderView,
-  name: string,
-): { readonly groups: ToolGroup[]; readonly restricted?: string[] } {
-  if (view.setKind !== 'compact') {
-    return {
-      groups: TOOL_GROUPS.filter((group) =>
-        CORE_GROUP_TOOLS[group].includes(name),
-      ),
-    };
-  }
-  const groups: ToolGroup[] = [];
-  const restricted: string[] = [];
-  let whole = false;
-  for (const group of TOOL_GROUPS) {
-    for (const entry of COMPACT_GROUP_TOOLS[group]) {
-      if (entry.tool !== name) continue;
-      if (!groups.includes(group)) groups.push(group);
-      if ('field' in entry && entry.field === 'object_type') {
-        restricted.push(...entry.values);
-      } else {
-        whole = true;
-      }
-    }
-  }
-  return whole || restricted.length === 0 ? { groups } : { groups, restricted };
+/** Whether the hint of `group` lists `name` by an entry that passes `accepts`. */
+function listedIn(
+  hints: readonly HintPiece[],
+  group: ToolGroup,
+  accepts: (entry: HintPiece['entries'][number]) => boolean,
+): boolean {
+  return hints.some(
+    (hint) => hint.group === group && hint.entries.some(accepts),
+  );
 }
 
 /** The group whose entry covers a concrete compact mode. */
 function groupOfRoute(
+  hints: readonly HintPiece[],
   groups: readonly ToolGroup[],
   name: string,
   field: string,
   value: string,
 ): ToolGroup | undefined {
   return groups.find((group) =>
-    COMPACT_GROUP_TOOLS[group].some(
+    listedIn(
+      hints,
+      group,
       (entry) =>
         entry.tool === name &&
-        'field' in entry &&
         entry.field === field &&
-        entry.values.includes(value),
+        (entry.values ?? []).includes(value),
     ),
   );
 }
@@ -622,15 +619,17 @@ function compactRoutes(
         : name === 'HandlerGetPartial'
           ? ['read', 'list']
           : [];
+  const { hints } = piecesOf(view);
   const routes: Route[] = [];
   const add = (tool: ViewTool | undefined, scriptOnly: boolean) => {
     if (tool === undefined) return;
+    const offered = toolFields(tool);
     for (const field of fields) {
-      for (const value of enumOf(tool.inputSchema, field)) {
+      for (const value of offered.values(field)) {
         const types =
           name === 'HandlerGetPartial'
             ? partialTypes(field, value).filter((type) =>
-                enumOf(tool.inputSchema, 'object_type').includes(type),
+                offered.values('object_type').includes(type),
               )
             : [undefined];
         for (const type of types) {
@@ -645,8 +644,8 @@ function compactRoutes(
             continue;
           const group =
             type === undefined
-              ? groupOfRoute(groups, name, field, value)
-              : groupOfRoute(groups, name, 'object_type', type);
+              ? groupOfRoute(hints, groups, name, field, value)
+              : groupOfRoute(hints, groups, name, 'object_type', type);
           const keys =
             field === 'action'
               ? name === 'HandlerSystem'
@@ -659,7 +658,7 @@ function compactRoutes(
             object_type: type,
             group,
             script_only: scriptOnly,
-            arguments: keys.filter((key) => hasProperty(tool.inputSchema, key)),
+            arguments: keys.filter((key) => offered.has(key)),
           });
         }
       }
@@ -670,13 +669,121 @@ function compactRoutes(
   return routes;
 }
 
+/** What each value `name`'s schemas offer in `field` means, the model's first: the meanings `of` has, each once. */
+function meant(
+  view: ProviderView,
+  name: string,
+  field: string,
+  of: Readonly<Record<string, string>>,
+): string[] {
+  const meanings = new Set<string>();
+  for (const tools of [view.modelTools, view.scriptTools]) {
+    const tool = tools.get(name);
+    if (tool === undefined) continue;
+    for (const value of toolFields(tool).values(field)) {
+      const meaning = Object.hasOwn(of, value) ? of[value] : undefined;
+      if (meaning !== undefined) meanings.add(meaning);
+    }
+  }
+  return [...meanings];
+}
+
+/** `make`'s value, made when first asked for. */
+function once<T>(make: () => T): () => T {
+  let made: { readonly value: T } | undefined;
+  return () => {
+    made ??= { value: make() };
+    return made.value;
+  };
+}
+
+/**
+ * `tool` as FindTool finds it. Its facets — what it does, what it works
+ * on, the use cases that name it — are in the tool's listing; the rest is
+ * looked up when a call asks for it.
+ */
+function cardOf(
+  links: Links,
+  tool: ViewTool,
+  usecases: readonly string[],
+): ToolCard {
+  const { view, library } = links;
+  const { name } = tool;
+  const piece = toolPieceOf(view, name);
+  const { hints } = piecesOf(view);
+  /** The hints that list it in this view. */
+  const active = once(() =>
+    piece.groups.filter((group) =>
+      listedIn(
+        hints,
+        group,
+        (entry) =>
+          entry.tool === name && entryValues(view, entry) !== undefined,
+      ),
+    ),
+  );
+  const first = () => active()[0] ?? 'scripts-resources';
+  const advice = (group: ToolGroup) =>
+    adviceOf(view, group, name, piece, library);
+  const hintUri = (group: ToolGroup) =>
+    links.hint(group) ? `${GUIDE_PREFIX}tools/${group}` : undefined;
+  const typed =
+    piece.objectsByType === undefined
+      ? []
+      : meant(view, name, 'object_type', piece.objectsByType);
+  return {
+    name,
+    get group() {
+      return first();
+    },
+    actions:
+      piece.actionsByValue === undefined
+        ? piece.actions
+        : meant(view, name, 'action', piece.actionsByValue),
+    objects: typed.length > 0 ? typed : piece.objects,
+    usecases,
+    get purpose() {
+      const { description } = tool;
+      return firstSentence(
+        description.startsWith('[')
+          ? description.slice(description.indexOf(']') + 1).trim()
+          : description,
+      );
+    },
+    get advice() {
+      return advice(first());
+    },
+    keywords: tool.search?.keywords ?? [],
+    get routes() {
+      return compactRoutes(view, name, active());
+    },
+    get hints() {
+      return active().map((group) => ({
+        group,
+        advice: advice(group),
+        hint_uri: hintUri(group),
+      }));
+    },
+    get hint_uri() {
+      return hintUri(first());
+    },
+    ...(view.modelTools.has(name)
+      ? {}
+      : {
+          schema_uri: toolPageUri(name),
+        }),
+    get call() {
+      return view.modelTools.has(name)
+        ? undefined
+        : scriptCall(tool, piece.call);
+    },
+  };
+}
+
 /**
  * The tools FindTool finds in `view`: every tool the model or a script may
- * call but the guide tools, each with its first group, its actions and
- * objects (`toolFacets.ts`), the use cases that name it, its purpose, its
- * advice line where its first group has one (`adviceOf`), its keywords,
- * the hint that lists it and, where only a script reaches it, its call
- * from a script.
+ * call but the guide tools, each with its facets, the use cases that name
+ * it and what a call answers of it ({@link cardOf}).
  */
 function toolCardsOf(
   view: ProviderView,
@@ -684,15 +791,13 @@ function toolCardsOf(
 ): ToolCard[] {
   const links = linksOf(view, library);
   const named = new Map<string, string[]>();
-  for (const group of USE_CASE_GROUPS) {
-    for (const useCase of USE_CASES.filter((each) => each.group === group)) {
-      if (renderPage(links, useCase) === undefined) continue;
-      for (const name of toolsNamed(links, useCase)) {
-        named.set(name, [
-          ...(named.get(name) ?? []),
-          `${group}/${useCase.name}`,
-        ]);
-      }
+  for (const page of piecesOf(view).pages) {
+    if (page.group === undefined || !pageServed(links, page)) continue;
+    const usecase = page.name.slice('usecase/'.length);
+    for (const name of toolsNamed(links, page)) {
+      const usecases = named.get(name);
+      if (usecases === undefined) named.set(name, [usecase]);
+      else usecases.push(usecase);
     }
   }
   const cards: ToolCard[] = [];
@@ -701,146 +806,101 @@ function toolCardsOf(
     for (const [name, tool] of tools) {
       if (seen.has(name) || GUIDE_TOOL_NAMES.includes(name)) continue;
       seen.add(name);
-      const { groups, restricted } = groupsOf(view, name);
-      const active =
-        view.setKind === 'compact'
-          ? groups.filter((group) =>
-              COMPACT_GROUP_TOOLS[group].some(
-                (entry) =>
-                  entry.tool === name && entryValues(view, entry) !== undefined,
-              ),
-            )
-          : groups;
-      const first = active[0] ?? 'scripts-resources';
-      const description = tool.description.startsWith('[')
-        ? tool.description.slice(tool.description.indexOf(']') + 1).trim()
-        : tool.description;
-      const advice = adviceOf(view, first, name, library);
-      cards.push({
-        name,
-        group: first,
-        actions: actionsOf(view, name),
-        objects: objectsOf(view, name, groups, restricted),
-        usecases: named.get(name) ?? [],
-        purpose: firstSentence(description),
-        ...(advice === undefined ? {} : { advice }),
-        keywords: tool.search?.keywords ?? [],
-        routes: compactRoutes(view, name, active),
-        hints: active.map((group) => ({
-          group,
-          advice: adviceOf(view, group, name, library),
-          hint_uri: links.hint(group)
-            ? `${GUIDE_PREFIX}tools/${group}`
-            : undefined,
-        })),
-        ...(links.hint(first)
-          ? { hint_uri: `${GUIDE_PREFIX}tools/${first}` }
-          : {}),
-        ...(view.modelTools.has(name)
-          ? {}
-          : { call: scriptCall(tool), schema_uri: toolPageUri(name) }),
-      });
+      cards.push(cardOf(links, tool, named.get(name) ?? []));
     }
   }
   return cards;
 }
 
+/** The guides of each set. */
+const GUIDES: Readonly<Record<ProviderView['setKind'], readonly Guide[]>> = {
+  core: contentGuides(GUIDE_PIECES.core),
+  compact: contentGuides(GUIDE_PIECES.compact),
+};
+
 /** The guides' provider: a `ResourceProvider` of `@mcp-abap-adt/lib`. */
 export function guidesProvider(options: GuidesOptions = {}): ResourceProvider {
   const { library } = options;
-  const guides = contentGuides(library);
 
-  /** Every guide `view` may see, the index first; none where nothing is left. */
-  const served = (view: ProviderView): Rendered[] => {
-    const shown = guides.flatMap((guide) => {
-      const text = guide.render(view);
-      return text === undefined
-        ? []
-        : [
-            {
-              guide,
-              rendered: renderedOf(guide.name, guide.description, text),
-            },
-          ];
-    });
-    if (shown.length === 0) return [];
-    const catalogs = (library?.list(view) ?? []).filter(
-      (entry) => entry.kind === 'catalog',
+  /** The guides `links`' view may see, in listing order, without the index. */
+  const servedIn = (links: Links): Guide[] =>
+    GUIDES[links.view.setKind].filter((guide) => guide.served(links));
+
+  /** The index of `shown`, the view's guides. */
+  const index = (
+    view: ProviderView,
+    shown: readonly Guide[],
+  ): ProvidedResource =>
+    resourceOf(
+      'index',
+      'Guides index: the guides of this server by layer — tool hints, use cases, workarounds — and the script library.',
+      () =>
+        indexText(
+          view,
+          shown,
+          (library?.list(view) ?? []).filter(
+            (entry) => entry.kind === 'catalog',
+          ),
+        ),
     );
+
+  /** The entries of every guide `view` may see, the index first; none where nothing is left. */
+  const list = (view: ProviderView): ProviderEntry[] => {
+    const links = linksOf(view, library);
+    const shown = servedIn(links);
+    if (shown.length === 0) return [];
     return [
-      renderedOf(
-        'index',
-        'Guides index: the guides of this server by layer — tool hints, use cases, workarounds — and the script library.',
-        indexText(view, shown, catalogs),
+      index(view, shown).entry,
+      ...shown.map((guide) => guideResource(links, guide).entry),
+      ...scriptOnlyTools(view).flatMap(
+        (name) => toolPageResource(view, name, library)?.entry ?? [],
       ),
-      ...shown.map((each) => each.rendered),
-      ...scriptOnlyTools(view).flatMap((name) => {
-        const text = toolPageText(view, name, library);
-        return text === undefined
-          ? []
-          : [renderedOf(`tool/${name}`, toolPageDescription(name), text)];
-      }),
     ];
   };
 
   /** The pages FindGuide and ReadGuide offer in `view`: every served guide and catalog. */
   const guidePages = (view: ProviderView): GuidePage[] => {
-    const pages: GuidePage[] = [];
-    const entries = served(view);
-    const index = entries[0];
-    if (index === undefined) return pages;
-    pages.push({
-      uri: index.entry.uri,
-      kind: 'scripts',
-      title: 'Guides',
-      description: index.entry.description,
-    });
-    for (const guide of guides) {
-      const entry = entries.find(
-        (each) => each.entry.uri === `${GUIDE_PREFIX}${guide.name}`,
-      );
-      if (entry === undefined) continue;
-      pages.push({
-        uri: entry.entry.uri,
-        kind:
-          guide.layer === 'start'
-            ? 'scripts'
-            : guide.layer === 'tools'
-              ? 'tools'
-              : guide.layer,
-        ...(guide.pageGroup === undefined ? {} : { group: guide.pageGroup }),
-        title: guide.title,
-        description: entry.entry.description,
-      });
-    }
-    for (const name of scriptOnlyTools(view)) {
-      const uri = toolPageUri(name);
-      const entry = entries.find((each) => each.entry.uri === uri);
-      if (entry === undefined) continue;
-      pages.push({
-        uri,
-        kind: 'tool',
-        title: name,
-        description: entry.entry.description,
-      });
-    }
-    for (const catalog of library?.list(view) ?? []) {
-      if (catalog.kind !== 'catalog') continue;
-      const group = catalog.uri.slice(catalog.uri.lastIndexOf('/') + 1);
-      pages.push({
-        uri: catalog.uri,
-        kind: 'library',
-        group,
-        title: `Script library: ${group}`,
-        description: catalog.description,
-      });
-    }
-    return pages;
+    const shown = servedIn(linksOf(view, library));
+    if (shown.length === 0) return [];
+    const { uri, description } = index(view, shown).entry;
+    return [
+      { uri, kind: 'scripts', title: 'Guides', description },
+      ...shown.map(
+        (guide): GuidePage => ({
+          uri: `${GUIDE_PREFIX}${guide.name}`,
+          kind: guide.layer === 'start' ? 'scripts' : guide.layer,
+          ...(guide.pageGroup === undefined ? {} : { group: guide.pageGroup }),
+          title: guide.title,
+          description: guide.description,
+        }),
+      ),
+      ...scriptOnlyTools(view).map(
+        (name): GuidePage => ({
+          uri: toolPageUri(name),
+          kind: 'tool',
+          title: name,
+          description: toolPageDescription(name),
+        }),
+      ),
+      ...(library?.list(view) ?? []).flatMap((catalog): GuidePage[] => {
+        if (catalog.kind !== 'catalog') return [];
+        const group = catalog.uri.slice(catalog.uri.lastIndexOf('/') + 1);
+        return [
+          {
+            uri: catalog.uri,
+            kind: 'library',
+            group,
+            title: `Script library: ${group}`,
+            description: catalog.description,
+          },
+        ];
+      }),
+    ];
   };
 
   return {
     prefix: GUIDE_PREFIX,
-    list: (view) => served(view).map((guide) => guide.entry),
+    list,
     guidePages,
     toolCards: (view) => toolCardsOf(view, library),
     // The prompt catalog: a prompt per use case and subgroup, from these
@@ -849,20 +909,18 @@ export function guidesProvider(options: GuidesOptions = {}): ResourceProvider {
     read: (uri, view) => {
       if (!uri.startsWith(GUIDE_PREFIX)) return undefined;
       const name = uri.slice(GUIDE_PREFIX.length);
-      if (name === 'index') return served(view)[0];
       if (name.startsWith('tool/')) {
-        const tool = name.slice('tool/'.length);
-        const text = toolPageText(view, tool, library);
-        return text === undefined
-          ? undefined
-          : renderedOf(name, toolPageDescription(tool), text);
+        return toolPageResource(view, name.slice('tool/'.length), library);
       }
-      // One guide: rendered alone, the others need not be.
-      const guide = guides.find((each) => each.name === name);
-      const text = guide?.render(view);
-      return guide === undefined || text === undefined
+      const links = linksOf(view, library);
+      if (name === 'index') {
+        const shown = servedIn(links);
+        return shown.length === 0 ? undefined : index(view, shown);
+      }
+      const guide = GUIDES[view.setKind].find((each) => each.name === name);
+      return guide === undefined || !guide.served(links)
         ? undefined
-        : renderedOf(guide.name, guide.description, text);
+        : guideResource(links, guide);
     },
     entryUri: `${GUIDE_PREFIX}index`,
     instructionLines: (setKind, scope) => {
@@ -889,7 +947,7 @@ export function guidesProvider(options: GuidesOptions = {}): ResourceProvider {
               `Read ${GUIDE_PREFIX}scripts next: it names the way to work here, scripts (${run}) before direct tool calls.`,
             ]
           : []),
-        `Read the hint for your MCP client. ${CLIENT_HINTS.map(({ name }) => `${GUIDE_PREFIX}clients/${name}`).join(', ')}.`,
+        `Read the hint for your MCP client. ${CLIENT_PIECES.map(({ name }) => `${GUIDE_PREFIX}${name}`).join(', ')}.`,
         `To find guidance: start from the use case nearest the task (FindGuide finds it from words of the task, where served; else ListResources with query); it names the tools of its steps, and the tool hints it links say how each object class is built, read and changed; find a tool by action, object or use case with FindTool, where served, or with ${GUIDE_PREFIX}tool-search${
           scripts
             ? '; the ready scripts are in the library catalogs, mcp-abap://library/<group>'

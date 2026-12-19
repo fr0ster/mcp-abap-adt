@@ -20,6 +20,7 @@ import type {
   ResourceProvider,
 } from '../../../lib/resources/providers';
 import type { ProviderView } from '../../../lib/resources/providerView';
+import type { StartSelections } from '../../../lib/resources/startSelections';
 import type { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
 import { sapConnection } from '../scriptRuns/runHarness';
 
@@ -103,6 +104,8 @@ export class ProviderServer extends BaseMcpServer {
     readonly systemType?: 'onprem' | 'cloud' | 'legacy' | 'none' | undefined;
     /** Whether the operation prompts are listed (`--tool-prompts`); absent, not, as launched. */
     readonly toolPrompts?: boolean | undefined;
+    /** The start's selections a host shares among its instances; absent, the instance's own. */
+    readonly startSelections?: StartSelections | undefined;
   }) {
     const systemType = options.systemType ?? 'onprem';
     super({
@@ -127,6 +130,9 @@ export class ProviderServer extends BaseMcpServer {
         ? { nativeResources: options.nativeResources }
         : {}),
       toolPrompts: options.toolPrompts === true,
+      ...(options.startSelections !== undefined
+        ? { startSelections: options.startSelections }
+        : {}),
       // A run named only where the model is served one, as the hosts pass it.
       instructionScope: {
         scriptRuns:

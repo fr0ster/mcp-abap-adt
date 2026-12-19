@@ -31,7 +31,7 @@ export interface ProviderEntry {
   readonly kind: ProviderKind;
   /** What the resource holds, on one line: shown in the listing. */
   readonly description: string;
-  /** The text's size in UTF-8 bytes. */
+  /** The text's size in UTF-8 bytes; a provider may count it when it is first read. */
   readonly bytes: number;
   readonly mime_type: string;
 }
@@ -118,6 +118,43 @@ export interface InstructionScope {
   readonly startPage?: string | undefined;
 }
 
+/** A provider's resource as it is read: its entry and its text. */
+export interface ProvidedResource {
+  readonly entry: ProviderEntry;
+  readonly text: string;
+}
+
+/**
+ * A resource whose text is put together when it is first read: its entry
+ * names it without it, and the text, and the `bytes` counted on it, are
+ * made once, when a caller asks for either.
+ */
+export function providedWhenRead(
+  listed: Omit<ProviderEntry, 'bytes'>,
+  render: () => string,
+): ProvidedResource {
+  const { uri, kind, description, mime_type } = listed;
+  let made: string | undefined;
+  const text = (): string => {
+    made ??= render();
+    return made;
+  };
+  return {
+    entry: {
+      uri,
+      kind,
+      description,
+      get bytes(): number {
+        return Buffer.byteLength(text(), 'utf8');
+      },
+      mime_type,
+    },
+    get text(): string {
+      return text();
+    },
+  };
+}
+
 /** A read-only source of resources under one URI prefix. */
 export interface ResourceProvider {
   /** Every URI this provider serves starts with it; no other provider's does. */
@@ -125,10 +162,7 @@ export interface ResourceProvider {
   /** The entries `view` may see, in listing order. */
   list(view: ProviderView): readonly ProviderEntry[];
   /** The entry at `uri` and its text, when `view` may see it; else `undefined`. */
-  read(
-    uri: string,
-    view: ProviderView,
-  ): { readonly entry: ProviderEntry; readonly text: string } | undefined;
+  read(uri: string, view: ProviderView): ProvidedResource | undefined;
   /**
    * Lines this provider adds to the server's instructions for `setKind`,
    * naming only what `scope` says is served.

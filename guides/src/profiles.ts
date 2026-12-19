@@ -9,18 +9,13 @@ import {
   isReadTool,
   type ProviderView,
   type ResourceProvider,
+  toolFields,
 } from '@mcp-abap-adt/lib/embeddable';
-import {
-  allServed,
-  type Link,
-  type Links,
-  type Page,
-  servedTool,
-  type ToolNames,
-} from './pages.js';
-import { PROMPT_ROWS, type PromptRow, promptName } from './prompts.js';
-import { GUIDE_PREFIX, linksOf } from './provider.js';
-import { hasProperty } from './render.js';
+import { GUIDE_PREFIX, libraryUri, needsOf, toolNeed } from './needs.js';
+import type { Link, Page, ToolNames } from './pages.js';
+import { PROMPT_ROWS, type PromptRow, promptName } from './promptRows.js';
+import { linksOf } from './provider.js';
+import { allServed, type Links, toolServed } from './select.js';
 import { USE_CASES, type UseCase } from './useCases.js';
 import { WORKAROUNDS } from './workarounds.js';
 
@@ -75,8 +70,6 @@ const BACKGROUND_RESULT_TOOLS = {
   ],
 };
 
-const LIBRARY_PREFIX = 'mcp-abap://library/';
-
 /** What a walk over the use case and its linked workarounds finds. */
 interface StepGrants {
   readonly tools: Set<string>;
@@ -86,7 +79,8 @@ interface StepGrants {
 
 /** The action a step links, where the model's set serves it. */
 function toolGrant(view: ProviderView, names: ToolNames): string | undefined {
-  if (servedTool(view, names, 'model') === undefined) return undefined;
+  const need = toolNeed(names, view.setKind);
+  if (need === undefined || !toolServed(view, need, 'model')) return undefined;
   if (view.setKind !== 'compact') return names.core;
   const name = names.compact;
   if (name === undefined) return undefined;
@@ -100,7 +94,7 @@ function scriptServed(
   library: ResourceProvider | undefined,
   path: string,
 ): boolean {
-  return library?.read(`${LIBRARY_PREFIX}${path}.js`, view) !== undefined;
+  return library?.read(libraryUri(path), view) !== undefined;
 }
 
 /** Walk step links on the current set, following each workaround once. */
@@ -131,7 +125,8 @@ function walkLink(links: Links, link: Link, found: StepGrants): void {
 function walkSteps(links: Links, page: Page, found: StepGrants): void {
   for (const step of page.steps) {
     if (step.only !== undefined && step.only !== links.view.setKind) continue;
-    if (!allServed(links, step.needs ?? [])) continue;
+    const needs = needsOf(step.needs ?? [], links.view.setKind);
+    if (needs === undefined || !allServed(links, needs)) continue;
     found.scriptRoute ||= step.inScript === true;
     for (const link of [...(step.needs ?? []), ...(step.see ?? [])]) {
       walkLink(links, link, found);
@@ -204,7 +199,7 @@ export function profileOf(
     resultTools.length > 0 &&
     [...allow].some((grant) => {
       const tool = view.modelTools.get(toolName(grant));
-      return tool !== undefined && hasProperty(tool.inputSchema, 'background');
+      return tool !== undefined && toolFields(tool).has('background');
     })
   ) {
     for (const name of resultTools) allow.add(name);

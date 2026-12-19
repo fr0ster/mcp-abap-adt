@@ -6,9 +6,8 @@
  * Every served tool has at least one action and one object
  * (`facets.test.ts`).
  */
-import type { ProviderView } from '@mcp-abap-adt/lib/embeddable';
+import type { ProviderSetKind } from '@mcp-abap-adt/lib/embeddable';
 import type { ToolGroup } from './groups.js';
-import { enumOf } from './render.js';
 
 /** What a group's tools work on, where nothing narrower is known. */
 export const GROUP_OBJECTS: Readonly<Record<ToolGroup, readonly string[]>> = {
@@ -59,7 +58,7 @@ const NAME_OBJECTS: readonly (readonly [string, string])[] = [
 ];
 
 /** A compact `object_type` value and the object it means. */
-const OBJECT_TYPES: Readonly<Record<string, string>> = {
+export const OBJECT_TYPES: Readonly<Record<string, string>> = {
   CLASS: 'class',
   INTERFACE: 'interface',
   LOCAL_DEFINITIONS: 'class',
@@ -98,7 +97,7 @@ const OBJECT_TYPES: Readonly<Record<string, string>> = {
 };
 
 /** `HandlerSystem`'s actions and what each does. */
-const SYSTEM_ACTIONS: Readonly<Record<string, string>> = {
+export const SYSTEM_ACTIONS: Readonly<Record<string, string>> = {
   search_object: 'search',
   search_source: 'search',
   keyword_documentation: 'search',
@@ -120,9 +119,13 @@ function bare(name: string): string {
   return name.startsWith('Handler') ? name.slice('Handler'.length) : name;
 }
 
-/** The actions of a tool's name family; `[]` where none applies. */
-function familyActions(name: string): string[] {
+/**
+ * What `name` does, by its name family; `[]` where none applies.
+ * `HandlerSystem`'s actions are its `action` values' ({@link SYSTEM_ACTIONS}).
+ */
+export function actionsOf(name: string): string[] {
   if (GUIDE_TOOLS.has(name)) return ['guide'];
+  if (name === 'HandlerSystem') return [];
   if (name === 'HandlerRepository' || name === 'HandlerVersionHistory')
     return ['read'];
   const tool = bare(name);
@@ -198,68 +201,34 @@ function familyActions(name: string): string[] {
   return [];
 }
 
-/** The values a view's tool offers for `field`, model's and script's. */
-function offered(view: ProviderView, name: string, field: string): string[] {
-  return [view.modelTools.get(name), view.scriptTools.get(name)].flatMap(
-    (tool) => (tool === undefined ? [] : enumOf(tool.inputSchema, field)),
-  );
-}
-
-/** What `name` does, in `view`. */
-export function actionsOf(view: ProviderView, name: string): string[] {
-  if (name === 'HandlerSystem') {
-    const actions: string[] = [];
-    for (const value of offered(view, name, 'action')) {
-      const action = SYSTEM_ACTIONS[value];
-      if (action !== undefined && !actions.includes(action)) {
-        actions.push(action);
-      }
-    }
-    return actions;
-  }
-  return familyActions(name);
-}
-
 /**
- * What `name` works on, in `view`, listed in `groups`: guidance for the
- * guide tools; on compact, the objects of the `object_type` values its
- * schema offers within the groups' restrictions (`restricted`); on core,
- * the objects its name names; else its groups' objects, an enhancement
- * read's with them.
+ * What `name` works on, listed in `groups`: guidance for the guide tools;
+ * on core, the objects its name names; else its groups' objects, an
+ * enhancement read's with them. On compact the `object_type` values a schema
+ * offers decide first, within the groups' restrictions ({@link OBJECT_TYPES}).
  */
 export function objectsOf(
-  view: ProviderView,
   name: string,
+  set: ProviderSetKind,
   groups: readonly ToolGroup[],
-  restricted: readonly string[] | undefined,
 ): string[] {
   if (GUIDE_TOOLS.has(name)) return ['guide'];
-  const objects: string[] = [];
-  const add = (object: string) => {
-    if (!objects.includes(object)) objects.push(object);
-  };
-  if (restricted !== undefined) {
-    for (const value of offered(view, name, 'object_type')) {
-      const object = OBJECT_TYPES[value];
-      if (object !== undefined && restricted.includes(value)) add(object);
-    }
-    if (objects.length > 0) return objects;
-  }
-  if (view.setKind !== 'compact') {
+  const objects = new Set<string>();
+  if (set !== 'compact') {
     let rest = bare(name);
     for (const [token, object] of NAME_OBJECTS) {
       const at = rest.indexOf(token);
       if (at === -1) continue;
-      add(object);
+      objects.add(object);
       // A longer token's span is taken: `TableType` is no `Table`.
       rest = `${rest.slice(0, at)}_${rest.slice(at + token.length)}`;
     }
-    if (objects.length > 0) return objects;
+    if (objects.size > 0) return [...objects];
     // An enhancement lies in the objects of its groups: the tool works on both.
-    if (name.includes('Enhancement')) add('enhancement');
+    if (name.includes('Enhancement')) objects.add('enhancement');
   }
   for (const group of groups) {
-    for (const object of GROUP_OBJECTS[group]) add(object);
+    for (const object of GROUP_OBJECTS[group]) objects.add(object);
   }
-  return objects;
+  return [...objects];
 }

@@ -27,7 +27,8 @@ import {
   USE_CASES,
   WORKAROUNDS,
 } from '../index';
-import { DISPATCH_FIELDS, enumOf } from '../render';
+import { DISPATCH_FIELDS } from '../render';
+import { enumOf } from './sourcePages';
 import { compactSet, type Served, TOOL_SETS, viewOf } from './views';
 
 afterEach(() => {

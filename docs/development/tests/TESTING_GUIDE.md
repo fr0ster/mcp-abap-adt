@@ -276,8 +276,12 @@ since removed) took 31 s and started 324 processes, 1.1 GB as a tree.
   on Node 24, 3 is within the noise of 2 and 4 is slower.
 - At 2 the whole run peaks at 1.6–2.3 GB, safe on every runner kind.
 
-The figures belong to that day's set: the whole suite runs on node:test now, so measure again
-before changing the setting.
+The figures belong to that day's set. The whole unit suite, measured 2026-12-19 on the developer
+machine (Linux x64, 16 CPUs, Node 26) with `--concurrency 3`: 1,045 files, 25,666 tests, 13.6 min of
+wall time, 56 min of CPU time (user and system), 39 min summed over the files, the slowest file
+109 s. A file keeps about 1.4 CPUs busy, so 2 files use about 3 of a 4-CPU runner's. Measure the
+whole suite at each value before changing the setting. CI's number is `ci.yml`'s matrix alone: the
+one in `package.json` is the developer machine's and reaches no CI cell.
 
 ### The source checks: `npm run check:sources`
 

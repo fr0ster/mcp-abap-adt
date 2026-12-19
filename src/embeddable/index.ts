@@ -93,6 +93,7 @@ export {
 export {
   type LibraryScriptInterface,
   type LibrarySection,
+  libraryScriptLines,
   librarySection,
 } from '../lib/description/librarySection.js';
 /**
@@ -246,7 +247,9 @@ export {
   matchesQuery,
   type PromptKit,
   type ProvidedPrompt,
+  type ProvidedResource,
   type ProviderEntry,
+  providedWhenRead,
   type ResourceProvider,
 } from '../lib/resources/providers.js';
 /**
@@ -268,9 +271,12 @@ export {
   type ProviderViewInput,
   providerViewOf,
   runToolOf,
+  type ToolFields,
+  toolFields,
   uriRunnable,
   type ViewTool,
 } from '../lib/resources/providerView.js';
+export { StartSelections } from '../lib/resources/startSelections.js';
 /**
  * A script's typed header (`@script`, `@description`, `@input`,
  * `@output`): the one source of its interface, read by plain code

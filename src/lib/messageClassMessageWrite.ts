@@ -32,9 +32,12 @@ import {
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IServerAdtClient } from './adtClientContract';
 import { classMessageOf } from './strategies/messageClassMessage';
+import type { Cleanup } from './strategies/safeFields';
+import type { LeftBehind } from './strategies/step';
 import {
   cleanupOf,
   failed,
+  type StepError,
   type StepResponse,
   succeeded,
 } from './strategies/stepResponse';
@@ -162,23 +165,56 @@ export async function inMessageClassMessageWindow<T>(
   return withBothNotes(inner, written);
 }
 
-/** `written` with the class's note first when both releases left one. */
+/** A note's warning, after the object whose lock it speaks of. */
+function namedWarning(note: Cleanup | LeftBehind): string {
+  const warning = 'warning' in note ? note.warning : undefined;
+  const object = 'object' in note ? note.object : undefined;
+  return [
+    ...(object === undefined ? [] : [`${object.type} ${object.name}`]),
+    warning ?? note.message ?? '',
+  ].join(': ');
+}
+
+/** The class's note with the message's beside it: the warning names both locks. */
+function bothNotes<C extends Cleanup | LeftBehind>(
+  ofClass: C,
+  ofMessage: Cleanup | LeftBehind,
+) {
+  return {
+    ...ofClass,
+    warning: `${namedWarning(ofClass)}; ${namedWarning(ofMessage)}`,
+    failures: [...(ofClass.failures ?? []), ...(ofMessage.failures ?? [])],
+  };
+}
+
+/** `written` with both notes when both releases left one, the write landed or refused. */
 function withBothNotes<T>(
   inner: StepResponse<T> | undefined,
   written: StepResponse<T>,
 ): StepResponse<T> {
-  if (inner === undefined || !written.ok) return written;
-  const ofClass = cleanupOf(inner);
-  const ofMessage = cleanupOf(written);
-  if (
-    ofClass === undefined ||
-    ofMessage === undefined ||
-    ofClass === ofMessage
-  ) {
-    return written;
+  if (inner === undefined) return written;
+  if (inner.ok && written.ok) {
+    const ofClass = cleanupOf(inner);
+    const ofMessage = cleanupOf(written);
+    return ofClass === undefined ||
+      ofMessage === undefined ||
+      ofClass === ofMessage
+      ? written
+      : succeeded(
+          written.getResult().value,
+          'message window',
+          bothNotes(ofClass, ofMessage),
+        );
   }
-  return succeeded(written.getResult().value, 'message window', {
-    ...ofClass,
-    failures: [...(ofClass.failures ?? []), ...(ofMessage.failures ?? [])],
-  });
+  if (inner.ok || written.ok) return written;
+  const error: StepError = inner.getError();
+  const refused: StepError = written.getError();
+  return error.cleanup === undefined ||
+    refused.cleanup === undefined ||
+    error.cleanup === refused.cleanup
+    ? written
+    : failed({
+        ...refused,
+        cleanup: bothNotes(error.cleanup, refused.cleanup),
+      });
 }

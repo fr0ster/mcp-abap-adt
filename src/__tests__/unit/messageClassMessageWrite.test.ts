@@ -354,17 +354,25 @@ describe('the message write: the lock window composed from one-request members',
     });
   }
 
-  it('both unlocks refused: the note names the class and carries both failures', async () => {
-    const { connection } = windowConnection({
-      unlockClass: { status: 500 },
-      unlockMessages: { status: 500 },
+  for (const [ending, put] of [
+    ['landed', undefined],
+    ['was refused', { status: 400 }],
+  ] as const) {
+    it(`both unlocks refused after the PUT ${ending}: the note names both locks and carries both failures`, async () => {
+      const { connection } = windowConnection({
+        ...(put === undefined ? {} : { put }),
+        unlockClass: { status: 500 },
+        unlockMessages: { status: 500 },
+      });
+      const result = await create(connection);
+      assert.equal(result.isError, put !== undefined);
+      const { cleanup } = JSON.parse(result.content[0]?.text ?? '');
+      assert.equal(cleanup.object.type, 'MESSAGE_CLASS');
+      assert.ok(cleanup.warning.includes('MESSAGE_CLASS ZMC: '));
+      assert.ok(cleanup.warning.includes('MESSAGE_CLASS_MESSAGE ZMC 001: '));
+      assert.equal(cleanup.failures.length, 2);
     });
-    const result = await create(connection);
-    assert.equal(result.isError, false);
-    const { cleanup } = JSON.parse(result.content[0]?.text ?? '');
-    assert.equal(cleanup.object.type, 'MESSAGE_CLASS');
-    assert.equal(cleanup.failures.length, 2);
-  });
+  }
 
   it('deleting a message the class does not hold is refused by name after the read: no lock, no write', async () => {
     const { connection, sent } = windowConnection();

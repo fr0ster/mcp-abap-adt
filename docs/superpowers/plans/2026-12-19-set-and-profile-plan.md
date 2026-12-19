@@ -17,7 +17,7 @@
 
 - A write reachable under `--set ro`: by a tool, a script, a nested script, a background run, or a profile switch.
 - `full` or `tiny` on a set differing from the former binary of that pair by any tool, prompt or instruction.
-- A code-starting tool slipping into `ro` together with the debugger.
+- A tool that changes a development object reachable under `ro`, or a run tool missing there.
 - A removed package still named in CI, Docker, registry files, install checks, docs or a dependency range.
 - An unknown set or profile, or a task the set cannot carry out, starting a server instead of stopping it.
 
@@ -26,10 +26,10 @@
 ### Task 1: `--set` and the profiles `tiny` and `full`
 **Files:** `src/lib/toolSet.ts`, `server-runtime/src/profiles.ts`, `src/lib/config/` (parameter tables, profiles), `guides/src/profiles.ts`, launchers, `BaseMcpServer`, prompts.
 - [ ] Record the current tool, prompt and instruction sets of `core`, `compact`, their `-ro` and tiny twins on every transport and system kind as fixtures.
-- [ ] Tests, each pair against its record: `rw`+`full` = the former binary; `ro`+`full` = the former `-ro` plus the debugger; `rw`+`tiny` = tiny; `ro`+`tiny` = tiny-ro, its scripts gaining the debugger. No parameter = `ro`+`tiny`.
-- [ ] Tests, the set: scripts, nested scripts and background runs under `ro` are refused a write under every profile and after a switch; no tool changes the set; a task the set cannot carry out stops the start naming `--set rw` and is not offered by `UseProfile`; env, YAML and CLI forms; the start log names both.
+- [ ] Tests, each pair against its record: `rw`+`full` = the former binary; `ro`+`full` = the former `-ro` plus the debugger and the tools that start code; `rw`+`tiny` = tiny; `ro`+`tiny` = tiny-ro, its scripts gaining the same. No parameter = `ro`+`tiny`.
+- [ ] Tests, the set: scripts, nested scripts and background runs under `ro` are refused a change of a development object under every profile and after a switch; no tool changes the set; a task the set cannot carry out stops the start naming `--set rw` and is not offered by `UseProfile`; env, YAML and CLI forms; the start log names both.
 - [ ] Implement; CHANGELOG; commit.
-- [ ] Live on E19: attach, stack, variables, detach under `ro` with `support/debug`, the program started outside the server.
+- [ ] Live on onprem: attach, stack, variables, detach under `ro` with `support/debug`; a class run and a unit test under `ro`.
 
 ### Task 2: Remove the eight packages
 **Files:** the eight package folders, root build and publish scripts, tsconfigs, CI and release workflows, Docker, `server-*.json`, install matrix, smoke scripts, tests that start those binaries.

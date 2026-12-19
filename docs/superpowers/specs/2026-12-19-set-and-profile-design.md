@@ -14,25 +14,36 @@ included.
 1. **Four binaries remain**: `mcp-abap-adt` (`core`), `mcp-abap-adt-http` (`http`), `mcp-abap-adt-compact`
    (`compact`), `mcp-abap-adt-compact-http` (`compact-http`). Removed: `core-ro`, `http-ro`, `compact-ro`,
    `compact-http-ro`, `tiny`, `tiny-ro`, `tiny-http`, `tiny-http-ro`. No `-rw` packages.
-2. **The set: `--set ro|rw`, default `ro`.** What may change: persistent objects. It bounds the model, its scripts
-   and background runs alike. The debugger changes the runtime and is in `ro`, whole; tools that start code (class
-   and program runs, unit tests, profiling) are in `rw`.
+2. **The set: `--set ro|rw`, default `ro`.** Writing code is `rw`, running code is `ro` (owner, 2026-12-19: SAP's own
+   division — a system closed for changes still runs its programs). `rw` is every tool that creates, changes,
+   activates, deletes or transports development objects. `ro` is the rest: reads, the debugger with its starts, class
+   and program runs, unit tests, profiling, ATC, the logoff of a leftover session (SAP ends it and releases its locks
+   itself). The set bounds the model, its scripts and background runs alike.
+   SAP guards the two apart: a user without developer rights may still run reports, and a report checks the user's
+   authorizations itself (`AUTHORITY-CHECK`). So what a program writes when it runs is bounded by the SAP user and
+   the program, not by the set; the docs say so, and nothing calls `ro` a promise that no data changes.
 3. **The profile: `--profile <name>`, default `tiny`.** What the model sees, within the set:
    - `tiny` — work with scripts, guides and resources, switching the profile;
    - `full` — every tool of the set;
    - the twelve task profiles — the tools their steps name.
    A script reaches the whole set under any profile.
-4. **The docs warn against `full`**: a long tool list gives the model a choice problem and it uses the server
+4. **`restrictions` adjust a set** (owner): `allow-actions`, `deny-actions` and `script-only-actions` are the third,
+   separate layer, unchanged. They narrow within the set for the model and scripts (a `ro` without runs:
+   `--deny-actions=RuntimeRun*` and the other run tools by name); an allow never adds a tool the set lacks. The docs
+   show the three layers together.
+5. **The docs warn against `full`**: a long tool list gives the model a choice problem and it uses the server
    inefficiently.
 
 ## Calls made here, for the owner to correct
 
-- **The set never changes while the server runs**: `UseProfile` switches profiles only. So `ro` is a guarantee under
-  every profile.
+- **The set never changes while the server runs**: `UseProfile` switches profiles only. So under `ro` no
+  development object is changed by the server, whatever the profile.
 - **`UseProfile` and `choose-profile` work under every profile but `full`**, which is there to be exactly the former
   list; they offer `tiny` and the task profiles.
-- **A task the set cannot carry out** (`change-activate`, `create-rap`, `run-code`, `trace-profile` on `ro`) stops
+- **A task the set cannot carry out** (`change-activate`, `create-rap`, whatever else is left without its steps) stops
   the start with words naming `--set rw`, and `UseProfile` does not offer it.
+- **The `[read-only]` tag stays off the tools that start code**: it tells a client and the analytics profiles what only
+  reads. Being in the `ro` set and being tagged a read are two things.
 - **Spelling**: CLI `--set`, env `MCP_SET`, YAML `set:`, beside `--profile`, `MCP_PROFILE`, `profile:`.
 - **HTTP** keeps today's rule: `--profile` sets the start, a switch lasts for its long session, with the warning.
 - **The eight packages are deprecated on npm**, each naming its replacement. Installed versions keep working.

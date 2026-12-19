@@ -55,7 +55,7 @@ compact tool set, onprem an ECC or S/4HANA system, cloud SAP BTP ABAP Cloud. Wha
 **Work with agents**
 - **MCP prompts**: with the guides, the prompt catalog — a prompt per use case and workaround, with the tools or as one script run, under the profile `tiny` the script runs alone — that a client shows as slash commands; with `--tool-prompts=on` (off by default since 26.6.0) also nine operation prompts — `create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used`, `transport` — each answering the tools to call in order, on onprem and cloud — [MCP Prompts](docs/user-guide/PROMPTS.md).
 - **Guides and the script library** (new in 26.6.0): every binary serves guides on what to call and how (`mcp-abap://guide/…`) and a library of ready scripts the model runs by their URI (`mcp-abap://library/…`), found through `ListResources` and the server's instructions; `--script-library=off` hides the library and `--guides=off` the guides — [Guides and the script library](docs/user-guide/GUIDES_AND_LIBRARY.md).
-- **Tool profiles** (new in 26.6.0) select the tools named in a task guide's steps and the tools that support its routes. Start with `--profile analytics/understand-development`, for example. The set and the access lists govern what scripts can call. [Tool profiles](docs/user-guide/ACCESS_RESTRICTIONS.md#tool-profiles).
+- **Tool profiles** (new in 26.6.0) select the tools of one kind of work: `analysis`, `development` or `support`. Start with `--profile analysis`, for example. The set and the access lists govern what scripts can call. [Tool profiles](docs/user-guide/ACCESS_RESTRICTIONS.md#tool-profiles).
 - **Terse answers**: every tool answers what the next call needs — TSV for a list, every row answered — and `detail` (`terse`, `medium`, `full`, `raw`) chooses the reading before the call — [Answers](#answers).
 - **Batch mode**: record independent calls and send them to SAP together in one ADT batch request (compact binaries) — [Batch Mode](docs/user-guide/BATCH_MODE.md).
 - **Read envelopes** (**new in 25.0.0**): collect independent read calls under an `envelope_handle` and send them to SAP together (core binaries) — [Envelopes in the core binaries](docs/user-guide/BATCH_MODE.md#envelopes-in-the-core-binaries).
@@ -226,7 +226,7 @@ object, and the model works through scripts.
 
 ```bash
 mcp-abap-adt --mcp=TRIAL --system-type=cloud --set rw                               # development objects may be changed
-mcp-abap-adt --mcp=TRIAL --system-type=cloud --profile analytics/change-impact      # the tools of one task
+mcp-abap-adt --mcp=TRIAL --system-type=cloud --profile analysis                     # the tools of one kind of work
 mcp-abap-adt --mcp=TRIAL --system-type=cloud --set rw --profile full                # every tool in the model's list
 ```
 
@@ -267,7 +267,7 @@ See [Handler Exporter](docs/architecture/HANDLER_EXPORTER.md) for the options, a
 
 ## Use Cases
 
-The guides provide twelve task pages with matching profiles.
+The guides provide twelve task pages in three groups; the profiles `analysis`, `development` and `support` hold the tools for them.
 
 - **Analytics** — understand a development, assess change impact, investigate data and customizing,
   analyze authorization, and assess quality and migration readiness.

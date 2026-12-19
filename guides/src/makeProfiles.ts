@@ -8,8 +8,10 @@
  * A use case's call grants its tool with the cluster of it, whole; a call a
  * script makes grants nothing. The part of a cluster that changes
  * development objects goes to `development` alone, and the set `ro` serves
- * none of it. Whatever breaks these rules fails the build, with the name of
- * what to correct.
+ * none of it; the tools that interfere with a running program go to
+ * `support` alone. A cluster is whole on every launch: each transport, kind
+ * of system and set. Whatever breaks these rules fails the build, with the
+ * name of what to correct.
  */
 import {
   isReadTool,
@@ -19,6 +21,7 @@ import {
 import type { FamilyClusters, ToolCluster } from './clusters/types.js';
 import type { ProfileTools } from './profiles.js';
 import {
+  type SystemKind,
   USE_CASE_PROFILES,
   type UseCase,
   type UseCaseCall,
@@ -34,6 +37,15 @@ export interface FamilyTool {
   readonly values: readonly string[];
 }
 
+/** One way a server of the family starts, with what it serves there. */
+export interface Launch {
+  readonly set: 'rw' | 'ro';
+  readonly transport: 'stdio' | 'http';
+  readonly systemType: SystemKind;
+  /** The members served, as a grant names them. */
+  readonly members: ReadonlySet<string>;
+}
+
 /** Every tool of a family, whatever the transport and the kind of system. */
 export interface ToolFamily {
   readonly name: Family;
@@ -44,6 +56,8 @@ export interface ToolFamily {
   readonly underRo: ReadonlySet<string>;
   /** The members that read and change nothing. */
   readonly reads: ReadonlySet<string>;
+  /** Every launch of the family, each with its own members. */
+  readonly launches: readonly Launch[];
 }
 
 /** The compact tools split by the object type, although they have an action. */
@@ -80,21 +94,29 @@ function membersOf(view: ProviderView, tool: string): readonly string[] {
   );
 }
 
-/**
- * The family the views of its sets hold together: `rw` of the whole set,
- * `ro` of the set `ro`, each over every transport and kind of system.
- */
+/** A launch with the view its server offers the model. */
+export interface LaunchView extends Omit<Launch, 'members'> {
+  readonly view: ProviderView;
+}
+
+/** The family the views of its launches hold together. */
 export function familyOf(
   name: Family,
-  rw: readonly ProviderView[],
-  ro: readonly ProviderView[],
+  views: readonly LaunchView[],
 ): ToolFamily {
   const tools = new Map<string, FamilyTool>();
   const members = new Set<string>();
   const underRo = new Set<string>();
   const reads = new Set<string>();
-  for (const view of rw) {
+  const launches = views.map(({ view, set, transport, systemType }): Launch => {
+    const served = new Set<string>();
     for (const [tool, listed] of view.modelTools) {
+      for (const member of membersOf(view, tool)) {
+        served.add(member);
+        if (set === 'ro') underRo.add(member);
+        else if (isReadTool(listed)) reads.add(member);
+      }
+      if (set === 'ro') continue;
       const split = splitOf(view, tool);
       const known = tools.get(tool)?.values ?? [];
       tools.set(
@@ -106,18 +128,69 @@ export function familyOf(
               values: [...new Set([...known, ...split.values])],
             },
       );
-      for (const member of membersOf(view, tool)) {
-        members.add(member);
-        if (isReadTool(listed)) reads.add(member);
-      }
     }
+    if (set === 'rw') for (const member of served) members.add(member);
+    return { set, transport, systemType, members: served };
+  });
+  return { name, tools, members, underRo, reads, launches };
+}
+
+/** The launches a fault holds on, in words: all of them, or each. */
+function launchWords(
+  family: ToolFamily,
+  launches: readonly Pick<Launch, 'set' | 'transport' | 'systemType'>[],
+): string {
+  return launches.length === family.launches.length
+    ? 'every launch'
+    : launches
+        .map(
+          ({ set, transport, systemType }) =>
+            `${systemType} ${transport} ${set}`,
+        )
+        .join(', ');
+}
+
+/**
+ * The members of `cluster` a server started so serves none of by design:
+ * the writing part under `ro`, the on-premise part on cloud.
+ */
+function absentOn(
+  cluster: ToolCluster,
+  { set, systemType }: Launch,
+): readonly string[] {
+  return [
+    ...(set === 'ro' ? (cluster.writes ?? []) : []),
+    ...(systemType === 'cloud' ? (cluster.onprem ?? []) : []),
+  ];
+}
+
+/**
+ * The parts of `cluster` missing beside the members `held` on each launch,
+ * one fault per set of missing members, with the launches it holds on.
+ */
+function missingParts(
+  family: ToolFamily,
+  cluster: ToolCluster,
+  held: (launch: Launch) => ReadonlySet<string>,
+  leftOut: readonly string[],
+): readonly { readonly missing: string; readonly launches: string }[] {
+  const found = new Map<string, Launch[]>();
+  for (const launch of family.launches) {
+    const there = held(launch);
+    if (!cluster.members.some((member) => there.has(member))) continue;
+    const absent = [...leftOut, ...absentOn(cluster, launch)];
+    const missing = cluster.members
+      .filter((member) => !there.has(member) && !absent.includes(member))
+      .join(', ');
+    if (missing === '') continue;
+    const launches = found.get(missing) ?? [];
+    launches.push(launch);
+    found.set(missing, launches);
   }
-  for (const view of ro) {
-    for (const tool of view.modelTools.keys()) {
-      for (const member of membersOf(view, tool)) underRo.add(member);
-    }
-  }
-  return { name, tools, members, underRo, reads };
+  return [...found].map(([missing, launches]) => ({
+    missing,
+    launches: launchWords(family, launches),
+  }));
 }
 
 /** Fails the build with every fault found, one per line. */
@@ -127,8 +200,10 @@ function refuseFaults(faults: readonly string[]): void {
 
 /**
  * Checks the clusters of a family: every tool of it is in one cluster or
- * stands alone, none in two places, every name is a tool of the family, and
- * a cluster's `writes` are exactly its members the set `ro` does not serve.
+ * stands alone, none in two places, every name is a tool of the family, a
+ * cluster's `writes` are exactly its members the set `ro` does not serve,
+ * its `onprem` ones are served on no cloud system, and the others are
+ * served together on every launch that serves one of them.
  */
 export function checkClusters(
   family: ToolFamily,
@@ -159,10 +234,40 @@ export function checkClusters(
         );
       }
     }
-    for (const member of cluster.writes ?? []) {
-      if (!cluster.members.includes(member)) {
-        faults.push(`${where} has not the member ${member} of its writes`);
+    for (const part of ['writes', 'onprem'] as const) {
+      for (const member of cluster[part] ?? []) {
+        if (!cluster.members.includes(member)) {
+          faults.push(`${where} has not the member ${member} of its ${part}`);
+        }
       }
+    }
+    for (const member of cluster.onprem ?? []) {
+      const cloud = family.launches.some(
+        ({ systemType, members }) =>
+          systemType === 'cloud' && members.has(member),
+      );
+      if (cloud) {
+        faults.push(
+          `${where} has ${member} among its onprem, and cloud serves it`,
+        );
+      }
+    }
+    for (const { missing, launches } of missingParts(
+      family,
+      cluster,
+      ({ members }) => members,
+      [],
+    )) {
+      faults.push(
+        `${where} is served in part on ${launches}; missing: ${missing}`,
+      );
+    }
+  }
+  for (const member of clusters.supportOnly) {
+    if (!family.members.has(member)) {
+      faults.push(
+        `the tools of support alone name ${member}, which ${family.name} has not`,
+      );
     }
   }
   for (const member of clusters.alone) place(member, 'the tools alone');
@@ -198,6 +303,35 @@ export function grantOf(
   return `${call.tool}.${value}`;
 }
 
+/**
+ * Checks that every server serves what the use cases call: a call without
+ * `system` on every launch of the whole set, one with it on that kind of
+ * system.
+ */
+export function checkCalls(
+  family: ToolFamily,
+  useCases: readonly UseCase[],
+): void {
+  const faults: string[] = [];
+  for (const useCase of useCases) {
+    for (const call of useCase[family.name]) {
+      const member = grantOf(family, useCase, call);
+      const without = family.launches.filter(
+        ({ set, systemType, members }) =>
+          set === 'rw' &&
+          (call.system === undefined || call.system === systemType) &&
+          !members.has(member),
+      );
+      if (without.length > 0) {
+        faults.push(
+          `the use case ${useCase.name} calls ${member}, which is not served on ${launchWords(family, without)}`,
+        );
+      }
+    }
+  }
+  refuseFaults(faults);
+}
+
 /** What a profile that changes no development object leaves out of `cluster`. */
 function leftOut(
   profile: UseCaseProfile,
@@ -206,9 +340,30 @@ function leftOut(
   return profile === 'development' ? [] : (cluster.writes ?? []);
 }
 
+/** Why `profile` does not grant `member`; `undefined` where it may. */
+function refusalOf(
+  family: ToolFamily,
+  clusters: FamilyClusters,
+  profile: UseCaseProfile,
+  member: string,
+): string | undefined {
+  switch (profile) {
+    case 'analysis':
+      return family.reads.has(member) ? undefined : 'it only reads';
+    case 'support':
+      return family.underRo.has(member)
+        ? undefined
+        : 'it changes no development object';
+    case 'development':
+      return clusters.supportOnly.includes(member)
+        ? 'to interfere with a running program belongs to support'
+        : undefined;
+  }
+}
+
 /**
- * Checks that `grants` holds every cluster it has a member of whole, under
- * the whole set and under `ro`, but for the writing part left out.
+ * Checks that `grants` holds every cluster it has a member of whole, on
+ * every launch, but for what the profile and that launch leave out.
  */
 export function checkWhole(
   family: ToolFamily,
@@ -216,26 +371,19 @@ export function checkWhole(
   profile: UseCaseProfile,
   grants: readonly string[],
 ): void {
-  const faults: string[] = [];
-  for (const set of ['rw', 'ro'] as const) {
-    const held = new Set(
-      set === 'rw' ? grants : grants.filter((each) => family.underRo.has(each)),
-    );
-    for (const cluster of clusters.clusters) {
-      if (!cluster.members.some((member) => held.has(member))) continue;
-      const out =
-        set === 'rw' ? leftOut(profile, cluster) : (cluster.writes ?? []);
-      const missing = cluster.members.filter(
-        (member) => !held.has(member) && !out.includes(member),
-      );
-      if (missing.length > 0) {
-        faults.push(
-          `the profile ${profile} holds a part of the cluster ${cluster.name} (${family.name}, ${set}); missing: ${missing.join(', ')}`,
-        );
-      }
-    }
-  }
-  refuseFaults(faults);
+  refuseFaults(
+    clusters.clusters.flatMap((cluster) =>
+      missingParts(
+        family,
+        cluster,
+        ({ members }) => new Set(grants.filter((each) => members.has(each))),
+        leftOut(profile, cluster),
+      ).map(
+        ({ missing, launches }) =>
+          `the profile ${profile} holds a part of the cluster ${cluster.name} of ${family.name} on ${launches}; missing: ${missing}`,
+      ),
+    ),
+  );
 }
 
 /**
@@ -255,28 +403,21 @@ export function makeProfile(
     for (const call of useCase[family.name]) {
       const called = grantOf(family, useCase, call);
       if (call.inScript === true) continue;
+      const says = `the use case ${useCase.name} calls ${called}`;
+      const refused = refusalOf(family, clusters, profile, called);
+      if (refused !== undefined) {
+        throw new Error(`${says}, which ${profile} does not grant: ${refused}`);
+      }
       const cluster = clusters.clusters.find(({ members }) =>
         members.includes(called),
       );
       const out = cluster === undefined ? [] : leftOut(profile, cluster);
-      const refused =
-        profile === 'analysis'
-          ? !family.reads.has(called)
-          : profile === 'support' && !family.underRo.has(called);
-      if (refused) {
-        throw new Error(
-          `the use case ${useCase.name} calls ${called}, which ${profile} does not grant: ${
-            profile === 'analysis'
-              ? 'it only reads'
-              : 'it changes no development object'
-          }`,
-        );
-      }
       for (const member of cluster?.members ?? [called]) {
         if (out.includes(member)) continue;
-        if (profile === 'analysis' && !family.reads.has(member)) {
+        const brought = refusalOf(family, clusters, profile, member);
+        if (brought !== undefined) {
           throw new Error(
-            `the use case ${useCase.name} calls ${called}, whose cluster ${cluster?.name} brings ${member}, which ${profile} does not grant: it only reads`,
+            `${says}, whose cluster ${cluster?.name} brings ${member}, which ${profile} does not grant: ${brought}`,
           );
         }
         grants.add(member);
@@ -295,6 +436,7 @@ export function makeProfiles(
   useCases: readonly UseCase[],
 ): ProfileTools {
   checkClusters(family, clusters);
+  checkCalls(family, useCases);
   const made: { [profile in UseCaseProfile]?: readonly string[] } = {};
   for (const profile of USE_CASE_PROFILES) {
     const grants = makeProfile(family, clusters, useCases, profile);

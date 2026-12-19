@@ -125,9 +125,9 @@ Unpack the archive anywhere and start it as an MCP client would start the npm se
 mcp-abap-adt --env-path=<your .env> --system-type=<onprem|cloud> --profile full
 ```
 
-Choose a profile here: `--profile full`, or a task such as `support/debug`. The default, `tiny`, works through scripts,
+Choose a profile here: `--profile full`, or a kind of work such as `support`. The default, `tiny`, works through scripts,
 and without them the model sees only the guides, `ListResources`, `ReadResource` and `UseProfile`, and reaches SAP only
-after it switched to a task. To change development objects, add `--set rw`. See
+after it switched to another profile. To change development objects, add `--set rw`. See
 [Three layers](../user-guide/ACCESS_RESTRICTIONS.md#three-layers-set-profile-restrictions).
 
 Everything else — destinations, `.env`, authentications, the HTTP transport — is the npm server's: see

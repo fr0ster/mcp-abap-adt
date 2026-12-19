@@ -906,8 +906,8 @@ what the launch's restrictions allow, whatever the profile.
 write a specification, review a change before activation, find a business rule, find the enhancements
 and BAdIs of a process, trace a field, find a reusable API, check a transport's contents, compare
 versions, explain a RAP application or an OData service, describe a package, find the authorizations
-the code checks, and check data against an assumption. Tools of no use apart come together, such as a
-version list with the source and the comparison of its versions. It grants only `[read-only]` SAP
+the code checks, and check data against an assumption. Tools of no use apart come together, such as
+the list of stored ATC results with the read of one. It grants only `[read-only]` SAP
 tools, under `--set rw` too.
 
 `development` and `support` serve the tools named in the steps of its group's pages the set serves, including the steps of any workaround

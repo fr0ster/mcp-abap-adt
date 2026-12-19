@@ -20,6 +20,8 @@ export interface ToolCluster {
    * useful without them.
    */
   readonly writes?: readonly string[];
+  /** The members served on premise alone; on cloud the cluster is the others. */
+  readonly onprem?: readonly string[];
 }
 
 /**
@@ -30,4 +32,10 @@ export interface FamilyClusters {
   readonly clusters: readonly ToolCluster[];
   /** Tools that are of use by themselves: a call brings the tool and nothing else. */
   readonly alone: readonly string[];
+  /**
+   * The ones that interfere with a running program (a debug variable
+   * changed, the stopped program ended): `support` holds them, and no other
+   * profile.
+   */
+  readonly supportOnly: readonly string[];
 }

@@ -95,15 +95,15 @@ npm install -g @mcp-abap-adt/core
 | Layer | Decides | Set by |
 | --- | --- | --- |
 | **Set**: `ro`, `rw` | what may change development objects, for the model and its scripts | the start; nothing changes it while the server runs |
-| **Profile**: `tiny`, `full`, a task | what the model sees | the start; `UseProfile` switches it |
+| **Profile**: `tiny`, `full`, a kind of work | what the model sees | the start; `UseProfile` switches it |
 | **Restrictions**: allow, deny, script-only | what the administrator takes away | the start |
 
 Two consequences for an existing configuration:
 
 - **An allow list written for the former full list needs `--profile full`** to mean the same for the model. Under `tiny`
   the model's list is fixed, and the lists decide only what its scripts may call.
-- **A task can need the other set.** `development/change-activate` and `development/create-rap` change development
-  objects: they need `--set rw` and stop the start under `ro`.
+- **`development` can need the other set.** It changes development objects only with `--set rw`. Under `ro` it starts
+  without its writing tools and still runs code.
 
 How the layers work together: [Access restrictions](user-guide/ACCESS_RESTRICTIONS.md#three-layers-set-profile-restrictions).
 
@@ -264,9 +264,8 @@ until you turn them back on.
 
 ## Tool profiles (new)
 
-Beside `tiny` and `full`, `--profile` takes the name of a task, for example
-`--profile analytics/understand-development`: the model then sees the tools that task's guide names. Twelve tasks are
-shipped, and YAML `profiles` holds your own. The set and the restrictions still apply. See
+Beside `tiny` and `full`, `--profile` takes a kind of work, for example `--profile analysis`: the model then sees the
+tools that work needs. Three are shipped, `analysis`, `development` and `support`, and YAML `profiles` holds your own. The set and the restrictions still apply. See
 [Tool profiles](user-guide/ACCESS_RESTRICTIONS.md#tool-profiles).
 
 - **The instructions name no run where none is served**: a server whose model is not served the run tool (`RunScript`,

@@ -66,6 +66,12 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
         'HandlerUpdatePartial.PROGRAM',
         'HandlerActivate.PROGRAM',
       ],
+      onprem: [
+        'HandlerLock.PROGRAM',
+        'HandlerUpdate.PROGRAM',
+        'HandlerUpdatePartial.PROGRAM',
+        'HandlerActivate.PROGRAM',
+      ],
     },
     {
       name: 'change-include',
@@ -189,16 +195,21 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
       ],
     },
     {
+      // The technical settings are activated with their table.
       name: 'change-table',
       members: [
         'HandlerLock.TABLE',
         'HandlerUpdate.TABLE',
+        'HandlerLock.TABLE_SETTINGS',
+        'HandlerUpdate.TABLE_SETTINGS',
         'HandlerCheckRun.TABLE',
         'HandlerActivate.TABLE',
       ],
       writes: [
         'HandlerLock.TABLE',
         'HandlerUpdate.TABLE',
+        'HandlerLock.TABLE_SETTINGS',
+        'HandlerUpdate.TABLE_SETTINGS',
         'HandlerActivate.TABLE',
       ],
     },
@@ -311,12 +322,6 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
         'HandlerActivate.FUNCTION_GROUP_TEXT_ELEMENTS',
       ],
     },
-    // Activated with the table.
-    {
-      name: 'change-table-settings',
-      members: ['HandlerLock.TABLE_SETTINGS', 'HandlerUpdate.TABLE_SETTINGS'],
-      writes: ['HandlerLock.TABLE_SETTINGS', 'HandlerUpdate.TABLE_SETTINGS'],
-    },
     // The description of the group.
     {
       name: 'change-function-group',
@@ -410,11 +415,13 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
       name: 'delete-program',
       members: ['HandlerDeletionCheck.PROGRAM', 'HandlerDelete.PROGRAM'],
       writes: ['HandlerDelete.PROGRAM'],
+      onprem: ['HandlerDelete.PROGRAM'],
     },
     {
       name: 'delete-include',
       members: ['HandlerDeletionCheck.INCLUDE', 'HandlerDelete.INCLUDE'],
       writes: ['HandlerDelete.INCLUDE'],
+      onprem: ['HandlerDelete.INCLUDE'],
     },
     {
       name: 'delete-interface',
@@ -527,13 +534,6 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
         'HandlerDebugStep.stepReturn',
         'HandlerDebugStep.stepContinue',
         'HandlerDebugStep.setStackPosition',
-      ],
-    },
-    {
-      name: 'debug-interfere',
-      members: [
-        'HandlerDebugMaintain.setVariableValue',
-        'HandlerDebugSession.terminateDebuggee',
       ],
     },
     {
@@ -753,6 +753,8 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     'HandlerProfileRun',
     'HandlerProfileSchedule',
     // The debugger, beside its clusters.
+    'HandlerDebugMaintain.setVariableValue',
+    'HandlerDebugSession.terminateDebuggee',
     'HandlerDebugSession.checkListener',
     'HandlerDebugSession.setDebuggerSettings',
     'HandlerDebugSession.terminateDebugger',
@@ -774,5 +776,9 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
     // Scripts.
     'HandlerScriptRuns',
     'WriteScript',
+  ],
+  supportOnly: [
+    'HandlerDebugMaintain.setVariableValue',
+    'HandlerDebugSession.terminateDebuggee',
   ],
 };

@@ -163,6 +163,9 @@ describe('HandlerActivate: the text elements', () => {
   ] as const;
   for (const variant of ['onprem', 'cloud'] as const) {
     for (const [objectType, name, sent] of cases) {
+      // ABAP Cloud holds no program of the customer's: below.
+      if (variant === 'cloud' && objectType === 'PROGRAM_TEXT_ELEMENTS')
+        continue;
       it(`activates ${objectType} at its address (${variant})`, async () => {
         const { connection, requests } = system(variant);
         const result = await handleHandlerActivate(
@@ -178,15 +181,6 @@ describe('HandlerActivate: the text elements', () => {
       });
     }
   }
-
-  it('offers the three on both variants', () => {
-    for (const variant of ['onprem', 'cloud'] as const) {
-      const members = TOOL_DEFINITION.variants[variant].members ?? [];
-      for (const [objectType] of cases) {
-        assert.ok(members.includes(objectType), `${objectType} on ${variant}`);
-      }
-    }
-  });
 
   for (const [objectType, name] of cases) {
     it(`refuses ${objectType} on a stated legacy system, with nothing sent`, async () => {
@@ -339,6 +333,25 @@ describe("HandlerUpdate: the sub-resources under the caller's lock", () => {
     const names = readOnlyToolNames();
     assert.ok(names.has('HandlerGet'));
     assert.ok(!names.has('HandlerUpdate'));
+  });
+});
+
+describe('HandlerActivate: the text elements of a program', () => {
+  it('are offered on premise and not on the cloud, where nothing writes them', async () => {
+    const membersOn = (variant: 'onprem' | 'cloud') =>
+      TOOL_DEFINITION.variants[variant].members ?? [];
+    assert.ok(membersOn('onprem').includes('PROGRAM_TEXT_ELEMENTS'));
+    assert.ok(!membersOn('cloud').includes('PROGRAM_TEXT_ELEMENTS'));
+    assert.ok(membersOn('cloud').includes('FUNCTION_GROUP_TEXT_ELEMENTS'));
+    const { connection, requests } = system('cloud');
+    await assert.rejects(
+      handleHandlerActivate(
+        { connection, logger: undefined },
+        { object_type: 'PROGRAM_TEXT_ELEMENTS', object_name: 'ZPROG_X' },
+      ),
+      /PROGRAM_TEXT_ELEMENTS/,
+    );
+    assert.deepEqual(requests, []);
   });
 });
 

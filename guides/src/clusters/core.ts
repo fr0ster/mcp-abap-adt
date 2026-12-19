@@ -78,102 +78,7 @@ export const CORE_CLUSTERS: FamilyClusters = {
       members: ['UpdatePackage', 'CheckPackage'],
       writes: ['UpdatePackage'],
     },
-    {
-      name: 'activate-together',
-      members: ['ActivateObjects', 'GetInactiveObjects'],
-      writes: ['ActivateObjects'],
-    },
     // Reading.
-    // The outline names the addresses and refs a part is read by.
-    {
-      name: 'read-source-parts',
-      members: ['GetObjectOutline', 'GetSourcePart'],
-    },
-    // The list gives the content addresses the two others take.
-    {
-      name: 'object-versions',
-      members: [
-        'GetObjectVersions',
-        'GetObjectVersionSource',
-        'GetObjectVersionDiff',
-      ],
-    },
-    {
-      name: 'class-versions',
-      members: [
-        'GetClassVersions',
-        'GetClassVersionSource',
-        'GetClassVersionDiff',
-      ],
-    },
-    {
-      name: 'program-versions',
-      members: [
-        'GetProgramVersions',
-        'GetProgramVersionSource',
-        'GetProgramVersionDiff',
-      ],
-    },
-    {
-      name: 'interface-versions',
-      members: [
-        'GetInterfaceVersions',
-        'GetInterfaceVersionSource',
-        'GetInterfaceVersionDiff',
-      ],
-    },
-    {
-      name: 'function-module-versions',
-      members: [
-        'GetFunctionModuleVersions',
-        'GetFunctionModuleVersionSource',
-        'GetFunctionModuleVersionDiff',
-      ],
-    },
-    {
-      name: 'table-versions',
-      members: [
-        'GetTableVersions',
-        'GetTableVersionSource',
-        'GetTableVersionDiff',
-      ],
-    },
-    {
-      name: 'structure-versions',
-      members: [
-        'GetStructureVersions',
-        'GetStructureVersionSource',
-        'GetStructureVersionDiff',
-      ],
-    },
-    {
-      name: 'ddl-versions',
-      members: ['GetDdlVersions', 'GetDdlVersionSource', 'GetDdlVersionDiff'],
-    },
-    {
-      name: 'behavior-definition-versions',
-      members: [
-        'GetBehaviorDefinitionVersions',
-        'GetBehaviorDefinitionVersionSource',
-        'GetBehaviorDefinitionVersionDiff',
-      ],
-    },
-    {
-      name: 'metadata-extension-versions',
-      members: [
-        'GetMetadataExtensionVersions',
-        'GetMetadataExtensionVersionSource',
-        'GetMetadataExtensionVersionDiff',
-      ],
-    },
-    {
-      name: 'type-group-versions',
-      members: [
-        'GetTypeGroupVersions',
-        'GetTypeGroupVersionSource',
-        'GetTypeGroupVersionDiff',
-      ],
-    },
     {
       name: 'read-envelope',
       members: [
@@ -230,10 +135,6 @@ export const CORE_CLUSTERS: FamilyClusters = {
         'DebugStep',
         'DebugStop',
       ],
-    },
-    {
-      name: 'debug-interfere',
-      members: ['DebugSetVariable', 'DebugTerminate'],
     },
     {
       name: 'debug-watchpoints',
@@ -326,6 +227,44 @@ export const CORE_CLUSTERS: FamilyClusters = {
     'GetEnhancementImpl',
     'GetObjectDraft',
     'GetTableTypeVersions',
+    // Version histories: the list alone says what changed when, and where.
+    'GetObjectVersions',
+    'GetObjectVersionSource',
+    'GetObjectVersionDiff',
+    'GetClassVersions',
+    'GetClassVersionSource',
+    'GetClassVersionDiff',
+    'GetProgramVersions',
+    'GetProgramVersionSource',
+    'GetProgramVersionDiff',
+    'GetInterfaceVersions',
+    'GetInterfaceVersionSource',
+    'GetInterfaceVersionDiff',
+    'GetFunctionModuleVersions',
+    'GetFunctionModuleVersionSource',
+    'GetFunctionModuleVersionDiff',
+    'GetTableVersions',
+    'GetTableVersionSource',
+    'GetTableVersionDiff',
+    'GetStructureVersions',
+    'GetStructureVersionSource',
+    'GetStructureVersionDiff',
+    'GetDdlVersions',
+    'GetDdlVersionSource',
+    'GetDdlVersionDiff',
+    'GetBehaviorDefinitionVersions',
+    'GetBehaviorDefinitionVersionSource',
+    'GetBehaviorDefinitionVersionDiff',
+    'GetMetadataExtensionVersions',
+    'GetMetadataExtensionVersionSource',
+    'GetMetadataExtensionVersionDiff',
+    'GetTypeGroupVersions',
+    'GetTypeGroupVersionSource',
+    'GetTypeGroupVersionDiff',
+    // The outline alone says what an object consists of.
+    'GetObjectOutline',
+    'GetSourcePart',
+    'GetInactiveObjects',
     // Reading a unit by its name, and lists of units.
     'GetClassDefinition',
     'ListClassMethods',
@@ -405,6 +344,7 @@ export const CORE_CLUSTERS: FamilyClusters = {
     'UpdateMessageClass',
     'UpdateMessageClassMessage',
     // Activating one object: the updates and ActivateObjects do it too.
+    'ActivateObjects',
     'ActivateClass',
     'ActivateInterface',
     'ActivateProgram',
@@ -483,6 +423,8 @@ export const CORE_CLUSTERS: FamilyClusters = {
     'RuntimeListSystemMessages',
     'RuntimeGetGatewayErrorLog',
     // The debugger, beside its clusters.
+    'DebugSetVariable',
+    'DebugTerminate',
     'DebugTakeOverListener',
     'DebugListBreakpoints',
     'DebugStepToLine',
@@ -504,4 +446,5 @@ export const CORE_CLUSTERS: FamilyClusters = {
     'RunScripts',
     'WriteScript',
   ],
+  supportOnly: ['DebugSetVariable', 'DebugTerminate'],
 };

@@ -16,10 +16,11 @@
  * packages, and a test in each package fails when the committed file
  * differs from its sources. It reads the repository's sources (`tsx` with
  * `tsconfig.paths.json`), so it needs no build, and never a file it writes.
- * A file already current is left untouched. Plain code, no pattern.
+ * A file already current is left untouched. With `CI` set nothing is
+ * written: a file that is not current ends the run with its name, so a
+ * build there never repairs what was not committed. Plain code, no pattern.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { COMPACT_CLUSTERS } from '../guides/src/clusters/compact';
 import { CORE_CLUSTERS } from '../guides/src/clusters/core';
@@ -27,6 +28,7 @@ import { makeClientPieces, makeGuidePieces } from '../guides/src/makePieces';
 import { makeProfiles, uncalledMembers } from '../guides/src/makeProfiles';
 import { SHIPPED_USE_CASES } from '../guides/src/useCases/index';
 import { makeShippedPieces } from '../script-library/src/makePieces';
+import { writeGenerated } from './lib/generatedFile';
 import { toolFamily } from './lib/toolFamilies';
 
 const ROOT = resolve(__dirname, '..');
@@ -58,15 +60,15 @@ function formatted(file: string, source: string): string {
   return run.stdout;
 }
 
-/** Writes `file` (from the repository root) where it is not current. */
+/** Writes `file` (from the repository root) where it is not current; under CI it fails instead. */
 function write(file: string, parts: readonly string[]): void {
-  const target = join(ROOT, file);
-  const text = formatted(file, parts.join('\n'));
-  const current = existsSync(target) && readFileSync(target, 'utf8') === text;
-  if (!current) writeFileSync(target, text);
-  console.error(
-    `pieces:generate: ${file} ${current ? 'is current' : 'written'}`,
+  const state = writeGenerated(
+    ROOT,
+    file,
+    formatted(file, parts.join('\n')),
+    process.env.CI,
   );
+  console.error(`pieces:generate: ${file} ${state}`);
 }
 
 const library = makeShippedPieces();

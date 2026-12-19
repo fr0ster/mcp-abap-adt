@@ -83,8 +83,11 @@ use cases (`src/useCases/`: a goal with the calls that reach it, on core and on 
 (`src/clusters/`: tools of no use apart, such as a lock with its write, check and activation). `npm run
 pieces:generate` writes them into `src/profilePieces.ts`, which is committed; `useCaseProfiles.test.ts`
 fails when it differs. A server picks from them what its set serves. The generator stops, naming what to
-correct, where a use case calls a tool its family has not, where a tool is in no cluster and not listed
-as standing alone, and where a profile holds a part of a cluster; it lists the members no use case calls.
+correct, where a use case calls a tool its family has not, or that a kind of system does not serve and the call
+does not say so; where a tool is in no cluster and not listed as standing alone; where a transport, a kind of
+system or a set leaves a profile a part of a cluster; and where `development` would change a debug variable or end
+the debugged program, which `support` alone holds. It lists the members no use case calls. With the variable `CI`
+set it writes nothing and ends with the name of a file that is not current.
 `analysis` is made so; `development` and `support` have no use case yet and take their tools from their
 pages (`src/formerProfiles.ts`).
 

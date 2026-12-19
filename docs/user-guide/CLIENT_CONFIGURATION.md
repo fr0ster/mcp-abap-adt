@@ -21,14 +21,14 @@ For stdio, the client starts the server itself: `mcp-abap-adt` (or `mcp-abap-adt
 
 **Which tools the client gets** is chosen in the same arguments. Without a word of it the server starts with
 `--set ro --profile tiny`: it changes no development object, and the model works through scripts. Add `--set rw` to let
-it change them, and `--profile full` or a task's name for another list, for example:
+it change them, and `--profile full`, `analysis`, `development` or `support` for another list, for example:
 
 ```json
 {
   "mcpServers": {
     "abap": {
       "command": "mcp-abap-adt",
-      "args": ["--mcp=<destination>", "--system-type=onprem", "--set=rw", "--profile=development/change-activate"]
+      "args": ["--mcp=<destination>", "--system-type=onprem", "--set=rw", "--profile=development"]
     }
   }
 }

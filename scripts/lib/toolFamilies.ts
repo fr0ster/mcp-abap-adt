@@ -12,7 +12,6 @@ import {
   compactDataEntries,
   compactReadOnlyEntries,
 } from '@mcp-abap-adt/compact-readonly-entries';
-import type { ProviderView } from '@mcp-abap-adt/lib/embeddable';
 import {
   compactReadOnlyToolSetOf,
   compactToolSetOf,
@@ -24,15 +23,19 @@ import {
 import {
   type Family,
   familyOf,
+  type LaunchView,
   type ToolFamily,
 } from '../../guides/src/makeProfiles';
 
-/** The views of `set` on every transport and kind of system. */
-function viewsOf(set: ToolSet): ProviderView[] {
+/** The launches of a family's set `rw` or `ro`, on every transport and kind of system. */
+function launchesOf(set: 'rw' | 'ro', tools: ToolSet): LaunchView[] {
   return (['stdio', 'http'] as const).flatMap((transport) =>
-    (['onprem', 'cloud'] as const).map((systemType) =>
-      setProviderView(
-        set,
+    (['onprem', 'cloud'] as const).map((systemType) => ({
+      set,
+      transport,
+      systemType,
+      view: setProviderView(
+        tools,
         transport,
         { dataTools: true },
         {
@@ -43,29 +46,33 @@ function viewsOf(set: ToolSet): ProviderView[] {
           systemType,
         },
       ),
-    ),
+    })),
   );
 }
 
 /** The tools of `name`, the whole set beside the set `ro`. */
 export function toolFamily(name: Family): ToolFamily {
   return name === 'core'
-    ? familyOf(name, viewsOf(fullToolSet), viewsOf(fullReadOnlyToolSet))
-    : familyOf(
-        name,
-        viewsOf(
+    ? familyOf(name, [
+        ...launchesOf('rw', fullToolSet),
+        ...launchesOf('ro', fullReadOnlyToolSet),
+      ])
+    : familyOf(name, [
+        ...launchesOf(
+          'rw',
           compactToolSetOf({
             readOnly: compactReadOnlyEntries,
             data: compactDataEntries,
             modify: compactModifyEntries,
           }),
         ),
-        viewsOf(
+        ...launchesOf(
+          'ro',
           compactReadOnlyToolSetOf({
             readOnly: compactReadOnlyEntries,
             data: compactDataEntries,
             run: compactRunEntries,
           }),
         ),
-      );
+      ]);
 }

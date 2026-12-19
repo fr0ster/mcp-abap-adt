@@ -199,8 +199,8 @@ choose the tools, so remove it;` and goes on (here as stdio names the commands; 
 |---|---|
 | `readonly` | the readonly tools (with system and search), beside the runs and the debugger, are served by `mcp-abap-adt` (`@mcp-abap-adt/core`) with --profile full |
 | `high` | the high tools are served, beside the readonly ones, by `mcp-abap-adt` (`@mcp-abap-adt/core`) with --set rw --profile full |
-| `debug` (core family) | the debugger is served by `mcp-abap-adt` (`@mcp-abap-adt/core`) with --profile support/debug or --profile full |
-| `debug` (compact family) | the compact debugger is served by `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) with --profile support/debug or --profile full |
+| `debug` (core family) | the debugger is served by `mcp-abap-adt` (`@mcp-abap-adt/core`) with --profile support or --profile full |
+| `debug` (compact family) | the compact debugger is served by `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) with --profile support or --profile full |
 | `ro` | the compact tools that change no development object are served by `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) with --profile full |
 | `rw` | all compact tools are served by `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) with --set rw --profile full |
 | `compact` | the compact tools are served by `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) with --set rw --profile full, those of the set ro with --profile full |

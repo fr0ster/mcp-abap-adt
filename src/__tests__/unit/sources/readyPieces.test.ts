@@ -14,7 +14,7 @@
  * Runs in the unit suite: it reads source files of the repository.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import * as ts from 'typescript';
@@ -93,7 +93,25 @@ const WORDING = [
   'workarounds',
 ].map((name) => `guides/src/${name}.ts`);
 
+/** What the profiles are made from: every file of the use cases and of the clusters. */
+const BUILD_ONLY = ['useCases', 'clusters'].flatMap((directory) =>
+  readdirSync(path.join(REPO, 'guides/src', directory)).map(
+    (name) => `guides/src/${directory}/${name}`,
+  ),
+);
+
 describe('what a server loads to answer', () => {
+  it('the use cases and the clusters are found', () => {
+    for (const file of [
+      'guides/src/useCases/analysis.ts',
+      'guides/src/useCases/types.ts',
+      'guides/src/clusters/core.ts',
+      'guides/src/clusters/types.ts',
+    ]) {
+      assert.ok(BUILD_ONLY.includes(file), file);
+    }
+  });
+
   it('never reaches the code that composes the pieces', () => {
     for (const entry of [
       'guides/src/index.ts',
@@ -106,7 +124,7 @@ describe('what a server loads to answer', () => {
           (file) =>
             file.endsWith('/makePieces.ts') ||
             file === 'guides/src/makeProfiles.ts' ||
-            file === 'guides/src/useCases/index.ts',
+            BUILD_ONLY.includes(file),
         ),
         [],
         `${entry}: only scripts/generate-pieces.ts composes the pieces`,

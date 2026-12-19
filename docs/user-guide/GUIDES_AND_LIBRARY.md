@@ -128,12 +128,12 @@ compact `HandlerScriptRun`: denied, outside an allow list or a profile, or no sc
 instructions name no run, no library catalog and no `scripts` guide, and the library adds no line
 (owner, 2026-12-16: never a route or a tool for something switched off).
 
-**Use-case profiles.** Use the part of a task URI after `mcp-abap://guide/usecase/` as its profile name.
-For example, start with `--profile analytics/understand-development`. The server starts its instructions
-from that page and offers its available task prompts. On core and compact, the profile serves the
-tools its steps name, including steps of linked workarounds, plus the available guide and resource tools.
-Tool hints grant nothing. Analytics grants only read-only SAP tools directly, and a scripts route adds
-the run tools where available. The launch's tool set and restrictions govern what a script can call.
+**Profiles.** Each group of tasks has one profile: `analysis` for the group `analytics`, `development` and
+`support` for the groups of their names. For example, start with `--profile analysis`. The server starts its
+instructions from the group's index page and offers the available prompts of its tasks. On core and compact the
+profile serves the tools of its tasks, plus the available guide, resource and script-run tools. Tool hints grant
+nothing. `analysis` grants only read-only SAP tools directly. The launch's tool set and restrictions govern what a
+script can call.
 The full availability
 table and custom profile settings are in [Tool profiles](ACCESS_RESTRICTIONS.md#tool-profiles).
 
@@ -143,7 +143,7 @@ table and custom profile settings are in [Tool profiles](ACCESS_RESTRICTIONS.md#
 | `development` | `change-activate`, `create-rap`, `run-code`, `prepare-transport` |
 | `support` | `debug`, `diagnose-incident`, `trace-profile` |
 
-Workarounds and `support/script-generation` are available as guides outside the twelve task profiles.
+Workarounds and `support/script-generation` are available as guides outside the twelve task pages.
 
 ## The guide tools: FindGuide, ReadGuide, FindTool
 

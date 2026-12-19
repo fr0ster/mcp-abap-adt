@@ -1476,10 +1476,7 @@
   "HandlerActivate#PROGRAM_TEXT_ELEMENTS": {
     "unit": "src/__tests__/unit/pins/textElementsCompact.pins.test.ts",
     "live": {
-      "onprem": "src/__tests__/integration/coverage/textElements.live.test.ts",
-      "cloud": {
-        "reason": "ABAP Cloud holds no program of the customer's: its text elements are never written there, so none is left inactive to activate"
-      }
+      "onprem": "src/__tests__/integration/coverage/textElements.live.test.ts"
     }
   },
   "HandlerActivate#TYPE_GROUP": {

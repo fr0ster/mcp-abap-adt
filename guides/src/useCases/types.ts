@@ -19,6 +19,9 @@ export type UseCaseProfile = (typeof USE_CASE_PROFILES)[number];
 /** The arguments of a call, as it is made. */
 export type JsonObject = Example;
 
+/** The kinds of system a server is started for. */
+export type SystemKind = 'onprem' | 'cloud';
+
 /** One call on the way to the goal, with example arguments its schema takes. */
 export interface UseCaseCall {
   /**
@@ -32,6 +35,17 @@ export interface UseCaseCall {
   readonly inScript?: true;
   /** The variant of the goal the call belongs to; absent, every one. */
   readonly when?: string;
+  /** The one kind of system the call is for; absent, both. */
+  readonly system?: SystemKind;
+}
+
+/** One argument of the use case's prompt. */
+export interface UseCaseArgument {
+  readonly name: string;
+  /** What a user gives, in the words the prompt shows. */
+  readonly description: string;
+  /** The goal means nothing without it. */
+  readonly required: boolean;
 }
 
 /** One goal. */
@@ -41,6 +55,10 @@ export interface UseCase {
   readonly group: UseCaseProfile;
   /** The goal in a user's words, with the variants it covers. */
   readonly task: string;
+  /** What its prompt takes. */
+  readonly arguments: readonly UseCaseArgument[];
+  /** Arguments of which at least one is given. */
+  readonly oneOf?: readonly string[];
   readonly core: readonly UseCaseCall[];
   readonly compact: readonly UseCaseCall[];
 }

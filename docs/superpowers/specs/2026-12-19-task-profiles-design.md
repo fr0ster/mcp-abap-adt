@@ -89,6 +89,10 @@ a use case nor a guide is something to choose.
 **One description each, as data:** its name, its group, the goal in a user's words with the variants it covers (create and
 change, one object or a package), the parameters its prompt takes (the object, the package, the request, …), and the calls that reach it on core and on compact, each with example arguments. A
 call made by a script is marked so. Nothing else lists a profile's tools.
+**The prompt says what the action is for** (owner): a use case that covers a class of goals (examine a change, analyse an
+execution, analyse a dump, explain a development) takes a parameter `purpose`, the reason in the user's words ("why was it
+made", "who is affected", "this total is wrong", "it is slow"), which stands in `<goal>` and decides what the model looks for.
+It is required where the goal means nothing without it (an execution); elsewhere, not given, the whole task is answered.
 
 **Clusters** (owner) help to form the profiles and to check them. A cluster is a small set of tools that are of no use apart:
 lock, write, unlock, check and activate one kind of object; set, list and delete a watchpoint; start an ATC run, ask for

@@ -45,7 +45,7 @@ import {
   readingAt,
   wireAnswer,
 } from '../../../lib/detail';
-import { blankOptional } from '../../../lib/handlers/argumentRules';
+import { blankOptional, stated } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { detailOf, levelOf } from '../../../lib/strategies/detail';
 import {
@@ -168,7 +168,7 @@ async function answeredCreateTransport(
 ): Promise<McpResult> {
   const { connection, logger } = context;
 
-  if (!args?.description) {
+  if (!stated(args?.description)) {
     return return_error(new Error('description is required'));
   }
   const blank = blankOptional(args, ['owner', 'target_system']);

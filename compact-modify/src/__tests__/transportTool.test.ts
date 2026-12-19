@@ -539,6 +539,23 @@ describe('an optional value given blank is refused, nothing sent, in both sets',
   }
 });
 
+it('a description of spaces alone is refused, nothing sent, in both sets', async () => {
+  const args = { description: '  ' };
+  for (const [entry, given] of [
+    [REQUEST, args],
+    [TRANSPORT, { action: 'create_request', ...args }],
+  ] as const) {
+    const { answered, sent } = await run(entry, given, [
+      ok(root('SIDK900100')),
+      ok(WITH_TASK),
+      ok(''),
+    ]);
+    const text = JSON.stringify(answered);
+    assert.ok(text.includes('description is required'), text);
+    assert.deepStrictEqual(sent, []);
+  }
+});
+
 it('position says where it is read, of the object and of an entry to move', () => {
   const words = 'HandlerGet with object_type TRANSPORT';
   for (const action of ['remove_object', 'move_objects'] as const) {

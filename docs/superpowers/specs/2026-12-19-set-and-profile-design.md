@@ -28,9 +28,10 @@ included.
    - the twelve task profiles — the tools their steps name.
    A script reaches the whole set under any profile.
 4. **`restrictions` adjust a set** (owner): `allow-actions`, `deny-actions` and `script-only-actions` are the third,
-   separate layer, unchanged. They narrow within the set for the model and scripts (a `ro` without runs:
-   `--deny-actions=RuntimeRun*` and the other run tools by name); an allow never adds a tool the set lacks. The docs
-   show the three layers together.
+   separate layer. They narrow within the set for scripts, and for the model's tools under every profile but `tiny`
+   (a `ro` without runs: `--deny-actions=RuntimeRun*` and the other run tools by name); an allow never adds a tool
+   the set lacks. **Under `tiny` the model's list is fixed**, as in the tiny package it comes from: there the lists
+   decide only what a script may call. The docs show the three layers together.
 5. **The docs warn against `full`**: a long tool list gives the model a choice problem and it uses the server
    inefficiently.
 

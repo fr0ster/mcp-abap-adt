@@ -18,7 +18,7 @@
 - Use cases are never shown to the model as something to choose.
 - A call marked as a script's is not in the profile; scripts reach it themselves.
 - A profile's tools and a guide's steps are listed nowhere by hand.
-- A hint says only what the tools' descriptions do not; no hint, no guide. The report of tasks 2 to 4 gives for each guide the reason it is needed.
+- A hint answers a recorded misuse of the tools by a model; the record stands beside the hint in the data. A fault of a description or schema is corrected there. No record, no hint; no hint, no guide.
 - A profile holds a cluster whole or not at all, core and compact, `ro` and `rw`.
 - `analysis` grants only `[read-only]` tools. Scripts are never limited by a profile.
 - Kinds: `transfer`, `script`, `checkpoint`, `guide`, `profile`. No new tool.
@@ -63,7 +63,7 @@ Task 0 first. Tasks 1 to 5 (use cases, guides) and tasks 6 to 9 (store) touch di
 
 **Produces:**
 ```ts
-interface UseCaseCall { tool: string; args: JsonObject; inScript?: true; hint?: string; when?: string }
+interface UseCaseCall { tool: string; args: JsonObject; inScript?: true; hint?: { text: string; problem: string }; when?: string }
 // `when`: the variant of the goal a call belongs to
 interface UseCase { name: string; title: string; group: 'analysis' | 'development' | 'support'; task: string; core: readonly UseCaseCall[]; compact: readonly UseCaseCall[] }
 // a compact member is `Tool.value`; `writes`: the part `ro` leaves out

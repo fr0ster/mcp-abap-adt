@@ -91,9 +91,10 @@ its state, read its findings. Core and compact have their own, as data beside th
 A call to a tool its family does not have fails the build.
 
 **What the model gets** is the profile's tools, and the guides as hints it may look up, not a step it must pass. The words
-of the twelve pages become the goals and hints of the use cases they cover; a hint is written only for
-what the tools' own descriptions do not say: an order that matters, a trap, a limit of section 3, what follows. Where
-the tools speak for themselves there is no hint, and so no guide. The group's index lists its guides; the start instructions and the answer of `UseProfile` name
+of the twelve pages become the goals and hints of the use cases they cover; a hint answers a real
+problem (owner): a model was seen using the tools wrongly. Its record names the run or report and what went wrong. Where the tool's own
+description or schema is at fault, that is corrected instead. No recorded problem, no hint, and so no guide; a sentence
+of the twelve pages without one goes. The group's index lists its guides; the start instructions and the answer of `UseProfile` name
 it. `FindGuide` answers the guides of the profile in use first, the others apart; a guide read under a profile that
 lacks its tools opens with one line: the profile that has them, and `UseProfile` where it is served. A prompt of today
 moves to the use case it starts. The tool hints by object class, the workarounds and the scripts guide stay written as

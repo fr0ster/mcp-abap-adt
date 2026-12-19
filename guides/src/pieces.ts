@@ -1,0 +1,223 @@
+/**
+ * The guides' finished words, one set of them for the core names and one
+ * for the compact ones (`guidePieces.ts`, generated at build by
+ * `makePieces.ts` from the pages, hints, advice, examples and prompt rows).
+ * A piece carries what it needs to be shown ({@link Need}) with the name a
+ * page calls it by already written; a server picks the pieces its view
+ * serves (`select.ts`) and writes none.
+ */
+import type { AbapSystemKind, Caller } from '@mcp-abap-adt/lib/embeddable';
+import type { ToolGroup } from './groups.js';
+import type { PromptSet, PromptSubgroup } from './promptRows.js';
+import type { DispatchField } from './render.js';
+import type { UseCaseGroup } from './useCases.js';
+
+/** A tool a piece needs, with what its registered schema must offer. */
+export interface ToolNeed {
+  readonly kind: 'tool';
+  /** As a page names it: `` `HandlerGet` `PACKAGE` part `contents` ``. */
+  readonly name: string;
+  readonly tool: string;
+  /** A value of one of its dispatch fields. */
+  readonly value?: string;
+  /** An argument it has. */
+  readonly property?: string;
+  /** A value the enum of `field` lists. */
+  readonly part?: { readonly field: string; readonly value: string };
+}
+
+/** What must be served for a piece to be shown; with a `name`, named after the step's text. */
+export type Need =
+  | ToolNeed
+  | { readonly kind: 'hint'; readonly name: string; readonly group: ToolGroup }
+  | {
+      readonly kind: 'workaround';
+      readonly name: string;
+      readonly page: string;
+    }
+  | {
+      readonly kind: 'script';
+      readonly name: string;
+      readonly uri: string;
+      /** The URI of its group's catalog. */
+      readonly catalog: string;
+    }
+  | { readonly kind: 'scriptsGuide'; readonly name: string }
+  /** Any one of them. */
+  | { readonly kind: 'anyOf'; readonly of: readonly Need[] }
+  /** Its tools checked for `caller` alone. */
+  | { readonly kind: 'caller'; readonly caller: Caller; readonly of: Need }
+  /** A script may run a script by its URI, a level below itself. */
+  | { readonly kind: 'nestedRuns' }
+  | { readonly kind: 'sessionKeys'; readonly keys: number }
+  | { readonly kind: 'system'; readonly system: AbapSystemKind }
+  | { readonly kind: 'codeRuns' }
+  | { readonly kind: 'library' };
+
+/** One step of a page on one set; a step of the other set, or one that can never be shown, has no piece. */
+export interface StepPiece {
+  readonly text: string;
+  /** Each must be served; each with a name is named after the text. */
+  readonly needs?: readonly Need[];
+  /** Named after the text where served. */
+  readonly see?: readonly Need[];
+  /** The step is left out where every one of these is served. */
+  readonly unless?: readonly Need[];
+  /** Worded as work inside a script of the model's own. */
+  readonly inScript?: true;
+  /** Worded as a script's call where only a script has its tools. */
+  readonly callable?: true;
+  /** Shown on tiny as a call inside a script of the model's own. */
+  readonly ownCall?: true;
+}
+
+/** A use case or a workaround on one set. */
+export interface PagePiece {
+  readonly title: string;
+  readonly requires: readonly Need[];
+  readonly steps: readonly StepPiece[];
+  readonly answer?: string;
+  /** Every tool the page names, shown or not, each once. */
+  readonly tools: readonly {
+    readonly need: ToolNeed;
+    readonly caller?: Caller;
+  }[];
+}
+
+/** How a guide is listed: its name under the guides' prefix, its title and its line. */
+export interface ListedPiece {
+  readonly name: string;
+  readonly title: string;
+  readonly description: string;
+}
+
+/** A client hint: whole, whatever the view. */
+export interface ClientPiece extends ListedPiece {
+  readonly text: string;
+  /** The size of `text` in UTF-8 bytes. */
+  readonly bytes: number;
+}
+
+/** One tool of a hint; with `field`, only `values` of that dispatch field. */
+export interface HintEntry {
+  readonly tool: string;
+  readonly field?: DispatchField;
+  readonly values?: readonly string[];
+}
+
+/** A tool hint on one set. */
+export interface HintPiece extends ListedPiece {
+  readonly group: ToolGroup;
+  /** Its title and text. */
+  readonly head: string;
+  /** Paragraphs after the text, each where its needs are served. */
+  readonly extras: readonly {
+    readonly text: string;
+    readonly needs: readonly Need[];
+  }[];
+  readonly entries: readonly HintEntry[];
+}
+
+/** A use case or a workaround as it is listed and rendered. */
+export interface ListedPage extends ListedPiece, PagePiece {
+  /** A use case's group. */
+  readonly group?: UseCaseGroup;
+}
+
+/** One advice line and what it needs to be shown, its conditions on the tool's own schema included. */
+export interface AdvicePiece {
+  readonly text: string;
+  /** Tools that must be served. */
+  readonly names?: readonly string[];
+  /** The URIs of library scripts that must be served. */
+  readonly scripts?: readonly string[];
+  readonly property?: string;
+  readonly values?: readonly string[];
+  readonly fieldValues?: readonly {
+    readonly field: string;
+    readonly values: readonly string[];
+  }[];
+}
+
+/** One example call of a compact tool. */
+export interface ExamplePiece {
+  /** Its arguments as a call writes them. */
+  readonly text: string;
+  /** Each argument, with its value where that is a string. */
+  readonly arguments: readonly {
+    readonly name: string;
+    readonly value?: string;
+  }[];
+  /** It runs a script by its URI. */
+  readonly byUri?: true;
+}
+
+/** What the guides know of one tool. */
+export interface ToolPiece {
+  /** The hints that list it, in order. */
+  readonly groups: readonly ToolGroup[];
+  /** What it does. */
+  readonly actions: readonly string[];
+  /** What each of its `action` values does, where that decides it. */
+  readonly actionsByValue?: Readonly<Record<string, string>>;
+  /** What it works on. */
+  readonly objects: readonly string[];
+  /** What each of its `object_type` values is, where those offered decide it. */
+  readonly objectsByType?: Readonly<Record<string, string>>;
+  /** Its advice, first to last: the first shown is taken. */
+  readonly advice?: readonly AdvicePiece[];
+  /** Advice for one group, before its own. */
+  readonly groupAdvice?: Readonly<Record<string, readonly AdvicePiece[]>>;
+  /** Its call from a script, where an example writes one. */
+  readonly call?: string;
+  readonly examples?: readonly ExamplePiece[];
+  /** Reads of one unit by name and lists of names. */
+  readonly units?: readonly ExamplePiece[];
+}
+
+/** One argument of a prompt. */
+export interface ArgumentPiece {
+  readonly name: string;
+  readonly description: string;
+  readonly required: boolean;
+  readonly json: boolean;
+  readonly needs?: readonly Need[];
+}
+
+/** One row of the prompt catalog on one set's names. */
+export interface PromptPiece {
+  readonly name: string;
+  readonly description: string;
+  /** The first words of its instruction, up to the arguments given. */
+  readonly lead: string;
+  readonly subgroup: PromptSubgroup;
+  readonly sets: readonly PromptSet[];
+  /** The guide whose steps it takes, by its name under the guides' prefix. */
+  readonly page: string;
+  readonly requires: readonly Need[];
+  /** The URI of the library script it runs. */
+  readonly script?: string;
+  readonly arguments: readonly ArgumentPiece[];
+  readonly oneOf?: readonly string[];
+  readonly readingClient?: true;
+  readonly ownScripts?: true;
+  readonly after?: readonly StepPiece[];
+}
+
+/** A prompt that runs one library script, its words the script's header's. */
+export interface ScriptPromptPiece {
+  readonly name: string;
+  readonly lead: string;
+  readonly script: string;
+  readonly requires: readonly Need[];
+}
+
+/** Every piece of one set. */
+export interface GuidePieces {
+  readonly hints: readonly HintPiece[];
+  /** The use cases, then the workarounds, in listing order. */
+  readonly pages: readonly ListedPage[];
+  readonly tools: Readonly<Record<string, ToolPiece>>;
+  readonly prompts: readonly PromptPiece[];
+  readonly scriptPrompts: readonly ScriptPromptPiece[];
+}

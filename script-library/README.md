@@ -197,10 +197,10 @@ A script is added by pull request:
    both; the compact one calls the compact tools.
 2. Add its section to `scripts/<group>/USE.md` (and a composition section where it combines with
    others).
-3. Run `npm run library:generate` at the repository root. It writes `src/shipped.ts`, the shipped
-   scripts and use texts as string constants, from `scripts/` (`tools/generate.mjs`, plain Node).
-   Commit `shipped.ts` with the sources: nothing generates it during a build, and a test fails when
-   it differs from `scripts/`.
+3. Run `npm run pieces:generate` at the repository root (`npm run build` runs it before it compiles). It writes
+   `src/shipped.ts`, the scripts and use texts as string constants (`npm run library:generate`), then
+   `src/shippedPieces.ts`, each script's header and finished texts: the server picks those and reads
+   no header. Commit both with the sources: a test fails when either differs from them.
 
 What a script does is its author's responsibility: the server runs it as written.
 

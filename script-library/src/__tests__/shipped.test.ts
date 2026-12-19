@@ -3,8 +3,8 @@
  * `script-library/scripts/<group>/<set>/<name>.js` and every
  * `scripts/<group>/USE.md`, read from the repository (not from the test
  * build), equal to a shipped constant, and nothing shipped without its
- * source. `shipped.ts` is generated (`npm run library:generate`) and
- * committed; nothing generates it during a build.
+ * source. `shipped.ts` is generated (`npm run library:generate`, which
+ * `npm run build` runs before it compiles) and committed.
  *
  * Runs in the unit suite: it reads files of the repository.
  */

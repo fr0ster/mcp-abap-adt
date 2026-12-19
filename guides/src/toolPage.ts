@@ -84,8 +84,12 @@ function propertyLine(
   ].join('');
 }
 
-/** The schema page of `tool`, with `advice` on top where there is one. */
-export function toolPage(tool: ViewTool, advice: string | undefined): string {
+/** The schema page of `tool`, with `advice` on top where there is one; `call` as its example writes it, where it has one. */
+export function toolPage(
+  tool: ViewTool,
+  advice: string | undefined,
+  call: string | undefined,
+): string {
   const required = strings(member(tool.inputSchema, 'required'));
   const inputs = propertiesOf(tool.inputSchema);
   const outputs = propertiesOf(tool.outputSchema);
@@ -93,7 +97,7 @@ export function toolPage(tool: ViewTool, advice: string | undefined): string {
     `# ${tool.name}`,
     '',
     ...(advice === undefined ? [] : [advice, '']),
-    `Only from a script: \`${scriptCall(tool)}\`.`,
+    `Only from a script: \`${scriptCall(tool, call)}\`.`,
     '',
     '## Arguments',
     '',

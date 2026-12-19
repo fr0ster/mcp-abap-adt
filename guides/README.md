@@ -49,9 +49,13 @@ them — and how to shape the answer, linking hints and workarounds instead of r
 class that calls standard function modules, and exists only where the handler code offers no tool
 for the work; a table read is a tool, named in the data hints.
 
-Everything is computed from the server's `ProviderView` when it is read: the tools the model and a
-script may call, as registered — their descriptions and input schemas already lack what the access
-configuration denies. The guides add no check of their own:
+The words are finished pieces — every page, step, tool card, example and prompt, for the core names
+and for the compact ones — generated from the tables below by `npm run pieces:generate`, which
+`npm run build` runs before it compiles, into `src/guidePieces.ts`. That file is committed; after a change of a
+table generate it again, or `guidePieces.test.ts` fails. A server picks from the pieces, and puts a
+page together when it is read. What it picks is decided from its `ProviderView`: the tools the model
+and a script may call, as registered — their descriptions and input schemas already lack what the
+access configuration denies. The guides add no check of their own:
 
 - a denied tool is neither listed nor described;
 - a tool only a script reaches is shown with its call, `mcp.call('<name>', { <required args> })`;

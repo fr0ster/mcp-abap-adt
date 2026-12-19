@@ -28,19 +28,19 @@ import {
   USE_CASES,
   WORKAROUNDS,
 } from '../index';
-import {
-  type Link,
-  renderPage,
-  SCRIPT_CALL,
-  servedTool,
-  setText,
-  stepLine,
-} from '../pages';
+import type { Link } from '../pages';
 import { RUN_CLASS } from '../pageTools';
 import { profileOf, profileWrites } from '../profiles';
 import { linksOf } from '../provider';
-import { hasProperty } from '../render';
+import { SCRIPT_CALL } from '../select';
 import { SHIPPED_PROFILES } from './fixtures/shippedProfiles';
+import {
+  hasProperty,
+  renderPage,
+  servedTool,
+  setText,
+  stepLine,
+} from './sourcePages';
 import { compactReadOnlySet, compactSet, viewOf } from './views';
 
 afterEach(() => {

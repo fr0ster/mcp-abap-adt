@@ -91,6 +91,7 @@ import {
   type ViewTool,
   viewToolOf,
 } from '../resources/providerView.js';
+import { StartSelections } from '../resources/startSelections.js';
 import { scriptEligible } from '../scriptRuns/eligibility.js';
 import {
   exporterCaller,
@@ -1062,7 +1063,7 @@ export class HandlerExporter {
     );
     const handed = this.handedOut(key, 'model', viewOf);
     // The guide tools last, from this list's view of the others.
-    const guides = this.guideEntries(key, viewOf);
+    const guides = this.guideEntries(key, viewOf, 'handed');
     const entries = [...handed, ...guides].map((entry) =>
       this.wrapEntry(entry),
     );
@@ -1148,6 +1149,12 @@ export class HandlerExporter {
       scriptRuns.config.owner.cutSession(key, 'session_closed'),
     );
   }
+
+  /** What the providers serve from the start of each path, selected once. */
+  private readonly startSelections = {
+    handed: new StartSelections(),
+    registered: new StartSelections(),
+  };
 
   /** The long session each registration or entry list began, by what began it. */
   private readonly sessions = new WeakMap<object, SessionKey>();
@@ -1290,20 +1297,31 @@ export class HandlerExporter {
   private guideEntries(
     key: SessionKey | undefined,
     viewOf: ViewOf,
+    path: 'handed' | 'registered',
   ): HandlerEntry[] {
     const resources = this.resources;
     if (resources === undefined || this.resourceProviders.length === 0) {
       return [];
     }
     const view = viewOf();
-    const group = guideToolsGroup(
-      { connection: noConnection, logger: this.logger },
-      this.resourceProviders.flatMap(
-        (provider) => provider.guidePages?.(view) ?? [],
-      ),
-      this.resourceProviders.flatMap(
-        (provider) => provider.toolCards?.(view) ?? [],
-      ),
+    // Selected once for every list and every server of this exporter.
+    const group = this.startSelections[path].guides.take(
+      {
+        registry: this,
+        providers: this.resourceProviders,
+        view,
+        stateHandle: false,
+      },
+      () =>
+        guideToolsGroup(
+          { connection: noConnection, logger: this.logger },
+          this.resourceProviders.flatMap(
+            (provider) => provider.guidePages?.(view) ?? [],
+          ),
+          this.resourceProviders.flatMap(
+            (provider) => provider.toolCards?.(view) ?? [],
+          ),
+        ),
     );
     if (group === undefined) return [];
     return this.filterImplicitGroups([group])
@@ -1999,7 +2017,7 @@ export class HandlerExporter {
     }
     registeredHere = served;
     // The guide tools last, from this registration's view of the others.
-    for (const entry of this.guideEntries(sessionKey, viewOf)) {
+    for (const entry of this.guideEntries(sessionKey, viewOf, 'registered')) {
       const listed = listedTool(entry.toolDefinition, kind);
       if (!listed.listed) continue;
       try {

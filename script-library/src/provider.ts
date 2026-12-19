@@ -12,26 +12,34 @@
  * read nor named in its catalog, and a catalog with no visible script is
  * neither listed nor read. The visible scripts, with their headers, are
  * also what the run tools' descriptions list (`scriptInterfaces`).
+ *
+ * The words of the shipped scripts are finished data, generated at build
+ * (`shippedPieces.ts`): the provider picks those of the visible scripts. A
+ * host's own scripts get theirs from the same code at construction.
  */
 import {
+  type ProvidedResource,
   type ProviderEntry,
   type ProviderView,
+  providedWhenRead,
   type ResourceProvider,
-  scriptSignature,
 } from '@mcp-abap-adt/lib/embeddable';
 import {
   catalogUri,
   LIBRARY_PREFIX,
   type LibraryScript,
-  parseUse,
   renderCatalog,
   runToolOf,
-  scriptUri,
+  scriptPieces,
+  type UsePieces,
   type UseText,
+  usePieces,
   visible,
+  type WordedScript,
 } from './catalog.js';
-import { parseHeader } from './header.js';
-import { SHIPPED_SCRIPTS, SHIPPED_USE_TEXTS } from './shipped.js';
+import { SHIPPED_SCRIPTS } from './shipped.js';
+import { shippedLibrary } from './shippedLibrary.js';
+import { SHIPPED_PIECES, SHIPPED_USE_PIECES } from './shippedPieces.js';
 
 /** What `scriptLibraryProvider` serves: its scripts and each group's use text. */
 export interface LibraryOptions {
@@ -39,54 +47,54 @@ export interface LibraryOptions {
   readonly useTexts?: Readonly<Record<string, UseText>>;
 }
 
-/**
- * The shipped library (`shipped.ts`, generated from `scripts/`): each
- * script with its parsed header, each group's use text parsed. A shipped
- * header that is not complete throws: the shipped suite holds every one
- * complete.
- */
-export function shippedLibrary(): {
-  readonly scripts: readonly LibraryScript[];
-  readonly useTexts: Readonly<Record<string, UseText>>;
-} {
-  const scripts = SHIPPED_SCRIPTS.map((source): LibraryScript => {
-    const header = parseHeader(source.code);
-    if ('problems' in header) {
-      throw new Error(
-        `The shipped script ${source.group}/${source.set}/${source.name}.js has a header that cannot be read: ${header.problems.join('; ')}`,
-      );
-    }
-    return { ...source, header };
-  });
-  const useTexts: Record<string, UseText> = {};
-  for (const use of SHIPPED_USE_TEXTS) useTexts[use.group] = parseUse(use.text);
-  return { scripts, useTexts };
-}
-
 const CATALOG_MIME = 'text/markdown';
 const SCRIPT_MIME = 'text/javascript';
 
-interface Served {
-  readonly entry: ProviderEntry;
-  readonly text: string;
+/** The library a provider serves: its scripts with their words, and each group's. */
+interface WordedLibrary {
+  readonly scripts: readonly WordedScript[];
+  readonly uses: Readonly<Record<string, UsePieces>>;
 }
 
-function servedOf(
-  uri: string,
-  kind: ProviderEntry['kind'],
-  description: string,
-  text: string,
-  mime_type: string,
-): Served {
+/** The shipped library with its generated words: no header is read. */
+function shippedWorded(): WordedLibrary {
+  const codes = new Map(
+    SHIPPED_SCRIPTS.map(({ group, set, name, code }) => [
+      `${group}/${set}/${name}`,
+      code,
+    ]),
+  );
   return {
-    entry: {
-      uri,
-      kind,
-      description,
-      bytes: Buffer.byteLength(text, 'utf8'),
-      mime_type,
-    },
-    text,
+    scripts: SHIPPED_PIECES.map((each): WordedScript => {
+      const path = `${each.group}/${each.set}/${each.name}`;
+      const code = codes.get(path);
+      if (code === undefined) {
+        throw new Error(
+          `The shipped script ${path} has words and no code: run npm run library:generate`,
+        );
+      }
+      return { ...each, code };
+    }),
+    uses: SHIPPED_USE_PIECES,
+  };
+}
+
+/** A library given by the host, in whole or in part: its words are written here, once. */
+function ownWorded(options: LibraryOptions): WordedLibrary {
+  const shipped =
+    options.scripts === undefined || options.useTexts === undefined
+      ? shippedLibrary()
+      : undefined;
+  const scripts = options.scripts ?? shipped?.scripts ?? [];
+  const useTexts = options.useTexts ?? shipped?.useTexts ?? {};
+  return {
+    scripts: scripts.map((script) => ({
+      ...script,
+      pieces: scriptPieces(script, useTexts[script.group]),
+    })),
+    uses: Object.fromEntries(
+      Object.entries(useTexts).map(([group, use]) => [group, usePieces(use)]),
+    ),
   };
 }
 
@@ -102,71 +110,74 @@ const ANALYSIS_CHAIN = [
 export function scriptLibraryProvider(
   options: LibraryOptions = {},
 ): ResourceProvider {
-  const shipped =
-    options.scripts === undefined || options.useTexts === undefined
-      ? shippedLibrary()
-      : undefined;
-  const scripts = options.scripts ?? shipped?.scripts ?? [];
-  const useTexts = options.useTexts ?? shipped?.useTexts ?? {};
+  const { scripts, uses } =
+    options.scripts === undefined && options.useTexts === undefined
+      ? shippedWorded()
+      : ownWorded(options);
   const groups = [...new Set(scripts.map((script) => script.group))];
 
   /** The scripts of `group` that `view` may see, in order. */
-  const visibleIn = (group: string, view: ProviderView): LibraryScript[] =>
+  const visibleIn = (group: string, view: ProviderView): WordedScript[] =>
     scripts.filter(
       (script) => script.group === group && visible(script, view, scripts),
     );
 
-  /** The catalog of `group` under `view`; `undefined` with no visible script. */
-  const catalog = (group: string, view: ProviderView): Served | undefined => {
-    const shown = visibleIn(group, view);
-    if (shown.length === 0) return undefined;
-    return servedOf(
-      catalogUri(group),
-      'catalog',
-      `Script library ${group}: ${shown.map((script) => script.name).join(', ')} — what each answers, its args and how to run it.`,
-      renderCatalog(group, shown, useTexts[group], view),
-      CATALOG_MIME,
+  /** The catalog of `group`, `shown` its visible scripts under `view`: put together when read. */
+  const catalog = (
+    group: string,
+    shown: readonly WordedScript[],
+    view: ProviderView,
+  ): ProvidedResource =>
+    providedWhenRead(
+      {
+        uri: catalogUri(group),
+        kind: 'catalog',
+        description: `Script library ${group}: ${shown.map((script) => script.name).join(', ')} — what each answers, its args and how to run it.`,
+        mime_type: CATALOG_MIME,
+      },
+      () => renderCatalog(group, shown, uses[group], view),
     );
-  };
 
-  /** A script as it is listed and read: its interface on one line as its description. */
-  const scriptServed = (script: LibraryScript): Served =>
-    servedOf(
-      scriptUri(script),
-      'script',
-      scriptSignature(script.header.script),
-      script.code,
-      SCRIPT_MIME,
-    );
-  const scriptEntry = (script: LibraryScript): ProviderEntry =>
-    scriptServed(script).entry;
+  /** A script as it is listed: its interface on one line as its description. */
+  const scriptEntry = ({ pieces }: WordedScript): ProviderEntry => ({
+    uri: pieces.uri,
+    kind: 'script',
+    description: pieces.signature,
+    bytes: pieces.bytes,
+    mime_type: SCRIPT_MIME,
+  });
 
   return {
     prefix: LIBRARY_PREFIX,
     list: (view) =>
       groups.flatMap((group) => {
-        const listed = catalog(group, view);
-        if (listed === undefined) return [];
-        return [
-          listed.entry,
-          ...visibleIn(group, view).map((script) => scriptEntry(script)),
-        ];
+        const shown = visibleIn(group, view);
+        // With no visible script the group has no catalog.
+        return shown.length === 0
+          ? []
+          : [catalog(group, shown, view).entry, ...shown.map(scriptEntry)];
       }),
     read: (uri, view) => {
       if (!uri.startsWith(LIBRARY_PREFIX)) return undefined;
       const group = groups.find((each) => uri === catalogUri(each));
-      if (group !== undefined) return catalog(group, view);
+      if (group !== undefined) {
+        const shown = visibleIn(group, view);
+        return shown.length === 0 ? undefined : catalog(group, shown, view);
+      }
       const script = scripts.find(
-        (each) => scriptUri(each) === uri && visible(each, view, scripts),
+        (each) => each.pieces.uri === uri && visible(each, view, scripts),
       );
-      return script === undefined ? undefined : scriptServed(script);
+      return script === undefined
+        ? undefined
+        : { entry: scriptEntry(script), text: script.code };
     },
     scriptInterfaces: (view) =>
       groups.flatMap((group) =>
         visibleIn(group, view).map((script) => ({
           group,
-          uri: scriptUri(script),
+          uri: script.pieces.uri,
           header: script.header.script,
+          lines: script.pieces.lines,
         })),
       ),
     // No run tool served: nothing of the library to name (owner, 2026-12-16).

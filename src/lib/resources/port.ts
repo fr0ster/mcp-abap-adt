@@ -92,15 +92,17 @@ export type ResourceToolsOptions = ResourceToolsCommon &
   ResourceToolsStore &
   ResourceToolsProviders;
 
-/** A provider's entry as the port lists it. */
+/** A provider's entry as the port lists it; its `bytes`, which a provider may have to count, only when read. */
 function listedEntryOf(entry: ProviderEntry): ListedResource {
-  const { uri, kind, mime_type, bytes, description } = entry;
+  const { uri, kind, mime_type, description } = entry;
   return {
     uri,
     kind,
     scope: PROVIDER_SCOPE,
     mime_type,
-    bytes,
+    get bytes(): number {
+      return entry.bytes;
+    },
     ...descriptionOf({ description }),
   };
 }

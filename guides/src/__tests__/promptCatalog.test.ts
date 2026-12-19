@@ -39,7 +39,7 @@ import {
   USE_CASES,
   WORKAROUNDS,
 } from '../index';
-import { stepsTakeable } from '../pages';
+import { stepsTakeable } from './sourcePages';
 import {
   compactReadOnlySet,
   compactSet,

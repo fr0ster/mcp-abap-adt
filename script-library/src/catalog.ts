@@ -2,10 +2,13 @@
  * A group's catalog (spec §4): the group's use text (`USE.md`) and, for
  * each script the view may see, its section and what its typed header
  * declares — its interface on one line, description, args, what it returns
- * —, its calls and the shallowest run the view allows. Generated from the
- * headers; plain code, no pattern.
+ * —, its calls and the shallowest run the view allows. The words are
+ * finished pieces ({@link ScriptPieces}, {@link UsePieces}), generated from
+ * the headers and the use texts at build (`shippedPieces.ts`); a catalog
+ * puts those of the visible scripts in order. Plain code, no pattern.
  */
 import {
+  libraryScriptLines,
   memberTypeText,
   offersValue,
   type ProviderSetKind,
@@ -222,15 +225,16 @@ function exampleArgs(script: LibraryScript): string {
 }
 
 /**
- * The shallowest run of `script` the view allows: the model's own run
- * where it can run it by its URI; else one level deep, a script running
- * it with `mcp.call`. Never deeper.
+ * The run lines of `script`: the model's own run by its URI, and the run
+ * one level deep, a script running it with `mcp.call`. Never deeper.
  */
-function exampleLine(script: LibraryScript, view: ProviderView): string {
-  const run = runToolOf(view.setKind);
+function runLines(script: LibraryScript): ScriptPieces['run'] {
+  const run = runToolOf(script.set);
   const input = `{ script_uri: '${scriptUri(script)}', args: ${exampleArgs(script)} }`;
-  if (uriRunnable(view, 'model')) return `- Run: \`${run}(${input})\``;
-  return `- Run from a script: \`mcp.call('${run}', ${input})\``;
+  return {
+    model: `- Run: \`${run}(${input})\``,
+    script: `- Run from a script: \`mcp.call('${run}', ${input})\``,
+  };
 }
 
 /** An object schema's members, one line each: name, type, optional, description. */
@@ -254,12 +258,50 @@ function returnsLines(output: ScriptSchema | undefined): string[] {
   ];
 }
 
-/** The block of one visible script: its heading, section and facts. */
-function scriptBlock(
-  script: LibraryScript,
-  view: ProviderView,
-  section: string | undefined,
-): string {
+/** The words of one script, each finished: what the library shows of it, whatever the view. */
+export interface ScriptPieces {
+  readonly uri: string;
+  /** Its interface on one line: its description in the listing. */
+  readonly signature: string;
+  /** The size of its code in UTF-8 bytes. */
+  readonly bytes: number;
+  /** Its block of the catalog: its heading, section and facts, up to the tools it calls. */
+  readonly block: string;
+  /** The last line of its block: its run by the model, or from a script. */
+  readonly run: { readonly model: string; readonly script: string };
+  /** Its lines in the run tools' descriptions. */
+  readonly lines: readonly string[];
+}
+
+/** The words of a group's use text, each finished. */
+export interface UsePieces {
+  readonly intro: string;
+  /** Each composition's block, shown where every script it names is. */
+  readonly compositions: readonly {
+    readonly scripts: readonly string[];
+    readonly text: string;
+  }[];
+}
+
+/** {@link UsePieces} of `use`. */
+export function usePieces(use: UseText): UsePieces {
+  return {
+    intro: use.intro,
+    compositions: use.sections
+      .filter((section) => section.scripts.length > 1)
+      .map((section) => ({
+        scripts: section.scripts,
+        text: [
+          `## ${COMPOSITION} ${section.scripts.join(', ')}`,
+          '',
+          ...(section.text === '' ? [] : [section.text, '']),
+        ].join('\n'),
+      })),
+  };
+}
+
+/** The block of `script`, `section` its group's words on it, up to the tools it calls. */
+function scriptBlock(script: LibraryScript, section: string): string {
   const { header } = script;
   const input = header.script.input;
   const args =
@@ -274,7 +316,7 @@ function scriptBlock(
   return [
     `## ${script.name}`,
     '',
-    ...(section === undefined || section === '' ? [] : [section, '']),
+    ...(section === '' ? [] : [section, '']),
     `- URI: \`${scriptUri(script)}\``,
     `- Interface: \`${scriptSignature(header.script)}\``,
     ...(input.description === undefined
@@ -286,9 +328,26 @@ function scriptBlock(
       : [`- Give: ${alternatives.join(', or ')}`]),
     ...returnsLines(header.script.output),
     `- Calls: ${header.calls.map((call) => (call.value === undefined ? `\`${call.tool}\`` : `\`${call.tool}\` \`${call.value}\``)).join(', ')}`,
-    ...whenServed(header.callsWhenServed, view),
-    exampleLine(script, view),
   ].join('\n');
+}
+
+/** {@link ScriptPieces} of `script`, `use` its group's use text. */
+export function scriptPieces(
+  script: LibraryScript,
+  use: UseText | undefined,
+): ScriptPieces {
+  const uri = scriptUri(script);
+  const section = use?.sections.find(
+    (each) => each.scripts.length === 1 && each.scripts[0] === script.name,
+  );
+  return {
+    uri,
+    signature: scriptSignature(script.header.script),
+    bytes: Buffer.byteLength(script.code, 'utf8'),
+    block: scriptBlock(script, section?.text ?? ''),
+    run: runLines(script),
+    lines: libraryScriptLines({ uri, header: script.header.script }),
+  };
 }
 
 /**
@@ -307,40 +366,36 @@ function whenServed(
       ];
 }
 
+/** A script of the library with its words. */
+export interface WordedScript extends LibraryScript {
+  readonly pieces: ScriptPieces;
+}
+
 /**
- * The catalog of `group` under `view`: its title and intro, each of
- * `scripts` (visible ones of that group, in order) with its single
- * section, then each composition whose every script is among them.
+ * The catalog of `group` under `view`: its title and intro, the block of
+ * each of `scripts` (visible ones of that group, in order), then each
+ * composition whose every script is among them.
  */
 export function renderCatalog(
   group: string,
-  scripts: readonly LibraryScript[],
-  use: UseText | undefined,
+  scripts: readonly WordedScript[],
+  use: UsePieces | undefined,
   view: ProviderView,
 ): string {
   const names = new Set(scripts.map((script) => script.name));
-  const sections = use?.sections ?? [];
-  const single = (name: string): string | undefined =>
-    sections.find(
-      (section) => section.scripts.length === 1 && section.scripts[0] === name,
-    )?.text;
-  const compositions = sections.filter(
-    (section) =>
-      section.scripts.length > 1 &&
-      section.scripts.every((name) => names.has(name)),
-  );
+  const caller = uriRunnable(view, 'model') ? 'model' : 'script';
   return [
     `# Script library: ${group}`,
     '',
     ...(use === undefined || use.intro === '' ? [] : [use.intro, '']),
-    ...scripts.flatMap((script) => [
-      scriptBlock(script, view, single(script.name)),
+    ...scripts.flatMap(({ header, pieces }) => [
+      pieces.block,
+      ...whenServed(header.callsWhenServed, view),
+      pieces.run[caller],
       '',
     ]),
-    ...compositions.flatMap((section) => [
-      `## ${COMPOSITION} ${section.scripts.join(', ')}`,
-      '',
-      ...(section.text === '' ? [] : [section.text, '']),
-    ]),
+    ...(use?.compositions ?? [])
+      .filter((section) => section.scripts.every((name) => names.has(name)))
+      .map((section) => section.text),
   ].join('\n');
 }

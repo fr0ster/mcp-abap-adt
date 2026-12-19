@@ -3,8 +3,9 @@
  * read-only resources under `mcp-abap://guide/`, served by
  * `guidesProvider()`, a `ResourceProvider` of `@mcp-abap-adt/lib`. A host
  * registers it with its server (`resourceProviders`), and passes it the
- * script library it registers beside it; every guide is computed from the
- * server's `ProviderView` when it is read. The layers: tool hints by object
+ * script library it registers beside it. The words are generated at build
+ * (`guidePieces.ts`); which of them a guide shows is decided from the
+ * server's `ProviderView`. The layers: tool hints by object
  * class, use cases grouped like the library, and workaround guides. From
  * the same pages it offers the prompt catalog (`ResourceProvider.prompts`):
  * a prompt per use case and subgroup, plain tools or a library script.
@@ -24,6 +25,7 @@ export {
   type ToolGroup,
 } from './groups.js';
 export { scriptsGuide } from './hint.js';
+export { GUIDE_PREFIX } from './needs.js';
 export type { Link, Page, SetText, Step, ToolNames } from './pages.js';
 export {
   type ProfileGrants,
@@ -41,14 +43,10 @@ export {
   type PromptSet,
   type PromptSubgroup,
   promptName,
-  providedPrompts,
   SCRIPT_PROMPTS,
-} from './prompts.js';
-export {
-  GUIDE_PREFIX,
-  type GuidesOptions,
-  guidesProvider,
-} from './provider.js';
+} from './promptRows.js';
+export { providedPrompts } from './prompts.js';
+export { type GuidesOptions, guidesProvider } from './provider.js';
 export {
   USE_CASE_GROUPS,
   USE_CASES,

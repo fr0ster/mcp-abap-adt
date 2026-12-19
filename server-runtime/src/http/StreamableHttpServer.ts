@@ -33,6 +33,7 @@ import {
   requestedListenFilter,
   type SapAnswerStrategy,
   type ScriptRunOwner,
+  StartSelections,
   sessionKeepAliveMsOf,
   sessionStoresOf,
 } from '@mcp-abap-adt/lib/embeddable';
@@ -475,6 +476,8 @@ export class StreamableHttpServer extends BaseMcpServer {
   private readonly instanceResourceProviders:
     | readonly ResourceProvider[]
     | undefined;
+  /** What the providers serve from the start, selected once for every instance (`startSelections`). */
+  private readonly instanceStartSelections = new StartSelections();
   /** Whether every instance lists the operation prompts (`toolPrompts`). */
   private readonly instanceToolPrompts: boolean;
   /** Which of the providers' prompts every instance lists (`providerPrompts`). */
@@ -1189,6 +1192,7 @@ export class StreamableHttpServer extends BaseMcpServer {
           toolAnnotations?: ToolAnnotationsOption;
           adtHeaderPairs?: AdtHeaderPairs;
           resourceProviders?: readonly ResourceProvider[];
+          startSelections: StartSelections;
           toolPrompts: boolean;
           providerPrompts?: ReadonlySet<string>;
           profileSwitch?: ToolProfileSwitch;
@@ -1330,6 +1334,8 @@ export class StreamableHttpServer extends BaseMcpServer {
         ...(this.instanceResourceProviders !== undefined && {
           resourceProviders: this.instanceResourceProviders,
         }),
+        // Selected once for the server: an instance takes it.
+        startSelections: this.instanceStartSelections,
         toolPrompts: this.instanceToolPrompts,
         ...(this.instanceProviderPrompts !== undefined && {
           providerPrompts: this.instanceProviderPrompts,

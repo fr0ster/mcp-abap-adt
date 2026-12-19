@@ -10,9 +10,12 @@
 import {
   type ProviderView,
   type ResourceProvider,
+  toolFields,
   uriRunnable,
 } from '@mcp-abap-adt/lib/embeddable';
-import { enumOf, toolExample } from './render.js';
+import { GUIDE_PIECES } from './guidePieces.js';
+import { toolExample } from './render.js';
+import { libraryServed } from './select.js';
 
 const TITLE = '# Working with scripts';
 
@@ -46,7 +49,8 @@ function debuggerWaitOf(view: ProviderView): string | undefined {
       : undefined;
   }
   const session = view.scriptTools.get('HandlerDebugSession');
-  return enumOf(session?.inputSchema, 'operation').includes('listen')
+  return session !== undefined &&
+    toolFields(session).values('operation').includes('listen')
     ? '`HandlerDebugSession` `listen`'
     : undefined;
 }
@@ -99,7 +103,11 @@ function insideScript(view: ProviderView): string {
   const get = view.scriptTools.get('HandlerGet');
   const example =
     view.setKind === 'compact' && get !== undefined
-      ? toolExample('HandlerGet', get, uriRunnable(view, 'script'))
+      ? toolExample(
+          GUIDE_PIECES.compact.tools.HandlerGet?.examples ?? [],
+          get,
+          uriRunnable(view, 'script'),
+        )
       : undefined;
   if (example !== undefined) {
     lines.push(`   For example: \`mcp.call('HandlerGet', ${example})\`.`);
@@ -186,6 +194,11 @@ function evidenceItem(served: (uri: string) => boolean): string[] {
   ];
 }
 
+/** Whether `view` serves the `scripts` guide: the model has a run tool. */
+export function scriptsGuideServed(view: ProviderView): boolean {
+  return modelRunTools(view).length > 0;
+}
+
 /**
  * The `scripts` guide of `view`; `undefined` where the model has no run
  * tool. `library`: the script library served beside the guides; a library
@@ -198,9 +211,7 @@ export function scriptsGuide(
 ): string | undefined {
   const runTools = modelRunTools(view);
   if (runTools.length === 0) return undefined;
-  const library = (libraryProvider?.list(view) ?? []).some(
-    (entry) => entry.kind === 'catalog',
-  );
+  const library = libraryServed(libraryProvider, view);
   const served = (uri: string) =>
     library && libraryProvider?.read(uri, view) !== undefined;
   const items = [

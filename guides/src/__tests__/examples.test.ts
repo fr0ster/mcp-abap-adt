@@ -22,7 +22,8 @@ import { noConnectionContext } from '../../../src/lib/handlers/registry/expositi
 import { ResourceHandlersGroup } from '../../../src/lib/resources/group';
 import { COMPACT_EXAMPLES, COMPACT_UNIT_EXAMPLES } from '../compactExamples';
 import { GUIDE_PREFIX, guidesProvider } from '../index';
-import { DISPATCH_FIELDS, enumOf } from '../render';
+import { DISPATCH_FIELDS } from '../render';
+import { enumOf } from './sourcePages';
 import { compactSet, viewOf } from './views';
 
 afterEach(() => {

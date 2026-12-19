@@ -21,9 +21,11 @@ import { scriptLibraryProvider } from '../../../script-library/src/provider';
 import { tinyToolSet } from '../../../src/__tests__/helpers/tinySets';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
 import { guidesProvider } from '../index';
-import { type Link, type Links, renderPage } from '../pages';
+import type { Link } from '../pages';
 import { LIST_EVENTS, LIST_FORMS, TRANSPORTS } from '../pageTools';
+import type { Links } from '../select';
 import { PAGE_RENDERINGS } from './fixtures/pageRenderings';
+import { renderPage } from './sourcePages';
 import { compactSet, TOOL_SETS, viewOf } from './views';
 
 afterEach(() => {
@@ -34,7 +36,6 @@ afterEach(() => {
 function linksOf(view: ProviderView): Links {
   return {
     view,
-    guidePrefix: 'mcp-abap://guide/',
     hint: () => false,
     workaround: () => false,
     scriptsGuide: () => false,

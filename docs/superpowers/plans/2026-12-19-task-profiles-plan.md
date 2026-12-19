@@ -21,6 +21,7 @@
 - Kinds: `transfer`, `script`, `checkpoint`, `guide`, `profile`. No new tool.
 - Any faulty user profile stops the start, selected or not; all faults in one message, each with its place. Shipped profiles are checked at build.
 - A tool only this launch does not serve is no fault.
+- An own use case is a `guide` with a YAML header (`group`, `title`, optional `tools` + `allow-actions`); it adds its page to the group and its tools to that profile.
 - `IResourceStore` keeps its methods; an embedder's store of 26.5 compiles and works for the old kinds.
 - No regular expressions in production code, no `any`, no dodging `as`, static types first, no timers, limits or retries, no unscoped module globals.
 - No SAP system names in committed text. CHANGELOG: only new dated entries under [Unreleased].
@@ -87,7 +88,7 @@ Task 0 first. Tasks 1 to 5 (pages) and tasks 6 to 9 (store) touch different file
 - [ ] Failing tests: both kinds in both scopes are written, listed, read, discarded; files in `guides/` and `profiles/`, made at the first write; a start on a read-only directory without them; a 26.5 directory still read; the typecheck contract of the 26.5.14 store still compiles; a store refusing a kind is answered as refused.
 - [ ] Implement; commit.
 
-### Task 7: One judgement of an own profile
+### Task 7: One judgement of an own profile and use case
 **Files:** create `src/lib/resources/ownProfiles.ts` and its test; `src/lib/resources/group.ts`; the hosts that build the resource tools (`BaseMcpServer.ts`, `HandlerExporter`, scripts' calls).
 
 **Consumes:** task 0's judgement; task 6's kinds.
@@ -95,13 +96,18 @@ Task 0 first. Tasks 1 to 5 (pages) and tasks 6 to 9 (store) touch different file
 **Produces:**
 ```ts
 interface OwnProfile { name: string; purpose?: string; tools: 'core' | 'compact'; allow: readonly string[]; deny: readonly string[]; guide?: string }
+interface OwnUseCase { group: string; title: string; tools?: 'core' | 'compact'; allow: readonly string[]; text: string }
+interface PlacedUseCase { place: string; uri: string; useCase: OwnUseCase }
 interface PlacedProfile { place: string; profile: OwnProfile }
 function parseOwnProfile(text: string): OwnProfile | { faults: readonly string[] }
-function storedProfiles(store: IResourceStore, key: SessionKey | undefined, rules: ProfileRules): Promise<{ profiles: readonly PlacedProfile[]; faults: readonly string[] }>
+// undefined: a guide without a header
+function parseOwnUseCase(text: string): OwnUseCase | { faults: readonly string[] } | undefined
+function storedOwn(store: IResourceStore, key: SessionKey | undefined, rules: ProfileRules): Promise<{ profiles: readonly PlacedProfile[]; useCases: readonly PlacedUseCase[]; faults: readonly string[] }>
 ```
 `ProfileRules` holds the family, the judgement of an entry, the taken names and the reading of a guide.
 - [ ] Failing tests, each fault of the spec alone and all together; another family's profile is neither offered nor a fault; a global profile naming a session's guide is refused.
-- [ ] `WriteResource` of a profile answers every fault and stores nothing; `DiscardResource` of a guide in use is refused and names the profile; the same from a script and from the exporter.
+- [ ] Failing tests of a use case: an unknown group, `allow-actions` without `tools`, a title the group has, a header that does not close, a group that is an own profile; a guide without a header is no use case.
+- [ ] `WriteResource` of a profile answers every fault and stores nothing; `DiscardResource` of a guide or a profile in use is refused and names what holds it; the same from a script and from the exporter.
 - [ ] Implement; commit.
 
 ### Task 8: Start and switch
@@ -109,12 +115,12 @@ function storedProfiles(store: IResourceStore, key: SessionKey | undefined, rule
 
 **Produces:** `ToolProfileSwitch` whose names, profile and purpose are asked with the session key and answered as promises; `UseProfile.name` a string.
 - [ ] Failing tests at start: faults of YAML, stored profiles and the access lists in one message with their places; an unreadable store stops the start; `--profile` takes a global stored name; YAML `purpose` and `guide`.
-- [ ] Failing tests at the switch, stdio and HTTP: a profile saved in the session is usable at once; another session's is unknown; an unknown name is answered with the names there are; a broken one is refused and the tools stay; the same name with changed text is applied; the answer names the guide; `choose-profile` on HTTP lists the global ones.
+- [ ] Failing tests at the switch, stdio and HTTP: a profile saved in the session is usable at once; another session's is unknown; an unknown name is answered with the names there are; a broken one is refused and the tools stay; the same name with changed text is applied; the answer names the guide; `choose-profile` on HTTP lists the global ones; a use case's tools are in its profile after the next `UseProfile`, a session's in that session alone, never past the set or the restrictions.
 - [ ] Implement; commit.
 
 ### Task 9: Own guides in the guide tools
 **Files:** `src/lib/resources/guideTools.ts`, `BaseMcpServer.ts`, tests.
-- [ ] Failing tests: `FindGuide` finds a stored guide by its description, marked as the user's own; `ReadGuide` reads it; another session's is not available; with guides off `ReadResource` reads it; on HTTP outside a long session the global ones only.
+- [ ] Failing tests: an own use case stands in its group's index, marked as the user's own; `FindGuide` finds a stored guide by its description, marked as the user's own; `ReadGuide` reads it; another session's is not available; with guides off `ReadResource` reads it; on HTTP outside a long session the global ones only.
 - [ ] Implement; commit.
 
 ### Task 10: Every walk offline
@@ -124,13 +130,13 @@ function storedProfiles(store: IResourceStore, key: SessionKey | undefined, rule
 
 ### Task 11: Documents
 **Files:** `README.md`, `docs/MIGRATION-26.6.md`, `CHANGELOG.md`, `docs/user-guide/{ACCESS_RESTRICTIONS,CLI_OPTIONS,CLIENT_CONFIGURATION,DEBUGGER,GUIDES_AND_LIBRARY,HANDLERS_MANAGEMENT,PROMPTS,SCRIPT_RUNS}.md`, `docs/configuration/YAML_CONFIG.md`, `docs/installation/PORTABLE.md`, `src/embeddable/docs/ARCHITECTURE.md`, `guides/README.md`.
-- [ ] Profiles, their sizes measured again; own profiles and guides with a ready example per family, each started by a test; what an embedder's store has to do.
+- [ ] Profiles, their sizes measured again; own profiles, use cases and guides with a ready example per family, each started by a test; what an embedder's store has to do.
 - [ ] Commit.
 
 ### Task 12: Live, on premise
 **Files:** create `src/__tests__/integration/coverage/useCases.live.test.ts`.
 - [ ] The walks through the built server started with the profile, one process at a time, core then compact; writing walks remove their objects; the cleanup is verified.
-- [ ] Own profile and guide: write, switch, restart, use. A walk the system cannot show is named with the reason, never counted as run. The cloud cases are not run.
+- [ ] Own profile, use case and guide: write, switch, restart, use. A walk the system cannot show is named with the reason, never counted as run. The cloud cases are not run.
 
 ## Final
 - [ ] Whole-branch review, Codex review, full test run, `test:check`, `lint:check`, speed gate, install of the packed release.

@@ -139,10 +139,11 @@ function storedOwn(store: IResourceStore, key: SessionKey | undefined, rules: Pr
 
 **Produces:**
 ```ts
-interface OwnPrompt { name: string; description: string; tools: 'core' | 'compact'; profile: string; guides: readonly string[]; arguments: readonly { name: string; description: string }[]; goal: string }
-function parseOwnPrompt(text: string): OwnPrompt | { faults: readonly string[] }
+interface OwnPrompt { name: string; description?: string; tools?: 'core' | 'compact'; profile?: string; guides: readonly string[]; arguments: readonly { name: string; description: string }[]; goal: string }
+// `plain`: no frontmatter; stored as it is, not listed, never judged
+function parseOwnPrompt(text: string): OwnPrompt | 'plain' | { faults: readonly string[] }
 ```
-- [ ] Failing tests: a stored prompt is listed and got beside ours on stdio and HTTP (global ones only there); its text states the goal, the switch, the guides and the values given; `prompts/list_changed` on storing and discarding; each fault at the write, and at start in the one message; another family's prompt is neither listed nor a fault; discarding the guide or profile a stored prompt names is refused and names the prompt.
+- [ ] Failing tests: a stored prompt is listed and got beside ours on stdio and HTTP (global ones only there); its text states the goal, the switch, the guides and the values given; `prompts/list_changed` on storing and discarding; each fault of the frontmatter at the write, and at start in the one message; a plain text and any body are stored without a word and stop no start; a frontmatter with a name alone is listed; another family's prompt is neither listed nor a fault; discarding the guide or profile a stored prompt names is refused and names the prompt.
 - [ ] Implement; commit.
 
 ### Task 10: Every walk offline

@@ -145,11 +145,15 @@ resources in memory and global ones in `MCP_RESOURCE_DIR`; an embedder may give 
 - **A profile** is a YAML document: `name`, `purpose`, `tools` (`core` or `compact`), `allow-actions`. It names no guide. It has no `deny-actions`: a profile is the list of what it shows, and what is forbidden stands in the
   restrictions. `tools` is needed because one store may serve both families, whose tool
   names differ; a server offers only the profiles of its own.
-- **A prompt** is one Markdown document. Its frontmatter holds `name`, `description`, `tools` (`core` or `compact`), `profile`,
-  optional `guides` (URIs) and optional `arguments` (each a name and a description); the body states the goal. The values given
-  are appended by name; there is no template language. It is listed in `prompts/list` with ours, and the server sends
-  `prompts/list_changed` when one is stored or discarded. Over Streamable HTTP, where a prompt request carries no long session,
-  the global ones only. A global prompt names a shipped or a global profile and guide.
+- **A prompt** is checked only as far as it is structured (owner). One Markdown document; its optional frontmatter holds `name` and,
+  each optional, `description`, `tools` (`core` or `compact`), `profile`, `guides` (URIs) and `arguments` (each a name and a
+  description). Only what the frontmatter states is checked: its keys and their form, that the profile and the guides exist, a free
+  name. The body is the user's own: never judged, no warning. The values given are appended by name; there is no template language.
+  Without `tools` it is listed on both families, and a profile it names is a shipped one.
+  With a `name` it is listed in `prompts/list` beside ours, and the server sends `prompts/list_changed` when one is stored or
+  discarded. Text without a frontmatter is stored as it is and read by its URI; having no name, it is not listed. Over Streamable
+  HTTP, where a prompt request carries no long session, the global ones only. A global prompt names a shipped or a global profile
+  and guide.
 - **Names.** A shipped name, a name of the YAML key, or one already stored in reach is refused. A session's own profile
   wins over a global one of the same name written later by somebody else.
 - **The bound.** A profile shows less, never more: the set and the restrictions decide what may be called.
@@ -164,14 +168,14 @@ resources in memory and global ones in `MCP_RESOURCE_DIR`; an embedder may give 
 - **A read-only `MCP_RESOURCE_DIR`** that starts today still starts: the new directories are made at the first write.
 
 **Faults.** A fault is: a tool or selector value this family does not have (either set, either transport, data tools on),
-no `allow-actions` in a profile, a taken name, an unknown key, and in a prompt a profile or a guide that does not exist. A tool only this launch does not serve is
+no `allow-actions` in a profile, a taken name, an unknown key; in a prompt only what its frontmatter states. A tool only this launch does not serve is
 no fault.
 
-- **At the write** a faulty profile, guide or prompt is refused, and the answer names every fault.
+- **At the write** a faulty profile, guide or prompt frontmatter is refused, and the answer names every fault.
 - **The shipped profiles** are checked at build: a tool a use case calls that its family does not have fails the build.
 - **At the start** every user's profile is checked, selected or not (owner: a later switch to a faulty one would cost the
-  session): the YAML ones and every global stored one of this family; every global stored prompt of
-  this family with them. Any fault stops the start, all faults in one
+  session): the YAML ones and every global stored one of this family; the frontmatter of every
+  global stored prompt of this family with them. Any fault stops the start, all faults in one
   message, each with the place of its profile (the YAML key, or the URI and, in our store, the file), so it can be
   corrected while the server is down. A store that cannot be read stops the start too: its profiles cannot be checked.
 - **At a switch** a profile that became faulty after the start is refused with its faults, and the profile in use stays.

@@ -71,7 +71,10 @@ a use case nor a guide is something to choose.
   profile holds these tools beside its own, so the switch is asked for only where the profile in use lacks one, as a user's own
   may, and the four are listed under every profile. Such a prompt states the format it asks for (the keys, an example), from the
   same source as the refusal of a faulty one, so the model needs no guide for it; a script's keeps to the scripts guide, which
-  stays.
+  stays. **The model knows where and how to save** (owner), with a prompt or without one: each of the four names the call that
+  writes it, and the tools' own texts say where it is kept on this server (for the session, or for every session where a
+  directory is configured), that saving gives a URI and never overwrites, and that a change is a new copy and the discard of the
+  old one. `WriteScript` takes the same `scope` as `WriteResource`; today it has none and does not say where the script goes.
 
 **One description each, as data:** its name, its group, the goal in a user's words with the variants it covers (create and
 change, one object or a package), the parameters its prompt takes (the object, the package, the request, …), and the calls that reach it on core and on compact, each with example arguments. A

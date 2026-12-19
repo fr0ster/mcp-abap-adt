@@ -5,8 +5,10 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  * from one task to another (adt-clients 30.0.0, `moveObjects`).
  *
  * Addressed at the **source** task, with the **target** named in the
- * document; each entry is identified by its `position` in the source, read
- * from `ReadTransportObjects`, as for `RemoveTransportObject`.
+ * document; each entry is sent with its `position` in the source, read from
+ * `ReadTransportObjects`, as for `RemoveTransportObject`. An entry named at
+ * the position of another moves by its name (measured on premise,
+ * 2026-12-19).
  *
  * **What the answer is worth.** Measured on premise (BASIS 816, 2026-10-12):
  * one and two entries per call answered `200` echoing them, and both tasks

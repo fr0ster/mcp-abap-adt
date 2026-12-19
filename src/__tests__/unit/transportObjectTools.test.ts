@@ -209,6 +209,8 @@ describe('RemoveTransportObject', () => {
     assert.equal(answered.accepted, true);
     assert.equal(answered.removed, 'unknown');
     assert.match(answered.confirm_with, /ReadTransportActionLog/);
+    // SAP accepts a removal that matches no entry: the answer says so.
+    assert.match(answered.confirm_with, /match no entry.*removes nothing/);
     // **And no `success`.** Every other write here says `success: true`
     // because its answer means the write happened; this one's does not, and
     // a reader who stopped at that field would skip the re-read that is the

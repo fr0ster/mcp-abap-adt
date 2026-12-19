@@ -2141,7 +2141,7 @@ function transportProperties(actions: readonly TransportAction[]) {
       .describe(
         said(actions, {
           remove_object:
-            "required, position of the object's entry in the task's object list, as HandlerGet with object_type TRANSPORT and the same transport_number lists it.",
+            "required, position of the object's entry in the task's object list, as HandlerGet with object_type TRANSPORT and the same transport_number lists it. SAP accepts a removal whose object and position match no entry and removes nothing: the task's objects read afterwards show the result.",
         }),
       ),
     pgmid: z

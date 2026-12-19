@@ -968,7 +968,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny library mcp-abap://guide/tool/CreateTransportTask':
     '27cbff8ab92f0da8fed1b13831ad7cb2a82c3c51332ccdf2b9838213ec58f430',
   'tiny library mcp-abap://guide/tool/RemoveTransportObject':
-    '7f4fdc95cb930e2f3f1764d82d716fa28bed880002ae25ae7670143435acf188',
+    'ccfefae506686fdc6edff4fe3cae9ebbd135843c8fd30d1dbe8201c6ca87f2a8',
   'tiny library mcp-abap://guide/tool/SortAndCompressTransportTask':
     'd0317e9b2f3d1ce54f75ec73deaba7c22c9a4418b22b886997d335f4f43182c0',
   'tiny library mcp-abap://guide/tool/MoveTransportObjects':
@@ -1644,7 +1644,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny alone mcp-abap://guide/tool/CreateTransportTask':
     '27cbff8ab92f0da8fed1b13831ad7cb2a82c3c51332ccdf2b9838213ec58f430',
   'tiny alone mcp-abap://guide/tool/RemoveTransportObject':
-    '7f4fdc95cb930e2f3f1764d82d716fa28bed880002ae25ae7670143435acf188',
+    'ccfefae506686fdc6edff4fe3cae9ebbd135843c8fd30d1dbe8201c6ca87f2a8',
   'tiny alone mcp-abap://guide/tool/SortAndCompressTransportTask':
     'd0317e9b2f3d1ce54f75ec73deaba7c22c9a4418b22b886997d335f4f43182c0',
   'tiny alone mcp-abap://guide/tool/MoveTransportObjects':
@@ -3164,7 +3164,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http library mcp-abap://guide/tool/CreateTransportTask':
     '27cbff8ab92f0da8fed1b13831ad7cb2a82c3c51332ccdf2b9838213ec58f430',
   'tiny-http library mcp-abap://guide/tool/RemoveTransportObject':
-    '7f4fdc95cb930e2f3f1764d82d716fa28bed880002ae25ae7670143435acf188',
+    'ccfefae506686fdc6edff4fe3cae9ebbd135843c8fd30d1dbe8201c6ca87f2a8',
   'tiny-http library mcp-abap://guide/tool/SortAndCompressTransportTask':
     'd0317e9b2f3d1ce54f75ec73deaba7c22c9a4418b22b886997d335f4f43182c0',
   'tiny-http library mcp-abap://guide/tool/MoveTransportObjects':
@@ -3840,7 +3840,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http alone mcp-abap://guide/tool/CreateTransportTask':
     '27cbff8ab92f0da8fed1b13831ad7cb2a82c3c51332ccdf2b9838213ec58f430',
   'tiny-http alone mcp-abap://guide/tool/RemoveTransportObject':
-    '7f4fdc95cb930e2f3f1764d82d716fa28bed880002ae25ae7670143435acf188',
+    'ccfefae506686fdc6edff4fe3cae9ebbd135843c8fd30d1dbe8201c6ca87f2a8',
   'tiny-http alone mcp-abap://guide/tool/SortAndCompressTransportTask':
     'd0317e9b2f3d1ce54f75ec73deaba7c22c9a4418b22b886997d335f4f43182c0',
   'tiny-http alone mcp-abap://guide/tool/MoveTransportObjects':

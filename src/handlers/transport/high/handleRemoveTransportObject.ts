@@ -17,7 +17,10 @@ import { DETAIL_SHAPE } from '../../../lib/strategies/detail';
  * `position` is required and is what makes the call do anything: twenty-two
  * objects asked for by `pgmid`/`type`/`name` alone each answered `200` with
  * the usual echo document, and a re-read found all twenty-two still on the
- * task. `ReadTransportObjects` is where the number comes from.
+ * task. `ReadTransportObjects` is where the number comes from. An object named
+ * at the position of another answers `200` too and removes neither; an entry
+ * keeps its position when one before it goes (both measured on premise,
+ * 2026-12-19).
  *
  * And a `200` here is not evidence. The endpoint echoes whatever it was asked
  * about — for an entry that exists and for one that never did — so the answer
@@ -63,7 +66,9 @@ export const TOOL_DEFINITION = {
       ),
     position: z
       .string()
-      .describe("Position of the object's entry in the task's object list."),
+      .describe(
+        "Position of the object's entry in the task's object list. SAP accepts a removal whose object and position match no entry and removes nothing: the task's objects read afterwards show the result.",
+      ),
     pgmid: z
       .string()
       .default('R3TR')
@@ -145,6 +150,6 @@ export function transportRemoval(args: {
     object: `${args.pgmid ?? 'R3TR'} ${args.object_type} ${args.object_name}`,
     position: args.position,
     confirm_with:
-      'ReadTransportActionLog, or ReadTransportObjects on the same task — this answer only says the request was understood, never that an entry went away.',
+      'ReadTransportActionLog, or ReadTransportObjects on the same task — accepted says only that SAP understood the request, never that an entry went away: when the object and the position match no entry, SAP accepts it and removes nothing.',
   };
 }

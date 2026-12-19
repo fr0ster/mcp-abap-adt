@@ -516,8 +516,10 @@ list. A call that names several is refused whole when one is outside.
 - **A transport entry whose type starts with `DEVC`**, `DEVC/K` included (`MoveTransportObjects` for each `objects[]` entry,
   `AddTransportObject` and `RemoveTransportObject` for the one object, and compact
   `HandlerTransport` for both): the type in any case, whatever the program id
-  (`pgmid`). Any other entry is not checked. A remove is checked by the name it gives; the entry
-  its `position` points at is not read.
+  (`pgmid`). Any other entry is not checked. A remove and a move are checked by the name they give; the
+  entry their `position` points at is not read. Measured on premise (2026-12-19), SAP acts on no
+  other entry either: a removal whose `position` is another entry's removes neither, though SAP
+  accepts the call, and a move with such a `position` moves the entry it names.
 - A subtree entry makes the server read the package tree: a package below an allowed subtree is
   found by reading each super package up to the subtree's root. For a package create the new
   package's parent is the call's `super_package`; a top-level package has none, so its create

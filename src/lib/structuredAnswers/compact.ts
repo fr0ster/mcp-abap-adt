@@ -4,6 +4,7 @@ import type { CompactObjectType } from '../compact/compactObjectTypes';
 import {
   COMPACT_METADATA_MEMBERS,
   COMPACT_SIZE_MEMBERS,
+  isEnhancementHost,
 } from '../compact/readParts';
 import { isSourceless } from '../compact/sourceless';
 import type { ToolArgs } from '../handlers/interfaces';
@@ -22,7 +23,12 @@ import {
   WhereUsedSchema,
 } from './listings';
 import { GetObjectOutlineSchema } from './outlines';
-import { answerEnvelope, ErrorArm } from './schemas';
+import {
+  answerEnvelope,
+  ErrorArm,
+  RawResponsesArm,
+  TerseTextArm,
+} from './schemas';
 import { GetClassSchema, GetSourcePartSchema, GetTableSchema } from './sources';
 
 /** Each operation is the actual dispatch route, not the returned ADT type. */
@@ -94,6 +100,7 @@ type SourcePartName = (typeof SOURCE_PARTS)[number];
 export function structuredGetRoute(member: string | undefined, part: string) {
   return (
     part === 'node_structure' ||
+    (part === 'enhancements' && isEnhancementHost(member)) ||
     (member === 'PACKAGE' && part === 'contents') ||
     ((member === 'TABLE' || member === 'CLASS') &&
       SOURCE_PARTS.some((sourcePart) => sourcePart === part))
@@ -148,10 +155,31 @@ export function compactGetOutputSchema(
           PackageContentsSchema.shape.answer.options,
         ),
       );
+    if (isEnhancementHost(member)) {
+      const operation = getOperation(member, 'enhancements');
+      arms.push(
+        ...operationArms(operation, [
+          TerseTextArm,
+          RawResponsesArm.extend({ detail: z.literal('raw') }),
+          ErrorArm,
+        ]),
+        UNSTRUCTURED,
+      );
+    }
     if (member === 'SERVICE_BINDING') arms.push(UNSTRUCTURED);
     if (member === 'TABLE' || member === 'STRUCTURE') arms.push(UNSTRUCTURED);
     if (mainPrograms.includes(member)) arms.push(UNSTRUCTURED);
     if (draftTypes.includes(member)) arms.push(UNSTRUCTURED);
+  }
+  if (members.some(isEnhancementHost)) {
+    arms.push(
+      ...operationArms('enhancements', [
+        TerseTextArm,
+        RawResponsesArm.extend({ detail: z.literal('raw') }),
+        ErrorArm,
+      ]),
+      UNSTRUCTURED,
+    );
   }
   if (codes.length > 0) {
     const [listing, raw, error, terse, medium] =

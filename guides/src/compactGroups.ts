@@ -60,6 +60,12 @@ const UNIT_TESTS: readonly GroupTool[] = [
   { tool: 'HandlerUnitTestResult' },
 ];
 
+/** The enhancement objects read by their own name; a host's bindings are its type's part `enhancements`. */
+const ENHANCEMENTS = objectTools(
+  ['ENHANCEMENT_IMPLEMENTATION', 'ENHANCEMENT_SPOT'],
+  ['HandlerGet'],
+);
+
 const ATC = system(['atc_findings', 'atc_results', 'atc_result']);
 
 export const COMPACT_GROUP_TOOLS: Readonly<
@@ -76,11 +82,13 @@ export const COMPACT_GROUP_TOOLS: Readonly<
       'UNIT_TEST',
       'CLASS_TEXT_ELEMENTS',
     ]),
+    ...ENHANCEMENTS,
     ...UNIT_TESTS,
     ATC,
   ],
   'program-include': [
     ...objectTools(['PROGRAM', 'INCLUDE', 'PROGRAM_TEXT_ELEMENTS']),
+    ...ENHANCEMENTS,
     ...UNIT_TESTS,
     ATC,
   ],

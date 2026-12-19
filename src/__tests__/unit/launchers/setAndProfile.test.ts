@@ -718,8 +718,18 @@ function ordered(value: unknown): unknown {
   );
 }
 
-describe('the definitions of rw + full (WRITE_RW_DEFINITIONS=1 rewrites the fixture)', () => {
-  it('each tool is listed as recorded: first from the binaries before --set, on both transports and every system', async () => {
+/**
+ * `former`: each definition as the binaries before `--set` listed it, never
+ * rewritten. `since`: the tools whose definition was changed, added (no
+ * `former`) or removed (`null`) on purpose afterwards, with today's digest.
+ */
+const Definitions = z.object({
+  former: z.record(z.string(), z.string()),
+  since: z.record(z.string(), z.string().nullable()),
+});
+
+describe("the definitions of rw + full (WRITE_RW_DEFINITIONS=1 rewrites the fixture's since)", () => {
+  it('each tool is listed as before --set, or as changed on purpose since, on both transports and every system', async () => {
     const digests: Record<string, string> = {};
     for (const family of ['core', 'compact'] as const) {
       const listed = new Map<string, Record<string, unknown>>();
@@ -750,22 +760,29 @@ describe('the definitions of rw + full (WRITE_RW_DEFINITIONS=1 rewrites the fixt
       }
     }
     const file = path.join(repositoryRoot(__dirname), DEFINITIONS_FILE);
+    const recorded = Definitions.parse(
+      JSON.parse(fs.readFileSync(file, 'utf8')),
+    );
+    const since: Record<string, string | null> = {};
+    for (const name of joined(
+      Object.keys(digests),
+      Object.keys(recorded.former),
+    )) {
+      const now = digests[name];
+      if (now !== recorded.former[name]) since[name] = now ?? null;
+    }
     if (process.env.WRITE_RW_DEFINITIONS === '1') {
       assert.equal(process.env.CI, undefined, 'refused under CI');
       fs.writeFileSync(
         file,
-        `${JSON.stringify(ordered(digests), undefined, 2)}\n`,
+        `${JSON.stringify({ former: recorded.former, since }, undefined, 2)}\n`,
       );
+      return;
     }
-    const recorded = z
-      .record(z.string(), z.string())
-      .parse(JSON.parse(fs.readFileSync(file, 'utf8')));
     assert.deepEqual(
-      joined(Object.keys(digests), Object.keys(recorded)).filter(
-        (name) => digests[name] !== recorded[name],
-      ),
-      [],
-      'tools whose definition changed, came or went',
+      since,
+      recorded.since,
+      'a tool definition changed, came or went',
     );
   });
 });
@@ -942,6 +959,199 @@ describe('the access lists under tiny are those under full', () => {
           await started.stop();
         }
       });
+    }
+  }
+});
+
+// ---------------------------------------------------------------- FindTool --
+
+const Card = z.object({
+  name: z.string(),
+  call: z.string().optional(),
+  route: z
+    .object({
+      field: z.string(),
+      value: z.string(),
+      script_only: z.boolean().optional(),
+    })
+    .optional(),
+});
+const Listed = z.object({
+  properties: z.record(
+    z.string(),
+    z.object({ enum: z.array(z.string()).optional() }),
+  ),
+});
+/** Modes of compact tools, and words of reads and of writes. */
+const QUERIES = [
+  'FORM_BODY',
+  'METHODS',
+  'node_structure',
+  'enhancements',
+  'where_used',
+  'create class',
+  'delete',
+  'activate',
+];
+
+describe('FindTool names what the set and the profile serve now', () => {
+  for (const family of ['core', 'compact'] as const) {
+    const writes = writesOf(family);
+    /** A read and a tool of every `ro` start, its mode on compact. */
+    const [read, query] =
+      family === 'core'
+        ? ['GetFormBody', 'GetFormBody']
+        : ['HandlerGetPartial', 'FORM_BODY'];
+    for (const transport of TRANSPORTS) {
+      for (const set of ['ro', 'rw'] as const) {
+        it(`${family}, ${transport}, ${set}: at the default profile and after each switch`, async () => {
+          const started = await start(transport, FAMILIES[family], [
+            '--system-type=onprem',
+            ...(transport === 'stdio' ? [`--env-path=${envFile}`] : []),
+            `--set=${set}`,
+          ]);
+          try {
+            const client = served(started);
+            const { scriptTools } = await surfaceOf(client);
+            const listed = (await client.listTools()).tools;
+            const find = listed.find((tool) => tool.name === 'FindTool');
+            assert.ok(find !== undefined);
+            const actions =
+              Listed.parse(find.inputSchema).properties.action?.enum ?? [];
+            assert.ok(actions.length > 3, actions.join());
+            const handle =
+              transport === 'stdio'
+                ? {}
+                : z
+                    .object({ state_handle: z.string() })
+                    .parse(
+                      JSON.parse(
+                        (
+                          await callOf(
+                            client,
+                            family === 'core'
+                              ? 'SessionOpen'
+                              : 'HandlerSession',
+                            family === 'core' ? {} : { action: 'open' },
+                          )
+                        ).text,
+                      ),
+                    );
+            /** Every card found, checked against the `model`'s tools now. */
+            const cardsOf = async (
+              model: ReadonlySet<string>,
+              label: string,
+            ) => {
+              const found = new Map<string, z.infer<typeof Card>>();
+              for (const args of [
+                ...actions.map((action) => ({ action })),
+                ...QUERIES.map((each) => ({ query: each })),
+              ]) {
+                const answer = await callOf(client, 'FindTool', {
+                  ...args,
+                  ...handle,
+                });
+                assert.equal(answer.isError, false, answer.text);
+                const { matches } = z
+                  .object({ matches: z.array(Card) })
+                  .parse(JSON.parse(answer.text));
+                for (const card of matches) {
+                  const at = `${label}: ${card.name} ${JSON.stringify(args)}`;
+                  assert.ok(
+                    model.has(card.name) || scriptTools.includes(card.name),
+                    `${at} is served to no one`,
+                  );
+                  // A script's alone: marked by its call, its mode too.
+                  assert.equal(
+                    card.call === undefined,
+                    model.has(card.name),
+                    at,
+                  );
+                  if (card.route !== undefined && !model.has(card.name)) {
+                    assert.equal(card.route.script_only, true, at);
+                  }
+                  found.set(card.name, card);
+                }
+              }
+              if (set === 'ro') {
+                assert.deepEqual(
+                  writes.filter((name) => found.has(name)),
+                  [],
+                  label,
+                );
+              } else {
+                assert.ok(
+                  writes.some((name) => found.has(name)),
+                  label,
+                );
+              }
+              return found;
+            };
+            const one = async () => {
+              const answer = await callOf(client, 'FindTool', {
+                query,
+                ...handle,
+              });
+              return z
+                .object({ matches: z.array(Card) })
+                .parse(JSON.parse(answer.text))
+                .matches.find((card) => card.name === read);
+            };
+            // tiny: few tools for the model, the whole set behind scripts.
+            const first = new Set(listed.map((tool) => tool.name));
+            const cards = await cardsOf(first, 'the default start');
+            assert.ok(cards.size > first.size, `${cards.size} found`);
+            assert.ok((await one())?.call !== undefined);
+            for (const name of [
+              'analytics/understand-development',
+              'support/debug',
+              'tiny',
+            ]) {
+              const answer = await callOf(client, 'UseProfile', {
+                name,
+                ...handle,
+              });
+              assert.equal(answer.isError, false, answer.text);
+              const { tools } = z
+                .object({ tools: z.array(z.string()) })
+                .parse(JSON.parse(answer.text));
+              await cardsOf(new Set(tools), name);
+              if (name === 'analytics/understand-development') {
+                assert.ok(tools.includes(read), read);
+                assert.equal((await one())?.call, undefined);
+              }
+            }
+            assert.ok((await one())?.call !== undefined);
+          } finally {
+            await started.stop();
+          }
+        });
+
+        it(`${family}, ${transport}, ${set}: under full nothing is a script’s alone`, async () => {
+          const started = await start(transport, FAMILIES[family], [
+            '--system-type=onprem',
+            `--set=${set}`,
+            '--profile=full',
+          ]);
+          try {
+            const client = served(started);
+            const model = (await client.listTools()).tools.map((t) => t.name);
+            for (const each of QUERIES) {
+              const answer = await callOf(client, 'FindTool', { query: each });
+              const { matches } = z
+                .object({ matches: z.array(Card) })
+                .parse(JSON.parse(answer.text));
+              for (const card of matches) {
+                assert.ok(model.includes(card.name), `${each}: ${card.name}`);
+                assert.equal(card.call, undefined, card.name);
+                assert.equal(card.route?.script_only, undefined, card.name);
+              }
+            }
+          } finally {
+            await started.stop();
+          }
+        });
+      }
     }
   }
 });

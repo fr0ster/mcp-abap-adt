@@ -107,7 +107,7 @@ in the compact ones — and declares an optional `state_handle` argument on ever
    - `HandlerServiceBindingListTypes`, `HandlerServiceBindingValidate`
    - `HandlerTransportCreate`, `HandlerTransportSortAndCompress`, `HandlerTransportMoveObjects`
    - `HandlerCreate`
-   - `HandlerGet`
+   - `HandlerGet` — includes `part: "enhancements"` for the active enhancement bindings of a program, include, class or function group.
    - `HandlerGetPartial` — a structure summary, filtered or paged index, and selected source elements. See [Source Parts](SOURCE_PARTS.md).
    - `HandlerSystem` — the system-wide reads by `action`: `search_source`, `search_object`, `where_used`, `package_tree`, `transports`, `atc_findings`, `atc_results`, `atc_result`, `keyword_documentation`, each one full tool's call (`SearchSource`, `SearchObject`, `GetWhereUsed`, `GetPackageTree`, `ListTransports`, `GetATCFindings`, `ListATCResults`, `GetATCResult`, `GetAbapKeywordDocumentation`) with its arguments
    - `HandlerGetData` (a data tool: served only with `--enable-data-tools`)
@@ -118,9 +118,9 @@ in the compact ones — and declares an optional `state_handle` argument on ever
    - Contract:
      - CRUD via `HandlerCreate|Get|Update|Delete` + required `object_type`
      - `HandlerGet` also takes `part` — `source`, `metadata`,
-       `urls`, or `contents`; without it, the object itself: its source, or its
+       `urls`, `contents`, or `enhancements` ([below](#enhancements-in-compact)); without it, the object itself: its source, or its
        metadata for a type with no source (PACKAGE, DOMAIN, DATA_ELEMENT,
-       FUNCTION_GROUP, TABLE_TYPE). `metadata` routes to the reader that returns the object's metadata
+       TABLE_TYPE, ENHANCEMENT_SPOT). `metadata` routes to the reader that returns the object's metadata
        document, which sixteen object types have; `urls` answers the service,
        `$metadata` and browser preview URLs and exists for a service binding
        alone; `contents` lists a package's members, one line each (`package_names`: several packages, one entry each, read together in ADT batch envelopes). A part an object type does not offer is refused by name and the
@@ -519,3 +519,43 @@ class RoleAwareDedup implements IReadOnlyDedupStrategy {
 ```
 
 The launcher passes no strategy: one tool per operation comes from the same-name rule alone.
+
+### Enhancements in Compact
+
+Use `HandlerGet` with `part: "enhancements"` for one active program, include,
+class or function group. Give the object type and its name, or give `objects`
+with the type and name of each host. Use `include_nested: true` to read the
+enhancements of a program's or function group's includes, and `max_includes`
+to limit the walk. The count must be a nonnegative integer and requires
+`include_nested: true`. A direct include read uses SAP's main-program context
+unless `program` supplies an explicit override. Each nested include uses
+the main program that listed it, so a shared include can return a separate
+result for each program in a batch. For a function group's main program
+(`SAPL<group>`), migrate a Compact call to `object_type: "FUNCTION_GROUP"` and
+give the group name. The function-group read grant covers this call. Core
+continues to accept the program alias.
+
+A single host at the default detail returns the implementation names, anchor
+IDs, switch states and URIs supplied by SAP. `source_uri` points into the
+implementation and `position_uri` points into the enhanced object. Use
+`detail: "full"` for the Core result including the implementation source, or
+`detail: "raw"` for the underlying ADT replies. Nested and multi-object calls
+also use the Core read and formatting path. At terse detail the structured
+answer carries the same text in `answer.data.text`. An explicit `detail`
+selects the result format. Without it, `detailed: true` selects full detail.
+Core and Compact report invalid ADT success bodies as errors at every detail
+level. An empty ADT enhancements document still reports zero enhancements.
+For a list or nested walk, look for the failed object or include in the answer.
+
+Use `object_type: "ENHANCEMENT_IMPLEMENTATION"`, `enhancement_name` and
+`part: "source"` to read a source-code plug-in by name. Use
+`object_type: "ENHANCEMENT_SPOT"`, `enhancement_spot` and `part: "metadata"`
+to read an enhancement spot and its BAdI definitions, when SAP exposes them.
+Either named read accepts `object_name` in place of the typed name. When both
+are supplied, they must agree. Both reads support `background: true` and
+`version: "active"`. They accept explicit `detail: "terse"` and refuse other
+detail levels. The options `detailed`, `include_nested`, `max_includes`,
+and `objects` are for `part: "enhancements"`. The `program` override applies
+to include hosts in that part. A named implementation read requires only the
+implementation name. An empty implementation-source body returns an error
+saying that the name may not exist.

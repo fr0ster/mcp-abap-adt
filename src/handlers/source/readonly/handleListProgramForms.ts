@@ -1,5 +1,5 @@
 /**
- * `ListProgramForms` (granular reads): the forms of a program (`PROG/PU`), grouped by include, each with its first and last line — names and lines only, no ref,
+ * `ListProgramForms` (granular reads): the forms of a program, grouped by include, each with its first and last line — names and lines only, no ref,
  * no address, no interface text.
  */
 

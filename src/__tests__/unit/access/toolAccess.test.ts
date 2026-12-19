@@ -46,6 +46,7 @@ import {
   readAccessDocExamples,
 } from '../../helpers/accessDocsExamples';
 import { parityConnection, silentLogger } from '../../helpers/lowToCompact';
+import { recordingConnection } from '../../helpers/recordingConnection';
 
 /** A plain tool named `name`. */
 function plain(name: string): HandlerEntry {
@@ -139,6 +140,82 @@ function accessOf(lists: Lists): ToolAccess {
       : { modelCeiling: lists.modelCeiling },
   );
 }
+
+describe('Compact enhancement host access', () => {
+  const groupDocument =
+    '<enh:enhancements><enh:enhancementImplementations adtcore:name="ZGROUP_PLUGIN">' +
+    '<enh:source>V1JJVEUgLyAxLg==</enh:source>' +
+    '</enh:enhancementImplementations></enh:enhancements>';
+
+  for (const host of [
+    { object_type: 'PROGRAM', program_name: 'sAplZGroup' },
+    { objects: [{ object_type: 'PROGRAM', object_name: 'SAPLZGROUP' }] },
+  ]) {
+    it(`refuses a function group alias with a program-only grant (${'objects' in host ? 'list' : 'single'})`, async () => {
+      const entry = entryOf(
+        accessOf({ allow: ['HandlerGet.PROGRAM'] }).forModel(compactGroups()),
+        'HandlerGet',
+      );
+      const connection = recordingConnection([{ data: groupDocument }]);
+      declareSystemKind(connection, 'onprem');
+      await assert.rejects(
+        () =>
+          entry.call(
+            { connection, logger: silentLogger },
+            { part: 'enhancements', detail: 'full', ...host },
+          ),
+        /FUNCTION_GROUP/,
+      );
+      assert.equal(connection.requests.length, 0);
+    });
+  }
+
+  it('refuses unlisted enhancement options on a domain read', async () => {
+    const entry = entryOf(
+      accessOf({ allow: ['HandlerGet.DOMAIN'] }).forModel(compactGroups()),
+      'HandlerGet',
+    );
+    const connection = recordingConnection();
+    declareSystemKind(connection, 'onprem');
+    for (const option of [{ detailed: true }, { program: 'ZMAIN' }]) {
+      await assert.rejects(
+        () =>
+          entry.call(
+            { connection, logger: silentLogger },
+            { object_type: 'DOMAIN', domain_name: 'ZDOMAIN', ...option },
+          ),
+        /part enhancements/,
+      );
+    }
+    assert.equal(connection.requests.length, 0);
+  });
+
+  it('reads a group explicitly with its own grant', async () => {
+    const entry = entryOf(
+      accessOf({ allow: ['HandlerGet.FUNCTION_GROUP'] }).forModel(
+        compactGroups(),
+      ),
+      'HandlerGet',
+    );
+    const connection = recordingConnection([{ data: groupDocument }]);
+    declareSystemKind(connection, 'onprem');
+    const result = await entry.call(
+      { connection, logger: silentLogger },
+      {
+        part: 'enhancements',
+        detail: 'full',
+        object_type: 'FUNCTION_GROUP',
+        function_group_name: 'ZGROUP',
+      },
+    );
+    assert.equal(result.isError, false);
+    assert.match(JSON.stringify(result.content), /ZGROUP_PLUGIN/);
+    assert.deepEqual(
+      connection.requests.map(({ url }) => url),
+      ['/sap/bc/adt/functions/groups/zgroup/source/main/enhancements/elements'],
+    );
+  });
+});
 
 describe('toolAccess', () => {
   it('the precedence table', () => {

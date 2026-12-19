@@ -41,4 +41,6 @@ export const COMPACT_CRUD_MATRIX: Record<
   FUNCTION_GROUP_TEXT_ELEMENTS: ['get', 'update'],
   CLASS_TEXT_ELEMENTS: ['get', 'update'],
   TABLE_SETTINGS: ['get', 'update'],
+  ENHANCEMENT_IMPLEMENTATION: ['get'],
+  ENHANCEMENT_SPOT: ['get'],
 };

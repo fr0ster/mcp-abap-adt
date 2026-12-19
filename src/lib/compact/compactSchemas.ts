@@ -56,7 +56,7 @@ import { MASTER_LANGUAGE_DESCRIPTION } from '../masterLanguage';
 import { ANSWER_LEVELS } from '../search-source/answerLevel';
 import { SCAN_OBJECT_TYPES } from '../search-source/packageEnumerator';
 import { SEARCH_TYPE_DESCRIPTION } from '../searchTypes';
-import { DETAIL_SHAPE } from '../strategies/detail';
+import { DETAIL_SHAPE, DETAIL_WORDS } from '../strategies/detail';
 import { FEED_PAGE_MAX } from '../strategies/feedPages';
 import {
   compactSystemOutputSchema,
@@ -64,6 +64,7 @@ import {
 } from '../structuredAnswers/compact';
 import { byVariant } from '../variantDefinition';
 import { exampleCodes, type Left, leftOf, listed, when } from './memberTexts';
+import { isEnhancementHost } from './readParts';
 import { isSourcelessName, SOURCELESS } from './sourceless';
 
 /**
@@ -495,13 +496,21 @@ const BACKGROUND_READS = [
   'PROGRAM_TEXT_ELEMENTS',
   'FUNCTION_GROUP_TEXT_ELEMENTS',
   'CLASS_TEXT_ELEMENTS',
+  'ENHANCEMENT_IMPLEMENTATION',
+  'ENHANCEMENT_SPOT',
 ] as const;
 
 /** HandlerGet's `background`, listing the read types left. */
 function getBackground(left: Left) {
   const types = left.of(BACKGROUND_READS);
+  const parts = [
+    ...(types.some(isEnhancementHost) ? ['enhancements'] : []),
+    'object_structure',
+    'node_structure',
+    'virtual_folders',
+  ];
   return COMPACT_LONG_BACKGROUND_FIELD.describe(
-    `${COMPACT_LONG_BACKGROUND_DESCRIPTION} Applies to the repository reads: ${types.length > 0 ? `object_type ${types.join(', ')}, and ` : ''}the parts object_structure, node_structure, virtual_folders.`,
+    `${COMPACT_LONG_BACKGROUND_DESCRIPTION} Applies to the repository reads: ${types.length > 0 ? `object_type ${types.join(', ')}, and ` : ''}the parts ${parts.join(', ')}.`,
   );
 }
 
@@ -509,8 +518,9 @@ const GET_PROPERTIES = {
   part: readPartSchema,
   // The level of a read a changed full tool answers (compact parity): a
   // package's contents, an include's main programs, a transport's entries
-  // and its own document, an object's structure.
-  detail: DETAIL_SHAPE.detail,
+  // and its own document, an object's structure. Leave omissions visible
+  // for enhancement reads, where detailed supplies the default.
+  detail: z.enum(DETAIL_LEVELS).optional().describe(DETAIL_WORDS),
   package_name: z.string().optional().describe('Package name.'),
   package_names: z
     .array(z.string())
@@ -534,7 +544,23 @@ const GET_PROPERTIES = {
   class_name: z.string().optional().describe('Class name.'),
   interface_name: z.string().optional().describe('Interface name.'),
   program_name: z.string().optional().describe('Program name.'),
+  program: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe(
+      'Main program for INCLUDE enhancement bindings; omit to use the context SAP provides.',
+    ),
   include_name: z.string().optional().describe('Include name.'),
+  enhancement_name: z
+    .string()
+    .optional()
+    .describe('Name of the source-code plug-in implementation.'),
+  enhancement_spot: z
+    .string()
+    .optional()
+    .describe('Name of the enhancement spot.'),
   type_group_name: z
     .string()
     .optional()
@@ -667,9 +693,11 @@ function readPartFor(
   members: readonly ReadMember[],
   mainPrograms: readonly ReadMember[],
   draftTypes: readonly ReadMember[],
+  enhancementHosts: readonly ReadMember[],
   scoped?: { readonly names: boolean; readonly codes: boolean },
 ) {
-  const extra: ('main_programs' | 'draft')[] = [
+  const extra = [
+    ...(enhancementHosts.length > 0 ? (['enhancements'] as const) : []),
     ...(mainPrograms.length > 0 ? (['main_programs'] as const) : []),
     ...(draftTypes.length > 0 ? (['draft'] as const) : []),
   ];
@@ -697,6 +725,11 @@ function readPartFor(
       );
   }
   const words = [
+    ...(enhancementHosts.length > 0
+      ? [
+          `enhancements (${enhancementHosts.join(', ')}): active plug-in bindings; supports multiple hosts and nested includes.`,
+        ]
+      : []),
     ...(mainPrograms.length > 0
       ? [
           `main_programs (${mainPrograms.join(', ')}): the include's main programs.`,
@@ -714,13 +747,24 @@ function readPartFor(
     .describe([READ_PART_WORDS, absentPartWords(members), ...words].join(' '));
 }
 
+/** Arguments for an enhancement host read, whichever host it reads. */
+export const ENHANCEMENT_HOST_OPTIONS = [
+  'objects',
+  'include_nested',
+  'max_includes',
+  'detailed',
+] as const;
+
 /**
  * What `HandlerGet` takes: the part, and the repository-address and
  * activation-run parts' arguments, on every call; per type the name its read
  * takes, and `version` where its `Get<Type>` reads one.
  */
 export const COMPACT_READ_TAKES = takesOf<
-  'background' | 'object_type' | keyof typeof GET_PROPERTIES,
+  | 'background'
+  | 'object_type'
+  | keyof typeof GET_PROPERTIES
+  | keyof ReturnType<typeof enhancementFieldsOf>,
   ReadMember
 >()({
   every: [
@@ -758,16 +802,25 @@ export const COMPACT_READ_TAKES = takesOf<
     DDL: ['ddl_name', 'version'],
     SERVICE_DEFINITION: ['service_definition_name', 'version'],
     SERVICE_BINDING: ['service_binding_name', 'response_format'],
-    CLASS: ['class_name', 'version'],
+    CLASS: ['class_name', 'version', ...ENHANCEMENT_HOST_OPTIONS],
     LOCAL_TEST_CLASS: ['class_name', 'version'],
     LOCAL_TYPES: ['class_name', 'version'],
     LOCAL_DEFINITIONS: ['class_name', 'version'],
     LOCAL_MACROS: ['class_name', 'version'],
-    PROGRAM: ['program_name', 'version'],
-    INCLUDE: ['include_name', 'version'],
+    PROGRAM: ['program_name', 'version', ...ENHANCEMENT_HOST_OPTIONS],
+    INCLUDE: [
+      'include_name',
+      'program',
+      'version',
+      ...ENHANCEMENT_HOST_OPTIONS,
+    ],
     TYPE_GROUP: ['type_group_name', 'version'],
     INTERFACE: ['interface_name', 'version'],
-    FUNCTION_GROUP: ['function_group_name', 'version'],
+    FUNCTION_GROUP: [
+      'function_group_name',
+      'version',
+      ...ENHANCEMENT_HOST_OPTIONS,
+    ],
     FUNCTION_MODULE: ['function_module_name', 'function_group_name', 'version'],
     BEHAVIOR_DEFINITION: ['behavior_definition_name', 'version'],
     BEHAVIOR_IMPLEMENTATION: ['behavior_implementation_name', 'version'],
@@ -779,6 +832,8 @@ export const COMPACT_READ_TAKES = takesOf<
     PROGRAM_TEXT_ELEMENTS: ['program_name', 'version'],
     FUNCTION_GROUP_TEXT_ELEMENTS: ['function_group_name', 'version'],
     CLASS_TEXT_ELEMENTS: ['class_name', 'version'],
+    ENHANCEMENT_IMPLEMENTATION: ['enhancement_name', 'version'],
+    ENHANCEMENT_SPOT: ['enhancement_spot', 'version'],
   },
 });
 
@@ -808,6 +863,7 @@ function getParts<const M extends readonly ReadMember[]>(
     background: getBackground(left),
     object_type: objectTypeOf(members),
     ...redescribed(GET_PROPERTIES, getTexts(left)),
+    ...enhancementFieldsOf(members),
   } as const;
   const codeArgument =
     codes === undefined
@@ -821,6 +877,46 @@ function getParts<const M extends readonly ReadMember[]>(
     properties,
     codeArgument,
     offeredProperties: offered(properties, COMPACT_READ_TAKES, members),
+  };
+}
+
+/** The shared enhancement reads, with the batch hosts limited by the same
+ * access decision as the single object_type. */
+function enhancementFieldsOf(members: readonly ReadMember[]) {
+  const hosts = members.filter(isEnhancementHost);
+  return {
+    objects: z
+      .array(
+        z.object({
+          object_name: z.string().trim().min(1),
+          object_type: z.enum(hosts),
+        }),
+      )
+      .min(1)
+      .optional()
+      .describe(
+        'Enhancement hosts (part enhancements), used instead of a single object.',
+      ),
+    include_nested: z
+      .boolean()
+      .optional()
+      .describe(
+        'With part enhancements, also read nested program or function group includes.',
+      ),
+    max_includes: z
+      .number()
+      .int()
+      .nonnegative()
+      .optional()
+      .describe(
+        'With include_nested true, the number of nested includes to read. Use 0 to read none.',
+      ),
+    detailed: z
+      .boolean()
+      .optional()
+      .describe(
+        'With part enhancements, select full detail when detail is omitted.',
+      ),
   };
 }
 
@@ -851,6 +947,7 @@ export function compactGetSchemaWithNamesFor<
       members,
       mainPrograms,
       draftTypes,
+      members.filter(isEnhancementHost),
       allowUnnamed
         ? undefined
         : { names: members.length > 0, codes: codes?.length !== 0 },
@@ -883,6 +980,7 @@ export function compactGetSchemaWithoutNamesFor(
       [],
       mainPrograms,
       draftTypes,
+      [],
       allowUnnamed ? undefined : { names: false, codes: codes?.length !== 0 },
     ),
     ...codeArgument,
@@ -2315,9 +2413,6 @@ function said(actions: readonly SystemAction[], words: SaidPerAction): string {
     .map((group) => `${group.names.join(', ')}: ${group.text}`)
     .join(' ');
 }
-
-/** The words of `detail`: the full tool's own, for each action that takes it. */
-const DETAIL_WORDS = DETAIL_SHAPE.detail.description ?? '';
 
 /** Each action as `action` lists it. */
 const ACTION_WORDS: Readonly<Record<SystemAction, string>> = {

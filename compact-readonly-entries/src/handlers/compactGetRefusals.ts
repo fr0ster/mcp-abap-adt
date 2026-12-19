@@ -20,7 +20,12 @@ import {
 import { READ_DEFINITIONS } from '@mcp-abap-adt/lib/handlers/read';
 import type * as z from 'zod';
 import { draftArgsOf, fieldsArgsOf } from './compactPartRoutes';
-import { textElementsArgsOf } from './compactReadRoutes';
+import {
+  implementationArgsOf,
+  implementationSourceDefinition,
+  spotArgsOf,
+  textElementsArgsOf,
+} from './compactReadRoutes';
 
 type Variant = keyof typeof COMPACT_MAIN_PROGRAMS;
 
@@ -88,6 +93,14 @@ export const SOURCE_REFUSALS: Partial<Record<CompactObjectType, RouteRefusal>> =
     TYPE_GROUP: typeGroupPart('source'),
     INTERFACE: of(D.GetInterface),
     FUNCTION_GROUP: of(D.GetFunctionGroup),
+    ENHANCEMENT_IMPLEMENTATION: (args, variant, ctx) =>
+      of(implementationSourceDefinition)(
+        implementationArgsOf(args),
+        variant,
+        ctx,
+      ),
+    ENHANCEMENT_SPOT: (args, variant, ctx) =>
+      of(D.GetEnhancementSpot)(spotArgsOf(args), variant, ctx),
     FUNCTION_MODULE: of(D.GetFunctionModule),
     BEHAVIOR_DEFINITION: of(D.GetBehaviorDefinition),
     BEHAVIOR_IMPLEMENTATION: of(D.GetBehaviorImplementation),
@@ -132,6 +145,8 @@ export const METADATA_REFUSALS: Partial<
   TYPE_GROUP: typeGroupPart('metadata'),
   INTERFACE: of(D.GetInterface),
   FUNCTION_GROUP: of(D.GetFunctionGroup),
+  ENHANCEMENT_SPOT: (args, variant, ctx) =>
+    of(D.GetEnhancementSpot)(spotArgsOf(args), variant, ctx),
   FUNCTION_MODULE: of(D.GetFunctionModule),
   BEHAVIOR_DEFINITION: of(D.GetBehaviorDefinition),
   BEHAVIOR_IMPLEMENTATION: of(D.GetBehaviorImplementation),

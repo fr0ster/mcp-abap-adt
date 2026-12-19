@@ -3645,7 +3645,17 @@
       "service definition",
       "service binding",
       "package",
-      "transport"
+      "transport",
+      "class enhancement bindings",
+      "program enhancement bindings",
+      "include enhancement bindings",
+      "function group enhancement bindings",
+      "enhancement source",
+      "ENHO",
+      "source-code plug-in",
+      "enhancement spot",
+      "ENHS",
+      "BAdI definition"
     ],
     "semantic": {
       "before": "Read ABAP repository objects and their documents: ",
@@ -3694,21 +3704,23 @@
       "DDL": ["CDS view", "DDL"],
       "SERVICE_DEFINITION": ["service definition"],
       "SERVICE_BINDING": ["service binding"],
-      "CLASS": ["class"],
-      "PROGRAM": ["program", "report"],
+      "CLASS": ["class", "class enhancement bindings"],
+      "PROGRAM": ["program", "report", "program enhancement bindings"],
       "PROGRAM_TEXT_ELEMENTS": [
         "program text elements",
         "text symbols",
         "selection texts",
         "list headings"
       ],
-      "INCLUDE": ["include"],
+      "INCLUDE": ["include", "include enhancement bindings"],
       "INTERFACE": ["interface"],
-      "FUNCTION_GROUP": ["function group"],
+      "FUNCTION_GROUP": ["function group", "function group enhancement bindings"],
       "FUNCTION_MODULE": ["function module", "BAPI"],
       "BEHAVIOR_DEFINITION": ["behavior definition"],
       "METADATA_EXTENSION": ["metadata extension"],
-      "TRANSPORT": ["transport"]
+      "TRANSPORT": ["transport"],
+      "ENHANCEMENT_IMPLEMENTATION": ["enhancement source", "ENHO", "source-code plug-in"],
+      "ENHANCEMENT_SPOT": ["enhancement spot", "ENHS", "BAdI definition"]
     }
   },
   "HandlerGetData": {

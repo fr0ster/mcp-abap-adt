@@ -213,6 +213,8 @@ export interface WireOf {
   readonly connection: IAbapConnection;
   readonly tool: string;
   readonly shape: WireShape;
+  /** Require the tool to validate even successful exchanges. */
+  readonly requireValidAnswer?: boolean;
   /** Opt in to raw structured delivery; recover typed per-item failures. */
   readonly structuredErrors?: (result: McpResult) => ItemError[];
   /**
@@ -263,7 +265,11 @@ export async function wireAnswer(
     documents.some(
       (document) => document.status < 200 || document.status >= 300,
     );
-  const parseFailed = result.isError && !exchangeFailed && documents.length > 0;
+  const parseFailed =
+    !of.requireValidAnswer &&
+    result.isError &&
+    !exchangeFailed &&
+    documents.length > 0;
   // A read full reports as failed or unreadable makes raw an error: full's
   // answer, as an error (Codex round 9).
   if (!parseFailed && refusesOrExplains(result)) {

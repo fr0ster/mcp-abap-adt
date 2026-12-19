@@ -157,7 +157,12 @@ tool.
 |---|---|---|
 | `FindGuide` | `query` (words from the task; its description lists the served use cases and example queries), `kind` (`usecase`, `tools`, `workaround`, `library`, `scripts`, `tool`, the served ones) | `{ matches: [{ uri, kind, group, title, description }] }` — the pages `ListResources` lists for the same `query`, with the same descriptions |
 | `ReadGuide` | `uri`, an enum of the served guide pages and library catalogs | `{ uri, kind, text }` — the text `ReadResource` reads |
-| `FindTool` | `action`, `object`, `usecase` (each an enum of the values this server serves), `query` (words matched in a tool's name, keywords, purpose and advice); at least one | `{ matches: [{ name, group, actions, objects, purpose, advice, hint_uri, call, schema_uri }] }` — `advice` the tool's advice line where its hint has one (what its description does not say: when another tool or a library script serves better) |
+| `FindTool` | `action`, `object`, `usecase` (each an enum of the values this server serves), `query` (words matched in a tool's name, keywords, purpose, advice or registered compact modes); at least one | `{ matches: [{ name, group, actions, objects, purpose, route, advice, hint_uri, call, schema_uri }] }` — `advice` the tool's advice line where its hint has one (what its description does not say: when another tool or a library script serves better) |
+
+For a match such as `FORM_BODY` or `enable_only_types`, `route` identifies the mode
+of the tool that accepts it. The result gives that mode's hint where available.
+Selectors reflect the active tool profile. A mode available only within scripts
+is marked `script_only`.
 
 FindTool's facets come from what exists: a verb per tool family (read, search, where-used, create,
 update, delete, lock, activate, check, test, run, trace, debug, transport, …), the tool hint groups,

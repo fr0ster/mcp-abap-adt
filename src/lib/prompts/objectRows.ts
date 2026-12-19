@@ -56,6 +56,8 @@ import { TOOL_DEFINITION as DeleteDomain } from '../../handlers/domain/high/hand
 import { TOOL_DEFINITION as GetDomain } from '../../handlers/domain/high/handleGetDomain.js';
 import { TOOL_DEFINITION as UpdateDomain } from '../../handlers/domain/high/handleUpdateDomain.js';
 import { TOOL_DEFINITION as ActivateDomain } from '../../handlers/domain/low/handleActivateDomain.js';
+import { TOOL_DEFINITION as GetEnhancementImpl } from '../../handlers/enhancement/readonly/handleGetEnhancementImpl.js';
+import { TOOL_DEFINITION as GetEnhancementSpot } from '../../handlers/enhancement/readonly/handleGetEnhancementSpot.js';
 import { TOOL_DEFINITION as CheckFunctionGroup } from '../../handlers/function/high/handleCheckFunctionGroup.js';
 import { TOOL_DEFINITION as CheckFunctionModule } from '../../handlers/function/high/handleCheckFunctionModule.js';
 import { TOOL_DEFINITION as CreateFunctionGroup } from '../../handlers/function/high/handleCreateFunctionGroup.js';
@@ -162,6 +164,7 @@ import type {
 } from '../compact/compactSchemas.js';
 import { isSourceless } from '../compact/sourceless.js';
 import type { ToolDefinition } from '../handlers/interfaces.js';
+import type { JsonValue } from '../json.js';
 import type { ObjectOperation } from './types.js';
 
 /**
@@ -186,11 +189,16 @@ export interface FullRow {
   readonly name: string;
   /** The argument an update's new content goes in; none for a write of fields. */
   readonly content?: string;
+  readonly fixed?: readonly (readonly [string, JsonValue])[];
 }
 
 /** What a full row holds besides its tool and name key: an update's content argument. */
 export interface FullRowExtra<D extends ToolDefinition> {
-  readonly content: keyof z.input<D['inputSchema']> & string;
+  readonly content?: keyof z.input<D['inputSchema']> & string;
+  readonly fixed?: readonly (readonly [
+    keyof z.input<D['inputSchema']> & string,
+    JsonValue,
+  ])[];
 }
 
 /** The full row of `definition`, its name and content keys typed against the tool's input. */
@@ -199,9 +207,7 @@ export function fullRow<D extends ToolDefinition>(
   name: keyof z.input<D['inputSchema']> & string,
   extra?: FullRowExtra<D>,
 ): FullRow {
-  return extra === undefined
-    ? { tool: definition.name, name }
-    : { tool: definition.name, name, content: extra.content };
+  return { tool: definition.name, name, ...extra };
 }
 
 /** A definition listed under another name (an activation of the full set). */
@@ -278,6 +284,14 @@ export const FULL_ROWS: {
       GetMetadataExtension,
       'metadata_extension_name',
     ),
+    ENHANCEMENT_IMPLEMENTATION: fullRow(
+      GetEnhancementImpl,
+      'enhancement_name',
+      {
+        fixed: [['enhancement_spot', 'enhoxhh']],
+      },
+    ),
+    ENHANCEMENT_SPOT: fullRow(GetEnhancementSpot, 'enhancement_spot'),
   },
   update: {
     PACKAGE: fullRow(UpdatePackage, 'package_name'),
@@ -571,6 +585,8 @@ export const COMPACT_ROWS = {
       BEHAVIOR_DEFINITION: 'behavior_definition_name',
       BEHAVIOR_IMPLEMENTATION: 'behavior_implementation_name',
       METADATA_EXTENSION: 'metadata_extension_name',
+      ENHANCEMENT_IMPLEMENTATION: 'enhancement_name',
+      ENHANCEMENT_SPOT: 'enhancement_spot',
     },
     token: readToken,
   }),

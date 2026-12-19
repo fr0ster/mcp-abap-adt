@@ -73,6 +73,21 @@ export interface GuidePage {
 }
 
 /** One tool as FindTool finds it. */
+interface ToolHint {
+  readonly group: string;
+  readonly advice?: string | undefined;
+  readonly hint_uri?: string | undefined;
+}
+
+interface ToolRoute {
+  readonly field: string;
+  readonly value: string;
+  readonly object_type?: string | undefined;
+  readonly arguments?: readonly string[] | undefined;
+  readonly group?: string | undefined;
+  readonly script_only?: boolean | undefined;
+}
+
 export interface ToolCard {
   readonly name: string;
   /** The tool hint group it is listed in first. */
@@ -89,6 +104,9 @@ export interface ToolCard {
   readonly advice?: string | undefined;
   /** Its search keywords. */
   readonly keywords: readonly string[];
+  /** The selectors of its registered schema and the hints they belong to. */
+  readonly routes?: readonly ToolRoute[] | undefined;
+  readonly hints?: readonly ToolHint[] | undefined;
   /** The tool hint that lists it, where served. */
   readonly hint_uri?: string | undefined;
   /** Its call from a script, where only a script reaches it. */
@@ -155,6 +173,15 @@ const CARD_SHAPE = {
   actions: z.array(z.string()).describe('What it does.'),
   objects: z.array(z.string()).describe('What it works on.'),
   purpose: z.string().describe('What it is for.'),
+  route: z
+    .object({
+      field: z.string(),
+      value: z.string(),
+      object_type: z.string().optional(),
+      script_only: z.boolean().optional(),
+    })
+    .optional()
+    .describe('The matching mode and its object type, if required.'),
   advice: z
     .string()
     .optional()
@@ -296,6 +323,31 @@ function readGuide(pages: readonly GuidePage[]): HandlerEntry | undefined {
   );
 }
 
+/** Treat SDK spellings such as FORM_BODY and natural-language queries alike. */
+function routeWords(value: string) {
+  return value.replaceAll('_', ' ').replaceAll('-', ' ').toLowerCase();
+}
+
+function routeOf(card: ToolCard, action?: string, query?: string) {
+  const phrase = query?.trim();
+  if (phrase) {
+    const wanted = routeWords(phrase);
+    const exact = card.routes?.find(
+      (route) =>
+        routeWords(route.value) === wanted ||
+        route.arguments?.some((name) => routeWords(name) === wanted),
+    );
+    if (exact !== undefined) return exact;
+  }
+  return action === undefined
+    ? undefined
+    : card.routes?.find(
+        (route) =>
+          route.field === 'action' &&
+          routeWords(route.value) === routeWords(action),
+      );
+}
+
 /** FindTool over `cards`. */
 function findTool(cards: readonly ToolCard[]): HandlerEntry | undefined {
   if (cards.length === 0) return undefined;
@@ -333,7 +385,7 @@ function findTool(cards: readonly ToolCard[]): HandlerEntry | undefined {
         .string()
         .optional()
         .describe(
-          'Words matched in a tool’s name, keywords, purpose and advice, e.g. "where used", "dump".',
+          'Words matched in a tool’s name, keywords, purpose, advice or available modes, e.g. "where used", "FORM_BODY".',
         ),
     })
     .refine(
@@ -363,37 +415,71 @@ function findTool(cards: readonly ToolCard[]): HandlerEntry | undefined {
       const object = facet('object');
       const usecase = facet('usecase');
       const query = facet('query');
-      const matches = cards.filter(
-        (card) =>
-          (action === undefined || card.actions.includes(action)) &&
-          (object === undefined || card.objects.includes(object)) &&
-          (usecase === undefined || card.usecases.includes(usecase)) &&
-          matchesQuery(
+      const matches = cards.flatMap((card) => {
+        if (
+          (action !== undefined && !card.actions.includes(action)) ||
+          (object !== undefined && !card.objects.includes(object)) ||
+          (usecase !== undefined && !card.usecases.includes(usecase))
+        ) {
+          return [];
+        }
+        const route = routeOf(card, action, query);
+        const hints = card.hints ?? [card];
+        const routeHint = hints.find((hint) => hint.group === route?.group);
+        const queryHint =
+          query === undefined
+            ? undefined
+            : hints.find(
+                (hint) =>
+                  hint.advice !== undefined &&
+                  matchesQuery({ uri: '', description: hint.advice }, query),
+              );
+        if (
+          query !== undefined &&
+          routeOf(card, undefined, query) === undefined &&
+          queryHint === undefined &&
+          !matchesQuery(
             {
               uri: `${card.name} ${card.keywords.join(' ')}`,
-              description:
-                card.advice === undefined
-                  ? card.purpose
-                  : `${card.purpose} ${card.advice}`,
+              description: card.purpose,
             },
             query,
-          ),
-      );
-      return jsonAnswer({
-        matches: matches.map((card) => ({
-          name: card.name,
-          group: card.group,
-          actions: [...card.actions],
-          objects: [...card.objects],
-          purpose: card.purpose,
-          ...(card.advice === undefined ? {} : { advice: card.advice }),
-          ...(card.hint_uri === undefined ? {} : { hint_uri: card.hint_uri }),
-          ...(card.call === undefined ? {} : { call: card.call }),
-          ...(card.schema_uri === undefined
-            ? {}
-            : { schema_uri: card.schema_uri }),
-        })),
+          )
+        )
+          return [];
+
+        const hint = routeHint ?? queryHint ?? card;
+        return [
+          {
+            name: card.name,
+            group: hint.group,
+            actions: [...card.actions],
+            objects: [...card.objects],
+            purpose: card.purpose,
+            ...(route === undefined
+              ? {}
+              : {
+                  route: {
+                    field: route.field,
+                    value: route.value,
+                    ...(route.object_type === undefined
+                      ? {}
+                      : { object_type: route.object_type }),
+                    ...(route.script_only === true
+                      ? { script_only: true }
+                      : {}),
+                  },
+                }),
+            ...(hint.advice === undefined ? {} : { advice: hint.advice }),
+            ...(hint.hint_uri === undefined ? {} : { hint_uri: hint.hint_uri }),
+            ...(card.call === undefined ? {} : { call: card.call }),
+            ...(card.schema_uri === undefined
+              ? {}
+              : { schema_uri: card.schema_uri }),
+          },
+        ];
       });
+      return jsonAnswer({ matches });
     },
   );
 }

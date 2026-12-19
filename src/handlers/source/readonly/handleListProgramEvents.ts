@@ -1,5 +1,5 @@
 /**
- * `ListProgramEvents` (granular reads): the event blocks of a program (`PROG/PE`), grouped by include, each with its first and last line and, for a name repeated in its include, its occurrence — names and lines only, no ref,
+ * `ListProgramEvents` (granular reads): the event blocks of a program, grouped by include, each with its first and last line and, for a name repeated in its include, its occurrence — names and lines only, no ref,
  * no address, no interface text.
  */
 

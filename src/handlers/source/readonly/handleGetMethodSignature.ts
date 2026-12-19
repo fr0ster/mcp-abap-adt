@@ -1,5 +1,5 @@
 /**
- * `GetMethodSignature` (granular reads): One method's declaration (`METHODS …`): of the class itself (`CLAS/OM`) or, with `local_class`, of a local or test class (`CLAS/OLD`), on its definition side; an interface method (`IF~M`) is declared in the interface, so its declaration is read there (`INTF/OI`, the `INTF/IO` method). One unit by name; an unknown
+ * `GetMethodSignature` (granular reads): One method's declaration (`METHODS …`): of the class itself or, with `local_class`, of a local or test class, on its definition side; an interface method (`IF~M`) is declared in the interface, so its declaration is read there (`INTF/OI`). One unit by name; an unknown
  * name is `not_found`.
  */
 

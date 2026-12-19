@@ -1,5 +1,5 @@
 /**
- * `GetMethodBody` (granular reads): One method's implementation (`METHOD … ENDMETHOD`): of the class itself (`CLAS/OM`) or, with `local_class`, of a local or test class (`CLAS/OLD`); optionally a range of it in the include's numbering. One unit by name; an unknown
+ * `GetMethodBody` (granular reads): One method's implementation (`METHOD … ENDMETHOD`): of the class itself or, with `local_class`, of a local or test class; optionally a range of it in the include's numbering. One unit by name; an unknown
  * name is `not_found`.
  */
 

@@ -65,7 +65,9 @@ restrictions:
 This exposes the four named tools on a full binary that serves them. A `-ro` binary stays within
 its read-only set. SAP authorization and the package, request and table checks still apply.
 Use `allow-actions: [HandlerGet.PROGRAM]` on a compact binary to expose only program reads
-through `HandlerGet`. A whole-tool grant includes all of the actions the binary serves for it.
+through `HandlerGet`. To read a function group's enhancements, use `object_type: "FUNCTION_GROUP"`
+and grant `HandlerGet.FUNCTION_GROUP`. Compact refuses `SAPL<group>` as a `PROGRAM` enhancement
+host in both single and list reads. A whole-tool grant includes all of the actions the binary serves for it.
 The allowlist takes exact `Tool` or `Tool.value` entries, including exact supported ADT codes.
 
 **An allowlist narrows a compact tool to the values it grants.** Under `--deny-actions=*

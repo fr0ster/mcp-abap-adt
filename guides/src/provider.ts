@@ -16,12 +16,18 @@
  * library the host registers beside the guides serves it.
  */
 import {
+  COMPACT_SYSTEM_TAKES,
+  PARTIAL_LISTS,
+  PARTIAL_READS,
+} from '@mcp-abap-adt/lib/compact-shared';
+import {
   GUIDE_TOOL_NAMES,
   type GuidePage,
   type ProviderEntry,
   type ProviderView,
   type ResourceProvider,
   type ToolCard,
+  type ViewTool,
 } from '@mcp-abap-adt/lib/embeddable';
 import { COMPACT_GROUP_TOOLS } from './compactGroups.js';
 import { CORE_GROUP_TOOLS } from './coreGroups.js';
@@ -40,7 +46,9 @@ import {
   compactEntry,
   coreEntry,
   entryValues,
+  enumOf,
   firstSentence,
+  hasProperty,
   scriptCall,
   scriptServed,
 } from './render.js';
@@ -562,6 +570,99 @@ function groupsOf(
   return whole || restricted.length === 0 ? { groups } : { groups, restricted };
 }
 
+/** The group whose entry covers a concrete compact mode. */
+function groupOfRoute(
+  groups: readonly ToolGroup[],
+  name: string,
+  field: string,
+  value: string,
+): ToolGroup | undefined {
+  return groups.find((group) =>
+    COMPACT_GROUP_TOOLS[group].some(
+      (entry) =>
+        entry.tool === name &&
+        'field' in entry &&
+        entry.field === field &&
+        entry.values.includes(value),
+    ),
+  );
+}
+
+type Route = NonNullable<ToolCard['routes']>[number];
+
+const partialReads = new Map<string, { readonly types: readonly string[] }>(
+  Object.entries(PARTIAL_READS),
+);
+const partialLists = new Map<string, string>(Object.entries(PARTIAL_LISTS));
+const systemArguments = new Map<string, readonly string[]>(
+  Object.entries(COMPACT_SYSTEM_TAKES.members),
+);
+
+function partialTypes(field: string, value: string): readonly string[] {
+  if (field === 'read') return partialReads.get(value)?.types ?? [];
+  const type = field === 'list' ? partialLists.get(value) : undefined;
+  return type === undefined ? [] : [type];
+}
+
+/** Use each caller's final schema so a route always advertises a callable mode. */
+function compactRoutes(
+  view: ProviderView,
+  name: string,
+  groups: readonly ToolGroup[],
+): Route[] {
+  if (view.setKind !== 'compact') return [];
+  const fields =
+    name === 'HandlerSystem'
+      ? ['action']
+      : name === 'HandlerGet'
+        ? ['part']
+        : name === 'HandlerGetPartial'
+          ? ['read', 'list']
+          : [];
+  const routes: Route[] = [];
+  const add = (tool: ViewTool | undefined, scriptOnly: boolean) => {
+    if (tool === undefined) return;
+    for (const field of fields) {
+      for (const value of enumOf(tool.inputSchema, field)) {
+        const types =
+          name === 'HandlerGetPartial'
+            ? partialTypes(field, value).filter((type) =>
+                enumOf(tool.inputSchema, 'object_type').includes(type),
+              )
+            : [undefined];
+        for (const type of types) {
+          if (
+            routes.some(
+              (route) =>
+                route.field === field &&
+                route.value === value &&
+                route.object_type === type,
+            )
+          )
+            continue;
+          const group =
+            type === undefined
+              ? groupOfRoute(groups, name, field, value)
+              : groupOfRoute(groups, name, 'object_type', type);
+          const keys =
+            field === 'action' ? (systemArguments.get(value) ?? []) : [];
+          routes.push({
+            field,
+            value,
+            object_type: type,
+            group,
+            script_only: scriptOnly,
+            arguments: keys.filter((key) => hasProperty(tool.inputSchema, key)),
+          });
+        }
+      }
+    }
+  };
+  add(view.modelTools.get(name), false);
+  add(view.scriptTools.get(name), true);
+  return routes;
+}
+
 /**
  * The tools FindTool finds in `view`: every tool the model or a script may
  * call but the guide tools, each with its first group, its actions and
@@ -594,7 +695,16 @@ function toolCardsOf(
       if (seen.has(name) || GUIDE_TOOL_NAMES.includes(name)) continue;
       seen.add(name);
       const { groups, restricted } = groupsOf(view, name);
-      const first = groups[0] ?? 'scripts-resources';
+      const active =
+        view.setKind === 'compact'
+          ? groups.filter((group) =>
+              COMPACT_GROUP_TOOLS[group].some(
+                (entry) =>
+                  entry.tool === name && entryValues(view, entry) !== undefined,
+              ),
+            )
+          : groups;
+      const first = active[0] ?? 'scripts-resources';
       const description = tool.description.startsWith('[')
         ? tool.description.slice(tool.description.indexOf(']') + 1).trim()
         : tool.description;
@@ -608,6 +718,14 @@ function toolCardsOf(
         purpose: firstSentence(description),
         ...(advice === undefined ? {} : { advice }),
         keywords: tool.search?.keywords ?? [],
+        routes: compactRoutes(view, name, active),
+        hints: active.map((group) => ({
+          group,
+          advice: adviceOf(view, group, name, library),
+          hint_uri: links.hint(group)
+            ? `${GUIDE_PREFIX}tools/${group}`
+            : undefined,
+        })),
         ...(links.hint(first)
           ? { hint_uri: `${GUIDE_PREFIX}tools/${first}` }
           : {}),

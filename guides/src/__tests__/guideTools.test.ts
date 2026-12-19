@@ -29,6 +29,7 @@ import {
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
 import { ScriptRunOwner } from '../../../src/lib/scriptRuns/owner';
 import { CORE_GROUP_TOOLS, guidesProvider } from '../index';
+import { compactSet } from './views';
 
 afterEach(() => {
   resetProcessLatchForTests();
@@ -344,6 +345,92 @@ describe('FindGuide, ReadGuide and FindTool', () => {
       assert.ok(words.includes('GetWhereUsed'), words.join(' '));
     } finally {
       await served.close();
+    }
+  });
+
+  it('FindTool finds registered compact modes and selects their hints', async () => {
+    const served = await connect(compactSet);
+    try {
+      const match = async (query: string, name: string) =>
+        listOf(
+          (await call(served.client, 'FindTool', { query })).json,
+          'matches',
+        ).find((entry) => stringOf(entry, 'name') === name);
+      for (const query of ['FORM_BODY', 'form body']) {
+        const form = await match(query, 'HandlerGetPartial');
+        assert.deepEqual(member(form, 'route'), {
+          field: 'read',
+          value: 'FORM_BODY',
+          object_type: 'PROGRAM',
+        });
+        assert.equal(stringOf(form, 'group'), 'program-include');
+      }
+      const node = await match('node_structure', 'HandlerGet');
+      assert.deepEqual(member(node, 'route'), {
+        field: 'part',
+        value: 'node_structure',
+      });
+      const where = await match('enable_only_types', 'HandlerSystem');
+      assert.deepEqual(member(where, 'route'), {
+        field: 'action',
+        value: 'where_used',
+      });
+      assert.equal(
+        stringOf(where, 'hint_uri'),
+        'mcp-abap://guide/tools/search',
+      );
+    } finally {
+      await served.close();
+    }
+  });
+
+  it('FindTool excludes compact modes denied by the active view', async () => {
+    const served = await connect(compactSet, {
+      denied: ['HandlerSystem.where_used', 'HandlerGetPartial.PROGRAM'],
+    });
+    try {
+      for (const query of ['enable_only_types', 'FORM_BODY']) {
+        const found = await call(served.client, 'FindTool', { query });
+        assert.equal(found.isError, false, found.text);
+        assert.deepEqual(listOf(found.json, 'matches'), []);
+      }
+    } finally {
+      await served.close();
+    }
+  });
+
+  it('FindTool finds the enhancement reads of compact only where they are served', async () => {
+    const hosts = ['PROGRAM', 'INCLUDE', 'CLASS', 'FUNCTION_GROUP'];
+    const named = ['ENHANCEMENT_IMPLEMENTATION', 'ENHANCEMENT_SPOT'];
+    const found = async (
+      denied: readonly string[],
+      query: string,
+    ): Promise<unknown> => {
+      const served = await connect(compactSet, {
+        denied: denied.map((type) => `HandlerGet.${type}`),
+      });
+      try {
+        const entry = listOf(
+          (await call(served.client, 'FindTool', { query })).json,
+          'matches',
+        ).find((each) => stringOf(each, 'name') === 'HandlerGet');
+        return entry === undefined
+          ? undefined
+          : (member(entry, 'route') ?? 'no route');
+      } finally {
+        await served.close();
+      }
+    };
+    const bindings = { field: 'part', value: 'enhancements' };
+    assert.deepEqual(await found([], 'enhancements'), bindings);
+    assert.deepEqual(
+      await found(['PROGRAM', 'INCLUDE', 'CLASS'], 'enhancements'),
+      bindings,
+    );
+    assert.equal(await found(hosts, 'enhancements'), undefined);
+    for (const query of ['ENHO', 'BAdI']) {
+      assert.equal(await found([], query), 'no route', query);
+      assert.equal(await found(named, query), undefined, query);
     }
   });
 

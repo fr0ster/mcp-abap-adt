@@ -3,8 +3,8 @@
  * object by its units — a list of the units' names first, then one unit by
  * name — instead of the outline's parts view and whole reads. Thin wrappers
  * over the source-parts reads: a unit is `GetSourcePart`'s part at an
- * address the tool builds (`CLAS/OM` on a fixed side, `PROG/PE`, `PROG/PU`,
- * `FUGR/FF`, the class itself on its definition side), answered as
+ * address the tool builds (a method on a fixed side, an event, a form, the
+ * function module, the class itself on its definition side), answered as
  * `GetSourcePart` answers one part, a refusal of it (`not_found` above all)
  * the call's error answer. A unit's range is given in its include's
  * numbering, as a list gives a unit's first and last line.
@@ -17,8 +17,9 @@
  * includes for the unit reads that follow).
  */
 
-import type { AdtReadVersion } from '@mcp-abap-adt/interfaces-adt';
+import type { AdtReadVersion, AdtTypeCode } from '@mcp-abap-adt/interfaces-adt';
 import * as z from 'zod';
+import type { AdtCodes } from '../../../lib/adtProjections';
 import { answerThrown, type McpResult } from '../../../lib/answer';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { cutSource, withLfLineEnds } from '../../../lib/handlers/sourceRange';
@@ -27,6 +28,10 @@ import {
   callMembersOf,
   codeAnalyzerOf,
 } from '../../../lib/sourceParts/codeAnalyzer';
+import {
+  ELEMENT_TYPES,
+  type ElementType,
+} from '../../../lib/sourceParts/elementTypes';
 import { legacyRefusal } from '../../../lib/sourceParts/legacy';
 import { sourceHash } from '../../../lib/sourceParts/sourceHash';
 import type {
@@ -46,6 +51,9 @@ import {
 } from '../../../lib/structuredAnswers';
 import { return_error } from '../../../lib/utils';
 import { type PartRange, readSourceParts } from './handleGetSourcePart';
+
+/** What a program is read as. */
+const PROGRAM_TYPE = 'PROG/P' satisfies AdtTypeCode;
 
 /** A unit read's line range, in its include's numbering. */
 export const UNIT_RANGE_SHAPE = {
@@ -80,12 +88,13 @@ export function includeRange(args: {
 /** One unit read by name. */
 export interface UnitRead {
   readonly tool: string;
-  readonly objectType: 'CLAS/OC' | 'INTF/OI' | 'PROG/P' | 'FUGR/FF';
+  readonly objectType: AdtCodes<'CLAS/OC' | 'INTF/OI' | 'PROG/P' | 'FUGR/FF'>;
   readonly objectName: string;
   readonly functionGroup?: string | undefined;
   readonly version: AdtReadVersion | undefined;
   readonly address: {
-    readonly type: string;
+    /** The element's type; without it, the unit is the object itself. */
+    readonly type?: ElementType | undefined;
     readonly name: string;
     readonly scope?: readonly string[] | undefined;
     readonly side?: Side | undefined;
@@ -114,7 +123,7 @@ export function readUnit(context: HandlerContext, read: UnitRead) {
       targets: [
         {
           address: {
-            type,
+            type: type ?? read.objectType,
             name,
             ...(scope === undefined ? {} : { scope: [...scope] }),
             ...(side === undefined ? {} : { side }),
@@ -159,10 +168,10 @@ export const LOCAL_CLASS_SHAPE = {
 };
 
 /**
- * One method's read: of the class itself (`CLAS/OM`), or of a local or test
- * class (`CLAS/OLD`, scoped by it). The declaration of an interface method
+ * One method's read: of the class itself, or of a local or test class
+ * (scoped by it). The declaration of an interface method
  * (`IF~M`) is the interface's, not the class's: it is read from the
- * interface (`INTF/OI`, its `INTF/IO` method), whose part the answer is.
+ * interface (`INTF/OI`), whose part the answer is.
  */
 export function readMethod(
   context: HandlerContext,
@@ -189,7 +198,11 @@ export function readMethod(
       version: args.version,
       detail: args.detail,
       nameObject: true,
-      address: { type: 'INTF/IO', name: name.slice(tilde + 1), side },
+      address: {
+        type: ELEMENT_TYPES.interfaceMethod,
+        name: name.slice(tilde + 1),
+        side,
+      },
       range: undefined,
     });
   const local = args.local_class?.trim().toUpperCase();
@@ -201,8 +214,8 @@ export function readMethod(
     detail: args.detail,
     address:
       local === undefined || local === '' || local === owner
-        ? { type: 'CLAS/OM', name, side }
-        : { type: 'CLAS/OLD', name, scope: [local], side },
+        ? { type: ELEMENT_TYPES.classMethod, name, side }
+        : { type: ELEMENT_TYPES.localClassMethod, name, scope: [local], side },
     range: args.range,
   });
 }
@@ -215,11 +228,11 @@ interface MethodClass {
 }
 
 /**
- * A class's methods, by the class that holds them — the class itself
- * (`CLAS/OM`), each local and test class (`CLAS/OLD`, the innermost scope
- * naming it) — from the outline alone: each class's definition include,
- * its implementation include where that is another, and each method once
- * with its definition's and implementation's spans.
+ * A class's methods, by the class that holds them — the class itself,
+ * each local and test class (the innermost scope naming it) — from the
+ * outline alone: each class's definition include, its implementation include
+ * where that is another, and each method once with its definition's and
+ * implementation's spans.
  */
 function methodClassesOf(
   object: SourceObject,
@@ -229,7 +242,8 @@ function methodClassesOf(
   for (const element of elements) {
     const address = element.address;
     if (
-      (element.type !== 'CLAS/OM' && element.type !== 'CLAS/OLD') ||
+      (element.type !== ELEMENT_TYPES.classMethod &&
+        element.type !== ELEMENT_TYPES.localClassMethod) ||
       !element.readable ||
       address === undefined ||
       element.lines === undefined
@@ -282,7 +296,7 @@ async function programUnitsOf(
   context: HandlerContext,
   object: SourceObject,
   outline: SourceOutline,
-  type: 'PROG/PE' | 'PROG/PU',
+  type: typeof ELEMENT_TYPES.programEvent | typeof ELEMENT_TYPES.programForm,
   version: AdtReadVersion,
 ): Promise<Listed[] | McpResult> {
   const elements = outline.elements.filter(
@@ -374,7 +388,9 @@ async function listed(
         context,
         object,
         outline.value,
-        kind === 'events' ? 'PROG/PE' : 'PROG/PU',
+        kind === 'events'
+          ? ELEMENT_TYPES.programEvent
+          : ELEMENT_TYPES.programForm,
         version,
       );
       if (!Array.isArray(units)) return units;
@@ -446,7 +462,7 @@ async function programMain(
     if (!read.ok)
       return structuredLocatedFailure(
         { kind: 'sap', error: read.getError() },
-        identity('PROG/P', name),
+        identity(PROGRAM_TYPE, name),
       );
     const wire = read.getResult().value;
     if (typeof wire.data !== 'string')
@@ -461,7 +477,7 @@ async function programMain(
     if (cut instanceof Error) return return_error(cut);
     const etag = etagOf(wire.headers);
     const data: AnswerObject = {
-      object_type: 'PROG/P',
+      object_type: PROGRAM_TYPE,
       object_name: name,
       version,
       include: programInclude(name),
@@ -479,7 +495,7 @@ async function programMain(
       // for a range) and the source_hash a partial update takes.
       const lines = `${cut.start_line}-${cut.end_line}`;
       const whole = cut.start_line === 1 && cut.end_line === cut.line_count;
-      const terse = `# PROG/P ${name} ${programInclude(name)} ${whole ? lines : `${lines} of ${cut.line_count}`} source_hash ${sourceHash(text)}\n${withLfLineEnds(cut.text)}`;
+      const terse = `# ${PROGRAM_TYPE} ${name} ${programInclude(name)} ${whole ? lines : `${lines} of ${cut.line_count}`} source_hash ${sourceHash(text)}\n${withLfLineEnds(cut.text)}`;
       return {
         structuredContent: listingStructure({
           answer: { kind: 'answer', detail: 'terse', data: { text: terse } },
@@ -505,6 +521,6 @@ export async function readProgramMain(
 ): Promise<McpResult> {
   return withStructuredFailure(
     await programMain(context, args),
-    identity('PROG/P', args.program_name.toUpperCase()),
+    identity(PROGRAM_TYPE, args.program_name.toUpperCase()),
   );
 }

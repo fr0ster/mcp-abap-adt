@@ -433,6 +433,46 @@ describe('FindGuide, ReadGuide and FindTool', () => {
     }
   });
 
+  it('FindTool finds the enhancement reads by their object on both sets, each also by the objects an enhancement lies in', async () => {
+    const found = async (
+      set: typeof fullToolSet,
+      denied: readonly string[],
+      args: Record<string, string>,
+    ) => {
+      const served = await connect(set, { denied });
+      try {
+        const answer = await call(served.client, 'FindTool', args);
+        // No served tool works on it: the schema offers no such object.
+        if (answer.isError) return undefined;
+        return listOf(answer.json, 'matches').map((entry) =>
+          stringOf(entry, 'name'),
+        );
+      } finally {
+        await served.close();
+      }
+    };
+    const object = { object: 'enhancement' };
+    const reads = [
+      'GetEnhancements',
+      'GetEnhancementImpl',
+      'GetEnhancementSpot',
+    ];
+    const core = await found(fullToolSet, [], object);
+    assert.deepEqual([...(core ?? [])].sort(), [...reads].sort());
+    const classes = await found(fullToolSet, [], {
+      query: 'enhancement',
+      object: 'class',
+    });
+    for (const read of reads) assert.ok(classes?.includes(read), read);
+    const types = ['ENHANCEMENT_IMPLEMENTATION', 'ENHANCEMENT_SPOT'].map(
+      (type) => `HandlerGet.${type}`,
+    );
+    for (const denied of [[], types.slice(0, 1), types.slice(1)]) {
+      assert.deepEqual(await found(compactSet, denied, object), ['HandlerGet']);
+    }
+    assert.equal(await found(compactSet, types, object), undefined);
+  });
+
   it('FindTool finds the message classes of compact only where they are served', async () => {
     const found = async (
       denied: readonly string[],

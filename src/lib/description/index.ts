@@ -29,6 +29,7 @@ export {
   atcRunInCall,
   batchable,
   classLocalIncludes,
+  enhancementHosts,
   envelopable,
   leftoverLogoffMark,
   lockAnswersStateHandle,

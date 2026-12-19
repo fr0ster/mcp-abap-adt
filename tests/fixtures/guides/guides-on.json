@@ -30,8 +30,8 @@
       },
       {
         "name": "GetEnhancements",
-        "description": "[read-only] Reads the enhancement implementations (ENHO) of ABAP programs (PROG), includes (PROG), function groups (FUGR) or classes (CLAS) at their active version, and of their includes when asked.",
-        "schema": "5ffb766834a96daa7dcde8bf590f25c93d557045d4efcee9c65d81dd160030f9"
+        "description": "[read-only] Reads the enhancement implementations (ENHO) of ABAP programs (PROG), includes (PROG), function groups (FUGR) or classes (CLAS) at their active version, and of their includes when asked. A program or function group lists those of its main source; an include and a function module have their own. The include of a module is named L, the name of the group, U and the number of the module.",
+        "schema": "f36ece02dfd77e59a209a782399667d7af18adf83e3f6aca980ad06d5dba4271"
       },
       {
         "name": "GetEnhancementSpot",
@@ -1571,7 +1571,7 @@
       {
         "name": "FindTool",
         "description": "[read-only] Finds the tools this server serves by action, object, use case or a few words, with each tool's purpose and tool hint, and a script-only tool's call.",
-        "schema": "2443ca5cfb5c8e09e1c92a7ec7494eb834607e8c6d7a7328f547ec4a559d704a"
+        "schema": "86713250d69afcad82019e7c3ee34c471b1c7a2b8f284f24457518f155db9f09"
       }
     ],
     "resources": [
@@ -1834,7 +1834,7 @@
       {
         "name": "HandlerGet",
         "description": "[read-only] Reads the metadata of a package (DEVC), reads the contents of a package (DEVC), reads the metadata of a domain (DOMA), reads the metadata of a data element (DTEL), reads the source code of a table (TABL), reads the metadata of a table (TABL), reads the components of a table (TABL), reads the source code of a structure (TABL), reads the metadata of a structure (TABL), reads the components of a structure (TABL), reads the metadata of a table type (TTYP), reads the source code of a CDS view (DDLS), reads the metadata of a CDS view (DDLS), reads the source code of a service definition (SRVD), reads the metadata of a service definition (SRVD), reads the binding definition of a service binding (SRVB), reads the metadata of a service binding (SRVB), reads the URLs of a service binding (SRVB), reads the source code of a class (CLAS), reads the metadata of a class (CLAS), reads the local test classes of a class (CLAS), reads the local types of a class (CLAS), reads the local definitions of a class (CLAS), reads the local macros of a class (CLAS), reads the source code of a program (PROG), reads the metadata of a program (PROG), reads the source code of an include (PROG), reads the metadata of an include (PROG), reads the source code of a type group, reads the metadata of a type group, reads the source code of an interface (INTF), reads the metadata of an interface (INTF), reads the metadata of a function group (FUGR), reads the source code of a function module (FUGR), reads the metadata of a function module (FUGR), reads the source code of a behavior definition (BDEF), reads the metadata of a behavior definition (BDEF), reads the source code of a behavior implementation (CLAS), reads the metadata of a behavior implementation (CLAS), reads the source code of a metadata extension (DDLX), reads the metadata of a metadata extension (DDLX), reads an ABAP Unit run's result, reads a CDS unit test run's result, reads the objects of a transport, reads the header of a transport, reads the technical settings of a table (TABL), reads the text elements of a program (PROG) in its original language, reads the text elements of a function group (FUGR), reads the text elements of a class (CLAS), reads the source code of an enhancement implementation (ENHO), reads the metadata of an enhancement spot (ENHS), reads the metadata of a message class (MSAG), reads the metadata of a message of a message class (MSAG), reads the active enhancement bindings of a class (CLAS), reads the active enhancement bindings of a program (PROG), reads the active enhancement bindings of an include (PROG), reads the active enhancement bindings of a function group (FUGR), reads the main programs (PROG) of an include (PROG), reads whether a repository object holds an unactivated change, and whose, reads a repository object's structure, reads a repository browser node, reads virtual folders, reads an activation run's status, reads an activation run's results. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "8346c9994835adcc702b7feaa99d39a5a257c0a0bd9911cc81267e623adce8d9"
+        "schema": "3a4f7b52970fe8b7d6716b756e4d017bce44c0ec0c747e7085f9f9307e131ccc"
       },
       {
         "name": "HandlerGetPartial",
@@ -2064,7 +2064,7 @@
       {
         "name": "FindTool",
         "description": "[read-only] Finds the tools this server serves by action, object, use case or a few words, with each tool's purpose and tool hint, and a script-only tool's call.",
-        "schema": "d50ee6bdb8de6b8544f4b6c672752b06756493104df7e49f17e5020d685663e9"
+        "schema": "ba59fecdc158820553aab53faf563a56517b2ad10108b3b5be88cb29c59cb347"
       }
     ],
     "resources": [

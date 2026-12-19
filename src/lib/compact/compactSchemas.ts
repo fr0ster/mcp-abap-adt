@@ -934,7 +934,7 @@ function enhancementFieldsOf(members: readonly ReadMember[]) {
       .boolean()
       .optional()
       .describe(
-        'With part enhancements, also read nested program or function group includes.',
+        'With part enhancements, also read nested program or function group includes. Those of function modules are left out: read each by the name of its include: L, the name of the group, U and the number of the module.',
       ),
     max_includes: z
       .number()

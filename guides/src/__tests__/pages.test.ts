@@ -207,6 +207,66 @@ describe('a page whose requirements are gone', () => {
       assert.ok(bare !== undefined);
       assert.equal(bare.advice, undefined);
     }
+    // Compact: what part `enhancements` leaves out, beside HandlerGet
+    // wherever the part is served; the script only with the library.
+    const line = 'a class enhancement (pre-, post- and overwrite';
+    for (const denied of [[], ['HandlerGetPartial']]) {
+      const compact = await viewOf(compactSet, { denied });
+      for (const [provider, named] of [
+        [withLibrary, true],
+        [alone, false],
+      ] as const) {
+        const text = textOf(provider, compact, hint);
+        assert.ok(text.includes(line), text);
+        assert.equal(text.includes(`read by \`${script}\``), named, text);
+      }
+    }
+  });
+
+  it('the task pages say what the bindings of a class leave out, and send no model on the cloud to a plug-in’s source', async () => {
+    const script = 'mcp-abap://library/workaround/read-class-enhancement.js';
+    const page = `${GUIDE_PREFIX}workaround/class-enhancement`;
+    for (const name of ['understand-development', 'change-impact']) {
+      const uri = useCaseUri(`analytics/${name}`);
+      for (const set of [fullToolSet, compactSet]) {
+        const onprem = textOf(withLibrary, await viewOf(set), uri);
+        const cloud = textOf(
+          withLibrary,
+          await viewOf(set, { systemType: 'cloud' }),
+          uri,
+        );
+        for (const text of [onprem, cloud]) {
+          assert.ok(text.includes('do not list its class enhancements'), text);
+          assert.ok(text.includes('give `include_nested`'), text);
+          assert.ok(text.includes('`L<group>U<number>`'), text);
+          assert.equal(
+            text.includes(
+              '`object_type`: `program`, `include`, `class` or `function_group`',
+            ),
+            set === fullToolSet,
+            text,
+          );
+        }
+        assert.ok(onprem.includes(`\`${script}\``), onprem);
+        assert.ok(onprem.includes(`\`${page}\``), onprem);
+        const source =
+          set === fullToolSet
+            ? '`GetEnhancementImpl`'
+            : '`ENHANCEMENT_IMPLEMENTATION`';
+        assert.ok(onprem.includes(source), onprem);
+        // The version list names the includes of a class enhancement: on both
+        // sets, by the set's own tool, on premise alone.
+        const versions =
+          set === fullToolSet
+            ? '`GetObjectVersions`'
+            : '`HandlerVersionHistory`';
+        const step = 'The version list of a class enhancement';
+        const line = onprem.split('\n').find((each) => each.includes(step));
+        assert.ok(line?.includes(versions), onprem);
+        assert.equal(cloud.includes(step), false, cloud);
+        assert.equal(cloud.includes(source), false, cloud);
+      }
+    }
   });
 
   it('the helper class says to read a table’s columns before the class selects from it, where the field list is served', async () => {

@@ -87,6 +87,8 @@ const OBJECT_TYPES: Readonly<Record<string, string>> = {
   TYPE_GROUP: 'type-group',
   MESSAGE_CLASS: 'message-class',
   MESSAGE_CLASS_MESSAGE: 'message-class',
+  ENHANCEMENT_IMPLEMENTATION: 'enhancement',
+  ENHANCEMENT_SPOT: 'enhancement',
   BEHAVIOR_DEFINITION: 'rap',
   BEHAVIOR_IMPLEMENTATION: 'rap',
   SERVICE_DEFINITION: 'rap',
@@ -222,7 +224,8 @@ export function actionsOf(view: ProviderView, name: string): string[] {
  * What `name` works on, in `view`, listed in `groups`: guidance for the
  * guide tools; on compact, the objects of the `object_type` values its
  * schema offers within the groups' restrictions (`restricted`); on core,
- * the objects its name names; else its groups' objects.
+ * the objects its name names; else its groups' objects, an enhancement
+ * read's with them.
  */
 export function objectsOf(
   view: ProviderView,
@@ -252,6 +255,8 @@ export function objectsOf(
       rest = `${rest.slice(0, at)}_${rest.slice(at + token.length)}`;
     }
     if (objects.length > 0) return objects;
+    // An enhancement lies in the objects of its groups: the tool works on both.
+    if (name.includes('Enhancement')) add('enhancement');
   }
   for (const group of groups) {
     for (const object of GROUP_OBJECTS[group]) add(object);

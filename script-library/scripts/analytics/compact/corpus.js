@@ -45,6 +45,9 @@
  * @calls HandlerGet PROGRAM
  * @calls HandlerGet INCLUDE
  * @calls HandlerGet TRANSPORT
+ * @calls HandlerGet CLASS
+ * @calls HandlerGet FUNCTION_GROUP
+ * @calls HandlerGet ENHANCEMENT_IMPLEMENTATION
  * @calls HandlerGetPartial
  * @calls HandlerSystem search_object
  * @calls ReadResource
@@ -1847,17 +1850,73 @@ async function listEnhancements(readNames, known) {
 }
 
 /**
- * The enhancement implementations the development holds: the compact set
- * reads no enhancement: those of the development are listed unread
- * (unreadEnhancements).
+ * The enhancement implementations the development holds: those that hook
+ * the standard objects the walk reached one step outside it (HandlerGet
+ * part enhancements per object), kept when they are in the development's
+ * requests, or in its package hierarchy (their packages in one batch). Each
+ * is a development unit, its source the bindings' or, where they carry none,
+ * the read's by its name; with neither it is listed unread, a gap. The
+ * standard object stays a boundary node.
  */
-async function readEnhancements() {
-  return [];
+async function readEnhancements(boundaries) {
+  const kinds = { 'PROG/P': 'PROGRAM', 'CLAS/OC': 'CLASS', 'FUGR/F': 'FUNCTION_GROUP' };
+  const hooked = boundaries.filter((object) => kinds[object.type] !== undefined);
+  const read = await inLanes(hooked, async (object, key) => {
+    try {
+      const answer = await call('HandlerGet', { object_type: kinds[object.type], object_name: object.name, part: 'enhancements', detail: 'medium' }, key);
+      return { found: (answer.enhancements ?? []).map((enhancement) => ({ object, enhancement })) };
+    } catch (error) {
+      return {
+        found: [],
+        gap: { object_type: object.type, object_name: object.name, code: 'enhancements_unread', message: String(error?.message ?? error) },
+      };
+    }
+  });
+  // The gaps in the objects' order, not the order their reads end in.
+  for (const each of read) {
+    if (each.gap !== undefined) modificationGaps.push(each.gap);
+  }
+  const requested = new Set(
+    requestEntries.filter((entry) => entry.type === 'ENHO').map((entry) => entry.name),
+  );
+  const all = read
+    .flatMap((each) => each.found)
+    .map((each) => ({ ...each, name: String(each.enhancement.name ?? '').toUpperCase() }));
+  const unknown = all.filter((each) => !requested.has(each.name));
+  const packages = unknown.length === 0 ? new Map() : await packagesOf(unknown.map((each) => ({ type: 'ENHO', name: each.name })));
+  const kept = all.filter(
+    (each) => requested.has(each.name) || development.packages.has(String(packages.get(`ENHO ${each.name}`) ?? '').toUpperCase()),
+  );
+  const answered = await inLanes(kept, async ({ object, enhancement, name }, key) => {
+    const changes = `${object.type} ${object.name}`;
+    const pkg = packages.get(`ENHO ${name}`);
+    let text = enhancement.sourceCode;
+    let why = 'the bindings of the object it hooks and the read by its name answered no source';
+    if (!text) {
+      try {
+        text = await readHook(name, key);
+      } catch (error) {
+        why = `its source could not be read: ${String(error?.message ?? error)}`;
+      }
+    }
+    return text
+      ? { entry: await enhancementEntry(name, text, changes, pkg, key) }
+      : {
+          gap: { object_type: 'ENHO', object_name: name, code: 'enhancement_unread', message: why },
+          entry: await enhancementListed(name, 'ENHO/XHH', changes, pkg, [], key),
+        };
+  });
+  // The gaps in the plugins' order, not the order their reads end in.
+  for (const each of answered) {
+    if (each.gap !== undefined) modificationGaps.push(each.gap);
+  }
+  return answered.map((each) => each.entry);
 }
 
-/** A source code plugin's code: the compact set reads none. */
-async function readHook() {
-  return undefined;
+/** A source code plugin's code, read by its name alone (HandlerGet ENHANCEMENT_IMPLEMENTATION). */
+async function readHook(name, key) {
+  const read = await call('HandlerGet', { object_type: 'ENHANCEMENT_IMPLEMENTATION', enhancement_name: name }, key);
+  return typeof read.source_code === 'string' ? read.source_code : undefined;
 }
 
 

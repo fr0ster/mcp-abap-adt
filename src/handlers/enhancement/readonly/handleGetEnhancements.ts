@@ -38,7 +38,11 @@ import {
   withSequentialFallback,
 } from '../../../lib/batch/phases';
 import { createAdtClient } from '../../../lib/clients';
-import { purpose, toolDescription } from '../../../lib/description';
+import {
+  enhancementHosts,
+  purpose,
+  toolDescription,
+} from '../../../lib/description';
 import {
   about,
   asJsonResult,
@@ -1127,6 +1131,7 @@ export const TOOL_DEFINITION = {
     purpose: purpose(
       'Reads the enhancement implementations of ABAP programs, includes, function groups or classes at their active version, and of their includes when asked.',
     ),
+    notes: [enhancementHosts],
   }),
   inputSchema: z.object({
     object_name: z
@@ -1158,7 +1163,7 @@ export const TOOL_DEFINITION = {
       .boolean()
       .optional()
       .describe(
-        '[read-only] true: also the enhancements of every include of a program or function group',
+        '[read-only] true: also the enhancements of every include of a program or function group, the includes of its function modules left out: read each of those by name, as an include',
       ),
     detailed: z
       .boolean()

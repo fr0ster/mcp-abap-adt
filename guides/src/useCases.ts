@@ -38,6 +38,9 @@ import {
   DICTIONARY_WRITES,
   DUMP,
   DUMPS,
+  ENHANCEMENT_BINDINGS,
+  ENHANCEMENT_SOURCE,
+  ENHANCEMENT_SPOT,
   EVENT_BODY,
   FORM_BODY,
   FUNCTION_GROUP_INCLUDES,
@@ -160,6 +163,10 @@ const CODE_RUNS = { codeRuns: true } as const;
 const FIELD_CATALOG = { workaround: 'field-catalog' } as const;
 const CUSTOMIZING = { workaround: 'customizing' } as const;
 const TRANSPORT_KEYS = { workaround: 'transport-keys' } as const;
+const CLASS_ENHANCEMENT = { workaround: 'class-enhancement' } as const;
+const READ_CLASS_ENHANCEMENT = {
+  script: 'workaround/read-class-enhancement',
+} as const;
 
 /**
  * How a chain of library scripts runs: as one script of the model's own
@@ -180,6 +187,27 @@ const CHAIN: readonly Step[] = [
     text: 'Run the library scripts one by one, each with the URI the previous one answered.',
     needs: [CORPUS],
     unless: [NESTED],
+  },
+];
+
+/**
+ * The class enhancements of a class, which its bindings do not list: where
+ * they are found, and how their code is read (the workaround's page says the
+ * rest).
+ */
+const CLASS_ENHANCEMENTS: readonly Step[] = [
+  {
+    text: 'The bindings of a class do not list its class enhancements (`ENHO`): these add methods, or run code before, after or in place of the class’s own methods. They are among the users of the class, and in the contents of the package that holds them. Name each one that matters, and say where its code was not read.',
+    needs: [WHERE_USED],
+    see: [PACKAGE_CONTENTS, CLASS_ENHANCEMENT],
+  },
+  {
+    text: 'The version list of a class enhancement (`object_type` `enhancement`, its name) names two includes: one holds its declarations and hooks, the other its method bodies. Read the active version of each with `object_type` `include`. The methods it adds may lie in includes of their own, which that list does not name.',
+    needs: [VERSIONS, VERSION_SOURCE, { kind: 'onprem' }],
+  },
+  {
+    text: 'Every include of a class enhancement, those of its added methods too, in one script, by the enhancement or by the class:',
+    needs: [READ_CLASS_ENHANCEMENT],
   },
 ];
 
@@ -293,6 +321,31 @@ export const USE_CASES: readonly UseCase[] = [
         ],
       },
       {
+        text: {
+          core: 'Find out whether code outside the object runs inside it: the bindings of the program, include, class or function group that holds the flow list the active source code plug-ins added there. SAP’s own objects carry them too. A program’s or function group’s bindings leave out those of its includes: ask each include by its name, or give `include_nested` with the host. A function module’s are in neither: ask its own include, `L<group>U<number>`, the number from the field `INCLUDE` of the module’s `TFDIR` row. Name the object’s type as `object_type`: `program`, `include`, `class` or `function_group`.',
+          compact:
+            'Find out whether code outside the object runs inside it: the bindings of the program, include, class or function group that holds the flow list the active source code plug-ins added there. SAP’s own objects carry them too. A program’s or function group’s bindings leave out those of its includes: ask each include by its name, or give `include_nested` with the host. A function module’s are in neither: ask its own include, `L<group>U<number>`, the number from the field `INCLUDE` of the module’s `TFDIR` row.',
+        },
+        needs: [{ anyOf: ENHANCEMENT_BINDINGS }],
+        see: ENHANCEMENT_BINDINGS,
+      },
+      {
+        text: {
+          core: 'Where a plug-in lies on the flow you explain, its source, read by its name, says what it changes there (the name as `enhancement_name`, `enhoxhh` as `enhancement_spot`).',
+          compact:
+            'Where a plug-in lies on the flow you explain, its source, read by its name, says what it changes there.',
+        },
+        needs: [ENHANCEMENT_SOURCE],
+        // SAP refuses a plug-in's source on the cloud.
+        unless: [{ kind: 'cloud' }],
+      },
+      ...CLASS_ENHANCEMENTS,
+      {
+        text: 'Where the flow calls a BAdI, its enhancement spot names the BAdI definitions and their interfaces. The classes that implement such an interface are among its users.',
+        needs: [ENHANCEMENT_SPOT],
+        see: [WHERE_USED],
+      },
+      {
         text: 'For CDS, read the definition to trace its inputs, associations and exposed fields.',
         needs: [READ_DDL],
       },
@@ -399,6 +452,31 @@ export const USE_CASES: readonly UseCase[] = [
           { hint: 'function' },
         ],
       },
+      {
+        text: {
+          core: 'For an impact assessment, find out which enhancements run inside the object you change: the bindings of the program, include, class or function group list the active source code plug-ins added there. One at the place you change is affected, and it can change what your code does. A program’s or function group’s bindings leave out those of its includes: ask each include by its name, or give `include_nested` with the host. A function module’s are in neither: ask its own include, `L<group>U<number>`, the number from the field `INCLUDE` of the module’s `TFDIR` row. Name the object’s type as `object_type`: `program`, `include`, `class` or `function_group`.',
+          compact:
+            'For an impact assessment, find out which enhancements run inside the object you change: the bindings of the program, include, class or function group list the active source code plug-ins added there. One at the place you change is affected, and it can change what your code does. A program’s or function group’s bindings leave out those of its includes: ask each include by its name, or give `include_nested` with the host. A function module’s are in neither: ask its own include, `L<group>U<number>`, the number from the field `INCLUDE` of the module’s `TFDIR` row.',
+        },
+        needs: [{ anyOf: ENHANCEMENT_BINDINGS }],
+        see: ENHANCEMENT_BINDINGS,
+      },
+      {
+        text: {
+          core: 'The source of a plug-in, read by its name, says which of the object’s data and units it relies on (the name as `enhancement_name`, `enhoxhh` as `enhancement_spot`).',
+          compact:
+            'The source of a plug-in, read by its name, says which of the object’s data and units it relies on.',
+        },
+        needs: [ENHANCEMENT_SOURCE],
+        // SAP refuses a plug-in's source on the cloud.
+        unless: [{ kind: 'cloud' }],
+      },
+      {
+        text: 'When the change touches a BAdI, its enhancement spot names the BAdI definitions and their interfaces: the contract its implementing classes depend on.',
+        needs: [ENHANCEMENT_SPOT],
+        see: [WHERE_USED],
+      },
+      ...CLASS_ENHANCEMENTS,
       {
         text: 'For a list-only request, use the where-used list to collect direct users and group them by package and object type.',
         needs: [WHERE_USED, { anyOf: [CORPUS] }, { anyOf: [IMPACT] }],

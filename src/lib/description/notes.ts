@@ -71,6 +71,12 @@ export const classLocalIncludes: Note = new Note(
   'The local definitions, local types and implementations, local macros and local test classes of the class have read tools of their own.',
 );
 
+/** GetEnhancements: which source of a host its answer covers (measured on premise, 2026-12-19). */
+export const enhancementHosts: Note = new Note(
+  minted,
+  'A program or function group lists those of its main source; an include and a function module have their own. The include of a module is named L, the name of the group, U and the number of the module.',
+);
+
 /** GetProgram: the includes of a program have a read of their own (bench 2026-12-17). */
 export const programIncludes: Note = new Note(
   minted,

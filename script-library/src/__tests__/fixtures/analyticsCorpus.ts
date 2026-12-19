@@ -516,6 +516,31 @@ export const WALK: readonly FixtureObject[] = [
       ),
     ),
   ),
+  // A report that performs into SAPLSTD, the main program of the standard
+  // function group STD.
+  walked(
+    'PROG/P',
+    'ZROOT_GRP',
+    only(
+      'PROG/PE',
+      'START-OF-SELECTION',
+      [],
+      ['START-OF-SELECTION.', '  PERFORM f IN PROGRAM saplstd.'].join('\n'),
+    ),
+  ),
+  inPackage(
+    'SAP_STD',
+    walked(
+      'FUGR/F',
+      'STD',
+      only(
+        'FUGR/FF',
+        'STD_FM',
+        [],
+        ['FUNCTION std_fm.', "  WRITE 'std'.", 'ENDFUNCTION.'].join('\n'),
+      ),
+    ),
+  ),
   // A standard report: its logical database is ZLDB; it calls Z_FM and
   // performs into RSTDSIB, a report of its own package, which submits ZSUB.
   inPackage(
@@ -884,6 +909,15 @@ export class FixtureServer {
         ) {
           return packageOf(text(args, 'package_name'));
         }
+        if (text(args, 'part') === 'enhancements') {
+          return enhancementsOf(
+            COMPACT_HOSTS[text(args, 'object_type') ?? ''],
+            text(args, 'object_name'),
+          );
+        }
+        if (text(args, 'object_type') === 'ENHANCEMENT_IMPLEMENTATION') {
+          return enhancementImplOf(text(args, 'enhancement_name'), 'enhoxhh');
+        }
         if (text(args, 'object_type') === 'INCLUDE') {
           return includeOf(text(args, 'include_name'), true);
         }
@@ -910,7 +944,10 @@ export class FixtureServer {
             )
           : refused('GetProgram: the fixture serves the metadata only');
       case 'GetEnhancements':
-        return enhancementsOf(text(args, 'object_name'));
+        return enhancementsOf(
+          CORE_HOSTS[text(args, 'object_type') ?? ''],
+          text(args, 'object_name'),
+        );
       case 'GetPackage':
         return packageOf(text(args, 'package_name'));
       case 'GetObjectVersions':
@@ -1684,34 +1721,67 @@ function versionsOf(name: string | undefined): McpResult {
   });
 }
 
+/** The object type a host's `object_type` names, per set. */
+const CORE_HOSTS: Readonly<Record<string, string>> = {
+  program: 'PROG/P',
+  class: 'CLAS/OC',
+  function_group: 'FUGR/F',
+};
+const COMPACT_HOSTS: Readonly<Record<string, string>> = {
+  PROGRAM: 'PROG/P',
+  CLASS: 'CLAS/OC',
+  FUNCTION_GROUP: 'FUGR/F',
+};
+
 /**
  * The enhancement implementations hooking the standard program SAPDBZLDB:
  * ZENH_LDB, in the development's request; ZENH_FOREIGN, in a package
- * outside the development and in none of its requests.
+ * outside the development and in none of its requests. The standard function
+ * group STD carries two of the development's packages whose sources its
+ * bindings leave out: ZENH_BARE, read by its name, and ZENH_LOST, which no
+ * read answers.
  */
 const ENHANCEMENTS: readonly {
   readonly name: string;
+  readonly host: string;
   readonly package: string;
-  readonly source: string;
+  readonly source?: string;
 }[] = [
+  { name: 'ZENH_BARE', host: 'STD', package: 'ZFIX_SUB' },
+  { name: 'ZENH_LOST', host: 'STD', package: 'ZFIX_SUB' },
   {
     name: 'ZENH_LDB',
+    host: 'SAPDBZLDB',
     package: 'ZOTHER_PKG',
     source: "  CALL FUNCTION 'Z_FM'.",
   },
-  { name: 'ZENH_FOREIGN', package: 'ZOTHER_PKG', source: "  WRITE 'foreign'." },
+  {
+    name: 'ZENH_FOREIGN',
+    host: 'SAPDBZLDB',
+    package: 'ZOTHER_PKG',
+    source: "  WRITE 'foreign'.",
+  },
 ];
 
-/** GetEnhancements at detail medium: an object's enhancement implementations with their sources. */
-function enhancementsOf(name: string | undefined): McpResult {
-  const enhancements =
-    name === 'SAPDBZLDB'
-      ? ENHANCEMENTS.map((each) => ({
-          name: each.name,
-          type: 'ENHO',
-          sourceCode: each.source,
-        }))
-      : [];
+/**
+ * GetEnhancements at detail medium: an object's enhancement implementations,
+ * each with its source where the document carries one. The object must be of
+ * the type asked: a function group asked as a program is none.
+ */
+function enhancementsOf(
+  type: string | undefined,
+  name: string | undefined,
+): McpResult {
+  if (type === undefined || objectNamed(name)?.type !== type) {
+    return refused(`${name ?? ''}: no such object of that type`);
+  }
+  const enhancements = ENHANCEMENTS.filter((each) => each.host === name).map(
+    (each) => ({
+      name: each.name,
+      type: 'ENHO',
+      ...(each.source === undefined ? {} : { sourceCode: each.source }),
+    }),
+  );
   return textAnswer({
     object_name: name ?? '',
     object_type: 'program',
@@ -1754,6 +1824,7 @@ function enhancementImplOf(
 
 /** The source code plugins GetEnhancementImpl reads, by name. */
 const HOOK_SOURCES: Readonly<Record<string, string>> = {
+  ZENH_BARE: "  WRITE 'bare'.",
   ZENH_HOOK: '  zcl_fix_a=>run( ).',
   ZENH_LDB: "  CALL FUNCTION 'Z_FM'.",
 };

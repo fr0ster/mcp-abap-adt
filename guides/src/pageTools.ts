@@ -454,6 +454,25 @@ export const READ_FUNCTION_MODULE = tool(
   'HandlerGet',
   'FUNCTION_MODULE',
 );
+/** The active source code plug-ins bound to a program, an include, a class or a function group. */
+export const ENHANCEMENT_BINDINGS: readonly Link[] = [
+  'PROGRAM',
+  'INCLUDE',
+  'CLASS',
+  'FUNCTION_GROUP',
+].map((type) => tool('GetEnhancements', 'HandlerGet', type, 'enhancements'));
+/** A source code plug-in's source, by its name. */
+export const ENHANCEMENT_SOURCE = tool(
+  'GetEnhancementImpl',
+  'HandlerGet',
+  'ENHANCEMENT_IMPLEMENTATION',
+);
+/** An enhancement spot: its BAdI definitions with their interfaces. */
+export const ENHANCEMENT_SPOT = tool(
+  'GetEnhancementSpot',
+  'HandlerGet',
+  'ENHANCEMENT_SPOT',
+);
 /** The includes of a function group: its global data, its forms. */
 export const FUNCTION_GROUP_INCLUDES = tool(
   'ListFunctionGroupIncludes',

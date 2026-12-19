@@ -36,7 +36,9 @@ import {
   offers,
   type PreparedView,
   prepared,
+  toolNamesOf,
   underRules,
+  unmatchedAsNamed,
   unmatchedEntries,
 } from './withoutDenied.js';
 
@@ -44,20 +46,18 @@ import {
 export type Caller = 'model' | 'script';
 
 /**
- * A named tool profile (named tool profiles §1): the allow and deny lists'
- * grammar, parsed — what the model needs for one use case. It narrows the
+ * A named tool profile (named tool profiles §1): the list of what it shows,
+ * parsed — what the model needs for one use case. It narrows the
  * model's view alone: a tool, a value or a row is the model's where the
  * profile and the restrictions both serve it (§5), and the model ceiling
  * still holds; a script's view is the restrictions' alone (owner,
- * 2026-12-16). Nothing named is denied by default.
+ * 2026-12-16). What is denied stands in the restrictions.
  */
 export interface ToolProfile {
   /** The profile's name, as selected (`--profile`). */
   readonly name: string;
   /** Exact tools and `Tool.value` actions: what the model may call. */
   readonly allowed: readonly AllowedEntry[];
-  /** Denied inside what `allowed` opens. */
-  readonly denied: DeniedActions;
 }
 
 export interface ToolAccessOptions {
@@ -134,8 +134,9 @@ export interface ToolAccess {
   may(caller: Caller, tool: string, value?: string): boolean;
   /** Whether a script-only list or a model ceiling is given. */
   hasScriptView(): boolean;
-  /** The deny and the script-only entries that name nothing of `groups`. */
+  /** The entries of each list that name nothing of `groups`. */
   unmatched(groups: readonly IHandlerGroup[]): {
+    readonly allowed: readonly string[];
     readonly denied: readonly string[];
     readonly scriptOnly: readonly string[];
   };
@@ -184,8 +185,8 @@ function wholeView(): PreparedView {
 
 /**
  * The model's view of `profile`: an allow list with `default-action: deny`
- * stated and its deny entries — the restriction lists' own decision
- * (§5.1), so a profile reads as `restrictions` do. A script's view has
+ * stated — the restriction lists' own decision (§5.1), so a profile reads
+ * as `restrictions` do. A script's view has
  * none: a profile decides the model's list alone (owner, 2026-12-16).
  */
 function profileView(
@@ -194,17 +195,12 @@ function profileView(
   if (profile === undefined) return undefined;
   const whole = profile.allowed.filter((entry) => entry.value === undefined);
   const values = profile.allowed.filter((entry) => entry.value !== undefined);
-  const exactDenied = new Set(
-    profile.denied
-      .filter((entry) => !entry.toolIsPrefix && entry.value === undefined)
-      .map((entry) => entry.tool),
-  );
   return prepared({
     defaultAllowed: false,
     defaultDenyStated: true,
-    exactDenied,
-    denyList: profile.denied,
-    denied: profile.denied,
+    exactDenied: new Set(),
+    denyList: [],
+    denied: [],
     whole,
     allowedValues: values,
     scriptOnlyGiven: false,
@@ -345,6 +341,10 @@ export function toolAccess(
     },
     unmatched(groups) {
       return {
+        allowed: unmatchedAsNamed(
+          toolNamesOf(groups),
+          policy.allowedActions ?? [],
+        ),
         denied: unmatchedEntries(groups, denied),
         scriptOnly: unmatchedEntries(groups, scriptOnly),
       };

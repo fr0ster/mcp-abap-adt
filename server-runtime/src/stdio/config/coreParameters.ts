@@ -65,6 +65,7 @@ import {
 import type { ProtocolOption } from '@mcp-abap-adt/lib/embeddable';
 import { coreToolSets, type ToolSets } from '@mcp-abap-adt/lib/tool-set';
 import { SYSTEM_TYPE_ROW, SYSTEM_TYPES } from '@mcp-abap-adt/responsible-rules';
+import { refuseActionFaults } from '../../profiles.js';
 import {
   STDIO_MESSAGE_LIMIT,
   STDIO_MIN_MESSAGE_LIMIT,
@@ -600,6 +601,7 @@ export function readCoreConfig(
   yaml: YamlConfig | null = null,
   toolSet: ToolSets = coreToolSets,
 ): CoreConfig {
+  refuseActionFaults(argv, env, yaml, toolSet);
   const table = coreParameters(toolSet);
   const values = readParameters(table, argv, env, yaml);
   const source = (key: string) => parameterSource(table, key, argv, env, yaml);

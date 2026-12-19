@@ -61,6 +61,7 @@ import type { AbapGitRestrictionSignal } from './abapGit/admission.js';
 import './instance.js';
 import type { IAccessChecks } from './access/accessChecks';
 import type { AccessRestrictions } from './access/accessLists';
+import { COMPACT_MODIFY_TOOL_NAMES } from './access/compactModifyTools';
 import { COMPACT_READ_ONLY_TOOL_NAMES } from './access/compactReadOnlyTools';
 import {
   type DeniedActions,
@@ -72,6 +73,7 @@ import type {
   SwitchedProfile,
   ToolProfileSwitch,
 } from './access/profileSwitch';
+import { USE_PROFILE } from './access/profileSwitch';
 import { accessStartLine } from './access/startLine';
 import {
   SCRIPT_MODEL_CEILING,
@@ -81,6 +83,11 @@ import {
   toolAccess,
 } from './access/toolAccess';
 import { type ProfileGrants, toolProfileOf } from './access/toolProfile';
+import {
+  toolNamesOf,
+  unmatchedAmong,
+  unmatchedAsNamed,
+} from './access/withoutDenied';
 import { CompactAbapGitHandlersGroup } from './compact/abapGit/group';
 import { CompactBackgroundRunHandlersGroup } from './compact/backgroundRuns/group';
 import { CompactBatchHandlersGroup } from './compact/batch/group';
@@ -136,6 +143,7 @@ import {
   expositionGroups,
   noConnectionContext,
 } from './handlers/registry/expositionRegistry';
+import { listedTool, statedEnvironment } from './listedTool';
 import { ResourceHandlersGroup } from './resources/group';
 import { GUIDE_TOOL_NAMES } from './resources/guideTools';
 import {
@@ -885,6 +893,10 @@ export function restrictedStart(
   const nothing = access.unmatched(groups);
   const unmatched = guideTools
     ? {
+        allowed: withoutGuideTools(
+          nothing.allowed,
+          restrictions.allowedActions ?? [],
+        ),
         denied: withoutGuideTools(nothing.denied, restrictions.deniedActions),
         scriptOnly: withoutGuideTools(
           nothing.scriptOnly,
@@ -933,6 +945,78 @@ function withoutGuideTools(
       .map((entry) => entry.text),
   );
   return texts.filter((text) => !guides.has(text));
+}
+
+/** What the two families (core and compact) know by name: the judge of an action list's entries. */
+export interface FamilyNames {
+  /** The family of this binary. */
+  readonly family: BinaryFamily;
+  /** The entries of `list` that name no tool, value or code of this binary's family. */
+  unmatched(list: DeniedActions): readonly string[];
+  /**
+   * The entries of `list` that name none in either family: one list may
+   * serve all four binaries. `formerNames`: whether the 23.x
+   * `HandlerUnlock` is read as the action it became, as a released deny or
+   * script-only list reads it.
+   */
+  unmatchedInBoth(
+    list: DeniedActions,
+    formerNames?: 'formerNames' | undefined,
+  ): readonly string[];
+}
+
+/**
+ * Everything a binary of the family `tools` is can serve under any start —
+ * either set, both transports, the data tools on, every system kind — and
+ * the tools a server adds beside its set (resources, guides, `UseProfile`).
+ */
+function servableNames(tools: ToolSets): readonly string[] {
+  const context = noConnectionContext();
+  const transports: readonly ServedTransport[] = ['stdio', 'http'];
+  return [
+    ...toolNamesOf([
+      ...transports.flatMap((transport) =>
+        [tools.ro, tools.rw].flatMap((set) =>
+          set.groups(context, transport, { dataTools: true }),
+        ),
+      ),
+      new ResourceHandlersGroup(context),
+    ]),
+    ...GUIDE_TOOL_NAMES,
+    USE_PROFILE,
+  ];
+}
+
+/**
+ * The names of the family `tools` is, and of both families. A tool only this
+ * start leaves out is one of them. The compact halves' names come from
+ * constants: lib does not import the packages that build them.
+ */
+export function familyNames(tools: ToolSets): FamilyNames {
+  const own = servableNames(tools);
+  const halves: CompactHalves = {
+    readOnly: () => [],
+    data: () => [],
+    modify: () => [],
+    run: () => [],
+  };
+  const both = [
+    ...new Set([
+      ...own,
+      ...servableNames(coreToolSets),
+      ...servableNames(compactToolSetsOf(halves)),
+      ...COMPACT_READ_ONLY_TOOL_NAMES,
+      ...COMPACT_MODIFY_TOOL_NAMES,
+    ]),
+  ];
+  return {
+    family: familyOf(tools.rw),
+    unmatched: (list) => unmatchedAsNamed(own, list),
+    unmatchedInBoth: (list, formerNames) =>
+      formerNames === undefined
+        ? unmatchedAsNamed(both, list)
+        : unmatchedAmong(both, list),
+  };
 }
 
 /**
@@ -1053,12 +1137,15 @@ export interface ServedBeside {
   readonly guideTools: boolean;
   /** Whether script runs are served: without an owner of them no run tool is listed. */
   readonly scriptRuns: boolean;
+  /** The stated system type: a tool it does not serve is not listed; not stated, none is left out. */
+  readonly systemType?: string | undefined;
 }
 
 /**
  * The tools of `toolSet` on `transport`, by name (the resource tools with
  * `resourceTools`, the guide tools with `guideTools`, the script runs only
- * with `scriptRuns`) the model is served under `profile` and `restrictions`.
+ * with `scriptRuns`, only what `systemType` serves) the model is served under
+ * `profile` and `restrictions`.
  * None without restrictions is a profile empty by itself, which a launcher
  * refuses at its start. A script's view is the launch's, never the
  * profile's (owner, 2026-12-16): it counts nothing here.
@@ -1078,6 +1165,7 @@ export function profileTools(
       ? [new ResourceHandlersGroup(noConnectionContext())]
       : []),
   ];
+  const environment = statedEnvironment(beside.systemType);
   const guides = beside.guideTools
     ? GUIDE_TOOL_NAMES.filter((name) => access.may('model', name))
     : [];
@@ -1085,6 +1173,7 @@ export function profileTools(
     ...access
       .forModel(groups)
       .flatMap((group) => group.getHandlers())
+      .filter((entry) => listedTool(entry.toolDefinition, environment).listed)
       .map((entry) => entry.toolDefinition.name)
       .filter((name) => beside.scriptRuns || !isScriptRunTool(name)),
     ...guides,

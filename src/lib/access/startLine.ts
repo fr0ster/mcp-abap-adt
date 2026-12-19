@@ -1,7 +1,8 @@
 /**
  * The start line (spec §2.3): written once per process after the table is
- * read. It names counts, not entries — but the deny entries that match
- * nothing in this binary, which is how a mistyped name shows — and the
+ * read. It names counts, not entries — but the entries that match nothing
+ * in this start (a tool only the other family, another set, transport or
+ * switch serves; a mistyped name stops a launcher's start before it) — and the
  * strategy only for the tree strategy. The script-only list counts its
  * entries, names those matching nothing and the tools it closed for everyone,
  * and a model ceiling how many of its tools the model is served (script-only
@@ -9,8 +10,9 @@
  */
 import type { AccessRestrictions } from './accessLists.js';
 
-/** The entries of each list that match nothing in this binary. */
+/** The entries of each list that match nothing in this start. */
 export interface UnmatchedEntries {
+  readonly allowed?: readonly string[] | undefined;
   readonly denied: readonly string[];
   readonly scriptOnly: readonly string[];
 }
@@ -60,12 +62,12 @@ export function accessStartLine(
   const clauses = [
     ...(allowedActions === undefined
       ? []
-      : [`allow-actions ${allowedActions.length}`]),
+      : [
+          `allow-actions ${allowedActions.length}${nothingHere(unmatched.allowed ?? [])}`,
+        ]),
     ...(defaultAction === undefined ? [] : [`default-action ${defaultAction}`]),
     ...(deniedActions.length > 0
-      ? [
-          `deny-actions ${deniedActions.length}${unmatched.denied.length > 0 ? ` (matching nothing here: ${unmatched.denied.join(', ')})` : ''}`,
-        ]
+      ? [`deny-actions ${deniedActions.length}${nothingHere(unmatched.denied)}`]
       : []),
     ...(scriptOnlyActions.length > 0
       ? [
@@ -89,6 +91,13 @@ export function accessStartLine(
       : []),
   ];
   return `[MCP] Access restrictions: ${clauses.length > 0 ? clauses.join(', ') : 'none'}`;
+}
+
+/** The entries of a list that match nothing in this start, in brackets after its count. */
+function nothingHere(entries: readonly string[]): string {
+  return entries.length > 0
+    ? ` (matching nothing here: ${entries.join(', ')})`
+    : '';
 }
 
 /** Whether `given` is the list of 26.5's call rather than the two lists. */

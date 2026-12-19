@@ -177,11 +177,7 @@ describe('an entry that names what moved to another tool', () => {
         readAccessRestrictions([], { MCP_SCRIPT_ONLY_ACTIONS: old }),
       );
       stopped(() =>
-        toolProfileOf(
-          'mine',
-          { allow: [old] },
-          (list) => `profiles.mine.${list}`,
-        ),
+        toolProfileOf('mine', { allow: [old] }, 'profiles.mine.allow-actions'),
       );
     }
   });

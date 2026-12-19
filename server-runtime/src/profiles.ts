@@ -12,9 +12,10 @@
  *   file's own (YAML `profiles`).
  *
  * Both are resolved once, at start: an unknown profile, a task the set
- * cannot carry out, a profile that leaves the set no tool, or a custom one
- * named like a shipped one stops the start, in words naming the profile and
- * the reason. No fallback.
+ * cannot carry out or a profile that leaves the set no tool stops the start,
+ * in words naming the profile and the reason. So does any fault of the
+ * config file's own profiles, the selected one or not, and of the
+ * restrictions' action lists ({@link refuseActionFaults}). No fallback.
  */
 import {
   profilePageUri,
@@ -28,10 +29,16 @@ import {
   DEFAULT_PROFILE,
   DEFAULT_SET,
   FULL_PROFILE,
+  ParameterRefusal,
+  profileListForm,
+  readActionLists,
+  readProfiles,
   TINY_PROFILE,
+  type YamlConfig,
 } from '@mcp-abap-adt/lib/config';
 import {
   type AccessRestrictions,
+  familyNames,
   keptAgainstLists,
   profileSwitchOf,
   profileTools,
@@ -49,6 +56,7 @@ import {
   tinyProfileOptions,
   toolProfileOf,
   toolSetNameOf,
+  USE_PROFILE,
 } from '@mcp-abap-adt/lib/tool-set';
 import { scriptLibraryProvider } from '@mcp-abap-adt/script-library';
 
@@ -99,6 +107,104 @@ const SHIPPED_NAMES: readonly string[] = [
   ...SHIPPED_PROFILE_NAMES,
 ];
 
+/**
+ * Refuses a start whose action lists hold a fault — `--deny-actions`,
+ * `--script-only-actions`, `--allow-actions` in any form, and every profile
+ * of the config file, selected or not: a malformed entry, one that names
+ * nothing (`familyNames`), a profile without `allow-actions` or with a
+ * shipped one's name. The three lists are judged by both families, so one
+ * config file fits all four binaries; a profile by the family `tools` is. One
+ * `ParameterRefusal` names every fault, each where it stands.
+ */
+export function refuseActionFaults(
+  argv: readonly string[],
+  env: NodeJS.ProcessEnv,
+  yaml: YamlConfig | null,
+  tools: ToolSets,
+): void {
+  const lists = readActionLists(argv, env, yaml);
+  const own = readProfiles(yaml);
+  if (lists.length === 0 && own.profiles.length === 0) {
+    if (own.faults.length > 0) throw faultsRefusal(own.faults);
+    return;
+  }
+  const names = familyNames(tools);
+  const nothing = (
+    form: string,
+    family: string,
+    unmatched: readonly string[],
+  ) =>
+    unmatched.length === 0
+      ? []
+      : [
+          `${form} names nothing among the ${family} tools: ${unmatched.map((entry) => `"${entry}"`).join(', ')}`,
+        ];
+  const faults = [
+    ...lists.flatMap((list) => [
+      ...list.faults,
+      ...nothing(
+        list.form,
+        'core or compact',
+        names.unmatchedInBoth(
+          list.entries,
+          list.grants ? undefined : 'formerNames',
+        ),
+      ),
+    ]),
+    ...own.faults,
+    ...own.profiles.flatMap(({ profile, faults, listsNothing }) => {
+      const allowForm = profileListForm(profile.name);
+      const found = [
+        ...(SHIPPED_NAMES.includes(profile.name)
+          ? [
+              'the config file’s profiles name a shipped profile; give yours another name',
+            ]
+          : []),
+        ...faults,
+        ...(listsNothing
+          ? [`${allowForm} is missing or empty: a profile lists what it serves`]
+          : []),
+        ...nothing(allowForm, names.family, names.unmatched(profile.allowed)),
+      ];
+      return found.length === 0
+        ? []
+        : [`Tool profile "${profile.name}": ${found.join('; ')}`];
+    }),
+  ];
+  if (faults.length > 0) throw faultsRefusal(faults);
+}
+
+function faultsRefusal(faults: readonly string[]): ParameterRefusal {
+  return new ParameterRefusal(`${faults.join('; ')}; the server did not start`);
+}
+
+/** Why a selected profile with `entries` leaves no tool on a launch that serves `served`'s names. */
+function nothingServedWords(
+  entries: ToolProfile['allowed'],
+  servedNames: ReadonlySet<string>,
+): string {
+  // A lock is listed only where its unlock is allowed too, so one named
+  // alone serves nothing although its tool is here.
+  const locksAlone = (entry: ToolProfile['allowed'][number]) =>
+    entry.text === 'HandlerLock.lock' && servedNames.has(entry.tool);
+  const others = entries.filter(
+    (entry) => entry.text !== USE_PROFILE && !locksAlone(entry),
+  );
+  const reasons = [
+    ...(others.length === 0
+      ? []
+      : [
+          `this launch does not serve ${others.map((entry) => entry.text).join(', ')}`,
+        ]),
+    ...(entries.some(locksAlone)
+      ? ['HandlerLock.lock is served only together with HandlerLock.unlock']
+      : []),
+  ];
+  return ['it leaves this tool set no tool', reasons.join('; ')]
+    .filter((words) => words !== '')
+    .join(': ');
+}
+
 /** `tiny`'s line in the `choose-profile` prompt. */
 const TINY_PURPOSE =
   'Scripts, guides and resources: the model works through scripts, which reach the tools of this server its access lists leave them.';
@@ -143,14 +249,6 @@ export function launcherStart(
   restrictions: AccessRestrictions | undefined,
 ): LauncherStart {
   const custom = settings.profiles ?? new Map<string, ToolProfile>();
-  for (const name of custom.keys()) {
-    if (SHIPPED_NAMES.includes(name)) {
-      return refused(
-        name,
-        'the config file’s profiles name a shipped profile; give yours another name',
-      );
-    }
-  }
   const setName = toolSetNameOf(set);
   const name = settings.profile ?? DEFAULT_PROFILE;
   const startLine = startLineOf(
@@ -200,10 +298,18 @@ export function launcherStart(
     resourceTools: host.resourceTools,
     guideTools: settings.guides !== false,
     scriptRuns: host.scriptRuns,
+    systemType: host.systemType,
   };
-  // Empty by itself: no access list stops a start.
+  // Empty by itself: no access list stops a start. Then this launch serves
+  // none of the entries; UseProfile is no profile's to serve.
   if (profileTools(set, transport, served, beside, options).size === 0) {
-    return refused(name, 'it leaves this tool set no tool');
+    return refused(
+      name,
+      nothingServedWords(
+        custom.get(name)?.allowed ?? [],
+        profileTools(set, transport, served, beside, {}),
+      ),
+    );
   }
   const lists = restrictions ?? { deniedActions: [], lists: {} };
   const fixed =
@@ -262,7 +368,7 @@ function profilesOf(
   for (const [name, grants] of shippedProfiles(view, library)) {
     if (setName === 'ro' && profileWrites(name)) continue;
     profiles.set(name, {
-      profile: toolProfileOf(name, grants, () => `tool profile ${name}`),
+      profile: toolProfileOf(name, grants, `tool profile ${name}`),
     });
   }
   for (const [name, profile] of custom) profiles.set(name, { profile });

@@ -99,6 +99,12 @@ export interface Parameter {
   readonly values?: readonly string[];
   /** A custom row's reader: the typed value, or a throw in its own words. */
   readonly parse?: (raw: JsonValue, name: string) => ParameterValue;
+  /**
+   * The row's faults are told at start together with those of other lists
+   * (`readActionLists`), so the config file's own validation leaves its
+   * value alone instead of refusing the file for this one first.
+   */
+  readonly refusedAtStart?: true;
   /** The value when no form gives one; also the template's value. */
   readonly default?: ParameterValue;
   /**
@@ -164,12 +170,11 @@ export interface RemovedParameter {
 /**
  * A top-level YAML key a launcher reads as a whole mapping of its own
  * (`profiles`): no CLI or environment form, its keys the configuration's
- * own names, so none is refused as unknown. `check` throws a
- * `ParameterRefusal` for what it cannot serve.
+ * own names, so none is refused as unknown. The launcher refuses what it
+ * cannot serve.
  */
 export interface YamlMapping {
   readonly yaml: string;
-  readonly check: (yaml: YamlConfig) => void;
 }
 
 export interface ParameterTable {
@@ -502,6 +507,39 @@ function readRow(
   return undefined;
 }
 
+/** A value a row is given, as given, and the form that gives it. */
+export interface StatedValue {
+  readonly form: string;
+  readonly raw: JsonValue;
+}
+
+/**
+ * What the row `p` is given: the value in force (CLI over env over YAML; a
+ * blank one is not given) and the config file's where another overrides it,
+ * since a config file is checked whole.
+ */
+export function statedValues(
+  p: Parameter,
+  argv: readonly string[],
+  env: NodeJS.ProcessEnv,
+  yaml?: YamlConfig | null,
+): readonly StatedValue[] {
+  const given = (form: string, raw: JsonValue | undefined): StatedValue[] =>
+    raw === undefined ||
+    raw === null ||
+    (typeof raw === 'string' && raw.trim() === '')
+      ? []
+      : [{ form, raw }];
+  const cli = readCli(p, argv);
+  return [
+    ...[
+      ...given(nameIn(p, 'cli', cli?.name), cli?.raw),
+      ...given(nameIn(p, 'env'), p.env === undefined ? undefined : env[p.env]),
+    ].slice(0, 1),
+    ...given(nameIn(p, 'yaml'), yamlAt(yaml, p.yaml)),
+  ];
+}
+
 /**
  * Read every row of the table: CLI beats env beats YAML; a row set nowhere
  * takes its default, or is absent. A removed parameter's CLI or YAML form (or
@@ -817,18 +855,8 @@ export function validateYamlParameters(
   );
   errors.push(...sectionShapeErrors(table, yaml));
   errors.push(...unknownYamlKeys(table, yaml));
-  for (const mapping of table.mappings ?? []) {
-    try {
-      mapping.check(yaml);
-    } catch (error) {
-      const refusal = thrownAs(error, ParameterRefusal);
-      errors.push(
-        refusal !== undefined ? refusal.words : `Invalid ${mapping.yaml}`,
-      );
-    }
-  }
   for (const p of table.rows) {
-    if (p.yaml === undefined) continue;
+    if (p.yaml === undefined || p.refusedAtStart === true) continue;
     try {
       convert(p, nameIn(p, 'yaml'), yamlAt(yaml, p.yaml));
     } catch (error) {

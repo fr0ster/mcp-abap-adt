@@ -980,6 +980,7 @@ Every binary takes a tool policy (`--allow-actions`, `--deny-actions`, `--defaul
 `--script-only-actions`) and
 optional package, request and table lists. Each also has an `MCP_*` variable and a `restrictions.*`
 key in the `--conf` file. An allowlist can expose just the named tools without listing every denial.
+An entry of the three action lists that names nothing among the core or the compact tools stops the start.
 Package, request and table restrictions are formal checks of a call's
 arguments; SAP's authorization remains the boundary. The server names what it read in one start
 line (`[MCP] Access restrictions: …`). See

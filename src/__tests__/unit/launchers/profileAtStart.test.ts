@@ -8,8 +8,9 @@
  * (with the operation prompts beside them under `--tool-prompts=on`, each
  * where the profile serves its tools: no write prompt under an analytics
  * profile, which grants reads alone). An
- * unknown profile, a custom one named like a shipped one, and one that
- * leaves the set no tool stop the start, naming the profile. The
+ * unknown profile, a custom one named like a shipped one, one that
+ * leaves the set no tool, and any faulty entry of the config file's
+ * profiles stop the start, naming the profile. The
  * instructions name no run and no library where the model is served no
  * run tool, and under a profile they start from its page.
  *
@@ -18,6 +19,8 @@
  */
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { readdirSync, readFileSync } from 'node:fs';
+import * as path from 'node:path';
 import {
   after,
   afterEach,
@@ -42,15 +45,28 @@ import {
   ListPromptsResultSchema,
   ListToolsResultSchema,
 } from '@modelcontextprotocol/sdk/types.js';
+import { load as parseYaml } from 'js-yaml';
 import * as z from 'zod';
 import { profilePageUri, shippedProfiles } from '../../../../guides/src';
 import { scriptLibraryProvider } from '../../../../script-library/src/provider';
-import { readHttpConfig } from '../../../../server-runtime/src/http/config/httpParameters';
+import {
+  httpParameters,
+  readHttpConfig,
+} from '../../../../server-runtime/src/http/config/httpParameters';
 import { launch as launchHttp } from '../../../../server-runtime/src/http/launcher';
-import { readCoreConfig } from '../../../../server-runtime/src/stdio/config/coreParameters';
+import {
+  coreParameters,
+  readCoreConfig,
+} from '../../../../server-runtime/src/stdio/config/coreParameters';
 import { launch as launchStdio } from '../../../../server-runtime/src/stdio/launcher';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
+import {
+  ParameterRefusal,
+  type ParameterTable,
+  validateYamlParameters,
+} from '../../../lib/config/authParameters';
 import type { YamlConfig } from '../../../lib/config/yamlConfig';
+import { isJsonObject, jsonValueOf } from '../../../lib/json';
 import {
   compactToolSetsOf,
   coreToolSets,
@@ -59,7 +75,9 @@ import {
   type ToolSet,
   type ToolSets,
 } from '../../../lib/toolSet';
+import { ACCESS_DOC } from '../../helpers/accessDocsExamples';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
+import { repositoryRoot } from '../../helpers/repoRoot';
 
 const USER = 'PROFILE_USER';
 const PASSWORD = 'profile-password';
@@ -98,6 +116,15 @@ afterEach(() => {
   mock.restoreAll();
 });
 
+/** `argv` with `--system-type=onprem` and `--set=rw` where it states none. */
+const withDefaults = (argv: readonly string[]): readonly string[] => [
+  ...['--system-type=onprem', '--set=rw'].filter(
+    (each) =>
+      !argv.some((arg) => arg.startsWith(each.slice(0, each.indexOf('=') + 1))),
+  ),
+  ...argv,
+];
+
 const processLike = () =>
   Object.assign(new EventEmitter(), { stdin: new EventEmitter() });
 
@@ -120,6 +147,25 @@ interface Stopped {
   readonly lines: readonly string[];
 }
 
+/**
+ * The configuration `read` gives as a binary reads it: the file validated
+ * by its table first; a refusal is the start's one line.
+ */
+function configured<T>(
+  table: ParameterTable,
+  yaml: YamlConfig | null,
+  read: () => T,
+): T | Stopped {
+  try {
+    const errors = yaml === null ? [] : validateYamlParameters(table, yaml);
+    assert.deepEqual(errors, [], 'refused before the lists are checked');
+    return read();
+  } catch (error) {
+    if (!(error instanceof ParameterRefusal)) throw error;
+    return { exits: [1], lines: [`[MCP] ${error.words}`] };
+  }
+}
+
 /** stdio: the launcher over an in-memory transport. */
 async function stdioStart(
   served: Served,
@@ -129,12 +175,10 @@ async function stdioStart(
 ): Promise<Surface | Stopped> {
   // One start per process latch: several starts in one test.
   resetProcessLatchForTests();
-  const config = readCoreConfig(
-    ['--system-type=onprem', '--set=rw', ...argv],
-    process.env,
-    yaml,
-    served.tools,
+  const config = configured(coreParameters(served.tools), yaml, () =>
+    readCoreConfig(withDefaults(argv), process.env, yaml, served.tools),
   );
+  if ('exits' in config) return config;
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const exits: number[] = [];
   const lines: string[] = [];
@@ -234,18 +278,18 @@ async function httpStart(
   argv: readonly string[],
   yaml: YamlConfig | null = null,
 ): Promise<Surface | Stopped> {
-  const config = readHttpConfig(
-    [
-      '--system-type=onprem',
-      '--set=rw',
-      '--host=127.0.0.1',
-      '--port=0',
-      ...argv,
-    ],
-    process.env,
+  const config = configured(
+    httpParameters(served.tools, 'mcp-abap-adt-http'),
     yaml,
-    served.tools,
+    () =>
+      readHttpConfig(
+        ['--host=127.0.0.1', '--port=0', ...withDefaults(argv)],
+        process.env,
+        yaml,
+        served.tools,
+      ),
   );
+  if ('exits' in config) return config;
   const exits: number[] = [];
   const lines: string[] = [];
   const server = await launchHttp(
@@ -349,6 +393,77 @@ function objectTypes(schema: unknown): string[] {
   return parsed.success ? parsed.data.properties.object_type.enum : [];
 }
 
+/** The ready example of the docs (ACCESS_RESTRICTIONS.md, "Tool profiles") for `family`, as a config file. */
+function profileExample(family: 'core' | 'compact'): YamlConfig {
+  const text = readFileSync(ACCESS_DOC, 'utf8');
+  const marker = `# ${family}: the task's tools, then scripts, guides and resources\n`;
+  const at = text.indexOf(marker);
+  assert.ok(at > 0, `the docs hold no example for ${family}`);
+  const parsed = jsonValueOf(
+    parseYaml(text.slice(at, text.indexOf('```', at))),
+  );
+  assert.ok(parsed !== undefined && isJsonObject(parsed));
+  return parsed;
+}
+
+/** An example of the docs: where it stands, the families its first line names, its document. */
+interface DocsExample {
+  readonly at: string;
+  readonly families: readonly string[];
+  readonly yaml: YamlConfig;
+}
+
+/** What an example's first line may name, and the families it starts. */
+const FAMILY_LABELS: readonly (readonly [string, readonly string[]])[] = [
+  ['core', ['core']],
+  ['compact', ['compact']],
+  ['core and compact', ['core', 'compact']],
+];
+
+/** The deny list of the docs' example for all four binaries. */
+const DOCS_SHARED_DENIALS = [
+  'Delete*',
+  'HandlerDelete',
+  'HandlerActivate.CLAS/OC',
+  'HandlerGetData.sql',
+] as const;
+
+/** Every `yaml` block of the docs and the READMEs that holds `profiles` or `restrictions`. */
+function docsExamples(): readonly DocsExample[] {
+  const root = repositoryRoot(__dirname);
+  const files = [
+    path.join(root, 'README.md'),
+    ...readdirSync(path.join(root, 'docs'), {
+      recursive: true,
+      encoding: 'utf8',
+    })
+      .filter((name) => name.endsWith('.md') && !name.startsWith('superpowers'))
+      .map((name) => path.join(root, 'docs', name)),
+  ];
+  return files.flatMap((file) =>
+    readFileSync(file, 'utf8')
+      .split('```yaml\n')
+      .slice(1)
+      .flatMap((rest) => {
+        const text = rest.slice(0, rest.indexOf('```'));
+        if (!text.includes('profiles:') && !text.includes('restrictions:')) {
+          return [];
+        }
+        const yaml = jsonValueOf(parseYaml(text));
+        assert.ok(yaml !== undefined && isJsonObject(yaml), file);
+        return [
+          {
+            at: `${path.relative(root, file)}: ${text}`,
+            families: FAMILY_LABELS.filter(([label]) =>
+              text.startsWith(`# ${label}:`),
+            ).flatMap(([, families]) => families),
+            yaml,
+          },
+        ];
+      }),
+  );
+}
+
 const EXPLAIN = 'analytics/understand-development';
 const RUN_CODE = 'development/run-code';
 const CHANGE = 'development/change-activate';
@@ -399,14 +514,13 @@ for (const [label, start] of [
   ['Streamable HTTP', httpStart],
 ] as const) {
   describe(`the ${label} launcher with --profile`, () => {
-    if (label === 'Streamable HTTP') {
-      before(async () => {
-        standIn = await adtStandIn();
-      });
-      after(async () => {
-        await standIn?.close();
-      });
-    }
+    // The HTTP launcher's, which one test starts beside the stdio one too.
+    before(async () => {
+      standIn = await adtStandIn();
+    });
+    after(async () => {
+      await standIn.close();
+    });
 
     it('core: lists exactly the tools the profile leaves, far fewer', async () => {
       const whole = surface(await start(CORE, [WHOLE]));
@@ -561,18 +675,618 @@ for (const [label, start] of [
       );
     });
 
-    it('refuses a profile that leaves the set no tool', async () => {
-      const refused = stopped(
-        await start(CORE, ['--profile=none'], {
-          profiles: { none: { 'allow-actions': ['NoSuchTool'] } },
+    /** The one line a start of `yaml` stopped with. */
+    const refusalOf = async (
+      served: Served,
+      yaml: YamlConfig,
+      argv: readonly string[] = [],
+    ): Promise<string> => {
+      const refused = stopped(await start(served, argv, yaml));
+      const lines = refused.lines.filter((line) =>
+        line.includes('Tool profile "'),
+      );
+      assert.equal(lines.length, 1, refused.lines.join('\n'));
+      const [line = ''] = lines;
+      assert.ok(line.startsWith('[MCP] Tool profile "'), line);
+      assert.ok(line.endsWith('; the server did not start'), line);
+      return line;
+    };
+    const NOTHING = 'names nothing among the core tools:';
+    const NOTHING_COMPACT = 'names nothing among the compact tools:';
+    /** A restriction list is judged by both families: one list may serve all four binaries. */
+    const NOTHING_ANYWHERE = 'names nothing among the core or compact tools:';
+
+    it('refuses the selected profile this launch serves no tool of, naming its entries', async () => {
+      for (const [entries, argv] of [
+        [['GetSqlQuery'], []],
+        [['UpdateClass', 'GetTableContents'], ['--set=ro']],
+        [['RuntimeRunProgram'], ['--system-type=cloud']],
+      ] as const) {
+        assert.equal(
+          await refusalOf(
+            CORE,
+            { profiles: { none: { 'allow-actions': [...entries] } } },
+            ['--profile=none', ...argv],
+          ),
+          `[MCP] Tool profile "none": it leaves this tool set no tool: this launch does not serve ${entries.join(', ')}; the server did not start`,
+        );
+      }
+    });
+
+    it('core: an allow entry that names no tool stops the start, the profile selected or not', async () => {
+      const yaml = {
+        profiles: { own: { 'allow-actions': ['GetClass', 'GetClas'] } },
+      };
+      for (const argv of [['--profile=own'], [], [WHOLE]]) {
+        assert.equal(
+          await refusalOf(CORE, yaml, argv),
+          `[MCP] Tool profile "own": profiles.own.allow-actions (config file) ${NOTHING} "GetClas"; the server did not start`,
+        );
+      }
+    });
+
+    it('compact: an allow entry that names no tool, or no value of its tool, stops the start', async () => {
+      assert.ok(
+        (
+          await refusalOf(COMPACT, {
+            profiles: {
+              own: {
+                'allow-actions': [
+                  'HandlerGet.CLASS',
+                  'HandlerGet.CLAS',
+                  'GetClass',
+                  // A deny of it closes HandlerLock's unlock; an allow opens nothing.
+                  'HandlerUnlock',
+                  'HandlerLock.unlock',
+                ],
+              },
+            },
+          })
+        ).includes(
+          `allow-actions (config file) ${NOTHING_COMPACT} "HandlerGet.CLAS", "GetClass", "HandlerUnlock";`,
+        ),
+      );
+    });
+
+    it('a profile holds no deny-actions: the key stops the start like any unknown one', async () => {
+      for (const [served, allow, deny] of [
+        [CORE, 'GetClass', 'DeleteClass'],
+        [COMPACT, 'HandlerGet', 'HandlerDelete'],
+      ] as const) {
+        for (const argv of [['--profile=own'], []]) {
+          assert.equal(
+            await refusalOf(
+              served,
+              {
+                profiles: {
+                  own: { 'allow-actions': [allow], 'deny-actions': [deny] },
+                },
+              },
+              argv,
+            ),
+            '[MCP] Tool profile "own": Invalid profiles.own (config file): "deny-actions" is no key of a profile, which holds allow-actions; the server did not start',
+          );
+        }
+      }
+    });
+
+    it('a profile with no allow-actions stops the start: it lists what it serves', async () => {
+      for (const served of [CORE, COMPACT]) {
+        for (const lists of [{}, { 'allow-actions': [] }]) {
+          assert.equal(
+            await refusalOf(served, { profiles: { own: lists } }),
+            '[MCP] Tool profile "own": profiles.own.allow-actions (config file) is missing or empty: a profile lists what it serves; the server did not start',
+          );
+        }
+      }
+    });
+
+    it('names every fault of the file in one message', async () => {
+      const line = await refusalOf(CORE, {
+        profiles: {
+          first: {
+            'allow-actions': ['GetClas', 'GetClass', 'GetProgramm'],
+          },
+          sound: { 'allow-actions': ['GetClass'] },
+          second: { 'allow-actions': [] },
+          [EXPLAIN]: { 'allow-actions': ['GetClass'] },
+        },
+      });
+      for (const words of [
+        `Tool profile "first": profiles.first.allow-actions (config file) ${NOTHING} "GetClas", "GetProgramm"; `,
+        'Tool profile "second": profiles.second.allow-actions (config file) is missing or empty',
+        `Tool profile "${EXPLAIN}": the config file’s profiles name a shipped profile`,
+      ]) {
+        assert.ok(line.includes(words), line);
+      }
+      assert.equal(line.includes('"sound"'), false, line);
+    });
+
+    it('a real tool this launch does not serve is no fault: it is left out', async () => {
+      const core = surface(
+        await start(
+          CORE,
+          ['--profile=own', '--set=ro', '--system-type=cloud'],
+          {
+            profiles: {
+              own: {
+                'allow-actions': [
+                  'GetClass',
+                  'UpdateClass',
+                  'GetSqlQuery',
+                  'RuntimeRunProgram',
+                ],
+              },
+            },
+          },
+        ),
+      );
+      assert.deepEqual(core.tools.map((tool) => tool.name).sort(), [
+        'GetClass',
+        'UseProfile',
+      ]);
+      const compact = surface(
+        await start(COMPACT, ['--profile=own', '--set=ro'], {
+          profiles: {
+            own: {
+              'allow-actions': [
+                'HandlerGet.CLASS',
+                'HandlerCreate.CLASS',
+                'HandlerGetData.sql',
+              ],
+            },
+          },
         }),
       );
-      assert.ok(
-        refused.lines.some((line) =>
-          line.includes('Tool profile "none": it leaves this tool set no tool'),
-        ),
-        refused.lines.join('\n'),
+      assert.deepEqual(compact.tools.map((tool) => tool.name).sort(), [
+        'HandlerGet',
+        'UseProfile',
+      ]);
+    });
+
+    it('every tool the family serves on either transport may be named on this one, and nothing else; a restriction list takes both families', async () => {
+      const anywhere = new Set<string>();
+      for (const [served, nothing, stdioOnly, httpOnly] of [
+        [CORE, NOTHING, 'LogoffLeftoverSession', 'SessionOpen'],
+        [
+          COMPACT,
+          NOTHING_COMPACT,
+          'HandlerLeftoverSessionLogoff',
+          'HandlerSession',
+        ],
+      ] as const) {
+        const names = new Set<string>(['UseProfile']);
+        for (const startOn of [stdioStart, httpStart]) {
+          for (const argv of [['--set=rw'], ['--set=ro']]) {
+            const whole = surface(
+              await startOn(served, [WHOLE, '--enable-data-tools', ...argv]),
+            );
+            for (const tool of whole.tools) names.add(tool.name);
+          }
+        }
+        assert.ok(names.has(stdioOnly) && names.has(httpOnly));
+        const everyWith = (...more: readonly string[]) => ({
+          profiles: {
+            every: {
+              'allow-actions': [...names, ...more],
+            },
+          },
+        });
+        surface(await start(served, [], everyWith()));
+        assert.equal(
+          await refusalOf(served, everyWith('NoSuchTool')),
+          `[MCP] Tool profile "every": profiles.every.allow-actions (config file) ${nothing} "NoSuchTool"; the server did not start`,
+        );
+        for (const name of names) anywhere.add(name);
+      }
+      for (const served of [CORE, COMPACT]) {
+        // The three restriction lists: every name of both, on either family.
+        const list = [...anywhere];
+        const runs = ['RunScript', 'StopScript', 'GetScriptRun', 'Script'];
+        const scriptOnly = list.filter(
+          (name) => !runs.some((run) => name.includes(run)),
+        );
+        surface(
+          await start(served, [
+            `--allow-actions=${list.join()}`,
+            `--deny-actions=${list.join()}`,
+            `--script-only-actions=${scriptOnly.join()}`,
+          ]),
+        );
+      }
+    });
+
+    it('names what the parser refuses and what names nothing in one message, for every profile', async () => {
+      const line = await refusalOf(CORE, {
+        profiles: {
+          pattern: { 'allow-actions': ['Get*', 'GetClas', 'Ge-t'] },
+          empty: { 'allow-actions': [] },
+          blank: { 'allow-actions': ['GetClass', ''] },
+          moved: { 'allow-actions': ['HandlerTransportCreate'] },
+          key: { allow: ['GetClass'], 'allow-actions': ['GetClass'] },
+          shape: 'GetClass',
+          number: { 'allow-actions': ['GetClass', 42] },
+          ' ': { 'allow-actions': ['GetClass'] },
+          unknown: { 'allow-actions': ['GetClass', 'GetProgramm'] },
+        },
+      });
+      for (const words of [
+        'Tool profile "pattern": Invalid profiles.pattern.allow-actions (config file) entry "Get*": allow entries require an exact tool or action name; Invalid profiles.pattern.allow-actions (config file) entry "Ge-t": a tool name holds',
+        `profiles.pattern.allow-actions (config file) ${NOTHING} "GetClas"; Tool profile "empty": profiles.empty.allow-actions (config file) is missing or empty`,
+        'Tool profile "blank": Invalid profiles.blank.allow-actions (config file) entry "": an entry is empty',
+        'write HandlerTransport.create_request',
+        'Tool profile "key": Invalid profiles.key (config file): "allow" is no key of a profile, which holds allow-actions',
+        'Tool profile "shape": Invalid profiles.shape (config file): a mapping that holds allow-actions',
+        'Tool profile "number": Invalid profiles.number.allow-actions (config file): every item is a string',
+        'Tool profile " ": Invalid profiles (config file): a profile name is not empty',
+        `Tool profile "unknown": profiles.unknown.allow-actions (config file) ${NOTHING} "GetProgramm"; the server`,
+      ]) {
+        assert.ok(line.includes(words), `${words}\n${line}`);
+      }
+      // A fault is told once: a list with one is not also "empty".
+      assert.equal(line.split('is missing or empty').length, 2, line);
+    });
+
+    it('a lock left without its unlock: the refusal says the two go together', async () => {
+      const lockAlone = await refusalOf(
+        COMPACT,
+        { profiles: { own: { 'allow-actions': ['HandlerLock.lock'] } } },
+        ['--profile=own'],
       );
+      assert.equal(
+        lockAlone,
+        '[MCP] Tool profile "own": it leaves this tool set no tool: HandlerLock.lock is served only together with HandlerLock.unlock; the server did not start',
+      );
+      const besides = await refusalOf(
+        COMPACT,
+        {
+          profiles: {
+            own: { 'allow-actions': ['HandlerLock.lock', 'HandlerGetData'] },
+          },
+        },
+        ['--profile=own'],
+      );
+      assert.ok(
+        besides.includes(
+          'this launch does not serve HandlerGetData; HandlerLock.lock is served only together with HandlerLock.unlock;',
+        ),
+        besides,
+      );
+      // Under ro the tool itself is not served: no unlock would bring it.
+      const readOnly = await refusalOf(
+        COMPACT,
+        { profiles: { own: { 'allow-actions': ['HandlerLock.lock'] } } },
+        ['--profile=own', '--set=ro'],
+      );
+      assert.ok(
+        readOnly.includes('this launch does not serve HandlerLock.lock;'),
+        readOnly,
+      );
+      const both = surface(
+        await start(COMPACT, ['--profile=own'], {
+          profiles: {
+            own: {
+              'allow-actions': ['HandlerLock.lock', 'HandlerLock.unlock'],
+            },
+          },
+        }),
+      );
+      assert.ok(both.tools.some((tool) => tool.name === 'HandlerLock'));
+    });
+
+    /** A restriction list in each of its three forms. */
+    const FORMS = [
+      ['allow-actions', '--allow-actions', 'MCP_ALLOW_ACTIONS'],
+      ['deny-actions', '--deny-actions', 'MCP_DENY_ACTIONS'],
+      [
+        'script-only-actions',
+        '--script-only-actions',
+        'MCP_SCRIPT_ONLY_ACTIONS',
+      ],
+    ] as const;
+    /** The one line a start stopped with. */
+    const stoppedLine = async (
+      served: Served,
+      argv: readonly string[],
+      yaml: YamlConfig | null = null,
+      env: Readonly<Record<string, string>> = {},
+    ): Promise<string> => {
+      Object.assign(process.env, env);
+      try {
+        const refused = stopped(await start(served, argv, yaml));
+        assert.equal(refused.lines.length, 1, refused.lines.join('\n'));
+        return refused.lines[0] ?? '';
+      } finally {
+        for (const name of Object.keys(env)) delete process.env[name];
+      }
+    };
+
+    it('an entry of a restriction list that names nothing in either family stops the start, in every form', async () => {
+      for (const [served, known, faults] of [
+        // A typo beside the other family's name: the typo alone is told.
+        [CORE, 'GetClass,HandlerGet', ['GetClas', 'HandlerGe']],
+        [COMPACT, 'HandlerGet.CLASS,GetClass', ['HandlerGet.CLAS', 'GetClas']],
+      ] as const) {
+        const told = faults.map((each) => `"${each}"`).join(', ');
+        const value = [known, ...faults].join();
+        for (const [list, cli, env] of FORMS) {
+          for (const profile of [[], [WHOLE]]) {
+            assert.equal(
+              await stoppedLine(served, [`${cli}=${value}`, ...profile]),
+              `[MCP] ${cli} ${NOTHING_ANYWHERE} ${told}; the server did not start`,
+            );
+          }
+          assert.equal(
+            await stoppedLine(served, [], null, { [env]: value }),
+            `[MCP] ${env} ${NOTHING_ANYWHERE} ${told}; the server did not start`,
+          );
+          const yaml = {
+            restrictions: { [list]: [...known.split(','), ...faults] },
+          };
+          const inFile = `restrictions.${list} (config file) ${NOTHING_ANYWHERE} ${told}; the server did not start`;
+          assert.equal(await stoppedLine(served, [], yaml), `[MCP] ${inFile}`);
+          // The file is checked whole: a list a flag overrides too.
+          assert.equal(
+            await stoppedLine(served, [`${cli}=${known}`], yaml),
+            `[MCP] ${inFile}`,
+          );
+        }
+      }
+    });
+
+    it('a pattern that matches nothing in either family stops the start', async () => {
+      for (const [served, value, faults] of [
+        [CORE, '*,Delete*,HandlerDel*,Foo*', '"Foo*"'],
+        [
+          COMPACT,
+          'Handler*,HandlerGet.C*,HandlerGet.Q*,Get*',
+          '"HandlerGet.Q*"',
+        ],
+      ] as const) {
+        for (const cli of ['--deny-actions', '--script-only-actions']) {
+          assert.equal(
+            await stoppedLine(served, [`${cli}=${value}`]),
+            `[MCP] ${cli} ${NOTHING_ANYWHERE} ${faults}; the server did not start`,
+          );
+        }
+      }
+    });
+
+    it('names every fault of every list and every profile in one message', async () => {
+      assert.equal(
+        await stoppedLine(
+          CORE,
+          ['--deny-actions=Del*ete,DeleteClas,DeleteClass,Foo*'],
+          {
+            restrictions: { 'script-only-actions': ['GetTabl', 7] },
+            profiles: {
+              own: { 'allow-actions': ['Get*', 'GetClas'] },
+            },
+          },
+          { MCP_ALLOW_ACTIONS: 'Get*,GetProgramm' },
+        ),
+        `[MCP] ${[
+          'Invalid --deny-actions entry "Del*ete": a tool name holds ASCII letters and digits only, and "*" only at its end',
+          `--deny-actions ${NOTHING_ANYWHERE} "DeleteClas", "Foo*"`,
+          'Invalid restrictions.script-only-actions (config file): every item is a string (an entry)',
+          'Invalid MCP_ALLOW_ACTIONS entry "Get*": allow entries require an exact tool or action name',
+          `MCP_ALLOW_ACTIONS ${NOTHING_ANYWHERE} "GetProgramm"`,
+          'Tool profile "own": Invalid profiles.own.allow-actions (config file) entry "Get*": allow entries require an exact tool or action name',
+          `profiles.own.allow-actions (config file) ${NOTHING} "GetClas"`,
+        ].join('; ')}; the server did not start`,
+      );
+    });
+
+    it('one list for core and compact starts both, in every form, and works on each', async () => {
+      const shared = DOCS_SHARED_DENIALS;
+      for (const [served, theirs, gone, kept] of [
+        [
+          CORE,
+          ['HandlerDelete', 'HandlerActivate.CLAS/OC', 'HandlerGetData.sql'],
+          'DeleteClass',
+          'UpdateClass',
+        ],
+        [COMPACT, ['Delete*'], 'HandlerDelete', 'HandlerUpdate'],
+      ] as const) {
+        for (const [list, cli, env] of FORMS.slice(1)) {
+          const ways: readonly (readonly [
+            readonly string[],
+            YamlConfig | null,
+            Readonly<Record<string, string>>,
+          ])[] = [
+            [[`${cli}=${shared.join()}`], null, {}],
+            [[], null, { [env]: shared.join() }],
+            [[], { restrictions: { [list]: [...shared] } }, {}],
+          ];
+          for (const [argv, yaml, variables] of ways) {
+            Object.assign(process.env, variables);
+            const started = surface(
+              await start(served, [WHOLE, ...argv], yaml),
+            );
+            for (const name of Object.keys(variables)) {
+              delete process.env[name];
+            }
+            const names = started.tools.map((tool) => tool.name);
+            assert.equal(names.includes(gone), false, `${cli} ${gone}`);
+            assert.ok(names.includes(kept), `${cli} ${kept}`);
+            assert.ok(
+              started.lines.some((line) =>
+                line.includes(
+                  `${list} ${shared.length} (matching nothing here: ${theirs.join(', ')}`,
+                ),
+              ),
+              started.lines.join('\n'),
+            );
+          }
+        }
+        // An allow list shared by both opens on each what it names there.
+        const allowed = surface(
+          await start(served, [
+            WHOLE,
+            '--allow-actions=GetClass,HandlerGet.CLASS,FindGuide',
+          ]),
+        );
+        assert.deepEqual(allowed.tools.map((tool) => tool.name).sort(), [
+          'FindGuide',
+          served === CORE ? 'GetClass' : 'HandlerGet',
+        ]);
+        const other = served === CORE ? 'HandlerGet.CLASS' : 'GetClass';
+        assert.ok(
+          allowed.lines.some((line) =>
+            line.includes(`allow-actions 3 (matching nothing here: ${other})`),
+          ),
+          allowed.lines.join('\n'),
+        );
+      }
+    });
+
+    it('a profile of the config file keeps to its own family', async () => {
+      for (const [served, nothing, own, other] of [
+        [CORE, NOTHING, 'GetClass', 'HandlerGet'],
+        [COMPACT, NOTHING_COMPACT, 'HandlerGet', 'GetClass'],
+      ] as const) {
+        assert.equal(
+          await refusalOf(served, {
+            profiles: { own: { 'allow-actions': [own, other] } },
+          }),
+          `[MCP] Tool profile "own": profiles.own.allow-actions (config file) ${nothing} "${other}"; the server did not start`,
+        );
+      }
+    });
+
+    it('a real tool this launch does not serve is no fault of a list: the start line names it', async () => {
+      for (const [served, entry, argv, servedOn] of [
+        [CORE, 'UpdateClass', ['--set=ro'], 'none'],
+        [CORE, 'GetSqlQuery', [], 'none'],
+        [CORE, 'SessionOpen', [], 'Streamable HTTP'],
+        [CORE, 'LogoffLeftoverSession', [], 'stdio'],
+        [COMPACT, 'HandlerUpdate.CLASS', ['--set=ro'], 'none'],
+        [COMPACT, 'HandlerGetData.sql', [], 'none'],
+        [COMPACT, 'HandlerSession.open', [], 'Streamable HTTP'],
+        [COMPACT, 'HandlerLeftoverSessionLogoff', [], 'stdio'],
+      ] as const) {
+        for (const [, cli] of FORMS) {
+          const lines = surface(
+            await start(served, [`${cli}=${entry}`, ...argv]),
+          ).lines;
+          assert.equal(
+            lines.some((line) =>
+              line.includes(`(matching nothing here: ${entry}`),
+            ),
+            servedOn !== label,
+            lines.join('\n'),
+          );
+        }
+      }
+    });
+
+    it('compact: the 23.x HandlerUnlock keeps its effect in the lists that deny or hide, and is a fault in an allow list', async () => {
+      const actionsOf = (started: Surface) =>
+        JSON.stringify(
+          started.tools.find((tool) => tool.name === 'HandlerLock')
+            ?.inputSchema ?? null,
+        );
+      for (const name of ['HandlerUnlock', 'HandlerUnl*']) {
+        for (const cli of ['--deny-actions', '--script-only-actions']) {
+          const started = surface(
+            await start(COMPACT, [WHOLE, `${cli}=${name}`]),
+          );
+          assert.equal(actionsOf(started), 'null', cli);
+          assert.equal(
+            started.lines.some((line) => line.includes('matching nothing')),
+            false,
+          );
+        }
+      }
+      assert.equal(
+        await stoppedLine(COMPACT, ['--allow-actions=HandlerUnlock']),
+        `[MCP] --allow-actions ${NOTHING_ANYWHERE} "HandlerUnlock"; the server did not start`,
+      );
+      // Core has no unlock tool: the name is compact's, so it is named at start.
+      const core = surface(await start(CORE, ['--deny-actions=HandlerUnlock']));
+      assert.ok(
+        core.lines.some((line) =>
+          line.includes('(matching nothing here: HandlerUnlock)'),
+        ),
+        core.lines.join('\n'),
+      );
+    });
+
+    it('UseProfile does not offer a profile that leaves the model no tool here', async () => {
+      const profiled = surface(
+        await start(CORE, ['--system-type=cloud', '--set=ro'], {
+          profiles: {
+            onprem: { 'allow-actions': ['RuntimeRunProgram'] },
+            writes: { 'allow-actions': ['UpdateClass'] },
+            reads: { 'allow-actions': ['GetClass'] },
+          },
+        }),
+      );
+      const use = profiled.tools.find((tool) => tool.name === 'UseProfile');
+      const { properties } = z
+        .object({
+          properties: z.object({
+            name: z.object({ enum: z.array(z.string()) }),
+          }),
+        })
+        .parse(use?.inputSchema);
+      assert.deepEqual(
+        properties.name.enum.filter((name) =>
+          ['onprem', 'writes', 'reads'].includes(name),
+        ),
+        ['reads'],
+      );
+    });
+
+    it('starts with every example of the docs that holds a profile or a list, each on the families it names', async () => {
+      const examples = docsExamples();
+      for (const [family, served] of [
+        ['core', CORE],
+        ['compact', COMPACT],
+      ] as const) {
+        const own = examples.filter((each) => each.families.includes(family));
+        assert.ok(
+          own.some((each) => 'profiles' in each.yaml),
+          family,
+        );
+        assert.ok(
+          own.some((each) => 'restrictions' in each.yaml),
+          family,
+        );
+        for (const { at, yaml } of own) {
+          const started = await start(served, [], yaml);
+          assert.ok(!('exits' in started), `${at}: ${started.lines.join()}`);
+        }
+      }
+      assert.deepEqual(
+        examples.filter((each) => each.families.length === 0),
+        [],
+        'an example names no family in its first line',
+      );
+      assert.ok(
+        examples.some(
+          ({ families, yaml }) =>
+            families.length === 2 &&
+            isJsonObject(yaml.restrictions) &&
+            JSON.stringify(yaml.restrictions['deny-actions']) ===
+              JSON.stringify(DOCS_SHARED_DENIALS),
+        ),
+        'the docs hold no example for all four binaries',
+      );
+    });
+
+    it('the ready examples of the docs: a profile with the scripts, the guides and the resources', async () => {
+      for (const [served, heading, runTool] of [
+        [CORE, 'core', 'RunScript'],
+        [COMPACT, 'compact', 'HandlerScriptRun'],
+      ] as const) {
+        const yaml = profileExample(heading);
+        const own = surface(await start(served, [], yaml));
+        const names = own.tools.map((tool) => tool.name);
+        for (const name of [runTool, 'FindTool', 'ReadGuide', 'ReadResource']) {
+          assert.ok(names.includes(name), `${heading}: ${name}`);
+        }
+      }
     });
 
     it('serves a custom profile of the config file', async () => {

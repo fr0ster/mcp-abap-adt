@@ -2,7 +2,7 @@
  * `--profile` / `MCP_PROFILE` / YAML `profile` and YAML `profiles` (named
  * tool profiles design, 2026-12-16): one row in every binary's table, read
  * CLI over environment over YAML; the config file's own profiles parsed in
- * their lists' grammar, a malformed one refused at startup naming its key,
+ * the allow list's grammar, a malformed one refused at startup naming its key,
  * and `profiles` itself never refused as an unknown key.
  *
  * Runs in the unit suite; nothing leaves the process.
@@ -51,12 +51,11 @@ for (const [label, read] of READERS) {
 }
 
 describe('YAML profiles', () => {
-  it('parses each list in its grammar', () => {
+  it('parses the list in its grammar', () => {
     const profiles = readCustomProfiles({
       profiles: {
         reads: {
           'allow-actions': ['GetProgram', 'HandlerGet.PROGRAM'],
-          'deny-actions': 'Delete*',
         },
       },
     });
@@ -65,10 +64,6 @@ describe('YAML profiles', () => {
     assert.deepEqual(
       reads.allowed.map((entry) => entry.text),
       ['GetProgram', 'HandlerGet.PROGRAM'],
-    );
-    assert.deepEqual(
-      reads.denied.map((entry) => entry.text),
-      ['Delete*'],
     );
   });
 
@@ -88,17 +83,25 @@ describe('YAML profiles', () => {
     refused({ profiles: { a: 'GetProgram' } }, 'Invalid profiles.a');
     refused(
       { profiles: { a: { allow: ['GetProgram'] } } },
-      '"allow" is none of allow-actions',
+      '"allow" is no key of a profile',
     );
     refused(
       { profiles: { a: { 'allow-actions': ['Get*'] } } },
       'profiles.a.allow-actions (config file)',
     );
-    // A profile decides the model's list alone (owner, 2026-12-16): a
-    // script-only list is the restrictions'.
+    // A profile is the list of what it shows the model: what is denied, and
+    // what scripts alone reach, is the restrictions'.
+    refused(
+      {
+        profiles: {
+          a: { 'allow-actions': ['GetProgram'], 'deny-actions': ['Delete*'] },
+        },
+      },
+      '"deny-actions" is no key of a profile',
+    );
     refused(
       { profiles: { a: { 'script-only-actions': ['GetSqlQuery'] } } },
-      '"script-only-actions" is none of allow-actions, deny-actions',
+      '"script-only-actions" is no key of a profile',
     );
   });
 
@@ -110,9 +113,22 @@ describe('YAML profiles', () => {
       }),
       [],
     );
-    const errors = validateYamlParameters(CORE_PARAMETERS, {
+  });
+
+  it('a fault of it is the start’s to tell, with the action lists’, not the file validation’s', () => {
+    const yaml = {
       profiles: { reads: { allow: ['GetProgram'] } },
-    });
-    assert.equal(errors.length, 1, errors.join('\n'));
+      restrictions: { 'deny-actions': ['Del*ete'] },
+    };
+    assert.deepEqual(validateYamlParameters(CORE_PARAMETERS, yaml), []);
+    for (const read of [readCoreConfig, readHttpConfig]) {
+      assert.throws(
+        () => read([], {}, yaml),
+        (error: unknown) =>
+          error instanceof ParameterRefusal &&
+          error.words.includes('"Del*ete"') &&
+          error.words.includes('"allow" is no key of a profile'),
+      );
+    }
   });
 });

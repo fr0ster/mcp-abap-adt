@@ -424,8 +424,8 @@ ${listed(ro)}
 ${listed(rw)}
 
   --profile=tiny (the default): script runs, guides, resources, and UseProfile
-  to switch. --profile=full: every tool of the set. A task, such as
-  support/debug: the tools its guide page needs.
+  to switch. --profile=full: every tool of the set.
+  --profile=analysis, development or support: the tools of that work.
 
   ${what}: ${install(transport, other)}
 
@@ -1119,7 +1119,7 @@ export function tinyProfileOptions(
  * own is always offered, so the model can switch back. Its groups and access
  * decision are those of a start with it under the same restrictions, so a
  * switch never reaches past them. `pages`: each profile's page's prompts
- * (`undefined`: all the providers offer) and one-line purpose.
+ * (`undefined`: all the providers offer), one-line purpose and guide page.
  */
 export function profileSwitchOf(
   toolSet: ToolSet,
@@ -1132,6 +1132,7 @@ export function profileSwitchOf(
   pages: {
     readonly prompts: (name: string) => ReadonlySet<string> | undefined;
     readonly purpose: (name: string) => string | undefined;
+    readonly page: (name: string) => string | undefined;
   },
 ): ToolProfileSwitch {
   const offered = new Map<string, SwitchedProfile>();
@@ -1167,5 +1168,6 @@ export function profileSwitchOf(
     initial: start,
     profile: (name) => offered.get(name),
     purpose: (name) => (offered.has(name) ? pages.purpose(name) : undefined),
+    page: (name) => (offered.has(name) ? pages.page(name) : undefined),
   };
 }

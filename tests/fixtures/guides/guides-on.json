@@ -1566,7 +1566,7 @@
       {
         "name": "ReadGuide",
         "description": "[read-only] Reads one guide page this server offers: a use case, a tool hint, a workaround, a library catalog or a script-only tool's schema.",
-        "schema": "3472d929019a22093937c34dc1bf5d70c7e5e6e29a512210d5681ec9a1fa4d1a"
+        "schema": "893a126aee30836c150cdce9b8a510cca6d884d175c4442ee6d86db3f523d7bb"
       },
       {
         "name": "FindTool",
@@ -1648,6 +1648,10 @@
         "description": "Tool hint: Script runs, resources, background runs and sessions: the tools a script works with."
       },
       {
+        "uri": "mcp-abap://guide/usecase/analytics",
+        "description": "Index of the use cases (analytics): one line each."
+      },
+      {
         "uri": "mcp-abap://guide/usecase/analytics/understand-development",
         "description": "Use case (analytics): Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport."
       },
@@ -1668,6 +1672,10 @@
         "description": "Use case (analytics): Run or read ABAP Test Cockpit checks, triage findings, and assess migration or clean-core readiness."
       },
       {
+        "uri": "mcp-abap://guide/usecase/development",
+        "description": "Index of the use cases (development): one line each."
+      },
+      {
         "uri": "mcp-abap://guide/usecase/development/change-activate",
         "description": "Use case (development): Create or change code and data definitions, check and activate them, and maintain class tests."
       },
@@ -1682,6 +1690,10 @@
       {
         "uri": "mcp-abap://guide/usecase/development/prepare-transport",
         "description": "Use case (development): Assemble or audit a transport request and its tasks, repository objects and customizing keys."
+      },
+      {
+        "uri": "mcp-abap://guide/usecase/support",
+        "description": "Index of the use cases (support): one line each."
       },
       {
         "uri": "mcp-abap://guide/usecase/support/debug",
@@ -2059,7 +2071,7 @@
       {
         "name": "ReadGuide",
         "description": "[read-only] Reads one guide page this server offers: a use case, a tool hint, a workaround, a library catalog or a script-only tool's schema.",
-        "schema": "3472d929019a22093937c34dc1bf5d70c7e5e6e29a512210d5681ec9a1fa4d1a"
+        "schema": "893a126aee30836c150cdce9b8a510cca6d884d175c4442ee6d86db3f523d7bb"
       },
       {
         "name": "FindTool",
@@ -2141,6 +2153,10 @@
         "description": "Tool hint: Script runs, resources, background runs and sessions: the tools a script works with."
       },
       {
+        "uri": "mcp-abap://guide/usecase/analytics",
+        "description": "Index of the use cases (analytics): one line each."
+      },
+      {
         "uri": "mcp-abap://guide/usecase/analytics/understand-development",
         "description": "Use case (analytics): Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport."
       },
@@ -2161,6 +2177,10 @@
         "description": "Use case (analytics): Run or read ABAP Test Cockpit checks, triage findings, and assess migration or clean-core readiness."
       },
       {
+        "uri": "mcp-abap://guide/usecase/development",
+        "description": "Index of the use cases (development): one line each."
+      },
+      {
         "uri": "mcp-abap://guide/usecase/development/change-activate",
         "description": "Use case (development): Create or change code and data definitions, check and activate them, and maintain class tests."
       },
@@ -2175,6 +2195,10 @@
       {
         "uri": "mcp-abap://guide/usecase/development/prepare-transport",
         "description": "Use case (development): Assemble or audit a transport request and its tasks, repository objects and customizing keys."
+      },
+      {
+        "uri": "mcp-abap://guide/usecase/support",
+        "description": "Index of the use cases (support): one line each."
       },
       {
         "uri": "mcp-abap://guide/usecase/support/debug",

@@ -141,11 +141,30 @@ export type UseCaseGroup = (typeof USE_CASE_GROUPS)[number];
 /** One use case: a page in its group. */
 export interface UseCase extends Page {
   readonly group: UseCaseGroup;
-  /** A guide and prompt about using the server, independent of task profiles. */
+  /** A guide and prompt about using the server itself: it grants its group's profile nothing. */
   readonly profile?: false;
-  /** The task changes development objects: only the set `rw` can carry it out. */
-  readonly writes?: true;
 }
+
+/** How each group's index page is headed and listed; the profile made from the group is offered by its summary. */
+export const USE_CASE_INDEXES: Readonly<
+  Record<UseCaseGroup, { readonly title: string; readonly summary: string }>
+> = {
+  analytics: {
+    title: 'Analysis: understand what is there',
+    summary:
+      'Understand code and data without changing them: explain an object or a package, assess the impact of a change, trace a field, check authorizations and quality.',
+  },
+  development: {
+    title: 'Development: write, run and hand over code',
+    summary:
+      'Develop: create, change and activate objects where the server’s tool set is rw; on either set run code and prepare transports.',
+  },
+  support: {
+    title: 'Support: find a fault',
+    summary:
+      'Find a fault: diagnose a dump or an incident, debug running code, find where a run spends its time.',
+  },
+};
 
 const CORPUS = { script: 'analytics/corpus' } as const;
 /** Two session keys per script run: a script can listen on one and run the code on the other. */
@@ -661,7 +680,6 @@ export const USE_CASES: readonly UseCase[] = [
   {
     group: 'development',
     name: 'change-activate',
-    writes: true,
     title: 'Change an object and activate it',
     summary:
       'Create or change code and data definitions, check and activate them, and maintain class tests.',
@@ -753,7 +771,6 @@ export const USE_CASES: readonly UseCase[] = [
   {
     group: 'development',
     name: 'create-rap',
-    writes: true,
     title: 'Create a RAP business object and its service',
     summary:
       'Create a RAP business object end to end: table, CDS views, behavior, service definition and binding, published.',

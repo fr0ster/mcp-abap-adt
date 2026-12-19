@@ -7,8 +7,8 @@
  * Then the set as a bound: under `ro`, with every profile and after every
  * switch, no tool that changes a development object is reached — by the model, a script, a
  * nested script, several scripts at once, a batch or a background run —,
- * no parameter or tool changes the set, and a task the set cannot carry out
- * stops the start.
+ * no parameter or tool changes the set, and every shipped profile starts
+ * and is offered, without its writing tools.
  *
  * Runs in the unit suite: the launchers in-process (stdio over an in-memory
  * transport, Streamable HTTP on 127.0.0.1:0) beside the ADT stand-in;
@@ -72,21 +72,8 @@ const SYSTEMS = ['onprem', 'cloud', 'legacy'] as const;
 type Transport = (typeof TRANSPORTS)[number];
 type System = (typeof SYSTEMS)[number];
 
-/** The tasks only `rw` can carry out. */
-const WRITING_TASKS = ['development/change-activate', 'development/create-rap'];
-/** The tasks `ro` carries out too. */
-const READING_TASKS = [
-  'analytics/understand-development',
-  'analytics/change-impact',
-  'analytics/data-and-customizing',
-  'analytics/authorization-analysis',
-  'analytics/quality-and-readiness',
-  'development/run-code',
-  'development/prepare-transport',
-  'support/debug',
-  'support/diagnose-incident',
-  'support/trace-profile',
-];
+/** The shipped profiles: each starts on either set. */
+const SHIPPED = ['analysis', 'development', 'support'];
 
 // ------------------------------------------------------------- the record --
 
@@ -603,13 +590,13 @@ for (const transport of TRANSPORTS) {
       const forms: ReadonlyArray<
         readonly [readonly string[], NodeJS.ProcessEnv, YamlConfig | null]
       > = [
-        [['--set=rw', '--profile=support/debug'], {}, null],
-        [['--set', 'rw', '--profile', 'support/debug'], {}, null],
-        [[], { MCP_SET: 'rw', MCP_PROFILE: 'support/debug' }, null],
-        [[], {}, { set: 'rw', profile: 'support/debug' }],
+        [['--set=rw', '--profile=support'], {}, null],
+        [['--set', 'rw', '--profile', 'support'], {}, null],
+        [[], { MCP_SET: 'rw', MCP_PROFILE: 'support' }, null],
+        [[], {}, { set: 'rw', profile: 'support' }],
         [
           ['--set=rw'],
-          { MCP_SET: 'ro', MCP_PROFILE: 'support/debug' },
+          { MCP_SET: 'ro', MCP_PROFILE: 'support' },
           { set: 'ro', profile: 'tiny' },
         ],
       ];
@@ -619,7 +606,7 @@ for (const transport of TRANSPORTS) {
         try {
           served(started);
           assert.deepEqual(inForce(started), [
-            '[MCP] Tool set: rw; tool profile: support/debug',
+            '[MCP] Tool set: rw; tool profile: support',
           ]);
         } finally {
           await started.stop();
@@ -720,7 +707,7 @@ for (const transport of TRANSPORTS) {
     });
 
     it('a custom profile takes none of the shipped names', async () => {
-      for (const name of ['tiny', 'full', 'support/debug']) {
+      for (const name of ['tiny', 'full', 'support']) {
         const started = await at([], {
           profiles: { [name]: { 'allow-actions': ['GetClass'] } },
         });
@@ -734,55 +721,52 @@ for (const transport of TRANSPORTS) {
     });
 
     for (const family of ['core', 'compact'] as const) {
-      it(`${family}: a task ro cannot carry out stops the start naming --set rw, and rw starts it`, async () => {
-        for (const task of WRITING_TASKS) {
-          const refused = await at(
-            [`--profile=${task}`],
-            null,
-            FAMILIES[family],
-          );
-          assert.deepEqual(refused.exits, [1], task);
-          assert.ok(
-            refused.stderr.some(
-              (line) =>
-                line.includes(`Tool profile "${task}"`) &&
-                line.includes('start with --set rw'),
-            ),
-            refused.stderr.join('\n'),
-          );
+      it(`${family}: development starts under ro without its writing tools, and with them under rw`, async () => {
+        const [write, kept] =
+          family === 'core'
+            ? ['CreateClass', ['GetClass', 'RunUnitTest', 'RuntimeRunClass']]
+            : [
+                'HandlerCreate',
+                ['HandlerGet', 'HandlerUnitTestRun', 'HandlerProfileRun'],
+              ];
+        for (const set of ['ro', 'rw']) {
           const started = await at(
-            ['--set=rw', `--profile=${task}`],
+            [`--set=${set}`, '--profile=development'],
             null,
             FAMILIES[family],
           );
           try {
-            served(started);
+            const listed = (await served(started).listTools()).tools.map(
+              (tool) => tool.name,
+            );
+            for (const tool of kept) {
+              assert.ok(listed.includes(tool), `${set}: ${tool}`);
+            }
+            assert.equal(listed.includes(write), set === 'rw', set);
+            assert.deepEqual(inForce(started), [
+              `[MCP] Tool set: ${set}; tool profile: development`,
+            ]);
           } finally {
             await started.stop();
           }
         }
       });
 
-      it(`${family}: UseProfile and choose-profile offer tiny and the tasks the set can carry out`, async () => {
-        for (const [set, tasks] of [
-          ['ro', READING_TASKS],
-          ['rw', [...READING_TASKS, ...WRITING_TASKS]],
-        ] as const) {
+      it(`${family}: UseProfile and choose-profile offer tiny and the three kinds of work on either set`, async () => {
+        for (const set of ['ro', 'rw']) {
           const started = await at([`--set=${set}`], null, FAMILIES[family]);
           try {
             const client = served(started);
-            assert.deepEqual(
-              [...(await offered(client))].sort(),
-              ['tiny', ...tasks].sort(),
-            );
+            assert.deepEqual(await offered(client), [...SHIPPED, 'tiny']);
             const { messages } = await client.getPrompt({
               name: 'choose-profile',
             });
             const text = JSON.stringify(messages);
-            for (const task of WRITING_TASKS) {
-              assert.equal(text.includes(task), set === 'rw', task);
+            for (const name of [...SHIPPED, 'tiny']) {
+              assert.ok(text.includes(`- \`${name}\` — `), name);
             }
-            assert.ok(text.includes('`tiny`'));
+            // No profile here is the configuration's own.
+            assert.equal(text.includes('configuration:'), false, text);
             assert.equal(text.includes('`full`'), false);
           } finally {
             await started.stop();
@@ -1188,14 +1172,14 @@ describe('under tiny the model’s list is fixed and the lists decide what scrip
       coreToolSets,
       [
         '--system-type=onprem',
-        '--profile=support/debug',
+        '--profile=support',
         '--allow-actions=DebugGetStack,ReadGuide',
       ],
       { profiles: { guides: { 'allow-actions': ['ReadGuide'] } } },
     );
     try {
       const names = await offered(served(started));
-      for (const name of ['tiny', 'guides', 'support/debug']) {
+      for (const name of ['tiny', 'guides', 'support']) {
         assert.ok(names.includes(name), name);
       }
     } finally {
@@ -1215,7 +1199,7 @@ describe('under tiny the model’s list is fixed and the lists decide what scrip
         .object({ state_handle: z.string() })
         .parse(JSON.parse(opened.text));
       const answer = await callOf(client, 'UseProfile', {
-        name: 'support/debug',
+        name: 'support',
         state_handle,
       });
       assert.equal(answer.isError, false, answer.text);
@@ -1393,11 +1377,7 @@ describe('FindTool names what the set and the profile serve now', () => {
             const cards = await cardsOf(first, 'the default start');
             assert.ok(cards.size > first.size, `${cards.size} found`);
             assert.ok((await one())?.call !== undefined);
-            for (const name of [
-              'analytics/understand-development',
-              'support/debug',
-              'tiny',
-            ]) {
+            for (const name of ['analysis', 'support', 'tiny']) {
               const answer = await callOf(client, 'UseProfile', {
                 name,
                 ...handle,
@@ -1407,7 +1387,7 @@ describe('FindTool names what the set and the profile serve now', () => {
                 .object({ tools: z.array(z.string()) })
                 .parse(JSON.parse(answer.text));
               await cardsOf(new Set(tools), name);
-              if (name === 'analytics/understand-development') {
+              if (name === 'analysis') {
                 assert.ok(tools.includes(read), read);
                 assert.equal((await one())?.call, undefined);
               }
@@ -1532,7 +1512,7 @@ describe('ro bounds the model, its scripts and its background runs', {
           background: true,
         },
       ]),
-      ['UseProfile', { name: 'development/change-activate' }],
+      ['UseProfile', { name: 'full' }],
     ];
 
     /** No way in is open under what `client` is served now. */
@@ -1618,7 +1598,7 @@ return JSON.parse(answer.content[0].text).result;`,
     });
 
     it(`${family}: under every profile given at the start`, async () => {
-      for (const profile of ['tiny', 'full', ...READING_TASKS]) {
+      for (const profile of ['tiny', 'full', ...SHIPPED]) {
         const started = await start('stdio', sets, [
           `--env-path=${envFile}`,
           '--system-type=onprem',
@@ -1644,7 +1624,7 @@ return JSON.parse(answer.content[0].text).result;`,
           assert.equal(answer.isError, false, answer.text);
           await holds(client, `switched to ${name}`);
         }
-        for (const name of ['full', ...WRITING_TASKS, 'rw']) {
+        for (const name of ['full', 'rw']) {
           const answer = await callOf(client, 'UseProfile', { name });
           assert.equal(answer.isError, true, name);
         }
@@ -1714,7 +1694,7 @@ return JSON.parse(answer.content[0].text).result;`,
       ]);
       try {
         const client = served(started);
-        await callOf(client, 'UseProfile', { name: 'support/debug' });
+        await callOf(client, 'UseProfile', { name: 'support' });
         const surfaced = await surfaceOf(client);
         assert.deepEqual(
           without(writes, surfaced.scriptTools).filter((name) =>
@@ -1773,7 +1753,7 @@ return JSON.parse(answer.content[0].text).result;`,
         .parse(JSON.parse(opened.text));
       const writes = writesOf('core');
       const before = standIn.requests.length;
-      for (const name of ['support/debug', 'tiny']) {
+      for (const name of ['support', 'development', 'tiny']) {
         const answer = await callOf(client, 'UseProfile', {
           name,
           state_handle,
@@ -1793,13 +1773,11 @@ return JSON.parse(answer.content[0].text).result;`,
         assert.equal(script.isError, false, script.text);
         assert.equal(script.text.includes('"reached"'), false, script.text);
       }
-      for (const name of WRITING_TASKS) {
-        const answer = await callOf(client, 'UseProfile', {
-          name,
-          state_handle,
-        });
-        assert.equal(answer.isError, true, name);
-      }
+      const full = await callOf(client, 'UseProfile', {
+        name: 'full',
+        state_handle,
+      });
+      assert.equal(full.isError, true, full.text);
       assert.deepEqual(
         standIn.requests
           .slice(before)

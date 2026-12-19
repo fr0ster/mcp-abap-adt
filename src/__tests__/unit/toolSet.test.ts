@@ -774,8 +774,8 @@ describe('--exposition is gone: each word stops the start with its sentence', ()
         return `${gone}; all compact tools are served by ${n('compact')} with --set rw --profile full`;
       case 'debug':
         return family === 'core'
-          ? `${gone}; the debugger is served by ${n('core')} with --profile support/debug or --profile full`
-          : `${gone}; the compact debugger is served by ${n('compact')} with --profile support/debug or --profile full`;
+          ? `${gone}; the debugger is served by ${n('core')} with --profile support or --profile full`
+          : `${gone}; the compact debugger is served by ${n('compact')} with --profile support or --profile full`;
       case 'readonly':
         return `${gone}; the readonly tools (with system and search), beside the runs and the debugger, are served by ${n('core')} with --profile full`;
       case 'ro':
@@ -828,11 +828,11 @@ describe('--exposition is gone: each word stops the start with its sentence', ()
           '--exposition is gone (19.0.0): --set and --profile choose the tools, so remove it; the readonly tools (with system and search), beside the runs and the debugger, are served by `mcp-abap-adt` (`@mcp-abap-adt/core`) with --profile full',
         high: '--exposition is gone (19.0.0): --set and --profile choose the tools, so remove it; the high tools are served, beside the readonly ones, by `mcp-abap-adt` (`@mcp-abap-adt/core`) with --set rw --profile full',
         debug:
-          '--exposition is gone (19.0.0): --set and --profile choose the tools, so remove it; the debugger is served by `mcp-abap-adt` (`@mcp-abap-adt/core`) with --profile support/debug or --profile full',
+          '--exposition is gone (19.0.0): --set and --profile choose the tools, so remove it; the debugger is served by `mcp-abap-adt` (`@mcp-abap-adt/core`) with --profile support or --profile full',
         ro: '--exposition is gone (19.0.0): --set and --profile choose the tools, so remove it; the compact tools that change no development object are served by `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) with --profile full',
         rw: '--exposition is gone (19.0.0): --set and --profile choose the tools, so remove it; all compact tools are served by `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) with --set rw --profile full',
         compactDebug:
-          '--exposition is gone (19.0.0): --set and --profile choose the tools, so remove it; the compact debugger is served by `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) with --profile support/debug or --profile full',
+          '--exposition is gone (19.0.0): --set and --profile choose the tools, so remove it; the compact debugger is served by `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) with --profile support or --profile full',
         compact:
           '--exposition is gone (19.0.0): --set and --profile choose the tools, so remove it; the compact tools are served by `mcp-abap-adt-compact` (`@mcp-abap-adt/compact`) with --set rw --profile full, those of the set ro with --profile full',
         low: 'the low set is gone from mcp-abap-adt / -http; use mcp-abap-adt-compact (or -compact-http)',

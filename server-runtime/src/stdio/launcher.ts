@@ -911,8 +911,8 @@ async function launchStdio(
     return;
   }
 
-  // --set and --profile, resolved once: an unknown profile, a task the set
-  // cannot carry out, or one that leaves the set no tool stops the start.
+  // --set and --profile, resolved once: an unknown profile, or one that
+  // leaves the set no tool, stops the start.
   const start = launcherStart(
     config,
     toolSet,

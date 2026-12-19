@@ -5924,6 +5924,87 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
     ],
+    groups: [
+      {
+        name: 'usecase/analytics',
+        title: 'Analysis: understand what is there',
+        description: 'Index of the use cases (analytics): one line each.',
+        group: 'analytics',
+        head: '# Analysis: understand what is there\n\nUnderstand code and data without changing them: explain an object or a package, assess the impact of a change, trace a field, check authorizations and quality.\n\nRead the page nearest your task and follow its steps: they name the tools each one takes.\n',
+        lines: [
+          {
+            page: 'usecase/analytics/understand-development',
+            text: '- `mcp-abap://guide/usecase/analytics/understand-development` — Understand a development: Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport.',
+          },
+          {
+            page: 'usecase/analytics/change-impact',
+            text: '- `mcp-abap://guide/usecase/analytics/change-impact` — Find usages and assess change impact: List the users of an object or one of its parts, or assess what a change would affect.',
+          },
+          {
+            page: 'usecase/analytics/data-and-customizing',
+            text: '- `mcp-abap://guide/usecase/analytics/data-and-customizing` — Investigate data and customizing: Trace a field, a value or a client-dependent setting to its definition and source.',
+          },
+          {
+            page: 'usecase/analytics/authorization-analysis',
+            text: '- `mcp-abap://guide/usecase/analytics/authorization-analysis` — Analyze authorization in ABAP and CDS: Find ABAP authorization checks and CDS access controls, and identify the evidence needed to verify effective access.',
+          },
+          {
+            page: 'usecase/analytics/quality-and-readiness',
+            text: '- `mcp-abap://guide/usecase/analytics/quality-and-readiness` — Assess quality and migration readiness: Run or read ABAP Test Cockpit checks, triage findings, and assess migration or clean-core readiness.',
+          },
+        ],
+      },
+      {
+        name: 'usecase/development',
+        title: 'Development: write, run and hand over code',
+        description: 'Index of the use cases (development): one line each.',
+        group: 'development',
+        head: '# Development: write, run and hand over code\n\nDevelop: create, change and activate objects where the server’s tool set is rw; on either set run code and prepare transports.\n\nRead the page nearest your task and follow its steps: they name the tools each one takes.\n',
+        lines: [
+          {
+            page: 'usecase/development/change-activate',
+            text: '- `mcp-abap://guide/usecase/development/change-activate` — Change an object and activate it: Create or change code and data definitions, check and activate them, and maintain class tests.',
+          },
+          {
+            page: 'usecase/development/create-rap',
+            text: '- `mcp-abap://guide/usecase/development/create-rap` — Create a RAP business object and its service: Create a RAP business object end to end: table, CDS views, behavior, service definition and binding, published.',
+          },
+          {
+            page: 'usecase/development/run-code',
+            text: '- `mcp-abap://guide/usecase/development/run-code` — Run code: Run a class, report, function module or sequence and read its output.',
+          },
+          {
+            page: 'usecase/development/prepare-transport',
+            text: '- `mcp-abap://guide/usecase/development/prepare-transport` — Prepare a transport for handoff: Assemble or audit a transport request and its tasks, repository objects and customizing keys.',
+          },
+        ],
+      },
+      {
+        name: 'usecase/support',
+        title: 'Support: find a fault',
+        description: 'Index of the use cases (support): one line each.',
+        group: 'support',
+        head: '# Support: find a fault\n\nFind a fault: diagnose a dump or an incident, debug running code, find where a run spends its time.\n\nRead the page nearest your task and follow its steps: they name the tools each one takes.\n',
+        lines: [
+          {
+            page: 'usecase/support/debug',
+            text: '- `mcp-abap://guide/usecase/support/debug` — Debug running code: Stop in running code and inspect it: breakpoints, listen, run, stack, variables.',
+          },
+          {
+            page: 'usecase/support/diagnose-incident',
+            text: '- `mcp-abap://guide/usecase/support/diagnose-incident` — Diagnose an incident: Correlate short dumps, application and job logs, system messages and Gateway errors to identify the failing component.',
+          },
+          {
+            page: 'usecase/support/trace-profile',
+            text: '- `mcp-abap://guide/usecase/support/trace-profile` — Find where a run spends its time: Profile a run: trace it, read the hit list, find the hot spots and their database accesses.',
+          },
+          {
+            page: 'usecase/support/script-generation',
+            text: '- `mcp-abap://guide/usecase/support/script-generation` — Write a script of your own: Write and run a script of your own where no library script does the work: reuse the library, read in parallel, store the results in resources.',
+          },
+        ],
+      },
+    ],
     tools: {
       GetClass: {
         groups: ['class-interface'],
@@ -17934,6 +18015,87 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               tool: 'HandlerSystem',
               value: 'search_object',
             },
+          },
+        ],
+      },
+    ],
+    groups: [
+      {
+        name: 'usecase/analytics',
+        title: 'Analysis: understand what is there',
+        description: 'Index of the use cases (analytics): one line each.',
+        group: 'analytics',
+        head: '# Analysis: understand what is there\n\nUnderstand code and data without changing them: explain an object or a package, assess the impact of a change, trace a field, check authorizations and quality.\n\nRead the page nearest your task and follow its steps: they name the tools each one takes.\n',
+        lines: [
+          {
+            page: 'usecase/analytics/understand-development',
+            text: '- `mcp-abap://guide/usecase/analytics/understand-development` — Understand a development: Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport.',
+          },
+          {
+            page: 'usecase/analytics/change-impact',
+            text: '- `mcp-abap://guide/usecase/analytics/change-impact` — Find usages and assess change impact: List the users of an object or one of its parts, or assess what a change would affect.',
+          },
+          {
+            page: 'usecase/analytics/data-and-customizing',
+            text: '- `mcp-abap://guide/usecase/analytics/data-and-customizing` — Investigate data and customizing: Trace a field, a value or a client-dependent setting to its definition and source.',
+          },
+          {
+            page: 'usecase/analytics/authorization-analysis',
+            text: '- `mcp-abap://guide/usecase/analytics/authorization-analysis` — Analyze authorization in ABAP and CDS: Find ABAP authorization checks and CDS access controls, and identify the evidence needed to verify effective access.',
+          },
+          {
+            page: 'usecase/analytics/quality-and-readiness',
+            text: '- `mcp-abap://guide/usecase/analytics/quality-and-readiness` — Assess quality and migration readiness: Run or read ABAP Test Cockpit checks, triage findings, and assess migration or clean-core readiness.',
+          },
+        ],
+      },
+      {
+        name: 'usecase/development',
+        title: 'Development: write, run and hand over code',
+        description: 'Index of the use cases (development): one line each.',
+        group: 'development',
+        head: '# Development: write, run and hand over code\n\nDevelop: create, change and activate objects where the server’s tool set is rw; on either set run code and prepare transports.\n\nRead the page nearest your task and follow its steps: they name the tools each one takes.\n',
+        lines: [
+          {
+            page: 'usecase/development/change-activate',
+            text: '- `mcp-abap://guide/usecase/development/change-activate` — Change an object and activate it: Create or change code and data definitions, check and activate them, and maintain class tests.',
+          },
+          {
+            page: 'usecase/development/create-rap',
+            text: '- `mcp-abap://guide/usecase/development/create-rap` — Create a RAP business object and its service: Create a RAP business object end to end: table, CDS views, behavior, service definition and binding, published.',
+          },
+          {
+            page: 'usecase/development/run-code',
+            text: '- `mcp-abap://guide/usecase/development/run-code` — Run code: Run a class, report, function module or sequence and read its output.',
+          },
+          {
+            page: 'usecase/development/prepare-transport',
+            text: '- `mcp-abap://guide/usecase/development/prepare-transport` — Prepare a transport for handoff: Assemble or audit a transport request and its tasks, repository objects and customizing keys.',
+          },
+        ],
+      },
+      {
+        name: 'usecase/support',
+        title: 'Support: find a fault',
+        description: 'Index of the use cases (support): one line each.',
+        group: 'support',
+        head: '# Support: find a fault\n\nFind a fault: diagnose a dump or an incident, debug running code, find where a run spends its time.\n\nRead the page nearest your task and follow its steps: they name the tools each one takes.\n',
+        lines: [
+          {
+            page: 'usecase/support/debug',
+            text: '- `mcp-abap://guide/usecase/support/debug` — Debug running code: Stop in running code and inspect it: breakpoints, listen, run, stack, variables.',
+          },
+          {
+            page: 'usecase/support/diagnose-incident',
+            text: '- `mcp-abap://guide/usecase/support/diagnose-incident` — Diagnose an incident: Correlate short dumps, application and job logs, system messages and Gateway errors to identify the failing component.',
+          },
+          {
+            page: 'usecase/support/trace-profile',
+            text: '- `mcp-abap://guide/usecase/support/trace-profile` — Find where a run spends its time: Profile a run: trace it, read the hit list, find the hot spots and their database accesses.',
+          },
+          {
+            page: 'usecase/support/script-generation',
+            text: '- `mcp-abap://guide/usecase/support/script-generation` — Write a script of your own: Write and run a script of your own where no library script does the work: reuse the library, read in parallel, store the results in resources.',
           },
         ],
       },

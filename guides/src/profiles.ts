@@ -1,9 +1,11 @@
 /**
- * Shipped profiles derive from use-case steps in the set's view. A step
- * can name a tool, link a workaround's steps or open a scripts route.
- * Guide and resource tools support those routes. Analytics filters page
- * and house tools to [read-only]. `tiny` and `full` are no page's: the
- * launcher serves them.
+ * The shipped profiles, one per group of use cases: the union of the tools
+ * its pages' steps name in the set's view. A step can name a tool, link a
+ * workaround's steps or open a scripts route; a step marked for a script
+ * opens that route and grants none of the tools it names. Guide and
+ * resource tools support those routes. `analysis` filters page and house
+ * tools to [read-only]. `tiny` and `full` are no group's: the launcher
+ * serves them.
  */
 import {
   isReadTool,
@@ -16,7 +18,13 @@ import type { Link, Page, ToolNames } from './pages.js';
 import { PROMPT_ROWS, type PromptRow, promptName } from './promptRows.js';
 import { linksOf } from './provider.js';
 import { allServed, type Links, toolServed } from './select.js';
-import { USE_CASES, type UseCase } from './useCases.js';
+import {
+  USE_CASE_GROUPS,
+  USE_CASE_INDEXES,
+  USE_CASES,
+  type UseCase,
+  type UseCaseGroup,
+} from './useCases.js';
 import { WORKAROUNDS } from './workarounds.js';
 
 /** A profile's allow list in the grammar of `allow-actions`. */
@@ -24,23 +32,24 @@ export interface ProfileGrants {
   readonly allow: readonly string[];
 }
 
-const PROFILE_PAGES = new Map(
-  USE_CASES.filter((page) => page.profile !== false).map((page) => [
-    `${page.group}/${page.name}`,
-    page,
-  ]),
-);
+/** The profile of each group of use cases. */
+const PROFILE_OF_GROUP: Readonly<Record<UseCaseGroup, string>> = {
+  analytics: 'analysis',
+  development: 'development',
+  support: 'support',
+};
+
+/** The group whose profile grants only [read-only] tools. */
+const READING_GROUP: UseCaseGroup = 'analytics';
 
 /** The names of every shipped profile, whatever the set. */
-export const SHIPPED_PROFILE_NAMES: readonly string[] = [
-  ...PROFILE_PAGES.keys(),
-];
+export const SHIPPED_PROFILE_NAMES: readonly string[] = USE_CASE_GROUPS.map(
+  (group) => PROFILE_OF_GROUP[group],
+);
 
-/**
- * Whether the task `name` changes development objects, so only the set `rw` can carry it out (`UseCase.writes`).
- */
-export function profileWrites(name: string): boolean {
-  return PROFILE_PAGES.get(name)?.writes === true;
+/** The group the profile `name` is made from; `undefined` where none is. */
+function groupOfProfile(name: string): UseCaseGroup | undefined {
+  return USE_CASE_GROUPS.find((group) => PROFILE_OF_GROUP[group] === name);
 }
 
 // The launcher builds its set view before the guide provider adds these reads.
@@ -70,7 +79,7 @@ const BACKGROUND_RESULT_TOOLS = {
   ],
 };
 
-/** What a walk over the use case and its linked workarounds finds. */
+/** What a walk over the use cases and their linked workarounds finds. */
 interface StepGrants {
   readonly tools: Set<string>;
   readonly workarounds: Set<string>;
@@ -127,11 +136,19 @@ function walkSteps(links: Links, page: Page, found: StepGrants): void {
     if (step.only !== undefined && step.only !== links.view.setKind) continue;
     const needs = needsOf(step.needs ?? [], links.view.setKind);
     if (needs === undefined || !allServed(links, needs)) continue;
-    found.scriptRoute ||= step.inScript === true;
+    // The script calls what such a step names: the model only runs it.
+    if (step.inScript === true) {
+      found.scriptRoute = true;
+      continue;
+    }
     for (const link of [...(step.needs ?? []), ...(step.see ?? [])]) {
       walkLink(links, link, found);
     }
   }
+}
+
+function pagesOf(group: UseCaseGroup): UseCase[] {
+  return USE_CASES.filter((page) => page.group === group);
 }
 
 function rowsOf(page: UseCase): PromptRow[] {
@@ -145,32 +162,38 @@ function toolName(grant: string): string {
   return dot === -1 ? grant : grant.slice(0, dot);
 }
 
-/** The profile of a use case in one set's unrestricted view. */
-export function profileOf(
+/**
+ * What `pages`, use cases of `group`, grant together in one set's
+ * unrestricted view; a page about using the server itself grants nothing.
+ */
+export function grantsOf(
   view: ProviderView,
-  page: UseCase,
+  group: UseCaseGroup,
+  pages: readonly UseCase[],
   library?: ResourceProvider,
 ): ProfileGrants | undefined {
+  const granting = pages.filter((page) => page.profile !== false);
   const found: StepGrants = {
     tools: new Set(),
     workarounds: new Set(),
     scriptRoute: false,
   };
-  walkSteps(linksOf(view, library), page, found);
+  const links = linksOf(view, library);
+  for (const page of granting) walkSteps(links, page, found);
   const family = view.setKind === 'compact' ? 'compact' : 'core';
   const scriptRoute =
     found.scriptRoute ||
-    rowsOf(page).some(
-      (row) =>
-        row.script !== undefined &&
-        row.sets.includes(family) &&
-        scriptServed(view, library, row.script),
-    );
+    granting
+      .flatMap(rowsOf)
+      .some(
+        (row) =>
+          row.script !== undefined &&
+          row.sets.includes(family) &&
+          scriptServed(view, library, row.script),
+      );
   const grantable = (grant: string): boolean => {
     const tool = view.modelTools.get(toolName(grant));
-    return (
-      tool !== undefined && (page.group !== 'analytics' || isReadTool(tool))
-    );
+    return tool !== undefined && (group !== READING_GROUP || isReadTool(tool));
   };
   const pageTools = [...found.tools].filter(grantable);
   // Scripts run with the launch's access restrictions.
@@ -213,32 +236,47 @@ export function profileOf(
   };
 }
 
+/** The profile of `group` in one set's unrestricted view: what its pages grant together. */
+export function profileOf(
+  view: ProviderView,
+  group: UseCaseGroup,
+  library?: ResourceProvider,
+): ProfileGrants | undefined {
+  return grantsOf(view, group, pagesOf(group), library);
+}
+
 /** The shipped profiles on this set's view before restrictions and profiles. */
 export function shippedProfiles(
   view: ProviderView,
   library?: ResourceProvider,
 ): ReadonlyMap<string, ProfileGrants> {
   const profiles = new Map<string, ProfileGrants>();
-  for (const [name, page] of PROFILE_PAGES) {
-    const profile = profileOf(view, page, library);
-    if (profile !== undefined) profiles.set(name, profile);
+  for (const group of USE_CASE_GROUPS) {
+    const profile = profileOf(view, group, library);
+    if (profile !== undefined) profiles.set(PROFILE_OF_GROUP[group], profile);
   }
   return profiles;
 }
 
-/** The guide URI of the shipped profile `name`. */
+/** The guide URI of the shipped profile `name`: its group's index page. */
 export function profilePageUri(name: string): string | undefined {
-  return PROFILE_PAGES.has(name) ? `${GUIDE_PREFIX}usecase/${name}` : undefined;
+  const group = groupOfProfile(name);
+  return group === undefined ? undefined : `${GUIDE_PREFIX}usecase/${group}`;
 }
 
-/** The profile page's title and index line, for the choose-profile prompt. */
+/** The one-line purpose of the shipped profile `name`, for the choose-profile prompt. */
 export function profilePurpose(name: string): string | undefined {
-  const page = PROFILE_PAGES.get(name);
-  return page === undefined ? undefined : `${page.title}: ${page.summary}`;
+  const group = groupOfProfile(name);
+  return group === undefined ? undefined : USE_CASE_INDEXES[group].summary;
 }
 
-/** The profile page's tools and scripts prompts, as the set serves them. */
+/** The tools and scripts prompts of the profile's pages, as the set serves them. */
 export function profilePromptNames(name: string): readonly string[] {
-  const page = PROFILE_PAGES.get(name);
-  return page === undefined ? [] : rowsOf(page).map(promptName);
+  const group = groupOfProfile(name);
+  return group === undefined
+    ? []
+    : pagesOf(group)
+        .filter((page) => page.profile !== false)
+        .flatMap(rowsOf)
+        .map(promptName);
 }

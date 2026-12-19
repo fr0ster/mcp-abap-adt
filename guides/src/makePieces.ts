@@ -19,13 +19,21 @@ import {
 import { COMPACT_GROUP_TOOLS } from './compactGroups.js';
 import { CORE_GROUP_TOOLS } from './coreGroups.js';
 import { TOOL_GROUPS, TOOL_HINTS, type ToolGroup } from './groups.js';
-import { libraryUri, needOf, needsOf, scriptNeed, toolNeed } from './needs.js';
+import {
+  GUIDE_PREFIX,
+  libraryUri,
+  needOf,
+  needsOf,
+  scriptNeed,
+  toolNeed,
+} from './needs.js';
 import type { Link, Page, SetText, Step } from './pages.js';
 import type {
   AdvicePiece,
   ArgumentPiece,
   ClientPiece,
   ExamplePiece,
+  GroupPiece,
   GuidePieces,
   HintEntry,
   HintPiece,
@@ -52,7 +60,7 @@ import {
   objectsOf,
   SYSTEM_ACTIONS,
 } from './toolFacets.js';
-import { USE_CASE_GROUPS, USE_CASES } from './useCases.js';
+import { USE_CASE_GROUPS, USE_CASE_INDEXES, USE_CASES } from './useCases.js';
 import { WORKAROUNDS } from './workarounds.js';
 
 /** The words of `text` on `set`. */
@@ -196,6 +204,36 @@ function pagesOf(set: ProviderSetKind): ListedPage[] {
       }),
     ),
   ];
+}
+
+/** The index page of each group of use cases: a line for each page `set` can serve. */
+function groupPieces(set: ProviderSetKind): GroupPiece[] {
+  return USE_CASE_GROUPS.map((group) => {
+    const { title, summary } = USE_CASE_INDEXES[group];
+    return {
+      name: `usecase/${group}`,
+      title,
+      description: `Index of the use cases (${group}): one line each.`,
+      group,
+      head: [
+        `# ${title}`,
+        '',
+        summary,
+        '',
+        'Read the page nearest your task and follow its steps: they name the tools each one takes.',
+        '',
+      ].join('\n'),
+      lines: USE_CASES.filter(
+        (page) => page.group === group && pagePiece(page, set) !== undefined,
+      ).map((page) => {
+        const name = `usecase/${group}/${page.name}`;
+        return {
+          page: name,
+          text: `- \`${GUIDE_PREFIX}${name}\` — ${page.title}: ${page.summary}`,
+        };
+      }),
+    };
+  });
 }
 
 /** The tools `group`'s hint lists on `set`. */
@@ -420,6 +458,7 @@ export function makeGuidePieces(set: ProviderSetKind): GuidePieces {
   return {
     hints: TOOL_GROUPS.map((group) => hintPiece(group, set)),
     pages: pagesOf(set),
+    groups: groupPieces(set),
     tools: Object.fromEntries(
       [...names].map((name) => [name, toolPiece(name, set)]),
     ),

@@ -32,7 +32,6 @@ export {
   profilePageUri,
   profilePromptNames,
   profilePurpose,
-  profileWrites,
   SHIPPED_PROFILE_NAMES,
   shippedProfiles,
 } from './profiles.js';

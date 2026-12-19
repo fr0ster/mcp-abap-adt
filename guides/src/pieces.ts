@@ -124,6 +124,19 @@ export interface ListedPage extends ListedPiece, PagePiece {
   readonly group?: UseCaseGroup;
 }
 
+/** The index page of one group of use cases. */
+export interface GroupPiece extends ListedPiece {
+  readonly group: UseCaseGroup;
+  /** Its title and what to do with the list. */
+  readonly head: string;
+  /** A line for each page of the group, shown where that page is served. */
+  readonly lines: readonly {
+    /** The page, by its name under the guides' prefix. */
+    readonly page: string;
+    readonly text: string;
+  }[];
+}
+
 /** One advice line and what it needs to be shown, its conditions on the tool's own schema included. */
 export interface AdvicePiece {
   readonly text: string;
@@ -217,6 +230,8 @@ export interface GuidePieces {
   readonly hints: readonly HintPiece[];
   /** The use cases, then the workarounds, in listing order. */
   readonly pages: readonly ListedPage[];
+  /** The use cases' index pages, one per group. */
+  readonly groups: readonly GroupPiece[];
   readonly tools: Readonly<Record<string, ToolPiece>>;
   readonly prompts: readonly PromptPiece[];
   readonly scriptPrompts: readonly ScriptPromptPiece[];

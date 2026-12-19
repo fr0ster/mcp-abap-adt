@@ -6,7 +6,7 @@
  * - the tool hints, `tools/<group>`, by object class, the same groups on
  *   every server kind;
  * - the use cases, `usecase/<group>/<name>`, grouped like the script
- *   library;
+ *   library, each group with its index page `usecase/<group>`;
  * - the workaround guides, `workaround/<name>`.
  *
  * The words are finished pieces (`guidePieces.ts`, generated at build):
@@ -39,7 +39,13 @@ import type { ToolGroup } from './groups.js';
 import { CLIENT_PIECES, GUIDE_PIECES } from './guidePieces.js';
 import { scriptsGuide, scriptsGuideServed } from './hint.js';
 import { GUIDE_PREFIX } from './needs.js';
-import type { GuidePieces, HintPiece, ToolPiece } from './pieces.js';
+import type {
+  GroupPiece,
+  GuidePieces,
+  HintPiece,
+  ListedPage,
+  ToolPiece,
+} from './pieces.js';
 import { providedPrompts } from './prompts.js';
 import {
   adviceOf,
@@ -78,6 +84,8 @@ type Layer = 'start' | 'tools' | 'usecase' | 'workaround';
 interface Guide {
   readonly name: string;
   readonly layer: Layer;
+  /** An index page, which FindGuide answers as it does the guides' own index. */
+  readonly index?: true;
   /** A use case's group, under which the index lists it. */
   readonly group?: string | undefined;
   /** Its title, as FindGuide answers it. */
@@ -256,8 +264,34 @@ export function linksOf(
   return links;
 }
 
+/** The lines of `piece` whose pages `links`' view serves. */
+function groupLines(
+  links: Links,
+  piece: GroupPiece,
+  pages: GuidePieces['pages'],
+): string[] {
+  return piece.lines.flatMap((line) => {
+    const page = pages.find((each) => each.name === line.page);
+    return page !== undefined && pageServed(links, page) ? [line.text] : [];
+  });
+}
+
+/** A use case or a workaround as a guide. */
+function pageGuide(page: ListedPage): Guide {
+  return {
+    name: page.name,
+    layer: page.group === undefined ? 'workaround' : 'usecase',
+    group: page.group,
+    title: page.title,
+    pageGroup: page.group,
+    description: page.description,
+    served: (links) => pageServed(links, page),
+    text: (links) => pageText(links, page) ?? '',
+  };
+}
+
 /** Every guide of a set but the index, in listing order. */
-function contentGuides({ hints, pages }: GuidePieces): Guide[] {
+function contentGuides({ hints, pages, groups }: GuidePieces): Guide[] {
   return [
     {
       name: 'scripts',
@@ -296,18 +330,22 @@ function contentGuides({ hints, pages }: GuidePieces): Guide[] {
         text: (links) => hintText(links, hint),
       }),
     ),
-    ...pages.map(
-      (page): Guide => ({
-        name: page.name,
-        layer: page.group === undefined ? 'workaround' : 'usecase',
-        group: page.group,
-        title: page.title,
-        pageGroup: page.group,
-        description: page.description,
-        served: (links) => pageServed(links, page),
-        text: (links) => pageText(links, page) ?? '',
-      }),
-    ),
+    ...groups.flatMap((piece): Guide[] => [
+      {
+        name: piece.name,
+        layer: 'usecase',
+        index: true,
+        group: piece.group,
+        title: piece.title,
+        pageGroup: piece.group,
+        description: piece.description,
+        served: (links) => groupLines(links, piece, pages).length > 0,
+        text: (links) =>
+          [piece.head, ...groupLines(links, piece, pages), ''].join('\n'),
+      },
+      ...pages.filter((page) => page.group === piece.group).map(pageGuide),
+    ]),
+    ...pages.filter((page) => page.group === undefined).map(pageGuide),
   ];
 }
 
@@ -868,7 +906,10 @@ export function guidesProvider(options: GuidesOptions = {}): ResourceProvider {
       ...shown.map(
         (guide): GuidePage => ({
           uri: `${GUIDE_PREFIX}${guide.name}`,
-          kind: guide.layer === 'start' ? 'scripts' : guide.layer,
+          kind:
+            guide.layer === 'start' || guide.index === true
+              ? 'scripts'
+              : guide.layer,
           ...(guide.pageGroup === undefined ? {} : { group: guide.pageGroup }),
           title: guide.title,
           description: guide.description,
@@ -934,13 +975,13 @@ export function guidesProvider(options: GuidesOptions = {}): ResourceProvider {
       const start =
         scope.startPage === undefined
           ? `read the use case of the task with ReadResource — ${GUIDE_PREFIX}usecase/analytics/understand-development (understanding an object or documenting a package or transport), ${GUIDE_PREFIX}usecase/analytics/change-impact (the impact of a change), the others in ${GUIDE_PREFIX}index —,`
-          : `read ${scope.startPage} with ReadResource — the page this server's tools were chosen for —,`;
+          : `read ${scope.startPage} with ReadResource — the use cases this server's tools were chosen for, one line each —, then the page nearest the task,`;
       return [
         `Start here, before any other tool call: ${start} even where you can call every tool yourself${
           scripts
             ? ', and for an analysis the catalog of ready scripts, mcp-abap://library/analytics'
             : ''
-        }; then follow ${scope.startPage === undefined ? "the use case's" : "the page's"} steps, which name the tools each one takes. Know an object's structure before you read it; read whole what you must understand, a single unit where the question is about that unit.`,
+        }; then follow the use case's steps, which name the tools each one takes. Know an object's structure before you read it; read whole what you must understand, a single unit where the question is about that unit.`,
         `Guides: ${GUIDE_PREFIX}index lists them by layer — use cases for typical tasks, tool hints by object class, workarounds for what no tool does.`,
         ...(scope.scriptRuns
           ? [

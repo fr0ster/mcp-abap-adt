@@ -52,11 +52,10 @@ export interface ToolProfileSwitch {
   readonly initial: string | undefined;
   /** The profile `name`; `undefined` for a name not in `names`. */
   profile(name: string): SwitchedProfile | undefined;
-  /**
-   * The one-line purpose of `name`, from its guide page (title and index
-   * line); `undefined` for a profile with no page (the config file's own).
-   */
+  /** The one-line purpose of `name`; `undefined` for a profile with none (the config file's own). */
   purpose(name: string): string | undefined;
+  /** The guide page the work under `name` starts from; `undefined` for a profile with none (`tiny`, the config file's own). */
+  page(name: string): string | undefined;
 }
 
 /** The prompt paired with `UseProfile`: the agent proposes profiles, the user chooses. */
@@ -64,11 +63,15 @@ export const CHOOSE_PROFILE = 'choose-profile';
 
 /** The `choose-profile` prompt's description. */
 export const CHOOSE_PROFILE_DESCRIPTION =
-  'Choose a tool profile with the user — by group, or from the task already discussed — then switch to it with UseProfile.';
+  'Choose a tool profile with the user — by the kind of work, or from the task already discussed — then switch to it with UseProfile.';
 
-/** The group a profile is listed under: its name's first segment, else the configuration's own. */
-function groupOf(name: string): string {
+/** The group a profile is listed under: a shipped one, which has a guide page, by the work; else its name's first segment or the configuration's own. */
+function groupOf(
+  name: string,
+  profiles: Pick<ToolProfileSwitch, 'page'>,
+): string {
   if (name === TINY_PROFILE) return 'any task, by scripts';
+  if (profiles.page(name) !== undefined) return 'by the work';
   const slash = name.indexOf('/');
   return slash > 0 ? name.slice(0, slash) : "this server's configuration";
 }
@@ -76,14 +79,14 @@ function groupOf(name: string): string {
 /**
  * The text of `choose-profile` (no argument: the agent works from the
  * conversation): the profiles `profiles` offers — exactly those `UseProfile`
- * can switch to, never one outside the restrictions' bound —, grouped by their
- * name's first segment, each with its page's purpose; and how to choose with
- * the user — ask the group when no task was given, else offer two or three
- * that fit, always with "something else", and switch only once the user has
- * chosen.
+ * can switch to, never one outside the restrictions' bound —, the shipped
+ * ones, `tiny` and the configuration's own apart, each with its purpose; and
+ * how to choose with the user — ask which fits when no task was given, else
+ * offer those that fit, always with "something else", and switch only once
+ * the user has chosen.
  */
 export function chooseProfileText(
-  profiles: Pick<ToolProfileSwitch, 'names' | 'initial' | 'purpose'>,
+  profiles: Pick<ToolProfileSwitch, 'names' | 'initial' | 'purpose' | 'page'>,
   routes: SwitchRoutes,
 ): string {
   const groups = new Map<string, string[]>();
@@ -91,7 +94,7 @@ export function chooseProfileText(
     const purpose = profiles.purpose(name);
     const line =
       purpose === undefined ? `- \`${name}\`` : `- \`${name}\` — ${purpose}`;
-    const group = groupOf(name);
+    const group = groupOf(name, profiles);
     const lines = groups.get(group);
     if (lines === undefined) groups.set(group, [line]);
     else lines.push(line);
@@ -101,14 +104,13 @@ export function chooseProfileText(
     `${group}:`,
     ...lines,
   ]);
-  const names = [...groups.keys()].join(', ');
   return [
     `The tool profiles this server can switch your tools to with the UseProfile tool — the only names it takes${profiles.initial === undefined ? '' : `; served at the start: \`${profiles.initial}\``} —, by group:`,
     ...listed,
     '',
     'Choose one with the user, working from this conversation:',
-    `- If the user has not yet said what they want to do: ask which group fits their work (${names}), then offer the profiles of that group.`,
-    "- If the user's task is already in the conversation: pick the group yourself and offer the two or three profiles that fit it best, each with one line on why.",
+    '- If the user has not yet said what they want to do: ask which of these fits their work, each profile with its line.',
+    "- If the user's task is already in the conversation: offer the one or two profiles that fit it best, each with one line on why.",
     '- Every offer ends with one more choice: "something else — describe it, or let\'s discuss", since your guess may be wrong. When the user describes something else, propose again from the list above.',
     '- Then stop and wait for the answer. Call UseProfile only after the user has chosen a profile, never before; then carry on with the task with the tools it gives you.',
     `- UseProfile answers the tools served now. ${notReloadedWords(undefined, routes)}`,
@@ -129,7 +131,7 @@ export function useProfileDescription(
   longSession: boolean,
 ): string {
   return [
-    "Switch the tools you are served to one named tool profile (a use case or workaround of the guides): the tools of that profile become available and the others of this server are hidden, within what this server's configuration allows. Answers the tools served now.",
+    "Switch the tools you are served to one named tool profile (a kind of work): the tools of that profile become available and the others of this server are hidden, within what this server's configuration allows. Answers the tools served now.",
     ...(longSession
       ? [
           "On Streamable HTTP the switch belongs to a long session and your client's own tool list stays as it was at the start; the answer says how to reach the switched tools.",
@@ -219,22 +221,36 @@ function longSessionWords(option: string, routes: SwitchRoutes): string {
 export interface UseProfileAnswer {
   readonly profile: string;
   readonly tools: readonly string[];
+  /** Where the work under the profile starts: its guide page, where it is served. */
+  readonly start_here?: string;
   readonly if_not_offered: string;
+}
+
+/** A guide page the model can read now, and the tool it reads it with. */
+export interface StartPage {
+  readonly uri: string;
+  readonly reader: string;
 }
 
 /**
  * What `UseProfile` answers for a switch to `profile`: the tools served now,
- * and what to do when the client did not reload its tool list
- * (`notReloadedWords`).
+ * the guide page to start from (`start`; `undefined`: none served), and what
+ * to do when the client did not reload its tool list (`notReloadedWords`).
  */
 export function useProfileAnswer(
   profile: string,
   tools: readonly string[],
   routes: SwitchRoutes,
+  start: StartPage | undefined,
 ): UseProfileAnswer {
   return {
     profile,
     tools,
+    ...(start === undefined
+      ? {}
+      : {
+          start_here: `Read ${start.uri} with ${start.reader}: the use cases of this profile, one line each. Then read the page nearest the task and follow its steps.`,
+        }),
     if_not_offered: notReloadedWords(profile, routes),
   };
 }

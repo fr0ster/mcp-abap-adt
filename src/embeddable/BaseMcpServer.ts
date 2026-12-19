@@ -41,6 +41,7 @@ import {
   CHOOSE_PROFILE,
   CHOOSE_PROFILE_DESCRIPTION,
   chooseProfileText,
+  type StartPage,
   type SwitchedProfile,
   type SwitchRoutes,
   switchFailedWords,
@@ -272,7 +273,11 @@ import {
   READ_RESOURCE,
   ResourceHandlersGroup,
 } from '../lib/resources/group.js';
-import { FIND_TOOL, guideToolsGroup } from '../lib/resources/guideTools.js';
+import {
+  FIND_TOOL,
+  guideToolsGroup,
+  READ_GUIDE,
+} from '../lib/resources/guideTools.js';
 import {
   offeredResourceScopes,
   type ResourceScopeInfo,
@@ -3376,7 +3381,12 @@ export abstract class BaseMcpServer extends McpServer {
         {
           type: 'text',
           text: JSON.stringify(
-            useProfileAnswer(name, outcome, this.switchRoutes()),
+            useProfileAnswer(
+              name,
+              outcome,
+              this.switchRoutes(),
+              this.startPageOf(name),
+            ),
           ),
         },
       ],
@@ -3521,6 +3531,22 @@ export abstract class BaseMcpServer extends McpServer {
       // Streamable HTTP: the long session's switch, the client's list kept.
       longSession: this.stateHandleArgument,
     };
+  }
+
+  /** The guide page the profile `name` starts from, where a provider serves it and the model has a tool to read it. */
+  private startPageOf(name: string): StartPage | undefined {
+    const uri = this.profileSwitch?.page(name);
+    if (uri === undefined) return undefined;
+    const reader = [READ_GUIDE, READ_RESOURCE].find((tool) =>
+      this.modelToolsRegistered.has(tool),
+    );
+    if (reader === undefined) return undefined;
+    const view = this.providerView();
+    return this.resourceProviders.some(
+      (provider) => provider.read(uri, view) !== undefined,
+    )
+      ? { uri, reader }
+      : undefined;
   }
 
   /** What tools/list shows of the model's site tools, as one string: what a switch compares. */

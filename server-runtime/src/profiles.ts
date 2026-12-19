@@ -7,20 +7,19 @@
  *   the profiles a switch offers — from the one set chosen here, so nothing
  *   a start or a switch serves reaches past it.
  * - The profile, `--profile` (`tiny` when not given): what the model sees
- *   within the set. `tiny`, `full`, a task derived from its guide page in
- *   the set's view (the guides' `shippedProfiles`), or one of the config
- *   file's own (YAML `profiles`).
+ *   within the set. `tiny`, `full`, a kind of work derived from its guide
+ *   pages in the set's view (the guides' `shippedProfiles`: under `ro`
+ *   without its writing tools), or one of the config file's own (YAML
+ *   `profiles`).
  *
- * Both are resolved once, at start: an unknown profile, a task the set
- * cannot carry out, a profile that leaves the set no tool, or a custom one
- * named like a shipped one stops the start, in words naming the profile and
- * the reason. No fallback.
+ * Both are resolved once, at start: an unknown profile, a profile that
+ * leaves the set no tool, or a custom one named like a shipped one stops
+ * the start, in words naming the profile and the reason. No fallback.
  */
 import {
   profilePageUri,
   profilePromptNames,
   profilePurpose,
-  profileWrites,
   SHIPPED_PROFILE_NAMES,
   shippedProfiles,
 } from '@mcp-abap-adt/guides';
@@ -72,13 +71,13 @@ export function launcherSet(
 /** What a start serves the model within its set; or why it does not start. */
 export type LauncherStart =
   | {
-      /** The access options of the profile: `tiny`'s ceiling, a task's or a custom profile, none for `full`. */
+      /** The access options of the profile: `tiny`'s ceiling, a shipped or a custom profile, none for `full`. */
       readonly options: ToolAccessOptions | undefined;
       /** The start log's lines: the set and the profile in force; under `tiny`, the tools kept although a list names them. */
       readonly startLines: readonly string[];
-      /** The provider prompts listed: the profile page's (none for a custom profile); `undefined`: all. */
+      /** The provider prompts listed: the profile's pages' (none for a custom profile); `undefined`: all. */
       readonly prompts: ReadonlySet<string> | undefined;
-      /** The guide page the instructions start from: a task's; none else. */
+      /** The guide page the instructions start from: a shipped profile's index of use cases; none else. */
       readonly startPage: string | undefined;
       /** `UseProfile` and `choose-profile`; none under `full`. */
       readonly profileSwitch: ToolProfileSwitch | undefined;
@@ -151,10 +150,9 @@ export function launcherStart(
       );
     }
   }
-  const setName = toolSetNameOf(set);
   const name = settings.profile ?? DEFAULT_PROFILE;
   const startLine = startLineOf(
-    setName,
+    toolSetNameOf(set),
     name,
     settings.set === undefined && settings.profile === undefined,
   );
@@ -174,24 +172,10 @@ export function launcherStart(
   ) {
     return refused(
       name,
-      `no such profile: ${TINY_PROFILE}, ${FULL_PROFILE}, a task named after its guide page (analytics/understand-development, support/debug, …), or one of the config file’s profiles`,
+      `no such profile: ${TINY_PROFILE}, ${FULL_PROFILE}, ${SHIPPED_PROFILE_NAMES.join(', ')}, or one of the config file’s profiles`,
     );
   }
-  if (setName === 'ro' && profileWrites(name)) {
-    return refused(
-      name,
-      'the set ro cannot carry this task out: it changes development objects; start with --set rw',
-    );
-  }
-  const profiles = profilesOf(
-    settings,
-    custom,
-    set,
-    transport,
-    served,
-    host,
-    setName,
-  );
+  const profiles = profilesOf(settings, custom, set, transport, served, host);
   const options = profiles.get(name);
   if (options === undefined) {
     return refused(name, 'it leaves this tool set no tool');
@@ -231,6 +215,7 @@ export function launcherStart(
             : host.scriptRuns
               ? TINY_PURPOSE
               : TINY_WITHOUT_RUNS,
+        page: profilePageUri,
       },
     ),
   };
@@ -243,8 +228,8 @@ function promptsOf(name: string): ReadonlySet<string> | undefined {
 
 /**
  * Every profile a start of `set` may serve but `full`, each by the options
- * it is served under: the tasks the set can carry out, in the guides'
- * order, the config file's own, and `tiny`.
+ * it is served under: the shipped ones, in the guides' order, the config
+ * file's own, and `tiny`.
  */
 function profilesOf(
   settings: LauncherProfileSettings,
@@ -253,14 +238,12 @@ function profilesOf(
   transport: ServedTransport,
   served: ServedTools,
   host: SetViewHost,
-  setName: ToolSetName,
 ): ReadonlyMap<string, ToolAccessOptions> {
   const library =
     settings.scriptLibrary === false ? undefined : scriptLibraryProvider();
   const profiles = new Map<string, ToolAccessOptions>();
   const view = setProviderView(set, transport, served, host);
   for (const [name, grants] of shippedProfiles(view, library)) {
-    if (setName === 'ro' && profileWrites(name)) continue;
     profiles.set(name, {
       profile: toolProfileOf(name, grants, () => `tool profile ${name}`),
     });

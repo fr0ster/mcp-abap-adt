@@ -51,15 +51,18 @@ const TOOL_HINTS = [
 ];
 
 const USE_CASES = [
+  'usecase/analytics',
   'usecase/analytics/understand-development',
   'usecase/analytics/change-impact',
   'usecase/analytics/data-and-customizing',
   'usecase/analytics/authorization-analysis',
   'usecase/analytics/quality-and-readiness',
+  'usecase/development',
   'usecase/development/change-activate',
   'usecase/development/create-rap',
   'usecase/development/run-code',
   'usecase/development/prepare-transport',
+  'usecase/support',
   'usecase/support/debug',
   'usecase/support/diagnose-incident',
   'usecase/support/trace-profile',
@@ -96,13 +99,16 @@ const EVERYTHING = [
 
 /** The analytics use cases, the reading support pages and the hints a read-only server keeps. */
 const READ_ONLY_PAGES = [
+  'usecase/analytics',
   'usecase/analytics/understand-development',
   'usecase/analytics/change-impact',
   'usecase/analytics/data-and-customizing',
   'usecase/analytics/authorization-analysis',
   'usecase/analytics/quality-and-readiness',
+  'usecase/development',
   'usecase/development/run-code',
   'usecase/development/prepare-transport',
+  'usecase/support',
   'usecase/support/debug',
   'usecase/support/diagnose-incident',
   'usecase/support/trace-profile',
@@ -203,9 +209,11 @@ describe('an allow list', () => {
       ...CLIENT_PAGES,
       'tools/search',
       'tools/scripts-resources',
+      'usecase/analytics',
       'usecase/analytics/understand-development',
       'usecase/analytics/change-impact',
       'usecase/analytics/authorization-analysis',
+      'usecase/support',
       'usecase/support/script-generation',
     ]);
   });

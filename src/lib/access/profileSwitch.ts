@@ -74,7 +74,8 @@ export interface SwitchTarget extends ProfileInForce {
  * What a launcher hands its server for `UseProfile`. `key` is the session
  * the call runs in (`undefined`: none): the own profiles it reaches in the
  * resource store are read at each call, so one saved or changed a moment
- * ago counts. A store that cannot be read rejects as it does.
+ * ago counts. A store that cannot be read rejects with the refusal
+ * `resource_store_unavailable`; any other rejection is an internal error.
  */
 export interface ToolProfileSwitch {
   /** The profile the start serves; `undefined`: none (the whole bound). */
@@ -328,3 +329,12 @@ export function switchNeedsLongSessionWords(opener: LongSessionOpener): string {
 export function switchFailedWords(name: string): string {
   return `the switch to tool profile "${name}" failed; the tools and prompts served are unchanged`;
 }
+
+/** The words of a switch that failed half way, the lists served before not registered again either. */
+export function switchNotUndoneWords(name: string): string {
+  return `the switch to tool profile "${name}" failed, and the tools served before could not be restored: switch to a profile again`;
+}
+
+/** The words of `choose-profile` where the profiles could not be listed, for a reason never stated. */
+export const CHOOSE_PROFILE_FAILED_WORDS =
+  'internal error: the tool profiles could not be listed';

@@ -6,13 +6,17 @@
  * every child the owner holds.
  */
 
-import type { ScriptRunOwner } from '@mcp-abap-adt/lib/embeddable';
+import type {
+  IResourceStore,
+  ScriptRunOwner,
+} from '@mcp-abap-adt/lib/embeddable';
 import type { ToolSet } from '@mcp-abap-adt/lib/tool-set';
 import {
   SCRIPT_RUNS_UNSUPPORTED,
   scriptRunOwner,
 } from '@mcp-abap-adt/script-runs';
 import {
+  brokenProfileFiles,
   profileFileOf,
   RESOURCE_DIRECTORY_REFUSAL_WORDS,
   ResourceDirectoryRefusal,
@@ -49,38 +53,78 @@ export interface LauncherResourceSettings {
   readonly scriptNestingDepth?: number | undefined;
 }
 
-/** The file this launch's resource store keeps the profile `uri` in (`MCP_RESOURCE_DIR`). */
-export const launcherProfileFile = (uri: string): string | undefined =>
-  profileFileOf(process.env.MCP_RESOURCE_DIR, uri);
+/** What a launch keeps resources and runs scripts with. */
+export interface LauncherResources {
+  /** The owner of script runs; absent where none can run. */
+  readonly scriptRuns: ScriptRunOwner | undefined;
+  /**
+   * The store the own profiles are read from: the owner's, and where no
+   * script can run the one over a configured directory.
+   */
+  readonly profiles: LauncherProfileStore | undefined;
+}
+
+/** The store of own profiles, and what a start asks of its directory beside it. */
+export interface LauncherProfileStore {
+  readonly store: IResourceStore;
+  /** The file the profile `uri` is kept in. */
+  fileOf(uri: string): string | undefined;
+  /** The profile files the store passes over (`brokenProfileFiles`). */
+  broken(): Promise<readonly string[]>;
+}
 
 /**
- * The process's owner of script runs where `toolSet` serves them, its
- * resource store built from `MCP_RESOURCE_DIR`, `MCP_SCRIPT_DIR` and
- * `settings`; `'stopped'` — the line said on stderr — where the resource
- * directory cannot be used: the launcher then stops its start. None
- * where it does not, where the running Node cannot launch the runner, or
- * where the runner's launch configuration cannot be resolved — each of the
- * last two said once on stderr, in fixed words. Without an owner no
- * script-run tool is listed; the launcher starts either way.
+ * The process's resource store, built from `MCP_RESOURCE_DIR`,
+ * `MCP_SCRIPT_DIR` and `settings`, and its owner of script runs where
+ * `toolSet` serves them; `'stopped'` — the line said on stderr — where the
+ * resource directory cannot be used: the launcher then stops its start. No
+ * owner where the set serves none, where the running Node cannot launch the
+ * runner, or where the runner's launch configuration cannot be resolved —
+ * each of the last two said once on stderr, in fixed words. Without an
+ * owner no script-run tool and no resource tool is listed; the launcher
+ * starts either way, and the own profiles of a configured directory are
+ * judged and served all the same.
  */
-export function launcherScriptRuns(
+export function launcherResources(
   toolSet: ToolSet,
   stderr: (line: string) => void,
   settings: LauncherResourceSettings = {},
-): ScriptRunOwner | undefined | 'stopped' {
-  if (!toolSet.scriptRuns) return undefined;
-  let resources: ReturnType<typeof standaloneResourceStore>;
+): LauncherResources | 'stopped' {
+  const { maxMegabytes } = settings;
+  const directory = process.env.MCP_RESOURCE_DIR;
+  let store: IResourceStore;
   try {
-    resources = standaloneResourceStore({
-      directory: process.env.MCP_RESOURCE_DIR,
+    store = standaloneResourceStore({
+      directory,
       scriptDirectory: process.env.MCP_SCRIPT_DIR,
-      maxMegabytes: settings.maxMegabytes,
+      maxMegabytes,
     });
   } catch (error) {
     if (!(error instanceof ResourceDirectoryRefusal)) throw error;
     stderr(RESOURCE_DIRECTORY_REFUSED_LINE);
     return 'stopped';
   }
+  const scriptRuns = toolSet.scriptRuns
+    ? ownerOver(store, stderr, settings)
+    : undefined;
+  return {
+    scriptRuns,
+    profiles:
+      scriptRuns === undefined && !directory?.trim()
+        ? undefined
+        : {
+            store,
+            fileOf: (uri) => profileFileOf(directory, uri),
+            broken: () => brokenProfileFiles(directory, { maxMegabytes }),
+          },
+  };
+}
+
+function ownerOver(
+  resources: IResourceStore,
+  stderr: (line: string) => void,
+  settings: LauncherResourceSettings,
+): ScriptRunOwner | undefined {
   let owner: ScriptRunOwner | undefined;
   try {
     owner = scriptRunOwner({

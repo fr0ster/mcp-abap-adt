@@ -167,7 +167,11 @@ export class ListenStreams<T extends ListenSource> {
     this.release(instance);
   }
 
-  /** Another request reached `instance`'s long session: every held answer released, before it is served. */
+  /**
+   * Another request reached `instance`'s long session — on its arrival, and
+   * again when its turn comes, for an answer held while it waited: every
+   * held answer released, before it is served.
+   */
   otherRequest(instance: T): void {
     if (!this.held.has(instance)) return;
     this.relistExpected.delete(instance);

@@ -47,6 +47,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import {
+  CallToolResultSchema,
   type JSONRPCMessage,
   ListPromptsResultSchema,
   ListToolsResultSchema,
@@ -61,6 +62,7 @@ import {
   RawClient,
   resultOf,
 } from '../../../../server-runtime/src/protocol/__tests__/rawClient';
+import { MemoryResourceStore } from '../../../../server-runtime/src/resourceStore';
 import { readCoreConfig } from '../../../../server-runtime/src/stdio/config/coreParameters';
 import { launch as launchStdio } from '../../../../server-runtime/src/stdio/launcher';
 import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
@@ -71,6 +73,7 @@ import {
   notReloadedWords,
   switchFailedWords,
   switchNeedsLongSessionWords,
+  switchNotUndoneWords,
   USE_PROFILE,
   useProfileDescription,
 } from '../../../lib/access/profileSwitch';
@@ -80,7 +83,10 @@ import { ServerRefusal } from '../../../lib/auth/serverRefusal';
 import type { YamlConfig } from '../../../lib/config/yamlConfig';
 import { RequestAbortedError } from '../../../lib/requestSignal';
 import { STATE_UNAVAILABLE_WORDS } from '../../../lib/state/InstanceState';
-import { LiveSessionKeys } from '../../../lib/state/sessionKeys';
+import {
+  LiveSessionKeys,
+  type SessionKey,
+} from '../../../lib/state/sessionKeys';
 import {
   compactToolSetsOf,
   coreToolSets,
@@ -91,6 +97,7 @@ import {
 } from '../../../lib/toolSet';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 import { fixedProfiles } from '../../helpers/fixedProfiles';
+import { ownProfile } from '../../helpers/ownDocuments';
 
 const USER = 'SWITCH_USER';
 const PASSWORD = 'switch-password';
@@ -867,6 +874,45 @@ describe('what happens while the switch reads the store', () => {
     }
   });
 
+  it('a session that ends after the check finds the switch done: none is registered for an ended one', async () => {
+    resetProcessLatchForTests();
+    const alive: boolean[] = [];
+    /** Ends the session in the turn after each question whether it is live. */
+    class Ending extends LiveSessionKeys {
+      override isLive(key: SessionKey): boolean {
+        const live = super.isLive(key);
+        queueMicrotask(() => this.retire(key));
+        return live;
+      }
+      stillLive(key: SessionKey): boolean {
+        return super.isLive(key);
+      }
+    }
+    const keys = new Ending();
+    const server = new StdioServer(
+      registryOf(fullToolSet, 'stdio', { dataTools: false }),
+      undefined,
+      {
+        systemType: 'onprem',
+        protocol: 'legacy',
+        liveSessionKeys: keys,
+        profileSwitch: coreSwitch(),
+      },
+    );
+    const [, serverSide] = InMemoryTransport.createLinkedPair();
+    await server.start(undefined, serverSide);
+    try {
+      const key = server.sessionKey;
+      assert.ok(key !== undefined);
+      server.onListChanged(() => alive.push(keys.stillLive(key)));
+      await server.useProfile(SMALL);
+      assert.ok(alive.length > 0);
+      assert.ok(alive.every((live) => live));
+    } finally {
+      await server.close();
+    }
+  });
+
   it('a session that ended meanwhile is refused, nothing changed', async () => {
     const each = await waiting();
     try {
@@ -883,6 +929,82 @@ describe('what happens while the switch reads the store', () => {
       assert.deepEqual(await each.names(), each.before);
     } finally {
       await each.close();
+    }
+  });
+});
+
+describe('what fails while a switch is asked or done', () => {
+  const SECRET = '/private/catalog.json';
+
+  /** A stdio server whose switch is `change`d, and a client of it. */
+  async function served(change: Partial<ReturnType<typeof coreSwitch>> = {}) {
+    resetProcessLatchForTests();
+    const server = new StdioServer(
+      registryOf(fullToolSet, 'stdio', { dataTools: false }),
+      undefined,
+      {
+        systemType: 'onprem',
+        protocol: 'legacy',
+        profileSwitch: { ...coreSwitch(), ...change },
+      },
+    );
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    await server.start(undefined, serverSide);
+    const client = new Client({ name: 'use-profile', version: '1' });
+    await client.connect(clientSide);
+    const use = async (name: string) =>
+      CallToolResultSchema.parse(
+        await client.callTool({ name: USE_PROFILE, arguments: { name } }),
+      );
+    return { server, client, use };
+  }
+
+  it('an error that is not the store’s: no word of it, and not the store’s refusal; the tools stay', async () => {
+    const { server, client, use } = await served({
+      target: async () => {
+        throw new Error(SECRET);
+      },
+      offered: async () => {
+        throw new Error(SECRET);
+      },
+    });
+    try {
+      const before = await client.listTools();
+      const answer = await use(SMALL);
+      assert.equal(answer.isError, true);
+      assert.equal(textOf(answer), switchFailedWords(SMALL));
+      assert.deepEqual(await client.listTools(), before);
+      await assert.rejects(
+        client.getPrompt({ name: CHOOSE_PROFILE }),
+        (error) =>
+          error instanceof Error &&
+          !error.message.includes(SECRET) &&
+          !error.message.includes('resource storage') &&
+          error.message.includes('internal error'),
+      );
+    } finally {
+      await server.close();
+    }
+  });
+
+  it('a switch that cannot be undone says so, no word of the error; the next one is served', async () => {
+    const { server, client, use } = await served();
+    const { registerTool } = McpServer.prototype;
+    const broken: typeof registerTool = () => {
+      throw new Error(SECRET);
+    };
+    try {
+      assert.ok(!(await use(SMALL)).isError);
+      const failing = mock.method(McpServer.prototype, 'registerTool', broken);
+      const answer = await use(BIG);
+      failing.mock.restore();
+      assert.equal(answer.isError, true);
+      assert.equal(textOf(answer), switchNotUndoneWords(BIG));
+      assert.ok(!(await use(SMALL)).isError);
+      const { tools } = await client.listTools();
+      assert.ok(tools.length > 1);
+    } finally {
+      await server.close();
     }
   });
 });
@@ -1129,6 +1251,57 @@ describe('choose-profile', () => {
   });
 });
 
+// ------------------------------------------------ two switches at once --
+
+const parseAnswer = (result: unknown) =>
+  SwitchAnswer.parse(JSON.parse(textOf(result)));
+
+/** The session store's listing, held from `hold` to `release`; `asked` once it waits. */
+function gatedList() {
+  let come: () => void = () => undefined;
+  let release: () => void = () => undefined;
+  let gate: Promise<void> | undefined;
+  const asked = new Promise<void>((resolve) => {
+    come = resolve;
+  });
+  const { list } = MemoryResourceStore.prototype;
+  mock.method(
+    MemoryResourceStore.prototype,
+    'list',
+    async function (
+      this: MemoryResourceStore,
+      ...args: Parameters<typeof list>
+    ) {
+      if (gate !== undefined) {
+        come();
+        await gate;
+      }
+      return list.apply(this, args);
+    },
+  );
+  return {
+    asked,
+    hold: () => {
+      gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+    },
+    release: () => release(),
+  };
+}
+
+/** The session's profiles `narrow`, which shows no tool that runs a script, and `wide`, which does. */
+async function storeTwo(
+  call: (name: string, args: Record<string, unknown>) => Promise<unknown>,
+): Promise<void> {
+  for (const text of [
+    ownProfile({ name: 'narrow' }),
+    ownProfile({ name: 'wide', allow: ['GetClass', 'RunScript'] }),
+  ]) {
+    await call('WriteResource', { kind: 'profile', text });
+  }
+}
+
 // ------------------------------------------------ stdio, 2026-07-28 era --
 
 /** A raw client on a stdio launcher of the core set, the era not yet pinned. */
@@ -1240,6 +1413,49 @@ describe('UseProfile on the 2026-07-28 era (stdio)', () => {
       await switched;
       assert.ok(answerAt(raw, 3) < answerAt(raw, 4), 'released first');
     } finally {
+      await end();
+    }
+  });
+
+  it('two switches at once: each answer speaks of its own profile, and the first is not held past the second', async () => {
+    const { raw, end } = await modernStdio();
+    const gate = gatedList();
+    try {
+      await storeTwo((name, args) =>
+        raw.request('tools/call', { ...MODERN_META, name, arguments: args }),
+      );
+      void raw.request('subscriptions/listen', {
+        ...MODERN_META,
+        notifications: { toolsListChanged: true },
+      });
+      gate.hold();
+      const use = (name: string) =>
+        raw.request('tools/call', {
+          ...MODERN_META,
+          name: USE_PROFILE,
+          arguments: { name },
+        });
+      const first = use('narrow');
+      await gate.asked;
+      const second = use('wide');
+      await turns();
+      gate.release();
+      let answeredFirst = false;
+      void first.then(() => {
+        answeredFirst = true;
+      });
+      await until(() => answeredFirst, 'the first answer');
+      const answer = parseAnswer(resultOf(await first));
+      assert.equal(answer.profile, 'narrow');
+      assert.ok(answer.tools.includes('GetClass'));
+      assert.equal(answer.if_not_offered.includes('RunScript'), false);
+      assert.ok(methodsOf(raw, 'notifications/tools/list_changed').length > 0);
+      await raw.request('tools/list', MODERN_META);
+      const last = parseAnswer(resultOf(await second));
+      assert.equal(last.profile, 'wide');
+      assert.ok(last.if_not_offered.includes('RunScript'));
+    } finally {
+      gate.release();
       await end();
     }
   });
@@ -1770,6 +1986,54 @@ describe('UseProfile on the 2026-07-28 era (Streamable HTTP)', () => {
     }
   });
 
+  it('two switches at once: the first is answered when the second is served, each of its own profile', async () => {
+    const server = await httpStart(CORE);
+    const gate = gatedList();
+    try {
+      const a = await openSession(server.url);
+      await storeTwo((name, args) =>
+        httpCall(server.url, name, { ...args, state_handle: a }),
+      );
+      const stream = listen(server.url, handleHeader(a), {
+        toolsListChanged: true,
+      });
+      await until(() => stream.messages.length > 0, 'the acknowledgment');
+      gate.hold();
+      const use = (name: string) =>
+        modernPost(
+          server.url,
+          'tools/call',
+          { name: USE_PROFILE, arguments: { name, state_handle: a } },
+          {},
+          USE_PROFILE,
+        );
+      const first = use('narrow');
+      await gate.asked;
+      const second = use('wide');
+      await turns(50);
+      gate.release();
+      // Nothing else is sent: the second request alone releases it.
+      let answeredFirst = false;
+      void first.text.then(() => {
+        answeredFirst = true;
+      });
+      await until(() => answeredFirst, 'the first answer');
+      const answer = parseAnswer(resultIn(await answerOf(first)));
+      assert.equal(answer.profile, 'narrow');
+      assert.ok(answer.tools.includes('GetClass'));
+      assert.equal(answer.if_not_offered.includes('RunScript'), false);
+      await modernPost(server.url, 'tools/list', {}, handleHeader(a)).text;
+      const last = parseAnswer(resultIn(await answerOf(second)));
+      assert.equal(last.profile, 'wide');
+      assert.ok(last.if_not_offered.includes('RunScript'));
+      stream.close();
+      await stream.reading;
+    } finally {
+      gate.release();
+      await server.stop();
+    }
+  });
+
   it('a listen naming no long session is acknowledged with nothing and closed', async () => {
     const server = await httpStart(CORE);
     try {
@@ -2024,6 +2288,58 @@ describe('UseProfile from a narrow start profile (Streamable HTTP)', () => {
       });
     }
   }
+});
+
+describe('the restrictions hold over an own profile in a batch too', () => {
+  const DENIED = ['--deny-actions=HandlerGet.CLASS'];
+  type Call = (name: string, args: Record<string, unknown>) => Promise<unknown>;
+
+  async function holds(call: Call): Promise<void> {
+    const failed = (answer: unknown) =>
+      CallToolResultSchema.parse(answer).isError === true;
+    await call('WriteResource', {
+      kind: 'profile',
+      text: ownProfile({
+        name: 'reads',
+        tools: 'compact',
+        allow: ['HandlerBatch', 'HandlerGet.CLASS', 'HandlerGet.PROGRAM'],
+      }),
+    });
+    const switched = await call(USE_PROFILE, { name: 'reads' });
+    assert.equal(failed(switched), false, textOf(switched));
+    const begun = await call('HandlerBatch', { action: 'begin' });
+    assert.equal(failed(begun), false, textOf(begun));
+    const get = (object_type: string) =>
+      call('HandlerGet', { object_type, object_name: 'ZANY' });
+    const recorded = await get('PROGRAM');
+    assert.equal(failed(recorded), false, JSON.stringify(recorded));
+    const denied = await get('CLASS');
+    assert.equal(failed(denied), true);
+    assert.ok(textOf(denied).includes('object_type'), textOf(denied));
+  }
+
+  it('stdio', async () => {
+    const server = await stdioStart(COMPACT, DENIED);
+    try {
+      await holds((name, args) =>
+        server.client.callTool({ name, arguments: args }),
+      );
+    } finally {
+      await server.stop();
+    }
+  });
+
+  it('Streamable HTTP', async () => {
+    const server = await httpStart(COMPACT, DENIED);
+    try {
+      const state_handle = await openSession(server.url);
+      await holds((name, args) =>
+        httpCall(server.url, name, { ...args, state_handle }),
+      );
+    } finally {
+      await server.stop();
+    }
+  });
 });
 
 describe('a failed switch leaves the served lists as they were', () => {

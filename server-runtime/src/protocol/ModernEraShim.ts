@@ -151,7 +151,7 @@ export class ModernEraShim implements Transport {
   readonly #onTaskCreated: ((taskId: string) => void) | undefined;
   /** The open listen subscriptions, by the listen request's id: what each receives. */
   readonly #listens = new Map<RequestId, ListenFilter>();
-  /** The `UseProfile` calls in flight, by id. */
+  /** The `UseProfile` calls in flight whose answer may be held, by id: none once another request arrived. */
   readonly #switchCalls = new Set<RequestId>();
   /** A tools list change went out on a listen and the client has not re-listed since. */
   #relistExpected = false;
@@ -382,12 +382,16 @@ export class ModernEraShim implements Transport {
       return;
     }
     // Any request but a re-list releases a held answer before it is
-    // served; a re-list releases it after its own answer.
-    if (request.method !== 'tools/list' && this.#held.size > 0) {
-      this.#relistExpected = false;
-      void this.#release().catch(() => {
-        this.#onerror?.(new Error(UNSENT_ANSWER_WORDS));
-      });
+    // served; a re-list releases it after its own answer. A switch still
+    // in flight is released too: its answer goes out as soon as it is there.
+    if (request.method !== 'tools/list') {
+      this.#switchCalls.clear();
+      if (this.#held.size > 0) {
+        this.#relistExpected = false;
+        void this.#release().catch(() => {
+          this.#onerror?.(new Error(UNSENT_ANSWER_WORDS));
+        });
+      }
     }
     if (TASK_METHODS.has(request.method)) {
       void this.#task(request);

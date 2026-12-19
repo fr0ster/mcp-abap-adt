@@ -38,7 +38,7 @@ import {
   storedAtStart,
 } from '../profiles.js';
 import { launcherResourceProviders } from '../resourceProviders.js';
-import { launcherProfileFile, launcherScriptRuns } from '../scriptRuns.js';
+import { launcherResources } from '../scriptRuns.js';
 import { secondCopyLine } from '../secondCopy.js';
 import {
   type HttpConfig,
@@ -191,28 +191,28 @@ export async function launch(
   // The process's script runs: one owner for every instance and the
   // shutdown, which kills every run's child (spec §5.5).
   const toolSet = launcherSet(options.toolSet, config.set);
-  const scriptRuns = launcherScriptRuns(toolSet, deps.stderr, {
+  const resources = launcherResources(toolSet, deps.stderr, {
     maxMegabytes: config.resourceMaxMb,
     parallelCalls: config.scriptParallelCalls,
     scriptRunsParallel: config.scriptRunsParallel,
     scriptNestingDepth: config.scriptNestingDepth,
   });
   // The resource directory cannot be used: said on stderr, the start stops.
-  if (scriptRuns === 'stopped') {
+  if (resources === 'stopped') {
     if (deps.faults !== undefined && deps.faults.length > 0) {
       deps.stderr(`[MCP] ${startFaultsWords(deps.faults)}`);
     }
     deps.exit(1);
     return undefined;
   }
+  const { scriptRuns } = resources;
   // Every user's profile, selected or not, judged before anything is
   // served, with the faults of the configuration in one message.
   const profileRules = launcherProfileRules(options.toolSet, config.profiles);
   const atStart = await storedAtStart(
-    scriptRuns?.resources,
+    resources.profiles,
     profileRules,
     deps.faults ?? [],
-    launcherProfileFile,
   );
   if ('refusal' in atStart) {
     deps.stderr(`[MCP] ${atStart.refusal}`);

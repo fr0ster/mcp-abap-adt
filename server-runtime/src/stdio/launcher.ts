@@ -63,7 +63,7 @@ import {
   storedAtStart,
 } from '../profiles.js';
 import { launcherResourceProviders } from '../resourceProviders.js';
-import { launcherProfileFile, launcherScriptRuns } from '../scriptRuns.js';
+import { type LauncherResources, launcherResources } from '../scriptRuns.js';
 import { secondCopyLine } from '../secondCopy.js';
 import {
   AuthBrokerFactory,
@@ -832,7 +832,7 @@ export async function launch(
   // The process's script runs: one owner for the instance and the
   // shutdown, which kills every run's child (spec §5.5).
   const toolSet = launcherSet(options.toolSet, config.set);
-  const scriptRuns = launcherScriptRuns(toolSet, deps.stderr, {
+  const resources = launcherResources(toolSet, deps.stderr, {
     maxMegabytes: config.resourceMaxMb,
     parallelCalls: config.scriptParallelCalls,
     scriptRunsParallel: config.scriptRunsParallel,
@@ -840,7 +840,7 @@ export async function launch(
   });
   // The resource directory cannot be used: said on stderr, the start stops
   // before any transport opens.
-  if (scriptRuns === 'stopped') {
+  if (resources === 'stopped') {
     if (deps.faults !== undefined && deps.faults.length > 0) {
       deps.stderr(`[MCP] ${startFaultsWords(deps.faults)}`);
     }
@@ -848,9 +848,9 @@ export async function launch(
     return;
   }
   try {
-    await launchStdio(config, options, toolSet, deps, scriptRuns);
+    await launchStdio(config, options, toolSet, deps, resources);
   } catch (error) {
-    await logOffAtOnce(scriptRuns);
+    await logOffAtOnce(resources.scriptRuns);
     throw error;
   }
 }
@@ -881,16 +881,16 @@ async function launchStdio(
   options: LauncherOptions,
   toolSet: ToolSet,
   deps: LauncherDeps,
-  scriptRuns: ScriptRunOwner | undefined,
+  resources: LauncherResources,
 ): Promise<void> {
+  const { scriptRuns } = resources;
   // Every user's profile, selected or not, judged before anything is
   // served, with the faults of the configuration in one message.
   const profileRules = launcherProfileRules(options.toolSet, config.profiles);
   const atStart = await storedAtStart(
-    scriptRuns?.resources,
+    resources.profiles,
     profileRules,
     deps.faults ?? [],
-    launcherProfileFile,
   );
   if ('refusal' in atStart) {
     deps.stderr(`[MCP] ${atStart.refusal}`);

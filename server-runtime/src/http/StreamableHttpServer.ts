@@ -673,6 +673,7 @@ export class StreamableHttpServer extends BaseMcpServer {
           async (server) => {
             // A client that left while this request waited for the lease gets nothing.
             if (res.destroyed) return;
+            this.listens.otherRequest(server);
             // No sessionIdGenerator: stateless mode, to avoid ID collisions.
             const transport = new StreamableHTTPServerTransport({
               enableJsonResponse: this.enableJsonResponse,
@@ -924,6 +925,10 @@ export class StreamableHttpServer extends BaseMcpServer {
   ): Promise<void> {
     // A client that left while this request waited for the lease gets nothing.
     if (res.destroyed) return;
+    // A switch that answered while this request waited for its turn: held
+    // since, and released by this request as if it had just arrived.
+    const relists = 'method' in message && message.method === 'tools/list';
+    if (!relists) this.listens.otherRequest(server);
     const exchange = new ExchangeTransport(message);
     const shim = new ModernEraShim(exchange, {
       era: 'modern',
@@ -957,7 +962,7 @@ export class StreamableHttpServer extends BaseMcpServer {
       if (answer !== undefined) res.status(modernStatusOf(answer)).json(answer);
       else if (!isRequest) res.status(202).end();
       else res.status(500).send(UNANSWERED_WORDS);
-      if ('method' in message && message.method === 'tools/list') {
+      if (relists) {
         this.listens.relisted(server);
       }
     } finally {

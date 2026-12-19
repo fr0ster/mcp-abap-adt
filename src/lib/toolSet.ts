@@ -85,6 +85,7 @@ import {
   unmatchedAmong,
   unmatchedAsNamed,
 } from './access/withoutDenied';
+import { ServerRefusal } from './auth/serverRefusal';
 import { CompactAbapGitHandlersGroup } from './compact/abapGit/group';
 import { CompactBackgroundRunHandlersGroup } from './compact/backgroundRuns/group';
 import { CompactBatchHandlersGroup } from './compact/batch/group';
@@ -149,6 +150,7 @@ import {
   faultyProfileWords,
   type PlacedProfile,
   type ProfileRules,
+  type ProfileSource,
   storedOwn,
 } from './resources/ownProfiles';
 import {
@@ -1289,6 +1291,38 @@ export interface StoredProfiles {
   readonly rules: ProfileRules;
 }
 
+/** `store` as a switch reads it: its own failure is the server's refusal, its reason never stated. */
+function refusingSource(store: IResourceStore): ProfileSource {
+  const asked = async <T>(read: () => Promise<T>): Promise<T> => {
+    try {
+      return await read();
+    } catch {
+      throw new ServerRefusal('resource_store_unavailable');
+    }
+  };
+  return {
+    list: (key) => asked(() => store.list(key)),
+    read: (key, uri) => asked(() => store.read(key, uri)),
+  };
+}
+
+/**
+ * Whether a list takes `UseProfile` from the model: the deny list or the
+ * script-only one, by its name or a prefix of it. `*` alone names every tool
+ * and leaves it, as it leaves the tools of `tiny`; an allow list never takes
+ * it.
+ */
+const switchDenied = (restrictions: AccessRestrictions): boolean =>
+  [
+    ...restrictions.deniedActions,
+    ...(restrictions.scriptOnlyActions ?? []),
+  ].some(
+    (entry) =>
+      entry.value === undefined &&
+      entry.tool !== '' &&
+      namesText(entry.tool, entry.toolIsPrefix, USE_PROFILE),
+  );
+
 /**
  * `UseProfile`'s switch for a launcher serving `toolSet` on `transport`
  * under `restrictions`; `start` (the start's profile and its options) is
@@ -1307,6 +1341,9 @@ export interface StoredProfiles {
  * `stored`: the own profiles kept as resources, read from the store at each
  * question (`storedOwn`), after the others: a faulty one, and one that has
  * no tool here, is not listed, and refused where it is named.
+ *
+ * `undefined` where the restrictions deny `UseProfile` itself, or leave it to
+ * scripts, which never reach it: the start's profile then stays.
  */
 export function profileSwitchOf(
   toolSet: ToolSet,
@@ -1323,7 +1360,8 @@ export function profileSwitchOf(
     readonly purpose: (name: string) => string | undefined;
   },
   stored?: StoredProfiles | undefined,
-): ToolProfileSwitch {
+): ToolProfileSwitch | undefined {
+  if (switchDenied(restrictions)) return undefined;
   const toolsOf = (options: ToolAccessOptions) =>
     profileTools(toolSet, transport, served, beside, options, restrictions);
   const targetOf = (
@@ -1362,10 +1400,12 @@ export function profileSwitchOf(
       targetOf(name, options, pages.prompts(name), pages.purpose(name)),
     );
   }
+  const source =
+    stored === undefined ? undefined : refusingSource(stored.store);
   const reached = async (key: SessionKey | undefined) =>
-    stored === undefined
+    stored === undefined || source === undefined
       ? { profiles: [], faulty: [] }
-      : storedOwn(stored.store, key, stored.rules);
+      : storedOwn(source, key, stored.rules);
   return {
     initial:
       start === undefined

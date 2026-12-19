@@ -42,7 +42,6 @@ import {
 } from '@mcp-abap-adt/lib/config';
 import {
   faultyProfileWords,
-  type IResourceStore,
   type PlacedProfile,
   storedOwn,
 } from '@mcp-abap-adt/lib/embeddable';
@@ -73,6 +72,7 @@ import {
   toolSetNameOf,
 } from '@mcp-abap-adt/lib/tool-set';
 import { scriptLibraryProvider } from '@mcp-abap-adt/script-library';
+import type { LauncherProfileStore } from './scriptRuns.js';
 
 /** What a launcher reads for its set and profile: the two parameters, the file's own profiles, the library switch. */
 export interface LauncherProfileSettings {
@@ -230,43 +230,64 @@ export interface StoredAtStart extends StoredProfiles {
  * The stored profiles of a start: every one no session owns, judged by
  * `rules` whatever profile is selected, the store asked once. `stored` is
  * `undefined` where the start keeps no resources. Any fault stops the start,
- * told together with `faults`, those of the configuration; so does a store
- * that cannot be read. `fileOf`: the file of a URI, named beside it, so a
- * fault can be corrected while the server is down.
+ * told together with `faults`, those of the configuration; so does a file
+ * that should hold a profile and is no whole record, and a store that cannot
+ * be read. The file of a faulty one is named beside its URI, so it can be
+ * corrected while the server is down.
  */
 export async function storedAtStart(
-  store: IResourceStore | undefined,
+  kept: LauncherProfileStore | undefined,
   rules: ProfileRules,
   faults: readonly string[],
-  fileOf: (uri: string) => string | undefined,
 ): Promise<
   { readonly stored: StoredAtStart | undefined } | { readonly refusal: string }
 > {
-  const found =
-    store === undefined
-      ? undefined
-      : await storedOwn(store, undefined, rules).catch(() => 'unread' as const);
-  const all = [
-    ...faults,
-    ...(found === 'unread'
-      ? [
-          'the resource store could not be read, so the tool profiles kept in it could not be checked',
-        ]
-      : (found?.faulty ?? []).map((each) => {
-          const file = fileOf(each.place);
+  const found = kept === undefined ? undefined : await judged(kept, rules);
+  const all = [...faults, ...(found?.faults ?? [])];
+  if (all.length > 0) return { refusal: startFaultsWords(all) };
+  return {
+    stored:
+      kept === undefined
+        ? undefined
+        : { store: kept.store, rules, profiles: found?.profiles ?? [] },
+  };
+}
+
+/** The profiles of `kept` no session owns, and every fault of it in words. */
+async function judged(
+  kept: LauncherProfileStore,
+  rules: ProfileRules,
+): Promise<{
+  readonly profiles: readonly PlacedProfile[];
+  readonly faults: readonly string[];
+}> {
+  try {
+    const { profiles, faulty } = await storedOwn(kept.store, undefined, rules);
+    const broken = await kept.broken();
+    return {
+      profiles,
+      faults: [
+        ...faulty.map((each) => {
+          const file = kept.fileOf(each.place);
           return faultyProfileWords(
             each,
             file === undefined ? each.place : `${each.place}, ${file}`,
           );
-        })),
-  ];
-  if (all.length > 0) return { refusal: startFaultsWords(all) };
-  return {
-    stored:
-      store === undefined || found === undefined || found === 'unread'
-        ? undefined
-        : { store, rules, profiles: found.profiles },
-  };
+        }),
+        ...broken.map(
+          (file) =>
+            `Tool profile (${file}): the file cannot be opened or is no whole record`,
+        ),
+      ],
+    };
+  } catch {
+    return {
+      profiles: [],
+      faults: [
+        'the resource store could not be read, so the tool profiles kept in it could not be checked',
+      ],
+    };
+  }
 }
 
 /** `tiny`'s line in the `choose-profile` prompt. */

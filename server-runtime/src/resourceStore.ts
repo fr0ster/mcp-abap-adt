@@ -281,6 +281,16 @@ function isAbsentEntry(error: unknown): boolean {
   return code === 'ENOENT' || code === 'ELOOP' || code === 'ENOTDIR';
 }
 
+/** Whether anything is at `path`, a link included. */
+async function isPresent(path: string): Promise<boolean> {
+  try {
+    await lstat(path);
+    return true;
+  } catch (error) {
+    return errorCode(error) !== 'ENOENT';
+  }
+}
+
 /** The start's check of one directory as configured: a directory, not a link. */
 function recordedDirectory(path: string): RecordedDirectory {
   const stat = lstatSync(path, { bigint: true });
@@ -558,6 +568,44 @@ export class FileResourceStore {
   }
 
   /**
+   * The files under `profiles/` named as a record (`.json`) that cannot be
+   * opened or are no whole record of a profile, which `list` and `read` pass
+   * over; one gone meanwhile is none. Rejects where the directory cannot be
+   * read. For a start, which judges every profile there is.
+   */
+  async brokenProfiles(): Promise<readonly string[]> {
+    const sub = await this.reach('profile');
+    if (sub === undefined) return [];
+    const names = await readdir(sub.path);
+    await this.reach('profile');
+    const broken: string[] = [];
+    for (const name of names.sort()) {
+      if (!name.endsWith('.json')) continue;
+      const path = under(sub.path, name);
+      if (!(await this.isWholeProfile(name)) && (await isPresent(path))) {
+        broken.push(path);
+      }
+    }
+    return broken;
+  }
+
+  /** Whether the file `name` under `profiles/` is a whole record of a profile. */
+  private async isWholeProfile(name: string): Promise<boolean> {
+    const id = resourceId(RESOURCE_URI_PREFIX + name.slice(0, -5));
+    if (id === undefined) return false;
+    let validated: Validated | undefined;
+    try {
+      validated = await this.validated('profile', id);
+    } catch (error) {
+      if (error instanceof ConfinementBroken) throw error;
+      return false;
+    }
+    if (validated === undefined) return false;
+    await validated.handle.close();
+    return validated.record.kind === 'profile';
+  }
+
+  /**
    * Removes the record at `uri` only when it is a valid record of the store
    * and its entry is still the file validated (device and inode); a file
    * that is not a valid record stays.
@@ -781,6 +829,20 @@ async function readNamedScript(
     if (isAbsentEntry(error)) return undefined;
     throw error;
   }
+}
+
+/**
+ * The profile files of `directory` no store over it can serve
+ * (`FileResourceStore.brokenProfiles`); none where no directory is
+ * configured.
+ */
+export async function brokenProfileFiles(
+  directory: string | undefined,
+  options: ResourceStoreOptions = {},
+): Promise<readonly string[]> {
+  return directory?.trim()
+    ? new FileResourceStore(directory, options).brokenProfiles()
+    : [];
 }
 
 /** What `standaloneResourceStore` is built from. */

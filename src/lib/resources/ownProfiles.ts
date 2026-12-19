@@ -186,6 +186,9 @@ function faultsOf(
   ];
 }
 
+/** What the stored profiles are read from: a store's listing and its reads. */
+export type ProfileSource = Pick<IResourceStore, 'list' | 'read'>;
+
 interface Placed {
   readonly place: string;
   readonly reading: Reading;
@@ -193,7 +196,7 @@ interface Placed {
 
 /** The profiles `key` reaches in `store`, another family's left out; one discarded meanwhile is none. */
 async function placedOf(
-  store: IResourceStore,
+  store: ProfileSource,
   key: SessionKey | undefined,
   family: BinaryFamily,
 ): Promise<readonly Placed[]> {
@@ -221,7 +224,7 @@ const holderWords = (place: string): string => `the stored profile ${place}`;
  * fault. A store that cannot be read rejects as it does.
  */
 export async function storedOwn(
-  store: IResourceStore,
+  store: ProfileSource,
   key: SessionKey | undefined,
   rules: ProfileRules,
 ): Promise<{

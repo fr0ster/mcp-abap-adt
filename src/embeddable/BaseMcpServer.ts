@@ -40,6 +40,7 @@ import { checkedArgumentsOf } from '../lib/access/checkedArguments.js';
 import {
   CHOOSE_PROFILE,
   CHOOSE_PROFILE_DESCRIPTION,
+  CHOOSE_PROFILE_FAILED_WORDS,
   chooseProfileText,
   type ProfileInForce,
   profileRefusedWords,
@@ -47,6 +48,7 @@ import {
   type SwitchRoutes,
   switchFailedWords,
   switchNeedsLongSessionWords,
+  switchNotUndoneWords,
   type ToolProfileSwitch,
   USE_PROFILE,
   USE_PROFILE_NAME_WORDS,
@@ -3330,9 +3332,14 @@ export abstract class BaseMcpServer extends McpServer {
           CHOOSE_PROFILE,
           { description: CHOOSE_PROFILE_DESCRIPTION },
           async () => {
-            const offered = await this.askSwitch((key) =>
+            const key = this.callSessionKey();
+            const offered = await this.askSwitch(key, () =>
               profiles.offered(key),
             );
+            if (offered === undefined) {
+              throw new Error(CHOOSE_PROFILE_FAILED_WORDS);
+            }
+            this.requireLive(key);
             return {
               messages: [
                 {
@@ -3403,7 +3410,7 @@ export abstract class BaseMcpServer extends McpServer {
         {
           type: 'text',
           text: JSON.stringify(
-            useProfileAnswer(outcome, outcome.tools, this.switchRoutes()),
+            useProfileAnswer(outcome, outcome.tools, outcome.routes),
           ),
         },
       ],
@@ -3420,8 +3427,10 @@ export abstract class BaseMcpServer extends McpServer {
    * any of it throws, what was served before is registered again, nothing
    * is announced, and the answer is a `refusal`, as it is for a name the
    * switch does not take. Else it answers the profile and the model's tools
-   * now, by name. A store that cannot be read, a session that ended
-   * meanwhile and a cancelled `signal` reject, nothing changed.
+   * now, by name, and how they are reached. Where serving the lists before
+   * fails too, the refusal says so and the next switch registers again. A
+   * store that cannot be read, a session that ended meanwhile and a
+   * cancelled `signal` reject, nothing changed.
    */
   async useProfile(
     name: string,
@@ -3431,6 +3440,8 @@ export abstract class BaseMcpServer extends McpServer {
         readonly name: string;
         readonly purpose?: string | undefined;
         readonly tools: readonly string[];
+        /** How the tools are reached, as of this switch. */
+        readonly routes: SwitchRoutes;
       }
     | { readonly refusal: string }
   > {
@@ -3438,12 +3449,17 @@ export abstract class BaseMcpServer extends McpServer {
     if (profiles === undefined) {
       return { refusal: unknownProfileWords(name, []) };
     }
+    const key = this.callSessionKey();
     const target = await this.askSwitch(
-      async (key) =>
+      key,
+      async () =>
         (await profiles.target(key, name)) ?? {
           names: (await profiles.offered(key)).map((each) => each.name),
         },
     );
+    if (target === undefined) return { refusal: switchFailedWords(name) };
+    // Checked in the turn that registers: no session ends between the two.
+    this.requireLive(key);
     if (signal !== undefined) throwIfRequestAborted(signal);
     if ('names' in target) {
       return { refusal: unknownProfileWords(name, target.names) };
@@ -3460,6 +3476,7 @@ export abstract class BaseMcpServer extends McpServer {
       const toolsBefore = this.modelListing();
       const promptsBefore = this.promptListing();
       const served = this.servedRecipe;
+      let refusal: string | undefined;
       this.listsQuiet = true;
       try {
         try {
@@ -3470,19 +3487,32 @@ export abstract class BaseMcpServer extends McpServer {
           // registered again: it was registered once, so it registers
           // again.
           this.forgetUnregisteredModelTools();
-          if (served !== undefined) {
-            this.registerModelProfile(served, profiles);
+          try {
+            if (served !== undefined) {
+              this.registerModelProfile(served, profiles);
+            }
+            refusal = switchFailedWords(name);
+            this.logger.warn(
+              `UseProfile: the switch to "${name}" failed; the lists served before are served again`,
+            );
+          } catch {
+            // Served is what the two left: no profile is in force, so the
+            // next switch registers whatever it names.
+            this.forgetUnregisteredModelTools();
+            this.currentProfile = undefined;
+            refusal = switchNotUndoneWords(name);
+            this.logger.error(
+              `UseProfile: the switch to "${name}" failed, and so did serving the lists before it again`,
+            );
           }
-          this.logger.warn(
-            `UseProfile: the switch to "${name}" failed; the lists served before are served again`,
-          );
-          return { refusal: switchFailedWords(name) };
         }
       } finally {
         this.listsQuiet = false;
       }
-      this.currentProfile = { name, shows };
-      this.servedRecipe = profile;
+      if (refusal === undefined) {
+        this.currentProfile = { name, shows };
+        this.servedRecipe = profile;
+      }
       if (this.modelListing() !== toolsBefore) {
         this.sendToolListChanged();
         for (const listener of this.listChangeListeners) listener('tools');
@@ -3491,38 +3521,44 @@ export abstract class BaseMcpServer extends McpServer {
         this.sendPromptListChanged();
         for (const listener of this.listChangeListeners) listener('prompts');
       }
+      if (refusal !== undefined) return { refusal };
     }
     return {
       name,
       purpose,
       tools: [...this.modelToolsRegistered.keys(), USE_PROFILE],
+      routes: this.switchRoutes(),
     };
   }
 
   /**
-   * Asks the switch under the call's session key, through the live-key
-   * port as every store operation: refused `state_unavailable` where the
-   * session ended, also while it was asked, and
-   * `resource_store_unavailable` where the store cannot be read, its reason
-   * never stated.
+   * Asks the switch under the session key `key`, through the live-key port
+   * as every store operation: it rejects with the server's own refusals
+   * (`state_unavailable`, `resource_store_unavailable`). `undefined` where
+   * anything else failed: an internal error, whose text is stated nowhere.
    */
   private async askSwitch<T>(
-    ask: (key: SessionKey | undefined) => Promise<T>,
-  ): Promise<T> {
-    const key = this.callSessionKey();
-    const asked = async (): Promise<T> => {
-      try {
-        return await ask(key);
-      } catch {
-        throw new ServerRefusal('resource_store_unavailable');
-      }
-    };
-    if (key === undefined) return asked();
-    const answer = await this.liveSessionKeys.operate(key, asked);
-    if (!this.liveSessionKeys.isLive(key)) {
+    key: SessionKey | undefined,
+    ask: () => Promise<T>,
+  ): Promise<T | undefined> {
+    try {
+      return await (key === undefined
+        ? ask()
+        : this.liveSessionKeys.operate(key, ask));
+    } catch (error) {
+      if (serverRefusalOf(error) !== undefined) throw error;
+      this.logger.error(
+        'UseProfile: the profiles could not be asked: internal error',
+      );
+      return undefined;
+    }
+  }
+
+  /** Refused `state_unavailable` where the session of `key` ended. */
+  private requireLive(key: SessionKey | undefined): void {
+    if (key !== undefined && !this.liveSessionKeys.isLive(key)) {
       throw new ServerRefusal('state_unavailable');
     }
-    return answer;
   }
 
   /**

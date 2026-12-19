@@ -11,7 +11,7 @@
  */
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import * as fs from 'node:fs';
+import fsModule, * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
@@ -103,6 +103,8 @@ interface Started {
   /** A client of the started server; for `http`, outside a long session. */
   readonly client: Client;
   readonly lines: readonly string[];
+  /** Another client of it, sending `headers` (Streamable HTTP). */
+  connect(headers: Record<string, string>): Promise<Client>;
   stop(): Promise<void>;
 }
 interface Stopped {
@@ -154,6 +156,7 @@ async function start(
     return {
       client,
       lines,
+      connect: () => assert.fail('stdio has one client'),
       stop: async () => {
         await client.close();
         edgesLike.stdin.emit('end');
@@ -166,26 +169,30 @@ async function start(
     argv: ['--host=127.0.0.1', '--port=0', ...given],
   });
   if (server === undefined) return { exits, lines };
-  await client.connect(
-    clientTransport(
-      new StreamableHTTPClientTransport(
-        new URL(`http://127.0.0.1:${server.listeningPort()}/mcp/stream/http`),
-        {
-          requestInit: {
-            headers: {
-              'x-sap-url': 'http://127.0.0.1:9',
-              'x-sap-client': '100',
-              'x-sap-login': 'OWN_USER',
-              'x-sap-password': 'own-password',
-            },
-          },
-        },
-      ),
-    ),
+  const url = new URL(
+    `http://127.0.0.1:${server.listeningPort()}/mcp/stream/http`,
   );
+  const connect = async (to: Client, headers: Record<string, string>) => {
+    const requestInit = {
+      headers: {
+        'x-sap-url': 'http://127.0.0.1:9',
+        'x-sap-client': '100',
+        'x-sap-login': 'OWN_USER',
+        'x-sap-password': 'own-password',
+        ...headers,
+      },
+    };
+    await to.connect(
+      clientTransport(new StreamableHTTPClientTransport(url, { requestInit })),
+    );
+    return to;
+  };
+  await connect(client, {});
   return {
     client,
     lines,
+    connect: (headers) =>
+      connect(new Client({ name: 'own-2', version: '1' }), headers),
     stop: async () => {
       await client.close();
       await server.stop();
@@ -223,6 +230,8 @@ interface Answer {
 /** One session of a client: its tool calls, a `state_handle` with each over HTTP. */
 interface Session {
   call(name: string, args?: Record<string, unknown>): Promise<Answer>;
+  /** The tools the session is listed. */
+  tools(): Promise<string[]>;
 }
 
 async function call(
@@ -243,17 +252,31 @@ async function call(
 
 async function session(
   transport: Transport,
-  { client }: Started,
+  server: Started,
 ): Promise<Session> {
+  const { client } = server;
   if (transport === 'stdio') {
-    return { call: (name, args = {}) => call(client, name, args) };
+    return {
+      call: (name, args = {}) => call(client, name, args),
+      tools: () => toolNames(server),
+    };
   }
-  const opened = await call(client, 'SessionOpen', {});
+  const opened = (await toolNames(server)).includes('SessionOpen')
+    ? await call(client, 'SessionOpen', {})
+    : await call(client, 'HandlerSession', { action: 'open' });
   const { state_handle } = z
     .object({ state_handle: z.string() })
     .parse(JSON.parse(opened.text));
   return {
     call: (name, args = {}) => call(client, name, { ...args, state_handle }),
+    tools: async () => {
+      const own = await server.connect({ 'x-mcp-state-handle': state_handle });
+      try {
+        return (await own.listTools()).tools.map((tool) => tool.name);
+      } finally {
+        await own.close();
+      }
+    },
   };
 }
 
@@ -327,6 +350,96 @@ for (const transport of TRANSPORTS) {
           await refused(transport, argv),
           `[MCP] Tool profile "broken" (${uri}, ${file}): allow-actions names nothing among the core tools: "GetClas"; the server did not start`,
         );
+      }
+    });
+
+    it('a profile file that is no whole record stops the start, named by its file, with the other faults', async () => {
+      const { file } = await kept(ownProfile({ name: 'cut' }));
+      fs.writeFileSync(file, fs.readFileSync(file, 'utf8').slice(0, -20));
+      const named = path.join(directory, 'profiles', 'mine.json');
+      fs.writeFileSync(named, '{}');
+      const broken = await kept(FAULTY);
+      const line = await refused(transport);
+      for (const each of [file, named]) {
+        assert.ok(
+          line.includes(
+            `Tool profile (${each}): the file cannot be opened or is no whole record`,
+          ),
+          line,
+        );
+      }
+      assert.ok(line.includes(`"broken" (${broken.uri}, ${broken.file})`));
+    });
+
+    it('a profile file that cannot be opened stops the start; one of another kind of file does not', async () => {
+      const { file } = await kept(ownProfile({ name: 'closed' }));
+      fs.writeFileSync(path.join(directory, 'profiles', 'notes.txt'), 'x');
+      await (await started(transport)).stop();
+      fs.chmodSync(file, 0o000);
+      assert.equal(
+        await refused(transport),
+        `[MCP] Tool profile (${file}): the file cannot be opened or is no whole record; the server did not start`,
+      );
+    });
+
+    it('without script runs the profiles of a configured directory are judged all the same', async () => {
+      // The runner's own file is missing from the install.
+      const { existsSync } = fs;
+      mock.method(
+        fsModule,
+        'existsSync',
+        (file: fs.PathLike) =>
+          !(typeof file === 'string' && path.basename(file) === 'runner.js') &&
+          existsSync(file),
+      );
+      const kept1 = await kept(FAULTY);
+      const answer = await start(transport);
+      if (!('exits' in answer)) {
+        await answer.stop();
+        assert.fail('the start went on');
+      }
+      assert.deepEqual(answer.exits, [1]);
+      assert.ok(
+        answer.lines.some((line) =>
+          line.includes(`"broken" (${kept1.uri}, ${kept1.file})`),
+        ),
+        answer.lines.join('\n'),
+      );
+      fs.rmSync(kept1.file);
+      const server = await started(transport);
+      try {
+        assert.equal((await toolNames(server)).includes('RunScript'), false);
+      } finally {
+        await server.stop();
+      }
+    });
+
+    for (const form of ['--deny-actions', '--script-only-actions']) {
+      it(`${form}=UseProfile: the switch is not served and not callable`, async () => {
+        for (const argv of [[], ['--profile=support/debug']]) {
+          const server = await started(transport, [
+            ...argv,
+            `${form}=UseProfile`,
+          ]);
+          try {
+            const own = await session(transport, server);
+            assert.equal((await own.tools()).includes('UseProfile'), false);
+            const answer = await own.call('UseProfile', { name: 'tiny' });
+            assert.equal(answer.isError, true);
+            await assert.rejects(choices(server));
+          } finally {
+            await server.stop();
+          }
+        }
+      });
+    }
+
+    it('an allow list that does not name UseProfile changes nothing of the switch', async () => {
+      const server = await started(transport, ['--allow-actions=GetClass']);
+      try {
+        assert.ok((await toolNames(server)).includes('UseProfile'));
+      } finally {
+        await server.stop();
       }
     });
 
@@ -508,7 +621,9 @@ for (const transport of TRANSPORTS) {
       try {
         const own = await session(transport, server);
         await written(own, ownProfile());
-        const before = await switched(own, 'my-reads');
+        await switched(own, 'my-reads');
+        const before = await own.tools();
+        assert.ok(before.includes('GetClass'));
         const { uri } = await kept(FAULTY);
         const answer = await own.call('UseProfile', { name: 'broken' });
         assert.equal(answer.isError, true);
@@ -519,7 +634,7 @@ for (const transport of TRANSPORTS) {
           answer.text,
         );
         assert.equal(answer.text.includes(directory), false);
-        assert.deepEqual(await switched(own, 'my-reads'), before);
+        assert.deepEqual(await own.tools(), before);
         const choice = await choices(server);
         assert.equal(choice.includes('broken'), false);
       } finally {
@@ -594,6 +709,12 @@ for (const transport of TRANSPORTS) {
         const { tools } = await switched(own, 'my-reads');
         assert.ok(tools.includes('GetProgram'));
         assert.equal(tools.includes('GetClass'), false);
+        const listed = await own.tools();
+        assert.ok(listed.includes('GetProgram'));
+        assert.equal(listed.includes('GetClass'), false);
+        const answer = await own.call('GetClass', { class_name: 'ZCL_A' });
+        assert.equal(answer.isError, true);
+        assert.ok(answer.text.includes('Tool GetClass not found'), answer.text);
       } finally {
         await server.stop();
       }

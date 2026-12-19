@@ -1797,9 +1797,10 @@ export type TransportAction = (typeof TRANSPORT_ACTIONS)[number];
 /**
  * One entry of `objects`, as a constant of its own: the tool docs are read
  * from the sources as text, and a nested `default` inside the `objects`
- * property would be reported as the default of `objects` itself.
+ * property would be reported as the default of `objects` itself. Strict: a
+ * key it does not take is refused by name.
  */
-const compactMovedTransportEntry = z.object({
+const compactMovedTransportEntry = createArguments('an entry of objects', {
   object_name: z.string().describe('Object name.'),
   object_type: z
     .string()
@@ -1809,7 +1810,7 @@ const compactMovedTransportEntry = z.object({
   position: z
     .string()
     .describe(
-      "Position of the object's entry in the source task's object list.",
+      "Position of the object's entry in the source task's object list, as HandlerGet with object_type TRANSPORT and the task as transport_number lists it.",
     ),
   pgmid: z
     .string()
@@ -1915,7 +1916,7 @@ function transportProperties(actions: readonly TransportAction[]) {
       .describe(
         said(actions, {
           remove_object:
-            "required, position of the object's entry in the task's object list.",
+            "required, position of the object's entry in the task's object list, as HandlerGet with object_type TRANSPORT and the same transport_number lists it.",
         }),
       ),
     pgmid: z

@@ -536,7 +536,7 @@
       {
         "name": "CreateTransport",
         "description": "Creates a workbench or customizing transport with its description, and gives the task SAP creates with it the type asked.",
-        "schema": "507695d6d30d432f28dad1807558535e1fa7429789174ee1e008756a8bc5d06e"
+        "schema": "cb91432e455399ba87d58239acc0916b452e2da996fed7f6b9f6acd1f3277b30"
       },
       {
         "name": "CreateTransportTask",
@@ -1939,7 +1939,7 @@
       {
         "name": "HandlerTransport",
         "description": "Creates a workbench or customizing transport with its first task, of the type asked, creates a task of the type asked under an existing transport, owned by the SAP user named, adds an existing ABAP object to a transport task, so it travels with the task's transport, removes a named object from a transport task, at its position among the task's objects, moves objects from one transport task to another, each at its position in the task it leaves, sorts the objects of a transport task and merges its duplicates.",
-        "schema": "ca29e46a21c7d14eaf434f5c545587fbb80494e7c7b1bb67fe4cf5468f2bf544"
+        "schema": "f9f08162e5512e4fac5161792782438183d6b8cc27742d7a1a5c5c6ae1fe609a"
       },
       {
         "name": "HandlerLock",

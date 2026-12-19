@@ -464,6 +464,28 @@ describe('what an action does not take is refused by name, nothing sent', () => 
     }
   });
 
+  it('an entry to move refuses a key it does not take by name, nothing sent', async () => {
+    const entry = { object_name: 'ZCL_A', object_type: 'CLAS', position: '1' };
+    for (const tool of [TRANSPORT, narrowedTo('move_objects')]) {
+      for (const objects of [
+        [{ ...entry, program_id: 'LIMU' }],
+        [entry, { ...entry, program_id: 'LIMU' }],
+      ]) {
+        const { answered, sent } = await run(
+          tool,
+          { action: 'move_objects', ...MOVE_ARGS, objects },
+          [ok('')],
+        );
+        const text = JSON.stringify(answered);
+        assert.ok(
+          text.includes('program_id is not an argument of an entry of objects'),
+          text,
+        );
+        assert.deepStrictEqual(sent, []);
+      }
+    }
+  });
+
   it('a blank name inside the entries to move is refused by its place', async () => {
     const { answered, sent } = await run(
       TRANSPORT,
@@ -479,6 +501,53 @@ describe('what an action does not take is refused by name, nothing sent', () => 
     );
     assert.deepStrictEqual(sent, []);
   });
+});
+
+describe('an optional value given blank is refused, nothing sent, in both sets', () => {
+  const [FIRST] = MOVE_ARGS.objects;
+  for (const blank of ['', ' ']) {
+    for (const [action, full, given, name] of [
+      ['create_request', REQUEST, { owner: blank }, 'owner'],
+      ['create_request', REQUEST, { target_system: blank }, 'target_system'],
+      ['add_object', ADD, { pgmid: blank }, 'pgmid'],
+      ['remove_object', REMOVE, { pgmid: blank }, 'pgmid'],
+      [
+        'move_objects',
+        MOVE,
+        { objects: [FIRST, { ...FIRST, pgmid: blank }] },
+        'objects[1].pgmid',
+      ],
+    ] as const) {
+      it(`${action} ${name} ${JSON.stringify(blank)}`, async () => {
+        const args = { ...LEAST[action], ...given };
+        for (const [entry, sentArgs] of [
+          [full, args],
+          [TRANSPORT, { action, ...args }],
+          [narrowedTo(action), { action, ...args }],
+        ] as const) {
+          const { answered, sent } = await run(entry, sentArgs, [
+            ok(root('SIDK900100')),
+            ok(WITH_TASK),
+            ok(''),
+          ]);
+          const text = JSON.stringify(answered);
+          assert.ok(text.includes(`${name} is blank`), text);
+          assert.deepStrictEqual(sent, []);
+        }
+      });
+    }
+  }
+});
+
+it('position says where it is read, of the object and of an entry to move', () => {
+  const words = 'HandlerGet with object_type TRANSPORT';
+  for (const action of ['remove_object', 'move_objects'] as const) {
+    const { properties } = listedJson(
+      narrowedTo(action).toolDefinition.inputSchema,
+    );
+    const argument = action === 'remove_object' ? 'position' : 'objects';
+    assert.ok(JSON.stringify(properties?.[argument]).includes(words), action);
+  }
 });
 
 describe('narrowed to one action', () => {

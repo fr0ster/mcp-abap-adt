@@ -1,7 +1,6 @@
 /**
- * The compact tools that change nothing — seventeen of the twenty-nine: the
- * sixteen of `compactReadOnlyEntries`, and the data tool `HandlerGetData`,
- * opt-in, of `compactDataEntries`.
+ * The compact tools that change nothing: those of `compactReadOnlyEntries`,
+ * and the data tool `HandlerGetData`, opt-in, of `compactDataEntries`.
  *
  * **Why a group of its own, and why it matters what it imports.** Compact is a
  * different decomposition of the same surface: the operation is the tool and the

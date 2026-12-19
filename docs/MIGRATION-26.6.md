@@ -182,3 +182,6 @@ The other arguments keep their names. An access entry with an old name (`--deny-
 does a prefix that covered the old names alone, such as `HandlerTransportM*`; `HandlerTransport*` keeps working
 and covers every action. `HandlerTransport` also has `create_task`, `add_object` and `remove_object`: to keep them
 closed beside an open entry, allow the actions one by one or deny these three.
+
+An allow list that names the whole `HandlerCreate` starts as before and no longer covers creating requests: add
+`HandlerTransport.create_request` to it.

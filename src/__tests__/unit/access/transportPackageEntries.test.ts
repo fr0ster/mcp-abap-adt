@@ -1,5 +1,6 @@
 /**
- * A transport entry of type `DEVC` (any case, whatever its program id:
+ * A transport entry whose type starts with `DEVC` (any case, `DEVC/K`
+ * included, whatever its program id:
  * absent, blank, whitespace, `R3TR` or another) names a package and
  * checks that package against the allowed packages before anything is sent:
  * each `objects[]` entry of `MoveTransportObjects`, the `object_name` of
@@ -110,6 +111,10 @@ for (const [tool, MOVE] of [
       { object_type: 'DEVC', pgmid: '' },
       { object_type: 'DEVC', pgmid: '   ' },
       { object_type: 'DEVC', pgmid: 'LIMU' },
+      { object_type: 'DEVC/K' },
+      { object_type: ' devc/k ' },
+      { object_type: 'DEVC K' },
+      { object_type: 'DEVCX' },
     ]) {
       it(`refuses an outside package entry ${JSON.stringify(entry)}, nothing sent`, async () => {
         const { answer, requests } = await callOnce(tool, {
@@ -174,6 +179,10 @@ for (const [tool, own] of [
       { object_type: 'DEVC', pgmid: '' },
       { object_type: 'DEVC', pgmid: '   ' },
       { object_type: 'DEVC', pgmid: 'LIMU' },
+      { object_type: 'DEVC/K' },
+      { object_type: ' devc/k ' },
+      { object_type: 'DEVC K' },
+      { object_type: 'DEVCX' },
     ]) {
       it(`refuses an outside package ${JSON.stringify(entry)}, nothing sent`, async () => {
         const { answer, requests } = await callOnce(tool, {

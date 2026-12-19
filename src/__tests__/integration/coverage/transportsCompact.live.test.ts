@@ -472,7 +472,7 @@ liveSuite(
       assert.ok(logLines(requestLog).length > 0, requestLog.text);
     });
 
-    it('a removal at a position that is another entry by now takes no other entry off', async () => {
+    it('a removal at a position that is another entry by now takes no other entry off', async (t) => {
       const plan = await prepareRequestCreate();
       const { request, task } = await ownRequest(
         plan,
@@ -499,12 +499,27 @@ liveSuite(
         position: first.position,
       });
       const left = {
-        refused: removed.isError,
-        first: (await entriesOn(task, ENTERED)).length,
-        second: (await entriesOn(task, SHIFTED)).length,
+        at: await entriesOn(task, ENTERED),
+        named: await entriesOn(task, SHIFTED),
       };
+      const happened = [
+        removed.isError === true ? 'refused' : 'accepted',
+        left.named.length === 0
+          ? 'the entry named is gone'
+          : 'the entry named stays',
+        left.at.length === 0
+          ? 'the entry at the position is gone'
+          : 'the entry at the position stays',
+      ].join('; ');
+      const shown = JSON.stringify({
+        happened,
+        before: { at: first, named: second },
+        left,
+        answer: removed.text,
+      });
+      t.diagnostic(shown);
       // The entry at that position is not the one named: it stays.
-      assert.equal(left.first, 1, JSON.stringify({ left, text: removed.text }));
+      assert.equal(left.at.length, 1, shown);
     });
   },
 );

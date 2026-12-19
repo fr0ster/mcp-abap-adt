@@ -45,6 +45,7 @@ import {
   readingAt,
   wireAnswer,
 } from '../../../lib/detail';
+import { blankOptional } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { detailOf, levelOf } from '../../../lib/strategies/detail';
 import {
@@ -117,7 +118,7 @@ export const TOOL_DEFINITION = {
       .string()
       .optional()
       .describe(
-        "Target system for transport (optional, e.g., 'PRD', 'QAS'). If not provided or empty, uses 'LOCAL'",
+        "Target system for transport (optional, e.g., 'PRD', 'QAS'). If not provided, uses 'LOCAL'",
       ),
     owner: z
       .string()
@@ -170,11 +171,13 @@ async function answeredCreateTransport(
   if (!args?.description) {
     return return_error(new Error('description is required'));
   }
+  const blank = blankOptional(args, ['owner', 'target_system']);
+  if (blank !== undefined) return return_error(new Error(blank));
 
   const detail = detailOf(args);
   // SAP stores user ids in upper case: a lower-case owner is refused as an
   // unknown user (400, measured), so the id is sent upper-cased.
-  const owner = args.owner?.trim().toUpperCase() || undefined;
+  const owner = args.owner?.trim().toUpperCase();
 
   const taskType = args.task_type ?? 'S';
   // The request's task: SAP creates it Unclassified (`CL_CTS_ADT_RES_OBJ_RECORD`

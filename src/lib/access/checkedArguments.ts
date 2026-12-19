@@ -107,8 +107,8 @@ const ACTIVATION_ADT_TYPE = 'object_adt_type';
 /**
  * The tools that send transport entries, each `pgmid` `type` `name`: a move
  * sends a list, `objects[]` of `object_name`, `object_type` and `pgmid`; an
- * add or a remove one object by the same arguments. An entry of type
- * `DEVC` names a package, whatever its program id (`pgmid`).
+ * add or a remove one object by the same arguments. An entry whose
+ * type starts with `DEVC` names a package, whatever its program id (`pgmid`).
  */
 const TRANSPORT_LIST_TOOLS: ReadonlySet<string> = new Set([
   'MoveTransportObjects',
@@ -357,12 +357,13 @@ function activationValues(
 }
 
 /**
- * Whether a transport entry names a package: its type `DEVC`, trimmed and in
- * any case. The program id is not read: a `DEVC` entry under any program id
- * is checked.
+ * Whether a transport entry names a package: its type, trimmed and in any
+ * case, starts with `DEVC`. So `DEVC/K` is a package too, and a type that is
+ * none only makes the check stricter. The program id is not read: such an
+ * entry is checked under any.
  */
 function namesPackageEntry(entry: ToolArgs): boolean {
-  return named(entry, OBJECT_TYPE) === PACKAGE_DIRECTORY_TYPE;
+  return named(entry, OBJECT_TYPE)?.startsWith(PACKAGE_DIRECTORY_TYPE) ?? false;
 }
 
 /**

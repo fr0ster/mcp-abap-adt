@@ -50,10 +50,11 @@ The profile is generated from its use cases. The use case itself is our source, 
 all that is stated** (owner): with its tools, and the guides a prompt names, the model decides how to reach the goal. Neither
 a use case nor a guide is something to choose.
 
-- **analysis (14):** explain unfamiliar code; assess the impact of a change; write a specification; review a change
-  before activation; find a business rule; find the enhancements and BAdIs of a process; trace a field; find a reusable
-  API; check a transport's contents; what changed between versions; explain a RAP application or OData service; overview
+- **analysis (13):** explain unfamiliar code; assess the impact of a change; write a specification; review a change, of one
+  object before activation or of a whole transport; find a business rule; find the enhancements and BAdIs of a process;
+  trace a field; find a reusable API; what changed between versions; explain a RAP application or OData service; overview
   of a package; which authorizations the code checks; check data against an assumption.
+  A use case is a goal; a single check on the way to one is not (owner: reading a transport's contents belongs to the review).
 - **development (19):** create a report; change a report; ALV report; create a class or interface; change a class;
   function module; dictionary objects; CDS view; RAP application, with AMDP when needed; OData UI service; OData Web
   API; change the class of an existing BAdI implementation; write and run tests; fix ATC findings; prepare a transport;
@@ -63,6 +64,21 @@ a use case nor a guide is something to choose.
   (script).
 - **workaround:** what ADT does not offer, done by a script or a driver class; releasing a lock is one. Its own design
   comes later; the present workaround page and its library scripts stay.
+
+- **tiny (4)** (owner: writing these is a use case too, and its profile is the one with the resource tools): write a script; write
+  a prompt; write a guide; write a profile. Each covers a new one and a change of a stored one. A user's own use case is a goal
+  with its parameters, profile and guides, which is what a prompt holds: it is stored as one. `tiny` keeps its list (scripts,
+  guides, resources); the build checks that it holds every tool the four call. A prompt of theirs names `tiny`; every shipped
+  profile holds these tools beside its own, so the switch is asked for only where the profile in use lacks one, as a user's own
+  may, and the four are listed under every profile. Such a prompt states the format it asks for (the keys, an example), from the
+  same source as the refusal of a faulty one, so the model needs no guide for it; a script's keeps to the scripts guide, which
+  stays. **The model knows where and how to save** (owner), with a prompt or without one: each of the four names the call that
+  writes it, and the tools' own texts say where it is kept on this server (for the session, or for every session where a
+  directory is configured), that saving gives a URI and never overwrites, and that a change is a new copy and the discard of the
+  old one. `WriteScript` takes the same `scope` as `WriteResource`; today it has none and does not say where the script goes. **Each server writes for itself** (owner):
+  core and compact have the four in their own words, with examples of their own tools; what is written there carries that
+  server's `tools`, and names the profile in use unless the user's goal needs another. Under `tiny` that is a prompt for `tiny`:
+  a goal reached by scripts.
 
 **One description each, as data:** its name, its group, the goal in a user's words with the variants it covers (create and
 change, one object or a package), the parameters its prompt takes (the object, the package, the request, …), and the calls that reach it on core and on compact, each with example arguments. A
@@ -108,8 +124,10 @@ users add theirs (section 4).
   one is needed. They
   take the place of the twelve pages' tools prompts; the prompts that run a library script stay. A prompt is the user's to pick;
   the model is not shown the list.
-- **The text** states the goal with the values given, asks the model to switch with `UseProfile` where another profile is in use, and names the guides to
-  read. Getting a prompt changes nothing on the server. Where `UseProfile` is not served, only the prompts of the profile in use
+- **The text is structured with XML tags**, one per section, as Anthropic's prompting guide recommends (owner), ours and the users' alike: `<goal>`, the
+  values given in `<arguments>`, `<profile>` and, where needed, `<guides>`. Around them it asks the model to switch with
+  `UseProfile` where another profile is in use and to
+  read the guides named. Getting a prompt changes nothing on the server. Where `UseProfile` is not served, only the prompts of the profile in use
   are listed.
 
 The start instructions and the answer of `UseProfile` name the profile and its purpose. A sentence of the twelve pages that says what
@@ -145,16 +163,33 @@ resources in memory and global ones in `MCP_RESOURCE_DIR`; an embedder may give 
 - **A profile** is a YAML document: `name`, `purpose`, `tools` (`core` or `compact`), `allow-actions`. It names no guide. It has no `deny-actions`: a profile is the list of what it shows, and what is forbidden stands in the
   restrictions. `tools` is needed because one store may serve both families, whose tool
   names differ; a server offers only the profiles of its own.
-- **A prompt** is checked only as far as it is structured (owner). One Markdown document; its optional frontmatter holds `name` and,
-  each optional, `description`, `tools` (`core` or `compact`), `profile`, `guides` (URIs) and `arguments` (each a name and a
-  description). Only what the frontmatter states is checked: its keys and their form, that the profile and the guides exist, a free
-  name. The body is the user's own: never judged, no warning. Judging a text would take a
-  model; every check of ours is deterministic, at start and at the write alike (owner). The same holds for a guide's text. The values given are appended by name; there is no template language.
+- **A prompt** is written in our own format, the simplest for us (owner): a frontmatter, read by the same code as a guide's, and
+  below it the text.
+
+  ```
+  ---
+  name: check-order-change
+  description: What a change of an order class affects
+  arguments:
+    - name: object
+      description: The class changed
+      required: true
+  profile: analysis
+  guides: [mcp-abap://resource/…]
+  ---
+  Say who is affected by the change and what to test.
+  ```
+
+  Every key is optional, `tools` (`core` or `compact`) too. Only what the frontmatter states is checked: its keys and their form,
+  that the profile and the guides exist, a free name. The text is the user's own: passed to the model as written, never judged, no
+  warning. A model would be needed to judge a text; every check of ours is deterministic, at start and at the write alike (owner).
+  The same holds for a guide's text. Getting the prompt gives the model the sections in XML tags, as ours (section 3), the text
+  as `<goal>`; there is no template language.
   Without `tools` it is listed on both families, and a profile it names is a shipped one.
   With a `name` it is listed in `prompts/list` beside ours, and the server sends `prompts/list_changed` when one is stored or
-  discarded. Text without a frontmatter is stored as it is and read by its URI; having no name, it is not listed. Over Streamable
-  HTTP, where a prompt request carries no long session, the global ones only. A global prompt names a shipped or a global profile
-  and guide.
+  discarded. Text without a frontmatter, or without a name, is stored and read by its URI, not listed. Over Streamable HTTP,
+  where a prompt request carries no long session, the global ones only. A global prompt names a shipped or a global profile and
+  guide.
 - **Names.** A shipped name, a name of the YAML key, or one already stored in reach is refused. A session's own profile
   wins over a global one of the same name written later by somebody else.
 - **The bound.** A profile shows less, never more: the set and the restrictions decide what may be called.
@@ -163,16 +198,16 @@ resources in memory and global ones in `MCP_RESOURCE_DIR`; an embedder may give 
   again when its text changed. `choose-profile` lists the stored ones too; over Streamable HTTP, where a prompt carries
   no long session, the global ones only. `--profile` takes a global one.
 - **YAML profiles** gain `purpose` with the same meaning.
-- **An embedder's store** written before 26.6.0 keeps working for the old kinds; what it refuses is answered as
-  refused. The check of stored profiles is one library function over what the store lists without a session; our
+- **An embedder's store** states the kinds it keeps in its scopes; the server offers those alone and refuses the others in
+  words. Compatibility with the stores of 26.5 is not kept (owner): such a store takes the wider type. The check of stored profiles is one library function over what the store lists without a session; our
   launchers call it, an embedder may.
 - **A read-only `MCP_RESOURCE_DIR`** that starts today still starts: the new directories are made at the first write.
 
 **Faults.** A fault is: a tool or selector value this family does not have (either set, either transport, data tools on),
-no `allow-actions` in a profile, a taken name, an unknown key; in a prompt only what its frontmatter states. A tool only this launch does not serve is
+no `allow-actions` in a profile, a taken name, an unknown key; in a prompt only its frontmatter. A tool only this launch does not serve is
 no fault.
 
-- **At the write** a faulty profile, guide or prompt frontmatter is refused, and the answer names every fault.
+- **At the write** a faulty profile or frontmatter of a guide or a prompt is refused, and the answer names every fault.
 - **The shipped profiles** are checked at build: a tool a use case calls that its family does not have fails the build.
 - **At the start** every user's profile is checked, selected or not (owner: a later switch to a faulty one would cost the
   session): the YAML ones and every global stored one of this family; the frontmatter of every

@@ -1,8 +1,8 @@
 /**
  * The shipped profiles as the server serves them, and the recorded grants for
- * each tool set. `analysis` is made from its use cases
- * (`useCaseProfiles.test.ts`); the two others still from the former pages,
- * and the suites over those pages' grants go with them.
+ * each tool set. `analysis` and `development` are made from their use cases
+ * (`useCaseProfiles.test.ts`); `support` still from the former pages, and
+ * the suites over those pages' grants go with them.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -24,7 +24,7 @@ import { scriptLibraryProvider } from '../../../script-library/src/provider';
 import { repositoryRoot } from '../../../src/__tests__/helpers/repoRoot';
 import { parseAllowedEntry } from '../../../src/lib/access/deniedActions';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
-import { grantsOf } from '../formerProfiles';
+import { formerGrants, grantsOf } from '../formerProfiles';
 import {
   guidesProvider,
   PROMPT_ROWS,
@@ -68,7 +68,7 @@ const PROFILE_OF: Readonly<Record<UseCaseGroup, string>> = {
 };
 
 /** The groups whose profile is still made from the former pages. */
-const FORMER_GROUPS: readonly UseCaseGroup[] = ['development', 'support'];
+const FORMER_GROUPS: readonly UseCaseGroup[] = ['support'];
 
 /** The shipped use case `<group>/<name>`. */
 function useCase(id: string): UseCase {
@@ -411,9 +411,9 @@ describe('use-case routes under their shipped profiles', () => {
         ? [
             'HandlerCreate.INCLUDE',
             'HandlerCheckRun.FUNCTION_GROUP',
-            'HandlerUpdate.UNIT_TEST',
+            'HandlerUpdate.LOCAL_TEST_CLASS',
           ]
-        : ['CreateInclude', 'CheckFunctionGroup', 'CreateUnitTest']) {
+        : ['CreateInclude', 'CheckFunctionGroup', 'UpdateLocalTestClass']) {
         assert.ok(profile.allow.includes(grant), grant);
       }
       for (const grant of [
@@ -693,7 +693,7 @@ describe('the shipped tool profiles', () => {
       [
         compactSet,
         compactReadOnlySet,
-        ['HandlerProfileRun.CLASS', 'HandlerProfileRun.PROGRAM'],
+        ['HandlerProfileRun'],
         'HandlerCreate.CLASS',
       ],
     ] as const) {
@@ -918,7 +918,7 @@ describe('a profile and the pages the server serves', () => {
     });
   }
 
-  it('under ro development takes nothing from change-activate, which is not served there', async () => {
+  it('under ro the pages of development give nothing of change-activate, which is not served there', async () => {
     for (const [ro, rw, only] of [
       [fullReadOnlyToolSet, fullToolSet, 'RunUnitTest'],
       [compactReadOnlySet, compactSet, 'HandlerUnitTestRun'],
@@ -931,7 +931,7 @@ describe('a profile and the pages the server serves', () => {
               `${PAGE}usecase/development/change-activate`,
               view,
             ) !== undefined,
-          allow: shippedProfiles(view, library).get('development')?.allow ?? [],
+          allow: formerGrants(view, 'development', library)?.allow ?? [],
           tool: view.modelTools.has(only),
         };
       };

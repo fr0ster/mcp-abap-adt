@@ -907,15 +907,24 @@ tool, the start stops and names the entries this launch does not serve; any othe
 the available guide, resource, session and script-run tools beside its SAP tools. A script can call
 what the launch's restrictions allow, whatever the profile.
 
-`analysis` holds the tools its 14 tasks call: explain unfamiliar code, assess the impact of a change,
-write a specification, review a change before activation, find a business rule, find the enhancements
-and BAdIs of a process, trace a field, find a reusable API, check a transport's contents, compare
-versions, explain a RAP application or an OData service, describe a package, find the authorizations
-the code checks, and check data against an assumption. Tools of no use apart come together, such as
+`analysis` holds the tools its 10 tasks call: explain a development, write a specification, examine a
+change of an object or a whole transport, find a business rule, find the enhancements and BAdIs of a
+process, trace a field, find a reusable API, describe a package, find the authorizations the code
+checks, and check data against an assumption. Tools of no use apart come together, such as
 the list of stored ATC results with the read of one. It grants only `[read-only]` SAP
 tools, under `--set rw` too.
 
-`development` and `support` serve the tools named in the steps of its group's pages the set serves, including the steps of any workaround
+`development` holds the tools its 9 tasks call: write or change code, build a data model, build a RAP
+application or an OData service, write and run tests, correct the findings of ATC and activation errors,
+prepare a transport, restore an earlier version, delete objects, and work with abapGit. An object is read,
+checked and activated with the tools that come with its change, on compact under its lock too, and what
+was written is run, tested and debugged. It changes no variable of a debugged program and ends none:
+`support` does. The last two tasks go by a script, so the profile shows no tool that deletes an object
+or calls abapGit; a script reaches them under `--set rw`, as far as the restrictions allow. The task page
+`development/change-activate` still names tools that this profile does not hold, such as the reads of one unit by name
+on core: `--profile full` shows them.
+
+`support` serves the tools named in the steps of its group's pages the set serves, including the steps of any workaround
 those steps link; a step that says to work in one script grants none of the tools the script calls.
 Tool hints grant nothing. A background run keeps the result tools where served. On compact a profile
 grants an action or object type by its value, such as `HandlerGet.PROGRAM`.
@@ -923,12 +932,12 @@ grants an action or object type by its value, such as `HandlerGet.PROGRAM`.
 | Profile | Scope | core | compact | with `--set ro` |
 |---|---|---|---|---|
 | `analysis` | Understand code and data without changing them: explain an object or a package, assess the impact of a change, trace a field, check authorizations and quality. | yes | yes | yes |
-| `development` | Create, change and activate objects, run code, prepare transports. | yes | yes | yes |
+| `development` | Create, change and activate objects, run, test and debug the code, correct findings, prepare transports. | yes | yes | yes |
 | `support` | Find a fault: diagnose a dump or an incident, debug running code, find where a run spends its time. | yes | yes | yes |
 
 The table covers stdio and Streamable HTTP. The steps available on a launch depend on the SAP
 system type, tool set and access restrictions. Under `--set ro`, `development` starts and is offered
-without its writing tools: it still runs code.
+without its writing tools: it still reads, runs code and unit tests, runs ATC and debugs.
 
 Workaround pages are guides. `support/script-generation` is also a guide and has the
 `support-script-generation-script` prompt. Startup profile selection accepts the names in the

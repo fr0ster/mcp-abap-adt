@@ -89,7 +89,7 @@ system or a set leaves a profile a part of a cluster; where a compact profile ac
 `HandlerGet`, which reads the result, or an example names an ADT code its profile does not open; and where `development` would change a debug variable or end the debugged
 program, itself or by a script, which `support` alone does. It lists the members no use case calls. With the variable `CI`
 set it writes nothing and ends with the name of a file that is not current.
-`analysis` is made so; `development` and `support` have no use case yet and take their tools from their
+`analysis` and `development` are made so; `support` has no use case yet and takes its tools from its
 pages (`src/formerProfiles.ts`).
 
 ## The tables

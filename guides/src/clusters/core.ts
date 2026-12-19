@@ -29,10 +29,11 @@ export const CORE_CLUSTERS: FamilyClusters = {
       members: ['UpdateFunctionModule', 'CheckFunctionModule'],
       writes: ['UpdateFunctionModule'],
     },
+    // An include of a group is checked with the group; its update takes no check of its own.
     {
-      name: 'change-function-group',
-      members: ['UpdateFunctionGroup', 'CheckFunctionGroup'],
-      writes: ['UpdateFunctionGroup'],
+      name: 'change-function-include',
+      members: ['UpdateFunctionInclude', 'CheckFunctionGroup'],
+      writes: ['UpdateFunctionInclude'],
     },
     {
       name: 'change-ddl',
@@ -335,7 +336,7 @@ export const CORE_CLUSTERS: FamilyClusters = {
     'UpdateLocalTestClass',
     'UpdateInclude',
     'UpdateIncludeMetadata',
-    'UpdateFunctionInclude',
+    'UpdateFunctionGroup',
     'UpdateTypeGroup',
     'UpdateTextElements',
     'UpdateBehaviorImplementation',

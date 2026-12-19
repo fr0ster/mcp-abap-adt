@@ -688,7 +688,8 @@ for (const [label, start] of [
       );
       assert.deepEqual(
         writing.prompts.filter((name) => OPERATIONS.includes(name)),
-        ['create', 'get', 'update', 'activate', 'check'],
+        // It activates by `ActivateObjects`, which no prompt of one type names.
+        ['create', 'get', 'update', 'check'],
       );
     });
 

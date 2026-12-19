@@ -42,6 +42,10 @@ afterEach(() => {
 
 const SYSTEM_KINDS = ['onprem', 'cloud'] as const;
 
+const DEVELOPMENT = SHIPPED_USE_CASES.filter(
+  ({ group }) => group === 'development',
+);
+
 const REGENERATE =
   'guides/src/profilePieces.ts differs from its sources: run `npm run pieces:generate` and commit the result';
 
@@ -145,10 +149,24 @@ describe('the committed profiles', () => {
 });
 
 describe('the shipped use cases', () => {
-  it('are the 10 of analysis, each with a name of its own and calls on both families', () => {
+  it('are the 10 of analysis and the 9 of development, each with a name of its own and calls on both families', () => {
     assert.equal(
       SHIPPED_USE_CASES.filter(({ group }) => group === 'analysis').length,
       10,
+    );
+    assert.deepEqual(
+      DEVELOPMENT.map(({ name }) => name),
+      [
+        'write-code',
+        'build-data-model',
+        'build-service',
+        'test-code',
+        'fix-findings',
+        'prepare-transport',
+        'restore-version',
+        'delete-objects',
+        'use-abapgit',
+      ],
     );
     assert.equal(
       new Set(SHIPPED_USE_CASES.map(({ name }) => name)).size,
@@ -248,6 +266,197 @@ describe('the shipped use cases', () => {
         );
       }
     }
+  });
+});
+
+describe('the use cases of development', () => {
+  /** The grants its use cases call in the family, a script's calls apart. */
+  const called = (
+    { name, family }: (typeof FAMILIES)[number],
+    useCase: UseCase,
+  ): ReadonlySet<string> =>
+    new Set(
+      useCase[name]
+        .filter(({ inScript }) => inScript !== true)
+        .map((call) => grantOf(family, useCase, call)),
+    );
+  const profileOf = (name: Family): readonly string[] => {
+    const made = PROFILE_PIECES[name].development;
+    assert.ok(made);
+    return made;
+  };
+
+  it('writing code, building a data model and a service are asked for in words, the object and the package as wished', () => {
+    for (const { name, arguments: taken } of DEVELOPMENT.slice(0, 3)) {
+      assert.deepEqual(
+        taken.map((argument) => [argument.name, argument.required]),
+        [
+          ['request', true],
+          ['object', false],
+          ['package', false],
+        ],
+        name,
+      );
+    }
+  });
+
+  it('a deletion and abapGit go by script, and no other use case grants their writes', () => {
+    for (const useCase of DEVELOPMENT) {
+      const byScript = ['delete-objects', 'use-abapgit'].includes(useCase.name);
+      for (const { name } of FAMILIES) {
+        if (byScript) {
+          assert.ok(
+            useCase[name].every(({ inScript }) => inScript === true),
+            `${name}: ${useCase.name}`,
+          );
+        }
+      }
+    }
+    for (const { name } of FAMILIES) {
+      assert.deepEqual(
+        profileOf(name).filter(
+          (grant) =>
+            grant.startsWith('Delete') ||
+            grant.startsWith('HandlerDelet') ||
+            grant.includes('AbapGit'),
+        ),
+        [],
+        name,
+      );
+    }
+  });
+
+  for (const of of FAMILIES) {
+    const core = of.name === 'core';
+
+    it(`${of.name}: what runs the code written has the debugger beside it`, () => {
+      const [runs, debug] = core
+        ? [
+            ['RuntimeRunClass', 'RunAbapUnit'],
+            ['DebugStartListener', 'DebugGetVariables', 'DebugStep'],
+          ]
+        : [
+            ['HandlerProfileRun', 'HandlerUnitTestRun'],
+            [
+              'HandlerDebugSession.listen',
+              'HandlerDebugMaintain.getVariables',
+              'HandlerDebugStep.stepOver',
+            ],
+          ];
+      const running = DEVELOPMENT.filter((useCase) => {
+        const grants = called(of, useCase);
+        return runs.some((run) => grants.has(run));
+      });
+      assert.ok(running.length > 0);
+      for (const useCase of running) {
+        const grants = called(of, useCase);
+        for (const tool of debug) {
+          assert.ok(grants.has(tool), `${useCase.name}: ${tool}`);
+        }
+      }
+    });
+
+    it(`${of.name}: what it changes it reads, by the same kind`, () => {
+      const made = profileOf(of.name);
+      const reads = made.flatMap((grant) => {
+        if (grant.startsWith('HandlerUpdatePartial.')) {
+          return [grant.replace('HandlerUpdatePartial', 'HandlerGetPartial')];
+        }
+        if (grant.startsWith('HandlerUpdate.')) {
+          return [grant.replace('HandlerUpdate', 'HandlerGet')];
+        }
+        return grant.startsWith('Update')
+          ? [grant.replace('Update', 'Get')]
+          : [];
+      });
+      assert.ok(reads.length > 20);
+      assert.deepEqual(
+        reads.filter((read) => !made.includes(read)),
+        [],
+      );
+    });
+
+    it(`${of.name}: holds what its clusters missed`, () => {
+      const made = profileOf(of.name);
+      assert.deepEqual(
+        (core
+          ? [
+              'CheckMetadataExtension',
+              'CheckTableType',
+              'CheckDataElement',
+              'CheckDomain',
+              'DebugDeleteBreakpoint',
+            ]
+          : [
+              'HandlerUpdate.LOCAL_MACROS',
+              'HandlerUpdatePartial.INTERFACE',
+              'HandlerUpdatePartial.FUNCTION_MODULE',
+              'HandlerCheckRun.METADATA_EXTENSION',
+              'HandlerCheckRun.FUNCTION_GROUP',
+              'HandlerActivate.BEHAVIOR_IMPLEMENTATION',
+            ]
+        ).filter((grant) => !made.includes(grant)),
+        [],
+      );
+    });
+
+    it(`${of.name}: under ro it reads, runs, tests, checks and debugs, and locks nothing`, async () => {
+      const ro = TOOL_SETS[`${of.name}-ro`];
+      assert.ok(ro);
+      for (const transport of ['stdio', 'http'] as const) {
+        const under = servedTools(
+          await viewOf(ro, { transport }),
+          profileOf(of.name),
+        );
+        assert.deepEqual(
+          under.filter((grant) => !of.family.underRo.has(grant)),
+          [],
+        );
+        assert.deepEqual(
+          under.filter((grant) => grant.startsWith('HandlerLock')),
+          [],
+        );
+        for (const kept of core
+          ? [
+              'GetClass',
+              'RuntimeRunClass',
+              'RunAbapUnit',
+              'GetUnitTestResult',
+              'RunATC',
+              'GetATCFindings',
+              'DebugStartListener',
+              'DebugStop',
+            ]
+          : [
+              'HandlerGet.CLASS',
+              'HandlerProfileRun',
+              'HandlerUnitTestRun',
+              'HandlerUnitTestResult',
+              'HandlerSystem.atc_run',
+              'HandlerSystem.atc_findings',
+              'HandlerDebugSession.listen',
+              'HandlerDebugSession.end',
+            ]) {
+          assert.ok(under.includes(kept), `${transport}: ${kept}`);
+        }
+      }
+    });
+  }
+
+  it('compact: a use case that activates reads the result of the run', () => {
+    let activating = 0;
+    for (const { name, compact } of DEVELOPMENT) {
+      if (!compact.some(({ tool }) => tool === 'HandlerActivate')) continue;
+      activating += 1;
+      assert.ok(
+        compact.some(
+          ({ tool, args }) =>
+            tool === 'HandlerGet' && args.part === 'activation_results',
+        ),
+        name,
+      );
+    }
+    assert.ok(activating >= 4);
   });
 });
 

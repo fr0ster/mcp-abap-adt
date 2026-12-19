@@ -5,7 +5,8 @@
  * and the tool cards — is asked of them once for the server, whatever the
  * number of requests. Counted at the providers, so no clock decides. A
  * session that switches its profile selects once more, at the switch, for
- * itself alone; another server selects for itself.
+ * itself alone; another server selects for itself. On core and on compact,
+ * whose requests this cost the most.
  *
  * Runs in the unit suite: the real Streamable HTTP server on 127.0.0.1:0
  * beside an ADT stand-in; nothing leaves the machine.
@@ -13,7 +14,12 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import type { ResourceProvider } from '@mcp-abap-adt/lib/embeddable';
-import { fullToolSet, restrictedStart } from '@mcp-abap-adt/lib/tool-set';
+import {
+  fullToolSet,
+  restrictedStart,
+  type ToolSet,
+} from '@mcp-abap-adt/lib/tool-set';
+import { compactToolSets } from '../../../../compact/src/launcher';
 import {
   type AdtStandIn,
   adtStandIn,
@@ -97,7 +103,10 @@ interface RpcAnswer {
 }
 
 /** A server under the launcher's `tiny`, its switch beside it, on the counted providers. */
-async function served(asked: Asked): Promise<{
+async function served(
+  asked: Asked,
+  toolSet: ToolSet = fullToolSet,
+): Promise<{
   rpc(
     method: string,
     params?: Record<string, unknown>,
@@ -109,7 +118,7 @@ async function served(asked: Asked): Promise<{
   Object.assign(owner, { resources: new MemoryResourceStore() });
   const start = launcherStart(
     {},
-    fullToolSet,
+    toolSet,
     'http',
     { dataTools: false },
     {
@@ -123,7 +132,7 @@ async function served(asked: Asked): Promise<{
   );
   assert.ok(!('refusal' in start));
   const { registry } = restrictedStart(
-    fullToolSet,
+    toolSet,
     'http',
     { dataTools: false },
     undefined,
@@ -176,77 +185,85 @@ const none = (): Asked => ({
   toolCards: 0,
 });
 
-describe('what the providers serve from the start of a Streamable HTTP server', () => {
-  it('is selected once for the server, whatever the number of requests', async () => {
-    const asked = none();
-    const http = await served(asked);
-    try {
-      const tools = await http.rpc('tools/list');
-      const prompts = await http.rpc('prompts/list');
-      assert.deepEqual(asked, ONCE);
-      for (let request = 0; request < 3; request += 1) {
-        assert.deepEqual((await http.rpc('tools/list')).result, tools.result);
-        assert.deepEqual(
-          (await http.rpc('prompts/list')).result,
-          prompts.result,
-        );
-        await http.rpc('tools/call', {
-          name: 'FindTool',
-          arguments: { query: 'class' },
-        });
-      }
-      assert.deepEqual(asked, ONCE);
-    } finally {
-      await http.stop();
-    }
-  });
+/** Each family's `rw` set, and the call that opens its long session. */
+const FAMILIES = [
+  ['core', fullToolSet, 'SessionOpen', {}],
+  ['compact', compactToolSets.rw, 'HandlerSession', { action: 'open' }],
+] as const;
 
-  it('is selected once more at a profile switch, for its session alone', async () => {
-    const asked = none();
-    const http = await served(asked);
-    try {
-      const start = await http.rpc('tools/list');
-      const opened = await http.rpc('tools/call', {
-        name: 'SessionOpen',
-        arguments: {},
-      });
-      const content = opened.result?.content;
-      assert.ok(Array.isArray(content));
-      const { state_handle: handle } = JSON.parse(String(content[0].text));
-      assert.equal(typeof handle, 'string');
-      assert.deepEqual(asked, ONCE);
-      const switched = await http.rpc('tools/call', {
-        name: 'UseProfile',
-        arguments: {
-          name: 'analytics/understand-development',
-          state_handle: handle,
-        },
-      });
-      assert.notEqual(
-        switched.result?.isError,
-        true,
-        JSON.stringify(switched.result),
-      );
-      const TWICE: Asked = {
-        scriptInterfaces: 2,
-        prompts: 2,
-        guidePages: 2,
-        toolCards: 2,
-      };
-      assert.deepEqual(asked, TWICE);
-      const inSession = await http.rpc('tools/list', {}, handle);
-      assert.notDeepEqual(inSession.result, start.result);
-      // Any other request is served the start's, as before the switch.
-      assert.deepEqual((await http.rpc('tools/list')).result, start.result);
-      assert.deepEqual(
-        (await http.rpc('tools/list', {}, handle)).result,
-        inSession.result,
-      );
-      assert.deepEqual(asked, TWICE);
-    } finally {
-      await http.stop();
-    }
-  });
+describe('what the providers serve from the start of a Streamable HTTP server', () => {
+  for (const [family, toolSet, opener, open] of FAMILIES) {
+    it(`is selected once for the server, whatever the number of requests (${family})`, async () => {
+      const asked = none();
+      const http = await served(asked, toolSet);
+      try {
+        const tools = await http.rpc('tools/list');
+        const prompts = await http.rpc('prompts/list');
+        assert.deepEqual(asked, ONCE);
+        for (let request = 0; request < 3; request += 1) {
+          assert.deepEqual((await http.rpc('tools/list')).result, tools.result);
+          assert.deepEqual(
+            (await http.rpc('prompts/list')).result,
+            prompts.result,
+          );
+          await http.rpc('tools/call', {
+            name: 'FindTool',
+            arguments: { query: 'class' },
+          });
+        }
+        assert.deepEqual(asked, ONCE);
+      } finally {
+        await http.stop();
+      }
+    });
+
+    it(`is selected once more at a profile switch, for its session alone (${family})`, async () => {
+      const asked = none();
+      const http = await served(asked, toolSet);
+      try {
+        const start = await http.rpc('tools/list');
+        const opened = await http.rpc('tools/call', {
+          name: opener,
+          arguments: open,
+        });
+        const content = opened.result?.content;
+        assert.ok(Array.isArray(content));
+        const { state_handle: handle } = JSON.parse(String(content[0].text));
+        assert.equal(typeof handle, 'string');
+        assert.deepEqual(asked, ONCE);
+        const switched = await http.rpc('tools/call', {
+          name: 'UseProfile',
+          arguments: {
+            name: 'analytics/understand-development',
+            state_handle: handle,
+          },
+        });
+        assert.notEqual(
+          switched.result?.isError,
+          true,
+          JSON.stringify(switched.result),
+        );
+        const TWICE: Asked = {
+          scriptInterfaces: 2,
+          prompts: 2,
+          guidePages: 2,
+          toolCards: 2,
+        };
+        assert.deepEqual(asked, TWICE);
+        const inSession = await http.rpc('tools/list', {}, handle);
+        assert.notDeepEqual(inSession.result, start.result);
+        // Any other request is served the start's, as before the switch.
+        assert.deepEqual((await http.rpc('tools/list')).result, start.result);
+        assert.deepEqual(
+          (await http.rpc('tools/list', {}, handle)).result,
+          inSession.result,
+        );
+        assert.deepEqual(asked, TWICE);
+      } finally {
+        await http.stop();
+      }
+    });
+  }
 
   it('is another server’s own', async () => {
     const [one, other] = [none(), none()];

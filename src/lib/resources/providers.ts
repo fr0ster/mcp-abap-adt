@@ -155,7 +155,12 @@ export function providedWhenRead(
   };
 }
 
-/** A read-only source of resources under one URI prefix. */
+/** A read-only source of resources under one URI prefix. *
+ * `guidePages`, `toolCards`, `scriptInterfaces` and `prompts` are asked once
+ * for all instances a server starts alike, and once more at a session's
+ * profile switch (`StartSelections`): what they answer is fixed from then
+ * on. `list` and `read` are asked at every call.
+ */
 export interface ResourceProvider {
   /** Every URI this provider serves starts with it; no other provider's does. */
   readonly prefix: string;

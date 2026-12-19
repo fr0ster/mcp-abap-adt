@@ -1,6 +1,6 @@
 /**
  * The words of the shipped library, made from its scripts' headers and its
- * use texts: what `npm run library:generate` writes into
+ * use texts: what `npm run pieces:generate` writes into
  * `shippedPieces.ts`, and `shippedPieces.test.ts` compares it with. No
  * server runs this.
  */

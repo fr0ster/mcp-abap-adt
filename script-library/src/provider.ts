@@ -70,7 +70,7 @@ function shippedWorded(): WordedLibrary {
       const code = codes.get(path);
       if (code === undefined) {
         throw new Error(
-          `The shipped script ${path} has words and no code: run npm run library:generate`,
+          `The shipped script ${path} has words and no code: run npm run pieces:generate`,
         );
       }
       return { ...each, code };

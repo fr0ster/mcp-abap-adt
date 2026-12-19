@@ -24,9 +24,10 @@
 - A guide is a skill: one `SKILL.md` by the Agent Skills specification. A prompt names it; a profile does not, and nothing offers a choice of guides.
 - A prompt is the tie: goal, profile, optional guides. Ours come from the use cases, one each; users store theirs.
 - Kinds: `transfer`, `script`, `checkpoint`, `guide`, `profile`, `prompt`. No new tool.
+- Every validation is deterministic: keys, forms, names that exist. No model judges a text.
 - Any faulty user profile stops the start, selected or not; all faults in one message, each with its place. Shipped profiles are checked at build.
 - A tool only this launch does not serve is no fault.
-- `IResourceStore` keeps its methods; an embedder's store of 26.5 compiles and works for the old kinds.
+- No compatibility with 26.5 stores (owner): one set of six kinds; a store is asked only for the kinds its scopes list.
 - No regular expressions in production code, no `any`, no dodging `as`, static types first, no timers, limits or retries, no unscoped module globals.
 - No SAP system names in committed text. CHANGELOG: only new dated entries under [Unreleased].
 - Texts are generated at build and selected at run time, never assembled at run time.
@@ -76,7 +77,7 @@ interface ToolCluster { name: string; members: readonly string[]; writes?: reado
 - [ ] The renaming alone, its own commit.
 - [ ] Every tool of both families is in one cluster or named as standing alone; a test fails for a new tool in neither, and for one in two clusters.
 - [ ] Failing tests: a call brings its cluster whole, compact by tool and value; the build fails for a profile with a part of a cluster, naming profile, cluster and the missing members; members no use case calls are listed; a script's call grants nothing; `ro` drops writing tools; `pieces:generate` fails naming use case and tool for an unknown tool; under `ro` `development` keeps unit tests, ATC, the debugger and the reading tools.
-- [ ] Implement, with the 14 of `analysis`; its profiles equal the appendix. Differences go to the report with the reason; the controller decides. Commit.
+- [ ] Implement, with the 12 of `analysis`; its profiles equal the appendix. Differences go to the report with the reason; the controller decides. Commit.
 
 ### Task 3: The 19 of `development`
 **Files:** `guides/src/useCases/development.ts`, tests, fixtures.
@@ -85,7 +86,7 @@ interface ToolCluster { name: string; members: readonly string[]; writes?: reado
 ### Task 4: The 10 of `support`; the twelve pages go
 **Files:** `guides/src/useCases/support.ts`, `formerPages.ts`, `provider.ts`, `toolFacets.ts`, tests, fixtures.
 - [ ] As task 3, for support. `formerPages.ts` is empty and goes; the report lists each sentence of the twelve pages that says what no tool's description says; the controller decides whether it goes to the tool or is dropped.
-- [ ] Failing tests: no page and no index of a use case is listed, found, read or linked; the start instructions and `UseProfile`'s answer name the profile and its purpose; each use case has one prompt, made at build: its goal, its profile with `UseProfile` where another is in use, its arguments (a required one absent, or none of `oneOf`, is refused by name), no page that is gone; without `UseProfile` only the prompts of the profile in use are listed; the script prompts stay; `FindTool` finds tools by a use case's words; a page by object class, a workaround and the scripts guide link to nothing that is gone.
+- [ ] Failing tests: no page and no index of a use case is listed, found, read or linked; the start instructions and `UseProfile`'s answer name the profile and its purpose; each use case has one prompt, made at build, its sections in XML tags (`<goal>`, `<arguments>`, `<profile>`, `<guides>`): its goal, its profile with `UseProfile` where another is in use, its arguments (a required one absent, or none of `oneOf`, is refused by name), no page that is gone; without `UseProfile` only the prompts of the profile in use are listed; the script prompts stay; `FindTool` finds tools by a use case's words; a page by object class, a workaround and the scripts guide link to nothing that is gone.
 - [ ] Implement; workaround pages and scripts unchanged. Commit.
 
 ### Task 5: The old names go; the build check
@@ -98,7 +99,7 @@ interface ToolCluster { name: string; members: readonly string[]; writes?: reado
 **Files:** `src/lib/resources/index.ts`, `group.ts`, `server-runtime/src/resourceStore.ts`, tests.
 
 **Produces:** `RESOURCE_KINDS` with the three kinds; a guide and a prompt are `text/markdown`, a profile `application/yaml` by default.
-- [ ] Failing tests: the three kinds in both scopes are written, listed, read, discarded; files in `guides/`, `profiles/` and `prompts/`, made at the first write; a start on a read-only directory without them; a 26.5 directory still read; the typecheck contract of the 26.5.14 store still compiles; a store refusing a kind is answered as refused.
+- [ ] Failing tests: the three kinds in both scopes are written, listed, read, discarded; files in `guides/`, `profiles/` and `prompts/`, made at the first write; a start on a read-only directory without them; a 26.5 directory still read; a kind the store's scopes do not list is refused before the store is called; a store refusing a kind is answered as refused.
 - [ ] Implement; commit.
 
 ### Task 7: One judgement of an own profile
@@ -139,10 +140,19 @@ function storedOwn(store: IResourceStore, key: SessionKey | undefined, rules: Pr
 
 **Produces:**
 ```ts
-interface OwnPrompt { name: string; description: string; tools: 'core' | 'compact'; profile: string; guides: readonly string[]; arguments: readonly { name: string; description: string }[]; goal: string }
-function parseOwnPrompt(text: string): OwnPrompt | { faults: readonly string[] }
+interface OwnPrompt { name: string; description?: string; tools?: 'core' | 'compact'; profile?: string; guides: readonly string[]; arguments: readonly UseCaseArgument[]; goal: string }
+// The frontmatter is read by the guide's reader (task 7). `plain`: none; stored as it is, not listed, never judged
+function parseOwnPrompt(text: string): OwnPrompt | 'plain' | { faults: readonly string[] }
 ```
-- [ ] Failing tests: a stored prompt is listed and got beside ours on stdio and HTTP (global ones only there); its text states the goal, the switch, the guides and the values given; `prompts/list_changed` on storing and discarding; each fault at the write, and at start in the one message; another family's prompt is neither listed nor a fault; discarding the guide or profile a stored prompt names is refused and names the prompt.
+- [ ] Failing tests: a stored prompt is listed and got beside ours on stdio and HTTP (global ones only there); its text states the goal, the switch, the guides and the values given; `prompts/list_changed` on storing and discarding; each fault of the frontmatter (an unknown key, a malformed value, an unknown profile or guide, a taken name) at the write, and at start in the one message; a plain text and any text below a frontmatter (ABAP with `<fs>`, a tag) are stored without a word, reach the model as written inside `<goal>` and stop no start; a frontmatter with a name alone is listed; another family's prompt is neither listed nor a fault; discarding the guide or profile a stored prompt names is refused and names the prompt.
+- [ ] Implement; commit.
+
+### Task 9c: The use cases of own work
+After both lines are merged. **Files:** create `guides/src/useCases/own.ts`; `types.ts` (`group` takes `'tiny'`), `makeProfiles.ts`, the generated prompts, `src/lib/resources/group.ts`, tests.
+
+- [ ] Failing tests: `WriteScript` takes `scope` with the words and the values of `WriteResource`, offered where the store has more than one; without it nothing changes; its text and `WriteResource`'s say where this server keeps what is written, that the answer gives the URI, and that a change is a new copy; each of the four prompts names its writing call.
+- [ ] Failing tests: core and compact each have the four in their own words: the example names tools of that family alone, carries its `tools` and the profile in use (`tiny` under `tiny`), and passes the judgement on that server.
+- [ ] Failing tests: the four (a script, a prompt, a guide, a profile; a new one and a changed one) are listed as prompts under every profile and name `tiny`; the switch is asked for only where the profile in use lacks a tool they call (a user's own profile without the resource tools); the build fails where `tiny`, or a shipped profile, lacks a tool they call that its set serves; each text states its format, and a document written by the example in it passes the judgement of tasks 7 and 9b; format words have one source with the refusals; no tool they call is served, the prompt is not listed.
 - [ ] Implement; commit.
 
 ### Task 10: Every walk offline

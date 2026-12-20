@@ -1050,7 +1050,9 @@ export class FixtureServer {
           return packageOf(text(args, 'package_name'));
         }
         if (text(args, 'part') === 'enhancements') {
-          return enhancementsOfEach(args, COMPACT_HOSTS);
+          return member(args, 'objects') === undefined
+            ? bindingsOf(text(args, 'object_name') ?? '')
+            : enhancementsOfEach(args, COMPACT_HOSTS);
         }
         if (text(args, 'object_type') === 'ENHANCEMENT_IMPLEMENTATION') {
           return enhancementImplOf(text(args, 'enhancement_name'), 'enhoxhh');
@@ -2036,11 +2038,13 @@ const CORE_HOSTS: Readonly<Record<string, string>> = {
   program: 'PROG/P',
   class: 'CLAS/OC',
   function_group: 'FUGR/F',
+  include: 'PROG/I',
 };
 const COMPACT_HOSTS: Readonly<Record<string, string>> = {
   PROGRAM: 'PROG/P',
   CLASS: 'CLAS/OC',
   FUNCTION_GROUP: 'FUGR/F',
+  INCLUDE: 'PROG/I',
 };
 
 /**
@@ -2082,7 +2086,9 @@ function enhancementsOf(
   type: string | undefined,
   name: string | undefined,
 ): McpResult {
-  if (type === undefined || objectNamed(name)?.type !== type) {
+  // One the fixture has no object for, an include above all, has nothing in its list.
+  const known = objectNamed(name)?.type;
+  if (type === undefined || (known !== undefined && known !== type)) {
     return refused(`${name ?? ''}: no such object of that type`);
   }
   const enhancements = ENHANCEMENTS.filter((each) => each.host === name).map(
@@ -2098,6 +2104,27 @@ function enhancementsOf(
     detailed: false,
     total_enhancements: enhancements.length,
     enhancements,
+  });
+}
+
+/** HandlerGet part enhancements of one host: its plug-ins with their place, no source. */
+function bindingsOf(host: string): McpResult {
+  return textAnswer({
+    object_name: host,
+    implementations: ENHANCEMENTS.filter((each) => each.host === host).map(
+      (each) => ({
+        name: each.name,
+        type: 'ENHO/XHH',
+        anchors: [
+          {
+            full_name: 'PR:PLAYED:EI',
+            mode: 'static',
+            replacing: false,
+            position_uri: `/sap/bc/adt/programs/programs/${host.toLowerCase()}/source/main#start=1,0`,
+          },
+        ],
+      }),
+    ),
   });
 }
 

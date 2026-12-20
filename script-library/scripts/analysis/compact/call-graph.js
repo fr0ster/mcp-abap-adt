@@ -380,7 +380,7 @@ const functions = new Map();
 const objectIds = new Set(index.objects.map((object) => objectId(object.object_type, object.object_name)));
 /** Whether each object of the corpus is inside the development, by its id. */
 const insideIds = new Map(
-  index.objects.map((object) => [objectId(object.object_type, object.object_name), object.in_development !== false]),
+  index.objects.map((object) => [objectId(object.object_type, object.object_name), object.in_development === undefined ? true : object.in_development]),
 );
 for (const unit of units) {
   const owner = objectId(unit.object_type, unit.object_name);
@@ -392,7 +392,7 @@ for (const unit of units) {
     part: unit.part,
     uri: unit.uri,
     in_corpus: true,
-    in_development: insideIds.get(owner) ?? true,
+    in_development: insideIds.has(owner) ? insideIds.get(owner) : true,
     boundary: false,
     complete: unit.complete,
   });
@@ -550,9 +550,18 @@ function edge(unit, to, kind, line) {
   edges.set(key, found);
 }
 
+/** The object whose code the source code plug-in `unit` is part of, by its id: where it runs; undefined for any other unit. */
+const hostOf = (unit) => {
+  const host = unit.hooks?.[0]?.object;
+  return host === undefined ? undefined : objectId(host.slice(0, host.indexOf(' ')), host.slice(host.indexOf(' ') + 1));
+};
+
 for (const { unit, text } of texts) {
   const from = unit.unit;
-  const owner = objectId(unit.object_type, unit.object_name);
+  // A plug-in calls the forms and the local classes of the code it stands in.
+  const host = hostOf(unit);
+  const owner = host ?? objectId(unit.object_type, unit.object_name);
+  const ownName = host === undefined ? unit.object_name : host.slice(host.indexOf(' ') + 1);
   const ownClass = unit.class;
   for (const statement of statementsOf(text)) {
     const tokens = statement.tokens;
@@ -588,9 +597,9 @@ for (const { unit, text } of texts) {
           (target === undefined ? undefined : forms.get(`${target}|${second}`)) ??
           (target !== undefined && boundaryIds.has(target) ? boundaryNode(target, 'form', second) : undefined) ??
           (target !== undefined && isUnread(target) ? unreadUnit(target, 'form', second) : undefined) ??
-          outside(`${program ?? unit.object_name} / form ${second}`, {
+          outside(`${program ?? ownName} / form ${second}`, {
             object_type: null,
-            object_name: program ?? unit.object_name,
+            object_name: program ?? ownName,
             level: 'form',
             part: second,
           });

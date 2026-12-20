@@ -584,9 +584,9 @@ if (args.index !== undefined) {
   developmentGaps.push(...(index.gaps ?? []));
   // The corpus's own objects (in its development) and what its development
   // changes: an object read only to explain them — a standard object it
-  // calls, read whole or as an outline — is no target; its users are not
-  // the corpus's.
-  const read = index.objects.filter((object) => object.in_development === true || object.kind !== undefined);
+  // calls, read whole or as an outline, a plug-in of others — is no target;
+  // its users are not the corpus's.
+  const read = index.objects.filter((object) => object.in_development === true || (object.kind !== undefined && object.kind !== 'enhancement'));
   const groups = read.filter((object) => object.object_type === 'FUGR/F');
   const groupData = await inLanes(groups, async (object, key) =>
     JSON.parse((await call('ReadResource', { uri: object.uri }, key)).text),

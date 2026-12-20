@@ -260,7 +260,11 @@ for (const set of SETS) {
       await scriptOn(set, 'corpus', whole, { root: ROOT, ...DEVELOPMENT });
       const [asked, ...more] = whole.calls.filter(enhancementsRead);
       assert.ok(asked !== undefined);
-      assert.deepEqual(more, []);
+      // Compact reads the place of the plug-ins too, of the hosts that have some.
+      assert.deepEqual(
+        more.map((call) => arg(call, 'object_name')),
+        set === 'core' ? [] : ['SAPDBZLDB'],
+      );
       const hosts = listOf(arg(asked, 'objects')).map((each) =>
         String(objectOf(each).object_name),
       );
@@ -269,7 +273,7 @@ for (const set of SETS) {
       const server = new CountingServer();
       const answer = server.answer.bind(server);
       server.answer = async (name, args) =>
-        enhancementsRead({ name, args })
+        enhancementsRead({ name, args }) && objectOf(args).objects !== undefined
           ? {
               content: [
                 {

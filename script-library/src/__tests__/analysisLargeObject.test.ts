@@ -50,9 +50,14 @@ async function corpusOf(set: SetName, formIncludes: number, modules: number) {
 
 for (const set of SETS) {
   describe(`analysis/${set}: an object in many includes`, () => {
-    it('every unit is stored with its code and its place, and no gap', async () => {
-      const { group, server, answer, index } = await corpusOf(set, 24, 6);
-      assert.equal(answer.gaps, 0);
+    it('every unit is stored with its code and its place; the one gap is the plug-ins of its includes', async () => {
+      const { group, server, index } = await corpusOf(set, 24, 6);
+      assert.deepEqual(
+        listOf(index.gaps)
+          .map(objectOf)
+          .map((gap) => gap.code),
+        ['include_enhancements_unread'],
+      );
       const [entry] = listOf(index.objects).map(objectOf);
       assert.ok(entry !== undefined);
       const units = listOf(resourceOf(server, entry, 'uri').units).map(

@@ -636,7 +636,8 @@ for (const set of SETS) {
         server.described('PROG ZFIX_R / event END-OF-SELECTION: full code'),
         undefined,
       );
-      assert.equal(answer.gaps, 1);
+      // The second: the plug-ins hooked into its include are not read.
+      assert.equal(answer.gaps, 2);
       const index = resourceJson(server, stringOf(answer.index_uri));
       const [object] = listOf(index.objects).map(objectOf);
       assert.ok(object !== undefined);
@@ -706,7 +707,8 @@ for (const set of SETS) {
         'CLAS ZMCP_D1_276D_CL / method LCL_HELPER=>HELP: full code',
       );
       assert.ok(help !== undefined, 'HELP is a unit');
-      assert.equal(answer.gaps, 0);
+      // The plug-ins hooked into the includes of the program are not read.
+      assert.equal(answer.gaps, 1);
       const index = stringOf(answer.index_uri);
       const calls = edgesOf(await graphOf(set, 'call-graph', server, index));
       for (const edge of [
@@ -786,8 +788,9 @@ for (const set of SETS) {
         ],
       );
       // The walk's five, and what the development changes: the modified
-      // include, and the enhancements of its requests and packages.
-      assert.equal(answer.objects, 10);
+      // include, and the enhancements of its requests and packages; and the
+      // plug-in of others in the logical database, read whole.
+      assert.equal(answer.objects, 11);
       const fg = entryOf(server, answer, 'ZFG');
       assert.equal(fg.depth, 1);
       assert.deepEqual(fg.via, {
@@ -816,9 +819,8 @@ for (const set of SETS) {
             ['ZROOT'],
             ['ZCL_NOWHERE', 'Z_FM'],
             ['SAPDBZLDB', 'ZOTHER', 'ZSUB'],
-            // The enhancements' packages not known from the requests,
-            ['ZENH_FOREIGN'],
-            // then every package still unknown, in one batch.
+            // Every package still unknown, in one batch; not that of a
+            // plug-in of others.
             ['RSTD_INC', 'ZENH_LDB'],
           ],
         );
@@ -830,7 +832,6 @@ for (const set of SETS) {
           'RSTD_INC',
           'SAPDBZLDB',
           'ZCL_NOWHERE',
-          'ZENH_FOREIGN',
           'ZENH_LDB',
           'ZOTHER',
           'ZROOT',
@@ -915,7 +916,7 @@ for (const set of SETS) {
           .map(objectOf)
           .map((entry) => entry.object_name)
           .sort(),
-        ['RSTDROOT', 'RSTDSIB', 'SAPDBZLDB', 'ZFG'],
+        ['RSTDROOT', 'RSTDSIB', 'SAPDBZLDB', 'ZENH_FOREIGN', 'ZENH_LDB', 'ZFG'],
       );
       assert.deepEqual(index.by_depth, [
         { depth: 0, objects: 1, units: 2, boundary: 0 },
@@ -929,6 +930,9 @@ for (const set of SETS) {
           .map((entry) => [entry.role, entry.object])
           .sort(),
         [
+          // What hooks into the code read whole, of no development here.
+          ['foreign-enhancement', 'ENHO/XHH ZENH_FOREIGN'],
+          ['foreign-enhancement', 'ENHO/XHH ZENH_LDB'],
           ['function group called', 'FUGR/F ZFG'],
           ['logical database', 'PROG/P SAPDBZLDB'],
           ['program called', 'PROG/P RSTDSIB'],
@@ -1013,7 +1017,9 @@ for (const set of SETS) {
         ],
       );
       // The development's enhancements no hook read answered are gaps too.
-      assert.equal(answer.gaps, 3);
+      // So are the plug-ins hooked into the includes of an object, and core's
+      // tools answer no place of a plug-in: one gap more.
+      assert.equal(answer.gaps, set === 'core' ? 5 : 4);
       const index = resourceJson(server, stringOf(answer.index_uri));
       const [gap] = listOf(index.gaps).map(objectOf);
       assert.ok(gap !== undefined);
@@ -1136,6 +1142,11 @@ for (const set of SETS) {
         const answer = await corpusOf(set, server, args);
         const index = resourceJson(server, stringOf(answer.index_uri));
         for (const entry of listOf(index.objects).map(objectOf)) {
+          // The package of a plug-in of others is not looked up.
+          if (entry.in_development === false && entry.kind === 'enhancement') {
+            assert.equal(entry.package, null);
+            continue;
+          }
           assert.equal(typeof entry.package, 'string', JSON.stringify(entry));
           assert.notEqual(entry.package, '', JSON.stringify(entry));
           if (entry.kind === undefined) {
@@ -1650,10 +1661,12 @@ for (const set of SETS) {
         depth: 1,
       });
       const index = resourceJson(server, stringOf(answer.index_uri));
-      const names = listOf(index.objects).map((each) =>
-        stringOf(objectOf(each).object_name),
+      // One of others in the logical database, read whole: there, and not the development's.
+      assert.ok(listOf(index.objects).length > 0);
+      assert.equal(
+        entryOf(server, answer, 'ZENH_FOREIGN').in_development,
+        false,
       );
-      assert.equal(names.includes('ZENH_FOREIGN'), false);
       const entry = entryOf(server, answer, 'ZENH_LDB');
       assert.deepEqual(
         [entry.kind, entry.changes, entry.in_development, entry.boundary],
@@ -1695,12 +1708,13 @@ for (const set of SETS) {
             call.name === 'GetEnhancements' ||
             objectOf(call.args).part === 'enhancements',
         )
-        .flatMap((call) => listOf(objectOf(call.args).objects))
+        .flatMap((call) => listOf(objectOf(call.args).objects ?? []))
         .map((each) => {
           const { object_type, object_name } = objectOf(each);
           return [object_type, object_name];
         });
       assert.deepEqual(asked, [
+        [set === 'core' ? 'program' : 'PROGRAM', 'ZROOT_GRP'],
         [set === 'core' ? 'function_group' : 'FUNCTION_GROUP', 'STD'],
       ]);
       const bare = entryOf(server, answer, 'ZENH_BARE');

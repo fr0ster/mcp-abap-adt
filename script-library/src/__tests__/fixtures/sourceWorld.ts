@@ -32,11 +32,28 @@ export interface WorldSource {
   readonly module?: boolean;
 }
 
+/** A source code plug-in in a source of an object. */
+export interface WorldPlugin {
+  readonly name: string;
+  /** The include whose list names it; absent, the object's own source. */
+  readonly include?: string;
+  readonly line: number;
+  readonly option: string;
+  readonly mode: 'static' | 'dynamic';
+  readonly replacing: boolean;
+  readonly text: string;
+  /** The list carries no source: it is read by the name of the plug-in. */
+  readonly unlistedSource?: boolean;
+  /** No read answers its source. */
+  readonly lost?: boolean;
+}
+
 export interface WorldObject {
   readonly type: 'PROG/P' | 'FUGR/F' | 'CLAS/OC' | 'INTF/OI';
   readonly name: string;
   readonly sources: readonly WorldSource[];
   readonly database?: string;
+  readonly plugins?: readonly WorldPlugin[];
 }
 
 interface Cut {
@@ -310,6 +327,9 @@ const argument = (args: JsonValue, key: string): string | undefined => {
   return typeof value === 'string' ? value : undefined;
 };
 
+/** The hosts whose list of enhancements SAP refuses. */
+const REFUSED_HOSTS = new Set(['ZREFUSED']);
+
 /** The server over `world`; `asked` counts the reads of each source and outline. */
 export class WorldServer extends FixtureServer {
   readonly asked = new Map<string, number>();
@@ -322,7 +342,106 @@ export class WorldServer extends FixtureServer {
     this.asked.set(read, (this.asked.get(read) ?? 0) + 1);
   }
 
+  /** SAP refuses the lists of enhancements, all of them. */
+  listsRefused = false;
+  /** The host whose places SAP refuses. */
+  placesRefused = '';
+
+  /** The plug-ins in the list of `host`, an object or an include, once; undefined where SAP has no such host. */
+  private pluginsIn(host: string): WorldPlugin[] | undefined {
+    const object = this.world.find((each) => each.name === host);
+    if (object !== undefined) {
+      return (object.plugins ?? []).filter(
+        (each) => each.include === undefined,
+      );
+    }
+    const owner = this.world.find((each) =>
+      each.sources.some((source) => source.name === host),
+    );
+    return owner === undefined
+      ? undefined
+      : (owner.plugins ?? []).filter((each) => each.include === host);
+  }
+
+  /** The enhancement reads: of a list of hosts with their source, of one with their places, of a plug-in by its name. */
+  private enhancements(name: string, args: JsonValue): McpResult | undefined {
+    const answered = (data: JsonValue): McpResult => ({
+      content: [{ type: 'text', text: JSON.stringify(data) }],
+    });
+    const plugin = argument(args, 'enhancement_name');
+    if (plugin !== undefined) {
+      this.count(`plug-in ${plugin}`);
+      const found = this.world
+        .flatMap((object) => object.plugins ?? [])
+        .find((each) => each.name === plugin && each.lost !== true);
+      return found === undefined
+        ? sapRefusal(404, 'no source to read')
+        : answered({ enhancement_name: plugin, source_code: found.text });
+    }
+    if (
+      name !== 'GetEnhancements' &&
+      argument(args, 'part') !== 'enhancements'
+    ) {
+      return undefined;
+    }
+    const objects =
+      args === null || typeof args !== 'object' || Array.isArray(args)
+        ? undefined
+        : args.objects;
+    if (this.listsRefused) return sapRefusal(500, 'no list today');
+    if (!Array.isArray(objects)) {
+      const host = argument(args, 'object_name') ?? '';
+      this.count(`places ${host}`);
+      if (host === this.placesRefused) return sapRefusal(500, 'no places');
+      const implementations = new Map<string, JsonObject[]>();
+      for (const each of this.pluginsIn(host) ?? []) {
+        const position = `/sap/bc/adt/programs/includes/${encodeURIComponent(host.toLowerCase())}/source/main#start=${each.line},0`;
+        implementations.set(each.name, [
+          ...(implementations.get(each.name) ?? []),
+          {
+            id: '1',
+            full_name: each.option,
+            mode: each.mode,
+            replacing: each.replacing,
+            position_uri: position,
+          },
+        ]);
+      }
+      return answered({
+        object_name: host,
+        implementations: [...implementations].map(([own, anchors]) => ({
+          name: own,
+          type: 'ENHO/XHH',
+          anchors,
+        })),
+      });
+    }
+    return answered(
+      objects.map((each) => {
+        const host = argument(each, 'object_name') ?? '';
+        const object_type = argument(each, 'object_type') ?? '';
+        this.count(`enhancements ${host}`);
+        const plugins = this.pluginsIn(host);
+        return plugins === undefined || REFUSED_HOSTS.has(host)
+          ? { object_name: host, object_type, error: 'it could not be read' }
+          : {
+              object_name: host,
+              object_type,
+              enhancements: plugins.map((own) => ({
+                name: own.name,
+                type: 'ENHO/XHH',
+                ...(own.unlistedSource === true || own.lost === true
+                  ? {}
+                  : { sourceCode: own.text }),
+              })),
+            };
+      }),
+    );
+  }
+
   override async answer(name: string, args: JsonValue): Promise<McpResult> {
+    const enhancements = this.enhancements(name, args);
+    if (enhancements !== undefined) return enhancements;
     const named = (wanted: string | undefined) =>
       this.world.find((each) => each.name === wanted);
     if (argument(args, 'view') === 'parts') {

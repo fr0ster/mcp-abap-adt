@@ -423,8 +423,8 @@ SAP once and kept in resources.
     note's correction, a function module or method (their marks are not read) — is not the
     development: it is counted in `dropped_requests`, one entry per request, not a gap.
   - An **enhancement implementation** of the development's requests or package hierarchy:
-    - a source code plugin (`HOOK_IMPL`): read through the standard objects the walk reached one
-      step outside, else by its name (`GetEnhancementImpl`; on compact `HandlerGet`
+    - a source code plugin (`HOOK_IMPL`): read through the objects it hooks — those read whole, as
+      below, and those one step outside —, else by its name (`GetEnhancementImpl`; on compact `HandlerGet`
       `ENHANCEMENT_IMPLEMENTATION`), each a development unit
       `ENHO <NAME> / enhancement <NAME>: full code`, linked to the object it hooks where that is
       known (the hooked object, or ENHOBJ through the SQL read; one that hooks several places is listed
@@ -436,9 +436,19 @@ SAP once and kept in resources.
       the development; without the SQL read its class is not known, and it is a gap;
     - a class enhancement: listed unread, a gap `enhancement_unread` — the script reads no class
       enhancement's code.
-  - The index marks them `kind: modification | foreign-modification | enhancement`, with
-    `changes`, the standard object they change (or the spot), and keeps `markers`, the marks'
-    counts, and `dropped_requests`.
+- **What hooks into the code read whole**, in every mode: the source code plug-ins of each object
+  read whole, whoever owns them, listed by its main source (or class) for all objects in one call.
+  Those hooked into its includes are not read — SAP parses the whole program for the list of each
+  include —: one gap `include_enhancements_unread` of the object, `includes` how many it has. One of
+  the development's own is read by its name all the same.
+  Each is a unit of its own (level `enhancement`), never part of its host's code, with
+  `enhancement`, its name; `in_development`, `true`, `false`, or `null` where nothing read tells;
+  and `hooks`, the places it stands in: `{ object, include, line, option, mode, replacing }`. The core
+  script's tools answer no place: there the last four are `null`, one gap `enhancement_places_unread`.
+  A host whose list SAP refused is a gap `enhancements_unread`.
+- The index marks modifications and enhancements `kind: modification | foreign-modification | enhancement`, with
+  `changes`, the object they change (or the spot), and keeps `markers`, the marks' counts, and
+  `dropped_requests`.
 - **`name`** (optional) names the corpus; by default `<TYPE> <root> and what it reaches`,
   `TRANSPORT <request>`, `DEVC <package>`, or the first object.
 - Example: `{ root: { type: 'PROG', name: 'ZMY_REPORT' } }`, or
@@ -474,7 +484,8 @@ evenly over the run's parallel calls: the modified sources and, where there are 
 objects than parallel calls, their sources and metadata; on compact also the requests
 and the searches. Where such a request is refused whole, its reads go one by one; a read SAP
 refused by itself is not asked again. The
-enhancements of all the hooked objects are one call.
+enhancements of all the hooked objects are one call; on compact their places are one read for each
+host that has some.
 
 It returns `{ index_uri, overview_uri, candidates_uri, objects, units, written, candidates, gaps,
 unread, resources, next }`: the URIs of the corpus index, of its overview and of the dynamic-call
@@ -504,7 +515,8 @@ It writes:
   object, uri, holds, includes? }` — `role` one of `root`, `logical database`, `own` (the
   development's), `function group called`, `class called`, `interface called`, `program called`
   (read whole with a standard root), `function group outside`, `class outside`, `interface
-  outside`, `program outside` (outlines), `object` (without `root`), `modification`, `foreign-modification`, `enhancement`;
+  outside`, `program outside` (outlines), `object` (without `root`), `modification`, `foreign-modification`,
+  `enhancement`, `foreign-enhancement` (a plug-in of others in code read whole);
   `uri` its own resource (its outline and units, each unit with the URI of its full code); `holds`
   one line (its units, or outline only, and the reference that reached it); `includes` the
   includes its units are read from (a function group's main program as `SAPL<group>`) — so one object's
@@ -604,6 +616,9 @@ place of reading the code for these facts: it reads only the corpus's resources,
 
 - **`index`**: the URI of a corpus index.
 - Example: `{ index: '<index_uri>' }`.
+
+A statement in a source code plug-in gives rows like any other, `enhancement` naming the plug-in,
+`include` and `line` those of its own source.
 
 Each table is a resource of its own, `<corpus> / facts: <table>`: JSON `{ corpus, index_uri, table,
 columns, macros?, rows }`, one row a line. Every row has `object`, `unit`, `include`, `line` and

@@ -6,7 +6,7 @@
  * candidates.
  * @input {
  *   "type": "object",
- *   "description": "Reads the ABAP code of a package, of a list of objects, or of everything a root object reaches by its static references, unit by unit into resources: the code of each method (a local class's too), event block, FORM, dialog module and function module, the code outside them (declarations, a class definition, a selection screen, macros) as one unit per source, a resource per object with its outline and the list of its units, the dynamic-call candidates, and an index of the objects.",
+ *   "description": "Reads the ABAP code of a package, of a list of objects, or of everything a root object reaches by its static references, unit by unit into resources: the code of each method (a local class's too), event block, FORM, dialog module and function module, the code outside them (declarations, a class definition, a selection screen, macros) as one unit per source, the source code plug-ins hooked into it each as a unit of its own, a resource per object with its outline and the list of its units, the dynamic-call candidates, and an index of the objects.",
  *   "properties": {
  *     "package": {"type": "string", "description": "With package: the package whose objects are read (the mode: give package, objects, transport, root or development)."},
  *     "objects": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "With objects: the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F)."},
@@ -994,6 +994,12 @@ function sourceName(address) {
   return parts.lastIndexOf('source') < 1 && parts.at(-2) === 'includes' ? parts.at(-1) : includeName(address);
 }
 
+/** The name an object's own source goes by: a function group's main program SAPL<group>, else the object's. */
+function ownSource(object) {
+  const cut = object.name.lastIndexOf('/') + 1;
+  return object.type === 'FUGR/F' ? `${object.name.slice(0, cut)}SAPL${object.name.slice(cut)}` : object.name;
+}
+
 /** An include's source, by its name: { id, name, address, tool, input }. */
 const includeSource = (name) => ({ id: `include ${name}`, name, address: `${addressAt('programs/includes', name)}/source/main`, ...includeRead(name) });
 
@@ -1011,9 +1017,7 @@ const metadataOf = (object) => ({ id: `metadata ${object.name}`, ...metadataRead
  */
 function sourcesOf(object, outline) {
   const refused = new Set(refusedIn(outline));
-  const group = object.type === 'FUGR/F' ? 'SAPL' : '';
-  const cut = object.name.lastIndexOf('/') + 1;
-  const own = `${object.name.slice(0, cut)}${group}${object.name.slice(cut)}`;
+  const own = ownSource(object);
   const listed = new Set(outline.elements.map((element) => sourceName(element.include)));
   const sources = new Map();
   sources.set(own, { id: `${object.type} ${object.name}`, name: own, address: `${addressAt(SOURCE_ADDRESSES[object.type], object.name)}/source/main`, ...SOURCE_READS[object.type](object.name) });
@@ -1356,6 +1360,7 @@ async function readObject(object, key, follow = false, before = undefined) {
     gaps,
     candidates,
     refs,
+    includes: [...sources].filter(([name, { text }]) => text !== undefined && name !== ownSource(object) && object.type !== 'CLAS/OC').map(([name]) => name).concat(modules),
   };
 }
 
@@ -2219,12 +2224,15 @@ async function readModifications() {
  * `ENHO <NAME> / enhancement <NAME>: full code`, linked to what it changes
  * (`changes`, `TYPE NAME`, or null when it is not known). `number`: which of
  * its different codes this is; from the second on, the part is `<NAME> (2)`.
+ * `places`: where it hooks in, `inside`: whether the development holds it,
+ * null where that is not known.
  */
-async function enhancementEntry(name, text, changes, pkg, key, number = 1) {
+async function enhancementEntry(name, text, changes, pkg, key, number = 1, { places = [], inside = true } = {}) {
   const part = number === 1 ? name : `${name} (${number})`;
   const unit = `ENHO ${name} / enhancement ${part}`;
   const description = `${unit}: full code`;
   const uri = await write(text, description, 'text/plain', key);
+  const segments = [{ include: name, first_line: 1, last_line: text === '' ? 0 : text.split('\n').length, unit_line: 1 }];
   const units = [
     {
       uri,
@@ -2236,7 +2244,10 @@ async function enhancementEntry(name, text, changes, pkg, key, number = 1) {
       part,
       name,
       complete: true,
-      segments: [{ include: name, first_line: 1, last_line: text === '' ? 0 : text.split('\n').length, unit_line: 1 }],
+      enhancement: name,
+      in_development: inside,
+      hooks: places,
+      segments,
     },
   ];
   const resource =
@@ -2254,11 +2265,12 @@ async function enhancementEntry(name, text, changes, pkg, key, number = 1) {
     depth: null,
     boundary: false,
     kind: 'enhancement',
+    inside,
     changes,
     object: { object_type: 'ENHO/XHH', object_name: name, uri: objectUri, description: resource, units: 1 },
     units,
     gaps: [],
-    candidates: [],
+    candidates: candidatesOf(unit, text, segments),
     refs: [],
   };
 }
@@ -2291,18 +2303,24 @@ async function enhancementListed(name, type, changes, pkg, implementation, key) 
 }
 
 /**
- * The development's enhancement implementations no read of a hooked
- * object answered — those of its requests and of its package hierarchy:
- * - a source code plugin (HOOK_IMPL) read by its name, its code one unit,
- *   linked to the object it hooks where the SQL read names it;
- * - a BAdI implementation listed, linked to its spot, with its
- *   implementing classes read as objects of the corpus;
- * - a class enhancement, or one the set cannot read, listed unread, a gap.
- * `known` holds the objects the corpus already read (`TYPE NAME`).
+ * What the run knows of the enhancement implementations the development
+ * holds: `requested` those of its requests, `types` and `packages` those of
+ * its package hierarchy and its members by name, `facts` what a development
+ * URI says of them; `complete` where one named by none of these is not the
+ * development's. Without a development: those the package or the request
+ * lists, and for a list of objects nothing.
  */
-async function listEnhancements(readNames, known) {
+async function developmentEnhancements() {
+  const requested = new Set(requestEntries.filter((entry) => entry.type === 'ENHO').map((entry) => entry.name));
   const types = new Map();
   const packages = new Map();
+  if (development === undefined) {
+    for (const { type, name } of notRead) {
+      if (type.split(' ').at(-1).startsWith('ENHO')) types.set(String(name).toUpperCase(), type.split(' ').at(-1));
+    }
+    return { requested, types, packages, complete: args.objects === undefined && scopeGaps.length === 0 };
+  }
+  let complete = !developmentGaps.some((gap) => gap.code === 'transport_unread');
   let facts;
   if (development.members !== undefined) {
     // A development URI: its members say what they are.
@@ -2321,6 +2339,7 @@ async function listEnhancements(readNames, known) {
       if (entry.type === 'ENHO') types.set(entry.name, 'ENHO');
     }
     if (development.packages.size > 0) {
+      const before = modificationGaps.length;
       try {
         const contents = await call(
         'HandlerGet',
@@ -2337,8 +2356,31 @@ async function listEnhancements(readNames, known) {
       } catch (error) {
         modificationGaps.push({ code: 'contents_unread', message: String(error?.message ?? error) });
       }
+      if (modificationGaps.length > before) complete = false;
     }
   }
+  return { requested, types, packages, facts, complete };
+}
+
+/** Whether the development holds the enhancement `name` of the package `pkg` (undefined where it is not known): true, false, or null where nothing read tells. */
+function insideOf({ requested, types, complete }, name, pkg) {
+  if (requested.has(name) || types.has(name)) return true;
+  if (pkg !== undefined && development !== undefined) return development.packages.has(String(pkg).toUpperCase());
+  return complete ? false : null;
+}
+
+/**
+ * The development's enhancement implementations no read of a hooked
+ * object answered — those of its requests and of its package hierarchy:
+ * - a source code plugin (HOOK_IMPL) read by its name, its code one unit,
+ *   linked to the object it hooks where the SQL read names it;
+ * - a BAdI implementation listed, linked to its spot, with its
+ *   implementing classes read as objects of the corpus;
+ * - a class enhancement, or one the set cannot read, listed unread, a gap.
+ * `known` holds the objects the corpus already read (`TYPE NAME`).
+ */
+async function listEnhancements(readNames, known, { types, packages, facts: given }) {
+  let facts = given;
   const names = [...types.keys()].filter((name) => !readNames.has(name)).sort();
   if (facts === undefined && names.length > 0) facts = await enhancementFacts(names);
   // Each entry answers its gap with it; the gaps are listed in the names'
@@ -2402,96 +2444,185 @@ async function listEnhancements(readNames, known) {
   return [...entries, ...read.filter((each) => each.gap === undefined)];
 }
 
+/** The type of each host of source code plug-ins, as HandlerGet part enhancements takes it. */
+const HOST_TYPES = { 'PROG/P': 'PROGRAM', 'CLAS/OC': 'CLASS', 'FUGR/F': 'FUNCTION_GROUP' };
+
 /**
- * The enhancement implementations the development holds: those that hook
- * the standard objects the walk reached one step outside it (HandlerGet
- * part enhancements, one call), kept when they are in the development's
- * requests, or in its package hierarchy (their packages in one batch). Each
- * is a development unit, its source the bindings' or, where they carry none,
- * the read's by its name; with neither it is listed unread, a gap. The
- * standard object stays a boundary node.
+ * The hosts of source code plug-ins among `read`, what the corpus read: each
+ * object, { type, name, owner (`TYPE NAME`), source (the name its code goes
+ * by), whole (it is read whole), includes (how many it is read with) }. Its
+ * includes are no hosts: SAP lists an include's plug-ins only by parsing the
+ * whole program it is in, once for each include.
  */
-async function readEnhancements(boundaries) {
-  const kinds = { 'PROG/P': 'PROGRAM', 'CLAS/OC': 'CLASS', 'FUGR/F': 'FUNCTION_GROUP' };
-  const hooked = boundaries.filter((object) => kinds[object.type] !== undefined);
-  let listed = [];
-  if (hooked.length > 0) {
-    // One entry per object, in the order asked, an object SAP refused with its error.
-    const answer = await mcp.call(
-      'HandlerGet',
-      {
-        part: 'enhancements',
-        objects: hooked.map((object) => ({ object_type: kinds[object.type], object_name: object.name })),
-        detail: 'medium',
-      },
-      { session: 0 },
-    );
-    const entries = answer.isError ? undefined : JSON.parse(textOf(answer));
-    listed = hooked.map((object, at) => {
-      const entry = entries?.[at] ?? { error: `HandlerGet: ${answer.isError ? textOf(answer) : 'no answer'}` };
-      return { object, enhancements: entry.enhancements ?? [], error: entry.error };
+function hostsOf(read) {
+  return read
+    .filter(({ item, kind }) => kind === undefined && HOST_TYPES[item.type] !== undefined)
+    .map(({ item, boundary, includes = [] }) => ({
+      type: item.type,
+      name: item.name,
+      owner: objectKey(item),
+      source: ownSource(item),
+      whole: boundary !== true,
+      includes: includes.length,
+    }));
+}
+
+/** The object a gap of `host` is one of. */
+const gapOfHost = ({ type, name }) => ({ object_type: type, object_name: name });
+
+/** The address `uri` names, with the line its fragment starts at: { include, line }, null where it has none. */
+function positionOf(uri) {
+  const cut = uri.indexOf('#');
+  const start = uri.slice(cut + 1).split(';').find((part) => part.startsWith('start='));
+  const line = cut === -1 || start === undefined ? Number.NaN : Number(start.slice('start='.length).split(',')[0]);
+  return { include: sourceName(cut === -1 ? uri : uri.slice(0, cut)), line: Number.isInteger(line) ? line : null };
+}
+
+/** Where the plug-ins of each host in `hosts` hook in, by host and plug-in: the bindings of each, read together. */
+async function readPlaces(hosts) {
+  const places = new Map();
+  const reads = hosts.map(({ type, name }) => ({ tool: 'HandlerGet', input: { part: 'enhancements', object_type: HOST_TYPES[type], object_name: name } }));
+  const answers = await readMany(reads);
+  hosts.forEach((host, at) => {
+    const { read, failed } = settled('HandlerGet', answers[at], (tool, answer) => {
+      if (answer.isError) throw new Error(`${tool}: ${textOf(answer)}`);
+      return JSON.parse(textOf(answer));
     });
-  }
-  for (const { object, error } of listed) {
-    if (error === undefined) continue;
-    modificationGaps.push({
-      object_type: object.type,
-      object_name: object.name,
-      code: 'enhancements_unread',
-      message: typeof error === 'string' ? error : JSON.stringify(error),
-    });
-  }
-  const requested = new Set(
-    requestEntries.filter((entry) => entry.type === 'ENHO').map((entry) => entry.name),
+    if (failed !== undefined) {
+      modificationGaps.push({ ...gapOfHost(host), code: 'enhancement_places_unread', message: `where its source code plug-ins hook in is not read: ${failed}` });
+      return;
+    }
+    for (const { name, anchors = [] } of read.implementations ?? []) {
+      const id = `${objectKey(host)} ${String(name).toUpperCase()}`;
+      const found = anchors.map((anchor) => ({
+        ...(anchor.position_uri === undefined ? {} : positionOf(anchor.position_uri)),
+        option: anchor.full_name ?? null,
+        mode: anchor.mode ?? null,
+        replacing: anchor.replacing ?? null,
+      }));
+      places.set(id, [...(places.get(id) ?? []), ...found]);
+    }
+  });
+  return places;
+}
+
+/** The plug-ins kept, by name: each different code with the entry that holds it. */
+const pluginsKept = new Map();
+
+/**
+ * The source code plug-ins of `hosts` (`hostsOf`), listed in one call
+ * (HandlerGet part enhancements): every one of a host read whole, for it is part of what
+ * runs there, whoever owns it; of an object one step outside, those the
+ * development holds (its requests', or its package hierarchy's — their
+ * packages in one batch). Each is a unit of its own, its source the list's
+ * or, where that carries none, the read's by its name; with neither it is
+ * listed unread, a gap. `held`: what `developmentEnhancements` answered.
+ */
+async function readEnhancements(hosts, held) {
+  if (hosts.length === 0) return [];
+  // One entry per host, in the order asked, one SAP refused with its error.
+  const answer = await mcp.call(
+    'HandlerGet',
+    { part: 'enhancements', objects: hosts.map(({ type, name }) => ({ object_type: HOST_TYPES[type], object_name: name })), detail: 'medium' },
+    { session: 0 },
   );
-  // A plugin once, with every object it hooks and each different code it has there.
-  const byName = new Map();
-  for (const { object, enhancements } of listed) {
-    for (const enhancement of enhancements) {
-      const name = String(enhancement.name ?? '').toUpperCase();
-      if (!byName.has(name)) byName.set(name, { name, hooks: [], codes: [] });
-      const each = byName.get(name);
-      const hooks = `${object.type} ${object.name}`;
-      if (!each.hooks.includes(hooks)) each.hooks.push(hooks);
-      const text = enhancement.sourceCode;
-      if (!text) continue;
-      const same = each.codes.find((code) => code.text === text);
-      if (same === undefined) each.codes.push({ text, hooks: [hooks] });
-      else if (!same.hooks.includes(hooks)) same.hooks.push(hooks);
+  const entries = answer.isError ? undefined : JSON.parse(textOf(answer));
+  const listed = hosts.map((host, at) => {
+    const entry = entries?.[at] ?? { error: `HandlerGet: ${answer.isError ? textOf(answer) : 'no answer'}` };
+    return { host, enhancements: entry.enhancements ?? [], error: entry.error };
+  });
+  for (const { host, error } of listed) {
+    if (error !== undefined) {
+      modificationGaps.push({
+        ...gapOfHost(host),
+        code: 'enhancements_unread',
+        message: typeof error === 'string' ? error : JSON.stringify(error),
+      });
+    }
+    if (host.includes > 0) {
+      modificationGaps.push({
+        ...gapOfHost(host),
+        code: 'include_enhancements_unread',
+        message: `the source code plug-ins hooked into its includes (${host.includes}) are not read: SAP parses the whole program for the list of each include`,
+        includes: host.includes,
+      });
     }
   }
-  const all = [...byName.values()];
-  const unknown = all.filter((each) => !requested.has(each.name));
+  // A plug-in once, with its rows: each host it is in, and its code there.
+  const byName = new Map();
+  for (const { host, enhancements } of listed) {
+    for (const enhancement of enhancements) {
+      const name = String(enhancement.name ?? '').toUpperCase();
+      if (!byName.has(name)) byName.set(name, { name, rows: [] });
+      const { rows } = byName.get(name);
+      rows.push({ host, at: rows.filter((row) => row.host === host).length, text: enhancement.sourceCode || undefined });
+    }
+  }
+  const all = [...byName.values()].map((each) => ({ ...each, whole: each.rows.some((row) => row.host.whole) }));
+  const unknown = all.filter((each) => !each.whole && !held.requested.has(each.name));
   const packages = unknown.length === 0 ? new Map() : await packagesOf(unknown.map((each) => ({ type: 'ENHO', name: each.name })));
-  const kept = all.filter(
-    (each) => requested.has(each.name) || development.packages.has(String(packages.get(`ENHO ${each.name}`) ?? '').toUpperCase()),
+  const packageOfPlugin = (name) => held.packages.get(name) ?? packages.get(`ENHO ${name}`);
+  const kept = all.filter((each) => each.whole || insideOf(held, each.name, packageOfPlugin(each.name)) === true);
+  const places = await readPlaces(
+    hosts.filter((host) => kept.some((each) => each.rows.some((row) => row.host === host))),
+    kept.map((each) => each.name),
   );
-  const answered = await inLanes(kept, async ({ name, hooks, codes }, key) => {
-    const pkg = packages.get(`ENHO ${name}`);
-    let why = 'the bindings of the object it hooks and the read by its name answered no source';
+  const answered = await inLanes(kept, async ({ name, rows }, key) => {
+    const pkg = packageOfPlugin(name);
+    const inside = insideOf(held, name, pkg);
+    const hooks = [...new Set(rows.map(({ host }) => host.owner))];
+    /** Where a row hooks in: its own place where there is one for each row, else all of the plug-in's there. */
+    const placesOf = ({ host, at }) => {
+      const found = places.get(`${objectKey(host)} ${name}`) ?? [];
+      const own = rows.filter((row) => row.host === host).length;
+      const its = found.length === own ? [found[at]] : own === 1 ? found : [];
+      return (its.length === 0 ? [{}] : its).map((place) => ({
+        object: host.owner,
+        include: place.include ?? host.source,
+        line: place.line ?? null,
+        option: place.option ?? null,
+        mode: place.mode ?? null,
+        replacing: place.replacing ?? null,
+      }));
+    };
+    const codes = [];
+    for (const row of rows) {
+      if (row.text === undefined) continue;
+      let code = codes.find((each) => each.text === row.text);
+      if (code === undefined) codes.push((code = { text: row.text, hooks: [], places: [] }));
+      if (!code.hooks.includes(row.host.owner)) code.hooks.push(row.host.owner);
+      code.places.push(...placesOf(row));
+    }
+    let why = 'the list of the object it hooks and the read by its name answered no source';
     if (codes.length === 0) {
       try {
         const text = await readHook(name, key);
-        if (text) codes.push({ text, hooks });
+        if (text) codes.push({ text, hooks, places: rows.flatMap(placesOf) });
       } catch (error) {
         why = `its source could not be read: ${String(error?.message ?? error)}`;
       }
     }
-    const entries = [];
-    if (codes.length === 0) entries.push(await enhancementListed(name, 'ENHO/XHH', hooks[0], pkg, [], key));
+    const before = pluginsKept.get(name) ?? [];
+    const made = [];
+    if (codes.length === 0) made.push({ ...(await enhancementListed(name, 'ENHO/XHH', hooks[0], pkg, [], key)), inside });
     // Each different code is an entry of its own, at the object it was read from.
-    for (const [at, code] of codes.entries()) {
-      const first = await enhancementEntry(name, code.text, code.hooks[0], pkg, key, at + 1);
-      entries.push(first);
+    for (const code of codes) {
+      const known = before.find((each) => each.text === code.text);
+      const first = known?.entry ?? (await enhancementEntry(name, code.text, code.hooks[0], pkg, key, before.length + 1, { places: code.places, inside }));
+      if (known === undefined) {
+        before.push({ text: code.text, entry: first });
+        made.push(first);
+      }
       // Each further object with the same code is an entry without code: the code is the first one's.
-      for (const other of code.hooks.slice(1)) entries.push(await enhancementAlso(name, other, first, key));
+      for (const other of known === undefined ? code.hooks.slice(1) : code.hooks) made.push(await enhancementAlso(name, other, first, key));
     }
+    pluginsKept.set(name, before);
     // An object it hooks that gave no code is linked to the first entry.
     for (const hook of hooks) {
-      if (!entries.some((entry) => entry.changes === hook)) entries.push(await enhancementAlso(name, hook, entries[0], key));
+      if (!made.some((entry) => entry.changes === hook)) made.push(await enhancementAlso(name, hook, made[0], key));
     }
     return {
-      entries,
+      entries: made,
       ...(codes.length > 0 ? {} : { gap: { object_type: 'ENHO', object_name: name, code: 'enhancement_unread', message: why } }),
     };
   });
@@ -2511,7 +2642,7 @@ async function enhancementAlso(name, changes, first, key) {
     'application/json',
     key,
   );
-  return { ...first, changes, object: { ...first.object, uri, description, units: 0 }, units: [] };
+  return { ...first, changes, object: { ...first.object, uri, description, units: 0 }, units: [], candidates: [] };
 }
 
 /** A source code plugin's code, read by its name alone (HandlerGet ENHANCEMENT_IMPLEMENTATION). */
@@ -2539,6 +2670,18 @@ async function readWhole(objects) {
     walkGaps.push({ object_type: item.type, object_name: item.name, code: 'read_failed', message: failed });
   }
   return read.filter((each) => each.failed === undefined);
+}
+
+/** The enhancements of `read`, the corpus read so far: the plug-ins in its sources, the development's others, and those in the classes these are implemented by. */
+async function enhancementsOf(read) {
+  const held = await developmentEnhancements();
+  const found = await readEnhancements(hostsOf(read), held);
+  const others = await listEnhancements(
+    new Set(found.map((each) => each.item.name)),
+    new Set([...read, ...found].map((each) => objectKey(each.item))),
+    held,
+  );
+  return [...found, ...others, ...(await readEnhancements(hostsOf(others), held))];
 }
 
 const byDepth = [];
@@ -2673,15 +2816,7 @@ if (args.root !== undefined) {
   // What the development changes in standard objects: its modifications,
   // read by their marks, and its enhancement implementations.
   results.push(...(await readModifications()).filter((each) => each !== undefined));
-  const boundaries = results.filter((each) => (each.boundary || each.own) && each.kind === undefined).map((each) => each.item);
-  const enhancements = (await readEnhancements(boundaries)).filter((each) => each !== undefined);
-  results.push(...enhancements);
-  results.push(
-    ...(await listEnhancements(
-      new Set(enhancements.map((each) => each.item.name)),
-      new Set(results.map((each) => objectKey(each.item))),
-    )),
-  );
+  results.push(...(await enhancementsOf(results)));
 } else if (args.development !== undefined) {
   // The development's own objects of code, then what it changes in
   // standard objects: its modifications and its enhancements, unread.
@@ -2697,14 +2832,15 @@ if (args.root !== undefined) {
   }
   results.push(...(await readWhole(objects)));
   results.push(...(await readModifications()));
-  results.push(...(await listEnhancements(new Set(), new Set(results.map((each) => objectKey(each.item))))));
+  results.push(...(await enhancementsOf(results)));
 } else {
   results.push(...(await readWhole(objects)));
+  results.push(...(await readEnhancements(hostsOf(results), await developmentEnhancements())));
 }
 
 // Every object's package: the package listing's, a search hit's, else one
 // search for the rest (core: one DescribeByList).
-const missing = results.filter((each) => each.item.package === undefined).map((each) => each.item);
+const missing = results.filter((each) => each.item.package === undefined && (each.inside === undefined || each.inside === true)).map((each) => each.item);
 const looked = missing.length === 0 ? new Map() : await packagesOf(missing);
 
 const units = results.flatMap((each) => each.units);
@@ -2738,7 +2874,7 @@ const indexUri = await write(
       ...each.object,
       depth: each.depth,
       package: each.item.package ?? looked.get(objectKey(each.item)) ?? null,
-      in_development: each.boundary !== true && each.own !== true,
+      in_development: each.inside === undefined ? each.boundary !== true && each.own !== true : each.inside,
       boundary: each.boundary === true,
       ...(each.kind === undefined ? {} : { kind: each.kind, changes: each.changes }),
       ...(each.implementation === undefined ? {} : { implementation: each.implementation }),
@@ -2765,7 +2901,7 @@ const indexUri = await write(
 // not a scan of the index.
 const ROLES_BY_TYPE = { 'FUGR/F': 'function group', 'CLAS/OC': 'class', 'INTF/OI': 'interface', 'PROG/P': 'program' };
 function roleOf(each) {
-  if (each.kind !== undefined) return each.kind;
+  if (each.kind !== undefined) return each.inside === false ? `foreign-${each.kind}` : each.kind;
   if (args.root === undefined) return 'object';
   if (each.depth === 0) return 'root';
   if (each.item.via?.kind === 'logical-database' && each.depth === 1) return 'logical database';

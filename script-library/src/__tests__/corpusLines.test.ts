@@ -475,6 +475,17 @@ const linesIn = (unit: JsonObject | undefined): JsonValue[][] =>
     .map(objectOf)
     .map((each) => [each.first_line ?? null, each.last_line ?? null]);
 
+/** The objects of the world made of includes too: the plug-ins hooked into those are not read. */
+const WITH_INCLUDES = [
+  'ZREP',
+  'ZLOC',
+  'SAPMZPOOL',
+  'ZBEFORE',
+  'ZFG',
+  '/NS/REP',
+  '/NS/FG',
+];
+
 for (const set of SETS) {
   describe(`analysis/${set}/corpus.js: the lines of what it reads`, () => {
     it('every line of every source is in exactly one unit', async () => {
@@ -495,6 +506,11 @@ for (const set of SETS) {
           ['ZREP', 'ZLOST', 'read_failed'],
           ['ZLOC', 'START-OF-SELECTION', 'ExceptionResourceNotFound'],
           ['ZCL_BADI', 'macros', 'read_failed'],
+          ...WITH_INCLUDES.map((name) => [
+            name,
+            undefined,
+            'include_enhancements_unread',
+          ]),
         ],
       );
       // One include of two programs, and each source, once.
@@ -732,6 +748,7 @@ for (const set of SETS) {
           ['read_failed', null],
           ['ExceptionResourceNotFound', null],
           ['read_failed', null],
+          ...WITH_INCLUDES.map(() => ['include_enhancements_unread', null]),
           ['code_outside_units', ['ZLOST']],
           ['code_outside_units', ['ZLOC_LOST']],
         ],

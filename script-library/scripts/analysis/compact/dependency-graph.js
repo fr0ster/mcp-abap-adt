@@ -478,7 +478,7 @@ for (const object of index.objects) {
     type: object.object_type.slice(0, 4),
     name: object.object_name,
     in_corpus: true,
-    in_development: object.in_development !== false,
+    in_development: object.in_development === undefined ? true : object.in_development,
     boundary: object.boundary === true,
   });
 }
@@ -572,9 +572,16 @@ function edgeOf(from, to, kind) {
   return edge;
 }
 
-function addUses(fromId, site, text, segments) {
+/** The object whose code the source code plug-in `unit` is part of, by its id: where it runs; undefined for any other unit. */
+const hostOf = (unit) => {
+  const host = unit.hooks?.[0]?.object;
+  return host === undefined ? undefined : objectId(host.slice(0, host.indexOf(' ')), host.slice(host.indexOf(' ') + 1));
+};
+
+function addUses(fromId, site, text, segments, hostId = undefined) {
   const from = nodes.get(fromId);
-  const local = localNames.get(fromId) ?? new Set();
+  // A plug-in sees the local classes and types of the code it stands in.
+  const local = new Set([...(localNames.get(fromId) ?? []), ...(localNames.get(hostId) ?? [])]);
   for (const statement of statementsOf(text)) {
     for (const used of usesOf(statement.tokens)) {
       if (NOT_OBJECTS.has(used.name)) continue;
@@ -609,7 +616,7 @@ for (const { object, outline } of outlines) {
   }
 }
 for (const { unit, text } of texts) {
-  addUses(objectId(unit.object_type, unit.object_name), unit.unit, text, unit.segments);
+  addUses(objectId(unit.object_type, unit.object_name), unit.unit, text, unit.segments, hostOf(unit));
 }
 
 // An enhancement implementation hooks a standard object: the edge between them.

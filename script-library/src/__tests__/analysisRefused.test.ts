@@ -231,6 +231,8 @@ for (const set of SETS) {
           arg(call, 'part') !== 'enhancements'
         )
           return undefined;
+        // The places of one host's plug-ins: none is told.
+        if (objects === undefined) return json({ implementations: [] });
         hosts = listOf(objects).map((each) =>
           String(objectOf(each).object_name),
         );
@@ -283,6 +285,61 @@ for (const set of SETS) {
       assert.deepEqual(
         entries.map((each) => String(each.changes).split(' ')[1]).sort(),
         [hosts[0], hosts[0], hosts[1]].sort(),
+      );
+    });
+
+    it('a plug-in in a class that implements a BAdI of the development is read; one of others in an object outside it is not', async () => {
+      const server = new RefusingServer();
+      server.sql = true;
+      const hosts: string[] = [];
+      server.instead = (call) => {
+        if (
+          call.name !== 'GetEnhancements' &&
+          arg(call, 'part') !== 'enhancements'
+        )
+          return undefined;
+        const objects = arg(call, 'objects');
+        if (objects === undefined) return json({ implementations: [] });
+        return json(
+          listOf(objects)
+            .map(objectOf)
+            .map((host) => {
+              hosts.push(String(host.object_name));
+              return {
+                object_name: host.object_name ?? '',
+                object_type: host.object_type ?? '',
+                enhancements: ['ZCL_FIX_B', 'ZOTHER'].includes(
+                  String(host.object_name),
+                )
+                  ? [
+                      {
+                        name: `ZENH_IN_${String(host.object_name)}`,
+                        type: 'ENHO',
+                        sourceCode: "  WRITE 'x'.",
+                      },
+                    ]
+                  : [],
+              };
+            }),
+        );
+      };
+      const index = resourceOf(
+        server,
+        await run(set, 'corpus', server, {
+          root: ROOT,
+          ...DEVELOPMENT,
+          depth: 1,
+        }),
+        'index_uri',
+      );
+      assert.ok(hosts.includes('ZCL_FIX_B') && hosts.includes('ZOTHER'));
+      assert.deepEqual(hosts, [...new Set(hosts)], 'each host asked once');
+      const found = listOf(index.objects)
+        .map(objectOf)
+        .filter((each) => String(each.object_name).startsWith('ZENH_IN_'));
+      assert.deepEqual(
+        found.map((each) => [each.object_name, each.changes]),
+        [['ZENH_IN_ZCL_FIX_B', 'CLAS/OC ZCL_FIX_B']],
       );
     });
 

@@ -1092,6 +1092,7 @@ for (const { unit, at, text } of read) {
       unit: unitPart(unit),
       include: place.include === undefined ? null : includeName(place.include),
       line: place.include_line ?? null,
+      ...(unit.level === 'enhancement' ? { enhancement: unit.object_name } : {}),
     };
     const lineOf = (line) => placeOf(unit.segments, line).include_line ?? null;
     const base = { at, unit, tokens, depths: depthsOf(tokens), text: statement.text, where, lineOf };
@@ -1148,6 +1149,15 @@ for (const { at, unit, tokens, depths, where, again, macro } of statements) {
 for (const { variables, local, used } of facts) {
   for (const { name, unit } of used) if (!local.get(unit).has(name)) variables.add(name);
 }
+
+/** What is known of the object a source code plug-in stands in, whose variables and message class are its own too; undefined for any other unit. */
+const hostOf = (unit) => {
+  const host = unit.hooks?.[0]?.object;
+  return host === undefined ? undefined : facts[objectAt.get(objectId(host.slice(0, host.indexOf(' ')), host.slice(host.indexOf(' ') + 1)))];
+};
+/** Whether `name` is a variable for the code of `unit`. */
+const isVariableOf = (at, unit, name) =>
+  facts[at].variables.has(name) || facts[at].local.get(unit.unit).has(name) || hostOf(unit)?.variables.has(name) === true;
 
 /** Adds a row to `table`: the place, the code, the table's own columns, and the macro its statement stands in. */
 function row(table, { where, text, macro }, columns, place = {}) {
@@ -1251,7 +1261,7 @@ function variableOf(at, unit, path) {
     const { known, variable } = attributeOf(at, method.owner, name);
     if (variable !== undefined || !known) return variable;
   }
-  return scopes.get('global')?.get(name);
+  return scopes.get('global')?.get(name) ?? hostOf(unit)?.scopes.get('global')?.get(name);
 }
 
 /** The one type a variable is declared with as a reference, undefined where there is none or more than one. */
@@ -1393,9 +1403,9 @@ for (const statement of statements) {
       gapAt(statement, 'entity_write', 'it writes through a business object: the tables behind it are not in the statement');
     } else if (proven) row('data', statement, columns);
     else {
-      const isVariable = fact.variables.has(columns.table) || fact.local.get(unit.unit).has(columns.table);
+      const isVariable = isVariableOf(at, unit, columns.table);
       if (!isVariable) {
-        const isTable = fact.workAreas.has(columns.table);
+        const isTable = fact.workAreas.has(columns.table) || hostOf(unit)?.workAreas.has(columns.table) === true;
         row('data', statement, { ...columns, ...(isTable ? {} : { unproven: true }) });
         if (!isTable) gapAt(statement, 'write_unproven', `${columns.table} is not declared as a variable in the code read: a table of the database, or an internal table declared where the corpus has no code`);
       }
@@ -1407,9 +1417,10 @@ for (const statement of statements) {
   if (message !== undefined) {
     if (message.class !== undefined) row('messages', statement, message);
     else {
-      row('messages', statement, { class: fact.messageClass ?? null, ...message, class_from: fact.messageClass === undefined ? null : 'MESSAGE-ID of the program' });
-      if (fact.messageClass === undefined) {
-        gapAt(statement, 'message_class_unknown', fact.opened ? 'it names no class, and neither does the program' : 'it names no class; the statement that opens the program (REPORT … MESSAGE-ID) is not in the corpus');
+      const program = hostOf(unit) ?? fact;
+      row('messages', statement, { class: program.messageClass ?? null, ...message, class_from: program.messageClass === undefined ? null : 'MESSAGE-ID of the program' });
+      if (program.messageClass === undefined) {
+        gapAt(statement, 'message_class_unknown', program.opened ? 'it names no class, and neither does the program' : 'it names no class; the statement that opens the program (REPORT … MESSAGE-ID) is not in the corpus');
       }
     }
   }
@@ -1527,7 +1538,7 @@ for (const { unit, at, text } of read) {
 
 /** The columns of every table, and of each its own. */
 const COLUMNS = {
-  all: 'object, then unit (object + " / " + unit is the id excerpt.js takes), include and line there; code: the statement as written, of a chain its keyword and the one part; dynamic: true where a name is held in a variable, the name null; macro: the macro whose definition holds the statement, its calls under macros',
+  all: 'object, then unit (object + " / " + unit is the id excerpt.js takes), include and line there; code: the statement as written, of a chain its keyword and the one part; dynamic: true where a name is held in a variable, the name null; macro: the macro whose definition holds the statement, its calls under macros; enhancement: the enhancement whose source code plug-in holds the statement, its include and line those of the plug-in',
   inputs: 'kind (parameter, select-option, function parameter, method parameter); name; type as written; obligatory, default, shown_as, no_display of a selection field; of, direction, optional, default of a parameter; visibility of the method of a parameter: public, or null where its section is not known',
   data: 'table; access (read, insert, update, modify, delete, native SQL); cluster: a data cluster in that table; unproven: the code alone does not prove the name is a table of the database',
   messages: 'class, type, number; class_from where the statement names no class; free_text for a text given in place of a message',

@@ -72,6 +72,10 @@ const OWN_KIND = 'own';
 
 const OWN_KIND_WORDS = "the user's own guides, kept as resources";
 
+/** What `FindGuide` says beside the shipped pages where the store could not be read. */
+export const OWN_GUIDES_UNREAD_WORDS =
+  "The user's own guides could not be read: resource storage is unavailable. The matches are the shipped pages alone.";
+
 /** One page a provider offers as guidance. */
 export interface GuidePage {
   /** The page's resource URI: ReadGuide and ReadResource read it. */
@@ -264,7 +268,25 @@ async function ownGuides(
   return guides;
 }
 
-/** FindGuide over `pages`, and over the own guides where `own`. */
+/**
+ * What `ask` answers; `undefined` where the store could not be read. Its
+ * other refusals pass.
+ */
+async function unlessUnread<T>(ask: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await ask();
+  } catch (error) {
+    if (serverRefusalOf(error)?.code === 'resource_store_unavailable') {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+/**
+ * FindGuide over `pages`, and over the own guides where `own`. A store that
+ * cannot be read takes nothing from the pages: the answer's `note` says so.
+ */
 function findGuide(pages: readonly GuidePage[], own: boolean): HandlerEntry {
   const pageKinds = GUIDE_KINDS.filter((kind) =>
     pages.some((page) => page.kind === kind),
@@ -310,13 +332,24 @@ function findGuide(pages: readonly GuidePage[], own: boolean): HandlerEntry {
         matches: z
           .array(z.object(PAGE_SHAPE))
           .describe('The pages found, in listing order, own guides last.'),
+        ...(own
+          ? {
+              note: z
+                .string()
+                .optional()
+                .describe(
+                  "Only where the user's own guides could not be read.",
+                ),
+            }
+          : {}),
       }),
     },
     async (context, args) => {
       // Through the port, as ListResources lists: a page it no longer
       // lists is not found.
       const resources = port(context);
-      const listed = await resources.list();
+      const all = await unlessUnread(() => resources.list());
+      const listed = all ?? resources.listProvided();
       const kind: unknown = Reflect.get(args, 'kind');
       const matches = pages.filter(
         (page) =>
@@ -329,7 +362,7 @@ function findGuide(pages: readonly GuidePage[], own: boolean): HandlerEntry {
       );
       const guides =
         own && (typeof kind !== 'string' || kind === OWN_KIND)
-          ? await ownGuides(resources, listed)
+          ? all && (await unlessUnread(() => ownGuides(resources, all)))
           : [];
       return jsonAnswer({
         matches: [
@@ -342,7 +375,7 @@ function findGuide(pages: readonly GuidePage[], own: boolean): HandlerEntry {
               listed.find((entry) => entry.uri === page.uri)?.description ??
               page.description,
           })),
-          ...guides
+          ...(guides ?? [])
             .filter(({ name, description }) =>
               matchesQuery({ uri: name, description }, args.query),
             )
@@ -353,6 +386,7 @@ function findGuide(pages: readonly GuidePage[], own: boolean): HandlerEntry {
               description,
             })),
         ],
+        ...(guides === undefined ? { note: OWN_GUIDES_UNREAD_WORDS } : {}),
       });
     },
   );

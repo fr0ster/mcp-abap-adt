@@ -813,6 +813,12 @@ export class StreamableHttpServer extends BaseMcpServer {
     const message = parsed.data;
     // A header this server no longer serves is refused, never ignored.
     refuseDestinationHeader(req.headers);
+    const handle = handleFrom(req.headers, body);
+    // Any request to a long session releases its held switch answer; its
+    // re-list does so after its own answer (`exchange`).
+    if (!(era.isRequest && era.method === 'tools/list')) {
+      this.releaseHeldFor(handle);
+    }
     // Neither takes a pool instance's turn, but both are admitted as every
     // POST is: once the shutdown stops admission, `503` (PoolClosedError).
     if (era.isRequest && era.method === 'server/discover') {
@@ -853,6 +859,7 @@ export class StreamableHttpServer extends BaseMcpServer {
           typeof taskId === 'string'
             ? this.pool.taskInstance(taskId)
             : undefined;
+        if (instance !== undefined) this.listens.otherRequest(instance);
         const answer = await taskAnswer(
           method,
           taskId,
@@ -872,12 +879,6 @@ export class StreamableHttpServer extends BaseMcpServer {
       era.isRequest && era.method === 'ping'
         ? undefined
         : headerContext(req.headers);
-    const handle = handleFrom(req.headers, body);
-    // A request to a long session releases its held switch answer; its
-    // re-list does so after its own answer (`exchange`).
-    if (!(era.isRequest && era.method === 'tools/list')) {
-      this.releaseHeldFor(handle);
-    }
     try {
       await this.pool.serve(
         { handle, refuseUnknown: carriesToolCall(body) },

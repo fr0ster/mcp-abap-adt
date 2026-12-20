@@ -869,6 +869,7 @@ const noResources: ResourceTools = {
     throw new ServerRefusal('resource_store_unavailable');
   },
   list: async () => [],
+  listProvided: () => [],
   discard: async (uri) => uri,
 };
 

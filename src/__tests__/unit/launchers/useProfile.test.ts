@@ -70,7 +70,9 @@ import { parseDeniedEntry } from '../../../lib/access/deniedActions';
 import {
   CHOOSE_PROFILE,
   chooseProfileText,
+  LISTS_NOT_ANNOUNCED_WORDS,
   notReloadedWords,
+  SWITCH_INTERNAL_ERROR_WORDS,
   switchFailedWords,
   switchNeedsLongSessionWords,
   switchNotUndoneWords,
@@ -987,6 +989,47 @@ describe('what fails while a switch is asked or done', () => {
     }
   });
 
+  it('a list-change callback that throws: the switch stands, the model is told in fixed words, every other callback is told', async () => {
+    const { server, client, use } = await served();
+    const told: string[] = [];
+    server.onListChanged(() => {
+      throw new Error(`write failed: ${SECRET}`);
+    });
+    server.onListChanged((list) => {
+      told.push(list);
+    });
+    try {
+      const answer = await use(BIG);
+      assert.ok(!answer.isError, textOf(answer));
+      assert.equal(textOf(answer).includes(SECRET), false);
+      const { profile, note } = z
+        .object({ profile: z.string(), note: z.string() })
+        .parse(JSON.parse(textOf(answer)));
+      assert.equal(profile, BIG);
+      assert.equal(note, LISTS_NOT_ANNOUNCED_WORDS);
+      assert.deepEqual(told, ['tools']);
+      const { tools } = await client.listTools();
+      assert.ok(tools.some((tool) => tool.name === ONLY_BIG));
+    } finally {
+      await server.close();
+    }
+  });
+
+  it('any other error of a switch is answered in fixed words', async () => {
+    const { server, use } = await served();
+    const failing = mock.method(server, 'useProfile', async () => {
+      throw new Error(SECRET);
+    });
+    try {
+      const answer = await use(SMALL);
+      assert.equal(failing.mock.callCount(), 1);
+      assert.equal(answer.isError, true);
+      assert.equal(textOf(answer), SWITCH_INTERNAL_ERROR_WORDS);
+    } finally {
+      await server.close();
+    }
+  });
+
   it('a switch that cannot be undone says so, no word of the error; the next one is served', async () => {
     const { server, client, use } = await served();
     const { registerTool } = McpServer.prototype;
@@ -1325,6 +1368,12 @@ const methodsOf = (raw: RawClient, method: string): JSONRPCMessage[] =>
 const answered = (raw: RawClient, id: number): boolean =>
   raw.received.some((m) => !('method' in m) && m.id === id);
 
+/** The ids of every answer `raw` received, in the order sent: a second answer to a request names its id twice. */
+const answeredIds = (raw: RawClient): unknown[] =>
+  raw.received
+    .flatMap((m) => ('method' in m ? [] : [m.id]))
+    .sort((a, b) => Number(a) - Number(b));
+
 /** The position of the answer to `id` among what `raw` received. */
 const answerAt = (raw: RawClient, id: number): number =>
   raw.received.findIndex((m) => !('method' in m) && m.id === id);
@@ -1391,31 +1440,43 @@ describe('UseProfile on the 2026-07-28 era (stdio)', () => {
     }
   });
 
-  it('another request releases the held answer, before it is served', async () => {
-    const { raw, end } = await modernStdio();
-    try {
-      void raw.request('subscriptions/listen', {
-        ...MODERN_META,
-        notifications: { toolsListChanged: true },
-      });
-      const switched = raw.request('tools/call', {
-        ...MODERN_META,
-        name: USE_PROFILE,
-        arguments: { name: SMALL },
-      });
-      await until(
-        () => methodsOf(raw, 'notifications/tools/list_changed').length > 0,
-        'list_changed',
-      );
-      await turns();
-      assert.equal(answered(raw, 3), false);
-      await raw.request('prompts/list', MODERN_META);
-      await switched;
-      assert.ok(answerAt(raw, 3) < answerAt(raw, 4), 'released first');
-    } finally {
-      await end();
-    }
-  });
+  for (const [method, params] of [
+    ['prompts/list', {}],
+    ['server/discover', {}],
+    ['subscriptions/listen', { notifications: { promptsListChanged: true } }],
+    ['tasks/get', { taskId: 'none' }],
+  ] as const) {
+    it(`${method} releases the held answer, before it is served`, async () => {
+      const { raw, end } = await modernStdio();
+      try {
+        void raw.request('subscriptions/listen', {
+          ...MODERN_META,
+          notifications: { toolsListChanged: true },
+        });
+        const switched = raw.request('tools/call', {
+          ...MODERN_META,
+          name: USE_PROFILE,
+          arguments: { name: SMALL },
+        });
+        await until(
+          () => methodsOf(raw, 'notifications/tools/list_changed').length > 0,
+          'list_changed',
+        );
+        await turns();
+        assert.equal(answered(raw, 3), false);
+        // A listen is not answered while it is open.
+        const other = raw.request(method, { ...MODERN_META, ...params });
+        await until(() => answered(raw, 3), 'the held answer');
+        await switched;
+        if (method !== 'subscriptions/listen') {
+          await other;
+          assert.ok(answerAt(raw, 3) < answerAt(raw, 4), 'released first');
+        }
+      } finally {
+        await end();
+      }
+    });
+  }
 
   it('two switches at once: each answer speaks of its own profile, and the first is not held past the second', async () => {
     const { raw, end } = await modernStdio();
@@ -1454,6 +1515,10 @@ describe('UseProfile on the 2026-07-28 era (stdio)', () => {
       const last = parseAnswer(resultOf(await second));
       assert.equal(last.profile, 'wide');
       assert.ok(last.if_not_offered.includes('RunScript'));
+      await turns();
+      // 1 discover, 2 and 3 the writes, 4 the listen (open, so unanswered),
+      // 5 and 6 the switches, 7 the re-list: each answered once.
+      assert.deepEqual(answeredIds(raw), [1, 2, 3, 5, 6, 7]);
     } finally {
       gate.release();
       await end();
@@ -1952,39 +2017,62 @@ describe('UseProfile on the 2026-07-28 era (Streamable HTTP)', () => {
     }
   });
 
-  it('another request of the long session releases the held answer', async () => {
-    const server = await httpStart(CORE);
-    try {
-      const a = await openSession(server.url);
-      const stream = listen(server.url, handleHeader(a), {
-        toolsListChanged: true,
-      });
-      await until(() => stream.messages.length > 0, 'the acknowledgment');
-      let switchedText: string | undefined;
-      const switched = modernPost(
-        server.url,
-        'tools/call',
-        { name: USE_PROFILE, arguments: { name: SMALL, state_handle: a } },
-        {},
-        USE_PROFILE,
-      );
-      void switched.text.then((text) => {
-        switchedText = text;
-      });
-      await until(
-        () => listChanges(stream.messages).length > 0,
-        'list_changed',
-      );
-      await turns(50);
-      assert.equal(switchedText, undefined);
-      await modernPost(server.url, 'prompts/list', {}, handleHeader(a)).text;
-      assert.notEqual(resultIn(await answerOf(switched)).isError, true);
-      stream.close();
-      await stream.reading;
-    } finally {
-      await server.stop();
-    }
-  });
+  for (const method of [
+    'prompts/list',
+    'server/discover',
+    'subscriptions/listen',
+    'tasks/get',
+  ]) {
+    it(`${method} of the long session releases the held answer`, async () => {
+      const server = await httpStart(CORE);
+      let second: ReturnType<typeof listen> | undefined;
+      try {
+        const a = await openSession(server.url);
+        const stream = listen(server.url, handleHeader(a), {
+          toolsListChanged: true,
+        });
+        await until(() => stream.messages.length > 0, 'the acknowledgment');
+        let switchedText: string | undefined;
+        const switched = modernPost(
+          server.url,
+          'tools/call',
+          { name: USE_PROFILE, arguments: { name: SMALL, state_handle: a } },
+          {},
+          USE_PROFILE,
+        );
+        void switched.text.then((text) => {
+          switchedText = text;
+        });
+        await until(
+          () => listChanges(stream.messages).length > 0,
+          'list_changed',
+        );
+        await turns(50);
+        assert.equal(switchedText, undefined);
+        if (method === 'subscriptions/listen') {
+          second = listen(server.url, handleHeader(a), {
+            promptsListChanged: true,
+          });
+        } else {
+          await modernPost(
+            server.url,
+            method,
+            method === 'tasks/get' ? { taskId: 'none' } : {},
+            handleHeader(a),
+            method === 'tasks/get' ? 'none' : undefined,
+          ).text;
+        }
+        await until(() => switchedText !== undefined, 'the held answer');
+        assert.notEqual(resultIn(await answerOf(switched)).isError, true);
+        stream.close();
+        await stream.reading;
+      } finally {
+        second?.close();
+        await second?.reading;
+        await server.stop();
+      }
+    });
+  }
 
   it('two switches at once: the first is answered when the second is served, each of its own profile', async () => {
     const server = await httpStart(CORE);

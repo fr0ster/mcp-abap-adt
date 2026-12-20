@@ -54,6 +54,8 @@ export interface ResourceTools {
   write(input: ResourceInput): Promise<ResourceReference>;
   /** The resources the caller reaches whose URI or description holds every word of `query`. */
   list(query?: string): Promise<readonly ListedResource[]>;
+  /** The providers' resources alone, the store not asked. */
+  listProvided(): readonly ListedResource[];
   /** The URI discarded. */
   discard(uri: string): Promise<string>;
 }
@@ -210,6 +212,12 @@ export function resourceTools(options: ResourceToolsOptions): ResourceTools {
     return providers.find((provider) => uri.startsWith(provider.prefix));
   }
 
+  function provided(): readonly ListedResource[] {
+    return view === undefined
+      ? []
+      : providers.flatMap((provider) => provider.list(view).map(listedEntryOf));
+  }
+
   return {
     async read(uri) {
       const provider = providerOf(uri);
@@ -286,16 +294,11 @@ export function resourceTools(options: ResourceToolsOptions): ResourceTools {
           ? []
           : await operation((key) => store.store.list(key));
       if (signal !== undefined) throwIfRequestAborted(signal);
-      const provided =
-        view === undefined
-          ? []
-          : providers.flatMap((provider) =>
-              provider.list(view).map(listedEntryOf),
-            );
-      return [...stored, ...provided].filter((resource) =>
+      return [...stored, ...provided()].filter((resource) =>
         matchesQuery(resource, query),
       );
     },
+    listProvided: provided,
     async discard(uri) {
       if (providerOf(uri) !== undefined || store === undefined) {
         throw new ServerRefusal('resource_not_available');

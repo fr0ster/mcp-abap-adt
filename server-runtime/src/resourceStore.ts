@@ -25,15 +25,13 @@
  *
  * ## The global directory: start and confinement (spec §3.4)
  *
- * At construction the configured directory and its `scripts/` and
- * `checkpoints/` subdirectories are created when missing (mode `0700`),
- * then each is `lstat`ed as configured — not a resolved path — and must be
+ * At construction the configured directory is created when missing (mode
+ * `0700`), then `lstat`ed as configured — not a resolved path — and must be
  * a directory, not a link; its device and inode are recorded. Any failure
- * throws `ResourceDirectoryRefusal`: the start stops. `guides/`,
- * `profiles/` and `prompts/` (26.6.0) are not created then, so a read-only directory
- * without them still starts: one that is there passes the same check, one
- * that is missing holds nothing and is made by the first write into it
- * (mode `0700`). Where one appears after the start, by this store's write or
+ * throws `ResourceDirectoryRefusal`: the start stops. No subdirectory is
+ * created then, so a read-only directory starts, an empty one too: one
+ * that is there passes the same check, one that is missing holds nothing
+ * and is made by the first write into it (mode `0700`). Where one appears after the start, by this store's write or
  * another server's, the first operation that meets it checks and records
  * it.
  *
@@ -50,8 +48,13 @@
  *    by the kernel), created with `O_CREAT | O_EXCL | O_NOFOLLOW`.
  * 4. The opened descriptor is the entry looked up: `fstat`'s device and
  *    inode equal those of the entry's `lstat`.
+ *    A write opens `<id>.tmp`, which no read or list takes for a record,
+ *    writes the whole record and renames it to `<id>.json`: neither a
+ *    write that fails nor another server meets half a record. It removes
+ *    the temporary file where it can; one left behind is never read.
  * 5. **Reach** again, after the open (and after a listing's `readdir`): the
- *    subdirectory is still the recorded one.
+ *    subdirectory is still the recorded one; a write does so before the
+ *    record's bytes and again before the rename.
  *
  * Steps 1 and 5 bracket the lookup: a subdirectory swapped for a link (or
  * another directory) before an operation fails step 1, and one swapped
@@ -67,9 +70,9 @@
  * configured directory (or in its parent, for the directory itself): write
  * permission there: whoever the directory's owner and mode allow to write in it — the
  * operator's to set (the store creates a missing directory 0700).
- * So can a first write, which makes `guides/`, `profiles/` or `prompts/`: in
- * a directory put in the configured one's place meanwhile it can leave that
- * subdirectory, empty, before it is refused.
+ * So can a first write, which makes its subdirectory: in a directory put in
+ * the configured one's place meanwhile it can leave that subdirectory,
+ * empty, before it is refused.
  * The files are that one user's: the owner accepted this residual
  * (2026-12-05) — no `openat` mechanism and no further re-check.
  */
@@ -82,6 +85,7 @@ import {
   lstat,
   open,
   readdir,
+  rename,
   unlink,
 } from 'node:fs/promises';
 import { isAbsolute, join, sep } from 'node:path';
@@ -224,7 +228,7 @@ export class MemoryResourceStore implements IResourceStore {
   }
 }
 
-/** The kinds kept on disk, each in its subdirectory (the first two: the layout of 26.5.0). */
+/** The kinds kept on disk, each in its subdirectory, made at its first write (the first two: the layout of 26.5.0). */
 const SUBDIRECTORIES = {
   script: 'scripts',
   checkpoint: 'checkpoints',
@@ -233,12 +237,12 @@ const SUBDIRECTORIES = {
   prompt: 'prompts',
 } as const;
 type StoredKind = keyof typeof SUBDIRECTORIES;
-/** The kinds whose subdirectory the start creates; the others' is made at the first write. */
-const KINDS_MADE_AT_START = ['script', 'checkpoint'] as const;
-const KINDS_MADE_AT_WRITE = ['guide', 'profile', 'prompt'] as const;
 const STORED_KINDS: readonly StoredKind[] = Object.freeze([
-  ...KINDS_MADE_AT_START,
-  ...KINDS_MADE_AT_WRITE,
+  'script',
+  'checkpoint',
+  'guide',
+  'profile',
+  'prompt',
 ]);
 
 const storedKindOf = (kind: JsonValue | undefined): StoredKind | undefined =>
@@ -253,7 +257,7 @@ interface RecordedDirectory {
 
 /** The start of a file store refused: its words name no path. */
 export const RESOURCE_DIRECTORY_REFUSAL_WORDS =
-  'the resource directory and its scripts, checkpoints, guides, profiles and prompts subdirectories must be directories reached without following a link (the directory, scripts and checkpoints are created at start when missing, mode 0700)';
+  'the resource directory and its scripts, checkpoints, guides, profiles and prompts subdirectories must be directories reached without following a link (the directory is created at start when missing, a subdirectory at its first write, mode 0700)';
 
 /** The file store's start failed: the configured directory cannot be used. */
 export class ResourceDirectoryRefusal extends Error {
@@ -336,6 +340,14 @@ async function directoryAt(
 async function unchanged(recorded: RecordedDirectory): Promise<void> {
   const now = await directoryAt(recorded.path);
   if (now?.dev !== recorded.dev || now.ino !== recorded.ino) {
+    throw new ConfinementBroken();
+  }
+}
+
+/** Refuses a `path` that is not the file `opened` any more. */
+async function isStill(path: string, opened: BigIntStats): Promise<void> {
+  const entry = await lstat(path, { bigint: true });
+  if (opened.dev !== entry.dev || opened.ino !== entry.ino) {
     throw new ConfinementBroken();
   }
 }
@@ -427,12 +439,7 @@ export class FileResourceStore {
     try {
       createdWhenMissing(path, true);
       this.root = recordedDirectory(path);
-      for (const kind of KINDS_MADE_AT_START) {
-        const sub = under(path, SUBDIRECTORIES[kind]);
-        createdWhenMissing(sub, false);
-        this.subdirectories.set(kind, recordedDirectory(sub));
-      }
-      for (const kind of KINDS_MADE_AT_WRITE) {
+      for (const kind of STORED_KINDS) {
         const sub = recordedWhenPresent(under(path, SUBDIRECTORIES[kind]));
         if (sub !== undefined) this.subdirectories.set(kind, sub);
       }
@@ -485,43 +492,64 @@ export class FileResourceStore {
     const record = newRecord(input, 'global');
     const id = record.uri.slice(RESOURCE_URI_PREFIX.length);
     const sub = await this.reachForWrite(kind);
-    const path = under(sub.path, `${id}.json`);
+    // Whole under another name first: no reader takes it for a record.
+    const temporary = under(sub.path, `${id}.tmp`);
     const handle = await open(
-      path,
+      temporary,
       constants.O_WRONLY |
         constants.O_CREAT |
         constants.O_EXCL |
         (constants.O_NOFOLLOW ?? 0),
       0o600,
     );
-    // A failure from here on can leave an empty or partial `<id>.json`
-    // behind: it is not a valid record, so a read answers not available and
-    // a list skips it; it is never removed by the store.
+    let opened: BigIntStats | undefined;
     try {
-      const opened = await handle.stat({ bigint: true });
-      const entry = await lstat(path, { bigint: true });
-      if (opened.dev !== entry.dev || opened.ino !== entry.ino) {
-        throw new ConfinementBroken();
+      try {
+        opened = await handle.stat({ bigint: true });
+        await isStill(temporary, opened);
+        await this.reach(kind);
+        const { uri, mime_type, bytes, text } = record;
+        await handle.writeFile(
+          JSON.stringify({
+            owner: null,
+            record: {
+              uri,
+              kind,
+              mime_type,
+              bytes,
+              ...descriptionOf(record),
+              text,
+            },
+          }),
+        );
+        // On disk before its name is: a crash leaves no half record either.
+        await handle.sync();
+      } finally {
+        await handle.close();
       }
       await this.reach(kind);
-      const { uri, mime_type, bytes, text } = record;
-      await handle.writeFile(
-        JSON.stringify({
-          owner: null,
-          record: {
-            uri,
-            kind,
-            mime_type,
-            bytes,
-            ...descriptionOf(record),
-            text,
-          },
-        }),
-      );
-    } finally {
-      await handle.close();
+      await isStill(temporary, opened);
+      await rename(temporary, under(sub.path, `${id}.json`));
+    } catch (error) {
+      if (opened !== undefined) await this.withdrawn(kind, temporary, opened);
+      throw error;
     }
     return referenceOf(record);
+  }
+
+  /** Removes the temporary file of a failed write, where it is still the one opened and can be removed. */
+  private async withdrawn(
+    kind: StoredKind,
+    temporary: string,
+    opened: BigIntStats,
+  ): Promise<void> {
+    try {
+      await this.reach(kind);
+      await isStill(temporary, opened);
+      await unlink(temporary);
+    } catch {
+      // Left behind: no record, and nothing reads it.
+    }
   }
 
   async read(uri: string): Promise<ResourceRecord | undefined> {
@@ -843,6 +871,17 @@ export async function brokenProfileFiles(
   return directory?.trim()
     ? new FileResourceStore(directory, options).brokenProfiles()
     : [];
+}
+
+/** Whether a directory is configured and nothing is there yet. */
+export function resourceDirectoryMissing(
+  directory: string | undefined,
+): boolean {
+  return (
+    !!directory?.trim() &&
+    lstatSync(absoluteDirectory(directory), { throwIfNoEntry: false }) ===
+      undefined
+  );
 }
 
 /** What `standaloneResourceStore` is built from. */

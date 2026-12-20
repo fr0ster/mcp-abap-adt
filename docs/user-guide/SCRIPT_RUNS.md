@@ -123,8 +123,10 @@ bytes of its text and description together (since 26.6.0; the text alone before)
 against for an HTTP server reachable by several users: naming it shares the resources in
 it, and the authority to discard them, with every caller who can reach the server. The server
 accepts it on every transport. Point it at a private directory. At start the server creates the
-directory and its `scripts/` and `checkpoints/` subdirectories when missing (mode `0700`); each
-must be a directory reached without a link, or the server does not start. Script source is saved
+directory when missing, and each subdirectory at its first write (mode `0700`), so an empty
+read-only directory starts too; each
+must be a directory reached without a link, or the server does not start. A record is written under
+a temporary name (`<id>.tmp`) and renamed; one left behind by a crash is no record and may be deleted. Script source is saved
 as `scripts/<id>.json`, a checkpoint as `checkpoints/<id>.json` (mode `0600`), the 26.5.0 layout:
 26.5.0's records stay readable, and are global now. A record is read only as a regular file of
 those subdirectories, not through a link, no larger than the largest record the store writes, and

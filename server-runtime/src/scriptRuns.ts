@@ -20,6 +20,7 @@ import {
   profileFileOf,
   RESOURCE_DIRECTORY_REFUSAL_WORDS,
   ResourceDirectoryRefusal,
+  resourceDirectoryMissing,
   standaloneResourceStore,
 } from './resourceStore.js';
 
@@ -92,6 +93,11 @@ export function launcherResources(
 ): LauncherResources | 'stopped' {
   const { maxMegabytes } = settings;
   const directory = process.env.MCP_RESOURCE_DIR;
+  // Nothing could be written: a directory not there yet holds no profile
+  // and is not made.
+  if (!toolSet.scriptRuns && resourceDirectoryMissing(directory)) {
+    return { scriptRuns: undefined, profiles: undefined };
+  }
   let store: IResourceStore;
   try {
     store = standaloneResourceStore({

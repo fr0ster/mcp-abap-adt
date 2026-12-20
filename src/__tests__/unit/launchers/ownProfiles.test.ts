@@ -39,6 +39,7 @@ import { main as mainHttp } from '../../../../server-runtime/src/http/launcher';
 import { standaloneResourceStore } from '../../../../server-runtime/src/resourceStore';
 import { main as mainStdio } from '../../../../server-runtime/src/stdio/launcher';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
+import { OWN_GUIDES_UNREAD_WORDS } from '../../../lib/resources/guideTools';
 import { LiveSessionKeys } from '../../../lib/state/sessionKeys';
 import {
   compactToolSetsOf,
@@ -475,6 +476,39 @@ for (const transport of TRANSPORTS) {
       );
       assert.ok(both.includes('"GetProgra"'), both);
       assert.ok(both.includes('the resource store could not be read'), both);
+    });
+
+    it('an existing, empty, read-only directory starts, with script runs and without, and stays empty', {
+      skip:
+        (process.platform === 'win32' || process.getuid?.() === 0) &&
+        'permissions do not hold',
+    }, async () => {
+      fs.mkdirSync(directory, { mode: 0o500 });
+      const noRuns: ToolSets = {
+        ...coreToolSets,
+        rw: { ...coreToolSets.rw, scriptRuns: false },
+      };
+      for (const tools of [coreToolSets, noRuns]) {
+        const server = await started(transport, [], undefined, tools);
+        try {
+          assert.equal(
+            (await toolNames(server)).includes('WriteResource'),
+            tools === coreToolSets,
+          );
+        } finally {
+          await server.stop();
+        }
+        assert.deepEqual(fs.readdirSync(directory), []);
+      }
+    });
+
+    it('where no script runs, a directory not there is not made', async () => {
+      const noRuns: ToolSets = {
+        ...coreToolSets,
+        rw: { ...coreToolSets.rw, scriptRuns: false },
+      };
+      await (await started(transport, [], undefined, noRuns)).stop();
+      assert.equal(fs.existsSync(directory), false);
     });
 
     it('a resource directory that cannot be used hides no fault of the config file', async () => {
@@ -988,6 +1022,33 @@ for (const transport of TRANSPORTS) {
           assert.equal(answer.isError, false, answer.text);
           assert.equal(JSON.parse(answer.text).text, texts[index]);
         }
+      } finally {
+        await server.stop();
+      }
+    });
+
+    it('a store that cannot be read: the shipped pages are found all the same, and one line says so of the own ones', async () => {
+      await kept(OWN_GUIDE, 'guide');
+      const server = await started(transport);
+      try {
+        const own = await session(transport, server);
+        const before = await found(own, { kind: 'usecase' });
+        const all = await found(own, {});
+        const guides = path.join(directory, 'guides');
+        fs.renameSync(guides, path.join(directory, 'moved'));
+        fs.writeFileSync(guides, 'no directory');
+        const answer = await own.call('FindGuide', {});
+        assert.equal(answer.isError, false, answer.text);
+        const { matches, note } = Found.extend({ note: z.string() }).parse(
+          JSON.parse(answer.text),
+        );
+        assert.deepEqual(matches, all.slice(0, -1));
+        assert.equal(note, OWN_GUIDES_UNREAD_WORDS);
+        assert.equal(note.includes('\n'), false);
+        // Where no own guide is asked for, nothing is said of them.
+        const usecases = await own.call('FindGuide', { kind: 'usecase' });
+        assert.equal('note' in JSON.parse(usecases.text), false);
+        assert.deepEqual(await found(own, { kind: 'usecase' }), before);
       } finally {
         await server.stop();
       }

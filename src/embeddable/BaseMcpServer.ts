@@ -44,6 +44,7 @@ import {
   chooseProfileText,
   type ProfileInForce,
   profileRefusedWords,
+  SWITCH_INTERNAL_ERROR_WORDS,
   type SwitchedProfile,
   type SwitchRoutes,
   switchFailedWords,
@@ -3404,7 +3405,9 @@ export abstract class BaseMcpServer extends McpServer {
     } catch (error) {
       const refusal = serverRefusalOf(error);
       if (refusal !== undefined) return refused(refusal.words);
-      throw error;
+      // Any other error is stated nowhere: the SDK would hand its text on.
+      this.logger.error('UseProfile: the switch failed: internal error');
+      return refused(SWITCH_INTERNAL_ERROR_WORDS);
     }
     if ('refusal' in outcome) return refused(outcome.refusal);
     return {
@@ -3412,7 +3415,12 @@ export abstract class BaseMcpServer extends McpServer {
         {
           type: 'text',
           text: JSON.stringify(
-            useProfileAnswer(outcome, outcome.tools, outcome.routes),
+            useProfileAnswer(
+              outcome,
+              outcome.tools,
+              outcome.routes,
+              outcome.announced,
+            ),
           ),
         },
       ],
@@ -3430,7 +3438,9 @@ export abstract class BaseMcpServer extends McpServer {
    * is announced, and the answer is a `refusal`, as it is for a name the
    * switch does not take. Else it answers the profile and the model's tools
    * now, by name, and how they are reached. Where serving the lists before
-   * fails too, the refusal says so and the next switch registers again. A
+   * fails too, the refusal says so and the next switch registers again. An
+   * announcement that fails undoes nothing: the rest are made, and the
+   * answer says so (`announced`). A
    * store that cannot be read, a session that ended meanwhile and a
    * cancelled `signal` reject, nothing changed.
    */
@@ -3444,6 +3454,8 @@ export abstract class BaseMcpServer extends McpServer {
         readonly tools: readonly string[];
         /** How the tools are reached, as of this switch. */
         readonly routes: SwitchRoutes;
+        /** Whether everyone who follows the lists was told of their change. */
+        readonly announced: boolean;
       }
     | { readonly refusal: string }
   > {
@@ -3470,6 +3482,7 @@ export abstract class BaseMcpServer extends McpServer {
       return { refusal: profileRefusedWords(target.refusal) };
     }
     const { profile, purpose, shows } = target;
+    let announced = true;
     // From here to the end in one turn: no other call meets half a switch.
     if (
       name !== this.currentProfile?.name ||
@@ -3516,12 +3529,10 @@ export abstract class BaseMcpServer extends McpServer {
         this.servedRecipe = profile;
       }
       if (this.modelListing() !== toolsBefore) {
-        this.sendToolListChanged();
-        for (const listener of this.listChangeListeners) listener('tools');
+        announced = this.announceListChange('tools');
       }
       if (this.promptListing() !== promptsBefore) {
-        this.sendPromptListChanged();
-        for (const listener of this.listChangeListeners) listener('prompts');
+        announced = this.announceListChange('prompts') && announced;
       }
       if (refusal !== undefined) return { refusal };
     }
@@ -3530,7 +3541,34 @@ export abstract class BaseMcpServer extends McpServer {
       purpose,
       tools: [...this.modelToolsRegistered.keys(), USE_PROFILE],
       routes: this.switchRoutes(),
+      announced,
     };
+  }
+
+  /**
+   * Tells the client and every listener (`onListChanged`) that `list`
+   * changed; answers whether each was told. One that throws keeps no other
+   * from being told, and its error is stated nowhere.
+   */
+  private announceListChange(list: 'tools' | 'prompts'): boolean {
+    let told = true;
+    for (const tell of [
+      () =>
+        list === 'tools'
+          ? this.sendToolListChanged()
+          : this.sendPromptListChanged(),
+      ...[...this.listChangeListeners].map((listener) => () => listener(list)),
+    ]) {
+      try {
+        tell();
+      } catch {
+        told = false;
+        this.logger.error(
+          `the change of the ${list} list could not be announced: internal error`,
+        );
+      }
+    }
+    return told;
   }
 
   /**

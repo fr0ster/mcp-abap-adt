@@ -270,23 +270,31 @@ export interface UseProfileAnswer {
   readonly purpose?: string | undefined;
   readonly tools: readonly string[];
   readonly if_not_offered: string;
+  /** Only where the change could not be announced (`LISTS_NOT_ANNOUNCED_WORDS`). */
+  readonly note?: string | undefined;
 }
+
+/** What `UseProfile` adds to its answer where the client could not be told of the change. */
+export const LISTS_NOT_ANNOUNCED_WORDS =
+  'the switch is done, but the change of the tool and prompt lists could not be announced: list the tools again';
 
 /**
  * What `UseProfile` answers for a switch to `profile`: its purpose, the tools served now,
- * and what to do when the client did not reload its tool list
- * (`notReloadedWords`).
+ * what to do when the client did not reload its tool list
+ * (`notReloadedWords`), and a note where the change was not `announced`.
  */
 export function useProfileAnswer(
   { name: profile, purpose }: Pick<OfferedProfile, 'name' | 'purpose'>,
   tools: readonly string[],
   routes: SwitchRoutes,
+  announced: boolean,
 ): UseProfileAnswer {
   return {
     profile,
     ...(purpose === undefined ? {} : { purpose }),
     tools,
     if_not_offered: notReloadedWords(profile, routes),
+    ...(announced ? {} : { note: LISTS_NOT_ANNOUNCED_WORDS }),
   };
 }
 
@@ -334,6 +342,10 @@ export function switchFailedWords(name: string): string {
 export function switchNotUndoneWords(name: string): string {
   return `the switch to tool profile "${name}" failed, and the tools served before could not be restored: switch to a profile again`;
 }
+
+/** The words of a switch that failed for a reason never stated, what is served now not known. */
+export const SWITCH_INTERNAL_ERROR_WORDS =
+  'internal error: the tool profile could not be switched; list the tools to see what is served now';
 
 /** The words of `choose-profile` where the profiles could not be listed, for a reason never stated. */
 export const CHOOSE_PROFILE_FAILED_WORDS =

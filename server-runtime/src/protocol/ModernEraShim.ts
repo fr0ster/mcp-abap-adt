@@ -367,6 +367,18 @@ export class ModernEraShim implements Transport {
 
   /** A request of the modern era. */
   #modern(request: JSONRPCRequest, extra?: MessageExtraInfo): void {
+    // Any request but a re-list releases a held answer before it is
+    // served; a re-list releases it after its own answer. A switch still
+    // in flight is released too: its answer goes out as soon as it is there.
+    if (request.method !== 'tools/list') {
+      this.#switchCalls.clear();
+      if (this.#held.size > 0) {
+        this.#relistExpected = false;
+        void this.#release().catch(() => {
+          this.#onerror?.(new Error(UNSENT_ANSWER_WORDS));
+        });
+      }
+    }
     if (request.method === 'server/discover') {
       this.#answer(
         request.id,
@@ -380,18 +392,6 @@ export class ModernEraShim implements Transport {
     if (request.method === 'subscriptions/listen') {
       this.#listen(request);
       return;
-    }
-    // Any request but a re-list releases a held answer before it is
-    // served; a re-list releases it after its own answer. A switch still
-    // in flight is released too: its answer goes out as soon as it is there.
-    if (request.method !== 'tools/list') {
-      this.#switchCalls.clear();
-      if (this.#held.size > 0) {
-        this.#relistExpected = false;
-        void this.#release().catch(() => {
-          this.#onerror?.(new Error(UNSENT_ANSWER_WORDS));
-        });
-      }
     }
     if (TASK_METHODS.has(request.method)) {
       void this.#task(request);

@@ -229,6 +229,7 @@ async function recordFile(
   record: Record<string, unknown>,
   owner: unknown = null,
 ): Promise<string> {
+  await mkdir(join(root, kind), { recursive: true });
   const path = join(root, kind, `${id}.json`);
   await writeFile(path, JSON.stringify({ owner, record }));
   return path;
@@ -343,6 +344,7 @@ describe('global resources (MCP_RESOURCE_DIR)', () => {
     const store = new FileResourceStore(root);
     const outside = join(root, 'outside.json');
     await writeFile(outside, JSON.stringify({ owner: null, record: valid() }));
+    await mkdir(join(root, 'scripts'));
     const entry = join(root, 'scripts', `${ID}.json`);
     if (posix) {
       await symlink(outside, entry);
@@ -420,6 +422,7 @@ describe('global resources (MCP_RESOURCE_DIR)', () => {
     });
     const bytes = Buffer.from(json, 'utf8');
     bytes[bytes.indexOf('a#b') + 1] = 0xff;
+    await mkdir(join(root, 'scripts'));
     await writeFile(join(root, 'scripts', `${ID}.json`), bytes);
     assert.equal(await store.read(URI), undefined);
     assert.deepEqual(await store.list(), []);
@@ -427,6 +430,7 @@ describe('global resources (MCP_RESOURCE_DIR)', () => {
 
   it('a discard removes only a valid record of the store', async () => {
     const store = new FileResourceStore(root);
+    await mkdir(join(root, 'scripts'));
     await writeFile(join(root, 'scripts', `${ID}.json`), 'not a record');
     assert.equal(await store.discard(URI), false);
     assert.deepEqual(await readdir(join(root, 'scripts')), [`${ID}.json`]);
@@ -490,14 +494,13 @@ describe('global resources (MCP_RESOURCE_DIR)', () => {
     assert.deepEqual((await readdir(join(root, 'here'))).sort(), ['link']);
   });
 
-  it('creates the directory and both subdirectories when missing, mode 0700', async () => {
+  it('creates the directory when missing, and a subdirectory at its first write, mode 0700', async () => {
     const directory = join(root, 'a', 'b');
-    new FileResourceStore(directory);
-    for (const path of [
-      directory,
-      join(directory, 'scripts'),
-      join(directory, 'checkpoints'),
-    ]) {
+    const store = new FileResourceStore(directory);
+    assert.deepEqual(await readdir(directory), []);
+    written(await store.write({ kind: 'script', text: 'x' }));
+    assert.deepEqual(await readdir(directory), ['scripts']);
+    for (const path of [directory, join(directory, 'scripts')]) {
       const info = await stat(path);
       assert.ok(info.isDirectory());
       if (posix) assert.equal(info.mode & 0o077, 0);
@@ -535,10 +538,7 @@ describe('own guides, profiles and prompts', () => {
         assert.deepEqual(await store.list(alice), []);
       }
       // A session's resource makes no directory.
-      assert.deepEqual((await readdir(directory)).sort(), [
-        'checkpoints',
-        'scripts',
-      ]);
+      assert.deepEqual(await readdir(directory), []);
     });
 
     it(`${kind}: global on disk in ${subdirectory}/, made at the first write, reached by any caller and after a restart`, async () => {
@@ -546,19 +546,13 @@ describe('own guides, profiles and prompts', () => {
       assert.deepEqual(await store.list(undefined), []);
       assert.equal(await store.read(alice, URI), undefined);
       assert.equal(await store.discard(alice, URI), false);
-      assert.deepEqual((await readdir(root)).sort(), [
-        'checkpoints',
-        'scripts',
-      ]);
+      assert.deepEqual(await readdir(root), []);
       const ref = written(
         await store.write(alice, { kind, text: 'own', description: 'mine' }),
       );
       assert.equal(ref.scope, 'global');
       assert.equal(ref.mime_type, mimeType);
-      assert.deepEqual(
-        (await readdir(root)).sort(),
-        ['checkpoints', 'scripts', subdirectory].sort(),
-      );
+      assert.deepEqual(await readdir(root), [subdirectory]);
       assert.deepEqual(await readdir(join(root, subdirectory)), [
         `${idOf(ref.uri)}.json`,
       ]);
@@ -715,6 +709,68 @@ describe('own guides, profiles and prompts', () => {
         assert.equal((await store.read(bob, kept.uri))?.text, kept.kind);
       }
     }
+  });
+
+  it('a record is written whole under another name and then renamed: no moment shows half of it', async (t) => {
+    const store = new FileResourceStore(root);
+    written(await store.write({ kind: 'profile', text: 'first' }));
+    const { rename: realRename } = fsPromises;
+    const seen: string[][] = [];
+    t.mock.method(
+      fsPromises,
+      'rename',
+      async (...args: Parameters<typeof realRename>) => {
+        seen.push(await readdir(join(root, 'profiles')));
+        assert.deepEqual(await store.brokenProfiles(), []);
+        assert.equal((await store.list()).length, 1);
+        const whole = JSON.parse(await readFile(String(args[0]), 'utf8'));
+        assert.equal(whole.record.text, 'second');
+        return realRename(...args);
+      },
+    );
+    const ref = written(await store.write({ kind: 'profile', text: 'second' }));
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0]?.includes(`${idOf(ref.uri)}.json`), false);
+    assert.deepEqual(
+      (await readdir(join(root, 'profiles'))).every((name) =>
+        name.endsWith('.json'),
+      ),
+      true,
+    );
+    assert.equal((await store.read(ref.uri))?.text, 'second');
+  });
+
+  it('a write that fails leaves no record and no file', async (t) => {
+    const store = new FileResourceStore(root);
+    written(await store.write({ kind: 'profile', text: 'first' }));
+    const { open: realOpen } = fsPromises;
+    t.mock.method(
+      fsPromises,
+      'open',
+      async (...args: Parameters<typeof realOpen>) => {
+        const handle = await realOpen(...args);
+        t.mock.method(handle, 'writeFile', async () => {
+          await handle.write('{"owner":');
+          throw new Error('no space left');
+        });
+        return handle;
+      },
+    );
+    await assert.rejects(store.write({ kind: 'profile', text: 'second' }));
+    t.mock.restoreAll();
+    assert.equal((await readdir(join(root, 'profiles'))).length, 1);
+    assert.deepEqual(await store.brokenProfiles(), []);
+    assert.equal((await store.list()).length, 1);
+  });
+
+  it('a temporary file left behind is no record and stops nothing', async () => {
+    const store = new FileResourceStore(root);
+    const ref = written(await store.write({ kind: 'profile', text: 'own' }));
+    await writeFile(join(root, 'profiles', `${ID}.tmp`), '{"owner":');
+    assert.deepEqual(await store.brokenProfiles(), []);
+    assert.deepEqual(await store.list(), [ref]);
+    assert.equal(await store.read(URI), undefined);
+    assert.equal(await store.discard(URI), false);
   });
 
   it('files the store did not write are no resources', async () => {
@@ -972,7 +1028,7 @@ describe('scopes (#474): session, and global where a directory is configured', (
     assert.equal(session.scope, 'session');
     assert.equal((await store.read(alice, session.uri))?.text, 's');
     assert.equal(await store.read(bob, session.uri), undefined);
-    assert.deepEqual(await readdir(join(directory, 'scripts')), []);
+    assert.deepEqual(await readdir(directory), []);
 
     const global = written(
       await store.write(alice, {
@@ -1017,8 +1073,7 @@ describe('scopes (#474): session, and global where a directory is configured', (
       );
     }
     assert.deepEqual(await store.list(alice), []);
-    assert.deepEqual(await readdir(join(directory, 'scripts')), []);
-    assert.deepEqual(await readdir(join(directory, 'checkpoints')), []);
+    assert.deepEqual(await readdir(directory), []);
   });
 });
 

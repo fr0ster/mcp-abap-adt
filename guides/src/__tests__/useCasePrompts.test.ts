@@ -55,8 +55,16 @@ const FAMILIES = [
   ['compact', compactSet],
 ] as const;
 
-/** Every use case's prompt name, in their order. */
-const NAMES = SHIPPED_USE_CASES.map(({ group, name }) => `${group}-${name}`);
+/** The use cases the profiles are made of; those of the user's own work are in `ownWork.test.ts`. */
+const USE_CASES = SHIPPED_USE_CASES.filter(({ group }) => group !== 'tiny');
+
+/** Each one's prompt name, in their order. */
+const NAMES = USE_CASES.map(({ group, name }) => `${group}-${name}`);
+
+/** Those of the user's own work, listed under every profile. */
+const OWN_WORK = SHIPPED_USE_CASES.filter(({ group }) => group === 'tiny').map(
+  ({ name }) => `tiny-${name}`,
+);
 
 /** A start with the profile `inUse` whose model may switch; `serves`: what a switch leaves it. */
 const switching = (
@@ -112,7 +120,7 @@ describe('a use case’s prompt', () => {
         NAMES,
         family,
       );
-      for (const useCase of SHIPPED_USE_CASES) {
+      for (const useCase of USE_CASES) {
         const label = `${family} ${useCase.group}-${useCase.name}`;
         const prompt = prompts.find(
           ({ name }) => name === `${useCase.group}-${useCase.name}`,
@@ -139,7 +147,7 @@ describe('a use case’s prompt', () => {
   it('its goal, then what the user said of it; the other values as given; its profile; no guide', async () => {
     for (const [family, set] of FAMILIES) {
       for (const prompt of await promptsOf(set, switching('analysis'))) {
-        const useCase = SHIPPED_USE_CASES.find(
+        const useCase = USE_CASES.find(
           ({ group, name }) => `${group}-${name}` === prompt.name,
         );
         assert.ok(useCase);
@@ -452,7 +460,9 @@ describe('a use case’s prompt', () => {
       for (const inUse of [...USE_CASE_PROFILES, 'own']) {
         assert.deepEqual(
           listedWith({ ...NO_PROFILES, inUse }),
-          all.filter((name) => name.startsWith(`${inUse}-`)),
+          all.filter(
+            (name) => name.startsWith(`${inUse}-`) || OWN_WORK.includes(name),
+          ),
           inUse,
         );
       }
@@ -512,6 +522,7 @@ describe('a use case’s prompt', () => {
           (await client.listPrompts()).prompts.map(({ name }) => name),
           [
             ...NAMES.filter((name) => name.startsWith('support-')),
+            ...OWN_WORK,
             'support-script-generation-script',
           ],
         );

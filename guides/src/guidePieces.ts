@@ -2446,6 +2446,188 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'DebugSetBreakpoints' },
         ],
       },
+      {
+        name: 'tiny-write-script',
+        profile: 'tiny',
+        title: 'Write a script',
+        task: 'Write a script for work that is done again and again, or over many objects, and store it to be run again; or change a stored one.',
+        arguments: [
+          {
+            name: 'request',
+            description:
+              'What the script is for, in your own words: the work it does and what it answers.',
+            required: true,
+          },
+          {
+            name: 'uri',
+            description:
+              'The URI of the stored script to change. Not given, a new one is written.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'WriteScript' },
+          { tool: 'RunScript' },
+          { tool: 'ReadResource' },
+          { tool: 'DiscardResource' },
+        ],
+        onlyWith: [{ tool: 'WriteScript' }],
+        own: {
+          kind: 'script',
+          format:
+            'A script is the body of an async JavaScript function: it calls the tools with `mcp.call(tool, args)`, takes its input from `args` and returns its answer. A comment at its top states its interface, which the list of resources shows: @script, @description, and @input and @output as JSON schemas.',
+          change:
+            'A stored script is never updated in place. To change the one at `uri`, read it with `ReadResource`, write the changed text as a new copy, then discard the old one with `DiscardResource`; the new copy has a URI of its own.',
+          example: [
+            '/**',
+            ' * @script class-users',
+            ' * @description Who uses each of the classes given.',
+            ' * @input {"type": "object", "properties": {"classes": {"type": "array", "items": {"type": "string"}, "description": "The names of the classes."}}, "required": ["classes"]}',
+            ' * @output {"type": "object", "description": "users: the answer for each class."}',
+            ' */',
+            'const users = {};',
+            'for (const name of args.classes) {',
+            "  const answer = await mcp.call('GetWhereUsed', {",
+            "    object_type: 'class',",
+            '    object_name: name,',
+            '  });',
+            '  users[name] = JSON.parse(answer.content[0].text);',
+            '}',
+            'return { users };',
+          ],
+        },
+      },
+      {
+        name: 'tiny-write-prompt',
+        profile: 'tiny',
+        title: 'Write a prompt',
+        task: 'Write a prompt for a request that is made again and again, or change a stored one: it is listed by its name and gives the goal with the values of each time.',
+        arguments: [
+          {
+            name: 'request',
+            description:
+              'What the prompt is for, in your own words: the goal, and what changes from one time to the next.',
+            required: true,
+          },
+          {
+            name: 'uri',
+            description:
+              'The URI of the stored prompt to change. Not given, a new one is written.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'WriteResource' },
+          { tool: 'ReadResource' },
+          { tool: 'DiscardResource' },
+        ],
+        onlyWith: [{ tool: 'WriteResource' }],
+        own: {
+          kind: 'prompt',
+          format:
+            'A prompt is a Markdown text; to be listed it begins with a line ---, then in YAML name, and where wanted description, tools (core or compact), arguments (a list of name, description, required), profile and guides (a list of URIs), and no other key, then a line ---. The text states the goal, and what a good answer says. A guide or a profile it names is stored before it, in the same scope.',
+          change:
+            'A stored prompt is never updated in place. To change the one at `uri`, read it with `ReadResource` and write the changed text as a new copy. Its name stays taken as long as the old one is stored: to keep the name, discard the old one with `DiscardResource` first, and keep its text until the new one is written.',
+          example: [
+            '---',
+            'name: class-change',
+            'description: Who is affected by a change of a class.',
+            'tools: core',
+            'arguments:',
+            '  - name: class',
+            '    description: The class to be changed.',
+            '    required: true',
+            '---',
+            'Find the users of the class with GetWhereUsed and read the code of each with GetClass; where you are not shown these tools, let a script call them. Say which of them the change breaks, and why.',
+          ],
+        },
+      },
+      {
+        name: 'tiny-write-guide',
+        profile: 'tiny',
+        title: 'Write a guide',
+        task: 'Write a guide on how a kind of work is done here, or change a stored one: it is found by its name and description, and read before the work.',
+        arguments: [
+          {
+            name: 'request',
+            description:
+              'What the guide is for, in your own words: the work, and what must be known to do it well.',
+            required: true,
+          },
+          {
+            name: 'uri',
+            description:
+              'The URI of the stored guide to change. Not given, a new one is written.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'WriteResource' },
+          { tool: 'ReadResource' },
+          { tool: 'DiscardResource' },
+        ],
+        onlyWith: [{ tool: 'WriteResource' }],
+        own: {
+          kind: 'guide',
+          format:
+            'A guide is one SKILL.md: a line ---, then in YAML name (1 to 64 characters: a to z, 0 to 9 and single hyphens, none at either end) and description (1 to 1024 characters), a line ---, then the text. The description says what the guide covers and when to read it: by these words it is found.',
+          change:
+            'A stored guide is never updated in place. To change the one at `uri`, read it with `ReadResource`, write the changed text as a new copy, then discard the old one with `DiscardResource`; the new copy has a URI of its own. Where a stored prompt names the guide, the discard is refused: first write that prompt again with the new URI (discard the stored prompt, as it keeps its name taken, and write it anew), then discard the old guide.',
+          example: [
+            '---',
+            'name: class-change',
+            'description: How a change of a class is examined here. Read it before a public method is changed.',
+            '---',
+            '1. Find the users of the class with GetWhereUsed.',
+            '2. Read the code of each with GetClass, and look for the parameters that change.',
+            '3. Name the users the change breaks, the ones outside the package first.',
+          ],
+        },
+      },
+      {
+        name: 'tiny-write-profile',
+        profile: 'tiny',
+        title: 'Write a tool profile',
+        task: 'Write a tool profile for one kind of work, or change a stored one: it states which tools are shown for it, and a script reaches the others all the same.',
+        arguments: [
+          {
+            name: 'request',
+            description:
+              'What the profile is for, in your own words: the work its tools are to do.',
+            required: true,
+          },
+          {
+            name: 'uri',
+            description:
+              'The URI of the stored profile to change. Not given, a new one is written.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'WriteResource' },
+          { tool: 'ReadResource' },
+          { tool: 'DiscardResource' },
+        ],
+        onlyWith: [{ tool: 'WriteResource' }],
+        own: {
+          kind: 'profile',
+          format:
+            'A profile is a YAML mapping of name, purpose (optional, one line), tools (core or compact) and allow-actions (a list of what it shows, each Tool or Tool.value), and no other key.',
+          change:
+            'A stored profile is never updated in place. To change the one at `uri`, read it with `ReadResource` and write the changed text as a new copy. Its name stays taken as long as the old one is stored: to keep the name, discard the old one with `DiscardResource` first, and keep its text until the new one is written. Where a stored prompt names the profile, the discard is refused: write the new profile under a new name, then that prompt again with this name (discard the stored prompt, as it keeps its name taken, and write it anew), and discard the old profile last.',
+          example: [
+            'name: class-review',
+            'purpose: Find who uses a class and read the code that does.',
+            'tools: core',
+            'allow-actions:',
+            '  - SearchObject',
+            '  - GetWhereUsed',
+            '  - GetClass',
+            '  - ReadResource',
+            '  - RunScript',
+          ],
+        },
+      },
     ],
     tools: {
       GetClass: {
@@ -9096,6 +9278,189 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerDebugSession', value: 'end' },
           { tool: 'HandlerDebugBreakpoints', value: 'setBreakpoints' },
         ],
+      },
+      {
+        name: 'tiny-write-script',
+        profile: 'tiny',
+        title: 'Write a script',
+        task: 'Write a script for work that is done again and again, or over many objects, and store it to be run again; or change a stored one.',
+        arguments: [
+          {
+            name: 'request',
+            description:
+              'What the script is for, in your own words: the work it does and what it answers.',
+            required: true,
+          },
+          {
+            name: 'uri',
+            description:
+              'The URI of the stored script to change. Not given, a new one is written.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'WriteScript' },
+          { tool: 'HandlerScriptRun' },
+          { tool: 'ReadResource' },
+          { tool: 'DiscardResource' },
+        ],
+        onlyWith: [{ tool: 'WriteScript' }],
+        own: {
+          kind: 'script',
+          format:
+            'A script is the body of an async JavaScript function: it calls the tools with `mcp.call(tool, args)`, takes its input from `args` and returns its answer. A comment at its top states its interface, which the list of resources shows: @script, @description, and @input and @output as JSON schemas.',
+          change:
+            'A stored script is never updated in place. To change the one at `uri`, read it with `ReadResource`, write the changed text as a new copy, then discard the old one with `DiscardResource`; the new copy has a URI of its own.',
+          example: [
+            '/**',
+            ' * @script class-users',
+            ' * @description Who uses each of the classes given.',
+            ' * @input {"type": "object", "properties": {"classes": {"type": "array", "items": {"type": "string"}, "description": "The names of the classes."}}, "required": ["classes"]}',
+            ' * @output {"type": "object", "description": "users: the answer for each class."}',
+            ' */',
+            'const users = {};',
+            'for (const name of args.classes) {',
+            "  const answer = await mcp.call('HandlerSystem', {",
+            "    action: 'where_used',",
+            "    object_type: 'class',",
+            '    object_name: name,',
+            '  });',
+            '  users[name] = JSON.parse(answer.content[0].text);',
+            '}',
+            'return { users };',
+          ],
+        },
+      },
+      {
+        name: 'tiny-write-prompt',
+        profile: 'tiny',
+        title: 'Write a prompt',
+        task: 'Write a prompt for a request that is made again and again, or change a stored one: it is listed by its name and gives the goal with the values of each time.',
+        arguments: [
+          {
+            name: 'request',
+            description:
+              'What the prompt is for, in your own words: the goal, and what changes from one time to the next.',
+            required: true,
+          },
+          {
+            name: 'uri',
+            description:
+              'The URI of the stored prompt to change. Not given, a new one is written.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'WriteResource' },
+          { tool: 'ReadResource' },
+          { tool: 'DiscardResource' },
+        ],
+        onlyWith: [{ tool: 'WriteResource' }],
+        own: {
+          kind: 'prompt',
+          format:
+            'A prompt is a Markdown text; to be listed it begins with a line ---, then in YAML name, and where wanted description, tools (core or compact), arguments (a list of name, description, required), profile and guides (a list of URIs), and no other key, then a line ---. The text states the goal, and what a good answer says. A guide or a profile it names is stored before it, in the same scope.',
+          change:
+            'A stored prompt is never updated in place. To change the one at `uri`, read it with `ReadResource` and write the changed text as a new copy. Its name stays taken as long as the old one is stored: to keep the name, discard the old one with `DiscardResource` first, and keep its text until the new one is written.',
+          example: [
+            '---',
+            'name: class-change',
+            'description: Who is affected by a change of a class.',
+            'tools: compact',
+            'arguments:',
+            '  - name: class',
+            '    description: The class to be changed.',
+            '    required: true',
+            '---',
+            'Find the users of the class with HandlerSystem (where_used) and read the code of each with HandlerGet; where you are not shown these tools, let a script call them. Say which of them the change breaks, and why.',
+          ],
+        },
+      },
+      {
+        name: 'tiny-write-guide',
+        profile: 'tiny',
+        title: 'Write a guide',
+        task: 'Write a guide on how a kind of work is done here, or change a stored one: it is found by its name and description, and read before the work.',
+        arguments: [
+          {
+            name: 'request',
+            description:
+              'What the guide is for, in your own words: the work, and what must be known to do it well.',
+            required: true,
+          },
+          {
+            name: 'uri',
+            description:
+              'The URI of the stored guide to change. Not given, a new one is written.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'WriteResource' },
+          { tool: 'ReadResource' },
+          { tool: 'DiscardResource' },
+        ],
+        onlyWith: [{ tool: 'WriteResource' }],
+        own: {
+          kind: 'guide',
+          format:
+            'A guide is one SKILL.md: a line ---, then in YAML name (1 to 64 characters: a to z, 0 to 9 and single hyphens, none at either end) and description (1 to 1024 characters), a line ---, then the text. The description says what the guide covers and when to read it: by these words it is found.',
+          change:
+            'A stored guide is never updated in place. To change the one at `uri`, read it with `ReadResource`, write the changed text as a new copy, then discard the old one with `DiscardResource`; the new copy has a URI of its own. Where a stored prompt names the guide, the discard is refused: first write that prompt again with the new URI (discard the stored prompt, as it keeps its name taken, and write it anew), then discard the old guide.',
+          example: [
+            '---',
+            'name: class-change',
+            'description: How a change of a class is examined here. Read it before a public method is changed.',
+            '---',
+            '1. Find the users of the class with HandlerSystem (where_used).',
+            '2. Read the code of each with HandlerGet, and look for the parameters that change.',
+            '3. Name the users the change breaks, the ones outside the package first.',
+          ],
+        },
+      },
+      {
+        name: 'tiny-write-profile',
+        profile: 'tiny',
+        title: 'Write a tool profile',
+        task: 'Write a tool profile for one kind of work, or change a stored one: it states which tools are shown for it, and a script reaches the others all the same.',
+        arguments: [
+          {
+            name: 'request',
+            description:
+              'What the profile is for, in your own words: the work its tools are to do.',
+            required: true,
+          },
+          {
+            name: 'uri',
+            description:
+              'The URI of the stored profile to change. Not given, a new one is written.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'WriteResource' },
+          { tool: 'ReadResource' },
+          { tool: 'DiscardResource' },
+        ],
+        onlyWith: [{ tool: 'WriteResource' }],
+        own: {
+          kind: 'profile',
+          format:
+            'A profile is a YAML mapping of name, purpose (optional, one line), tools (core or compact) and allow-actions (a list of what it shows, each Tool or Tool.value), and no other key.',
+          change:
+            'A stored profile is never updated in place. To change the one at `uri`, read it with `ReadResource` and write the changed text as a new copy. Its name stays taken as long as the old one is stored: to keep the name, discard the old one with `DiscardResource` first, and keep its text until the new one is written. Where a stored prompt names the profile, the discard is refused: write the new profile under a new name, then that prompt again with this name (discard the stored prompt, as it keeps its name taken, and write it anew), and discard the old profile last.',
+          example: [
+            'name: class-review',
+            'purpose: Find who uses a class and read the code that does.',
+            'tools: compact',
+            'allow-actions:',
+            '  - HandlerSystem.search_object',
+            '  - HandlerSystem.where_used',
+            '  - HandlerGet.CLASS',
+            '  - ReadResource',
+            '  - HandlerScriptRun',
+          ],
+        },
       },
     ],
     tools: {

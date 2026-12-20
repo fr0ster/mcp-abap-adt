@@ -13,6 +13,7 @@ import {
   servesGrant,
 } from './profileGrants.js';
 import {
+  OWN_WORK,
   PROFILE_PURPOSES,
   USE_CASE_PROFILES,
   type UseCaseProfile,
@@ -67,9 +68,9 @@ const SCRIPTS_PROFILE: UseCaseProfile = 'analysis';
 
 /**
  * The guides' prompts listed under the profile `name`: one per use case, its
- * own and, where the model switches profiles (`switches`), those of the
- * others, which ask for the switch; and the ones that run a library script
- * of its work.
+ * own, those of the user's own work and, where the model switches profiles
+ * (`switches`), those of the others, which ask for the switch; and the ones
+ * that run a library script of its work.
  */
 export function profilePromptNames(
   name: string,
@@ -79,7 +80,9 @@ export function profilePromptNames(
   const { useCases, prompts } = GUIDE_PIECES.core;
   return [
     ...useCases
-      .filter((each) => switches || each.profile === name)
+      .filter(
+        ({ profile }) => switches || profile === name || profile === OWN_WORK,
+      )
       .map((each) => each.name),
     ...(name === SCRIPTS_PROFILE
       ? prompts

@@ -8,9 +8,10 @@
  */
 import type { AbapSystemKind, Caller } from '@mcp-abap-adt/lib/embeddable';
 import type { ToolGroup } from './groups.js';
-import type { UseCaseProfile } from './profileNames.js';
+import type { UseCaseGroup } from './profileNames.js';
 import type { PromptGroup, PromptSet, PromptSubgroup } from './promptRows.js';
 import type { DispatchField } from './render.js';
+import type { OwnDocument } from './useCases/types.js';
 
 /** A tool a piece needs, with what its registered schema must offer. */
 export interface ToolNeed {
@@ -209,7 +210,7 @@ export interface ScriptPromptPiece {
 export interface UseCasePiece {
   /** Its prompt's name, `<profile>-<use case>`. */
   readonly name: string;
-  readonly profile: UseCaseProfile;
+  readonly profile: UseCaseGroup;
   readonly title: string;
   readonly task: string;
   readonly arguments: readonly {
@@ -223,6 +224,11 @@ export interface UseCasePiece {
   readonly calls: readonly CallPiece[];
   /** Those of `calls` without any of which the goal is out of reach; absent: all of them. */
   readonly onlyWith?: readonly CallPiece[];
+  /** The document of the user's own it has written. */
+  readonly own?: OwnDocument & {
+    /** One of it in the family's tools, line by line. */
+    readonly example: readonly string[];
+  };
 }
 
 /** One call of a use case: its tool, on compact with the value it dispatches on. */

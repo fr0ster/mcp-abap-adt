@@ -26,6 +26,7 @@ import {
   type ToolDefinition,
 } from '../../../src/lib/handlers/interfaces';
 import { noConnectionContext } from '../../../src/lib/handlers/registry/expositionRegistry';
+import { ResourceHandlersGroup } from '../../../src/lib/resources/group';
 import { declareSystemKind } from '../../../src/lib/systemKind';
 import { COMPACT_CLUSTERS } from '../clusters/compact';
 import { CORE_CLUSTERS } from '../clusters/core';
@@ -210,17 +211,21 @@ describe('the shipped use cases', () => {
         const set = TOOL_SETS[served];
         assert.ok(set);
         const definitions = new Map<string, ToolDefinition>();
-        for (const group of registryOf(set, transport, {
-          dataTools: true,
-        }).getHandlerGroups()) {
+        for (const group of [
+          ...registryOf(set, transport, { dataTools: true }).getHandlerGroups(),
+          // The server adds them beside its set.
+          new ResourceHandlersGroup(noConnectionContext()),
+        ]) {
           for (const { toolDefinition } of group.getHandlers()) {
             definitions.set(toolDefinition.name, toolDefinition);
           }
         }
         assert.deepEqual(
           SHIPPED_USE_CASES.filter(
-            // The set ro serves the reads, and analysis is made of them.
-            ({ group }) => served === name || group === 'analysis',
+            // The set ro serves the reads, and analysis is made of them; the
+            // user's own work changes nothing in the system.
+            ({ group }) =>
+              served === name || group === 'analysis' || group === 'tiny',
           ).flatMap((useCase) =>
             useCase[name].flatMap((call) =>
               argumentFaults(useCase, call, definitions.get(call.tool)),
@@ -259,8 +264,10 @@ describe('the shipped use cases', () => {
     }
   }
 
-  /** What its server gives a call beside the connection: the debugger, the held locks, abapGit's admission. */
+  /** What its server gives a call beside the connection: the debugger, the held locks, abapGit's admission, the resource store. */
   const beside = (tool: string): boolean =>
+    tool === 'WriteResource' ||
+    tool === 'WriteScript' ||
     tool.includes('Debug') ||
     tool.includes('AbapGit') ||
     tool === 'HandlerLock';

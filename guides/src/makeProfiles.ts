@@ -24,10 +24,14 @@ import {
   type ProviderView,
   toolFields,
 } from '@mcp-abap-adt/lib/embeddable';
-import { profileOffers } from '@mcp-abap-adt/lib/tool-set';
+import { profileOffers, tinyProfileOptions } from '@mcp-abap-adt/lib/tool-set';
 import type { FamilyClusters, ToolCluster } from './clusters/types.js';
-import { grantedCodes, toolName } from './profileGrants.js';
-import { USE_CASE_PROFILES, type UseCaseProfile } from './profileNames.js';
+import { grantedCodes, profileGrants, toolName } from './profileGrants.js';
+import {
+  OWN_WORK,
+  USE_CASE_PROFILES,
+  type UseCaseProfile,
+} from './profileNames.js';
 import type { ProfileTools } from './profiles.js';
 import type { SystemKind, UseCase, UseCaseCall } from './useCases/types.js';
 
@@ -48,6 +52,8 @@ export interface Launch {
   readonly systemType: SystemKind | 'legacy';
   /** The members served, as a grant names them. */
   readonly members: ReadonlySet<string>;
+  /** What its server offers the model. */
+  readonly view: ProviderView;
 }
 
 /** Every tool of a family, whatever the transport and the kind of system. */
@@ -100,10 +106,8 @@ function membersOf(view: ProviderView, tool: string): readonly string[] {
   );
 }
 
-/** A launch with the view its server offers the model. */
-export interface LaunchView extends Omit<Launch, 'members'> {
-  readonly view: ProviderView;
-}
+/** A launch before its members are read. */
+export type LaunchView = Omit<Launch, 'members'>;
 
 /** The family the views of its launches hold together. */
 export function familyOf(
@@ -136,7 +140,7 @@ export function familyOf(
       );
     }
     if (set === 'rw') for (const member of served) members.add(member);
-    return { set, transport, systemType, members: served };
+    return { set, transport, systemType, members: served, view };
   });
   return { name, tools, members, underRo, reads, launches };
 }
@@ -565,7 +569,61 @@ export function makeProfiles(
     const grants = makeProfile(family, clusters, useCases, profile);
     if (grants !== undefined) made[profile] = grants;
   }
+  checkOwnWork(family, useCases, made);
   return made;
+}
+
+/** What `profile` shows the model on the launch of `view`; `undefined` where it is not served there. */
+type Shown = (
+  launch: Pick<Launch, 'transport' | 'view'>,
+  profile: string,
+) => ((tool: string) => boolean) | undefined;
+
+/** What a server shows under `tiny`, and under the profiles `made`. */
+const shownUnder =
+  (made: ProfileTools): Shown =>
+  ({ transport, view }, profile) => {
+    if (profile === OWN_WORK) {
+      const { modelCeiling } = tinyProfileOptions(transport);
+      return (tool) => modelCeiling?.has(tool) === true;
+    }
+    const tools = Object.entries(made).find(([name]) => name === profile)?.[1];
+    const grants = tools === undefined ? undefined : profileGrants(view, tools);
+    return grants === undefined
+      ? undefined
+      : (tool) => holds(new Set(grants.allow), tool);
+  };
+
+/**
+ * Checks that `tiny` and each profile of `made` show every tool the use cases
+ * of the user's own work call, on every launch whose set serves it: they are
+ * offered under each of them, and ask for no switch there.
+ */
+export function checkOwnWork(
+  family: ToolFamily,
+  useCases: readonly UseCase[],
+  made: ProfileTools,
+  shown: Shown = shownUnder(made),
+): void {
+  const faults: string[] = [];
+  const own = useCases.filter(({ group }) => group === OWN_WORK);
+  for (const profile of [OWN_WORK, ...Object.keys(made)]) {
+    for (const useCase of own) {
+      for (const { tool } of useCase[family.name]) {
+        const without = family.launches.filter(
+          (launch) =>
+            holds(launch.members, tool) &&
+            shown(launch, profile)?.(tool) === false,
+        );
+        if (without.length > 0) {
+          faults.push(
+            `the use case ${useCase.name} calls ${tool}, which the profile ${profile} does not show on ${launchWords(family, without)}`,
+          );
+        }
+      }
+    }
+  }
+  refuseFaults(faults);
 }
 
 /**

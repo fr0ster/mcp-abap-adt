@@ -196,10 +196,23 @@ const CHANGING_USE_CASES = [
   'development-delete-objects',
   'development-use-abapgit',
 ];
+/** Those of the user's own work, which need no tool of the system. */
+const OWN_WORK = [
+  'tiny-write-script',
+  'tiny-write-prompt',
+  'tiny-write-guide',
+  'tiny-write-profile',
+];
 function useCasePrompts(kind: string, system: System): readonly string[] {
   const changes = !kind.endsWith('-ro');
-  if (system === 'legacy') return changes ? ['development-use-abapgit'] : [];
-  return [...READING_USE_CASES, ...(changes ? CHANGING_USE_CASES : [])];
+  if (system === 'legacy') {
+    return [...(changes ? ['development-use-abapgit'] : []), ...OWN_WORK];
+  }
+  return [
+    ...READING_USE_CASES,
+    ...(changes ? CHANGING_USE_CASES : []),
+    ...OWN_WORK,
+  ];
 }
 
 /**

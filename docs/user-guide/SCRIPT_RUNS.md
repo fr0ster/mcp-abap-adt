@@ -36,7 +36,7 @@ sets. Call them from an MCP client or through `mcp.call` in a script.
 | Tool | Arguments | Answer |
 |---|---|---|
 | `WriteResource` | `text`, optional `kind`, `mime_type`, `scope` and `description` | `uri`, `kind`, `scope` and `bytes` |
-| `WriteScript` (new in 26.5.8) | `script`, optional `description` | The same fields as `WriteResource`, `kind` `script`: a QuickJS script saved for `RunScript` (`HandlerScriptRun`) to run by its `uri` as `script_uri` |
+| `WriteScript` (new in 26.5.8) | `script`, optional `description` and, where the store takes a script in more than one, `scope` | The same fields as `WriteResource`, `kind` `script`: a QuickJS script saved for `RunScript` (`HandlerScriptRun`) to run by its `uri` as `script_uri` |
 | `ReadResource` | `uri` | `uri`, `description` (when the resource has one), `kind`, `scope`, `mime_type`, `bytes` and the original `text` |
 | `ListResources` (new in 26.5.1) | optional `query` (since 26.6.0) | `{ resources: [...] }`: `uri`, `description`, `kind`, `scope` and `bytes` of every resource you can reach (`description` when it has one), those matching `query` when given |
 | `DiscardResource` (new in 26.5.1) | `uri` | `{ discarded: uri }` |

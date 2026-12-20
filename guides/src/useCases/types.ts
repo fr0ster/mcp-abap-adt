@@ -6,7 +6,7 @@
  */
 import type { UseCaseArgument } from '@mcp-abap-adt/lib/embeddable';
 import type { Example } from '../compactExamples.js';
-import type { UseCaseProfile } from '../profileNames.js';
+import type { UseCaseGroup } from '../profileNames.js';
 
 /** The arguments of a call, as it is made. */
 export type JsonObject = Example;
@@ -36,15 +36,26 @@ export type DescribedArgument = UseCaseArgument & {
   readonly description: string;
 };
 
+/** A document of the user's own, as the prompt that has it written describes it. */
+export interface OwnDocument {
+  readonly kind: 'script' | 'prompt' | 'guide' | 'profile';
+  /** What such a document is made of. */
+  readonly format: string;
+  /** How a stored one is changed; said where the tools it names are there. */
+  readonly change: string;
+}
+
 /** One goal. */
 export interface UseCase {
   readonly name: string;
   readonly title: string;
-  readonly group: UseCaseProfile;
+  readonly group: UseCaseGroup;
   /** The goal in a user's words, with the variants it covers. */
   readonly task: string;
   /** What else the task says where a family's tools do it differently. */
   readonly also?: { readonly core?: string; readonly compact?: string };
+  /** What its prompt says beside the task of a document that is stored; the first call writes the example. */
+  readonly own?: OwnDocument;
   /** What its prompt takes. */
   readonly arguments: readonly DescribedArgument[];
   /** Arguments of which at least one is given. */

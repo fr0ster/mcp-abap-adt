@@ -172,6 +172,14 @@ function servedGrant(view: ProviderView, grant: string): boolean {
   return GUIDE_TOOLS.includes(toolName(grant)) || servesGrant(view, grant);
 }
 
+/** The prompts of the user's own work, listed under every profile. */
+const OWN_WORK_PROMPTS = [
+  'tiny-write-script',
+  'tiny-write-prompt',
+  'tiny-write-guide',
+  'tiny-write-profile',
+];
+
 describe('the shipped tool profiles', () => {
   it('ships one profile per group of use cases, none of a page or a workaround', async () => {
     assert.deepEqual(
@@ -189,7 +197,7 @@ describe('the shipped tool profiles', () => {
       const name = `workaround/${page.name}`;
       assert.equal(profiles.has(name), false, name);
       assert.equal(profilePurpose(name), undefined, name);
-      assert.deepEqual(profilePromptNames(name), [], name);
+      assert.deepEqual(profilePromptNames(name), OWN_WORK_PROMPTS, name);
     }
   });
 
@@ -383,22 +391,26 @@ describe('the shipped tool profiles', () => {
     }
   });
 
-  it('a profile’s prompts are those of its own use cases; with the switch, of every one; and those of its scripts', () => {
+  it('a profile’s prompts are those of its own use cases and of the user’s own work; with the switch, of every one; and those of its scripts', () => {
     const named = (group: string) =>
       SHIPPED_USE_CASES.filter((each) => each.group === group).map(
         (each) => `${each.group}-${each.name}`,
       );
-    const all = SHIPPED_PROFILE_NAMES.flatMap(named);
+    assert.deepEqual(named('tiny'), OWN_WORK_PROMPTS);
+    const all = [...SHIPPED_PROFILE_NAMES, 'tiny'].flatMap(named);
     const scripts = [
       'analysis-explain-development-script',
       'analysis-examine-change-script',
     ];
     for (const name of SHIPPED_PROFILE_NAMES) {
       const own = name === 'analysis' ? scripts : [];
-      assert.deepEqual([...profilePromptNames(name)], [...named(name), ...own]);
+      assert.deepEqual(
+        [...profilePromptNames(name)],
+        [...named(name), ...OWN_WORK_PROMPTS, ...own],
+      );
       assert.deepEqual([...profilePromptNames(name, true)], [...all, ...own]);
     }
-    assert.deepEqual([...profilePromptNames('mine')], []);
+    assert.deepEqual([...profilePromptNames('mine')], OWN_WORK_PROMPTS);
     assert.deepEqual([...profilePromptNames('mine', true)], all);
   });
 

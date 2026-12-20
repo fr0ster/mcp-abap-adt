@@ -196,13 +196,24 @@ function neededCalls(
   });
 }
 
+/** The document the first call of `useCase` writes on `set`, line by line. */
+function exampleOf(useCase: UseCase, set: ProviderSetKind): readonly string[] {
+  const { script, text = script } = useCase[set][0]?.args ?? {};
+  if (typeof text !== 'string') {
+    throw new Error(
+      `the first call of the use case ${useCase.name} writes no document`,
+    );
+  }
+  return text.trimEnd().split('\n');
+}
+
 /** `useCase` in the words of `family`, with its calls. */
 export function useCasePiece(
   family: ToolFamily,
   useCase: UseCase,
 ): UseCasePiece {
   const set = family.name;
-  const { group, name, title, task, also, oneOf, onlyWith } = useCase;
+  const { group, name, title, task, also, oneOf, onlyWith, own } = useCase;
   const more = also?.[set];
   const calls = callPieces(family, useCase);
   return {
@@ -216,6 +227,9 @@ export function useCasePiece(
     ...(onlyWith === undefined
       ? {}
       : { onlyWith: neededCalls(useCase, calls, onlyWith[set]) }),
+    ...(own === undefined
+      ? {}
+      : { own: { ...own, example: exampleOf(useCase, set) } }),
   };
 }
 

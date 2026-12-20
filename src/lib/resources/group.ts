@@ -136,8 +136,18 @@ const KIND_WORDS: Readonly<Record<ResourceKind, string>> = Object.freeze({
   prompt: 'an MCP prompt in Markdown',
 });
 
+/** Where a text is kept, where the store names no scope. */
+const STORE_DECIDES = "Where it is kept is the server's store's.";
+
+/** What a write answers and what becomes of a changed text: no tool updates one. */
+const NEW_COPY =
+  'The answer gives its URI. A change is written as a new copy with a URI of its own.';
+
 /** WriteResource's `kind`: the kinds the store offers, `transfer` by default where it is one of them. */
-function kindField(kinds: readonly ResourceKind[]) {
+function kindField(
+  kinds: readonly ResourceKind[],
+  scopes: readonly ResourceScopeInfo[],
+) {
   const offered = z.enum(kinds, {
     error: ({ input }) =>
       input === undefined
@@ -146,21 +156,35 @@ function kindField(kinds: readonly ResourceKind[]) {
   });
   const words = `${kinds
     .map((kind) => `${kind}: ${KIND_WORDS[kind]}`)
-    .join('; ')}. Where it is kept is the server's store's.`;
+    .join('; ')}.${scopes.length === 0 ? ` ${STORE_DECIDES}` : ''}`;
   return kinds.includes('transfer')
     ? offered.default('transfer').describe(words)
     : offered.describe(words);
 }
 
 /**
- * WriteResource's `scope` description: what the argument is, then each
- * offered scope's name and the store's words for it.
+ * The `scope` argument of a writing tool: the names of `scopes`, with what
+ * the argument is and the store's words for each; no argument where there
+ * are fewer than `from`.
  */
-function scopeDescription(scopes: readonly ResourceScopeInfo[]): string {
+function scopeField(scopes: readonly ResourceScopeInfo[], from: number) {
+  const [first, ...rest] = scopes;
+  if (first === undefined || scopes.length < from) return undefined;
   const offered = scopes
     .map((scope) => `${scope.name}: ${scope.description}`)
     .join('; ');
-  return `Where the resource is kept; absent, the server chooses. ${offered}`;
+  return z
+    .enum([first.name, ...rest.map((scope) => scope.name)])
+    .optional()
+    .describe(
+      `Where the resource is kept; absent, the server chooses. ${offered}`,
+    );
+}
+
+/** Where a script is kept, for a tool without `scope`: the one scope in the store's words. */
+function keptWords(scopes: readonly ResourceScopeInfo[]): string {
+  const [only] = scopes;
+  return only === undefined ? STORE_DECIDES : `It is ${only.description}.`;
 }
 
 /**
@@ -176,7 +200,9 @@ function scopeDescription(scopes: readonly ResourceScopeInfo[]): string {
  * WriteResource shows the scopes the server's store offers (`scopes`, as
  * `offeredResourceScopes` answers them) as an optional `scope` argument —
  * the enum of their names, each name's description in the schema — and
- * passes it to the store as given; none offered: no `scope` argument. Its
+ * passes it to the store as given; none offered: no `scope` argument.
+ * WriteScript takes it alike where more than one of them takes a script, and
+ * says in its `script` where a script is kept where it does not. Its
  * `kind` lists the kinds those scopes list (`offeredResourceKinds`): where
  * they list none, WriteResource is not served, and WriteScript is only where
  * `script` is one of them. The group routes nothing.
@@ -248,8 +274,8 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
       }),
     };
     const writeFields = {
-      kind: kindField(kinds),
-      text: z.string().describe('The text to store.'),
+      kind: kindField(kinds, this.scopes),
+      text: z.string().describe(`The text to store. ${NEW_COPY}`),
       mime_type: z
         .string()
         .min(1)
@@ -274,9 +300,9 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
         ],
       };
     };
-    const [first, ...rest] = this.scopes;
+    const scope = scopeField(this.scopes, 1);
     const write =
-      first === undefined
+      scope === undefined
         ? defineTool(
             { ...writeDefinition, inputSchema: z.object(writeFields) },
             written,
@@ -284,47 +310,51 @@ export class ResourceHandlersGroup extends BaseHandlerGroup {
         : defineTool(
             {
               ...writeDefinition,
-              inputSchema: z.object({
-                ...writeFields,
-                scope: z
-                  .enum([first.name, ...rest.map((scope) => scope.name)])
-                  .optional()
-                  .describe(scopeDescription(this.scopes)),
-              }),
+              inputSchema: z.object({ ...writeFields, scope }),
             },
             written,
           );
-    const writeScript = defineTool(
-      {
-        name: WRITE_SCRIPT,
-        description: toolDescription({
-          tag: 'read-only',
-          purpose: purpose(
-            'Writes a QuickJS script for later runs by its uri.',
-          ),
-        }),
-        inputSchema: z.object({
-          script: z
-            .string()
-            .describe(
-              "The program's body, run as an async function when its uri is passed as script_uri.",
-            ),
-          ...descriptionField(SCRIPT_NOTE_SCRIPT),
-        }),
-      },
-      async (context, { script, description }) => {
-        const reference = await port(context).write({
-          kind: 'script',
-          text: script,
-          ...descriptionOf({
-            description: scriptDescription(script, description),
-          }),
-        });
-        return {
-          content: [{ type: 'json', json: acknowledgementOf(reference) }],
-        };
-      },
+    const scriptScopes = this.scopes.filter((each) =>
+      each.kinds.includes('script'),
     );
+    const scriptScope = scopeField(scriptScopes, 2);
+    const scriptDefinition = {
+      name: WRITE_SCRIPT,
+      description: toolDescription({
+        tag: 'read-only',
+        purpose: purpose('Writes a QuickJS script for later runs by its uri.'),
+      }),
+    };
+    const scriptFields = {
+      script: z
+        .string()
+        .describe(
+          `The program's body, run as an async function when its uri is passed as script_uri. ${NEW_COPY}${scriptScope === undefined ? ` ${keptWords(scriptScopes)}` : ''}`,
+        ),
+      ...descriptionField(SCRIPT_NOTE_SCRIPT),
+    };
+    const scriptWritten = (
+      context: HandlerContext,
+      {
+        script,
+        ...input
+      }: Pick<ResourceInput, 'scope' | 'description'> & {
+        readonly script: string;
+      },
+    ) => written(context, { kind: 'script', text: script, ...input });
+    const writeScript =
+      scriptScope === undefined
+        ? defineTool(
+            { ...scriptDefinition, inputSchema: z.object(scriptFields) },
+            scriptWritten,
+          )
+        : defineTool(
+            {
+              ...scriptDefinition,
+              inputSchema: z.object({ ...scriptFields, scope: scriptScope }),
+            },
+            scriptWritten,
+          );
     const list = defineTool(
       {
         name: LIST_RESOURCES,

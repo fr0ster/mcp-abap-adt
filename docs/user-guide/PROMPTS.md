@@ -45,9 +45,10 @@ and that `FindTool` follows the switch.
 
 ## The prompt catalog
 
-Beside the operation prompts, the guides provider offers a prompt per use case of the shipped profiles, per workaround and per library script. Without the guides (`--guides off`, a plain registration, an embedder without the guides provider) no catalog prompt is listed: the operation prompts alone with `--tool-prompts=on`, else none (and no `prompts` capability is declared).
+Beside the operation prompts, the guides provider offers a prompt per use case of the shipped profiles and per use case of your own work, per workaround and per library script. Without the guides (`--guides off`, a plain registration, an embedder without the guides provider) no catalog prompt is listed: the operation prompts alone with `--tool-prompts=on`, else none (and no `prompts` capability is declared).
 
 - **Use cases** — `<profile>-<use case>` (`analysis-explain-development`, `support-analyze-dump`): the goal, the values you give, each passed on as you wrote it, and the profile whose tools reach the goal, in the sections `<goal>`, `<arguments>` and `<profile>`. What you want to know (`purpose`) or ask for (`request`) is stated with the goal. Where another profile is in use the text asks for the switch with `UseProfile` first; under `--profile full` it names no profile. Getting a prompt changes nothing on the server. A required argument that is blank, or none of those of which one is needed, is refused by name (`<prompt>: give a or b.`). Listed on every set, where a tool its goal needs is served: on `--set ro` none that creates, changes or deletes; and, where `UseProfile` is not served, only those of the profile in use.
+- **Your own work** — `tiny-write-script`, `tiny-write-prompt`, `tiny-write-guide`, `tiny-write-profile`: a document of your own written and stored, a new one or, with `uri`, a change of a stored one. The goal states the format, the call that writes it, the scopes this server keeps it in, how a stored one is changed and an example in this server's tools. Listed under every profile, where the writing call is served; the text asks for `--profile tiny`'s tools with `UseProfile` only where the profile in use lacks one it needs.
 - **Workarounds, with tools** — `workaround-<name>` (`workaround-logs`): the steps of the guide `mcp-abap://guide/workaround/<name>` the model takes with the tools it calls itself, every tool named one the model is served (a tool only scripts may call is left out, and so is a step that needs one) and no script at all — a step the page words as work inside a script (`In one script: …`) is left out; listed only where one of its steps can be taken. Listed on core and compact, not on tiny (whose model calls no such tool). Its arguments are the subject the page starts from, in its own words.
 - **Scripts** — `<group>-<name>-script` (`analysis-examine-change-script`, `workaround-logs-script`): the script route alone: one run of a library script, by its URI (`RunScript`, compact `HandlerScriptRun`), what the run does, what follows it (the two composing analysis scripts: the excerpt script on the corpus index the run answered) and the read notes — never the steps of the workaround, which the script takes. On tiny, whose model calls no ABAP tool, the workaround's steps that need a tool are kept, worded as calls inside a script of the model's own, where a script may call that tool. `analysis-explain-development-script` and `analysis-examine-change-script` run a composing script and are listed only where a script may run a script; the workarounds with a script run it. Beside them, the seven per-script prompts `analysis-<script>`, one run of each analysis script. Listed on core, compact and tiny, where the model can run a script by its URI and code runs on the system (not on `legacy`, where nothing runs code through ADT: no scripts prompt and no library script is listed there).
 
@@ -250,6 +251,34 @@ Find the authorization a user is missing.
 - `object` (required): What the user was refused: the transaction, the report, the service or the function, and the step.
 - `message`: What was shown: the message, or the failed check as transaction SU53 or a trace names it.
 - `user`: The SAP user who was refused.
+
+#### `tiny-write-script`
+
+Write a script.
+
+- `request` (required): What the script is for, in your own words: the work it does and what it answers.
+- `uri`: The URI of the stored script to change. Not given, a new one is written.
+
+#### `tiny-write-prompt`
+
+Write a prompt.
+
+- `request` (required): What the prompt is for, in your own words: the goal, and what changes from one time to the next.
+- `uri`: The URI of the stored prompt to change. Not given, a new one is written.
+
+#### `tiny-write-guide`
+
+Write a guide.
+
+- `request` (required): What the guide is for, in your own words: the work, and what must be known to do it well.
+- `uri`: The URI of the stored guide to change. Not given, a new one is written.
+
+#### `tiny-write-profile`
+
+Write a tool profile.
+
+- `request` (required): What the profile is for, in your own words: the work its tools are to do.
+- `uri`: The URI of the stored profile to change. Not given, a new one is written.
 
 ### Workarounds, with tools
 
@@ -515,6 +544,10 @@ Reads classes, each structured; stores them in session resources and returns the
 - `support-analyze-failing-request`
 - `support-find-message-origin`
 - `support-find-missing-authorization`
+- `tiny-write-script`
+- `tiny-write-prompt`
+- `tiny-write-guide`
+- `tiny-write-profile`
 - `workaround-helper-class`
 - `workaround-run-sequence`
 - `workaround-customizing`
@@ -564,6 +597,10 @@ Reads classes, each structured; stores them in session resources and returns the
 - `support-analyze-failing-request`
 - `support-find-message-origin`
 - `support-find-missing-authorization`
+- `tiny-write-script`
+- `tiny-write-prompt`
+- `tiny-write-guide`
+- `tiny-write-profile`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -610,6 +647,10 @@ Reads classes, each structured; stores them in session resources and returns the
 - `support-analyze-failing-request`
 - `support-find-message-origin`
 - `support-find-missing-authorization`
+- `tiny-write-script`
+- `tiny-write-prompt`
+- `tiny-write-guide`
+- `tiny-write-profile`
 - `workaround-helper-class`
 - `workaround-run-sequence`
 - `workaround-customizing`
@@ -662,6 +703,10 @@ Reads classes, each structured; stores them in session resources and returns the
 - `support-analyze-failing-request`
 - `support-find-message-origin`
 - `support-find-missing-authorization`
+- `tiny-write-script`
+- `tiny-write-prompt`
+- `tiny-write-guide`
+- `tiny-write-profile`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -697,6 +742,10 @@ Reads classes, each structured; stores them in session resources and returns the
 - `support-analyze-failing-request`
 - `support-find-message-origin`
 - `support-find-missing-authorization`
+- `tiny-write-script`
+- `tiny-write-prompt`
+- `tiny-write-guide`
+- `tiny-write-profile`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -745,6 +794,10 @@ Reads classes, each structured; stores them in session resources and returns the
 - `support-analyze-failing-request`
 - `support-find-message-origin`
 - `support-find-missing-authorization`
+- `tiny-write-script`
+- `tiny-write-prompt`
+- `tiny-write-guide`
+- `tiny-write-profile`
 - `workaround-helper-class`
 - `workaround-run-sequence`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -781,6 +834,10 @@ Reads classes, each structured; stores them in session resources and returns the
 - `support-analyze-failing-request`
 - `support-find-message-origin`
 - `support-find-missing-authorization`
+- `tiny-write-script`
+- `tiny-write-prompt`
+- `tiny-write-guide`
+- `tiny-write-profile`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -827,6 +884,10 @@ Reads classes, each structured; stores them in session resources and returns the
 - `support-analyze-failing-request`
 - `support-find-message-origin`
 - `support-find-missing-authorization`
+- `tiny-write-script`
+- `tiny-write-prompt`
+- `tiny-write-guide`
+- `tiny-write-profile`
 - `workaround-helper-class`
 - `workaround-run-sequence`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -866,6 +927,10 @@ Reads classes, each structured; stores them in session resources and returns the
 - `support-analyze-failing-request`
 - `support-find-message-origin`
 - `support-find-missing-authorization`
+- `tiny-write-script`
+- `tiny-write-prompt`
+- `tiny-write-guide`
+- `tiny-write-profile`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -895,6 +960,10 @@ Reads classes, each structured; stores them in session resources and returns the
 - `support-analyze-failing-request`
 - `support-find-message-origin`
 - `support-find-missing-authorization`
+- `tiny-write-script`
+- `tiny-write-prompt`
+- `tiny-write-guide`
+- `tiny-write-profile`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -943,6 +1012,10 @@ Reads classes, each structured; stores them in session resources and returns the
 - `support-analyze-failing-request`
 - `support-find-message-origin`
 - `support-find-missing-authorization`
+- `tiny-write-script`
+- `tiny-write-prompt`
+- `tiny-write-guide`
+- `tiny-write-profile`
 - `workaround-helper-class`
 - `workaround-run-sequence`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -979,6 +1052,10 @@ Reads classes, each structured; stores them in session resources and returns the
 - `support-analyze-failing-request`
 - `support-find-message-origin`
 - `support-find-missing-authorization`
+- `tiny-write-script`
+- `tiny-write-prompt`
+- `tiny-write-guide`
+- `tiny-write-profile`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -1025,6 +1102,10 @@ Reads classes, each structured; stores them in session resources and returns the
 - `support-analyze-failing-request`
 - `support-find-message-origin`
 - `support-find-missing-authorization`
+- `tiny-write-script`
+- `tiny-write-prompt`
+- `tiny-write-guide`
+- `tiny-write-profile`
 - `workaround-helper-class`
 - `workaround-run-sequence`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -1064,6 +1145,10 @@ Reads classes, each structured; stores them in session resources and returns the
 - `support-analyze-failing-request`
 - `support-find-message-origin`
 - `support-find-missing-authorization`
+- `tiny-write-script`
+- `tiny-write-prompt`
+- `tiny-write-guide`
+- `tiny-write-profile`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -1093,6 +1178,10 @@ Reads classes, each structured; stores them in session resources and returns the
 - `support-analyze-failing-request`
 - `support-find-message-origin`
 - `support-find-missing-authorization`
+- `tiny-write-script`
+- `tiny-write-prompt`
+- `tiny-write-guide`
+- `tiny-write-profile`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -1109,8 +1198,15 @@ Reads classes, each structured; stores them in session resources and returns the
 ### `mcp-abap-adt --set rw --profile full`, `mcp-abap-adt-http --set rw --profile full`, `mcp-abap-adt-compact --set rw --profile full`, `mcp-abap-adt-compact-http --set rw --profile full`, `mcp-abap-adt --set rw --profile tiny`, `mcp-abap-adt-http --set rw --profile tiny`
 
 - `development-use-abapgit`
+- `tiny-write-script`
+- `tiny-write-prompt`
+- `tiny-write-guide`
+- `tiny-write-profile`
 
 ### `mcp-abap-adt --set ro --profile full`, `mcp-abap-adt-http --set ro --profile full`, `mcp-abap-adt-compact --set ro --profile full`, `mcp-abap-adt-compact-http --set ro --profile full`, `mcp-abap-adt --set ro --profile tiny`, `mcp-abap-adt-http --set ro --profile tiny`
 
-No prompt is listed.
+- `tiny-write-script`
+- `tiny-write-prompt`
+- `tiny-write-guide`
+- `tiny-write-profile`
 

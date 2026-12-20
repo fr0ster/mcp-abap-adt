@@ -1435,7 +1435,15 @@ export function profileSwitchOf(
     serving.set(
       name,
       new Map(
-        target.profile.groups
+        [
+          ...target.profile.groups,
+          // The server adds them itself, through the same decision.
+          ...target.profile.filterImplicit(
+            beside.resourceTools
+              ? [new ResourceHandlersGroup(noConnectionContext())]
+              : [],
+          ),
+        ]
           .flatMap((group) => group.getHandlers())
           .filter(({ toolDefinition }) => tools.has(toolDefinition.name))
           .map(({ toolDefinition }) => [

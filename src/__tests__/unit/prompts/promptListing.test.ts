@@ -220,18 +220,21 @@ describe('the prompts each binary lists and answers (WRITE_LISTED_PROMPTS=1 rewr
     );
   });
 
-  it('test 1: every binary is listed on every kind; legacy lists the abapGit use case alone, the tiny binaries the use cases and the scripts prompts, the others some', () => {
+  it('test 1: every binary is listed on every kind; legacy lists the abapGit use case and those of the user’s own work alone, the tiny binaries the use cases and the scripts prompts, the others some', () => {
     for (const systemType of LISTED_TYPES) {
       const of = listings.filter((each) => each.systemType === systemType);
       assert.equal(new Set(of.map(({ bin }) => bin)).size, 12);
       for (const { bin, prompts, toolSet } of of) {
         const label = `${systemType} ${bin}`;
-        // Legacy: no operation prompt, no other goal within reach (no other
+        // Legacy: the store is no system's; no operation prompt, no other goal within reach (no other
         // tool declares legacy) and no scripts prompt, since no code runs
         // there (owner, 2026-12-15).
         if (systemType === 'legacy') {
           assert.ok(
-            prompts.every(({ prompt }) => prompt.name === ABAPGIT),
+            prompts.every(
+              ({ prompt: { name } }) =>
+                name === ABAPGIT || name.startsWith('tiny-'),
+            ),
             label,
           );
           continue;
@@ -260,7 +263,8 @@ describe('the prompts each binary lists and answers (WRITE_LISTED_PROMPTS=1 rewr
     assert.ok(
       listings.some(
         ({ systemType, prompts }) =>
-          systemType === 'legacy' && prompts.length === 1,
+          systemType === 'legacy' &&
+          prompts.some(({ prompt }) => prompt.name === ABAPGIT),
       ),
     );
   });

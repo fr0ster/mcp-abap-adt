@@ -1660,7 +1660,7 @@ for (const transport of TRANSPORTS) {
         const ofUseCases = SHIPPED_USE_CASES.map(
           ({ group, name }) => `${group}-${name}`,
         );
-        assert.equal(ofUseCases.length, 24);
+        assert.equal(ofUseCases.length, 28);
         for (const name of [...ofUseCases, ...SHIPPED_PROMPT_NAMES, ...names]) {
           const answer = await notStored(own, ownPrompt([`name: ${name}`]));
           assert.ok(
@@ -1851,6 +1851,183 @@ describe('whose own prompts are seen', () => {
       const text = await promptTextOf(server.client, 'mine');
       assert.equal(text.includes('UseProfile'), false);
       assert.ok(text.includes('<profile>\nsupport\n</profile>'), text);
+    } finally {
+      await server.stop();
+    }
+  });
+});
+
+describe('the prompts that have own work written', () => {
+  const OWN_WORK = [
+    ['tiny-write-script', 'script'],
+    ['tiny-write-prompt', 'prompt'],
+    ['tiny-write-guide', 'guide'],
+    ['tiny-write-profile', 'profile'],
+  ] as const;
+
+  /** The document between the tags of the example in `text`. */
+  const exampleIn = (text: string): string => {
+    const from = text.indexOf('<example>\n');
+    assert.ok(from >= 0, text);
+    return `${text.slice(from + 10, text.indexOf('\n</example>'))}\n`;
+  };
+
+  /** Writes `text` with the call its prompt names: the URI it got. */
+  const stored = async (
+    by: Session,
+    kind: (typeof OWN_WORK)[number][1],
+    text: string,
+  ): Promise<string> => {
+    if (kind !== 'script') return written(by, text, 'global', kind);
+    const answer = await by.call('WriteScript', {
+      script: text,
+      scope: 'global',
+    });
+    assert.equal(answer.isError, false, answer.text);
+    return z.object({ uri: z.string() }).parse(JSON.parse(answer.text)).uri;
+  };
+
+  for (const [family, tools, transport] of [
+    ['core', coreToolSets, 'stdio'],
+    ['compact', compactToolSets, 'http'],
+  ] as const) {
+    it(`${family}: under every shipped profile each is there without a switch, and its example is stored as it stands`, async () => {
+      for (const profile of ['tiny', 'analysis', 'support', 'full']) {
+        // Each start has a directory of its own: the examples have one name.
+        process.env.MCP_RESOURCE_DIR = path.join(root, `of-${profile}`);
+        const server = await started(
+          transport,
+          [`--profile=${profile}`],
+          undefined,
+          tools,
+        );
+        try {
+          const by = await session(transport, server);
+          for (const [name, kind] of OWN_WORK) {
+            const text = await promptTextOf(server.client, name, {
+              request: 'Do it.',
+            });
+            const label = `${family} ${profile} ${name}`;
+            assert.equal(text.includes('UseProfile'), false, label);
+            assert.equal(
+              text.includes(`\n${profile}\n</profile>`),
+              profile !== 'full',
+              label,
+            );
+            assert.ok(
+              text.includes('global: kept on the server for every caller'),
+              label,
+            );
+            const example = exampleIn(text);
+            await stored(by, kind, example);
+            if (kind === 'prompt') {
+              assert.equal(
+                example.includes(`\nprofile: "${profile}"\n`),
+                profile !== 'full',
+                label,
+              );
+              const got = await promptTextOf(server.client, 'class-change', {
+                class: 'ZCL_DEMO',
+              });
+              assert.equal(got.includes('UseProfile'), false, label);
+            }
+          }
+          if (profile !== 'full') {
+            const { tools: shown } = await switched(by, 'class-review');
+            assert.ok(
+              shown.includes(family === 'core' ? 'GetClass' : 'HandlerGet'),
+            );
+          }
+        } finally {
+          await server.stop();
+        }
+      }
+    });
+  }
+
+  it('a stored document is changed in the order its prompt says; another order is refused', async () => {
+    const server = await started('stdio');
+    try {
+      const by = await session('stdio', server);
+      const examples = new Map<string, string>();
+      for (const [name, kind] of OWN_WORK) {
+        examples.set(
+          kind,
+          exampleIn(
+            await promptTextOf(server.client, name, { request: 'Do it.' }),
+          ),
+        );
+      }
+      const example = (kind: string): string =>
+        examples.get(kind) ?? assert.fail(kind);
+      const discard = (uri: string): Promise<Answer> =>
+        by.call('DiscardResource', { uri });
+      const discarded = async (uri: string): Promise<void> => {
+        const answer = await discard(uri);
+        assert.equal(answer.isError, false, answer.text);
+      };
+      const naming = (profile: string, guide: string): string =>
+        example('prompt').replace(
+          'profile: "tiny"',
+          `profile: "${profile}"\nguides: ["${guide}"]`,
+        );
+
+      // A script and a guide: the copy first, then the old one goes.
+      const script = await stored(by, 'script', example('script'));
+      await stored(by, 'script', `${example('script')}// changed\n`);
+      await discarded(script);
+      const guide = await stored(by, 'guide', example('guide'));
+      const profile = await stored(by, 'profile', example('profile'));
+      const prompt = await stored(by, 'prompt', naming('class-review', guide));
+
+      // A name is taken until the old one is gone.
+      for (const kind of ['prompt', 'profile'] as const) {
+        const refused = await by.call('WriteResource', {
+          kind,
+          text: example(kind),
+        });
+        assert.ok(refused.text.includes('is taken by the stored'), kind);
+      }
+
+      // The guide and the profile that the prompt names.
+      const changedGuide = await stored(by, 'guide', example('guide'));
+      await stored(
+        by,
+        'profile',
+        example('profile').replace('class-review', 'class-review-2'),
+      );
+      for (const uri of [guide, profile]) {
+        const refused = await discard(uri);
+        assert.equal(refused.isError, true);
+        assert.ok(refused.text.includes('resource_in_use'), refused.text);
+      }
+      await discarded(prompt);
+      await stored(by, 'prompt', naming('class-review-2', changedGuide));
+      await discarded(guide);
+      await discarded(profile);
+    } finally {
+      await server.stop();
+    }
+  });
+
+  it('a profile of the user’s own without the resource tools: each asks for tiny, and after the switch no more', async () => {
+    const yaml = 'profiles:\n  mine:\n    allow-actions: [GetClass]\n';
+    const server = await started('stdio', ['--profile=mine'], yaml);
+    try {
+      const textsOf = () =>
+        Promise.all(
+          OWN_WORK.map(([name]) =>
+            promptTextOf(server.client, name, { request: 'Do it.' }),
+          ),
+        );
+      for (const text of await textsOf()) {
+        assert.ok(text.startsWith('First call UseProfile'), text);
+        assert.ok(text.includes('\ntiny\n</profile>'), text);
+      }
+      await switched(await session('stdio', server), 'tiny');
+      for (const text of await textsOf()) {
+        assert.equal(text.includes('UseProfile'), false, text);
+      }
     } finally {
       await server.stop();
     }

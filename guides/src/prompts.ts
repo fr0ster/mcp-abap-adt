@@ -9,7 +9,9 @@
  *   switch lists none of its prompts, and none of the scripts' of its group;
  *   a workaround is no profile's, so a server of a named profile lists it
  *   nowhere. Where a server names no profile, every tool is served and so is
- *   every prompt; under tiny the scripts' prompts all are;
+ *   every prompt; under tiny the scripts' prompts all are. Those of the
+ *   user's own work (`tiny-write-…`, `ownWork.ts`) are listed under every
+ *   profile and ask for the switch only where it lacks a tool they call;
  * - **workarounds, with tools** (`workaround-<page>`, core and compact): the
  *   page's steps the model takes with the tools it calls itself — every tool
  *   link checked for the model alone, no library script and no script at all;
@@ -42,6 +44,8 @@ import {
   uriRunnable,
 } from '@mcp-abap-adt/lib/embeddable';
 import { GUIDE_PIECES } from './guidePieces.js';
+import { GUIDE_PREFIX } from './needs.js';
+import { isOwnWork, ownWork } from './ownWork.js';
 import type {
   ArgumentPiece,
   CallPiece,
@@ -440,31 +444,64 @@ function callReached(
 /** The arguments that say, in the user's words, what is wanted: they stand with the goal. */
 const WANTED: readonly string[] = ['purpose', 'request'];
 
+/** What the prompt of `useCase` states on the server of `kit`: the goal, the profile to be in and its arguments. */
+interface Stated {
+  readonly goal: string;
+  readonly profile: string | undefined;
+  readonly arguments: UseCasePiece['arguments'];
+  readonly guides: readonly string[];
+}
+
+/** `undefined` where the goal of `useCase` is out of reach. */
+function statedOf(
+  kit: PromptKit,
+  links: Links,
+  useCase: UseCasePiece,
+): Stated | undefined {
+  const { profile, task, calls, onlyWith } = useCase;
+  if (!isOwnWork(useCase)) {
+    return profileReached(kit.profiles, profile) &&
+      callReached(kit, profile, onlyWith ?? calls)
+      ? { goal: task, profile, arguments: useCase.arguments, guides: [] }
+      : undefined;
+  }
+  const work = ownWork(kit, useCase);
+  return work === undefined
+    ? undefined
+    : {
+        goal: work.goal,
+        profile: work.profile,
+        arguments: work.changes
+          ? useCase.arguments
+          : useCase.arguments.filter(({ name }) => name !== 'uri'),
+        guides:
+          useCase.own.kind === 'script' && links.scriptsGuide()
+            ? [`${GUIDE_PREFIX}scripts`]
+            : [],
+      };
+}
+
 /** The prompt of one use case; `undefined` where its goal is out of reach. */
 function useCasePrompt(
   kit: PromptKit,
+  links: Links,
   useCase: UseCasePiece,
 ): ProvidedPrompt | undefined {
-  const { profiles } = kit;
-  const { name, profile, title, task, calls, onlyWith, oneOf } = useCase;
-  if (
-    !profileReached(profiles, profile) ||
-    !callReached(kit, profile, onlyWith ?? calls)
-  ) {
-    return undefined;
-  }
+  const stated = statedOf(kit, links, useCase);
+  if (stated === undefined) return undefined;
+  const { name, title, oneOf } = useCase;
   return {
     name,
     description: `${title}.`,
     argsSchema: Object.fromEntries(
-      useCase.arguments.map((argument) => [
+      stated.arguments.map((argument) => [
         argument.name,
         kit.argument(argument.description, argument.required),
       ]),
     ),
     instruction: (args) => {
       // Each value as the user gave it; a blank one is none.
-      const given = useCase.arguments.flatMap((argument) => {
+      const given = stated.arguments.flatMap((argument) => {
         const value = args[argument.name];
         if (value !== undefined && value.trim() !== '') {
           return [{ name: argument.name, value }];
@@ -482,14 +519,17 @@ function useCasePrompt(
       const wanted = given.filter((each) => WANTED.includes(each.name));
       return {
         headline: promptText({
-          goal: task,
+          goal: stated.goal,
           purpose:
             wanted.length === 0
               ? undefined
               : wanted.map(({ value }) => value).join('\n\n'),
           arguments: given.filter((each) => !WANTED.includes(each.name)),
-          profile: statedProfile(profiles, profile),
-          guides: [],
+          profile:
+            stated.profile === undefined
+              ? undefined
+              : statedProfile(kit.profiles, stated.profile),
+          guides: stated.guides,
         }),
         steps: [],
         notes: [],
@@ -532,7 +572,7 @@ export function providedPrompts(
   const listed = ({ group }: { readonly group: PromptGroup }): boolean =>
     kit.view.ceiling || profileReached(kit.profiles, group);
   return [
-    ...useCases.flatMap((each) => useCasePrompt(kit, each) ?? []),
+    ...useCases.flatMap((each) => useCasePrompt(kit, links, each) ?? []),
     ...prompts.flatMap((row) => {
       if (!row.sets.includes(set) || !listed(row)) return [];
       return (

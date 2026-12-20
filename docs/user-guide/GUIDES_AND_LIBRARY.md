@@ -1025,8 +1025,9 @@ core | compact
 │  │               find-authorization-checks, check-data
 │  ├─ development  write-code, build-data-model, build-service, test-code, fix-findings,
 │  │               prepare-transport, restore-version, delete-objects, use-abapgit
-│  └─ support      analyze-dump, analyze-execution, analyze-failing-request,
-│                  find-message-origin, find-missing-authorization
+│  ├─ support      analyze-dump, analyze-execution, analyze-failing-request,
+│  │               find-message-origin, find-missing-authorization
+│  └─ tiny         write-script, write-prompt, write-guide, write-profile (your own work)
 ├─ tools        workaround-<name>       not under the profile `tiny`
 │                  helper-class, run-sequence, customizing, logs, texts,
 │                  field-catalog, transport-keys, version-history, class-enhancement
@@ -1040,8 +1041,8 @@ core | compact
                    class-enhancement
 ```
 
-Core and compact with `--set rw --profile full`, on `onprem` with the library and a nesting depth of 1, list 49 catalog prompts
-(24 use cases, 9 workarounds with tools, 16 scripts); the profile `tiny` lists all but the nine. A use case's prompt
+Core and compact with `--set rw --profile full`, on `onprem` with the library and a nesting depth of 1, list 53 catalog prompts
+(28 use cases, 9 workarounds with tools, 16 scripts); the profile `tiny` lists all but the nine. A use case's prompt
 holds the goal, what you want to know or ask for, the values you give as you gave them, and the profile, in XML
 sections; where another profile is in use it asks for `UseProfile` first. `promptText` of
 `@mcp-abap-adt/lib/embeddable` renders it; an embedder's own prompts may use the same. The seven per-script prompts
@@ -1062,7 +1063,8 @@ and no library script for something the server does not serve:
 - **on `legacy`** no scripts and no workaround prompt: no code runs there;
 - **no tool a use case's goal needs**: its prompt is not listed; where another profile is in use, by the tools
   `UseProfile` would leave the model, and a goal a script reaches needs the script run (`--set ro`: none that creates, changes or
-  deletes; without the data tools: no `analysis-check-data`); without `UseProfile`, none of a profile not in use;
+  deletes; without the data tools: no `analysis-check-data`); without `UseProfile`, none of a profile not in use but
+  the four of your own work, which are listed under every profile where their writing tool is served;
 - **a tool or a value denied** (or script-only, for a tools prompt): a step that needs it
   is left out, a page or a row that requires it is not listed, and a tools prompt with no step left
   to take (a served tool, tool hint or workaround) is not listed;

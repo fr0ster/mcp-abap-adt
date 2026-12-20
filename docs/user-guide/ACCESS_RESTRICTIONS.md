@@ -947,7 +947,8 @@ Workaround pages are guides, and no profile is made of one. Startup profile sele
 table and custom profiles.
 
 **Under a profile** the guides' prompt catalog lists one prompt per use case, of every shipped profile whose use case
-has a tool it needs on this launch, and the prompts that run a library script of the profile's own work
+has a tool it needs on this launch, the four that have a document of your own written (`tiny-write-script`,
+`tiny-write-prompt`, `tiny-write-guide`, `tiny-write-profile`), and the prompts that run a library script of the profile's own work
 (`analysis`: `analysis-explain-development-script`, `analysis-examine-change-script`). A prompt of another profile
 asks the model to switch to it with `UseProfile` first; getting a prompt changes nothing. The operation prompts still
 follow `--tool-prompts`. The server's instructions name the profile in use and what it is for.
@@ -958,7 +959,7 @@ config-file profile listed above.
 
 **Embedders**: `HandlerExporter`'s `profile` option (`ToolProfile`, built with `toolProfileOf(name, { allow }, form)` from `@mcp-abap-adt/lib/handlers`) applies one the same way; the guides export
 `shippedProfiles(view)`, `profilePurpose(name)` and `profilePromptNames(name, switches)`, whose `switches` says that
-the model has `UseProfile`: the prompts of every use case, else the profile's own.
+the model has `UseProfile`: the prompts of every use case, else the profile's own and those of the user's own work.
 
 ### Switching the profile at run time (`UseProfile`)
 

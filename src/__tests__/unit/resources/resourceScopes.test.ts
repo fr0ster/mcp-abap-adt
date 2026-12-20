@@ -222,11 +222,11 @@ async function servedOver(resources: IResourceStore) {
     async toolNames() {
       return (await client.list()).tools.map((tool) => tool.name);
     },
-    /** WriteResource's listed input schema. */
-    async writeSchema() {
+    /** The listed input schema of a writing tool. */
+    async writeSchema(name: 'WriteResource' | 'WriteScript' = 'WriteResource') {
       const { tools } = await client.list();
-      const tool = tools.find((listed) => listed.name === 'WriteResource');
-      assert.ok(tool !== undefined, 'WriteResource is listed');
+      const tool = tools.find((listed) => listed.name === name);
+      assert.ok(tool !== undefined, `${name} is listed`);
       return tool.inputSchema;
     },
     close: async () => {
@@ -333,6 +333,141 @@ describe('WriteResource shows the scopes the store offers', () => {
     } finally {
       await hub.close();
       await ours.close();
+    }
+  });
+});
+
+describe('WriteScript takes scope as WriteResource does', () => {
+  /** Two scopes that take a script, and one that does not. */
+  const SCRIPTS: readonly ResourceScopeInfo[] = [
+    { name: 'user', description: 'kept for the user', kinds: ['script'] },
+    { name: 'notes', description: 'for notes', kinds: ['checkpoint'] },
+    { name: 'team', description: 'shared', kinds: ['script', 'guide'] },
+  ];
+
+  it("where the store has more than one: WriteResource's words and values, and the store is asked for the one named", async () => {
+    const store = standaloneResourceStore({ directory: join(root, 'two') });
+    const served = await servedOver(store);
+    try {
+      const scope = scopeProperty(await served.writeSchema('WriteScript'));
+      assert.deepEqual(scope, scopeProperty(await served.writeSchema()));
+      assert.deepEqual(scope.enum, ['session', 'global']);
+      for (const [given, kept] of [
+        [{}, 'global'],
+        [{ scope: 'global' }, 'global'],
+        [{ scope: 'session' }, 'session'],
+      ] as const) {
+        const write = await served.call('WriteScript', {
+          script: 'return 1',
+          ...given,
+        });
+        assert.equal(write.isError, false, JSON.stringify(write.payload));
+        assert.equal(write.payload.scope, kept);
+      }
+      const unknown = await served.call('WriteScript', {
+        script: 'return 1',
+        scope: 'elsewhere',
+      });
+      assert.equal(unknown.isError, true);
+    } finally {
+      await served.close();
+    }
+  });
+
+  it('only the scopes that take a script are offered; a scope the store refuses is refused in the fixed words', async () => {
+    const store = new OfferingStore(SCRIPTS, {
+      refuses: ({ scope }) => (scope === 'team' ? 'no team' : undefined),
+    });
+    const served = await servedOver(store);
+    try {
+      const scope = scopeProperty(await served.writeSchema('WriteScript'));
+      assert.deepEqual(scope.enum, ['user', 'team']);
+      assert.equal(String(scope.description).includes('notes'), false);
+      const refused = await served.call('WriteScript', {
+        script: 'return 1',
+        scope: 'team',
+      });
+      assert.equal(refused.isError, true);
+      assert.ok(
+        JSON.stringify(refused.payload).includes(RESOURCE_SCOPE_REFUSED_WORDS),
+      );
+      assert.equal(store.inputs[0]?.scope, 'team');
+    } finally {
+      await served.close();
+    }
+  });
+
+  it('where the store has one, or names none, there is no scope argument and none is passed', async () => {
+    for (const scopes of [undefined, EVERY_KIND]) {
+      const store = new OfferingStore(scopes);
+      const served = await servedOver(store);
+      try {
+        const schema = await served.writeSchema('WriteScript');
+        assert.deepEqual(Object.keys(schema.properties ?? {}), [
+          'script',
+          'description',
+        ]);
+        await served.call('WriteScript', { script: 'return 1' });
+        assert.ok(store.inputs[0] !== undefined);
+        assert.equal('scope' in store.inputs[0], false);
+      } finally {
+        await served.close();
+      }
+    }
+  });
+});
+
+describe('both writing tools say where a text is kept and what a change is', () => {
+  /** Everything the listed schema of `name` says. */
+  const wordsOf = async (
+    store: IResourceStore,
+    name: 'WriteResource' | 'WriteScript',
+  ): Promise<string> => {
+    const served = await servedOver(store);
+    try {
+      const { properties = {} } = await served.writeSchema(name);
+      return Object.values(properties)
+        .map((property) => String(Reflect.get(property, 'description')))
+        .join('\n');
+    } finally {
+      await served.close();
+    }
+  };
+
+  it('the answer gives the URI and a change is a new copy, whatever the store', async () => {
+    for (const store of [
+      new OfferingStore(undefined),
+      new OfferingStore(EVERY_KIND),
+      new OfferingStore(TWO_SCOPES),
+    ]) {
+      for (const name of ['WriteResource', 'WriteScript'] as const) {
+        const words = await wordsOf(store, name);
+        assert.ok(
+          words.includes(
+            'The answer gives its URI. A change is written as a new copy with a URI of its own.',
+          ),
+          `${name}: ${words}`,
+        );
+      }
+    }
+  });
+
+  it("where it is kept is in the store's words; only a store without scopes leaves it unsaid", async () => {
+    const UNSAID = "Where it is kept is the server's store's.";
+    for (const name of ['WriteResource', 'WriteScript'] as const) {
+      const one = await wordsOf(new OfferingStore(EVERY_KIND), name);
+      assert.ok(one.includes('the user'), `${name}: ${one}`);
+      assert.equal(one.includes(UNSAID), false, name);
+      const two = await wordsOf(
+        standaloneResourceStore({ directory: join(root, 'words') }),
+        name,
+      );
+      for (const scope of ['session: kept for', 'global: kept on']) {
+        assert.ok(two.includes(scope), `${name}: ${two}`);
+      }
+      assert.equal(two.includes(UNSAID), false, name);
+      const none = await wordsOf(new OfferingStore(undefined), name);
+      assert.ok(none.includes(UNSAID), `${name}: ${none}`);
     }
   });
 });

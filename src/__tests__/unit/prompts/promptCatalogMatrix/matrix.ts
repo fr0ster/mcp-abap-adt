@@ -819,22 +819,42 @@ function goalServed(view: ProviderView, name: string): boolean {
       grant === call.tool ? undefined : grant.slice(call.tool.length + 1);
     return (
       (call.inScript !== true && callable(view, 'model', call.tool, value)) ||
-      (runs && callable(view, 'script', call.tool, value))
+      (runs &&
+        useCase.group !== 'tiny' &&
+        callable(view, 'script', call.tool, value))
     );
   });
 }
 
-/** Checks a use case's prompt: its goal in its section, no tool and no page named. */
-function checkGoal(name: string, prompt: ProvidedPrompt): void {
+/**
+ * Checks a use case's prompt: its goal in its section, no tool and no page
+ * named. One of the user's own work names the tools that write it, each the
+ * model's here, and the scripts guide where it is served; what its example
+ * holds is the document's, not a call.
+ */
+function checkGoal(name: string, reader: Reader, prompt: ProvidedPrompt): void {
   const instruction = prompt.instruction(argumentsFor(prompt, undefined));
   assert.deepEqual(instruction.steps, [], name);
   const text = renderInstruction(instruction);
   tally.listed += 1;
   tally.texts += 1;
   assert.ok(text.includes('\n<goal>\n'), `${name}\n${text}`);
-  for (const line of [prompt.description, ...text.split('\n')]) {
-    assert.deepEqual(toolsNamed(line), [], `${name}: ${line}`);
-    assert.deepEqual(urisOf(line, 'mcp-abap://'), [], `${name}: ${line}`);
+  const own = prompt.name.startsWith('tiny-');
+  const from = text.indexOf('<example>');
+  assert.equal(from >= 0, own, name);
+  const said = own
+    ? text.slice(0, from) + text.slice(text.indexOf('</example>'))
+    : text;
+  for (const line of [prompt.description, ...said.split('\n')]) {
+    for (const { name: tool } of toolsNamed(line)) {
+      assert.ok(
+        own && callable(reader.view, 'model', tool),
+        `${name}: ${tool}\n${line}`,
+      );
+    }
+    for (const uri of urisOf(line, 'mcp-abap://')) {
+      assert.ok(own && reader.inGuides(uri), `${name}: ${uri}\n${line}`);
+    }
   }
 }
 
@@ -1020,7 +1040,7 @@ function checkListing(
     }
     for (const prompt of prompts) {
       if (GOAL_NAMES.includes(prompt.name)) {
-        checkGoal(`${where} ${prompt.name}`, prompt);
+        checkGoal(`${where} ${prompt.name}`, reader, prompt);
       } else {
         checkPrompt(where, reader, prompt, stateHandle);
       }

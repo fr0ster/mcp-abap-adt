@@ -14,7 +14,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }] } or { request, missing }], route, class_name?, deleted? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; route is sql or helper-class, and class_name the helper class, deleted. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }], incomplete? } or { request, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system, or not among the rows served; incomplete says that not all of its keys may be there; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -24,7 +24,9 @@
  *     "refused": {"type": "array"},
  *     "route": {"type": "string"},
  *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"}
+ *     "deleted": {"type": "boolean"},
+ *     "delete_failed": {"type": "string"},
+ *     "incomplete": {"type": "array"}
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
@@ -51,7 +53,7 @@ const UNITS = {
   requests: {
     list: true,
     unit: (request) => `request ${request.request}`,
-    holds: (request) => `the table keys of request ${request.request}: ${request.keys === undefined ? `missing, ${oneLine(request.missing ?? 'not read')}` : `${request.keys.length} keys`}`,
+    holds: (request) => `the table keys of request ${request.request}: ${request.keys === undefined ? `missing, ${oneLine(request.missing ?? 'not read')}` : `${request.keys.length} keys${request.incomplete === undefined ? '' : `, incomplete: ${request.incomplete}`}`}`,
   },
 };
 
@@ -194,11 +196,13 @@ async function call(tool, input, key) {
 const MOST_ROWS = 2147483646;
 
 /**
- * Every row of an SQL read, or undefined where the server serves no SQL read
+ * The rows of an SQL read, or undefined where the server serves no SQL read
  * or it answers an error. It asks for `expected` rows and, when SAP counts
- * more, reads again for all of them.
+ * more than came, reads once more for all of them. Where fewer came than SAP
+ * counts, `incomplete` says so, `what` naming what was read: the rows are
+ * never answered as all there are.
  */
-async function sqlRows(sql, expected, key) {
+async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
   for (;;) {
     const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' }, { session: key ?? 0 });
@@ -215,8 +219,14 @@ async function sqlRows(sql, expected, key) {
     }
     const listed = data?.rows ?? [];
     const total = data?.total_rows;
-    if (listed.length < rows || rows >= MOST_ROWS || (typeof total === 'number' && total <= listed.length)) return listed;
-    rows = Math.min(typeof total === 'number' ? total : rows * 2, MOST_ROWS);
+    const counted = typeof total === 'number';
+    if (counted ? total <= listed.length : listed.length < rows) return { rows: listed };
+    const all = Math.min(counted ? total : rows * 2, MOST_ROWS);
+    if (all <= rows) {
+      const of = counted ? `${listed.length} of the ${total} rows SAP counts were read` : `only the first ${listed.length} rows were read`;
+      return { rows: listed, incomplete: `${what}: ${of}` };
+    }
+    rows = all;
   }
 }
 
@@ -238,8 +248,10 @@ function helperName(kind) {
  * Creates the class `className` with `source` (written under the lock it
  * takes and releases), activates and runs it, and hands its console output
  * to `read`; releases a lock still held and deletes the class at the end,
- * also when a step failed. An error says whether the class was deleted,
- * and names it when it was not.
+ * also when a step failed. It answers what `read` made of the output and
+ * the facts of the class: its name and whether it was deleted, with the
+ * words of a deletion that failed. A failed step is an error, which says
+ * whether the class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
   let created = false;
@@ -281,10 +293,12 @@ async function inHelperClass(className, source, description, read) {
     const left = deleteFailure === undefined ? (created ? `; the helper class ${className} was deleted` : '') : `; the helper class ${className} could not be deleted: ${deleteFailure?.message ?? deleteFailure}`;
     throw new Error(`${failure?.message ?? failure}${left}`);
   }
-  if (deleteFailure !== undefined) {
-    throw new Error(`the helper class ${className} could not be deleted: ${deleteFailure?.message ?? deleteFailure}`);
-  }
-  return result;
+  return { result, helper: { class_name: className, ...deletion(deleteFailure) } };
+}
+
+/** What became of the helper class, as the answer says it: deleted, or left with the words of the deletion that failed. */
+function deletion(failure) {
+  return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
 }
 
 // ---- the keys ------------------------------------------------------------------
@@ -305,12 +319,12 @@ function keyOf(request, owner, pgmid, object, name, masterType, masterName, view
   return key;
 }
 
-/** The requests as answered, from the request rows (E070) and the key rows (E071K with their request's parent). */
+/** The requests as answered, from the request rows (E070) and the key rows (E071K with their request's parent), each as `sqlRows` answers them. */
 function answersOf(headers, keys) {
-  const known = new Set(headers.map((row) => cell(row, 'TRKORR')));
+  const known = new Set(headers.rows.map((row) => cell(row, 'TRKORR')));
   return requests.map((request) => {
-    if (!known.has(request)) return { request, missing: 'no such request or task' };
-    const mine = keys
+    if (!known.has(request)) return { request, missing: headers.incomplete === undefined ? 'no such request or task' : `not found, but ${headers.incomplete}` };
+    const mine = keys.rows
       .filter((row) => cell(row, 'TRKORR') === request || cell(row, 'STRKORR') === request)
       .sort((first, second) => {
         const owner = cell(first, 'TRKORR').localeCompare(cell(second, 'TRKORR'));
@@ -321,6 +335,7 @@ function answersOf(headers, keys) {
       keys: mine.map((row) =>
         keyOf(request, cell(row, 'TRKORR'), cell(row, 'PGMID'), cell(row, 'OBJECT'), cell(row, 'OBJNAME'), cell(row, 'MASTERTYPE'), cell(row, 'MASTERNAME'), cell(row, 'VIEWNAME'), cell(row, 'OBJFUNC'), cell(row, 'LANG'), cell(row, 'TABKEY')),
       ),
+      ...(keys.incomplete === undefined ? {} : { incomplete: keys.incomplete }),
     };
   });
 }
@@ -338,11 +353,12 @@ const KEYS =
 async function bySql() {
   const list = listParts().join(' ');
   const [headers, keys] = await Promise.all([
-    sqlRows(`${HEADERS} WHERE trkorr IN ( ${list} ) OR strkorr IN ( ${list} )`, requests.length * 2, 0),
-    sqlRows(`${KEYS} WHERE k~trkorr IN ( ${list} ) OR h~strkorr IN ( ${list} )`, requests.length * 20, 1 % parallel),
+    sqlRows(`${HEADERS} WHERE trkorr IN ( ${list} ) OR strkorr IN ( ${list} )`, requests.length * 2, 0, 'the requests (E070)'),
+    sqlRows(`${KEYS} WHERE k~trkorr IN ( ${list} ) OR h~strkorr IN ( ${list} )`, requests.length * 20, 1 % parallel, 'the keys (E071K)'),
   ]);
   if (headers === undefined || keys === undefined) return undefined;
-  return answersOf(headers, keys);
+  const incomplete = [headers.incomplete, keys.incomplete].filter((each) => each !== undefined);
+  return { requests: answersOf(headers, keys), route: 'sql', ...(incomplete.length === 0 ? {} : { incomplete }) };
 }
 
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
@@ -419,11 +435,11 @@ function readOutput(output) {
     }
   }
   if (!ended) throw new Error('the helper class wrote no end mark: its output is incomplete');
-  return answersOf(headers, keys);
+  return answersOf({ rows: headers }, { rows: keys });
 }
 
 const read = await bySql();
-if (read !== undefined) return stored({ requests: read, route: 'sql' });
+if (read !== undefined) return stored(read);
 const className = helperName('RTK');
-const answers = await inHelperClass(className, helperSource(className), 'Temporary: reads transport keys', readOutput);
-return stored({ requests: answers, route: 'helper-class', class_name: className, deleted: true });
+const { result: answers, helper } = await inHelperClass(className, helperSource(className), 'Temporary: reads transport keys', readOutput);
+return stored({ requests: answers, route: 'helper-class', ...helper });

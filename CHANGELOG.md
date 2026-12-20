@@ -341,6 +341,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The workaround scripts say what they did not read, and lose nothing they read** (2026-12-20), in both families.
+  - Where an SQL read serves fewer rows than SAP counts, the answer says so in `incomplete`, and an object asked for is no longer said not to exist because of it. Before, a short result passed as whole.
+  - Where the temporary class cannot be deleted, the result is answered with `deleted: false`, `delete_failed` and the class's name. Before, the run failed and the result was lost. A failed step is an error as before.
+  - `read-application-logs` answers the logs that came beside a refusal of the BAPI (`detail_refused`); a log with fewer messages than its header counts has `unread`. A log number or a job asked for that is not there is answered `missing`, also by `read-job-logs`.
+  - In a name pattern a `_` or a `%` is itself, in the SQL read and in the temporary class, so no log, job or text outside the pattern is read (`read-application-logs`, `read-job-logs`, `read-sapscript-texts`).
+  - `read-version-history` reads a `version` asked for also where the version directory lists none.
+  - `read-field-catalog` keeps the field list where SAP refuses the catalog and the catalog where the list is not read, names the other in `unread`, and marks a field whose fixed values were not read with `fixed_values_unread`.
+
 - **`impact.js` finds the call sites again, and reads each where-used list once** (2026-12-20), in both families. It read a field the full answer does not carry, so every edge came without its include, line and statement. It also read the whole list again for each user: now one list per target, then the lines by the usages' own identifiers, four to a call, over the run's parallel calls. A target given twice is one. A function module that is missing or in another group is a gap and no longer fails the other targets; it goes in a call of its own. What the graph lacks is named in its gaps: `target_not_found`, `usages_missing` (SAP counts more usages than it listed), `user_unresolved`, `lines_failed` (was `in_object_failed`) and `line_absent`.
 
 - **A usage SAP answers without a line among several is asked again, alone** (2026-12-20), with `in_object` too. In a request for several usages SAP was seen to leave one out, though asked alone it has its line. One still left out is marked `snippets_absent`, as before; one SAP answers with no line has an empty `snippets` at `full`. A request SAP refused is not asked again.

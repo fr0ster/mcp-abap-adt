@@ -371,8 +371,8 @@ Read the logs no tool reads: application log messages (SLG1) and background job 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `lognumbers`: The log numbers, as SLG1 shows them (leading zeros may be left out).
 - `object`: The log object.
-- `subobject`: The log subobject, or a pattern with *.
-- `external_id`: The external number, or a pattern with *.
+- `subobject`: The log subobject, or a pattern with *; _ and % in it are themselves.
+- `external_id`: The external number, or a pattern with *; _ and % in it are themselves.
 - `from`: The earliest log date, YYYY-MM-DD.
 - `to`: The latest log date, YYYY-MM-DD.
 - `user`: The user who wrote the log.

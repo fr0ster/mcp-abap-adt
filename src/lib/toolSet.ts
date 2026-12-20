@@ -882,7 +882,9 @@ function servedToolCount(groups: readonly IHandlerGroup[]): number {
  * `resourceTools`: the launcher serves the resource tools beside the set
  * (it holds a resource store, which the server attaches outside the set's
  * groups), so an entry naming one of them matches something here; likewise
- * `guideTools`, the guide tools it adds from its providers.
+ * `guideTools`, the guide tools it adds from its providers, and
+ * `profileSwitch`, `UseProfile`, which it serves beside every profile but
+ * `full` unless a list takes it away.
  * `options`: what the model is shown of the set, handed to `registryOf`; its
  * ceiling is named on the start line. `systemType`: the stated one; an entry
  * only another system serves matches nothing here.
@@ -896,6 +898,7 @@ export function restrictedStart(
   options?: ToolAccessOptions,
   guideTools = false,
   systemType?: string | undefined,
+  profileSwitch = false,
 ): RestrictedStart {
   const access = toolAccess(restrictions.deniedActions, restrictions, options);
   const groups = [
@@ -910,19 +913,24 @@ export function restrictedStart(
     ) === true;
   const environment = statedEnvironment(systemType);
   const nothing = access.unmatched(groups, environment);
-  const unmatched = guideTools
-    ? {
-        allowed: withoutGuideTools(
-          nothing.allowed,
-          restrictions.allowedActions ?? [],
-        ),
-        denied: withoutGuideTools(nothing.denied, restrictions.deniedActions),
-        scriptOnly: withoutGuideTools(
-          nothing.scriptOnly,
-          restrictions.scriptOnlyActions ?? [],
-        ),
-      }
-    : nothing;
+  // The tools the server adds itself, outside the set's groups.
+  const added = [
+    ...(guideTools ? GUIDE_TOOL_NAMES : []),
+    ...(profileSwitch ? [USE_PROFILE] : []),
+  ];
+  const unmatched = {
+    allowed: namingNoneOf(
+      added,
+      nothing.allowed,
+      restrictions.allowedActions ?? [],
+    ),
+    denied: namingNoneOf(added, nothing.denied, restrictions.deniedActions),
+    scriptOnly: namingNoneOf(
+      added,
+      nothing.scriptOnly,
+      restrictions.scriptOnlyActions ?? [],
+    ),
+  };
   return {
     registry: registryOf(
       toolSet,
@@ -947,23 +955,22 @@ export function restrictedStart(
   };
 }
 
-/** The entries of `texts` (of `list`) that name no guide tool either. */
-function withoutGuideTools(
+/** The entries of `texts` (of `list`) that name none of `tools` either. */
+function namingNoneOf(
+  tools: readonly string[],
   texts: readonly string[],
   list: DeniedActions,
 ): readonly string[] {
-  const guides = new Set(
+  const naming = new Set(
     list
       .filter(
         (entry) =>
           entry.value === undefined &&
-          GUIDE_TOOL_NAMES.some((name) =>
-            namesText(entry.tool, entry.toolIsPrefix, name),
-          ),
+          tools.some((name) => namesText(entry.tool, entry.toolIsPrefix, name)),
       )
       .map((entry) => entry.text),
   );
-  return texts.filter((text) => !guides.has(text));
+  return texts.filter((text) => !naming.has(text));
 }
 
 /** What the two families (core and compact) know by name: the judge of an action list's entries. */

@@ -943,8 +943,8 @@ async function launchStdio(
     return;
   }
 
-  // --set and --profile, resolved once: an unknown profile, or one that
-  // leaves the set no tool, stops the start.
+  // --set and --profile, resolved once: an unknown profile, or one none of
+  // whose tools this launch serves, stops the start.
   const start = launcherStart(
     config,
     toolSet,
@@ -978,6 +978,8 @@ async function launchStdio(
     start.options,
     config.guides !== false,
     config.systemType,
+    // UseProfile, served beside every profile but `full`.
+    start.profile !== undefined,
   );
   const handlersRegistry = restricted.registry;
 

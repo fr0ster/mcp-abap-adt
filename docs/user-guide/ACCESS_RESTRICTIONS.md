@@ -696,7 +696,7 @@ Each server writes one line on stderr at start (a pooled http server once):
 It names list counts, any explicit default action, the package-tree read when a subtree entry
 is configured, and the allow and deny entries that name a tool or value this launch does not serve (one of the other
 family, a writing tool under `--set ro`, a data tool without `--enable-data-tools`, one the stated system type does not
-have). The script-only clause
+have, `UseProfile` under `--profile full`). The script-only clause
 counts its entries, names the same kind of entries and counts the tools it closed for everyone
 (the tools no script may call); each part appears only when there is something to say. A model
 ceiling (the profile `tiny`, or an embedder's) adds `model ceiling <n>`: how many of the

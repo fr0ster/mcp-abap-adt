@@ -1384,7 +1384,7 @@ describe('under tiny the model’s list is fixed and the lists decide what scrip
     }
   });
 
-  it('the start line counts a guide tool as served; no list reaches UseProfile', async () => {
+  it('under full, which has no switch, the start line counts a guide tool as served and UseProfile as nothing', async () => {
     const started = await start('stdio', coreToolSets, [
       '--system-type=onprem',
       '--profile=full',
@@ -1397,6 +1397,48 @@ describe('under tiny the model’s list is fixed and the lists decide what scrip
       ),
       started.stderr.join('\n'),
     );
+  });
+
+  it('where UseProfile is served, the start line names no entry that names it, in any list', async () => {
+    for (const transport of TRANSPORTS) {
+      for (const family of ['core', 'compact'] as const) {
+        for (const profile of ['tiny', 'support']) {
+          for (const [list, entry, switches] of [
+            ['deny-actions', 'UseProfile', false],
+            ['deny-actions', 'Use*', false],
+            ['script-only-actions', 'UseProfile', false],
+            ['script-only-actions', 'Use*', false],
+            ['allow-actions', 'UseProfile', true],
+          ] as const) {
+            const where = `${family} ${transport} ${profile} ${list} ${entry}`;
+            const started = await start(transport, FAMILIES[family], [
+              '--system-type=onprem',
+              `--profile=${profile}`,
+              // The data tool: one entry that does match nothing here.
+              `--${list}=${entry},GetSqlQuery`,
+            ]);
+            try {
+              const { tools } = await served(started).listTools();
+              assert.equal(
+                tools.some((tool) => tool.name === 'UseProfile'),
+                switches,
+                where,
+              );
+              assert.ok(
+                started.stderr.some((line) =>
+                  line.includes(
+                    `${list} 2 (matching nothing here: GetSqlQuery)`,
+                  ),
+                ),
+                `${where}: ${started.stderr.join('\n')}`,
+              );
+            } finally {
+              await started.stop();
+            }
+          }
+        }
+      }
+    }
   });
 
   it('tiny is empty by itself where neither scripts nor guides are served', () => {

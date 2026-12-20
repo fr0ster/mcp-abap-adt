@@ -184,7 +184,15 @@ export function largeGroup(formIncludes: number, modules: number): LargeGroup {
     if (path === `${GROUP}/objectstructure`) return { status: 200, data: own };
     if (path.endsWith('/lzbigd01/objectstructure'))
       return { status: 200, data: whole };
-    const text = texts.get(path);
+    if (path === `${GROUP}/source/main`)
+      return { status: 200, data: 'INCLUDE lzbigd01.' };
+    // An include is read by the group's address and by its own.
+    const ADDRESS = '/sap/bc/adt/programs/includes/';
+    const text = texts.get(
+      path.startsWith(ADDRESS)
+        ? `${GROUP}/includes/${path.slice(ADDRESS.length)}`
+        : path,
+    );
     if (method === 'GET' && text !== undefined)
       return {
         status: 200,

@@ -13,6 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - A name held in a variable is marked dynamic. A fact in a macro is one row, with the places that call the macro. A write that the code alone cannot tell from one to an internal table is marked `unproven`.
   - What is missing is in a resource of its own (`gaps_uri`): above all the code the corpus does not hold, a selection screen in the main program among it, named by include and lines.
 
+- **The corpus keeps the code outside methods, events, FORMs, modules and functions** (2026-12-20, owner), in both families. `corpus.js` read an object's units and one `…TOP` include; a selection screen, global declarations, macros, the opening statement with its `MESSAGE-ID`, code before the first event and a class's definition were in no unit. Now each source of an object read whole is read once per run — its own, every include a program or a function group names, the local includes of a class — and the lines no other unit holds are one unit of level `declarations` per source, with their place in it.
+  - Every line of a source is in one unit; the other units are unchanged. The object's resource lists its `sources` with their lines. An include that cannot be read is a gap (`read_failed`).
+  - `dependency-graph.js` shows the uses in that code: the includes a program names, a class's superclass, interfaces and typed attributes. `call-graph.js` shows its calls. A walk from a root follows them, so it can reach more objects.
+  - Types and classes a source declares itself are no longer shown as other objects, and a name with a macro's placeholder (`&1`) is none.
+  - `code-facts.js` finds the selection fields, message classes and public methods' parameters there (`visibility: 'public'`).
+  - The price is more reads, sent together with the others.
+
 - **`FindScript` lists every ready script whole** (2026-12-20, owner), in core and compact, under every profile. It answers each script this server serves with its URI, what it does, its args and what it returns, then the user's own stored scripts. The descriptions of the run tools (`RunScript`, `RunScripts`, `HandlerScriptRun`, `HandlerScriptRuns`) no longer hold that list, only the name of the tool: Claude Code cuts a tool's description at 4,096 characters, so the scripts at its end were unknown to the model. `query` narrows the list by words of the task; words that no script has narrow nothing.
   - `FindTool` answers the ready scripts that hold the words of its `query` (`scripts`) before the tools.
   - The server's instructions send the model to `FindScript` first, to the guides where no script does the task.

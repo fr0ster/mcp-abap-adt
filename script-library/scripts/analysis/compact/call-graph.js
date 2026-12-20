@@ -525,6 +525,10 @@ function staticMethod(owner, className, method) {
   );
 }
 
+/** Whether the word at `at` is joined to a macro's placeholder (`cl_&1`): no name of anything. */
+const isOpen = (tokens, at) =>
+  (tokens[at - 1]?.v === '&' && tokens[at].glued) || (tokens[at + 1]?.v === '&' && tokens[at + 1].glued);
+
 /** Words that open an expression, after which a name with ( is a type, not a call. */
 const CONSTRUCTORS = new Set([
   'NEW', 'CAST', 'CONV', 'VALUE', 'REF', 'CORRESPONDING', 'EXACT', 'REDUCE', 'FILTER', 'COND', 'SWITCH',
@@ -555,7 +559,7 @@ for (const { unit, text } of texts) {
     const first = word(tokens, 0);
     const second = word(tokens, 1);
     const callsFunction = first === 'CALL' && second === 'FUNCTION';
-    if (callsFunction && tokens[2]?.literal) {
+    if (callsFunction && tokens[2]?.literal && !tokens[2].v.includes('&')) {
       const name = tokens[2].v.toUpperCase();
       const group = boundaryFunctions.get(name);
       const to =
@@ -564,7 +568,7 @@ for (const { unit, text } of texts) {
         outside(`function ${name}`, { object_type: null, object_name: null, level: 'function', part: name });
       edge(unit, to, 'function', tokens[2].line);
     }
-    const performs = first === 'PERFORM' && second !== undefined;
+    const performs = first === 'PERFORM' && second !== undefined && !isOpen(tokens, 1);
     if (performs) {
       let program;
       let named = true;
@@ -598,7 +602,7 @@ for (const { unit, text } of texts) {
     const firstAt = explicit ? 2 : callsFunction ? 3 : performs ? 2 : 0;
     for (let at = firstAt; at < tokens.length; at += 1) {
       const name = word(tokens, at);
-      if (name === undefined) continue;
+      if (name === undefined || isOpen(tokens, at)) continue;
       const arrow = tokens[at + 1]?.v;
       const before = tokens[at - 1]?.v;
       if ((arrow === '=>' || arrow === '->') && tokens[at + 1].glued && before !== '=>' && before !== '->') {

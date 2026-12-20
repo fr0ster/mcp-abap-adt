@@ -38,6 +38,8 @@ interface Entry {
   readonly elements?: readonly JsonObject[];
   readonly declarations?: readonly JsonObject[];
   readonly index?: JsonObject;
+  /** More of the object's resource: its sources with their lines. */
+  readonly more?: JsonObject;
 }
 
 /** `corpus` in the store of `server`: the URI of its index. */
@@ -90,6 +92,7 @@ function seeded(
           elements: entry.elements ?? [],
           declarations: entry.declarations ?? [],
           units,
+          ...entry.more,
         }),
       ),
       units: units.length,
@@ -493,6 +496,7 @@ describe('code-facts.js: the inputs', () => {
             name: 'IV_C',
             direction: 'importing',
             type: 'TYPE STANDARD TABLE',
+            visibility: 'public',
           },
           {
             unit: 'method LCL=>TWO',
@@ -501,6 +505,7 @@ describe('code-facts.js: the inputs', () => {
             name: 'IV_D',
             direction: 'importing',
             type: 'TYPE zif=>ty',
+            visibility: 'public',
           },
         ],
       );
@@ -1589,6 +1594,68 @@ describe('code-facts.js: what is missing, and the answer', () => {
         String(answer.evidence).startsWith('Partial: '),
         String(answer.evidence),
       );
+    },
+  );
+
+  inBoth(
+    'a declaration of the outline whose line a unit holds gives no row of its own',
+    async (set) => {
+      const { rows, gaps } = await factsOf(set, [
+        {
+          type: 'CLAS/OC',
+          name: 'ZCL_HELD',
+          declarations: [
+            { include: MAIN, first_line: 3, text: 'METHODS a IMPORTING iv.' },
+          ],
+          units: [
+            {
+              level: 'declarations',
+              part: 'ZCL_HELD',
+              text: [
+                'CLASS zcl_held DEFINITION.',
+                '  PUBLIC SECTION.',
+                '    METHODS a',
+                '      IMPORTING iv TYPE i.',
+                'ENDCLASS.',
+              ],
+            },
+          ],
+        },
+      ]);
+      assert.deepEqual(pick(rows('inputs'), 'name', 'visibility'), [
+        { name: 'IV', visibility: 'public' },
+      ]);
+      assert.deepEqual(gaps, []);
+    },
+  );
+
+  inBoth(
+    'the lines of a source say what is missing after its last unit; an empty include and a module’s are no gap',
+    async (set) => {
+      const [report] = REPORT;
+      assert.ok(report !== undefined);
+      const { gaps } = await factsOf(set, [
+        {
+          ...report,
+          elements: ['ZCF_EMPTY', 'LZCFU01', 'ZCF_SEL'].map((name) => ({
+            type: 'PROG/I',
+            name,
+            scope: [],
+          })),
+          more: {
+            sources: [
+              { name: 'ZCF_MAIN', lines: 30 },
+              { name: 'ZCF_EMPTY', lines: 0 },
+            ],
+            module_includes: ['LZCFU01'],
+          },
+        },
+      ]);
+      const gap = gaps.find((each) => each.code === 'code_outside_units');
+      assert.deepEqual(gap?.lines_not_held, [
+        { include: 'ZCF_MAIN', lines: ['1-19', '22-24', '27-30'] },
+      ]);
+      assert.deepEqual(gap?.includes_without_a_unit, ['ZCF_SEL']);
     },
   );
 

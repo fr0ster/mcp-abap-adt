@@ -367,6 +367,43 @@ for (const gap of gaps) {
 /** Names that are never another object. */
 const NOT_OBJECTS = new Set(['ME', 'SUPER', 'DATA', 'OBJECT']);
 
+/** The include an INCLUDE statement names, whole (`BILA&I01`, `/NS/X`, `<ICON>`); undefined for any other statement. */
+function includedIn(tokens) {
+  if (word(tokens, 0) !== 'INCLUDE' || ['TYPE', 'STRUCTURE'].includes(word(tokens, 1))) return undefined;
+  if (word(tokens, 1) === undefined && tokens[1]?.v !== '<') return undefined;
+  let name = tokens[1].raw;
+  for (let at = 2; tokens[at]?.glued; at += 1) name += tokens[at].raw;
+  return name.toUpperCase();
+}
+
+/**
+ * The names `text` declares of its own: its classes and interfaces, and the
+ * types of TYPES (not a structure's components). One declared elsewhere
+ * (LOAD, DEFERRED PUBLIC) is none.
+ */
+function declaredIn(text) {
+  const names = [];
+  let depth = 0;
+  for (const { tokens } of statementsOf(text)) {
+    const [first, second] = [word(tokens, 0), word(tokens, 1)];
+    if (second === undefined) continue;
+    const has = (wanted) => tokens.some((_token, at) => at > 1 && word(tokens, at) === wanted);
+    if ((first === 'CLASS' && word(tokens, 2) === 'DEFINITION') || first === 'INTERFACE') {
+      if (!has('LOAD') && !(has('DEFERRED') && has('PUBLIC'))) names.push(second);
+    } else if (first === 'TYPES') {
+      const part = word(tokens, 2) === 'OF' ? second : undefined;
+      if (part === 'END') depth -= 1;
+      else if (depth === 0) names.push(part === 'BEGIN' ? (word(tokens, 3) ?? second) : second);
+      if (part === 'BEGIN') depth += 1;
+    }
+  }
+  return names;
+}
+
+/** Whether the word at `at` is joined to a macro's placeholder (`cl_&1`): no name of anything. */
+const isOpen = (tokens, at) =>
+  (tokens[at - 1]?.v === '&' && tokens[at].glued) || (tokens[at + 1]?.v === '&' && tokens[at + 1].glued);
+
 /**
  * The objects a statement names, each { kind, name, line }: only names
  * written in the code. A name held in a variable — the dynamic part of a
@@ -376,14 +413,15 @@ function usesOf(tokens) {
   const uses = [];
   const use = (kind, at) => {
     const name = word(tokens, at);
-    if (name !== undefined) uses.push({ kind, name, line: tokens[at].line });
+    if (name !== undefined && !isOpen(tokens, at)) uses.push({ kind, name, line: tokens[at].line });
   };
   const [first, second] = [word(tokens, 0), word(tokens, 1)];
-  if (first === 'CALL' && second === 'FUNCTION' && tokens[2]?.literal) {
+  if (first === 'CALL' && second === 'FUNCTION' && tokens[2]?.literal && !tokens[2].v.includes('&')) {
     uses.push({ kind: 'function', name: tokens[2].v.toUpperCase(), line: tokens[2].line });
   }
   if (first === 'SUBMIT') use('submit', 1);
-  if (first === 'INCLUDE' && second !== 'TYPE' && second !== 'STRUCTURE') use('include', 1);
+  const included = includedIn(tokens);
+  if (included !== undefined) uses.push({ kind: 'include', name: included, line: tokens[1].line });
   if (first === 'PERFORM' && second !== undefined) {
     if (tokens[2]?.v === '(' && tokens[2].glued && tokens[4]?.v === ')') use('perform', 3);
     for (let at = 2; at < tokens.length; at += 1) {
@@ -468,9 +506,19 @@ for (const { object, outline } of outlines) {
   for (const element of outline.elements) {
     for (const scope of element.scope) names.add(scope.toUpperCase());
   }
+  const id = objectId(object.object_type, object.object_name);
+  for (const { unit, text } of texts) {
+    if (objectId(unit.object_type, unit.object_name) !== id) continue;
+    for (const name of declaredIn(text)) names.add(name);
+  }
   names.delete(object.object_name);
-  localNames.set(objectId(object.object_type, object.object_name), names);
+  localNames.set(id, names);
 }
+
+/** The includes that hold the function modules of each group, by object id. */
+const moduleIncludes = new Map(
+  outlines.map(({ object, outline }) => [objectId(object.object_type, object.object_name), new Set(outline.module_includes ?? [])]),
+);
 
 /** The function group whose main program `name` is — SAPL<group>, /NS/SAPL<group> in a namespace —, or undefined for another program. */
 function groupOfProgram(name) {
@@ -531,6 +579,8 @@ function addUses(fromId, site, text, segments) {
     for (const used of usesOf(statement.tokens)) {
       if (NOT_OBJECTS.has(used.name)) continue;
       if (CLASS_KINDS.has(used.kind) && local.has(used.name)) continue;
+      // The includes SAP writes for a group's function modules are its own code, the modules.
+      if (used.kind === 'include' && moduleIncludes.get(fromId)?.has(used.name)) continue;
       const to = target(used.kind, used.name);
       if (to === from) continue;
       edgeOf(from.id, to.id, used.kind).sites.push({ unit: site, line: used.line, ...placeOf(segments, used.line) });
@@ -542,7 +592,12 @@ for (const { object, outline } of outlines) {
   // An object outside the development is an edge's end: its own uses are not followed.
   if (object.boundary) continue;
   const id = objectId(object.object_type, object.object_name);
+  // One a declarations unit holds is read there.
+  const held = outline.units.filter((unit) => unit.level === 'declarations').flatMap((unit) => unit.segments);
+  const isHeld = ({ include, first_line }) =>
+    held.some((segment) => segment.include === include && segment.first_line <= first_line && first_line <= segment.last_line);
   for (const declaration of outline.declarations) {
+    if (declaration.first_line !== null && isHeld(declaration)) continue;
     addUses(id, `${id} / declarations`, declaration.text, [
       {
         include: declaration.include,

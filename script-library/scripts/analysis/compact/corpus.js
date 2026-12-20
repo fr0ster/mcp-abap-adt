@@ -6,7 +6,7 @@
  * candidates.
  * @input {
  *   "type": "object",
- *   "description": "Reads the ABAP code of a package, of a list of objects, or of everything a root object reaches by its static references, unit by unit into resources: the code of each method (a local class's too), event block, FORM, dialog module and function module, a resource per object with its outline and the list of its units, the dynamic-call candidates, and an index of the objects.",
+ *   "description": "Reads the ABAP code of a package, of a list of objects, or of everything a root object reaches by its static references, unit by unit into resources: the code of each method (a local class's too), event block, FORM, dialog module and function module, the code outside them (declarations, a class definition, a selection screen, macros) as one unit per source, a resource per object with its outline and the list of its units, the dynamic-call candidates, and an index of the objects.",
  *   "properties": {
  *     "package": {"type": "string", "description": "With package: the package whose objects are read (the mode: give package, objects, transport, root or development)."},
  *     "objects": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "With objects: the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F)."},
@@ -44,6 +44,11 @@
  * @calls HandlerGet PACKAGE
  * @calls HandlerGet PROGRAM
  * @calls HandlerGet INCLUDE
+ * @calls HandlerGet INTERFACE
+ * @calls HandlerGet LOCAL_DEFINITIONS
+ * @calls HandlerGet LOCAL_TYPES
+ * @calls HandlerGet LOCAL_MACROS
+ * @calls HandlerGet LOCAL_TEST_CLASS
  * @calls HandlerGet TRANSPORT
  * @calls HandlerGet CLASS
  * @calls HandlerGet FUNCTION_GROUP
@@ -258,22 +263,23 @@ async function readTogether(reads, key) {
   return sent.isError ? undefined : placed(answers, places, sent);
 }
 
+/** The answers of `reads` on `key`, in order: together in one request; by themselves where there is one, and those whose request was refused whole. */
+async function readOn(reads, key) {
+  const answers = (reads.length > 1 ? await readTogether(reads, key) : undefined) ?? reads.map(() => undefined);
+  for (const [at, { tool, input }] of reads.entries()) {
+    answers[at] ??= await mcp.call(tool, input, { session: key });
+  }
+  return answers;
+}
+
 /**
  * The answers of `reads` ({ tool, input }), in order. They are divided evenly
- * over the keys 0..parallel-1, each key's read together in one request; by
- * themselves where a key has one, and those whose request was refused whole.
+ * over the keys 0..parallel-1, each key's read as `readOn` does.
  * Called only where no other work of the run holds a key.
  */
 async function readMany(reads) {
   const groups = balancedGroups(reads, Math.min(parallel, reads.length));
-  const answered = await inLanes(groups, async (group, key) => {
-    const answers = (group.length > 1 ? await readTogether(group, key) : undefined) ?? group.map(() => undefined);
-    for (const [at, { tool, input }] of group.entries()) {
-      answers[at] ??= await mcp.call(tool, input, { session: key });
-    }
-    return answers;
-  });
-  return answered.flat();
+  return (await inLanes(groups, readOn)).flat();
 }
 
 /** What a read of `tool` answered: { read }, its data, or { failed }, why it has none. */
@@ -528,6 +534,43 @@ const word = (tokens, at) => (tokens[at]?.word ? tokens[at].v : undefined);
 /** Names that are never another object. */
 const NOT_OBJECTS = new Set(['ME', 'SUPER', 'DATA', 'OBJECT']);
 
+/** The include an INCLUDE statement names, whole (`BILA&I01`, `/NS/X`, `<ICON>`); undefined for any other statement. */
+function includedIn(tokens) {
+  if (word(tokens, 0) !== 'INCLUDE' || ['TYPE', 'STRUCTURE'].includes(word(tokens, 1))) return undefined;
+  if (word(tokens, 1) === undefined && tokens[1]?.v !== '<') return undefined;
+  let name = tokens[1].raw;
+  for (let at = 2; tokens[at]?.glued; at += 1) name += tokens[at].raw;
+  return name.toUpperCase();
+}
+
+/**
+ * The names `text` declares of its own: its classes and interfaces, and the
+ * types of TYPES (not a structure's components). One declared elsewhere
+ * (LOAD, DEFERRED PUBLIC) is none.
+ */
+function declaredIn(text) {
+  const names = [];
+  let depth = 0;
+  for (const { tokens } of statementsOf(text)) {
+    const [first, second] = [word(tokens, 0), word(tokens, 1)];
+    if (second === undefined) continue;
+    const has = (wanted) => tokens.some((_token, at) => at > 1 && word(tokens, at) === wanted);
+    if ((first === 'CLASS' && word(tokens, 2) === 'DEFINITION') || first === 'INTERFACE') {
+      if (!has('LOAD') && !(has('DEFERRED') && has('PUBLIC'))) names.push(second);
+    } else if (first === 'TYPES') {
+      const part = word(tokens, 2) === 'OF' ? second : undefined;
+      if (part === 'END') depth -= 1;
+      else if (depth === 0) names.push(part === 'BEGIN' ? (word(tokens, 3) ?? second) : second);
+      if (part === 'BEGIN') depth += 1;
+    }
+  }
+  return names;
+}
+
+/** Whether the word at `at` is joined to a macro's placeholder (`cl_&1`): no name of anything. */
+const isOpen = (tokens, at) =>
+  (tokens[at - 1]?.v === '&' && tokens[at].glued) || (tokens[at + 1]?.v === '&' && tokens[at + 1].glued);
+
 /**
  * The objects a statement names, each { kind, name, line }: only names
  * written in the code. A name held in a variable — the dynamic part of a
@@ -537,14 +580,15 @@ function usesOf(tokens) {
   const uses = [];
   const use = (kind, at) => {
     const name = word(tokens, at);
-    if (name !== undefined) uses.push({ kind, name, line: tokens[at].line });
+    if (name !== undefined && !isOpen(tokens, at)) uses.push({ kind, name, line: tokens[at].line });
   };
   const [first, second] = [word(tokens, 0), word(tokens, 1)];
-  if (first === 'CALL' && second === 'FUNCTION' && tokens[2]?.literal) {
+  if (first === 'CALL' && second === 'FUNCTION' && tokens[2]?.literal && !tokens[2].v.includes('&')) {
     uses.push({ kind: 'function', name: tokens[2].v.toUpperCase(), line: tokens[2].line });
   }
   if (first === 'SUBMIT') use('submit', 1);
-  if (first === 'INCLUDE' && second !== 'TYPE' && second !== 'STRUCTURE') use('include', 1);
+  const included = includedIn(tokens);
+  if (included !== undefined) uses.push({ kind: 'include', name: included, line: tokens[1].line });
   if (first === 'PERFORM' && second !== undefined) {
     if (tokens[2]?.v === '(' && tokens[2].glued && tokens[4]?.v === ')') use('perform', 3);
     for (let at = 2; at < tokens.length; at += 1) {
@@ -794,6 +838,14 @@ function placeOf(segments, line) {
   return {};
 }
 
+/** The dynamic calls of a unit's code, each with its place. */
+function candidatesOf(unit, text, segments) {
+  return statementsOf(text).flatMap((statement) => {
+    const kind = dynamicKind(statement.text);
+    return kind === undefined ? [] : [{ unit, line: statement.line, ...placeOf(segments, statement.line), kind, statement: statement.text }];
+  });
+}
+
 /**
  * The logical database a program's metadata names (its `logicalDatabase`
  * element's reference), read by plain code; undefined for none.
@@ -857,9 +909,29 @@ const outlineOf = (object, key, units = false) =>
     key,
   );
 
-/** The read of the include `name`, and of the metadata of the program `name`. */
+/** The reads of the include `name`, of the main source of the program `name`, and of its metadata. */
 const includeRead = (name) => ({ tool: 'HandlerGet', input: { object_type: 'INCLUDE', include_name: name } });
+const mainRead = (name) => ({ tool: 'HandlerGet', input: { object_type: 'PROGRAM', program_name: name } });
 const metadataRead = (name) => ({ tool: 'HandlerGet', input: { object_type: 'PROGRAM', program_name: name, part: 'metadata' } });
+/** The read of an object's own source, by its type. */
+const SOURCE_READS = {
+  'PROG/P': mainRead,
+  'FUGR/F': (name) => ({ tool: 'HandlerGet', input: { object_type: 'FUNCTION_GROUP', function_group_name: name } }),
+  'CLAS/OC': (name) => ({ tool: 'HandlerGet', input: { object_type: 'CLASS', class_name: name } }),
+  'INTF/OI': (name) => ({ tool: 'HandlerGet', input: { object_type: 'INTERFACE', interface_name: name } }),
+};
+/** The address of an object's own source, by its type, where its outline names nothing there. */
+const SOURCE_ADDRESSES = { 'PROG/P': 'programs/programs', 'FUGR/F': 'functions/groups', 'CLAS/OC': 'oo/classes', 'INTF/OI': 'oo/interfaces' };
+/** The address of the object `name` under `path`. */
+const addressAt = (path, name) => `/sap/bc/adt/${path}/${encodeURIComponent(name.toLowerCase()).toLowerCase()}`;
+
+/** The read of each local include of a class, by its kind. */
+const LOCAL_READS = {
+  definitions: (name) => ({ tool: 'HandlerGet', input: { object_type: 'LOCAL_DEFINITIONS', class_name: name } }),
+  implementations: (name) => ({ tool: 'HandlerGet', input: { object_type: 'LOCAL_TYPES', class_name: name } }),
+  macros: (name) => ({ tool: 'HandlerGet', input: { object_type: 'LOCAL_MACROS', class_name: name } }),
+  testclasses: (name) => ({ tool: 'HandlerGet', input: { object_type: 'LOCAL_TEST_CLASS', class_name: name } }),
+};
 
 /**
  * The object's declarations include in its outline: a function group's
@@ -874,67 +946,228 @@ function topIn(object, outline) {
   );
 }
 
-/** The declarations includes read, by name: each once in the run, whatever number of programs includes it. */
-const topReads = new Map();
-const topKey = (input) => String(input.include_name).toUpperCase();
-
-/** The answer of a declarations include: the one read before, else its read on `key`. */
-function topRead(tool, input, key) {
-  const id = topKey(input);
-  if (!topReads.has(id)) topReads.set(id, mcp.call(tool, input, { session: key }));
-  return topReads.get(id);
-}
+/** The answers of the sources and the metadata asked for, by their read's `id`: each read once in the run, whatever number of programs includes it. */
+const asked = new Map();
 
 /**
- * What the programs and function groups among `objects` are read from
- * besides their units, read together where they are more than the run has
- * keys: by `TYPE NAME`, the outline with the units ({ read } or { failed }), then the
- * answer of a program's metadata; the declarations includes into `topReads`.
+ * The answers of `reads` ({ id, tool, input }), in order: one asked before is
+ * not read again, the others are read on `key` (`readOn`).
+ */
+function readOnce(reads, key) {
+  const fresh = reads.filter(({ id }) => !asked.has(id));
+  if (fresh.length > 0) {
+    const answers = readOn(fresh, key).catch((error) =>
+      fresh.map(() => ({ isError: true, content: [{ type: 'text', text: String(error?.message ?? error) }] })),
+    );
+    fresh.forEach(({ id }, at) => asked.set(id, answers.then((all) => all[at])));
+  }
+  return Promise.all(reads.map(({ id }) => asked.get(id)));
+}
+
+/** The answers of `reads`, each with its `id`, as `readOnce` gives them, over every key: called where `readMany` may be. */
+async function readShared(reads) {
+  const fresh = reads.filter(({ id }) => !asked.has(id));
+  (await readMany(fresh)).forEach((answer, at) => asked.set(fresh[at].id, Promise.resolve(answer)));
+  return Promise.all(reads.map(({ id }) => asked.get(id)));
+}
+
+/** L<group>U, a namespace kept before the L: the start of the includes SAP writes for a function group's modules. */
+const modulePrefix = (group) => `${topOfGroup(group).slice(0, -3)}U`;
+
+/** Whether the include `name` of a function group is named as one of a function module's is: L<group>Unn. */
+function namedAsModule(object, name) {
+  if (object.type !== 'FUGR/F') return false;
+  const prefix = modulePrefix(object.name);
+  const last = name.at(-1);
+  return name.startsWith(prefix) && name.length === prefix.length + 2 && last >= '0' && last <= '9';
+}
+
+/** The include of a function group that includes its modules' includes: L<group>UXX. */
+const modulesOf = (object) => (object.type === 'FUGR/F' ? `${modulePrefix(object.name)}XX` : undefined);
+
+/**
+ * The name an object's source goes by, from its address: an include's name
+ * (`includeName`), a class's local include by its kind.
+ */
+function sourceName(address) {
+  const parts = String(address).split('/');
+  return parts.lastIndexOf('source') < 1 && parts.at(-2) === 'includes' ? parts.at(-1) : includeName(address);
+}
+
+/** An include's source, by its name: { id, name, address, tool, input }. */
+const includeSource = (name) => ({ id: `include ${name}`, name, address: `${addressAt('programs/includes', name)}/source/main`, ...includeRead(name) });
+
+/** The read of a program's metadata, with its `id`. */
+const metadataOf = (object) => ({ id: `metadata ${object.name}`, ...metadataRead(object.name) });
+
+/**
+ * The sources `object` is made of, as its outline names them, each { id,
+ * name, address, tool, input }: its own — for a function group its main
+ * program —, a class's four local includes (`optional`: a class need not
+ * have one), and every include of a program or a function group, whoever owns
+ * it, as its FORMs are read. Not among them: an include its units name as
+ * refused already, and one named as a function module's, which `readSources`
+ * asks L<group>UXX about.
+ */
+function sourcesOf(object, outline) {
+  const refused = new Set(refusedIn(outline));
+  const group = object.type === 'FUGR/F' ? 'SAPL' : '';
+  const cut = object.name.lastIndexOf('/') + 1;
+  const own = `${object.name.slice(0, cut)}${group}${object.name.slice(cut)}`;
+  const listed = new Set(outline.elements.map((element) => sourceName(element.include)));
+  const sources = new Map();
+  sources.set(own, { id: `${object.type} ${object.name}`, name: own, address: `${addressAt(SOURCE_ADDRESSES[object.type], object.name)}/source/main`, ...SOURCE_READS[object.type](object.name) });
+  if (object.type === 'CLAS/OC') {
+    for (const [kind, read] of Object.entries(LOCAL_READS)) {
+      sources.set(kind, {
+        id: `${object.type} ${object.name} ${kind}`,
+        name: kind,
+        address: `${addressAt('oo/classes', object.name)}/includes/${kind}`,
+        optional: !listed.has(kind),
+        ...read(object.name),
+      });
+    }
+  }
+  for (const element of outline.elements) {
+    const name = element.name.toUpperCase();
+    if (!element.type.endsWith('/I') || sources.has(name) || refused.has(name) || namedAsModule(object, name)) continue;
+    sources.set(name, includeSource(name));
+  }
+  return [...sources.values()];
+}
+
+/** The includes the units of `outline` name and SAP refused, each a gap of its unit. */
+const refusedIn = (outline) =>
+  (outline.parts ?? []).flatMap((part) =>
+    (part.segments ?? []).filter((segment) => segment.kind === 'gap' && segment.error !== undefined).map((segment) => segment.name.toUpperCase()),
+  );
+
+/**
+ * What `objects` are read from besides their units, read together where they
+ * are more than the run has keys: by `TYPE NAME`, the outline with the units ({ read } or { failed });
+ * the sources it names and a program's metadata into `asked`.
  * Fewer are not here: each has a key, and `readObject` reads it all on that
  * key.
  */
 async function readBefore(objects) {
   const before = new Map();
-  const coded = objects.filter((object) => object.type === 'PROG/P' || object.type === 'FUGR/F');
-  if (coded.length <= parallel) return before;
-  const outlines = await inLanes(coded, async (object, key) => {
+  if (objects.length <= parallel) return before;
+  const outlines = await inLanes(objects, async (object, key) => {
     try {
       return { read: await outlineOf(object, key, true) };
     } catch (error) {
       return { failed: String(error?.message ?? error) };
     }
   });
-  const reads = [];
-  coded.forEach((object, at) => {
-    const each = { outline: outlines[at] };
-    before.set(objectKey(object), each);
-    if (each.outline.read === undefined) return;
-    const top = topIn(object, each.outline.read);
-    if (top !== undefined) {
-      const { tool, input } = includeRead(top.name);
-      const id = topKey(input);
-      if (!topReads.has(id) && !reads.some((read) => read.id === id)) {
-        reads.push({ tool, input, id, keep: (answer) => topReads.set(id, answer) });
-      }
-    }
-    if (object.type === 'PROG/P') {
-      reads.push({ ...metadataRead(object.name), keep: (answer) => { each.metadata = answer; } });
-    }
+  const reads = new Map();
+  objects.forEach((object, at) => {
+    const outline = outlines[at];
+    before.set(objectKey(object), outline);
+    if (outline.read === undefined) return;
+    for (const each of [...sourcesOf(object, outline.read), ...(object.type === 'PROG/P' ? [metadataOf(object)] : [])]) reads.set(each.id, each);
   });
-  (await readMany(reads)).forEach((answer, at) => reads[at].keep(answer));
+  await readShared([...reads.values()]);
   return before;
+}
+
+/** The includes the code `text` names, each { name, optional }: `optional` under IF FOUND. A macro's placeholder names none. */
+function includesIn(text) {
+  if (!text.toUpperCase().includes('INCLUDE')) return [];
+  return statementsOf(text).flatMap(({ tokens }) => {
+    const name = includedIn(tokens);
+    if (name === undefined) return [];
+    return [{ name, optional: tokens.some((token, at) => word(tokens, at) === 'IF' && word(tokens, at + 1) === 'FOUND') }];
+  });
+}
+
+/**
+ * Every source of `object` on `key`, with those only its code names: by name,
+ * { text, address } or { failed }. An optional one that does not exist is
+ * none. An include SAP writes for a function module (L<group>UXX names them)
+ * is none either: its code is the module's unit. `modules`: their names.
+ */
+async function readSources(object, outline, key) {
+  const sources = new Map();
+  const modules = new Set();
+  let wanted = sourcesOf(object, outline);
+  const known = new Set([...wanted.map(({ name }) => name), ...refusedIn(outline)]);
+  /** Those named as a module's: read only where L<group>UXX does not name them. */
+  const named = new Set(
+    outline.elements.filter((element) => element.type.endsWith('/I')).map((element) => element.name.toUpperCase()).filter((name) => namedAsModule(object, name)),
+  );
+  let together = object.type === 'PROG/P' ? [metadataOf(object)] : [];
+  while (wanted.length > 0) {
+    const answers = await readOnce([...wanted, ...together], key);
+    together = [];
+    const next = [];
+    const want = (name, optional) => {
+      if (known.has(name)) return;
+      known.add(name);
+      next.push({ ...includeSource(name), optional });
+    };
+    wanted.forEach(({ name, address, tool, optional }, at) => {
+      const { read: text, failed } = settled(tool, answers[at], sourceIn);
+      if (text === undefined) {
+        if (!(optional && failed.includes('"status":404'))) sources.set(name, { failed });
+        return;
+      }
+      sources.set(name, { text, address });
+      for (const each of includesIn(text)) {
+        if (name === modulesOf(object)) modules.add(each.name);
+        else if (namedAsModule(object, each.name)) named.add(each.name);
+        else want(each.name, each.optional);
+      }
+    });
+    // What L<group>UXX does not name is the group's own code, whatever its name.
+    if (next.length === 0 && sources.get(modulesOf(object))?.text !== undefined) {
+      for (const name of named) if (!modules.has(name)) want(name, false);
+    }
+    wanted = next;
+  }
+  return { sources, modules: [...new Set([...modules, ...named])].filter((name) => !sources.has(name)) };
+}
+
+/** The lines of a source; what follows its last line break is none. */
+function linesOf(text) {
+  const lines = text.split('\n');
+  if (lines.at(-1) === '') lines.pop();
+  return lines;
+}
+
+/**
+ * The lines of the source `text` that `held` ([first, last] each) leaves out:
+ * { text, stretches }, each stretch { first_line, last_line, unit_line } at
+ * its place in the text; undefined where every line is held.
+ */
+function restOf(text, held) {
+  const lines = linesOf(text);
+  const kept = [];
+  const stretches = [];
+  let next = 1;
+  const until = (end) => {
+    if (end < next) return;
+    stretches.push({ first_line: next, last_line: end, unit_line: kept.length + 1 });
+    for (let line = next; line <= end; line += 1) kept.push(lines[line - 1]);
+  };
+  for (const [first, last] of [...held].sort((a, b) => a[0] - b[0])) {
+    until(Math.min(first - 1, lines.length));
+    next = Math.max(next, last + 1);
+  }
+  until(lines.length);
+  return stretches.length === 0 ? undefined : { text: kept.join('\n'), stretches };
 }
 
 /**
  * Reads one object: its outline, its units, their candidates; with
  * `follow`, also the static references its code makes (and a program's
  * logical database, from its metadata), for the walk from a root. `before`:
- * what `readBefore` read of it.
+ * the outline `readBefore` read of it.
  */
 async function readObject(object, key, follow = false, before = undefined) {
   const main = object.type.slice(0, 4);
-  if (before?.outline.failed !== undefined) throw new Error(before.outline.failed);
-  const outline = before?.outline.read ?? (await outlineOf(object, key, true));
+  if (before?.failed !== undefined) throw new Error(before.failed);
+  const outline = before?.read ?? (await outlineOf(object, key, true));
+  const { sources, modules } = await readSources(object, outline, key);
   const objectResource = {
       object_type: object.type,
       object_name: object.name,
@@ -955,6 +1188,8 @@ async function readObject(object, key, follow = false, before = undefined) {
           first_line: declaration.first_line ?? null,
           text: declaration.text,
         })),
+      sources: [...sources].filter(([, { text }]) => text !== undefined).map(([name, { text }]) => ({ name, lines: linesOf(text).length })),
+      ...(modules.length === 0 ? {} : { module_includes: modules }),
   };
   // What the outline lists as readable and no unit holds, by kind.
   const notUnits = {};
@@ -967,28 +1202,26 @@ async function readObject(object, key, follow = false, before = undefined) {
   const texts = outline.interfaces
     .filter((declaration) => typeof declaration.text === 'string')
     .map((declaration) => declaration.text);
-  const top = topIn(object, outline);
-  let text;
-  if (top !== undefined) {
-    const { tool, input } = includeRead(top.name);
-    try {
-      text = sourceIn(tool, await topRead(tool, input, key));
-    } catch (error) {
-      gaps.push({
-        object_type: object.type,
-        object_name: object.name,
-        part: top.name.toUpperCase(),
-        code: 'read_failed',
-        message: `its declarations are not read: ${String(error?.message ?? error)}`,
-      });
-    }
+  const topName = topIn(object, outline)?.name.toUpperCase();
+  const codes = (outline.parts ?? []).map((part) => ({ part, code: codeOf(part) }));
+  // The lines the units hold of each source, by its name, and its address.
+  const held = new Map();
+  const addresses = new Map(outline.elements.map((element) => [sourceName(element.include), element.include]));
+  for (const { include, first_line, last_line } of codes.flatMap(({ code }) => code.segments)) {
+    if (first_line === null) continue;
+    const name = sourceName(include);
+    addresses.set(name, include);
+    held.set(name, [...(held.get(name) ?? []), [first_line, last_line]]);
   }
-  if (text !== undefined) {
-    const lines = text === '' ? 0 : text.split('\n').length;
-    const unit = `${main} ${object.name} / declarations ${top.name.toUpperCase()}`;
-    const description = `${unit}: full code`;
-    const uri = await write(text, description, 'text/plain', key);
-    texts.push(text);
+  /** The unit of the lines of the source `name` no other unit holds: the whole include where none holds any. */
+  const restUnit = async (name, { text, address }) => {
+    const rest = restOf(text, held.get(name) ?? []);
+    if (rest === undefined) return;
+    const unit = `${main} ${object.name} / declarations ${name}`;
+    const description = `${unit}: ${held.has(name) ? 'the code outside the other units' : 'full code'}`;
+    const uri = await write(rest.text, description, 'text/plain', key);
+    const segments = rest.stretches.map((stretch) => ({ include: addresses.get(name) ?? address, ...stretch }));
+    texts.push(rest.text);
     units.push({
       uri,
       description,
@@ -996,12 +1229,24 @@ async function readObject(object, key, follow = false, before = undefined) {
       object_type: object.type,
       object_name: object.name,
       level: 'declarations',
-      part: top.name.toUpperCase(),
-      name: top.name.toUpperCase(),
+      part: name,
+      name,
       complete: true,
-      segments: [{ include: top.include ?? top.name, first_line: 1, last_line: lines, unit_line: 1 }],
+      segments,
+    });
+    candidates.push(...candidatesOf(unit, rest.text, segments));
+  };
+  for (const [name, { failed }] of sources) {
+    if (failed === undefined) continue;
+    gaps.push({
+      object_type: object.type,
+      object_name: object.name,
+      part: name,
+      code: 'read_failed',
+      message: `${name === topName ? 'its declarations are' : 'its code outside the units is'} not read: ${failed}`,
     });
   }
+  if (sources.get(topName)?.text !== undefined) await restUnit(topName, sources.get(topName));
   if (outline.source_refused !== undefined) {
     gaps.push({
       object_type: object.type,
@@ -1011,12 +1256,11 @@ async function readObject(object, key, follow = false, before = undefined) {
       message: `its units are not read: ${outline.source_refused.message}`,
     });
   }
-  for (const part of outline.parts ?? []) {
+  for (const { part, code } of codes) {
     const element = outline.elements[part.target_index];
     const level = levelOf(element.type);
     const name = partOf(object, element, level);
     const unit = `${main} ${object.name} / ${level} ${name}`;
-    const code = codeOf(part);
     const description = `${unit}: ${code.complete ? 'full code' : 'incomplete code'}`;
     const uri = await write(code.text, description, 'text/plain', key);
     texts.push(code.text);
@@ -1045,17 +1289,11 @@ async function readObject(object, key, follow = false, before = undefined) {
         line: gap.line,
       });
     }
-    for (const statement of statementsOf(code.text)) {
-      const kind = dynamicKind(statement.text);
-      if (kind === undefined) continue;
-      candidates.push({
-        unit,
-        line: statement.line,
-        ...placeOf(code.segments, statement.line),
-        kind,
-        statement: statement.text,
-      });
-    }
+    candidates.push(...candidatesOf(unit, code.text, code.segments));
+  }
+  // The code no unit above holds: of each source, one unit of its lines.
+  for (const [name, source] of sources) {
+    if (source.text !== undefined && name !== topName) await restUnit(name, source);
   }
   for (const error of outline.part_errors ?? []) {
     const element = outline.elements[error.target_index];
@@ -1072,9 +1310,9 @@ async function readObject(object, key, follow = false, before = undefined) {
   // graph (GET <node> → PUT_<node>) and, from a root, a reference followed.
   let database;
   if (object.type === 'PROG/P') {
-    const { tool, input } = metadataRead(object.name);
+    const read = metadataOf(object);
     try {
-      const metadata = dataOf(tool, before?.metadata ?? (await mcp.call(tool, input, { session: key })));
+      const metadata = dataOf(read.tool, (await readOnce([read], key))[0]);
       database = logicalDatabaseOf(String(metadata.metadata ?? ''));
     } catch (error) {
       gaps.push({
@@ -1091,6 +1329,7 @@ async function readObject(object, key, follow = false, before = undefined) {
     for (const element of outline.elements) {
       for (const scope of element.scope) localNames.add(scope.toUpperCase());
     }
+    for (const name of texts.flatMap(declaredIn)) localNames.add(name);
     localNames.delete(object.name);
     refs.push(...referencesOf(texts, localNames));
     if (database !== undefined) refs.push({ kind: 'logical-database', name: database });
@@ -1818,16 +2057,8 @@ async function modifiedSources() {
       why.set(key, 'marks_not_read');
     }
   }
-  const reads = wanted.map((object) =>
-    ({
-      tool: 'HandlerGet',
-      input:
-        object.type === 'PROG/I'
-          ? { object_type: 'INCLUDE', include_name: object.name }
-          : { object_type: 'PROGRAM', program_name: object.name },
-    }),
-  );
-  const answers = await readMany(reads);
+  const reads = wanted.map(({ type, name }) => (type === 'PROG/I' ? includeSource(name) : { id: `PROG/P ${name}`, ...mainRead(name) }));
+  const answers = await readShared(reads);
   const sources = wanted.flatMap((object, at) => {
     const { read: text, failed } = settled(reads[at].tool, answers[at], sourceIn);
     if (text !== undefined) return [{ object, blocks: markedBlocks(text) }];

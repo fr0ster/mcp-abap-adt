@@ -450,20 +450,30 @@ SAP once and kept in resources.
 It reads each object's outline and all its units of code in one call — an include, the outline and
 the place of a unit are asked once, an object's includes together: every method
 implementation (a local class's too), event block, FORM, dialog module and function module, whole.
-Readable elements of other kinds (a class's definition and sections, a macro) are no units: their
-declarations are in the object's resource where the outline answers them, and `not_units` counts
-them by kind. An event block
-that holds an `INCLUDE` is read across it, piece by piece. A function group's `L<group>TOP` include,
-and a program's include named `…TOP`, is read too, as the object's `declarations` unit: its types,
-constants and data. A program's logical database is read from its metadata. Where one of these reads
+Readable elements of other kinds (a class's definition and sections, a macro) are no units of their
+own: `not_units` counts them by kind. An event block
+that holds an `INCLUDE` is read across it, piece by piece.
+
+The code outside those units is kept too, so every line of a source read is in one unit. The sources
+of an object are its own (a program's main source, a function group's main program, a class, an
+interface), every include a program or a function group names — whoever owns it, a logical
+database's and a standard one among them —, and the four local includes of a class. What no method,
+event, FORM, module or function holds of a source is one unit of level `declarations`, its
+`segments` the lines in that source: the `REPORT` statement, global declarations, a selection
+screen, macros, code before the first event, the definition of a class with its sections, the whole
+text of an interface. The include `…TOP` comes first, the others after the units. An include several
+programs share is read once. An include of a function module (`L<group>Unn`) is the module's own
+unit and is not read again (`module_includes`). An object one step outside stays an outline.
+
+A program's logical database is read from its metadata. Where one of these reads
 fails — the one of its units too — or the outline names a part SAP refused, that is a gap of the
 object and the rest of it is kept, its outline and declarations above all; an object whose outline fails is a gap, and the other objects are read.
 
 What one request can carry goes to SAP together (a read envelope; on compact a batch), divided
-evenly over the run's parallel calls: the modified sources and, where there are more programs and
-function groups than parallel calls, their TOP includes and metadata; on compact also the requests
+evenly over the run's parallel calls: the modified sources and, where there are more
+objects than parallel calls, their sources and metadata; on compact also the requests
 and the searches. Where such a request is refused whole, its reads go one by one; a read SAP
-refused by itself is not asked again. A TOP include several programs share is read once. The
+refused by itself is not asked again. The
 enhancements of all the hooked objects are one call.
 
 It returns `{ index_uri, overview_uri, candidates_uri, objects, units, written, candidates, gaps,
@@ -481,8 +491,8 @@ It writes:
   block read across an `INCLUDE` SAP did not answer, the gap in the index;
 - `<TYPE> <OBJECT> / object <OBJECT>: outline and units` for each object, as JSON: its elements,
   the declarations the outline answers, and its units — each with its URI and description, its
-  level, part, whether it is complete and its segments (each piece's include and lines) — and
-  `not_units`;
+  level, part, whether it is complete and its segments (each piece's include and lines) —,
+  `sources` (each source read with its count of lines), `module_includes` and `not_units`;
 - `<corpus> / dynamic call candidates`: JSON `{ corpus, candidates }`, each candidate the unit,
   the line in the unit (and in its include), the statement and its kind — `CALL FUNCTION <var>`,
   `CALL METHOD (…)`, `PERFORM (…) IN PROGRAM`, `SUBMIT (…)`, `CREATE OBJECT … TYPE (…)`: a call
@@ -526,7 +536,7 @@ together.
 
 The edges come from the code of the units and the outline's declarations: static method calls and
 attributes (`ZCL_X=>`), `NEW`, `CAST`, `CREATE OBJECT … TYPE`, `TYPE REF TO`, `CALL FUNCTION` with a
-literal name, `SUBMIT`, `PERFORM … IN PROGRAM`, `INCLUDE`, `INHERITING FROM`, `INTERFACES` — each
+literal name, `SUBMIT`, `PERFORM … IN PROGRAM`, `INCLUDE` (not of the includes SAP writes for a group's function modules), `INHERITING FROM`, `INTERFACES` — each
 member of a chain (`CALL FUNCTION: a, b.`) and each expression inside a string template. A name
 reaches only an object of a type its statement allows (`SUBMIT` a program, `INTERFACES` an
 interface, `ZCL_X=>` a class or an interface). A local class's name is no class edge, and hides no
@@ -628,12 +638,12 @@ A name held in a variable is `dynamic: true`, the name null. A fact in a macro's
 row with the `macro`'s name, and `macros` lists the places that call it. Method calls are
 `call-graph`'s.
 
-The corpus holds the code of events, FORMs, modules, function modules and methods, and one
-declarations include (`…TOP`). Code outside them — a selection screen, a macro or the `REPORT`
-statement with its `MESSAGE-ID` in the main program or another include — gives no row: the gap
-`code_outside_units` names the lines of each include that are not held. The other gaps: a write that
-is `unproven`, a message without a known class, native SQL, a class whose methods' sections are not
-held (their parameters have `visibility: null`), and the corpus's own.
+The corpus holds every line of the sources it read, the code outside events, FORMs, modules,
+function modules and methods as units of level `declarations`. Where a source was not read, its
+selection screen, macros or `REPORT` statement with its `MESSAGE-ID` give no row: the gap
+`code_outside_units` names the lines and the includes that are not held. The other gaps: a write that
+is `unproven`, a message without a known class, native SQL, a class whose definition is not
+held (the parameters of its methods have `visibility: null`, those of a public method `public`), and the corpus's own.
 
 It returns `{ evidence, overview_uri, facts_uri, gaps_uri?, counts, gaps }`. Read the overview first:
 each table with its URI and its rows by kind, and each object with its counts, its database tables by

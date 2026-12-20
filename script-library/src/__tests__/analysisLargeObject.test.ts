@@ -9,6 +9,10 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import type {
+  JsonObject,
+  JsonValue,
+} from '../../../script-runs/src/runner/wire';
 import { FixtureServer } from './fixtures/analysisCorpus';
 import { largeGroup, requestsOf } from './fixtures/largeGroup';
 import {
@@ -20,6 +24,15 @@ import {
   type SetName,
 } from './parallelFixture';
 import { runScript } from './quickjsRun';
+
+/** The lines a unit holds, as [first, last] of each segment. */
+const linesOf = (unit: JsonObject): JsonValue[][] =>
+  listOf(unit.segments)
+    .map(objectOf)
+    .map(({ first_line, last_line }) => [
+      first_line ?? null,
+      last_line ?? null,
+    ]);
 
 async function corpusOf(set: SetName, formIncludes: number, modules: number) {
   const group = largeGroup(formIncludes, modules);
@@ -45,7 +58,6 @@ for (const set of SETS) {
       const units = listOf(resourceOf(server, entry, 'uri').units).map(
         objectOf,
       );
-      assert.equal(units.length, group.units.length);
       for (const played of group.units) {
         assert.equal(server.described(played.description)?.text, played.text);
         const unit = units.find(
@@ -60,6 +72,37 @@ for (const set of SETS) {
           },
         ]);
       }
+      // What those leave out — the definitions of the local classes, the
+      // lines around their methods — is in units of its own.
+      assert.deepEqual(
+        units
+          .filter(
+            (each) =>
+              !group.units.some(
+                (played) => played.description === each.description,
+              ),
+          )
+          .map((each) => [each.unit, linesOf(each)]),
+        [
+          ['FUGR ZBIG / declarations SAPLZBIG', [[1, 1]]],
+          ['FUGR ZBIG / declarations LZBIGD01', [[1, 4]]],
+          [
+            'FUGR ZBIG / declarations LZBIGP01',
+            [
+              [1, 1],
+              [5, 5],
+            ],
+          ],
+          ['FUGR ZBIG / declarations LZBIGD02', [[1, 4]]],
+          [
+            'FUGR ZBIG / declarations LZBIGP02',
+            [
+              [1, 1],
+              [5, 5],
+            ],
+          ],
+        ],
+      );
     });
 
     it('no outline, source or position is asked twice, every source is read', async () => {
@@ -73,11 +116,29 @@ for (const set of SETS) {
     });
 
     it('the requests one after another do not grow with the includes', async () => {
-      const few = requestsOf((await corpusOf(set, 2, 2)).group.connection);
-      const many = requestsOf((await corpusOf(set, 60, 20)).group.connection);
+      const runs = [await corpusOf(set, 2, 2), await corpusOf(set, 60, 20)];
+      // The includes the script reads itself are played one by one and go to
+      // SAP in one request.
+      const [few, many] = runs.map(({ group, server }) => {
+        const opened = server.calls.filter(
+          (call) =>
+            call.name === 'CreateReadEnvelope' ||
+            (call.name === 'HandlerBatch' &&
+              objectOf(call.args).action === 'begin'),
+        ).length;
+        const byItself = group.connection.trace.filter((each) =>
+          each.url.startsWith('/sap/bc/adt/programs/includes/lzbig')
+            ? each.url.includes('/source/main')
+            : each.url.startsWith(
+                '/sap/bc/adt/functions/groups/zbig/source/main',
+              ),
+        ).length;
+        return requestsOf(group.connection) - byItself + opened;
+      });
       // The group's outline and its whole one, its includes, the positions,
-      // and the includes the methods of its local classes turned out to be in.
-      assert.deepEqual([few, many], [5, 5]);
+      // the includes the methods of its local classes turned out to be in, and
+      // the includes again for the code no unit holds.
+      assert.deepEqual([few, many], [6, 6]);
     });
   });
 }

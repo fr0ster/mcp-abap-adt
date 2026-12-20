@@ -1322,7 +1322,7 @@ function methodInputs(statement, owner, section) {
       kind: 'method parameter',
       of: name,
       ...parameter,
-      ...(section === undefined ? { visibility: null } : {}),
+      visibility: section === undefined ? null : 'public',
     });
   }
 }
@@ -1445,6 +1445,9 @@ objectData.forEach((data, at) => {
   // An object one step outside the development is an outline only: its interface is not the corpus's.
   if (index.objects[at].boundary) return;
   for (const { include, first_line, text } of data.declarations ?? []) {
+    // One whose line a unit holds gave its rows there.
+    const held = include === undefined || include === null ? [] : (facts[at].covered.get(includeName(include)) ?? []);
+    if (first_line !== null && held.some(([first, last]) => first <= first_line && first_line <= last)) continue;
     scope.name = undefined;
     for (const statement of statementsOf(text)) {
       const tokens = factTokens(statement);
@@ -1488,18 +1491,19 @@ objectData.forEach((data, at) => {
   if (!coded || object.boundary || object.kind !== undefined) return;
   const fact = facts[at];
   const lines = [...fact.covered].flatMap(([include, ranges]) => {
-    const missing = missingLines(ranges);
+    const lines = data.sources?.find((source) => source.name === include)?.lines;
+    const missing = missingLines(lines === undefined ? ranges : [...ranges, [lines + 1, lines + 1]]);
     return missing.length === 0 ? [] : [{ include, lines: missing }];
   });
-  const unread = (data.elements ?? [])
-    .filter((element) => element.type.endsWith('/I') && !fact.covered.has(element.name.toUpperCase()))
-    .map((element) => element.name.toUpperCase());
+  // An include read with no line has no unit; a function module's include is its unit.
+  const known = new Set([...fact.covered.keys(), ...(data.sources ?? []).map((source) => source.name), ...(data.module_includes ?? [])]);
+  const unread = (data.elements ?? []).map((element) => ({ type: element.type, name: element.name.toUpperCase() })).filter(({ type, name }) => type.endsWith('/I') && !known.has(name)).map(({ name }) => name);
   if (lines.length === 0 && unread.length === 0 && (data.units.length > 0 || (data.elements ?? []).length === 0)) return;
   gaps.push({
     object_type: object.object_type,
     object_name: object.object_name,
     code: 'code_outside_units',
-    message: 'the corpus holds the events, forms, modules, function modules and methods, not the code outside them: selection screens, global declarations, macros and the opening statement with its MESSAGE-ID in these lines, and after the last unit of an include, gave no row',
+    message: 'the corpus does not hold these lines and includes: selection screens, global declarations, macros and the opening statement with its MESSAGE-ID in them gave no row',
     lines_not_held: lines,
     ...(unread.length === 0 ? {} : { includes_without_a_unit: unread }),
   });
@@ -1507,7 +1511,7 @@ objectData.forEach((data, at) => {
 if (withoutSection.size > 0) {
   gaps.push({
     code: 'visibility_unknown',
-    message: 'the corpus does not hold the section a method of a global class is declared in: the parameters of every method are in the inputs, visibility null',
+    message: 'the corpus does not hold the definition of these classes, so not the section a method is declared in: the parameters of every method are in the inputs, visibility null',
     objects: [...withoutSection],
   });
 }
@@ -1524,7 +1528,7 @@ for (const { unit, at, text } of read) {
 /** The columns of every table, and of each its own. */
 const COLUMNS = {
   all: 'object, then unit (object + " / " + unit is the id excerpt.js takes), include and line there; code: the statement as written, of a chain its keyword and the one part; dynamic: true where a name is held in a variable, the name null; macro: the macro whose definition holds the statement, its calls under macros',
-  inputs: 'kind (parameter, select-option, function parameter, method parameter); name; type as written; obligatory, default, shown_as, no_display of a selection field; of, direction, optional, default of a parameter; visibility null where the section of the method is not known',
+  inputs: 'kind (parameter, select-option, function parameter, method parameter); name; type as written; obligatory, default, shown_as, no_display of a selection field; of, direction, optional, default of a parameter; visibility of the method of a parameter: public, or null where its section is not known',
   data: 'table; access (read, insert, update, modify, delete, native SQL); cluster: a data cluster in that table; unproven: the code alone does not prove the name is a table of the database',
   messages: 'class, type, number; class_from where the statement names no class; free_text for a text given in place of a message',
   authorizations: 'authorization_object; fields, each { id, field } with the value as written or { id, dummy }; for_user',

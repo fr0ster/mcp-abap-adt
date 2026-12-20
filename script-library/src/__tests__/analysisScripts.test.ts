@@ -39,6 +39,7 @@ import {
   TOP_TEXT,
   TRANSPORT,
 } from './fixtures/analysisCorpus';
+import { WorldServer } from './fixtures/sourceWorld';
 import { hopWhereUsed, sameAsOneKey } from './parallelFixture';
 import {
   inFlightTogether,
@@ -160,7 +161,12 @@ for (const set of SETS) {
         1,
       );
       assert.equal(answer.objects, 3);
-      assert.equal(answer.units, CODE_UNITS.length);
+      // The lines of each object no unit of its outline holds are one more.
+      const rest = server.described(
+        'PROG ZFIX_P / declarations ZFIX_P: the code outside the other units',
+      );
+      assert.ok(rest !== undefined);
+      assert.equal(answer.units, CODE_UNITS.length + 3);
       assert.equal(answer.candidates, 1);
     });
 
@@ -311,8 +317,19 @@ for (const set of SETS) {
         byObjects.described('CLAS ZCL_FIX_A / method RUN: full code') !==
           undefined,
       );
+      const byInterface = new WorldServer([
+        {
+          type: 'INTF/OI',
+          name: 'ZIF_FIX',
+          sources: [{ text: 'INTERFACE zif_fix PUBLIC.\nENDINTERFACE.' }],
+        },
+      ]);
+      await corpusOf(set, byInterface, {
+        objects: [{ type: 'INTF', name: 'ZIF_FIX' }],
+      });
       const calls = declared(set, 'corpus');
       const modes = [
+        byInterface,
         byPackage,
         byObjects,
         byRoot,
@@ -764,8 +781,8 @@ for (const set of SETS) {
       assert.deepEqual(
         resourceJson(server, stringOf(answer.index_uri)).by_depth,
         [
-          { depth: 0, objects: 1, units: 2, boundary: 0 },
-          { depth: 1, objects: 4, units: 5, boundary: 1 },
+          { depth: 0, objects: 1, units: 3, boundary: 0 },
+          { depth: 1, objects: 4, units: 8, boundary: 1 },
         ],
       );
       // The walk's five, and what the development changes: the modified
@@ -901,8 +918,8 @@ for (const set of SETS) {
         ['RSTDROOT', 'RSTDSIB', 'SAPDBZLDB', 'ZFG'],
       );
       assert.deepEqual(index.by_depth, [
-        { depth: 0, objects: 1, units: 1, boundary: 0 },
-        { depth: 1, objects: 3, units: 5, boundary: 0 },
+        { depth: 0, objects: 1, units: 2, boundary: 0 },
+        { depth: 1, objects: 3, units: 8, boundary: 0 },
       ]);
       // The overview names each by its role.
       const overview = resourceJson(server, stringOf(answer.overview_uri));
@@ -921,7 +938,7 @@ for (const set of SETS) {
       const zfg = listOf(overview.objects)
         .map(objectOf)
         .find((entry) => entry.object === 'FUGR/F ZFG');
-      assert.equal(zfg?.holds, '2 units, from RSTDROOT by function Z_FM');
+      assert.equal(zfg?.holds, '3 units, from RSTDROOT by function Z_FM');
       assert.equal(zfg?.uri, entryOf(server, answer, 'ZFG').uri);
     });
 
@@ -949,10 +966,10 @@ for (const set of SETS) {
       assert.deepEqual(
         resourceJson(server, stringOf(answer.index_uri)).by_depth,
         [
-          { depth: 0, objects: 1, units: 2, boundary: 0 },
-          { depth: 1, objects: 4, units: 5, boundary: 1 },
-          { depth: 2, objects: 1, units: 1, boundary: 0 },
-          { depth: 3, objects: 2, units: 1, boundary: 1 },
+          { depth: 0, objects: 1, units: 3, boundary: 0 },
+          { depth: 1, objects: 4, units: 8, boundary: 1 },
+          { depth: 2, objects: 1, units: 2, boundary: 0 },
+          { depth: 3, objects: 2, units: 2, boundary: 1 },
           { depth: 4, objects: 1, units: 0, boundary: 1 },
         ],
       );
@@ -990,9 +1007,9 @@ for (const set of SETS) {
       assert.deepEqual(
         resourceJson(server, stringOf(answer.index_uri)).by_depth,
         [
-          { depth: 0, objects: 1, units: 2, boundary: 0 },
-          { depth: 1, objects: 4, units: 5, boundary: 1 },
-          { depth: 2, objects: 1, units: 1, boundary: 0 },
+          { depth: 0, objects: 1, units: 3, boundary: 0 },
+          { depth: 1, objects: 4, units: 8, boundary: 1 },
+          { depth: 2, objects: 1, units: 2, boundary: 0 },
         ],
       );
       // The development's enhancements no hook read answered are gaps too.

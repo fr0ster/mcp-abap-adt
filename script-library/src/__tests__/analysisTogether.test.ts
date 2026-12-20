@@ -115,7 +115,7 @@ for (const set of SETS) {
             arg(call, 'program_name') !== undefined &&
             arg(call, 'envelope_handle') === undefined,
         ).length;
-      if (set === 'core') assert.equal(alone(narrow), 1, 'the root’s alone');
+      if (set === 'core') assert.equal(alone(narrow), 0, 'with its source');
       const servers = [wide, narrow, refused];
       const [first, ...others] = servers.map((server, at) => ({
         answer: canonical(server.resources, answers[at]),
@@ -332,7 +332,7 @@ for (const set of SETS) {
         package: PACKAGE,
       });
       assert.equal(answer.objects, 3);
-      assert.equal(server.together, 0, 'one program: its reads by themselves');
+      assert.equal(server.together, 3, 'the sources of each object together');
     });
   });
 }

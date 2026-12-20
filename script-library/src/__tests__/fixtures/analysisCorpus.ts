@@ -74,6 +74,8 @@ export interface FixtureObject {
   readonly logicalDatabase?: string;
   /** Its package; absent, the fixture package. */
   readonly package?: string;
+  /** A program's main source; absent, its units' lines at their places, the lines between them empty. */
+  readonly main?: string;
   /** Includes the outline lists (not units): a TOP include's declarations among them. */
   readonly includes?: readonly {
     readonly name: string;
@@ -1013,7 +1015,14 @@ export class FixtureServer {
   private async typed(name: string, args: JsonValue): Promise<McpResult> {
     const used = usedSourceOf(name, args);
     if (used !== undefined) return used;
-    if (this.connection !== undefined && HANDLED.has(name)) {
+    const own = ownSourceRead(name, args);
+    if (own !== undefined && this.connection === undefined) {
+      return ownSource(name, own);
+    }
+    if (
+      this.connection !== undefined &&
+      (HANDLED.has(name) || readsSource(name, args))
+    ) {
       return handled(name, args, this.connection);
     }
     switch (name) {
@@ -1070,7 +1079,7 @@ export class FixtureServer {
               text(args, 'program_name'),
               this.connection !== undefined,
             )
-          : refused('GetProgram: the fixture serves the metadata only');
+          : refused('GetProgram: no such part');
       case 'GetEnhancements':
         return enhancementsOfEach(args, CORE_HOSTS);
       case 'GetPackage':
@@ -1186,6 +1195,12 @@ const HANDLED: ReadonlySet<string> = new Set([
   'GetSourcePart',
   'HandlerGetPartial',
 ]);
+
+/** Whether a call reads the source of a program or an include. */
+const readsSource = (name: string, args: JsonValue): boolean =>
+  ownSourceRead(name, args) !== undefined ||
+  name === 'GetInclude' ||
+  (name === 'HandlerGet' && text(args, 'object_type') === 'INCLUDE');
 
 /** The served entry `name`'s answer to `args` over `connection`, as a script receives it. */
 async function handled(
@@ -1532,7 +1547,6 @@ function includeOf(name: string | undefined, compact: boolean): McpResult {
   return includeJson(name);
 }
 
-/** An include's code, or undefined for none. */
 /** A note's correction of a standard include: no Modification Assistant marks. */
 export const NOTE_TEXT = ['* corrected by a note', "  WRITE 'corrected'."].join(
   '\n',
@@ -1544,6 +1558,106 @@ const STANDARD_SOURCES: Readonly<Record<string, string>> = {
   RSTD_NOTE: NOTE_TEXT,
 };
 
+/** The lines the units of `object` hold of `include`, at their places, the lines between them empty; undefined for none. */
+function linesIn(object: FixtureObject, include: string): string | undefined {
+  const lines: string[] = [];
+  for (const unit of object.units) {
+    const pieces = unit.segments ?? [
+      {
+        kind: 'source' as const,
+        include: object.include,
+        firstLine: unit.firstLine,
+        text: unit.text,
+      },
+    ];
+    for (const piece of pieces) {
+      if (piece.kind !== 'source' || piece.include !== include) continue;
+      piece.text.split('\n').forEach((line, at) => {
+        lines[piece.firstLine - 1 + at] = line;
+      });
+    }
+  }
+  return lines.length === 0
+    ? undefined
+    : Array.from(lines, (line) => line ?? '').join('\n');
+}
+
+/**
+ * The tools that read an object's own source or a class's local include, by
+ * the core tool's name and the compact object_type: the argument that names
+ * the object, and the local include.
+ */
+const OWN_SOURCES: {
+  readonly [tool: string]: { readonly named: string; readonly local?: string };
+} = {
+  GetProgram: { named: 'program_name' },
+  PROGRAM: { named: 'program_name' },
+  GetFunctionGroup: { named: 'function_group_name' },
+  FUNCTION_GROUP: { named: 'function_group_name' },
+  GetClass: { named: 'class_name' },
+  CLASS: { named: 'class_name' },
+  GetInterface: { named: 'interface_name' },
+  INTERFACE: { named: 'interface_name' },
+  GetLocalDefinitions: { named: 'class_name', local: 'definitions' },
+  LOCAL_DEFINITIONS: { named: 'class_name', local: 'definitions' },
+  GetLocalTypes: { named: 'class_name', local: 'implementations' },
+  LOCAL_TYPES: { named: 'class_name', local: 'implementations' },
+  GetLocalMacros: { named: 'class_name', local: 'macros' },
+  LOCAL_MACROS: { named: 'class_name', local: 'macros' },
+  GetLocalTestClass: { named: 'class_name', local: 'testclasses' },
+  LOCAL_TEST_CLASS: { named: 'class_name', local: 'testclasses' },
+};
+
+/** Which own source a call reads: the object's name, the local include; undefined for another call. */
+export function ownSourceRead(
+  name: string,
+  args: JsonValue,
+): { readonly object: string; readonly local?: string } | undefined {
+  const read =
+    OWN_SOURCES[
+      name === 'HandlerGet' ? (text(args, 'object_type') ?? '') : name
+    ];
+  const object = read === undefined ? undefined : text(args, read.named);
+  if (read === undefined || object === undefined) return undefined;
+  if (member(args, 'part') !== undefined) return undefined;
+  return {
+    object,
+    ...(read.local === undefined ? {} : { local: read.local }),
+  };
+}
+
+/** A source as the set's tool answers it: the text (core) or a JSON text (compact). */
+export const sourceAnswer = (name: string, source: string): McpResult =>
+  name === 'HandlerGet'
+    ? textAnswer({ success: true, part: 'source', source })
+    : { content: [{ type: 'text', text: source }] };
+
+/** SAP's refusal of a read, as a tool tells it. */
+export const sapRefusal = (status: number, message: string): McpResult => ({
+  content: [{ type: 'text', text: JSON.stringify({ status, message }) }],
+  isError: true,
+});
+
+/** The own source, or the local include, a call reads of a fixture object. */
+function ownSource(
+  name: string,
+  read: { readonly object: string; readonly local?: string },
+): McpResult {
+  const object = objectNamed(read.object);
+  if (object === undefined) return refused('no such object');
+  const source =
+    read.local === undefined
+      ? (object.main ?? linesIn(object, object.include) ?? '')
+      : linesIn(
+          object,
+          object.include.replace('/source/main', `/includes/${read.local}`),
+        );
+  return source === undefined
+    ? sapRefusal(404, 'Resource does not exist.')
+    : sourceAnswer(name, source);
+}
+
+/** An include's code, or undefined for none: a listed one's, else the lines a unit holds of it. */
 function includeText(name: string | undefined): string | undefined {
   const standard = STANDARD_SOURCES[name?.toUpperCase() ?? ''];
   if (standard !== undefined) return standard;
@@ -1551,36 +1665,27 @@ function includeText(name: string | undefined): string | undefined {
     for (const include of object.includes ?? []) {
       if (include.name === name?.toUpperCase()) return include.text;
     }
+    const held = linesIn(
+      object,
+      `/sap/bc/adt/programs/includes/${name?.toLowerCase()}/source/main`,
+    );
+    if (held !== undefined) return held;
   }
   return undefined;
 }
 
 /** An include's source as a JSON text. */
 function includeJson(name: string | undefined): McpResult {
-  const standard = STANDARD_SOURCES[name?.toUpperCase() ?? ''];
-  if (standard !== undefined) {
-    return textAnswer({
-      success: true,
-      include_name: name?.toUpperCase() ?? '',
-      version: 'active',
-      part: 'source',
-      source: standard,
-    });
-  }
-  for (const object of [...OBJECTS, ...LISTED, ...WALK]) {
-    for (const include of object.includes ?? []) {
-      if (include.name === name?.toUpperCase()) {
-        return textAnswer({
-          success: true,
-          include_name: include.name,
-          version: 'active',
-          part: 'source',
-          source: include.text,
-        });
-      }
-    }
-  }
-  return refused('no such include');
+  const source = includeText(name);
+  return source === undefined
+    ? refused('no such include')
+    : textAnswer({
+        success: true,
+        include_name: name?.toUpperCase() ?? '',
+        version: 'active',
+        part: 'source',
+        source,
+      });
 }
 
 /** The transport request of the fixture: a development across the corpus. */

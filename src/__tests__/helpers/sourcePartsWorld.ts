@@ -364,6 +364,9 @@ export function world(
           },
         };
       }
+      // A class has no local include it did not write.
+      if (include.startsWith(`${CLASS}/includes/`))
+        return { status: 404, data: refusal('Resource does not exist.') };
     }
     if (
       method === 'POST' &&

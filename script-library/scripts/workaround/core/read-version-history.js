@@ -271,7 +271,7 @@ function versionEntry(versno, request, author, date, time) {
 function answerOf(versions, code, enhancement, definition) {
   const answer = { name, type, versions };
   if (versions.length === 0) {
-    answer.note = `The version directory lists no version of ${type} ${name}: the object has none, or it was deleted with its history.`;
+    answer.note = `The version directory lists no version of ${type} ${name}.`;
   }
   if (version !== undefined && DDIC_READ[type] === undefined) answer.code = code;
   if (enhancement !== undefined && version !== undefined) answer.enhancement = enhancement;
@@ -291,10 +291,13 @@ const lower = className.toLowerCase();
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
 const MARK = 'RVH:';
 
+/** `text` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => `'${String(text).split("'").join("''")}'`;
+
 /** The ABAP that reads one include's version with SVRS_GET_REPS_FROM_OBJECT and writes its lines. */
 function includeRead(include) {
   return [
-    `    include_name = '${include}'.`,
+    `    include_name = ${literal(include)}.`,
     '    CLEAR: repos_tab, trdir_tab, vsmodisrc, vsmodilog.',
     "    CALL FUNCTION 'SVRS_GET_REPS_FROM_OBJECT'",
     '      EXPORTING object_name = include_name object_type = reps versno = versno',
@@ -341,7 +344,7 @@ const FUGR_PARAMETERS = {
  */
 function enhancementRead() {
   return [
-    `    DATA enhancement_name TYPE enhname VALUE '${name}'.`,
+    `    DATA enhancement_name TYPE enhname VALUE ${literal(name)}.`,
     '    DATA tool TYPE REF TO if_enh_tool.',
     '    DATA enhancement_object TYPE REF TO if_enh_object.',
     '    DATA tool_type TYPE enhtooltype.',
@@ -591,10 +594,10 @@ const source = [
   '    DATA vsmodilog TYPE STANDARD TABLE OF smodilog WITH DEFAULT KEY.',
   '    DATA entry TYPE vrsd.',
   '    DATA line TYPE abaptxt255.',
-  `    DATA objname TYPE vrsd-objname VALUE '${name}'.`,
-  `    DATA objtype TYPE vrsd-objtype VALUE '${type}'.`,
+  `    DATA objname TYPE vrsd-objname VALUE ${literal(name)}.`,
+  `    DATA objtype TYPE vrsd-objtype VALUE ${literal(type)}.`,
   "    DATA reps TYPE vrsd-objtype VALUE 'REPS'.",
-  `    DATA versno TYPE vrsd-versno VALUE '${versionText}'.`,
+  `    DATA versno TYPE vrsd-versno VALUE ${literal(versionText)}.`,
   '    DATA include_name TYPE vrsd-objname.',
   "    CALL FUNCTION 'SVRS_GET_VERSION_DIRECTORY_46'",
   '      EXPORTING objname = objname objtype = objtype',

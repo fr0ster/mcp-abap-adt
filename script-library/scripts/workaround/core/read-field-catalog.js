@@ -294,6 +294,9 @@ const FACTS = ['position', 'offset', 'domname', 'checktable', 'inttype', 'intlen
 /** A field's labels, each on its own line after the field: S short, M medium, L long, H heading, T the field text. */
 const LABELS = { S: 'scrtext_s', M: 'scrtext_m', L: 'scrtext_l', H: 'reptext', T: 'fieldtext' };
 
+/** `text` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => `'${String(text).split("'").join("''")}'`;
+
 /**
  * The helper class: for each object (`O<index>`) DDIF_FIELDINFO_GET with
  * DO_NOT_WRITE (`C<subrc>`), then each field (`F<lfieldname>;<facts>`), its
@@ -304,7 +307,7 @@ function helperSource(className) {
   const lower = className.toLowerCase();
   const reads = names.flatMap((name, index) => [
     `    out->write( |${MARK}O${index}| ).`,
-    `    catalog_of( object = '${name}' out = out ).`,
+    `    catalog_of( object = ${literal(name)} out = out ).`,
   ]);
   return [
     `CLASS ${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.`,
@@ -312,7 +315,7 @@ function helperSource(className) {
     '    INTERFACES if_oo_adt_classrun.',
     '  PRIVATE SECTION.',
     '    METHODS catalog_of IMPORTING object TYPE ddobjname out TYPE REF TO if_oo_adt_classrun_out.',
-    `    DATA language TYPE sy-langu VALUE '${language}'.`,
+    `    DATA language TYPE sy-langu VALUE ${literal(language)}.`,
     'ENDCLASS.',
     '',
     `CLASS ${lower} IMPLEMENTATION.`,

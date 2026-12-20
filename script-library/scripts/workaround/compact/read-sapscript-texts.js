@@ -210,12 +210,14 @@ const MOST_ROWS = 2147483646;
 /**
  * The rows of an SQL read, or undefined where the server serves no SQL read
  * or it answers an error. It asks for `expected` rows and, when SAP counts
- * more than came, reads once more for all of them. Where fewer came than SAP
- * counts, `incomplete` says so, `what` naming what was read: the rows are
- * never answered as all there are.
+ * more than came, reads once more for all of them. A count SAP gave holds
+ * over the second read, whatever that one counts: the rows are all there are
+ * only when they reach the highest count given. Where they do not,
+ * `incomplete` says so, `what` naming what was read.
  */
 async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
   for (;;) {
     const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' }, { session: key ?? 0 });
     if (answer.isError) return undefined;
@@ -231,11 +233,11 @@ async function sqlRows(sql, expected, key, what) {
     }
     const listed = data?.rows ?? [];
     const total = data?.total_rows;
-    const counted = typeof total === 'number';
-    if (counted ? total <= listed.length : listed.length < rows) return { rows: listed };
-    const all = Math.min(counted ? total : rows * 2, MOST_ROWS);
+    if (typeof total === 'number') highest = Math.max(total, highest ?? 0);
+    if (highest === undefined ? listed.length < rows : highest <= listed.length) return { rows: listed };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
     if (all <= rows) {
-      const of = counted ? `${listed.length} of the ${total} rows SAP counts were read` : `only the first ${listed.length} rows were read`;
+      const of = highest !== undefined ? `${listed.length} of the ${highest} rows SAP counts were read` : `only the first ${listed.length} rows were read`;
       return { rows: listed, incomplete: `${what}: ${of}` };
     }
     rows = all;
@@ -331,15 +333,18 @@ function matches(wanted, text) {
   return true;
 }
 
+/** `text` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => `'${String(text).split("'").join("''")}'`;
+
 /**
  * `column LIKE` for a value where * stands for any characters: a _ or a %
  * of the value is itself, not a wildcard of LIKE, behind the escape
  * character.
  */
 function likePattern(column, value) {
-  if (!value.includes('_') && !value.includes('%')) return `${column} LIKE '${value.split('*').join('%')}'`;
+  if (!value.includes('_') && !value.includes('%')) return `${column} LIKE ${literal(value.split('*').join('%'))}`;
   const pattern = [...value].map((character) => (character === '*' ? '%' : '_%#'.includes(character) ? `#${character}` : character));
-  return `${column} LIKE '${pattern.join('')}' ESCAPE '#'`;
+  return `${column} LIKE ${literal(pattern.join(''))} ESCAPE '#'`;
 }
 
 /**
@@ -349,9 +354,9 @@ function likePattern(column, value) {
  */
 function conditionParts() {
   return keys.map((key, at) => {
-    const name = key.name.includes('*') ? likePattern('tdname', key.name) : `tdname = '${key.name}'`;
-    const language = key.language === undefined ? '' : ` AND tdspras = '${key.language}'`;
-    return `${at === 0 ? '' : 'OR '}( tdobject = '${key.object}' AND ${name} AND tdid = '${key.id}'${language} )`;
+    const name = key.name.includes('*') ? likePattern('tdname', key.name) : `tdname = ${literal(key.name)}`;
+    const language = key.language === undefined ? '' : ` AND tdspras = ${literal(key.language)}`;
+    return `${at === 0 ? '' : 'OR '}( tdobject = ${literal(key.object)} AND ${name} AND tdid = ${literal(key.id)}${language} )`;
   });
 }
 
@@ -385,7 +390,7 @@ function helperSource(className, listed) {
   const fill =
     listed === undefined
       ? ['    SELECT tdobject, tdname, tdid, tdspras FROM stxh', '      WHERE', ...conditionParts().map((part) => `        ${part}`), '      INTO CORRESPONDING FIELDS OF TABLE @texts.']
-      : listed.map((text) => `    APPEND VALUE #( tdobject = '${text.object}' tdid = '${text.id}' tdspras = '${text.language}'\n      tdname = '${text.name}' ) TO texts.`);
+      : listed.map((text) => `    APPEND VALUE #( tdobject = ${literal(text.object)} tdid = ${literal(text.id)} tdspras = ${literal(text.language)}\n      tdname = ${literal(text.name)} ) TO texts.`);
   return [
     `CLASS ${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.`,
     '  PUBLIC SECTION.',

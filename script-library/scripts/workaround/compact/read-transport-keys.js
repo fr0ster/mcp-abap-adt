@@ -14,7 +14,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }], incomplete? } or { request, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system, or not among the rows served; incomplete says that not all of its keys may be there; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }], incomplete? } or { request, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; incomplete says that not all of its keys may be there, or that the request itself was not among the rows served; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -198,12 +198,14 @@ const MOST_ROWS = 2147483646;
 /**
  * The rows of an SQL read, or undefined where the server serves no SQL read
  * or it answers an error. It asks for `expected` rows and, when SAP counts
- * more than came, reads once more for all of them. Where fewer came than SAP
- * counts, `incomplete` says so, `what` naming what was read: the rows are
- * never answered as all there are.
+ * more than came, reads once more for all of them. A count SAP gave holds
+ * over the second read, whatever that one counts: the rows are all there are
+ * only when they reach the highest count given. Where they do not,
+ * `incomplete` says so, `what` naming what was read.
  */
 async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
   for (;;) {
     const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' }, { session: key ?? 0 });
     if (answer.isError) return undefined;
@@ -219,11 +221,11 @@ async function sqlRows(sql, expected, key, what) {
     }
     const listed = data?.rows ?? [];
     const total = data?.total_rows;
-    const counted = typeof total === 'number';
-    if (counted ? total <= listed.length : listed.length < rows) return { rows: listed };
-    const all = Math.min(counted ? total : rows * 2, MOST_ROWS);
+    if (typeof total === 'number') highest = Math.max(total, highest ?? 0);
+    if (highest === undefined ? listed.length < rows : highest <= listed.length) return { rows: listed };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
     if (all <= rows) {
-      const of = counted ? `${listed.length} of the ${total} rows SAP counts were read` : `only the first ${listed.length} rows were read`;
+      const of = highest !== undefined ? `${listed.length} of the ${highest} rows SAP counts were read` : `only the first ${listed.length} rows were read`;
       return { rows: listed, incomplete: `${what}: ${of}` };
     }
     rows = all;
@@ -319,30 +321,43 @@ function keyOf(request, owner, pgmid, object, name, masterType, masterName, view
   return key;
 }
 
-/** The requests as answered, from the request rows (E070) and the key rows (E071K with their request's parent), each as `sqlRows` answers them. */
+/**
+ * The requests as answered, from the request rows (E070) and the key rows
+ * (E071K with their request's parent), each as `sqlRows` answers them. A
+ * request is missing only where neither its row nor a key of it came and the
+ * requests were read whole; keys without its row are answered as they came.
+ */
 function answersOf(headers, keys) {
   const known = new Set(headers.rows.map((row) => cell(row, 'TRKORR')));
   return requests.map((request) => {
-    if (!known.has(request)) return { request, missing: headers.incomplete === undefined ? 'no such request or task' : `not found, but ${headers.incomplete}` };
     const mine = keys.rows
       .filter((row) => cell(row, 'TRKORR') === request || cell(row, 'STRKORR') === request)
       .sort((first, second) => {
         const owner = cell(first, 'TRKORR').localeCompare(cell(second, 'TRKORR'));
         return owner !== 0 ? owner : Number(cell(first, 'AS4POS')) - Number(cell(second, 'AS4POS'));
       });
+    const found = known.has(request);
+    if (!found && mine.length === 0 && headers.incomplete === undefined) return { request, missing: 'no such request or task' };
+    const unread = [
+      ...(found ? [] : [`the request itself was not among the rows read${headers.incomplete === undefined ? '' : `; ${headers.incomplete}`}`]),
+      ...(keys.incomplete === undefined ? [] : [keys.incomplete]),
+    ];
     return {
       request,
       keys: mine.map((row) =>
         keyOf(request, cell(row, 'TRKORR'), cell(row, 'PGMID'), cell(row, 'OBJECT'), cell(row, 'OBJNAME'), cell(row, 'MASTERTYPE'), cell(row, 'MASTERNAME'), cell(row, 'VIEWNAME'), cell(row, 'OBJFUNC'), cell(row, 'LANG'), cell(row, 'TABKEY')),
       ),
-      ...(keys.incomplete === undefined ? {} : { incomplete: keys.incomplete }),
+      ...(unread.length === 0 ? {} : { incomplete: unread.join('; ') }),
     };
   });
 }
 
+/** `text` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => `'${String(text).split("'").join("''")}'`;
+
 /** The requests' list as SQL writes it, in pieces of a line each. */
 function listParts() {
-  return requests.map((number, at) => `'${number}'${at === requests.length - 1 ? '' : ','}`);
+  return requests.map((number, at) => `${literal(number)}${at === requests.length - 1 ? '' : ','}`);
 }
 
 const HEADERS = 'SELECT trkorr, strkorr FROM e070';

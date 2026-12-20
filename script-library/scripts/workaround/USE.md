@@ -105,9 +105,9 @@ it when it was not. The class runs as your user. Its `main`:
 It returns `{ name, type, versions, note?, code?, enhancement?, definition?, class_name, deleted,
 delete_failed? }`:
 
-- `versions`: each version's number, request, author, date and time. An object with no version (one
-  deleted with its history) is an empty list and a `note`, not an error; a `version` asked for is
-  read also then, and answered with its content or why it is missing.
+- `versions`: each version's number, request, author, date and time. Where the version directory lists
+  none, it is an empty list and a `note` that says so, not an error; a `version` asked for is read also
+  then, and answered with its content or why it is missing.
 - `code`: a program include's lines, a class enhancement's `E` and `EIMP` includes
   (`{ include, version, lines }`, or `missing` with the reason), or a hook implementation's
   implementations (`{ hook, spot, position, version, lines }`).
@@ -154,9 +154,11 @@ is answered `missing`.
 
 It returns `{ documents, route, class_name?, deleted?, delete_failed?, incomplete? }`: each document
 as asked, in order, one asked for twice once —
-`{ id, object, language, type, version, state, lines }`, each line its paragraph format (two
+`{ id, object, language, type, version, state?, lines }`, each line its paragraph format (two
 characters) and its text, or `{ id, object, language, missing }` with the reason. A document
-whose lines may not all be there says so in its own `incomplete`. `route` is `sql` or `helper-class`.
+whose lines may not all be there says so in its own `incomplete`; so does one whose newest active
+version could not be established, as where its lines came without their header (it has no `state`
+then). `route` is `sql` or `helper-class`.
 
 ## read-job-logs
 
@@ -248,10 +250,11 @@ creates nothing. Without it, the same two SELECTs run inside a temporary class
 - Example: `{ requests: ['<request>'] }`.
 
 It returns `{ requests, route, class_name?, deleted?, delete_failed?, incomplete? }`: each request as
-asked, `{ request, keys, incomplete? }` (`incomplete`: not all of its keys may be there),
+asked, `{ request, keys, incomplete? }` (`incomplete`: not all of its keys may be
+there, or the request itself was not among the rows read),
 each key `{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }`
 (`task` names the task it sits in, `key` is the table key, `*` a generic one), or
-`{ request, missing }`.
+`{ request, missing }` where it is not in the system.
 
 ## read-sapscript-texts
 

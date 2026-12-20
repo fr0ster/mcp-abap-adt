@@ -341,6 +341,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The workaround scripts keep what came of a short read, and write any name SAP gives** (2026-12-20), in both families.
+  - A row count SAP once gave holds over the second SQL read: the result is whole only when the rows reach the highest count given. Before, a second answer without a count made a short result pass as whole.
+  - Every value written into the temporary class as a literal has its quotes doubled, also a name that an SQL read found. Before, one text or job with a quote in its name stopped the whole read.
+  - `read-transport-keys` answers the keys that came also where the request's own row did not, with `incomplete`; `missing` only where neither came and the requests were read whole.
+  - `read-documentation` answers text lines that came without their header, says that the newest active version could not be established, and has no `state` then. A message and the same document named with type `E` are read by one `DOCU_GET`.
+  - `read-version-history` says of an empty version directory only that it lists no version, no longer why; a version asked for is answered on its own.
+
 - **The analysis scripts `classes`, `excerpt`, `call-graph` and `dependency-graph` say what is missing and where a call stands** (2026-12-20), in both families.
   - `classes` names a class whose main source was not read in `unread`; before, it was an empty class marked complete. A local include is passed over only where SAP answers 404 and the outline names nothing in it. Any other that was not read is in `gaps` of the overview and the index, and its units are `incomplete code`.
   - `classes` reads no source twice: it takes the positions from an outline without declaration texts (core: the outline at `detail: medium`; compact: the index view).

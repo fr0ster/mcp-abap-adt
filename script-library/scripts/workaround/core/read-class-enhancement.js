@@ -203,12 +203,14 @@ const MOST_ROWS = 2147483646;
 /**
  * The rows of an SQL read, or undefined where the server serves no SQL read
  * or it answers an error. It asks for `expected` rows and, when SAP counts
- * more than came, reads once more for all of them. Where fewer came than SAP
- * counts, `incomplete` says so, `what` naming what was read: the rows are
- * never answered as all there are.
+ * more than came, reads once more for all of them. A count SAP gave holds
+ * over the second read, whatever that one counts: the rows are all there are
+ * only when they reach the highest count given. Where they do not,
+ * `incomplete` says so, `what` naming what was read.
  */
 async function sqlRows(sql, expected, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
   for (;;) {
     const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' });
     if (answer.isError) return undefined;
@@ -224,11 +226,11 @@ async function sqlRows(sql, expected, what) {
     }
     const listed = data?.rows ?? [];
     const total = data?.total_rows;
-    const counted = typeof total === 'number';
-    if (counted ? total <= listed.length : listed.length < rows) return { rows: listed };
-    const all = Math.min(counted ? total : rows * 2, MOST_ROWS);
+    if (typeof total === 'number') highest = Math.max(total, highest ?? 0);
+    if (highest === undefined ? listed.length < rows : highest <= listed.length) return { rows: listed };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
     if (all <= rows) {
-      const of = counted ? `${listed.length} of the ${total} rows SAP counts were read` : `only the first ${listed.length} rows were read`;
+      const of = highest !== undefined ? `${listed.length} of the ${highest} rows SAP counts were read` : `only the first ${listed.length} rows were read`;
       return { rows: listed, incomplete: `${what}: ${of}` };
     }
     rows = all;
@@ -245,11 +247,14 @@ function deletion(failure) {
   return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
 }
 
+/** `text` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => `'${String(text).split("'").join("''")}'`;
+
 /** The class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH), as ABAP SQL. */
 const ENHANCEMENTS_OF = [
   'SELECT DISTINCT o~enhname FROM enhobj AS o',
   'INNER JOIN enhheader AS h ON h~enhname = o~enhname AND h~version = o~version',
-  `WHERE o~obj_type = 'CLAS' AND o~obj_name = '${enhanced ?? ''}' AND o~version = 'A'`,
+  `WHERE o~obj_type = 'CLAS' AND o~obj_name = ${literal(enhanced ?? '')} AND o~version = 'A'`,
   "AND h~enhtooltype = 'CLASENH'",
   'ORDER BY o~enhname',
 ];
@@ -283,8 +288,8 @@ const MARK = 'RCE:';
 function classSource(names) {
   const lookup =
     names === undefined
-      ? [`    SELECT DISTINCT o~enhname FROM enhobj AS o`, '      INNER JOIN enhheader AS h ON h~enhname = o~enhname AND h~version = o~version', `      WHERE o~obj_type = 'CLAS' AND o~obj_name = '${enhanced}' AND o~version = 'A'`, "        AND h~enhtooltype = 'CLASENH'", '      ORDER BY o~enhname INTO TABLE @enhancements.']
-      : names.map((name) => `    APPEND '${name}' TO enhancements.`);
+      ? [`    SELECT DISTINCT o~enhname FROM enhobj AS o`, '      INNER JOIN enhheader AS h ON h~enhname = o~enhname AND h~version = o~version', `      WHERE o~obj_type = 'CLAS' AND o~obj_name = ${literal(enhanced)} AND o~version = 'A'`, "        AND h~enhtooltype = 'CLASENH'", '      ORDER BY o~enhname INTO TABLE @enhancements.']
+      : names.map((name) => `    APPEND ${literal(name)} TO enhancements.`);
   return [
     `CLASS ${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.`,
     '  PUBLIC SECTION.',

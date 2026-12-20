@@ -14730,12 +14730,14 @@ const MOST_ROWS = 2147483646;
 /**
  * The rows of an SQL read, or undefined where the server serves no SQL read
  * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more than came, reads once more for all of them. Where fewer came than SAP
- * counts, \`incomplete\` says so, \`what\` naming what was read: the rows are
- * never answered as all there are.
+ * more than came, reads once more for all of them. A count SAP gave holds
+ * over the second read, whatever that one counts: the rows are all there are
+ * only when they reach the highest count given. Where they do not,
+ * \`incomplete\` says so, \`what\` naming what was read.
  */
 async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
   for (;;) {
     const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' }, { session: key ?? 0 });
     if (answer.isError) return undefined;
@@ -14751,11 +14753,11 @@ async function sqlRows(sql, expected, key, what) {
     }
     const listed = data?.rows ?? [];
     const total = data?.total_rows;
-    const counted = typeof total === 'number';
-    if (counted ? total <= listed.length : listed.length < rows) return { rows: listed };
-    const all = Math.min(counted ? total : rows * 2, MOST_ROWS);
+    if (typeof total === 'number') highest = Math.max(total, highest ?? 0);
+    if (highest === undefined ? listed.length < rows : highest <= listed.length) return { rows: listed };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
     if (all <= rows) {
-      const of = counted ? \`\${listed.length} of the \${total} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
+      const of = highest !== undefined ? \`\${listed.length} of the \${highest} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
       return { rows: listed, incomplete: \`\${what}: \${of}\` };
     }
     rows = all;
@@ -14837,20 +14839,23 @@ function matches(wanted, text) {
   return true;
 }
 
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
 /**
  * \`column LIKE\` for a value where * stands for any characters: a _ or a %
  * of the value is itself, not a wildcard of LIKE, behind the escape
  * character.
  */
 function likePattern(column, value) {
-  if (!value.includes('_') && !value.includes('%')) return \`\${column} LIKE '\${value.split('*').join('%')}'\`;
+  if (!value.includes('_') && !value.includes('%')) return \`\${column} LIKE \${literal(value.split('*').join('%'))}\`;
   const pattern = [...value].map((character) => (character === '*' ? '%' : '_%#'.includes(character) ? \`#\${character}\` : character));
-  return \`\${column} LIKE '\${pattern.join('')}' ESCAPE '#'\`;
+  return \`\${column} LIKE \${literal(pattern.join(''))} ESCAPE '#'\`;
 }
 
 /** \`column = 'value'\`, or \`column LIKE 'pattern'\` for a value with *. */
 function equalOrLike(column, value) {
-  return value.includes('*') ? likePattern(column, value) : \`\${column} = '\${value}'\`;
+  return value.includes('*') ? likePattern(column, value) : \`\${column} = \${literal(value)}\`;
 }
 
 /**
@@ -14864,16 +14869,16 @@ function conditionParts() {
     numbers.forEach((number, at) => {
       const open = at === 0 ? 'lognumber IN ( ' : '';
       const close = at === numbers.length - 1 ? ' )' : ',';
-      parts.push(\`\${open}'\${number}'\${close}\`);
+      parts.push(\`\${open}\${literal(number)}\${close}\`);
     });
   }
   const and = () => (parts.length === 0 ? '' : 'AND ');
-  if (object !== undefined) parts.push(\`\${and()}object = '\${object}'\`);
+  if (object !== undefined) parts.push(\`\${and()}object = \${literal(object)}\`);
   if (subobject !== undefined) parts.push(\`\${and()}\${equalOrLike('subobject', subobject)}\`);
   if (externalId !== undefined) parts.push(\`\${and()}\${equalOrLike('extnumber', externalId)}\`);
-  if (from !== undefined) parts.push(\`\${and()}aldate >= '\${from}'\`);
-  if (to !== undefined) parts.push(\`\${and()}aldate <= '\${to}'\`);
-  if (user !== undefined) parts.push(\`\${and()}aluser = '\${user}'\`);
+  if (from !== undefined) parts.push(\`\${and()}aldate >= \${literal(from)}\`);
+  if (to !== undefined) parts.push(\`\${and()}aldate <= \${literal(to)}\`);
+  if (user !== undefined) parts.push(\`\${and()}aluser = \${literal(user)}\`);
   return parts;
 }
 
@@ -14933,7 +14938,7 @@ function helperSource(className, listed) {
           '      APPEND VALUE #( lognumber = header-lognumber ) TO keys.',
           '    ENDLOOP.',
         ]
-      : listed.map((log) => \`    APPEND VALUE #( lognumber = '\${log.number}' ) TO keys.\`);
+      : listed.map((log) => \`    APPEND VALUE #( lognumber = \${literal(log.number)} ) TO keys.\`);
   return [
     \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
     '  PUBLIC SECTION.',
@@ -14948,7 +14953,7 @@ function helperSource(className, listed) {
     '    DATA messages TYPE STANDARD TABLE OF bapialg WITH DEFAULT KEY.',
     '    DATA message TYPE bapialg.',
     '    DATA return TYPE bapiret2.',
-    \`    DATA language TYPE sy-langu VALUE '\${language ?? ''}'.\`,
+    \`    DATA language TYPE sy-langu VALUE \${literal(language ?? '')}.\`,
     '    DATA text TYPE string.',
     ...fill,
     '    IF keys IS INITIAL.',
@@ -15266,12 +15271,14 @@ const MOST_ROWS = 2147483646;
 /**
  * The rows of an SQL read, or undefined where the server serves no SQL read
  * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more than came, reads once more for all of them. Where fewer came than SAP
- * counts, \`incomplete\` says so, \`what\` naming what was read: the rows are
- * never answered as all there are.
+ * more than came, reads once more for all of them. A count SAP gave holds
+ * over the second read, whatever that one counts: the rows are all there are
+ * only when they reach the highest count given. Where they do not,
+ * \`incomplete\` says so, \`what\` naming what was read.
  */
 async function sqlRows(sql, expected, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
   for (;;) {
     const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' });
     if (answer.isError) return undefined;
@@ -15287,11 +15294,11 @@ async function sqlRows(sql, expected, what) {
     }
     const listed = data?.rows ?? [];
     const total = data?.total_rows;
-    const counted = typeof total === 'number';
-    if (counted ? total <= listed.length : listed.length < rows) return { rows: listed };
-    const all = Math.min(counted ? total : rows * 2, MOST_ROWS);
+    if (typeof total === 'number') highest = Math.max(total, highest ?? 0);
+    if (highest === undefined ? listed.length < rows : highest <= listed.length) return { rows: listed };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
     if (all <= rows) {
-      const of = counted ? \`\${listed.length} of the \${total} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
+      const of = highest !== undefined ? \`\${listed.length} of the \${highest} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
       return { rows: listed, incomplete: \`\${what}: \${of}\` };
     }
     rows = all;
@@ -15308,11 +15315,14 @@ function deletion(failure) {
   return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
 }
 
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
 /** The class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH), as ABAP SQL. */
 const ENHANCEMENTS_OF = [
   'SELECT DISTINCT o~enhname FROM enhobj AS o',
   'INNER JOIN enhheader AS h ON h~enhname = o~enhname AND h~version = o~version',
-  \`WHERE o~obj_type = 'CLAS' AND o~obj_name = '\${enhanced ?? ''}' AND o~version = 'A'\`,
+  \`WHERE o~obj_type = 'CLAS' AND o~obj_name = \${literal(enhanced ?? '')} AND o~version = 'A'\`,
   "AND h~enhtooltype = 'CLASENH'",
   'ORDER BY o~enhname',
 ];
@@ -15346,8 +15356,8 @@ const MARK = 'RCE:';
 function classSource(names) {
   const lookup =
     names === undefined
-      ? [\`    SELECT DISTINCT o~enhname FROM enhobj AS o\`, '      INNER JOIN enhheader AS h ON h~enhname = o~enhname AND h~version = o~version', \`      WHERE o~obj_type = 'CLAS' AND o~obj_name = '\${enhanced}' AND o~version = 'A'\`, "        AND h~enhtooltype = 'CLASENH'", '      ORDER BY o~enhname INTO TABLE @enhancements.']
-      : names.map((name) => \`    APPEND '\${name}' TO enhancements.\`);
+      ? [\`    SELECT DISTINCT o~enhname FROM enhobj AS o\`, '      INNER JOIN enhheader AS h ON h~enhname = o~enhname AND h~version = o~version', \`      WHERE o~obj_type = 'CLAS' AND o~obj_name = \${literal(enhanced)} AND o~version = 'A'\`, "        AND h~enhtooltype = 'CLASENH'", '      ORDER BY o~enhname INTO TABLE @enhancements.']
+      : names.map((name) => \`    APPEND \${literal(name)} TO enhancements.\`);
   return [
     \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
     '  PUBLIC SECTION.',
@@ -15506,7 +15516,7 @@ return stored({
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { documents: [{ id, object, language, type, version, state, lines, incomplete? } or { id, object, language, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each document as asked, in order, one asked for twice once; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state, or none among the rows served); incomplete says that not all of its lines may be there; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { documents: [{ id, object, language, type, version, state?, lines, incomplete? } or { id, object, language, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each document as asked, in order, one asked for twice once; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state, or none among the rows served); incomplete says that not all of its lines may be there, or that the newest active version could not be established, and state is absent where the version's header was not read; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -15722,12 +15732,14 @@ const MOST_ROWS = 2147483646;
 /**
  * The rows of an SQL read, or undefined where the server serves no SQL read
  * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more than came, reads once more for all of them. Where fewer came than SAP
- * counts, \`incomplete\` says so, \`what\` naming what was read: the rows are
- * never answered as all there are.
+ * more than came, reads once more for all of them. A count SAP gave holds
+ * over the second read, whatever that one counts: the rows are all there are
+ * only when they reach the highest count given. Where they do not,
+ * \`incomplete\` says so, \`what\` naming what was read.
  */
 async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
   for (;;) {
     const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' }, { session: key ?? 0 });
     if (answer.isError) return undefined;
@@ -15743,11 +15755,11 @@ async function sqlRows(sql, expected, key, what) {
     }
     const listed = data?.rows ?? [];
     const total = data?.total_rows;
-    const counted = typeof total === 'number';
-    if (counted ? total <= listed.length : listed.length < rows) return { rows: listed };
-    const all = Math.min(counted ? total : rows * 2, MOST_ROWS);
+    if (typeof total === 'number') highest = Math.max(total, highest ?? 0);
+    if (highest === undefined ? listed.length < rows : highest <= listed.length) return { rows: listed };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
     if (all <= rows) {
-      const of = counted ? \`\${listed.length} of the \${total} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
+      const of = highest !== undefined ? \`\${listed.length} of the \${highest} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
       return { rows: listed, incomplete: \`\${what}: \${of}\` };
     }
     rows = all;
@@ -15821,10 +15833,13 @@ function itfLine(format, text) {
   return \`\${String(format ?? '').padEnd(2)} \${String(text ?? '')}\`.trimEnd();
 }
 
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
 /** The SQL condition naming one asked document. */
 function conditionOf(document, prefix) {
-  const type = document.type === undefined ? '' : \` AND \${prefix}typ = '\${document.type}'\`;
-  return \`( \${prefix}id = '\${document.id}' AND \${prefix}object = '\${document.object}' AND \${prefix}langu = '\${document.language}'\${type} )\`;
+  const type = document.type === undefined ? '' : \` AND \${prefix}typ = \${literal(document.type)}\`;
+  return \`( \${prefix}id = \${literal(document.id)} AND \${prefix}object = \${literal(document.object)} AND \${prefix}langu = \${literal(document.language)}\${type} )\`;
 }
 
 /** Whether an SQL row is one of \`document\`'s. */
@@ -15855,11 +15870,16 @@ async function bySql() {
   const documents = asked.map((document) => {
     const mine = versions.rows.filter((row) => rowOf(document, row));
     const base = { id: document.id, object: document.object, language: document.language };
-    if (mine.length === 0) return { ...base, missing: versions.incomplete === undefined ? 'no such document' : \`not found, but \${versions.incomplete}\` };
-    const active = mine.filter((row) => ACTIVE.includes(cell(row, 'DOKSTATE')));
+    // The text lines come with an active version of their own: one whose
+    // header was not read counts beside the active headers read.
+    const read = mine.filter((row) => ACTIVE.includes(cell(row, 'DOKSTATE')));
+    const same = (first, second) => cell(first, 'TYP') === cell(second, 'TYP') && cell(first, 'DOKVERSION') === cell(second, 'DOKVERSION');
+    const unheaded = texts.rows.filter((row) => rowOf(document, row) && !read.some((header) => same(header, row)));
+    const active = [...read, ...unheaded];
+    if (mine.length === 0 && active.length === 0) return { ...base, missing: versions.incomplete === undefined ? 'no such document' : \`not found, but \${versions.incomplete}\` };
     if (active.length === 0) {
       const newest = mine.reduce((best, row) => (Number(cell(row, 'DOKVERSION')) > Number(cell(best, 'DOKVERSION')) ? row : best));
-      return { ...base, missing: \`no active version: the newest, \${Number(cell(newest, 'DOKVERSION'))}, has the state \${cell(newest, 'DOKSTATE') || 'blank'}\${versions.incomplete === undefined ? '' : \`; \${versions.incomplete}\`}\` };
+      return { ...base, missing: \`no active version\${versions.incomplete === undefined ? '' : ' among those read'}: the newest, \${Number(cell(newest, 'DOKVERSION'))}, has the state \${cell(newest, 'DOKSTATE') || 'blank'}\${versions.incomplete === undefined ? '' : \`; \${versions.incomplete}\`}\` };
     }
     // The newest active version; of two types, E first, as DOCU_GET reads it by default.
     const chosen = active.reduce((best, row) => {
@@ -15875,7 +15895,9 @@ async function bySql() {
       .map((row) => ({ line: Number(cell(row, 'LINE')), text: itfLine(row?.DOKFORMAT ?? row?.dokformat, row?.DOKTEXT ?? row?.doktext) }))
       .sort((first, second) => first.line - second.line)
       .map((row) => row.text);
-    return { ...base, type, version: Number(version), state: cell(chosen, 'DOKSTATE'), lines, ...(incomplete.length === 0 ? {} : { incomplete: incomplete.join('; ') }) };
+    const headed = read.includes(chosen);
+    const unread = [...(headed && versions.incomplete === undefined ? [] : ['the newest active version could not be established']), ...incomplete];
+    return { ...base, type, version: Number(version), ...(headed ? { state: cell(chosen, 'DOKSTATE') } : {}), lines, ...(unread.length === 0 ? {} : { incomplete: unread.join('; ') }) };
   });
   return { documents, route: 'sql', ...(incomplete.length === 0 ? {} : { incomplete }) };
 }
@@ -15883,18 +15905,24 @@ async function bySql() {
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
 const MARK = 'RDO:';
 
+/** What DOCU_GET is called with for a document: without a type it reads E, as it does by default. */
+const calledWith = (document) => ({ id: document.id, object: document.object, language: document.language, type: document.type ?? 'E' });
+
+/** The calls of DOCU_GET, one per document it reads: two documents asked may be one to it, the type given or not. */
+const calls = [...new Map(asked.map((document) => [JSON.stringify(calledWith(document)), calledWith(document)])).values()];
+
 /**
- * The ABAP that reads each document with DOCU_GET, its newest active
- * version (version_active_or_last other than L), and writes
+ * The ABAP that makes each of \`calls\`, the newest active version
+ * (version_active_or_last other than L), and writes
  * \`D<index>;<subrc>;<state>;<version>;<type>\` and its lines.
  */
 function helperSource(className) {
   const lower = className.toLowerCase();
-  const reads = asked.flatMap((document, index) => [
+  const reads = calls.flatMap((document, index) => [
     \`    CLEAR: lines, head, state, doktyp.\`,
     "    CALL FUNCTION 'DOCU_GET'",
-    \`      EXPORTING id = '\${document.id}' langu = '\${document.language}' typ = '\${document.type ?? 'E'}'\`,
-    \`                object = '\${document.object}'\`,
+    \`      EXPORTING id = \${literal(document.id)} langu = \${literal(document.language)} typ = \${literal(document.type)}\`,
+    \`                object = \${literal(document.object)}\`,
     "                version_active_or_last = 'A'",
     '      IMPORTING dokstate = state head = head doktyp = doktyp',
     '      TABLES line = lines',
@@ -15935,9 +15963,9 @@ const REFUSALS = {
   5: 'DOCU_GET failed',
 };
 
-/** The documents the class wrote; no end mark is an error. */
+/** The documents asked for, each as its call wrote it; no end mark is an error. */
 function readOutput(output) {
-  const documents = [];
+  const written = new Map();
   let current;
   let ended = false;
   for (const raw of output.split('\\n')) {
@@ -15946,14 +15974,14 @@ function readOutput(output) {
     const rest = raw.slice(at + MARK.length);
     if (rest.startsWith('D')) {
       const [index, subrc, state, version, type] = rest.slice(1).split(';');
-      const document = asked[Number(index)];
+      const document = calls[Number(index)];
       const base = { id: document.id, object: document.object, language: document.language };
       if (subrc.trim() === '0') {
         current = { ...base, type: String(type ?? '').trim(), version: Number(version), state: String(state ?? '').trim(), lines: [] };
       } else {
         current = { ...base, missing: REFUSALS[Number(subrc)] ?? \`DOCU_GET answered sy-subrc \${subrc}\` };
       }
-      documents.push(current);
+      written.set(JSON.stringify(document), current);
     } else if (rest.startsWith('L') && current?.lines !== undefined) {
       current.lines.push(itfLine(rest.slice(1, 3).trimEnd(), rest.slice(3)));
     } else if (rest.startsWith('END')) {
@@ -15961,7 +15989,7 @@ function readOutput(output) {
     }
   }
   if (!ended) throw new Error('the helper class wrote no end mark: its output is incomplete');
-  return documents;
+  return asked.map((document) => written.get(JSON.stringify(calledWith(document)))).filter((document) => document !== undefined);
 }
 
 const read = await bySql();
@@ -16271,6 +16299,9 @@ const FACTS = ['position', 'offset', 'domname', 'checktable', 'inttype', 'intlen
 /** A field's labels, each on its own line after the field: S short, M medium, L long, H heading, T the field text. */
 const LABELS = { S: 'scrtext_s', M: 'scrtext_m', L: 'scrtext_l', H: 'reptext', T: 'fieldtext' };
 
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
 /**
  * The helper class: for each object (\`O<index>\`) DDIF_FIELDINFO_GET with
  * DO_NOT_WRITE (\`C<subrc>\`), then each field (\`F<lfieldname>;<facts>\`), its
@@ -16281,7 +16312,7 @@ function helperSource(className) {
   const lower = className.toLowerCase();
   const reads = names.flatMap((name, index) => [
     \`    out->write( |\${MARK}O\${index}| ).\`,
-    \`    catalog_of( object = '\${name}' out = out ).\`,
+    \`    catalog_of( object = \${literal(name)} out = out ).\`,
   ]);
   return [
     \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
@@ -16289,7 +16320,7 @@ function helperSource(className) {
     '    INTERFACES if_oo_adt_classrun.',
     '  PRIVATE SECTION.',
     '    METHODS catalog_of IMPORTING object TYPE ddobjname out TYPE REF TO if_oo_adt_classrun_out.',
-    \`    DATA language TYPE sy-langu VALUE '\${language}'.\`,
+    \`    DATA language TYPE sy-langu VALUE \${literal(language)}.\`,
     'ENDCLASS.',
     '',
     \`CLASS \${lower} IMPLEMENTATION.\`,
@@ -16712,12 +16743,14 @@ const MOST_ROWS = 2147483646;
 /**
  * The rows of an SQL read, or undefined where the server serves no SQL read
  * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more than came, reads once more for all of them. Where fewer came than SAP
- * counts, \`incomplete\` says so, \`what\` naming what was read: the rows are
- * never answered as all there are.
+ * more than came, reads once more for all of them. A count SAP gave holds
+ * over the second read, whatever that one counts: the rows are all there are
+ * only when they reach the highest count given. Where they do not,
+ * \`incomplete\` says so, \`what\` naming what was read.
  */
 async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
   for (;;) {
     const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' }, { session: key ?? 0 });
     if (answer.isError) return undefined;
@@ -16733,11 +16766,11 @@ async function sqlRows(sql, expected, key, what) {
     }
     const listed = data?.rows ?? [];
     const total = data?.total_rows;
-    const counted = typeof total === 'number';
-    if (counted ? total <= listed.length : listed.length < rows) return { rows: listed };
-    const all = Math.min(counted ? total : rows * 2, MOST_ROWS);
+    if (typeof total === 'number') highest = Math.max(total, highest ?? 0);
+    if (highest === undefined ? listed.length < rows : highest <= listed.length) return { rows: listed };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
     if (all <= rows) {
-      const of = counted ? \`\${listed.length} of the \${total} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
+      const of = highest !== undefined ? \`\${listed.length} of the \${highest} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
       return { rows: listed, incomplete: \`\${what}: \${of}\` };
     }
     rows = all;
@@ -16819,15 +16852,18 @@ function matches(wanted, text) {
   return true;
 }
 
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
 /**
  * \`column LIKE\` for a value where * stands for any characters: a _ or a %
  * of the value is itself, not a wildcard of LIKE, behind the escape
  * character.
  */
 function likePattern(column, value) {
-  if (!value.includes('_') && !value.includes('%')) return \`\${column} LIKE '\${value.split('*').join('%')}'\`;
+  if (!value.includes('_') && !value.includes('%')) return \`\${column} LIKE \${literal(value.split('*').join('%'))}\`;
   const pattern = [...value].map((character) => (character === '*' ? '%' : '_%#'.includes(character) ? \`#\${character}\` : character));
-  return \`\${column} LIKE '\${pattern.join('')}' ESCAPE '#'\`;
+  return \`\${column} LIKE \${literal(pattern.join(''))} ESCAPE '#'\`;
 }
 
 /**
@@ -16841,17 +16877,17 @@ function conditionParts() {
     named.forEach((job, at) => {
       const open = at === 0 ? '( ' : '';
       const close = at === named.length - 1 ? ' )' : ' OR';
-      parts.push(\`\${open}( jobname = '\${job.name}' AND jobcount = '\${job.count}' )\${close}\`);
+      parts.push(\`\${open}( jobname = \${literal(job.name)} AND jobcount = \${literal(job.count)} )\${close}\`);
     });
   } else if (pattern.includes('*')) {
     parts.push(likePattern('jobname', pattern));
   } else {
-    parts.push(\`jobname = '\${pattern}'\`);
+    parts.push(\`jobname = \${literal(pattern)}\`);
   }
-  if (from !== undefined) parts.push(\`AND strtdate >= '\${from}'\`);
-  if (to !== undefined) parts.push(\`AND strtdate <= '\${to}'\`);
-  if (user !== undefined) parts.push(\`AND sdluname = '\${user}'\`);
-  if (statuses.length > 0) parts.push(\`AND status IN ( \${statuses.map((status) => \`'\${status}'\`).join(', ')} )\`);
+  if (from !== undefined) parts.push(\`AND strtdate >= \${literal(from)}\`);
+  if (to !== undefined) parts.push(\`AND strtdate <= \${literal(to)}\`);
+  if (user !== undefined) parts.push(\`AND sdluname = \${literal(user)}\`);
+  if (statuses.length > 0) parts.push(\`AND status IN ( \${statuses.map(literal).join(', ')} )\`);
   return parts;
 }
 
@@ -16902,7 +16938,7 @@ function helperSource(className, listed) {
           \`      out->write( |\${MARK}H{ job-jobcount };{ job-status };{ job-strtdate };{ job-strttime };{ job-enddate };{ job-endtime };{ job-sdluname };{ job-authckman };{ job-jobname }| ).\`,
           '    ENDLOOP.',
         ]
-      : listed.map((job) => \`    APPEND VALUE #( jobname = '\${job.name}' jobcount = '\${job.count}' authckman = '\${job.client}' ) TO jobs.\`);
+      : listed.map((job) => \`    APPEND VALUE #( jobname = \${literal(job.name)} jobcount = \${literal(job.count)} authckman = \${literal(job.client)} ) TO jobs.\`);
   return [
     \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
     '  PUBLIC SECTION.',
@@ -17230,12 +17266,14 @@ const MOST_ROWS = 2147483646;
 /**
  * The rows of an SQL read, or undefined where the server serves no SQL read
  * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more than came, reads once more for all of them. Where fewer came than SAP
- * counts, \`incomplete\` says so, \`what\` naming what was read: the rows are
- * never answered as all there are.
+ * more than came, reads once more for all of them. A count SAP gave holds
+ * over the second read, whatever that one counts: the rows are all there are
+ * only when they reach the highest count given. Where they do not,
+ * \`incomplete\` says so, \`what\` naming what was read.
  */
 async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
   for (;;) {
     const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' }, { session: key ?? 0 });
     if (answer.isError) return undefined;
@@ -17251,11 +17289,11 @@ async function sqlRows(sql, expected, key, what) {
     }
     const listed = data?.rows ?? [];
     const total = data?.total_rows;
-    const counted = typeof total === 'number';
-    if (counted ? total <= listed.length : listed.length < rows) return { rows: listed };
-    const all = Math.min(counted ? total : rows * 2, MOST_ROWS);
+    if (typeof total === 'number') highest = Math.max(total, highest ?? 0);
+    if (highest === undefined ? listed.length < rows : highest <= listed.length) return { rows: listed };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
     if (all <= rows) {
-      const of = counted ? \`\${listed.length} of the \${total} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
+      const of = highest !== undefined ? \`\${listed.length} of the \${highest} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
       return { rows: listed, incomplete: \`\${what}: \${of}\` };
     }
     rows = all;
@@ -17337,15 +17375,18 @@ function matches(wanted, text) {
   return true;
 }
 
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
 /**
  * \`column LIKE\` for a value where * stands for any characters: a _ or a %
  * of the value is itself, not a wildcard of LIKE, behind the escape
  * character.
  */
 function likePattern(column, value) {
-  if (!value.includes('_') && !value.includes('%')) return \`\${column} LIKE '\${value.split('*').join('%')}'\`;
+  if (!value.includes('_') && !value.includes('%')) return \`\${column} LIKE \${literal(value.split('*').join('%'))}\`;
   const pattern = [...value].map((character) => (character === '*' ? '%' : '_%#'.includes(character) ? \`#\${character}\` : character));
-  return \`\${column} LIKE '\${pattern.join('')}' ESCAPE '#'\`;
+  return \`\${column} LIKE \${literal(pattern.join(''))} ESCAPE '#'\`;
 }
 
 /**
@@ -17355,9 +17396,9 @@ function likePattern(column, value) {
  */
 function conditionParts() {
   return keys.map((key, at) => {
-    const name = key.name.includes('*') ? likePattern('tdname', key.name) : \`tdname = '\${key.name}'\`;
-    const language = key.language === undefined ? '' : \` AND tdspras = '\${key.language}'\`;
-    return \`\${at === 0 ? '' : 'OR '}( tdobject = '\${key.object}' AND \${name} AND tdid = '\${key.id}'\${language} )\`;
+    const name = key.name.includes('*') ? likePattern('tdname', key.name) : \`tdname = \${literal(key.name)}\`;
+    const language = key.language === undefined ? '' : \` AND tdspras = \${literal(key.language)}\`;
+    return \`\${at === 0 ? '' : 'OR '}( tdobject = \${literal(key.object)} AND \${name} AND tdid = \${literal(key.id)}\${language} )\`;
   });
 }
 
@@ -17391,7 +17432,7 @@ function helperSource(className, listed) {
   const fill =
     listed === undefined
       ? ['    SELECT tdobject, tdname, tdid, tdspras FROM stxh', '      WHERE', ...conditionParts().map((part) => \`        \${part}\`), '      INTO CORRESPONDING FIELDS OF TABLE @texts.']
-      : listed.map((text) => \`    APPEND VALUE #( tdobject = '\${text.object}' tdid = '\${text.id}' tdspras = '\${text.language}'\\n      tdname = '\${text.name}' ) TO texts.\`);
+      : listed.map((text) => \`    APPEND VALUE #( tdobject = \${literal(text.object)} tdid = \${literal(text.id)} tdspras = \${literal(text.language)}\\n      tdname = \${literal(text.name)} ) TO texts.\`);
   return [
     \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
     '  PUBLIC SECTION.',
@@ -17526,7 +17567,7 @@ return stored({ texts: withMissing(texts, read.incomplete), route: 'sql+helper-c
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }], incomplete? } or { request, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system, or not among the rows served; incomplete says that not all of its keys may be there; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }], incomplete? } or { request, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; incomplete says that not all of its keys may be there, or that the request itself was not among the rows served; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -17709,12 +17750,14 @@ const MOST_ROWS = 2147483646;
 /**
  * The rows of an SQL read, or undefined where the server serves no SQL read
  * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more than came, reads once more for all of them. Where fewer came than SAP
- * counts, \`incomplete\` says so, \`what\` naming what was read: the rows are
- * never answered as all there are.
+ * more than came, reads once more for all of them. A count SAP gave holds
+ * over the second read, whatever that one counts: the rows are all there are
+ * only when they reach the highest count given. Where they do not,
+ * \`incomplete\` says so, \`what\` naming what was read.
  */
 async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
   for (;;) {
     const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' }, { session: key ?? 0 });
     if (answer.isError) return undefined;
@@ -17730,11 +17773,11 @@ async function sqlRows(sql, expected, key, what) {
     }
     const listed = data?.rows ?? [];
     const total = data?.total_rows;
-    const counted = typeof total === 'number';
-    if (counted ? total <= listed.length : listed.length < rows) return { rows: listed };
-    const all = Math.min(counted ? total : rows * 2, MOST_ROWS);
+    if (typeof total === 'number') highest = Math.max(total, highest ?? 0);
+    if (highest === undefined ? listed.length < rows : highest <= listed.length) return { rows: listed };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
     if (all <= rows) {
-      const of = counted ? \`\${listed.length} of the \${total} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
+      const of = highest !== undefined ? \`\${listed.length} of the \${highest} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
       return { rows: listed, incomplete: \`\${what}: \${of}\` };
     }
     rows = all;
@@ -17816,30 +17859,43 @@ function keyOf(request, owner, pgmid, object, name, masterType, masterName, view
   return key;
 }
 
-/** The requests as answered, from the request rows (E070) and the key rows (E071K with their request's parent), each as \`sqlRows\` answers them. */
+/**
+ * The requests as answered, from the request rows (E070) and the key rows
+ * (E071K with their request's parent), each as \`sqlRows\` answers them. A
+ * request is missing only where neither its row nor a key of it came and the
+ * requests were read whole; keys without its row are answered as they came.
+ */
 function answersOf(headers, keys) {
   const known = new Set(headers.rows.map((row) => cell(row, 'TRKORR')));
   return requests.map((request) => {
-    if (!known.has(request)) return { request, missing: headers.incomplete === undefined ? 'no such request or task' : \`not found, but \${headers.incomplete}\` };
     const mine = keys.rows
       .filter((row) => cell(row, 'TRKORR') === request || cell(row, 'STRKORR') === request)
       .sort((first, second) => {
         const owner = cell(first, 'TRKORR').localeCompare(cell(second, 'TRKORR'));
         return owner !== 0 ? owner : Number(cell(first, 'AS4POS')) - Number(cell(second, 'AS4POS'));
       });
+    const found = known.has(request);
+    if (!found && mine.length === 0 && headers.incomplete === undefined) return { request, missing: 'no such request or task' };
+    const unread = [
+      ...(found ? [] : [\`the request itself was not among the rows read\${headers.incomplete === undefined ? '' : \`; \${headers.incomplete}\`}\`]),
+      ...(keys.incomplete === undefined ? [] : [keys.incomplete]),
+    ];
     return {
       request,
       keys: mine.map((row) =>
         keyOf(request, cell(row, 'TRKORR'), cell(row, 'PGMID'), cell(row, 'OBJECT'), cell(row, 'OBJNAME'), cell(row, 'MASTERTYPE'), cell(row, 'MASTERNAME'), cell(row, 'VIEWNAME'), cell(row, 'OBJFUNC'), cell(row, 'LANG'), cell(row, 'TABKEY')),
       ),
-      ...(keys.incomplete === undefined ? {} : { incomplete: keys.incomplete }),
+      ...(unread.length === 0 ? {} : { incomplete: unread.join('; ') }),
     };
   });
 }
 
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
 /** The requests' list as SQL writes it, in pieces of a line each. */
 function listParts() {
-  return requests.map((number, at) => \`'\${number}'\${at === requests.length - 1 ? '' : ','}\`);
+  return requests.map((number, at) => \`\${literal(number)}\${at === requests.length - 1 ? '' : ','}\`);
 }
 
 const HEADERS = 'SELECT trkorr, strkorr FROM e070';
@@ -18217,7 +18273,7 @@ function versionEntry(versno, request, author, date, time) {
 function answerOf(versions, code, enhancement, definition) {
   const answer = { name, type, versions };
   if (versions.length === 0) {
-    answer.note = \`The version directory lists no version of \${type} \${name}: the object has none, or it was deleted with its history.\`;
+    answer.note = \`The version directory lists no version of \${type} \${name}.\`;
   }
   if (version !== undefined && DDIC_READ[type] === undefined) answer.code = code;
   if (enhancement !== undefined && version !== undefined) answer.enhancement = enhancement;
@@ -18237,10 +18293,13 @@ const lower = className.toLowerCase();
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
 const MARK = 'RVH:';
 
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
 /** The ABAP that reads one include's version with SVRS_GET_REPS_FROM_OBJECT and writes its lines. */
 function includeRead(include) {
   return [
-    \`    include_name = '\${include}'.\`,
+    \`    include_name = \${literal(include)}.\`,
     '    CLEAR: repos_tab, trdir_tab, vsmodisrc, vsmodilog.',
     "    CALL FUNCTION 'SVRS_GET_REPS_FROM_OBJECT'",
     '      EXPORTING object_name = include_name object_type = reps versno = versno',
@@ -18287,7 +18346,7 @@ const FUGR_PARAMETERS = {
  */
 function enhancementRead() {
   return [
-    \`    DATA enhancement_name TYPE enhname VALUE '\${name}'.\`,
+    \`    DATA enhancement_name TYPE enhname VALUE \${literal(name)}.\`,
     '    DATA tool TYPE REF TO if_enh_tool.',
     '    DATA enhancement_object TYPE REF TO if_enh_object.',
     '    DATA tool_type TYPE enhtooltype.',
@@ -18537,10 +18596,10 @@ const source = [
   '    DATA vsmodilog TYPE STANDARD TABLE OF smodilog WITH DEFAULT KEY.',
   '    DATA entry TYPE vrsd.',
   '    DATA line TYPE abaptxt255.',
-  \`    DATA objname TYPE vrsd-objname VALUE '\${name}'.\`,
-  \`    DATA objtype TYPE vrsd-objtype VALUE '\${type}'.\`,
+  \`    DATA objname TYPE vrsd-objname VALUE \${literal(name)}.\`,
+  \`    DATA objtype TYPE vrsd-objtype VALUE \${literal(type)}.\`,
   "    DATA reps TYPE vrsd-objtype VALUE 'REPS'.",
-  \`    DATA versno TYPE vrsd-versno VALUE '\${versionText}'.\`,
+  \`    DATA versno TYPE vrsd-versno VALUE \${literal(versionText)}.\`,
   '    DATA include_name TYPE vrsd-objname.',
   "    CALL FUNCTION 'SVRS_GET_VERSION_DIRECTORY_46'",
   '      EXPORTING objname = objname objtype = objtype',
@@ -19121,12 +19180,14 @@ const MOST_ROWS = 2147483646;
 /**
  * The rows of an SQL read, or undefined where the server serves no SQL read
  * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more than came, reads once more for all of them. Where fewer came than SAP
- * counts, \`incomplete\` says so, \`what\` naming what was read: the rows are
- * never answered as all there are.
+ * more than came, reads once more for all of them. A count SAP gave holds
+ * over the second read, whatever that one counts: the rows are all there are
+ * only when they reach the highest count given. Where they do not,
+ * \`incomplete\` says so, \`what\` naming what was read.
  */
 async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
   for (;;) {
     const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' }, { session: key ?? 0 });
     if (answer.isError) return undefined;
@@ -19142,11 +19203,11 @@ async function sqlRows(sql, expected, key, what) {
     }
     const listed = data?.rows ?? [];
     const total = data?.total_rows;
-    const counted = typeof total === 'number';
-    if (counted ? total <= listed.length : listed.length < rows) return { rows: listed };
-    const all = Math.min(counted ? total : rows * 2, MOST_ROWS);
+    if (typeof total === 'number') highest = Math.max(total, highest ?? 0);
+    if (highest === undefined ? listed.length < rows : highest <= listed.length) return { rows: listed };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
     if (all <= rows) {
-      const of = counted ? \`\${listed.length} of the \${total} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
+      const of = highest !== undefined ? \`\${listed.length} of the \${highest} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
       return { rows: listed, incomplete: \`\${what}: \${of}\` };
     }
     rows = all;
@@ -19242,20 +19303,23 @@ function matches(wanted, text) {
   return true;
 }
 
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
 /**
  * \`column LIKE\` for a value where * stands for any characters: a _ or a %
  * of the value is itself, not a wildcard of LIKE, behind the escape
  * character.
  */
 function likePattern(column, value) {
-  if (!value.includes('_') && !value.includes('%')) return \`\${column} LIKE '\${value.split('*').join('%')}'\`;
+  if (!value.includes('_') && !value.includes('%')) return \`\${column} LIKE \${literal(value.split('*').join('%'))}\`;
   const pattern = [...value].map((character) => (character === '*' ? '%' : '_%#'.includes(character) ? \`#\${character}\` : character));
-  return \`\${column} LIKE '\${pattern.join('')}' ESCAPE '#'\`;
+  return \`\${column} LIKE \${literal(pattern.join(''))} ESCAPE '#'\`;
 }
 
 /** \`column = 'value'\`, or \`column LIKE 'pattern'\` for a value with *. */
 function equalOrLike(column, value) {
-  return value.includes('*') ? likePattern(column, value) : \`\${column} = '\${value}'\`;
+  return value.includes('*') ? likePattern(column, value) : \`\${column} = \${literal(value)}\`;
 }
 
 /**
@@ -19269,16 +19333,16 @@ function conditionParts() {
     numbers.forEach((number, at) => {
       const open = at === 0 ? 'lognumber IN ( ' : '';
       const close = at === numbers.length - 1 ? ' )' : ',';
-      parts.push(\`\${open}'\${number}'\${close}\`);
+      parts.push(\`\${open}\${literal(number)}\${close}\`);
     });
   }
   const and = () => (parts.length === 0 ? '' : 'AND ');
-  if (object !== undefined) parts.push(\`\${and()}object = '\${object}'\`);
+  if (object !== undefined) parts.push(\`\${and()}object = \${literal(object)}\`);
   if (subobject !== undefined) parts.push(\`\${and()}\${equalOrLike('subobject', subobject)}\`);
   if (externalId !== undefined) parts.push(\`\${and()}\${equalOrLike('extnumber', externalId)}\`);
-  if (from !== undefined) parts.push(\`\${and()}aldate >= '\${from}'\`);
-  if (to !== undefined) parts.push(\`\${and()}aldate <= '\${to}'\`);
-  if (user !== undefined) parts.push(\`\${and()}aluser = '\${user}'\`);
+  if (from !== undefined) parts.push(\`\${and()}aldate >= \${literal(from)}\`);
+  if (to !== undefined) parts.push(\`\${and()}aldate <= \${literal(to)}\`);
+  if (user !== undefined) parts.push(\`\${and()}aluser = \${literal(user)}\`);
   return parts;
 }
 
@@ -19338,7 +19402,7 @@ function helperSource(className, listed) {
           '      APPEND VALUE #( lognumber = header-lognumber ) TO keys.',
           '    ENDLOOP.',
         ]
-      : listed.map((log) => \`    APPEND VALUE #( lognumber = '\${log.number}' ) TO keys.\`);
+      : listed.map((log) => \`    APPEND VALUE #( lognumber = \${literal(log.number)} ) TO keys.\`);
   return [
     \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
     '  PUBLIC SECTION.',
@@ -19353,7 +19417,7 @@ function helperSource(className, listed) {
     '    DATA messages TYPE STANDARD TABLE OF bapialg WITH DEFAULT KEY.',
     '    DATA message TYPE bapialg.',
     '    DATA return TYPE bapiret2.',
-    \`    DATA language TYPE sy-langu VALUE '\${language ?? ''}'.\`,
+    \`    DATA language TYPE sy-langu VALUE \${literal(language ?? '')}.\`,
     '    DATA text TYPE string.',
     ...fill,
     '    IF keys IS INITIAL.',
@@ -19672,12 +19736,14 @@ const MOST_ROWS = 2147483646;
 /**
  * The rows of an SQL read, or undefined where the server serves no SQL read
  * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more than came, reads once more for all of them. Where fewer came than SAP
- * counts, \`incomplete\` says so, \`what\` naming what was read: the rows are
- * never answered as all there are.
+ * more than came, reads once more for all of them. A count SAP gave holds
+ * over the second read, whatever that one counts: the rows are all there are
+ * only when they reach the highest count given. Where they do not,
+ * \`incomplete\` says so, \`what\` naming what was read.
  */
 async function sqlRows(sql, expected, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
   for (;;) {
     const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' });
     if (answer.isError) return undefined;
@@ -19693,11 +19759,11 @@ async function sqlRows(sql, expected, what) {
     }
     const listed = data?.rows ?? [];
     const total = data?.total_rows;
-    const counted = typeof total === 'number';
-    if (counted ? total <= listed.length : listed.length < rows) return { rows: listed };
-    const all = Math.min(counted ? total : rows * 2, MOST_ROWS);
+    if (typeof total === 'number') highest = Math.max(total, highest ?? 0);
+    if (highest === undefined ? listed.length < rows : highest <= listed.length) return { rows: listed };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
     if (all <= rows) {
-      const of = counted ? \`\${listed.length} of the \${total} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
+      const of = highest !== undefined ? \`\${listed.length} of the \${highest} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
       return { rows: listed, incomplete: \`\${what}: \${of}\` };
     }
     rows = all;
@@ -19714,11 +19780,14 @@ function deletion(failure) {
   return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
 }
 
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
 /** The class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH), as ABAP SQL. */
 const ENHANCEMENTS_OF = [
   'SELECT DISTINCT o~enhname FROM enhobj AS o',
   'INNER JOIN enhheader AS h ON h~enhname = o~enhname AND h~version = o~version',
-  \`WHERE o~obj_type = 'CLAS' AND o~obj_name = '\${enhanced ?? ''}' AND o~version = 'A'\`,
+  \`WHERE o~obj_type = 'CLAS' AND o~obj_name = \${literal(enhanced ?? '')} AND o~version = 'A'\`,
   "AND h~enhtooltype = 'CLASENH'",
   'ORDER BY o~enhname',
 ];
@@ -19752,8 +19821,8 @@ const MARK = 'RCE:';
 function classSource(names) {
   const lookup =
     names === undefined
-      ? [\`    SELECT DISTINCT o~enhname FROM enhobj AS o\`, '      INNER JOIN enhheader AS h ON h~enhname = o~enhname AND h~version = o~version', \`      WHERE o~obj_type = 'CLAS' AND o~obj_name = '\${enhanced}' AND o~version = 'A'\`, "        AND h~enhtooltype = 'CLASENH'", '      ORDER BY o~enhname INTO TABLE @enhancements.']
-      : names.map((name) => \`    APPEND '\${name}' TO enhancements.\`);
+      ? [\`    SELECT DISTINCT o~enhname FROM enhobj AS o\`, '      INNER JOIN enhheader AS h ON h~enhname = o~enhname AND h~version = o~version', \`      WHERE o~obj_type = 'CLAS' AND o~obj_name = \${literal(enhanced)} AND o~version = 'A'\`, "        AND h~enhtooltype = 'CLASENH'", '      ORDER BY o~enhname INTO TABLE @enhancements.']
+      : names.map((name) => \`    APPEND \${literal(name)} TO enhancements.\`);
   return [
     \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
     '  PUBLIC SECTION.',
@@ -19932,7 +20001,7 @@ return stored({
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { documents: [{ id, object, language, type, version, state, lines, incomplete? } or { id, object, language, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each document as asked, in order, one asked for twice once; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state, or none among the rows served); incomplete says that not all of its lines may be there; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { documents: [{ id, object, language, type, version, state?, lines, incomplete? } or { id, object, language, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each document as asked, in order, one asked for twice once; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state, or none among the rows served); incomplete says that not all of its lines may be there, or that the newest active version could not be established, and state is absent where the version's header was not read; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -20149,12 +20218,14 @@ const MOST_ROWS = 2147483646;
 /**
  * The rows of an SQL read, or undefined where the server serves no SQL read
  * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more than came, reads once more for all of them. Where fewer came than SAP
- * counts, \`incomplete\` says so, \`what\` naming what was read: the rows are
- * never answered as all there are.
+ * more than came, reads once more for all of them. A count SAP gave holds
+ * over the second read, whatever that one counts: the rows are all there are
+ * only when they reach the highest count given. Where they do not,
+ * \`incomplete\` says so, \`what\` naming what was read.
  */
 async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
   for (;;) {
     const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' }, { session: key ?? 0 });
     if (answer.isError) return undefined;
@@ -20170,11 +20241,11 @@ async function sqlRows(sql, expected, key, what) {
     }
     const listed = data?.rows ?? [];
     const total = data?.total_rows;
-    const counted = typeof total === 'number';
-    if (counted ? total <= listed.length : listed.length < rows) return { rows: listed };
-    const all = Math.min(counted ? total : rows * 2, MOST_ROWS);
+    if (typeof total === 'number') highest = Math.max(total, highest ?? 0);
+    if (highest === undefined ? listed.length < rows : highest <= listed.length) return { rows: listed };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
     if (all <= rows) {
-      const of = counted ? \`\${listed.length} of the \${total} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
+      const of = highest !== undefined ? \`\${listed.length} of the \${highest} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
       return { rows: listed, incomplete: \`\${what}: \${of}\` };
     }
     rows = all;
@@ -20262,10 +20333,13 @@ function itfLine(format, text) {
   return \`\${String(format ?? '').padEnd(2)} \${String(text ?? '')}\`.trimEnd();
 }
 
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
 /** The SQL condition naming one asked document. */
 function conditionOf(document, prefix) {
-  const type = document.type === undefined ? '' : \` AND \${prefix}typ = '\${document.type}'\`;
-  return \`( \${prefix}id = '\${document.id}' AND \${prefix}object = '\${document.object}' AND \${prefix}langu = '\${document.language}'\${type} )\`;
+  const type = document.type === undefined ? '' : \` AND \${prefix}typ = \${literal(document.type)}\`;
+  return \`( \${prefix}id = \${literal(document.id)} AND \${prefix}object = \${literal(document.object)} AND \${prefix}langu = \${literal(document.language)}\${type} )\`;
 }
 
 /** Whether an SQL row is one of \`document\`'s. */
@@ -20296,11 +20370,16 @@ async function bySql() {
   const documents = asked.map((document) => {
     const mine = versions.rows.filter((row) => rowOf(document, row));
     const base = { id: document.id, object: document.object, language: document.language };
-    if (mine.length === 0) return { ...base, missing: versions.incomplete === undefined ? 'no such document' : \`not found, but \${versions.incomplete}\` };
-    const active = mine.filter((row) => ACTIVE.includes(cell(row, 'DOKSTATE')));
+    // The text lines come with an active version of their own: one whose
+    // header was not read counts beside the active headers read.
+    const read = mine.filter((row) => ACTIVE.includes(cell(row, 'DOKSTATE')));
+    const same = (first, second) => cell(first, 'TYP') === cell(second, 'TYP') && cell(first, 'DOKVERSION') === cell(second, 'DOKVERSION');
+    const unheaded = texts.rows.filter((row) => rowOf(document, row) && !read.some((header) => same(header, row)));
+    const active = [...read, ...unheaded];
+    if (mine.length === 0 && active.length === 0) return { ...base, missing: versions.incomplete === undefined ? 'no such document' : \`not found, but \${versions.incomplete}\` };
     if (active.length === 0) {
       const newest = mine.reduce((best, row) => (Number(cell(row, 'DOKVERSION')) > Number(cell(best, 'DOKVERSION')) ? row : best));
-      return { ...base, missing: \`no active version: the newest, \${Number(cell(newest, 'DOKVERSION'))}, has the state \${cell(newest, 'DOKSTATE') || 'blank'}\${versions.incomplete === undefined ? '' : \`; \${versions.incomplete}\`}\` };
+      return { ...base, missing: \`no active version\${versions.incomplete === undefined ? '' : ' among those read'}: the newest, \${Number(cell(newest, 'DOKVERSION'))}, has the state \${cell(newest, 'DOKSTATE') || 'blank'}\${versions.incomplete === undefined ? '' : \`; \${versions.incomplete}\`}\` };
     }
     // The newest active version; of two types, E first, as DOCU_GET reads it by default.
     const chosen = active.reduce((best, row) => {
@@ -20316,7 +20395,9 @@ async function bySql() {
       .map((row) => ({ line: Number(cell(row, 'LINE')), text: itfLine(row?.DOKFORMAT ?? row?.dokformat, row?.DOKTEXT ?? row?.doktext) }))
       .sort((first, second) => first.line - second.line)
       .map((row) => row.text);
-    return { ...base, type, version: Number(version), state: cell(chosen, 'DOKSTATE'), lines, ...(incomplete.length === 0 ? {} : { incomplete: incomplete.join('; ') }) };
+    const headed = read.includes(chosen);
+    const unread = [...(headed && versions.incomplete === undefined ? [] : ['the newest active version could not be established']), ...incomplete];
+    return { ...base, type, version: Number(version), ...(headed ? { state: cell(chosen, 'DOKSTATE') } : {}), lines, ...(unread.length === 0 ? {} : { incomplete: unread.join('; ') }) };
   });
   return { documents, route: 'sql', ...(incomplete.length === 0 ? {} : { incomplete }) };
 }
@@ -20324,18 +20405,24 @@ async function bySql() {
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
 const MARK = 'RDO:';
 
+/** What DOCU_GET is called with for a document: without a type it reads E, as it does by default. */
+const calledWith = (document) => ({ id: document.id, object: document.object, language: document.language, type: document.type ?? 'E' });
+
+/** The calls of DOCU_GET, one per document it reads: two documents asked may be one to it, the type given or not. */
+const calls = [...new Map(asked.map((document) => [JSON.stringify(calledWith(document)), calledWith(document)])).values()];
+
 /**
- * The ABAP that reads each document with DOCU_GET, its newest active
- * version (version_active_or_last other than L), and writes
+ * The ABAP that makes each of \`calls\`, the newest active version
+ * (version_active_or_last other than L), and writes
  * \`D<index>;<subrc>;<state>;<version>;<type>\` and its lines.
  */
 function helperSource(className) {
   const lower = className.toLowerCase();
-  const reads = asked.flatMap((document, index) => [
+  const reads = calls.flatMap((document, index) => [
     \`    CLEAR: lines, head, state, doktyp.\`,
     "    CALL FUNCTION 'DOCU_GET'",
-    \`      EXPORTING id = '\${document.id}' langu = '\${document.language}' typ = '\${document.type ?? 'E'}'\`,
-    \`                object = '\${document.object}'\`,
+    \`      EXPORTING id = \${literal(document.id)} langu = \${literal(document.language)} typ = \${literal(document.type)}\`,
+    \`                object = \${literal(document.object)}\`,
     "                version_active_or_last = 'A'",
     '      IMPORTING dokstate = state head = head doktyp = doktyp',
     '      TABLES line = lines',
@@ -20376,9 +20463,9 @@ const REFUSALS = {
   5: 'DOCU_GET failed',
 };
 
-/** The documents the class wrote; no end mark is an error. */
+/** The documents asked for, each as its call wrote it; no end mark is an error. */
 function readOutput(output) {
-  const documents = [];
+  const written = new Map();
   let current;
   let ended = false;
   for (const raw of output.split('\\n')) {
@@ -20387,14 +20474,14 @@ function readOutput(output) {
     const rest = raw.slice(at + MARK.length);
     if (rest.startsWith('D')) {
       const [index, subrc, state, version, type] = rest.slice(1).split(';');
-      const document = asked[Number(index)];
+      const document = calls[Number(index)];
       const base = { id: document.id, object: document.object, language: document.language };
       if (subrc.trim() === '0') {
         current = { ...base, type: String(type ?? '').trim(), version: Number(version), state: String(state ?? '').trim(), lines: [] };
       } else {
         current = { ...base, missing: REFUSALS[Number(subrc)] ?? \`DOCU_GET answered sy-subrc \${subrc}\` };
       }
-      documents.push(current);
+      written.set(JSON.stringify(document), current);
     } else if (rest.startsWith('L') && current?.lines !== undefined) {
       current.lines.push(itfLine(rest.slice(1, 3).trimEnd(), rest.slice(3)));
     } else if (rest.startsWith('END')) {
@@ -20402,7 +20489,7 @@ function readOutput(output) {
     }
   }
   if (!ended) throw new Error('the helper class wrote no end mark: its output is incomplete');
-  return documents;
+  return asked.map((document) => written.get(JSON.stringify(calledWith(document)))).filter((document) => document !== undefined);
 }
 
 const read = await bySql();
@@ -20727,6 +20814,9 @@ const FACTS = ['position', 'offset', 'domname', 'checktable', 'inttype', 'intlen
 /** A field's labels, each on its own line after the field: S short, M medium, L long, H heading, T the field text. */
 const LABELS = { S: 'scrtext_s', M: 'scrtext_m', L: 'scrtext_l', H: 'reptext', T: 'fieldtext' };
 
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
 /**
  * The helper class: for each object (\`O<index>\`) DDIF_FIELDINFO_GET with
  * DO_NOT_WRITE (\`C<subrc>\`), then each field (\`F<lfieldname>;<facts>\`), its
@@ -20737,7 +20827,7 @@ function helperSource(className) {
   const lower = className.toLowerCase();
   const reads = names.flatMap((name, index) => [
     \`    out->write( |\${MARK}O\${index}| ).\`,
-    \`    catalog_of( object = '\${name}' out = out ).\`,
+    \`    catalog_of( object = \${literal(name)} out = out ).\`,
   ]);
   return [
     \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
@@ -20745,7 +20835,7 @@ function helperSource(className) {
     '    INTERFACES if_oo_adt_classrun.',
     '  PRIVATE SECTION.',
     '    METHODS catalog_of IMPORTING object TYPE ddobjname out TYPE REF TO if_oo_adt_classrun_out.',
-    \`    DATA language TYPE sy-langu VALUE '\${language}'.\`,
+    \`    DATA language TYPE sy-langu VALUE \${literal(language)}.\`,
     'ENDCLASS.',
     '',
     \`CLASS \${lower} IMPLEMENTATION.\`,
@@ -21169,12 +21259,14 @@ const MOST_ROWS = 2147483646;
 /**
  * The rows of an SQL read, or undefined where the server serves no SQL read
  * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more than came, reads once more for all of them. Where fewer came than SAP
- * counts, \`incomplete\` says so, \`what\` naming what was read: the rows are
- * never answered as all there are.
+ * more than came, reads once more for all of them. A count SAP gave holds
+ * over the second read, whatever that one counts: the rows are all there are
+ * only when they reach the highest count given. Where they do not,
+ * \`incomplete\` says so, \`what\` naming what was read.
  */
 async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
   for (;;) {
     const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' }, { session: key ?? 0 });
     if (answer.isError) return undefined;
@@ -21190,11 +21282,11 @@ async function sqlRows(sql, expected, key, what) {
     }
     const listed = data?.rows ?? [];
     const total = data?.total_rows;
-    const counted = typeof total === 'number';
-    if (counted ? total <= listed.length : listed.length < rows) return { rows: listed };
-    const all = Math.min(counted ? total : rows * 2, MOST_ROWS);
+    if (typeof total === 'number') highest = Math.max(total, highest ?? 0);
+    if (highest === undefined ? listed.length < rows : highest <= listed.length) return { rows: listed };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
     if (all <= rows) {
-      const of = counted ? \`\${listed.length} of the \${total} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
+      const of = highest !== undefined ? \`\${listed.length} of the \${highest} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
       return { rows: listed, incomplete: \`\${what}: \${of}\` };
     }
     rows = all;
@@ -21290,15 +21382,18 @@ function matches(wanted, text) {
   return true;
 }
 
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
 /**
  * \`column LIKE\` for a value where * stands for any characters: a _ or a %
  * of the value is itself, not a wildcard of LIKE, behind the escape
  * character.
  */
 function likePattern(column, value) {
-  if (!value.includes('_') && !value.includes('%')) return \`\${column} LIKE '\${value.split('*').join('%')}'\`;
+  if (!value.includes('_') && !value.includes('%')) return \`\${column} LIKE \${literal(value.split('*').join('%'))}\`;
   const pattern = [...value].map((character) => (character === '*' ? '%' : '_%#'.includes(character) ? \`#\${character}\` : character));
-  return \`\${column} LIKE '\${pattern.join('')}' ESCAPE '#'\`;
+  return \`\${column} LIKE \${literal(pattern.join(''))} ESCAPE '#'\`;
 }
 
 /**
@@ -21312,17 +21407,17 @@ function conditionParts() {
     named.forEach((job, at) => {
       const open = at === 0 ? '( ' : '';
       const close = at === named.length - 1 ? ' )' : ' OR';
-      parts.push(\`\${open}( jobname = '\${job.name}' AND jobcount = '\${job.count}' )\${close}\`);
+      parts.push(\`\${open}( jobname = \${literal(job.name)} AND jobcount = \${literal(job.count)} )\${close}\`);
     });
   } else if (pattern.includes('*')) {
     parts.push(likePattern('jobname', pattern));
   } else {
-    parts.push(\`jobname = '\${pattern}'\`);
+    parts.push(\`jobname = \${literal(pattern)}\`);
   }
-  if (from !== undefined) parts.push(\`AND strtdate >= '\${from}'\`);
-  if (to !== undefined) parts.push(\`AND strtdate <= '\${to}'\`);
-  if (user !== undefined) parts.push(\`AND sdluname = '\${user}'\`);
-  if (statuses.length > 0) parts.push(\`AND status IN ( \${statuses.map((status) => \`'\${status}'\`).join(', ')} )\`);
+  if (from !== undefined) parts.push(\`AND strtdate >= \${literal(from)}\`);
+  if (to !== undefined) parts.push(\`AND strtdate <= \${literal(to)}\`);
+  if (user !== undefined) parts.push(\`AND sdluname = \${literal(user)}\`);
+  if (statuses.length > 0) parts.push(\`AND status IN ( \${statuses.map(literal).join(', ')} )\`);
   return parts;
 }
 
@@ -21373,7 +21468,7 @@ function helperSource(className, listed) {
           \`      out->write( |\${MARK}H{ job-jobcount };{ job-status };{ job-strtdate };{ job-strttime };{ job-enddate };{ job-endtime };{ job-sdluname };{ job-authckman };{ job-jobname }| ).\`,
           '    ENDLOOP.',
         ]
-      : listed.map((job) => \`    APPEND VALUE #( jobname = '\${job.name}' jobcount = '\${job.count}' authckman = '\${job.client}' ) TO jobs.\`);
+      : listed.map((job) => \`    APPEND VALUE #( jobname = \${literal(job.name)} jobcount = \${literal(job.count)} authckman = \${literal(job.client)} ) TO jobs.\`);
   return [
     \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
     '  PUBLIC SECTION.',
@@ -21702,12 +21797,14 @@ const MOST_ROWS = 2147483646;
 /**
  * The rows of an SQL read, or undefined where the server serves no SQL read
  * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more than came, reads once more for all of them. Where fewer came than SAP
- * counts, \`incomplete\` says so, \`what\` naming what was read: the rows are
- * never answered as all there are.
+ * more than came, reads once more for all of them. A count SAP gave holds
+ * over the second read, whatever that one counts: the rows are all there are
+ * only when they reach the highest count given. Where they do not,
+ * \`incomplete\` says so, \`what\` naming what was read.
  */
 async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
   for (;;) {
     const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' }, { session: key ?? 0 });
     if (answer.isError) return undefined;
@@ -21723,11 +21820,11 @@ async function sqlRows(sql, expected, key, what) {
     }
     const listed = data?.rows ?? [];
     const total = data?.total_rows;
-    const counted = typeof total === 'number';
-    if (counted ? total <= listed.length : listed.length < rows) return { rows: listed };
-    const all = Math.min(counted ? total : rows * 2, MOST_ROWS);
+    if (typeof total === 'number') highest = Math.max(total, highest ?? 0);
+    if (highest === undefined ? listed.length < rows : highest <= listed.length) return { rows: listed };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
     if (all <= rows) {
-      const of = counted ? \`\${listed.length} of the \${total} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
+      const of = highest !== undefined ? \`\${listed.length} of the \${highest} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
       return { rows: listed, incomplete: \`\${what}: \${of}\` };
     }
     rows = all;
@@ -21823,15 +21920,18 @@ function matches(wanted, text) {
   return true;
 }
 
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
 /**
  * \`column LIKE\` for a value where * stands for any characters: a _ or a %
  * of the value is itself, not a wildcard of LIKE, behind the escape
  * character.
  */
 function likePattern(column, value) {
-  if (!value.includes('_') && !value.includes('%')) return \`\${column} LIKE '\${value.split('*').join('%')}'\`;
+  if (!value.includes('_') && !value.includes('%')) return \`\${column} LIKE \${literal(value.split('*').join('%'))}\`;
   const pattern = [...value].map((character) => (character === '*' ? '%' : '_%#'.includes(character) ? \`#\${character}\` : character));
-  return \`\${column} LIKE '\${pattern.join('')}' ESCAPE '#'\`;
+  return \`\${column} LIKE \${literal(pattern.join(''))} ESCAPE '#'\`;
 }
 
 /**
@@ -21841,9 +21941,9 @@ function likePattern(column, value) {
  */
 function conditionParts() {
   return keys.map((key, at) => {
-    const name = key.name.includes('*') ? likePattern('tdname', key.name) : \`tdname = '\${key.name}'\`;
-    const language = key.language === undefined ? '' : \` AND tdspras = '\${key.language}'\`;
-    return \`\${at === 0 ? '' : 'OR '}( tdobject = '\${key.object}' AND \${name} AND tdid = '\${key.id}'\${language} )\`;
+    const name = key.name.includes('*') ? likePattern('tdname', key.name) : \`tdname = \${literal(key.name)}\`;
+    const language = key.language === undefined ? '' : \` AND tdspras = \${literal(key.language)}\`;
+    return \`\${at === 0 ? '' : 'OR '}( tdobject = \${literal(key.object)} AND \${name} AND tdid = \${literal(key.id)}\${language} )\`;
   });
 }
 
@@ -21877,7 +21977,7 @@ function helperSource(className, listed) {
   const fill =
     listed === undefined
       ? ['    SELECT tdobject, tdname, tdid, tdspras FROM stxh', '      WHERE', ...conditionParts().map((part) => \`        \${part}\`), '      INTO CORRESPONDING FIELDS OF TABLE @texts.']
-      : listed.map((text) => \`    APPEND VALUE #( tdobject = '\${text.object}' tdid = '\${text.id}' tdspras = '\${text.language}'\\n      tdname = '\${text.name}' ) TO texts.\`);
+      : listed.map((text) => \`    APPEND VALUE #( tdobject = \${literal(text.object)} tdid = \${literal(text.id)} tdspras = \${literal(text.language)}\\n      tdname = \${literal(text.name)} ) TO texts.\`);
   return [
     \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
     '  PUBLIC SECTION.',
@@ -22012,7 +22112,7 @@ return stored({ texts: withMissing(texts, read.incomplete), route: 'sql+helper-c
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }], incomplete? } or { request, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system, or not among the rows served; incomplete says that not all of its keys may be there; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }], incomplete? } or { request, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; incomplete says that not all of its keys may be there, or that the request itself was not among the rows served; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -22196,12 +22296,14 @@ const MOST_ROWS = 2147483646;
 /**
  * The rows of an SQL read, or undefined where the server serves no SQL read
  * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more than came, reads once more for all of them. Where fewer came than SAP
- * counts, \`incomplete\` says so, \`what\` naming what was read: the rows are
- * never answered as all there are.
+ * more than came, reads once more for all of them. A count SAP gave holds
+ * over the second read, whatever that one counts: the rows are all there are
+ * only when they reach the highest count given. Where they do not,
+ * \`incomplete\` says so, \`what\` naming what was read.
  */
 async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
   for (;;) {
     const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' }, { session: key ?? 0 });
     if (answer.isError) return undefined;
@@ -22217,11 +22319,11 @@ async function sqlRows(sql, expected, key, what) {
     }
     const listed = data?.rows ?? [];
     const total = data?.total_rows;
-    const counted = typeof total === 'number';
-    if (counted ? total <= listed.length : listed.length < rows) return { rows: listed };
-    const all = Math.min(counted ? total : rows * 2, MOST_ROWS);
+    if (typeof total === 'number') highest = Math.max(total, highest ?? 0);
+    if (highest === undefined ? listed.length < rows : highest <= listed.length) return { rows: listed };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
     if (all <= rows) {
-      const of = counted ? \`\${listed.length} of the \${total} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
+      const of = highest !== undefined ? \`\${listed.length} of the \${highest} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
       return { rows: listed, incomplete: \`\${what}: \${of}\` };
     }
     rows = all;
@@ -22317,30 +22419,43 @@ function keyOf(request, owner, pgmid, object, name, masterType, masterName, view
   return key;
 }
 
-/** The requests as answered, from the request rows (E070) and the key rows (E071K with their request's parent), each as \`sqlRows\` answers them. */
+/**
+ * The requests as answered, from the request rows (E070) and the key rows
+ * (E071K with their request's parent), each as \`sqlRows\` answers them. A
+ * request is missing only where neither its row nor a key of it came and the
+ * requests were read whole; keys without its row are answered as they came.
+ */
 function answersOf(headers, keys) {
   const known = new Set(headers.rows.map((row) => cell(row, 'TRKORR')));
   return requests.map((request) => {
-    if (!known.has(request)) return { request, missing: headers.incomplete === undefined ? 'no such request or task' : \`not found, but \${headers.incomplete}\` };
     const mine = keys.rows
       .filter((row) => cell(row, 'TRKORR') === request || cell(row, 'STRKORR') === request)
       .sort((first, second) => {
         const owner = cell(first, 'TRKORR').localeCompare(cell(second, 'TRKORR'));
         return owner !== 0 ? owner : Number(cell(first, 'AS4POS')) - Number(cell(second, 'AS4POS'));
       });
+    const found = known.has(request);
+    if (!found && mine.length === 0 && headers.incomplete === undefined) return { request, missing: 'no such request or task' };
+    const unread = [
+      ...(found ? [] : [\`the request itself was not among the rows read\${headers.incomplete === undefined ? '' : \`; \${headers.incomplete}\`}\`]),
+      ...(keys.incomplete === undefined ? [] : [keys.incomplete]),
+    ];
     return {
       request,
       keys: mine.map((row) =>
         keyOf(request, cell(row, 'TRKORR'), cell(row, 'PGMID'), cell(row, 'OBJECT'), cell(row, 'OBJNAME'), cell(row, 'MASTERTYPE'), cell(row, 'MASTERNAME'), cell(row, 'VIEWNAME'), cell(row, 'OBJFUNC'), cell(row, 'LANG'), cell(row, 'TABKEY')),
       ),
-      ...(keys.incomplete === undefined ? {} : { incomplete: keys.incomplete }),
+      ...(unread.length === 0 ? {} : { incomplete: unread.join('; ') }),
     };
   });
 }
 
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
 /** The requests' list as SQL writes it, in pieces of a line each. */
 function listParts() {
-  return requests.map((number, at) => \`'\${number}'\${at === requests.length - 1 ? '' : ','}\`);
+  return requests.map((number, at) => \`\${literal(number)}\${at === requests.length - 1 ? '' : ','}\`);
 }
 
 const HEADERS = 'SELECT trkorr, strkorr FROM e070';
@@ -22719,7 +22834,7 @@ function versionEntry(versno, request, author, date, time) {
 function answerOf(versions, code, enhancement, definition) {
   const answer = { name, type, versions };
   if (versions.length === 0) {
-    answer.note = \`The version directory lists no version of \${type} \${name}: the object has none, or it was deleted with its history.\`;
+    answer.note = \`The version directory lists no version of \${type} \${name}.\`;
   }
   if (version !== undefined && DDIC_READ[type] === undefined) answer.code = code;
   if (enhancement !== undefined && version !== undefined) answer.enhancement = enhancement;
@@ -22739,10 +22854,13 @@ const lower = className.toLowerCase();
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
 const MARK = 'RVH:';
 
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
 /** The ABAP that reads one include's version with SVRS_GET_REPS_FROM_OBJECT and writes its lines. */
 function includeRead(include) {
   return [
-    \`    include_name = '\${include}'.\`,
+    \`    include_name = \${literal(include)}.\`,
     '    CLEAR: repos_tab, trdir_tab, vsmodisrc, vsmodilog.',
     "    CALL FUNCTION 'SVRS_GET_REPS_FROM_OBJECT'",
     '      EXPORTING object_name = include_name object_type = reps versno = versno',
@@ -22789,7 +22907,7 @@ const FUGR_PARAMETERS = {
  */
 function enhancementRead() {
   return [
-    \`    DATA enhancement_name TYPE enhname VALUE '\${name}'.\`,
+    \`    DATA enhancement_name TYPE enhname VALUE \${literal(name)}.\`,
     '    DATA tool TYPE REF TO if_enh_tool.',
     '    DATA enhancement_object TYPE REF TO if_enh_object.',
     '    DATA tool_type TYPE enhtooltype.',
@@ -23039,10 +23157,10 @@ const source = [
   '    DATA vsmodilog TYPE STANDARD TABLE OF smodilog WITH DEFAULT KEY.',
   '    DATA entry TYPE vrsd.',
   '    DATA line TYPE abaptxt255.',
-  \`    DATA objname TYPE vrsd-objname VALUE '\${name}'.\`,
-  \`    DATA objtype TYPE vrsd-objtype VALUE '\${type}'.\`,
+  \`    DATA objname TYPE vrsd-objname VALUE \${literal(name)}.\`,
+  \`    DATA objtype TYPE vrsd-objtype VALUE \${literal(type)}.\`,
   "    DATA reps TYPE vrsd-objtype VALUE 'REPS'.",
-  \`    DATA versno TYPE vrsd-versno VALUE '\${versionText}'.\`,
+  \`    DATA versno TYPE vrsd-versno VALUE \${literal(versionText)}.\`,
   '    DATA include_name TYPE vrsd-objname.',
   "    CALL FUNCTION 'SVRS_GET_VERSION_DIRECTORY_46'",
   '      EXPORTING objname = objname objtype = objtype',
@@ -24024,9 +24142,9 @@ it when it was not. The class runs as your user. Its \`main\`:
 It returns \`{ name, type, versions, note?, code?, enhancement?, definition?, class_name, deleted,
 delete_failed? }\`:
 
-- \`versions\`: each version's number, request, author, date and time. An object with no version (one
-  deleted with its history) is an empty list and a \`note\`, not an error; a \`version\` asked for is
-  read also then, and answered with its content or why it is missing.
+- \`versions\`: each version's number, request, author, date and time. Where the version directory lists
+  none, it is an empty list and a \`note\` that says so, not an error; a \`version\` asked for is read also
+  then, and answered with its content or why it is missing.
 - \`code\`: a program include's lines, a class enhancement's \`E\` and \`EIMP\` includes
   (\`{ include, version, lines }\`, or \`missing\` with the reason), or a hook implementation's
   implementations (\`{ hook, spot, position, version, lines }\`).
@@ -24073,9 +24191,11 @@ is answered \`missing\`.
 
 It returns \`{ documents, route, class_name?, deleted?, delete_failed?, incomplete? }\`: each document
 as asked, in order, one asked for twice once —
-\`{ id, object, language, type, version, state, lines }\`, each line its paragraph format (two
+\`{ id, object, language, type, version, state?, lines }\`, each line its paragraph format (two
 characters) and its text, or \`{ id, object, language, missing }\` with the reason. A document
-whose lines may not all be there says so in its own \`incomplete\`. \`route\` is \`sql\` or \`helper-class\`.
+whose lines may not all be there says so in its own \`incomplete\`; so does one whose newest active
+version could not be established, as where its lines came without their header (it has no \`state\`
+then). \`route\` is \`sql\` or \`helper-class\`.
 
 ## read-job-logs
 
@@ -24167,10 +24287,11 @@ creates nothing. Without it, the same two SELECTs run inside a temporary class
 - Example: \`{ requests: ['<request>'] }\`.
 
 It returns \`{ requests, route, class_name?, deleted?, delete_failed?, incomplete? }\`: each request as
-asked, \`{ request, keys, incomplete? }\` (\`incomplete\`: not all of its keys may be there),
+asked, \`{ request, keys, incomplete? }\` (\`incomplete\`: not all of its keys may be
+there, or the request itself was not among the rows read),
 each key \`{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }\`
 (\`task\` names the task it sits in, \`key\` is the table key, \`*\` a generic one), or
-\`{ request, missing }\`.
+\`{ request, missing }\` where it is not in the system.
 
 ## read-sapscript-texts
 

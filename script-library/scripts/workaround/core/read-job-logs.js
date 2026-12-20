@@ -225,12 +225,14 @@ const MOST_ROWS = 2147483646;
 /**
  * The rows of an SQL read, or undefined where the server serves no SQL read
  * or it answers an error. It asks for `expected` rows and, when SAP counts
- * more than came, reads once more for all of them. Where fewer came than SAP
- * counts, `incomplete` says so, `what` naming what was read: the rows are
- * never answered as all there are.
+ * more than came, reads once more for all of them. A count SAP gave holds
+ * over the second read, whatever that one counts: the rows are all there are
+ * only when they reach the highest count given. Where they do not,
+ * `incomplete` says so, `what` naming what was read.
  */
 async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
   for (;;) {
     const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' }, { session: key ?? 0 });
     if (answer.isError) return undefined;
@@ -246,11 +248,11 @@ async function sqlRows(sql, expected, key, what) {
     }
     const listed = data?.rows ?? [];
     const total = data?.total_rows;
-    const counted = typeof total === 'number';
-    if (counted ? total <= listed.length : listed.length < rows) return { rows: listed };
-    const all = Math.min(counted ? total : rows * 2, MOST_ROWS);
+    if (typeof total === 'number') highest = Math.max(total, highest ?? 0);
+    if (highest === undefined ? listed.length < rows : highest <= listed.length) return { rows: listed };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
     if (all <= rows) {
-      const of = counted ? `${listed.length} of the ${total} rows SAP counts were read` : `only the first ${listed.length} rows were read`;
+      const of = highest !== undefined ? `${listed.length} of the ${highest} rows SAP counts were read` : `only the first ${listed.length} rows were read`;
       return { rows: listed, incomplete: `${what}: ${of}` };
     }
     rows = all;
@@ -332,15 +334,18 @@ function matches(wanted, text) {
   return true;
 }
 
+/** `text` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => `'${String(text).split("'").join("''")}'`;
+
 /**
  * `column LIKE` for a value where * stands for any characters: a _ or a %
  * of the value is itself, not a wildcard of LIKE, behind the escape
  * character.
  */
 function likePattern(column, value) {
-  if (!value.includes('_') && !value.includes('%')) return `${column} LIKE '${value.split('*').join('%')}'`;
+  if (!value.includes('_') && !value.includes('%')) return `${column} LIKE ${literal(value.split('*').join('%'))}`;
   const pattern = [...value].map((character) => (character === '*' ? '%' : '_%#'.includes(character) ? `#${character}` : character));
-  return `${column} LIKE '${pattern.join('')}' ESCAPE '#'`;
+  return `${column} LIKE ${literal(pattern.join(''))} ESCAPE '#'`;
 }
 
 /**
@@ -354,17 +359,17 @@ function conditionParts() {
     named.forEach((job, at) => {
       const open = at === 0 ? '( ' : '';
       const close = at === named.length - 1 ? ' )' : ' OR';
-      parts.push(`${open}( jobname = '${job.name}' AND jobcount = '${job.count}' )${close}`);
+      parts.push(`${open}( jobname = ${literal(job.name)} AND jobcount = ${literal(job.count)} )${close}`);
     });
   } else if (pattern.includes('*')) {
     parts.push(likePattern('jobname', pattern));
   } else {
-    parts.push(`jobname = '${pattern}'`);
+    parts.push(`jobname = ${literal(pattern)}`);
   }
-  if (from !== undefined) parts.push(`AND strtdate >= '${from}'`);
-  if (to !== undefined) parts.push(`AND strtdate <= '${to}'`);
-  if (user !== undefined) parts.push(`AND sdluname = '${user}'`);
-  if (statuses.length > 0) parts.push(`AND status IN ( ${statuses.map((status) => `'${status}'`).join(', ')} )`);
+  if (from !== undefined) parts.push(`AND strtdate >= ${literal(from)}`);
+  if (to !== undefined) parts.push(`AND strtdate <= ${literal(to)}`);
+  if (user !== undefined) parts.push(`AND sdluname = ${literal(user)}`);
+  if (statuses.length > 0) parts.push(`AND status IN ( ${statuses.map(literal).join(', ')} )`);
   return parts;
 }
 
@@ -415,7 +420,7 @@ function helperSource(className, listed) {
           `      out->write( |${MARK}H{ job-jobcount };{ job-status };{ job-strtdate };{ job-strttime };{ job-enddate };{ job-endtime };{ job-sdluname };{ job-authckman };{ job-jobname }| ).`,
           '    ENDLOOP.',
         ]
-      : listed.map((job) => `    APPEND VALUE #( jobname = '${job.name}' jobcount = '${job.count}' authckman = '${job.client}' ) TO jobs.`);
+      : listed.map((job) => `    APPEND VALUE #( jobname = ${literal(job.name)} jobcount = ${literal(job.count)} authckman = ${literal(job.client)} ) TO jobs.`);
   return [
     `CLASS ${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.`,
     '  PUBLIC SECTION.',

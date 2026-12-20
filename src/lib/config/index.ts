@@ -209,6 +209,8 @@ export {
   TINY_PROFILE,
 } from './profiles.js';
 export {
+  namedByHintList,
+  ORDERED_TOOLS,
   parseReadOnlyHintList,
   READ_ONLY_HINT_CLI,
   READ_ONLY_HINT_ENV,

@@ -136,8 +136,8 @@ import {
 import { CompactBackgroundRunHandlersGroup } from '../lib/compact/backgroundRuns/group.js';
 import { CompactScriptRunHandlersGroup } from '../lib/compact/scriptRuns/group.js';
 import {
+  namedByHintList,
   readOnlyHintAnnotations,
-  readOnlyHintOf,
   readOnlyHintOption,
   type ToolAnnotationsOption,
   type ToolPattern,
@@ -1004,7 +1004,8 @@ export abstract class BaseMcpServer extends McpServer {
     /**
      * The tools' MCP annotations: `readOnlyHint` lists the tools registered
      * with `readOnlyHint: true` (tool names, `Prefix*`, `*`; `[]` none).
-     * Absent: none. A value pattern makes the
+     * Absent: the tools tagged `[read-only]`, without those whose calls
+     * stand in an order (`ORDERED_TOOLS`). A value pattern makes the
      * constructor throw.
      */
     toolAnnotations?: ToolAnnotationsOption | undefined;
@@ -5920,7 +5921,7 @@ function withReadOnlyHint(
   if (
     list === undefined ||
     typeof name !== 'string' ||
-    !readOnlyHintOf({ name }, list)
+    !namedByHintList(name, list)
   ) {
     return registered;
   }

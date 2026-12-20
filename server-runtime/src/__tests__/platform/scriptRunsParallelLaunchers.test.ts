@@ -262,9 +262,12 @@ for (const [name, launched, roSet] of LISTENERS) {
   });
 
   describe(`${name}: --read-only-hint-actions reaches the server`, () => {
-    it('core-ro given nothing: no tool', async () => {
+    it('core-ro given nothing: the tools that only read, no run tool', async () => {
       const read = await launched([], {}, null, roSet);
-      assert.deepEqual(hinted(read.tools), []);
+      const names = hinted(read.tools);
+      assert.ok(names.includes('GetClass'));
+      assert.ok(!names.includes('RunScript'));
+      assert.ok(!names.includes('RunScripts'));
     });
 
     it('core-ro, none: no tool carries annotations', async () => {

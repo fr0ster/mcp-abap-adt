@@ -408,8 +408,11 @@ Whether several tool calls run at once is each client's choice:
 | Cline | `maxParallelToolCalls` allows it | |
 | Gemini CLI | always | |
 
-`readOnlyHint` is set by the server: by default on no tool, since a script can run code under `--set ro`
-too. Name the tools to mark as follows.
+`readOnlyHint` is set by the server. By default it is on the tools that only read: those whose description
+is tagged `[read-only]`. Without it stay the tagged tools whose calls stand in an order or that change what the
+server keeps: the stored texts (`WriteResource`, `WriteScript`, `DiscardResource`), the discard of a background
+run, the stop of a script, the read envelopes, the batches, the long session's tools and the debugger's wait. The script-run tools have
+none either, since a script can run code under `--set ro` too. To mark other tools, name them as follows.
 
 #### The `readOnlyHint` setting
 

@@ -333,6 +333,7 @@ development: `corpus` and `impact` take its URI as `development`.
   - `modification` — a standard include or program of its requests, with each block the
     Modification Assistant marked (`*{ INSERT|REPLACE|DELETE <request> <n>` … `*}`, read by plain
     code): its kind, lines and request.
+- A function module a request lists is its function group, a member with that request.
 - **A mark counts only when its request is in the system and is the development's** (one of its
   requests, or a task of one). A mark of a request not in the system is a trace of a patch and is
   dropped; a mark of another development's request is dropped from the members and listed at the
@@ -362,7 +363,9 @@ SAP refused to list), `not_loaded` (a node of a package SAP listed without loadi
 `transport_unread`, `incomplete_object` (an entry of a request without its name or type),
 `function_group_unread` (a function module of a request whose group was not found),
 `versions_unread`, `package_lookup_failed` (the root's package could not be looked up), `read_failed`
-(a modified source), `enhancement_unread` and `enhancement_objects_unread`.
+(a modified source), `enhancement_unread`, `enhancement_objects_unread` and `modifications_unknown`: a
+development given by packages or a namespace with no transport request known. Modifications are found
+through the entries of its requests alone, so none is looked for; give `transports`.
 
 #### corpus
 
@@ -410,12 +413,17 @@ SAP once and kept in resources.
   - `objects` — a list of `{ type, name }`, `type` one of `CLAS`, `INTF`, `PROG`, `FUGR`; one given
     twice is one.
 - **What a development changes in standard SAP** (with `root`, or `development` alone): a
-  standard object is never part of the development, but the change it made is.
+  standard object is never part of the development, but the change it made is: `in_development` is
+  `false` for the object, `true` for the modification. With `transport`, `package` or `objects` no
+  development is computed, and no modification is looked for.
   - A **modification**: each standard include or program in the development's requests is read
     once, and each block the Modification Assistant marked with a request that counts — in the
     system, and the development's, as `development` checks it (a development URI's blocks
     and checks are reused, no source read again but one `development` could not read) — is a development unit, `<TYPE> <OBJECT> / modification <line>: <KIND> <request>`; the
-    rest of the object stays one step outside. A source marked only by another development's
+    rest of the object stays one step outside. In a source the corpus reads whole its lines stay in
+    the units that hold them and make no second unit. `modifications`, in the index and in the
+    resource, lists every block either way: `{ kind, request, first_line, last_line, held_by }`,
+    `held_by` the units that hold it with their URIs and lines. A source marked only by another development's
     requests is listed outside as `foreign-modification`, no code read; a mark of a request not in
     the system is dropped. A standard object with no counted block — a change not marked, a
     note's correction, a function module or method (their marks are not read) — is not the
@@ -430,7 +438,7 @@ SAP once and kept in resources.
       own, `enhancement <NAME> (2)`); one the hooked object's read gives
       no source of is read by its name, and one no read answers is listed unread, a gap;
     - a BAdI implementation (`BADI_IMPL`): listed, linked to its enhancement spot, with
-      `implementation`, its implementing classes, each read as an object of the development; its
+      `implementation`, its implementing classes, each read whole as an object of the development; its
       metadata names them, and where SAP refused it that is a gap;
     - SAP's package list files every kind as a class enhancement, so the search names the kind of each;
     - one the search names neither — a class enhancement, or another kind ADT has no read for: listed
@@ -443,7 +451,8 @@ SAP once and kept in resources.
   Each is a unit of its own (level `enhancement`), never part of its host's code, with
   `enhancement`, its name; `in_development`, `true`, `false`, or `null` where nothing read tells;
   and `hooks`, the places it stands in: `{ object, include, line, option, mode, replacing }`.
-  A place SAP did not tell has `null` in the last four, a gap `enhancement_places_unread`.
+  A place SAP did not tell has `null` in the last four, one told without its position `null` in
+  `line`; both are a gap `enhancement_places_unread`.
   A host whose list SAP refused is a gap `enhancements_unread`.
 - The index marks modifications and enhancements `kind: modification | foreign-modification | enhancement`, with
   `changes`, the object they change (or the spot), and keeps `markers`, the marks' counts, and
@@ -551,7 +560,8 @@ together.
 The edges come from the code of the units and the outline's declarations: static method calls and
 attributes (`ZCL_X=>`), `NEW`, `CAST`, `CREATE OBJECT … TYPE`, `TYPE REF TO`, `CALL FUNCTION` with a
 literal name, `SUBMIT`, `PERFORM … IN PROGRAM`, `INCLUDE` (not of the includes SAP writes for a group's function modules), `INHERITING FROM`, `INTERFACES` — each
-member of a chain (`CALL FUNCTION: a, b.`) and each expression inside a string template. A name
+member of a chain (`CALL FUNCTION: a, b.`) and each expression inside a string template. A reference
+to a built-in type (`TYPE REF TO i`) is no edge. A name
 reaches only an object of a type its statement allows (`SUBMIT` a program, `INTERFACES` an
 interface, `ZCL_X=>` a class or an interface). A local class's name is no class edge, and hides no
 program or function of that name. The dynamic part of a call — a name held in a variable,
@@ -570,7 +580,8 @@ as they go; `gaps` what it could not read, as its index lists it: an object name
 from the corpus, not outside it. A node is
 `{ id, type, name, in_corpus, unread? }` (`unread: true` an object the corpus could not read; `id` `<TYPE> <NAME>`, or the name alone where the code does not
 tell a class from an interface); an edge is `{ from, to, kinds, sites }`, each site a unit and its
-line.
+line. A line the development modified in a standard object is the development's: its site and the edge have
+`in_development: true`, while the object's node stays outside.
 
 #### call-graph
 
@@ -609,6 +620,12 @@ description up to the colon (`CLAS ZCL_X / method RUN`); a target outside the co
 `in_corpus: false` and no URI; one the corpus could not read, an object or a unit its `gaps` name,
 has `unread: true` too. An edge is `{ from, to, kind, sites }`, each site a call: `{ line, include, include_line }`, the line
 of the unit, the include it is in and the line there; an unresolved call carries the same.
+A line the development modified in a standard object is the development's: its site and the edge have
+`in_development: true`, while the node of the unit that holds it stays outside.
+
+A static method a class inherits is the one of the nearest superclass in the corpus that has it.
+Where the superclasses lead out of the corpus before that, the node has `implementation: null` and
+`searched_to`, the class the search ended at: who implements it is not known.
 
 #### code-facts
 
@@ -626,10 +643,13 @@ A statement in a source code plug-in gives rows like any other, `enhancement` na
 Each table is a resource of its own, `<corpus> / facts: <table>`: JSON `{ corpus, index_uri, table,
 columns, macros?, rows }`, one row a line. Every row has `object`, `unit`, `include`, `line` and
 `code`, the statement as written; a chained statement gives a row per part, on the part's own line.
-`<object> / <unit>` is the unit's id `excerpt` takes. The tables and their own columns:
+`<object> / <unit>` is the unit's id `excerpt` takes; `unit` is `null` for a declaration of the
+outline no unit holds. A row of a line the development modified in a standard object has
+`in_development: true`. The tables and their own columns:
 
 - `inputs` — `PARAMETERS` and `SELECT-OPTIONS`; the parameters of function modules and public methods
-  (`of`, `direction`): `kind`, `name`, `type`, `obligatory`, `default`;
+  (`of` the method or module, `direction`); the files opened to be read (`OPEN DATASET … FOR INPUT`,
+  kind `file`): `kind`, `name`, `type`, `obligatory`, `default`;
 - `data` — each table or view with its `access`: `read` (after `FROM` and every `JOIN`, subqueries
   too), `insert`, `update`, `modify`, `delete`; `cluster` for a data cluster. A statement on an
   internal table is none. `unproven` marks a write whose words serve both (`MODIFY x FROM wa`) and
@@ -710,12 +730,14 @@ from SAP again after it. The judgement of the impact stays with the reader.
   - `index` — a corpus index: the classes, interfaces and programs of its development, and the
     function modules of its development's function groups, are the targets (with what its
     development changes) — a standard object it read only to explain them, called or an outline
-    one step outside, is not (its users are not the corpus's);
+    one step outside, is not (its users are not the corpus's), nor is one that only another
+    development modified. A group's modules are its outline's, one whose source was not read too;
   - `targets` — a list of `{ type, name }`, `type` one of `CLAS`, `INTF`, `PROG`, `INCL` (an
     include), `FUNC` for a function module (named `GROUP|FM`, or with `group`, or its group found
     by a search), `FUGR`, `TABL/DT` (a table), `TABL/DS` (a structure), `TTYP`, `DTEL`, `DOMA`,
-    `DDLS` (a CDS view), `VIEW/DV` (a dictionary view), or the ADT code of any other type the
-    where-used list takes. A target
+    `DDLS` (a CDS view), `VIEW/DV` (a dictionary view), `PROG/PX` (text elements, with `container`:
+    `program` or `function_group`, whose they are; without it that target is a gap), or the ADT code
+    of any other type the where-used list takes. A target
     given twice is one; a function module that is not found, or is in another group, is a gap and
     the other targets are searched.
 - **The development** (optional): `development`, the URI `development` answered, or else
@@ -723,7 +745,7 @@ from SAP again after it. The judgement of the impact stays with the reader.
   corpus with a development), else the one around the first target. A user inside the development
   is followed to the closure; a
   user outside it is shown with its lines, marked a boundary, and its own users are not
-  searched.
+  searched. A use in lines the development modified there has `in_development: true`.
 - **`depth`** (optional) stops after that many hops of users.
 - Example: `{ targets: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }] }`, or
   `{ index: '<index_uri>', depth: 1 }`.
@@ -748,7 +770,7 @@ Then the sources the usages are in are read, each once for the
 hop whatever number of usages and targets it has, divided evenly over the run's parallel calls; each
 sends its sources' reads in one request (a read envelope, in compact a batch). An include of a
 function group is read alone, not its whole group. Read by themselves, since no such request takes
-them: function modules, and in core type groups and the local includes of a class. No tool reads the source of a Web Dynpro component, an
+them: function modules, and in core type groups. No tool reads the source of a Web Dynpro component, an
 enhancement and other types without a source tool: their lines are SAP's, below. Every line
 that names the target — the whole word, in either case, outside a comment, a literal too — is a
 use, `found_by: 'name'`. So the users are SAP's, the line is found by name: a use through a
@@ -821,10 +843,14 @@ It returns `facts`, what a reader needs first, taken from what the runs stored, 
 more:
 
 - for a `root`: `object` (type, name, package, description), `consists_of` (its units by kind, named,
-  and its sources with their lines), the `superclass` and `interfaces` of a class, `entry_points`,
+  and its sources with their lines; `modifications`, below), the `superclass` and `interfaces` of a class, `entry_points`,
   `uses` (the objects its code names outside itself, by type, those in the development apart;
   `by_what_it_reaches` counts those of the other objects) and `enhanced_by` (the enhancements that hook
   into it);
+- `consists_of.modifications`: each standard object the development modifies, with its `blocks`
+  counted, their `requests` and the `uri` that says which units hold them;
+- for a `root` that was not read: `object`, `{ asked_for, unread }`, what was asked for and why it
+  was not read;
 - for `packages` or a `transport`: `of`, `consists_of` (its own enhancements too), `entry_points`,
   `uses_outside` and `enhanced_by`, counted by type and package. A transport has no description there: no run reads it;
 - `other_enhancements`, those of the other objects, counted;
@@ -844,8 +870,10 @@ Give `root` and optionally `depth` to run `corpus` on an object, then run `impac
 its index. Read first what the answer names first — the overview of the uses, or the uses of the one
 object —, not the whole graph, and use `excerpt` on the index for evidence.
 
-It returns `facts`, what a reader needs first: `change`, the object to change; `direct_users`, those in
-the development each by name with its package and number of uses, those outside by type and package,
+It returns `facts`, what a reader needs first: `change`, the object to change — with `modifications`, the
+blocks the development has in it, their requests and where to read them; `{ asked_for, unread }` where it
+was not read —; `direct_users`, those in the development each by name with its package and number of uses,
+in `in_modifications` the standard objects that use it in lines the development modified, those outside by type and package,
 one alone by its name; `users_further`, counted by hop; `users_of_the_rest_of_the_corpus`, those of the
 other objects the corpus holds; `evidence`, what the list rests on; and `not_known`, in words. What is
 counted names in `all` the URI that holds each one.

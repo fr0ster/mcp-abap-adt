@@ -781,9 +781,11 @@ function unitsOf(each) {
     const lines = texts[kind];
     const ranges = [];
     let start;
-    for (let line = 1; line <= lines.length + 1; line += 1) {
+    // The text after the last line break is no line.
+    const count = lines.at(-1) === '' ? lines.length - 1 : lines.length;
+    for (let line = 1; line <= count + 1; line += 1) {
       const inside = covered[kind].some((range) => range.first <= line && line <= range.last);
-      const left = line <= lines.length && !inside;
+      const left = line <= count && !inside;
       if (left && start === undefined) start = line;
       if (!left && start !== undefined) {
         ranges.push({ first: start, last: line - 1 });

@@ -16,7 +16,7 @@
  *   "description": "Who uses an object, with the line of code of each use: for a list of targets, or for the objects of a corpus, and who uses those users, up to the full closure inside a development (the reverse dependency graph, the impact of a change). Each use has its using object's type, name and package, for a using include the main program SAP's list names with it (one program, though an include can be part of several), the include, the line number, the code of that line and the lines before and after it that complete its ABAP statement. The users are SAP's where-used list: a use the list does not hold is not looked for. A line is found by the target's name in the user's active source, a literal too, so an indirect use, through a variable of the target's type, is not listed beside it. Where the source does not name the target the lines are SAP's.",
  *   "properties": {
  *     "index": {"type": "string", "description": "With index: the URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets."},
- *     "targets": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "With targets: the objects whose users are wanted, each { type, name }: type CLAS (class), INTF (interface), PROG (program), INCL (include), FUNC (function module, its name GROUP|FM, or the group found by a search), FUGR (function group), TABL/DT (table), TABL/DS (structure), TTYP (table type), DTEL (data element), DOMA (domain), DDLS (CDS view), VIEW/DV (dictionary view), or the ADT code of any other type the where-used list takes."},
+ *     "targets": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}, "container": {"type": "string", "enum": ["program", "function_group"]}}, "required": ["type", "name"]}, "description": "With targets: the objects whose users are wanted, each { type, name }: type CLAS (class), INTF (interface), PROG (program), INCL (include), FUNC (function module, its name GROUP|FM, or the group found by a search), FUGR (function group), TABL/DT (table), TABL/DS (structure), TTYP (table type), DTEL (data element), DOMA (domain), DDLS (CDS view), VIEW/DV (dictionary view), PROG/PX (text elements, with `container`: whose they are, program or function_group), or the ADT code of any other type the where-used list takes."},
  *     "development": {"type": "string", "description": "The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace — the scope, given in its place. A user inside it is followed to the closure; a user outside it is shown with its lines, and its own users are not searched."},
  *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With a scope: the development's packages, each with its subpackages (default the first target's main package; none for a standard target)."},
  *     "transports": {"type": "array", "items": {"type": "string"}, "description": "With a scope: the development's transport requests (default those in the first target's version history)."},
@@ -27,7 +27,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
+ *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
  *   "properties": {
  *     "evidence": {"type": "string", "description": "What the run established, from its own counts: what is missing first, where the list comes from and whether it is whole, the sources read, the lines found, and where its knowledge ends."},
  *     "cautions": {"type": "array", "items": {"type": "string"}, "description": "Only where one applies to this result: each with the number of lines it applies to."},
@@ -384,7 +384,7 @@ function incompleteOf(read, number) {
  * The objects of the transports `numbers`, as the corpus reads them: for
  * each, in order, { objects, entries, gaps } — each object { type, name }, a
  * function module's group found by a search, one for the modules of all;
- * `entries` the request's entries as it lists them; `gaps` what it lists
+ * `entries` the request's entries as it lists them, a function module's with its `group`; `gaps` what it lists
  * nameless, each function module whose group was not found, or why the
  * request itself was not read.
  */
@@ -421,8 +421,12 @@ async function transportsObjects(numbers) {
   return transports.map(({ objects, functions, entries, gaps }, at) => {
     for (const name of functions) {
       const { target, failed } = groups.get(name);
-      if (target !== undefined) objects.push({ type: target.type, name: target.name });
-      else {
+      if (target !== undefined) {
+        objects.push({ type: target.type, name: target.name });
+        for (const entry of entries) {
+          if (entry.pgmid === 'LIMU' && entry.type === 'FUNC' && entry.name === name) entry.group = { name: target.name, package: target.package ?? null };
+        }
+      } else {
         gaps.push({
           transport: numbers[at],
           object_type: 'LIMU FUNC',
@@ -565,8 +569,17 @@ const TARGET_TYPES = {
   DDLS: 'DDLS/DF',
 };
 
-/** A where-used target: { object_type, object_name }, a function module as GROUP|FM. */
-const targetKey = (target) => `${target.object_type} ${target.object_name}`;
+/** A where-used target: { object_type, object_name }, a function module as GROUP|FM, text elements with their `container`. */
+const targetKey = (target) => `${target.object_type} ${target.object_name}${target.container === undefined ? '' : ` (${target.container})`}`;
+/** Whose text elements a target PROG/PX names. */
+const CONTAINERS = new Set(['program', 'function_group']);
+
+/** The lines of standard programs and includes the development modified, by the name of the source: [first, last] each. */
+const modifiedLines = new Map();
+/** Keeps the blocks, each { first_line, last_line }, of the source `name`. */
+const keepModified = (name, blocks) => modifiedLines.set(name, [...(modifiedLines.get(name) ?? []), ...blocks.map((block) => [block.first_line, block.last_line])]);
+/** Whether line `line` of `source`, a program's or an include's name, is the development's. */
+const isModified = (source, line) => line !== null && (modifiedLines.get(source) ?? []).some(([first, last]) => first <= line && line <= last);
 
 /** The user types followed in turn: those whose own users where-used reads. */
 const FOLLOWED = new Set(['CLAS/OC', 'INTF/OI', 'PROG/P', 'PROG/I', 'FUGR/FF', 'TABL/DS', 'TABL/DT', 'TTYP/DA', 'DTEL/DE', 'DDLS/DF']);
@@ -585,11 +598,12 @@ if (args.index !== undefined) {
   indexDevelopment = index.development;
   // What the corpus lacks may be a target, or a user, that is not here.
   developmentGaps.push(...(index.gaps ?? []));
+  for (const object of index.objects) if (object.modifications !== undefined) keepModified(object.object_name, object.modifications);
   // The corpus's own objects (in its development) and what its development
-  // changes: an object read only to explain them — a standard object it
+  // changes, a standard object it modified among them: an object read only to explain them — one it
   // calls, read whole or as an outline, a plug-in of others — is no target;
   // its users are not the corpus's.
-  const read = index.objects.filter((object) => object.in_development === true || (object.kind !== undefined && object.kind !== 'enhancement'));
+  const read = index.objects.filter((object) => object.depth === 0 || object.in_development === true);
   const groups = read.filter((object) => object.object_type === 'FUGR/F');
   const groupData = await inLanes(groups, async (object, key) =>
     JSON.parse((await call('ReadResource', { uri: object.uri }, key)).text),
@@ -600,17 +614,17 @@ if (args.index !== undefined) {
       unsearched.push(`${object.object_type} ${object.object_name}`);
       continue;
     }
-    roots.push({ object_type: object.object_type, object_name: object.object_name });
+    const modified = object.kind === 'modification' || object.in_development === false;
+    roots.push({ object_type: object.object_type, object_name: object.object_name, ...(modified ? { outside: true } : {}) });
   }
   if (unsearched.length > 0) {
     gaps.push({ target: unsearched.join(', '), code: 'where_used_unserved', message: 'SAP serves no where-used list for an enhancement of this kind, so none was asked for' });
   }
   groupData.forEach((data, at) => {
-    for (const unit of data.units) {
-      if (unit.level === 'function') {
-        roots.push({ object_type: 'FUGR/FF', object_name: `${groups[at].object_name}|${unit.name}` });
-      }
-    }
+    // Its outline names every module, one whose source was refused too.
+    const named = data.elements.filter((element) => element.type.endsWith('/FF')).map((element) => element.name.toUpperCase());
+    const read = data.units.filter((unit) => unit.level === 'function').map((unit) => unit.name);
+    for (const name of new Set([...read, ...named])) roots.push({ object_type: 'FUGR/FF', object_name: `${groups[at].object_name}|${name}` });
   });
 } else {
   // A function module named without its group holds its place until its group is found.
@@ -626,8 +640,13 @@ if (args.index !== undefined) {
         unresolved.push({ at: wanted.length, name });
         wanted.push(undefined);
       }
-    } else {
+    } else if (type !== 'PROG/PX') {
       wanted.push({ object_type: type, object_name: name });
+    } else if (CONTAINERS.has(given.container)) {
+      wanted.push({ object_type: type, object_name: name, container: given.container });
+    } else {
+      // Where-used refuses a whole call for one such target: it is its own gap, the others are searched.
+      gaps.push({ target: `${type} ${name}`, code: 'container_missing', message: 'whose text elements they are is not said: container is program or function_group' });
     }
   }
   const resolved = await resolveAll(unresolved.map(({ name }) => ({ how: 'function', name })));
@@ -661,6 +680,7 @@ if (args.index === undefined) {
 let development;
 if (args.development !== undefined) {
   development = await developmentFrom(String(args.development));
+  for (const member of development.members) if (member.kind === 'modification') keepModified(member.object_name, member.blocks);
 } else if (args.packages === undefined && args.transports === undefined && args.namespace === undefined && indexDevelopment !== undefined && indexDevelopment !== null) {
   development = {
     packages: new Set(indexDevelopment.packages),
@@ -907,7 +927,7 @@ function readOf(address) {
         MACROS: 'GetLocalMacros',
         TESTCLASSES: 'GetLocalTestClass',
       }[inner];
-      return tool === undefined ? undefined : read(tool, { class_name: name }, { include: `${name} (${inner.toLowerCase()})`, address, together: false });
+      return tool === undefined ? undefined : read(tool, { class_name: name }, { include: `${name} (${inner.toLowerCase()})`, address });
     }
     case 'OO INTERFACES':
       return read('GetInterface', { interface_name: name });
@@ -1500,7 +1520,7 @@ for (const root of roots) {
     name: root.object_name,
     package: null,
     depth: 0,
-    in_development: true,
+    in_development: root.outside !== true,
     boundary: false,
   });
 }
@@ -1524,7 +1544,7 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
     try {
       const found = await call(
         'GetWhereUsed',
-        { objects: group.map((target) => ({ object_type: target.object_type, object_name: target.object_name })), detail: 'full' },
+        { objects: group.map(({ object_type, object_name, container }) => ({ object_type, object_name, ...(container === undefined ? {} : { container }) })), detail: 'full' },
         key,
       );
       return { queries: found.queries };
@@ -1612,10 +1632,11 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
       const { include, line, line_in_element, statement, element, found_by } = site;
       const own = line_in_element === undefined ? {} : { line_in_element };
       tally(site);
-      edges.push({ ...edge, include, line, ...own, statement, element, found_by });
-      const { code, ...more } = site.use;
       const part = include === null ? null : (readOf(include)?.include ?? include);
-      rows.push({ ...using, ...(part === user.object_name ? {} : { include: part }), line, ...own, ...(element === null ? {} : { element }), code, ...more });
+      const modified = !user.object_type.startsWith('CLAS') && isModified(part, line) ? { in_development: true } : {};
+      edges.push({ ...edge, include, line, ...own, statement, element, found_by, ...modified });
+      const { code, ...more } = site.use;
+      rows.push({ ...using, ...modified, ...(part === user.object_name ? {} : { include: part }), line, ...own, ...(element === null ? {} : { element }), code, ...more });
     }
     if (sites.length === 0) {
       if (absent.length === 0) facts.notInCode += 1;
@@ -1812,7 +1833,7 @@ if (usedTargets.length > 1 || usedTargets.some((target) => target.packages.lengt
 }
 
 // The answer names what is stored and how to read it (README, "What a script answers").
-const userCount = nodes.size - roots.length;
+const userCount = new Set(edges.map((edge) => edge.user)).size;
 const sized = (text) => `; ${text.length} characters`;
 const steps = [];
 if (overview !== undefined) {

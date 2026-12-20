@@ -472,7 +472,7 @@ describe('code-facts.js: the inputs', () => {
         ),
         [
           {
-            unit: 'method RUN',
+            unit: null,
             include: 'ZCL_CF',
             line: 7,
             name: 'IV_A',
@@ -481,7 +481,7 @@ describe('code-facts.js: the inputs', () => {
             visibility: null,
           },
           {
-            unit: 'method RUN',
+            unit: null,
             include: 'ZCL_CF',
             line: 7,
             name: 'RV_B',
@@ -490,7 +490,7 @@ describe('code-facts.js: the inputs', () => {
             visibility: null,
           },
           {
-            unit: 'method LCL=>TWO',
+            unit: null,
             include: 'definitions',
             line: 4,
             name: 'IV_C',
@@ -499,7 +499,7 @@ describe('code-facts.js: the inputs', () => {
             visibility: 'public',
           },
           {
-            unit: 'method LCL=>TWO',
+            unit: null,
             include: 'definitions',
             line: 4,
             name: 'IV_D',
@@ -1296,6 +1296,57 @@ describe('code-facts.js: the calls outside, the outputs, the screens', () => {
         { line: 4, kind: 'RFC', target: 'Z_C' },
         { line: 5, kind: 'asynchronous RFC', target: 'Z_D' },
         { line: 6, kind: 'background RFC', target: 'Z_E' },
+      ]);
+    },
+  );
+
+  inBoth('a file opened to be read is an input, no output', async (set) => {
+    const { rows } = await factsOf(
+      set,
+      program(
+        'REPORT zcf_main.',
+        'OPEN DATASET lv_in FOR INPUT IN TEXT MODE ENCODING DEFAULT.',
+        'OPEN DATASET lv_out FOR OUTPUT IN BINARY MODE.',
+        'OPEN DATASET lv_more FOR APPENDING IN BINARY MODE.',
+        'OPEN DATASET lv_both FOR UPDATE IN BINARY MODE.',
+      ),
+    );
+    assert.deepEqual(pick(rows('inputs'), 'line', 'kind', 'name'), [
+      { line: 2, kind: 'file', name: 'lv_in' },
+    ]);
+    assert.deepEqual(
+      rows('outputs').map((row) => row.target),
+      ['lv_out', 'lv_more', 'lv_both'],
+    );
+  });
+
+  inBoth(
+    'a parameter of a method a unit declares names that unit, and the method in of',
+    async (set) => {
+      const include = '/sap/bc/adt/oo/classes/zcl_cf/source/main';
+      const { rows } = await factsOf(set, [
+        {
+          type: 'CLAS/OC',
+          name: 'ZCL_CF',
+          units: [
+            {
+              level: 'declarations',
+              part: 'ZCL_CF',
+              text: [
+                'CLASS zcl_cf DEFINITION PUBLIC.',
+                '  PUBLIC SECTION.',
+                '    METHODS run IMPORTING iv_a TYPE i.',
+                'ENDCLASS.',
+              ],
+              segments: [
+                { include, first_line: 1, last_line: 4, unit_line: 1 },
+              ],
+            },
+          ],
+        },
+      ]);
+      assert.deepEqual(pick(rows('inputs'), 'unit', 'line', 'of', 'name'), [
+        { unit: 'declarations ZCL_CF', line: 3, of: 'RUN', name: 'IV_A' },
       ]);
     },
   );

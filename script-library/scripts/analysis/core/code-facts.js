@@ -1,7 +1,7 @@
 /**
  * @script code-facts
  * @description Extracts the facts a specification is written from out of a corpus's code — the
- * inputs (selection screen fields, parameters of function modules and public methods), the
+ * inputs (selection screen fields, parameters of function modules and public methods, files read), the
  * database tables with their access, the messages, the authorization checks, the external calls
  * (RFC, SUBMIT, transactions, update task), every call of a function module, the calls into
  * enhancements (BAdIs, customer functions), the outputs (lists, ALV, files, forms, mail, IDocs),
@@ -21,7 +21,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the tables, their counts and how far they go (evidence). overview_uri, to read first: each table with its URI, its rows and their kinds, and per object how many rows of each table it has, its database tables by access, authorization objects and message classes. Each table is a resource of its own, { corpus, table, columns, macros, rows }, one row a line, absent where it has no row: inputs, data, messages, authorizations, external_calls, function_calls, enhancement_calls, outputs, flow, conditions, screens. Every row has object, unit, include, line and code, the statement as written (of a chain, its keyword and the one part), then the table's own columns, which `columns` explains; dynamic: true where a name is held in a variable, the name then null; macro where the statement stands in a macro's definition, the places that call the macro under `macros`. facts_uri: the same list of tables with every macro, for a script. gaps_uri, where something is missing: what and why — code the corpus does not hold, a database write whose table the code alone cannot prove, a message without a known class, a BAdI the code does not name. counts: the rows by table. resources lists each resource with a line saying what it holds, and next the steps that read on.",
+ *   "description": "The URIs of the tables, their counts and how far they go (evidence). overview_uri, to read first: each table with its URI, its rows and their kinds, and per object how many rows of each table it has, its database tables by access, authorization objects and message classes. Each table is a resource of its own, { corpus, table, columns, macros, rows }, one row a line, absent where it has no row: inputs, data, messages, authorizations, external_calls, function_calls, enhancement_calls, outputs, flow, conditions, screens. Every row has object, unit, include, line and code, the statement as written (of a chain, its keyword and the one part), in_development: true on a line the development modified in a standard object, then the table's own columns, which `columns` explains; dynamic: true where a name is held in a variable, the name then null; macro where the statement stands in a macro's definition, the places that call the macro under `macros`. facts_uri: the same list of tables with every macro, for a script. gaps_uri, where something is missing: what and why — code the corpus does not hold, a database write whose table the code alone cannot prove, a message without a known class, a BAdI the code does not name. counts: the rows by table. resources lists each resource with a line saying what it holds, and next the steps that read on.",
  *   "properties": {
  *     "evidence": {"type": "string", "description": "What the run established, from its own counts: what is missing first, the code read, the rows found, and where its knowledge ends."},
  *     "overview_uri": {"type": "string"},
@@ -411,6 +411,19 @@ const includeName = (address) => {
 };
 
 const index = JSON.parse(await readText(args.index, 0));
+/** The lines of standard sources the development modified, by the include's name: [first, last] each. */
+const modifiedLines = new Map();
+for (const object of index.objects) {
+  for (const block of object.modifications ?? []) {
+    for (const { include, first_line, last_line } of block.held_by) {
+      const name = includeName(include);
+      modifiedLines.set(name, [...(modifiedLines.get(name) ?? []), [first_line, last_line]]);
+    }
+  }
+}
+/** Whether line `line` of `include` is the development's in a standard object. */
+const isModified = (include, line) => (modifiedLines.get(include) ?? []).some(([first, last]) => first <= line && line <= last);
+
 /** Each object's resource: its outline, its declarations and its units. */
 const objectData = await inLanes(index.objects, async (object, key) =>
   JSON.parse(await readText(object.uri, key)),
@@ -787,13 +800,20 @@ const OUTPUT_CLASSES = new Map([
   ['CL_BCS', 'mail'], ['CL_BCS_MESSAGE', 'mail'],
 ]);
 
+/** Whether OPEN DATASET opens its file to be read alone: FOR INPUT. */
+const opensForInput = (tokens, depths) => {
+  const at = find(tokens, depths, ['FOR'], 3);
+  return at !== -1 && word(tokens, at + 1) === 'INPUT';
+};
+
 /** What a statement puts out: { kind, target }; undefined for none. A list's WRITE, SKIP and ULINE have `list`. */
 function outputOf(tokens, depths) {
   const [first, second] = [tokens[0].v, word(tokens, 1)];
   if (isKeyword(tokens)) {
     if (first === 'WRITE') return find(tokens, depths, ['TO']) === -1 ? { kind: 'list', target: null, list: true } : undefined;
     if (first === 'ULINE' || first === 'SKIP') return { kind: 'list', target: null, list: true };
-    if ((first === 'OPEN' || first === 'DELETE') && second === 'DATASET') return { kind: 'file', target: tokens[2]?.raw ?? null };
+    if (first === 'DELETE' && second === 'DATASET') return { kind: 'file', target: tokens[2]?.raw ?? null };
+    if (first === 'OPEN' && second === 'DATASET' && !opensForInput(tokens, depths)) return { kind: 'file', target: tokens[2]?.raw ?? null };
     if (first === 'TRANSFER') {
       const to = find(tokens, depths, ['TO']);
       return to === -1 ? undefined : { kind: 'file', target: tokens[to + 1]?.raw ?? null };
@@ -1209,6 +1229,7 @@ const isVariableOf = (at, unit, name) =>
 /** Adds a row to `table`: the place, the code, the table's own columns, and the macro its statement stands in. */
 function row(table, { where, text, macro }, columns, place = {}) {
   const made = { ...where, code: text, ...place, ...columns, ...(macro === undefined ? {} : { macro }) };
+  if (!made.object.startsWith('CLAS') && isModified(made.include, made.line)) made.in_development = true;
   rowsOf[table].push(made);
   return made;
 }
@@ -1375,7 +1396,7 @@ function methodInputs(statement, owner, section) {
   if (method === undefined || !isKeyword(tokens) || section === 'PROTECTED' || section === 'PRIVATE') return;
   const name = owner === undefined ? method : `${owner}=>${method}`;
   for (const { tokens: own, ...parameter } of parametersOf(tokens)) {
-    row('inputs', { where: { ...where, unit: `method ${name}`, line: lineOf(own[0].line) ?? where.line }, text: written(own), macro }, {
+    row('inputs', { where: { ...where, line: lineOf(own[0].line) ?? where.line }, text: written(own), macro }, {
       kind: 'method parameter',
       of: name,
       ...parameter,
@@ -1433,6 +1454,7 @@ for (const statement of statements) {
 
   const field = selectionField(tokens);
   if (field !== undefined) row('inputs', statement, field);
+  if (first === 'OPEN' && word(tokens, 1) === 'DATASET' && isKeyword(tokens) && opensForInput(tokens, depths)) row('inputs', statement, { kind: 'file', name: tokens[2]?.raw ?? null });
   if (first === 'FUNCTION' && word(tokens, 1) !== undefined && isKeyword(tokens)) {
     for (const { tokens: own, ...parameter } of parametersOf(tokens)) {
       row('inputs', { ...statement, text: written(own) }, { kind: 'function parameter', of: word(tokens, 1), ...parameter }, { line: lineOf(own[0].line) });
@@ -1514,7 +1536,7 @@ objectData.forEach((data, at) => {
       const inside = declares({ tokens });
       const alone = scope.name === undefined && ['METHODS', 'CLASS-METHODS'].includes(word(tokens, 0));
       if (!inside && !alone) continue;
-      const where = { object: ids[at], unit: '', include: include === undefined || include === null ? null : includeName(include), line: lineOf(statement.line) };
+      const where = { object: ids[at], unit: null, include: include === undefined || include === null ? null : includeName(include), line: lineOf(statement.line) };
       if (!facts[at].includes.includes(where.include)) facts[at].includes.push(where.include);
       const key = `${where.include}\n${where.line}\n${statement.text}\n1`;
       if (facts[at].seen.has(key)) continue;
@@ -1585,8 +1607,8 @@ for (const { unit, at, text } of read) {
 
 /** The columns of every table, and of each its own. */
 const COLUMNS = {
-  all: 'object, then unit (object + " / " + unit is the id excerpt.js takes), include and line there; code: the statement as written, of a chain its keyword and the one part; dynamic: true where a name is held in a variable, the name null; macro: the macro whose definition holds the statement, its calls under macros; enhancement: the enhancement whose source code plug-in holds the statement, its include and line those of the plug-in',
-  inputs: 'kind (parameter, select-option, function parameter, method parameter); name; type as written; obligatory, default, shown_as, no_display of a selection field; of, direction, optional, default of a parameter; visibility of the method of a parameter: public, or null where its section is not known',
+  all: 'object, then unit (object + " / " + unit is the id excerpt.js takes, unit null where the corpus has none with the line), include and line there; in_development: true where the line is one the development modified in a standard object; code: the statement as written, of a chain its keyword and the one part; dynamic: true where a name is held in a variable, the name null; macro: the macro whose definition holds the statement, its calls under macros; enhancement: the enhancement whose source code plug-in holds the statement, its include and line those of the plug-in',
+  inputs: 'kind (parameter, select-option, function parameter, method parameter, file: one opened to be read); name, of a file the expression as written; type as written; obligatory, default, shown_as, no_display of a selection field; of, direction, optional, default of a parameter; visibility of the method of a parameter: public, or null where its section is not known',
   data: 'table; access (read, insert, update, modify, delete, native SQL); cluster: a data cluster in that table; unproven: the code alone does not prove the name is a table of the database',
   messages: 'class, type, number; class_from where the statement names no class; free_text for a text given in place of a message',
   authorizations: 'authorization_object; fields, each { id, field } with the value as written or { id, dummy }; for_user',
@@ -1656,7 +1678,7 @@ function tally(rows, column) {
 
 /** What a table holds, in a line. */
 const HOLDS = {
-  inputs: 'the fields of the selection screens and the parameters of function modules and public methods',
+  inputs: 'the fields of the selection screens, the parameters of function modules and public methods, and the files opened to be read',
   data: 'the tables and views of the database, each access a row',
   messages: 'the messages with class, type and number',
   authorizations: 'the authorization checks with object, fields and values',
@@ -1749,7 +1771,7 @@ function evidenceOf() {
   const lines = read.reduce((sum, each) => sum + (each.text === '' ? 0 : each.text.split('\n').length), 0);
   said.push(`The code of ${some(read.length, 'unit')} of ${some(new Set(read.map((each) => each.at)).size, 'object')} was read from the corpus: ${some(lines, 'line')}, ${some(statements.length, 'statement')}.`);
   said.push(`The tables hold ${some(TABLES.reduce((sum, table) => sum + counts[table], 0), 'row')}: ${TABLES.map((table) => `${counts[table]} ${table}`).join(', ')}.`);
-  const outlines = index.objects.filter((object) => object.boundary).length;
+  const outlines = index.objects.filter((object) => object.boundary && object.kind === undefined).length;
   if (outlines > 0) said.push(`${some(outlines, 'object')} outside the development ${outlines === 1 ? 'is' : 'are'} in the corpus as an outline only and gave no row.`);
   const dynamic = TABLES.reduce((sum, table) => sum + rowsOf[table].filter((each) => each.dynamic).length, 0);
   if (dynamic > 0) said.push(`${some(dynamic, 'row names', 'rows name')} something held in a variable.`);

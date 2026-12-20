@@ -442,7 +442,7 @@ Reads ABAP code unit by unit — from a root object, a package, a transport, a l
 - `root`: With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.
 - `development`: With development: the URI of a development (development.js's development_uri; a corpus index is refused: it does not keep the members and the request entries). It is the development as it was when development.js ran. Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in — or a scope (packages, transports, namespace) in its place. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace.
 - `packages`: With root and a scope: the development's packages, each with its subpackages (default the root's main package; none for a standard root).
-- `transports`: With root and a scope: the development's transport requests (default those in the root's version history in the core script; the compact script takes none by default).
+- `transports`: With root and a scope: the development's transport requests (default those in the root's version history).
 - `namespace`: With root and a scope: the development's namespace (default the root's: /NS/, Z or Y; none for standard).
 - `depth`: With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object (for a standard root: the root, its logical database and what the root calls, and what the logical database calls as outlines).
 - `subpackages`: With package: read its subpackages' objects too (default false).
@@ -457,7 +457,7 @@ Finds every object that uses the given one — a class (CLAS), interface (INTF),
 - `targets`: With targets: the objects whose users are wanted, each { type, name }: type CLAS (class), INTF (interface), PROG (program), INCL (include), FUNC (function module, its name GROUP|FM, or the group found by a search), FUGR (function group), TABL/DT (table), TABL/DS (structure), TTYP (table type), DTEL (data element), DOMA (domain), DDLS (CDS view), VIEW/DV (dictionary view), or the ADT code of any other type the where-used list takes.
 - `development`: The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace — the scope, given in its place. A user inside it is followed to the closure; a user outside it is shown with its lines, and its own users are not searched.
 - `packages`: With a scope: the development's packages, each with its subpackages (default the first target's main package; none for a standard target).
-- `transports`: With a scope: the development's transport requests (default those in the first target's version history in the core script; the compact script takes none by default).
+- `transports`: With a scope: the development's transport requests (default those in the first target's version history).
 - `namespace`: With a scope: the development's namespace (default the first target's).
 - `depth`: At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).
 
@@ -468,7 +468,7 @@ Computes a development (packages, namespace, transports, members) from a root or
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `root`: With root: the object the development is around, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module); give this or packages.
 - `packages`: With packages (or beside root): the development's packages, each with its subpackages (default the root's main package; none for a standard root: SAP's packages are no development).
-- `transports`: The development's transport requests (default those in the root's version history in the core script; the compact script takes none by default).
+- `transports`: The development's transport requests (default those in the root's version history).
 - `namespace`: The development's namespace (default the root's: /NS/, Z or Y; none for standard).
 - `name`: The development's name, which starts its resource's description (default the root, else the first package).
 

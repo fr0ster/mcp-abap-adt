@@ -24,7 +24,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code (each line behind its number in its include, `196: code`, after a line `## <INCLUDE>`), and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.",
+ *   "description": "The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code (each line behind its number in its include, `196: code`, after a line `## <INCLUDE>`), and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, modifications of a standard object (the development's: its blocks, each with the units that hold it), with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.",
  *   "properties": {
  *     "index_uri": {"type": "string"},
  *     "overview_uri": {"type": "string"},
@@ -658,6 +658,11 @@ function usesOf(tokens) {
 
 /** The kinds of use a local class or interface of the object may answer: never a program or a function. */
 const CLASS_KINDS = new Set(['static', 'new', 'cast', 'type-ref', 'create-object', 'inherits', 'interface']);
+/** The built-in types: what a reference or NEW names with one is a data reference, no class. */
+const BUILT_IN_TYPES = new Set([
+  'ANY', 'B', 'C', 'CLIKE', 'CSEQUENCE', 'D', 'DATA', 'DECFLOAT', 'DECFLOAT16', 'DECFLOAT34', 'F', 'I', 'INT8', 'N', 'NUMERIC',
+  'P', 'S', 'SIMPLE', 'STRING', 'T', 'TABLE', 'UTCLONG', 'X', 'XSEQUENCE', 'XSTRING',
+]);
 
 // ---- the scope ------------------------------------------------------------
 
@@ -943,7 +948,7 @@ function referencesOf(texts, localNames) {
     for (const statement of statementsOf(text)) {
       for (const used of usesOf(statement.tokens)) {
         if (NOT_OBJECTS.has(used.name)) continue;
-        if (CLASS_KINDS.has(used.kind) && localNames.has(used.name)) continue;
+        if (CLASS_KINDS.has(used.kind) && (localNames.has(used.name) || BUILT_IN_TYPES.has(used.name))) continue;
         refs.push({ kind: used.kind, name: used.name });
       }
     }
@@ -1771,7 +1776,7 @@ const requestEntries = [];
  * The objects of the transports `numbers`, as the corpus reads them: for
  * each, in order, { objects, entries, gaps } — each object { type, name }, a
  * function module's group found by a search, one for the modules of all;
- * `entries` the request's entries as it lists them; `gaps` what it lists
+ * `entries` the request's entries as it lists them, a function module's with its `group`; `gaps` what it lists
  * nameless, each function module whose group was not found, or why the
  * request itself was not read.
  */
@@ -1808,8 +1813,12 @@ async function transportsObjects(numbers) {
   return transports.map(({ objects, functions, entries, gaps }, at) => {
     for (const name of functions) {
       const { target, failed } = groups.get(name);
-      if (target !== undefined) objects.push({ type: target.type, name: target.name });
-      else {
+      if (target !== undefined) {
+        objects.push({ type: target.type, name: target.name });
+        for (const entry of entries) {
+          if (entry.pgmid === 'LIMU' && entry.type === 'FUNC' && entry.name === name) entry.group = { name: target.name, package: target.package ?? null };
+        }
+      } else {
         gaps.push({
           transport: numbers[at],
           object_type: 'LIMU FUNC',
@@ -2130,6 +2139,10 @@ function markedBlocks(text) {
  */
 const droppedRequests = [];
 
+/** Why no modification is known where the development has no request. */
+const NO_REQUESTS =
+  'what the development modifies in standard objects is not known: modifications are found through the entries of its transport requests, and no request of it is known';
+
 /**
  * The standard sources the development's requests carry (outside its
  * namespace: an include or a program), each read once and its marked
@@ -2146,6 +2159,9 @@ const droppedRequests = [];
  * not read), `read_failed` (its source was refused: a gap that names it).
  */
 async function modifiedSources() {
+  if (development.transports.length === 0 && (development.packages.size > 0 || development.namespace !== undefined)) {
+    developmentGaps.push({ code: 'modifications_unknown', message: NO_REQUESTS });
+  }
   // The development read them: its blocks, what they counted and why the others were dropped.
   const saved = development.modified;
   if (saved !== undefined) Object.assign(markers, saved.markers);
@@ -2272,18 +2288,55 @@ async function developmentArg(root) {
   return developmentOf(root, { packages: args.packages, transports: args.transports, namespace: args.namespace });
 }
 
+/** Whether the units of `each` are the code of objects, not of a modification or an enhancement. */
+const isHostCode = (each) => each.kind === undefined;
+
 /**
- * The modifications as corpus units: each marked block of the
- * development's requests a unit, the rest of the source one step outside
- * the development; a source marked by another development's requests
- * alone is listed outside it as a foreign modification, no code read.
+ * Where the units of `read` hold the lines `first` to `last` of the program
+ * or include `name`: { unit, uri, include, first_line, last_line } each;
+ * undefined where they do not hold them all. A class of that name is none.
  */
-async function readModifications() {
+function heldIn(read, name, first, last) {
+  const held = read.filter(isHostCode).flatMap((each) =>
+    each.units.flatMap((unit) =>
+      unit.segments
+        .filter((segment) => segment.first_line <= last && segment.last_line >= first && !segment.include.includes('/oo/') && sourceName(segment.include) === name)
+        .map((segment) => ({
+          unit: unit.unit,
+          uri: unit.uri,
+          include: segment.include,
+          first_line: Math.max(first, segment.first_line),
+          last_line: Math.min(last, segment.last_line),
+        })),
+    ),
+  );
+  for (let line = first; line <= last; line += 1) {
+    if (!held.some((each) => each.first_line <= line && line <= each.last_line)) return undefined;
+  }
+  return held;
+}
+
+/**
+ * The modifications, the development's own: each block its requests marked
+ * is the development's, the rest of the source is not. A block is a unit;
+ * one in a source `read` holds whole is no second unit, its lines stay in
+ * the units that hold them. `modifications` lists every block with
+ * `held_by`, the units with its lines. A source marked by another
+ * development's requests alone is listed outside as a foreign modification,
+ * no code read.
+ */
+async function readModifications(read) {
   const sources = await modifiedSources();
   return inLanes(sources, async ({ object, own, foreign }, key) => {
     const main = object.type.slice(0, 4);
     const units = [];
+    const modifications = [];
     for (const block of own) {
+      const held = heldIn(read, object.name, block.first_line, block.last_line);
+      if (held !== undefined) {
+        modifications.push({ ...blockFacts(block), held_by: held });
+        continue;
+      }
       const unit = `${main} ${object.name} / modification ${block.first_line}`;
       const description = `${unit}: ${block.kind} ${block.request}`;
       const segments = [{ include: object.name, first_line: block.first_line, last_line: block.last_line, unit_line: 1 }];
@@ -2300,13 +2353,16 @@ async function readModifications() {
         kind: block.kind,
         request: block.request,
         complete: true,
+        in_development: true,
         segments,
       });
+      const place = { include: object.name, first_line: block.first_line, last_line: block.last_line };
+      modifications.push({ ...blockFacts(block), held_by: [{ unit, uri, ...place }] });
     }
     const kind = own.length > 0 ? 'modification' : 'foreign-modification';
     const description =
       kind === 'modification'
-        ? `${main} ${object.name} / object ${object.name}: modifications, outside the development`
+        ? `${main} ${object.name} / object ${object.name}: modifications of the development`
         : `${main} ${object.name} / object ${object.name}: modified by another development's requests`;
     const uri = await write(
       JSON.stringify({
@@ -2316,6 +2372,7 @@ async function readModifications() {
         elements: [],
         declarations: [],
         units,
+        ...(own.length > 0 ? { modifications } : {}),
         foreign_blocks: foreign.map(blockFacts),
       }),
       description,
@@ -2327,7 +2384,9 @@ async function readModifications() {
       depth: null,
       boundary: true,
       kind,
+      ...(own.length > 0 ? { inside: true } : {}),
       changes: `${object.type} ${object.name}`,
+      ...(own.length > 0 ? { modifications } : {}),
       object: { object_type: object.type, object_name: object.name, uri, description, units: units.length },
       units,
       gaps: [],
@@ -2605,12 +2664,15 @@ function positionOf(uri) {
 
 /**
  * Where a plug-in the list of `host` names hooks in: the anchor of its entry
- * there, undefined, with a gap, where it has none.
+ * there, undefined where it has none; with a gap where it names no position.
  */
 function hookedAt(host, name, [anchor] = []) {
   if (anchor === undefined) {
     modificationGaps.push({ ...gapOfHost(host), code: 'enhancement_places_unread', message: `its list names no place of the source code plug-in ${name}` });
     return undefined;
+  }
+  if (anchor.position_uri === undefined) {
+    modificationGaps.push({ ...gapOfHost(host), code: 'enhancement_places_unread', message: `its list names no position of the source code plug-in ${name}` });
   }
   return {
     ...(anchor.position_uri === undefined ? {} : positionOf(anchor.position_uri)),
@@ -2630,9 +2692,10 @@ const pluginsKept = new Map();
  * development holds (its requests', or its package hierarchy's — their
  * packages in one batch). Each is a unit of its own, its source the list's
  * or, where that carries none, the read's by its name; with neither it is
- * listed unread, a gap. `held`: what `developmentEnhancements` answered.
+ * listed unread, a gap. `held`: what `developmentEnhancements` answered;
+ * `known`: entries made before, a plug-in of one at its object is not read again.
  */
-async function readEnhancements(hosts, held) {
+async function readEnhancements(hosts, held, known = []) {
   if (hosts.length === 0) return [];
   // One entry per host, in the order asked, one SAP refused with its error.
   const answer = await mcp.call(
@@ -2667,6 +2730,7 @@ async function readEnhancements(hosts, held) {
   for (const { host, enhancements } of listed) {
     for (const enhancement of enhancements) {
       const name = String(enhancement.name ?? '').toUpperCase();
+      if (known.some((each) => each.item.name === name && each.changes === host.owner)) continue;
       if (!byName.has(name)) byName.set(name, { name, rows: [] });
       const { rows } = byName.get(name);
       rows.push({ host, anchors: enhancement.anchors, text: enhancement.sourceCode || undefined });
@@ -2777,18 +2841,31 @@ async function readWhole(objects) {
   return read.filter((each) => each.failed === undefined);
 }
 
-/** The enhancements of `read`, the corpus read so far: the plug-ins in its sources, the development's others, and those in the classes these are implemented by. */
+/**
+ * The enhancements of `read`, the corpus read so far: the plug-ins in its
+ * sources, the development's others, and those in the classes these are
+ * implemented by. Such a class `read` holds as an outline alone takes the
+ * outline's place, read whole.
+ */
 async function enhancementsOf(read) {
   const held = await developmentEnhancements();
   const found = await readEnhancements(hostsOf(read), held);
   const others = await listEnhancements(
     new Set(found.map((each) => each.item.name)),
-    new Set([...read, ...found].map((each) => objectKey(each.item))),
+    new Set([...read.filter((each) => each.boundary !== true), ...found].map((each) => objectKey(each.item))),
     held,
   );
-  return [...found, ...others, ...(await readEnhancements(hostsOf(others), held))];
+  const places = new Map(read.flatMap((each, at) => (each.boundary === true && each.kind === undefined ? [[objectKey(each.item), at]] : [])));
+  const added = [];
+  for (const each of others) {
+    const at = each.kind === undefined ? places.get(objectKey(each.item)) : undefined;
+    if (at === undefined) added.push(each);
+    else read[at] = { ...each, item: read[at].item, depth: read[at].depth };
+  }
+  return [...found, ...added, ...(await readEnhancements(hostsOf(others), held, found))];
 }
 
+/** The hops read. */
 const byDepth = [];
 const unresolved = [];
 const walkGaps = [];
@@ -2872,12 +2949,7 @@ if (args.root !== undefined) {
     }
     const done = read.filter((each) => each.failed === undefined);
     results.push(...done);
-    byDepth.push({
-      depth,
-      objects: done.length,
-      units: done.reduce((sum, each) => sum + each.units.length, 0),
-      boundary: done.filter((each) => each.boundary).length,
-    });
+    byDepth.push(depth);
     if (!follow) break;
     const next = new Map();
     const reach = (target, via) => {
@@ -2920,7 +2992,7 @@ if (args.root !== undefined) {
   }
   // What the development changes in standard objects: its modifications,
   // read by their marks, and its enhancement implementations.
-  results.push(...(await readModifications()).filter((each) => each !== undefined));
+  results.push(...(await readModifications(results)));
   results.push(...(await enhancementsOf(results)));
 } else if (args.development !== undefined) {
   // The development's own objects of code, then what it changes in
@@ -2936,7 +3008,7 @@ if (args.root !== undefined) {
     }
   }
   results.push(...(await readWhole(objects)));
-  results.push(...(await readModifications()));
+  results.push(...(await readModifications(results)));
   results.push(...(await enhancementsOf(results)));
 } else {
   results.push(...(await readWhole(objects)));
@@ -2953,6 +3025,15 @@ const units = results.flatMap((each) => each.units);
 const distinctGaps = (gaps) => [...new Map(gaps.map((gap) => [JSON.stringify(gap), gap])).values()];
 const gaps = distinctGaps([...scopeGaps, ...results.flatMap((each) => each.gaps), ...walkGaps, ...developmentGaps, ...modificationGaps]);
 const candidates = results.flatMap((each) => each.candidates);
+
+/** The objects that hold the code of the development's modifications in their own units. */
+const modifiedHosts = new Set(results.flatMap((each) => (each.modifications ?? []).flatMap((block) => block.held_by.map(({ unit }) => unit.slice(0, unit.indexOf(' / '))))));
+/** Whether an object is the development's: the root asked for too, but a standard one the development modifies is not, its marked lines are. */
+function isOwn(each) {
+  if (each.inside !== undefined) return each.inside;
+  if (each.boundary === true || each.own === true) return false;
+  return each.depth !== 0 || development === undefined || args.root === undefined || !modifiedHosts.has(`${each.item.type.slice(0, 4)} ${each.item.name}`) || inside(development, each.item);
+}
 
 const candidatesUri = await write(
   JSON.stringify({ corpus, candidates }),
@@ -2985,14 +3066,18 @@ const indexUri = await write(
       ...each.object,
       depth: each.depth,
       package: each.item.package ?? looked.get(objectKey(each.item)) ?? null,
-      in_development: each.inside === undefined ? each.boundary !== true && each.own !== true : each.inside,
+      in_development: isOwn(each),
       boundary: each.boundary === true,
       ...(each.kind === undefined ? {} : { kind: each.kind, changes: each.changes }),
+      ...(each.modifications === undefined ? {} : { modifications: each.modifications }),
       ...(each.implementation === undefined ? {} : { implementation: each.implementation }),
       ...(args.root !== undefined ? { via: each.item.via } : {}),
     })),
     ...(args.root !== undefined
-      ? { development: developmentEntry(development), by_depth: byDepth, not_followed: unresolved }
+      ? { development: developmentEntry(development), by_depth: byDepth.map((depth) => {
+          const at = results.filter((each) => each.depth === depth);
+          return { depth, objects: at.length, units: at.reduce((sum, each) => sum + each.units.length, 0), boundary: at.filter((each) => each.boundary).length };
+        }), not_followed: unresolved }
       : args.development !== undefined
         ? { development: developmentEntry(development) }
         : {}),
@@ -3012,7 +3097,8 @@ const indexUri = await write(
 // not a scan of the index.
 const ROLES_BY_TYPE = { 'FUGR/F': 'function group', 'CLAS/OC': 'class', 'INTF/OI': 'interface', 'PROG/P': 'program' };
 function roleOf(each) {
-  if (each.kind !== undefined) return each.inside === false ? `foreign-${each.kind}` : each.kind;
+  if (each.kind === 'enhancement' && each.inside === false) return 'foreign-enhancement';
+  if (each.kind !== undefined) return each.kind;
   if (args.root === undefined) return 'object';
   if (each.depth === 0) return 'root';
   if (each.item.via?.kind === 'logical-database' && each.depth === 1) return 'logical database';
@@ -3041,7 +3127,8 @@ function holdsOf(each) {
   const via = each.item.via;
   const reached = via ? `, from ${via.from.slice(via.from.indexOf(' ') + 1)} by ${via.kind} ${via.name}` : '';
   if (each.boundary === true && each.kind === undefined) return `outline only${reached}`;
-  return `${each.object.units} units${reached}`;
+  const elsewhere = (each.modifications ?? []).filter((block) => block.held_by.some(({ unit }) => !each.units.some((own) => own.unit === unit))).length;
+  return `${each.object.units} units${elsewhere === 0 ? '' : `, ${elsewhere} modifications in units of the source read whole`}${reached}`;
 }
 /** The roles whose includes the overview names: the root's own code; a called object's are in its resource. */
 const INCLUDES_SHOWN = new Set(['root', 'logical database', 'own', 'object']);

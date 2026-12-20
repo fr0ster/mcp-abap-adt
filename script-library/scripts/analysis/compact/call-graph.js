@@ -14,7 +14,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (`<corpus> / call graph of <TYPE> <OBJECT>`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (`<corpus> / call graph of <TYPE> <OBJECT>`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "overview_uri": {"type": "string"},
@@ -392,6 +392,16 @@ if (args.development !== undefined) {
         requested.has(`${object.object_type} ${object.object_name}`));
   }
 }
+/** The lines of standard sources the development modified, by the include as the units name it: [first, last] each. */
+const modifiedLines = new Map();
+for (const object of index.objects) {
+  for (const block of object.modifications ?? []) {
+    for (const { include, first_line, last_line } of block.held_by) modifiedLines.set(include, [...(modifiedLines.get(include) ?? []), [first_line, last_line]]);
+  }
+}
+/** Whether line `line` of `include` is the development's in a standard object. */
+const isModified = (include, line) => (modifiedLines.get(include) ?? []).some(([first, last]) => first <= line && line <= last);
+
 /** Each object's resource: its outline, its declarations and its units. */
 const objectData = await inLanes(index.objects, async (object, key) =>
   JSON.parse(await readText(object.uri, key)),
@@ -431,9 +441,9 @@ const methods = new Map();
 const forms = new Map();
 const functions = new Map();
 const objectIds = new Set(index.objects.map((object) => objectId(object.object_type, object.object_name)));
-/** Whether each object of the corpus is inside the development, by its id. */
+/** Whether each object of the corpus is inside the development, by its id: a standard one it modifies is not. */
 const insideIds = new Map(
-  index.objects.map((object) => [objectId(object.object_type, object.object_name), object.in_development === undefined ? true : object.in_development]),
+  index.objects.filter((object) => object.kind !== 'modification').map((object) => [objectId(object.object_type, object.object_name), object.in_development === undefined ? true : object.in_development]),
 );
 for (const unit of units) {
   const owner = objectId(unit.object_type, unit.object_name);
@@ -445,7 +455,7 @@ for (const unit of units) {
     part: unit.part,
     uri: unit.uri,
     in_corpus: true,
-    in_development: insideIds.has(owner) ? insideIds.get(owner) : true,
+    in_development: unit.in_development === true || (insideIds.has(owner) ? insideIds.get(owner) : true),
     boundary: false,
     complete: unit.complete,
   });
@@ -558,10 +568,72 @@ function programObject(name) {
   return ids.find((id) => objectIds.has(id)) ?? ids.find(isUnread);
 }
 
-/** The node `CLASS=>METHOD` reaches from the object `owner`: a local class first, then a global one. */
+/**
+ * The superclass of each class the corpus holds the definition of, by
+ * `OBJECT ID|CLASS`: { owner, name }, null for a class with none.
+ */
+const superclasses = new Map();
+for (const { unit, text } of texts) {
+  const owner = objectId(unit.object_type, unit.object_name);
+  if (!text.toUpperCase().includes('DEFINITION')) continue;
+  for (const { tokens } of statementsOf(text)) {
+    if (word(tokens, 0) !== 'CLASS' || word(tokens, 2) !== 'DEFINITION') continue;
+    if (tokens.some((_token, at) => word(tokens, at) === 'DEFERRED' || word(tokens, at) === 'LOAD')) continue;
+    const from = tokens.findIndex((_token, at) => word(tokens, at) === 'INHERITING' && word(tokens, at + 1) === 'FROM');
+    superclasses.set(`${owner}|${word(tokens, 1)}`, from === -1 ? null : word(tokens, from + 2));
+  }
+}
+/** The methods each boundary class's outline names, by its id. */
+const boundaryMethods = new Map(
+  index.objects.flatMap((object, at) =>
+    object.boundary && object.object_type === 'CLAS/OC'
+      ? [[objectId(object.object_type, object.object_name), new Set((objectData[at].elements ?? []).filter((element) => element.type === 'CLAS/OM').map((element) => element.name.toUpperCase()))]]
+      : [],
+  ),
+);
+
+/**
+ * The method `CLASS=>METHOD` as the class inherits it, called from the object
+ * `owner`: { node } the implementation, in the class or the nearest
+ * superclass the corpus holds; { ends } the class the chain ends at with the
+ * method not found, where the corpus holds the called class's definition;
+ * neither where it does not.
+ */
+function inherited(owner, className, method) {
+  const seen = new Set();
+  let at = className;
+  let from = owner;
+  for (;;) {
+    const local = superclasses.has(`${from}|${at}`) || methods.has(`${from}|${at}|${method}`) ? from : `CLAS ${at}`;
+    const id = `${local}|${at}`;
+    const known = methods.get(`${id}|${method}`);
+    if (known !== undefined) return { node: known };
+    const outlined = boundaryMethods.get(local);
+    if (outlined?.has(method)) return { node: boundaryNode(local, 'method', method) };
+    const above = superclasses.get(id);
+    if (seen.has(id) || above === undefined || above === null) return seen.size === 0 && above === undefined && outlined === undefined ? {} : { ends: at };
+    seen.add(id);
+    at = above;
+    from = local;
+  }
+}
+
+/**
+ * The node `CLASS=>METHOD` reaches from the object `owner`: a local class
+ * first, then a global one; an inherited method is its superclass's. Where the
+ * chain of superclasses leaves the corpus, or ends, without the method the
+ * node has `implementation: null` and `searched_to`, the class it ends at.
+ */
 function staticMethod(owner, className, method) {
-  const known = methods.get(`${owner}|${className}|${method}`) ?? methods.get(`CLAS ${className}|${className}|${method}`);
-  if (known !== undefined) return known;
+  const { node, ends } = inherited(owner, className, method);
+  if (node !== undefined) return node;
+  if (ends !== undefined) {
+    const id = boundaryIds.has(`CLAS ${className}`)
+      ? boundaryNode(`CLAS ${className}`, 'method', method)
+      : outside(`${className} / method ${method}`, { object_type: null, object_name: className, level: 'method', part: method });
+    Object.assign(nodes.get(id), { implementation: null, searched_to: ends });
+    return id;
+  }
   for (const kind of ['CLAS', 'INTF']) {
     if (boundaryIds.has(`${kind} ${className}`)) return boundaryNode(`${kind} ${className}`, 'method', method);
   }
@@ -590,8 +662,11 @@ const CONSTRUCTORS = new Set([
 const edges = new Map();
 const unresolved = [];
 
-/** An edge's call site: the line of the unit `unit`, its include and the line there. */
-const siteOf = (unit, line) => ({ line, ...placeOf(unit.segments, line) });
+/** An edge's call site: the line of the unit `unit`, its include and the line there; `in_development` where the development modified that line of a standard object. */
+const siteOf = (unit, line) => {
+  const place = placeOf(unit.segments, line);
+  return { line, ...place, ...(isModified(place.include, place.include_line) ? { in_development: true } : {}) };
+};
 
 function edge(unit, to, kind, line) {
   const from = unit.unit;
@@ -599,7 +674,9 @@ function edge(unit, to, kind, line) {
   if (unread !== undefined) unreadNode(to, unread.fields, unread.gap);
   const key = `${from}\n${to}\n${kind}`;
   const found = edges.get(key) ?? { from, to, kind, sites: [] };
-  found.sites.push(siteOf(unit, line));
+  const site = siteOf(unit, line);
+  found.sites.push(site);
+  if (site.in_development) found.in_development = true;
   edges.set(key, found);
 }
 

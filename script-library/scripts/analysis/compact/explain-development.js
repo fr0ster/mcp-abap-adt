@@ -50,7 +50,7 @@
  *   "properties": {
  *     "facts": {
  *       "type": "object",
- *       "description": "What a reader needs first, as facts, read from what the runs stored; absent where the corpus failed. With root: object (type, name, package, description), consists_of (its units by kind, named, and its sources with their lines), superclass and interfaces of a class, entry_points (a program's events, a group's function modules, a class's public methods, those it implements of its interfaces too), uses (the objects its code names outside itself, by type, in the development and outside; by_what_it_reaches counts those of the other objects by type and package) and enhanced_by (the enhancements that hook into it). With packages or transport: of, consists_of, entry_points, uses_outside and enhanced_by, counted by type and package. other_enhancements counts the rest. not_known says in words what was not read or not found, and how many calls have a target only a run knows. Whatever is counted names in all the URI that holds each one."
+ *       "description": "What a reader needs first, as facts, read from what the runs stored; absent where the corpus failed. With root: object (type, name, package, description), consists_of (its units by kind, named, its sources with their lines, and modifications: the standard objects the development modifies, with their blocks counted, their requests and the URI to read them), superclass and interfaces of a class, entry_points (a program's events, a group's function modules, a class's public methods, those it implements of its interfaces too), uses (the objects its code names outside itself, by type, in the development and outside; by_what_it_reaches counts those of the other objects by type and package) and enhanced_by (the enhancements that hook into it). For a root that was not read: object { asked_for, unread }, why. With packages or transport: of, consists_of (modifications too), entry_points, uses_outside and enhanced_by, counted by type and package. other_enhancements counts the rest. not_known says in words what was not read or not found, and how many calls have a target only a run knows. Whatever is counted names in all the URI that holds each one."
  *     },
  *     "index_uri": {
  *       "type": "string"
@@ -254,6 +254,12 @@ function wordsOf(gap) {
   return `${of === '' ? '' : `${of}${part ? `, ${part}` : ''}: `}${gap.message}`;
 }
 
+/** Why the root `asked` ({ type, name }) of the corpus `index` was not read, in words: the gaps of it, else all of them. */
+function unreadWords(index, asked) {
+  const own = index.gaps.filter((gap) => (gap.object_name ?? gap.name) === asked.name);
+  return own.length > 0 ? own.map((gap) => gap.message) : [`no object was read for it; the gaps of the corpus: ${index.gaps.map(wordsOf).join('; ') || 'none'}`];
+}
+
 /** Gaps in words: each of the object `own` tells, and one alone of its code; of several, their number and the first. */
 function gapsInWords(gaps, own) {
   const said = gaps.filter(own).map(wordsOf);
@@ -301,7 +307,18 @@ async function factsOf({ corpus, development, dependencyGraph }) {
   /** The names of the root's own sources. */
   const sources = new Set();
 
-  if (root !== undefined) {
+  /** What the development modifies in standard objects: each with its marked blocks, their requests and the URI that says where each is read. */
+  const modified = index.objects
+    .filter((object) => object.modifications !== undefined)
+    .map((object) => ({ ...entryOf(object), blocks: object.modifications.length, requests: [...new Set(object.modifications.map((block) => block.request))], uri: object.uri }));
+  const modifications = modified.length === 0 ? {} : { modifications: modified };
+
+  if (root === undefined && args.root !== undefined) {
+    // The root was not read: what was asked for, and why there is nothing of it.
+    const asked = index.scope.root;
+    facts.object = { asked_for: `${asked.type} ${asked.name}`, unread: unreadWords(index, asked) };
+    if (modified.length > 0) facts.consists_of = modifications;
+  } else if (root !== undefined) {
     const asked = index.scope.root;
     facts.object = {
       ...(asked.name === root.object_name ? {} : { asked_for: `${asked.type} ${asked.name}` }),
@@ -315,7 +332,7 @@ async function factsOf({ corpus, development, dependencyGraph }) {
     for (const [level, group] of groupedBy(own.units.filter((unit) => unit.level !== 'declarations'), (unit) => unit.level)) {
       units[level] = group.map((unit) => (unit.class === undefined || unit.class === root.object_name ? unit.name : `${unit.class}=>${unit.name}`));
     }
-    facts.consists_of = { units, sources: own.sources };
+    facts.consists_of = { units, sources: own.sources, ...modifications };
     if (root.logical_database !== undefined) facts.logical_database = { name: root.logical_database, program: root.logical_database_program };
     const definition = graph?.nodes.find((node) => node.id === rootId)?.definition;
     if (definition !== undefined) {
@@ -340,7 +357,7 @@ async function factsOf({ corpus, development, dependencyGraph }) {
         : held.members.filter((member) => member.kind === 'own').map(entryOf);
     // Its own enhancements are its objects too; one that hooks into several objects counts once.
     const ownHooks = [...new Map(index.objects.filter((object) => object.kind === 'enhancement' && object.in_development === true).map((object) => [object.object_name, entryOf(object)])).values()];
-    facts.consists_of = { objects: countedObjects([...members, ...ownHooks]), all: held === undefined ? corpus.index_uri : development.development_uri };
+    facts.consists_of = { objects: countedObjects([...members, ...ownHooks]), ...modifications, all: held === undefined ? corpus.index_uri : development.development_uri };
     if (graph !== undefined) {
       const nodes = graph.nodes.filter((node) => node.in_corpus && node.in_development);
       const unitsOf = (type) => nodes.filter((node) => node.type === type && node.units?.[ENTRY_LEVELS[type]] > 0);
@@ -376,8 +393,8 @@ async function factsOf({ corpus, development, dependencyGraph }) {
         ...(further.length === 0 ? {} : { by_what_it_reaches: beyond(further) }),
         all: dependencyGraph.graph_uri,
       };
-    } else {
-      facts.uses_outside = { objects: beyond(reached.filter((edge) => nodeOf.get(edge.from).in_development === true && outside(edge))), all: dependencyGraph.graph_uri };
+    } else if (args.root === undefined) {
+      facts.uses_outside = { objects: beyond(reached.filter((edge) => (nodeOf.get(edge.from).in_development === true || edge.in_development === true) && outside(edge))), all: dependencyGraph.graph_uri };
     }
   }
 
@@ -386,13 +403,13 @@ async function factsOf({ corpus, development, dependencyGraph }) {
   const rootKey = root === undefined ? undefined : `${root.object_type} ${root.object_name}`;
   const ownKeys = new Set(index.objects.filter((object) => object.kind === undefined && object.in_development === true).map((object) => `${object.object_type} ${object.object_name}`));
   const enhancedOwn = enhancements.filter((object) => (root === undefined ? ownKeys.has(object.changes) : object.changes === rootKey));
-  facts.enhanced_by = root === undefined ? { objects: countedObjects(enhancedOwn.map(entryOf)), all: corpus.overview_uri } : enhancedOwn.map(hookOf);
+  if (args.root === undefined || root !== undefined) facts.enhanced_by = root === undefined ? { objects: countedObjects(enhancedOwn.map(entryOf)), all: corpus.overview_uri } : enhancedOwn.map(hookOf);
   const others = enhancements.filter((object) => !enhancedOwn.includes(object));
   if (others.length > 0) {
     facts.other_enhancements = { objects: countedObjects(others.map(entryOf)), all: corpus.overview_uri };
   }
 
-  const ownGap = (gap) => root !== undefined && (gap.object_name ?? gap.name) === root.object_name;
+  const ownGap = (gap) => args.root !== undefined && (gap.object_name ?? gap.name) === (root?.object_name ?? index.scope.root.name);
   facts.not_known = {
     gaps: gapsInWords(index.gaps, ownGap),
     ...((index.not_followed ?? []).length === 0

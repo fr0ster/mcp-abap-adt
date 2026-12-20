@@ -40,7 +40,7 @@ export const SHIPPED_SCRIPTS: readonly ShippedScript[] = [
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "overview_uri": {"type": "string"},
@@ -418,6 +418,16 @@ if (args.development !== undefined) {
         requested.has(\`\${object.object_type} \${object.object_name}\`));
   }
 }
+/** The lines of standard sources the development modified, by the include as the units name it: [first, last] each. */
+const modifiedLines = new Map();
+for (const object of index.objects) {
+  for (const block of object.modifications ?? []) {
+    for (const { include, first_line, last_line } of block.held_by) modifiedLines.set(include, [...(modifiedLines.get(include) ?? []), [first_line, last_line]]);
+  }
+}
+/** Whether line \`line\` of \`include\` is the development's in a standard object. */
+const isModified = (include, line) => (modifiedLines.get(include) ?? []).some(([first, last]) => first <= line && line <= last);
+
 /** Each object's resource: its outline, its declarations and its units. */
 const objectData = await inLanes(index.objects, async (object, key) =>
   JSON.parse(await readText(object.uri, key)),
@@ -457,9 +467,9 @@ const methods = new Map();
 const forms = new Map();
 const functions = new Map();
 const objectIds = new Set(index.objects.map((object) => objectId(object.object_type, object.object_name)));
-/** Whether each object of the corpus is inside the development, by its id. */
+/** Whether each object of the corpus is inside the development, by its id: a standard one it modifies is not. */
 const insideIds = new Map(
-  index.objects.map((object) => [objectId(object.object_type, object.object_name), object.in_development === undefined ? true : object.in_development]),
+  index.objects.filter((object) => object.kind !== 'modification').map((object) => [objectId(object.object_type, object.object_name), object.in_development === undefined ? true : object.in_development]),
 );
 for (const unit of units) {
   const owner = objectId(unit.object_type, unit.object_name);
@@ -471,7 +481,7 @@ for (const unit of units) {
     part: unit.part,
     uri: unit.uri,
     in_corpus: true,
-    in_development: insideIds.has(owner) ? insideIds.get(owner) : true,
+    in_development: unit.in_development === true || (insideIds.has(owner) ? insideIds.get(owner) : true),
     boundary: false,
     complete: unit.complete,
   });
@@ -584,10 +594,72 @@ function programObject(name) {
   return ids.find((id) => objectIds.has(id)) ?? ids.find(isUnread);
 }
 
-/** The node \`CLASS=>METHOD\` reaches from the object \`owner\`: a local class first, then a global one. */
+/**
+ * The superclass of each class the corpus holds the definition of, by
+ * \`OBJECT ID|CLASS\`: { owner, name }, null for a class with none.
+ */
+const superclasses = new Map();
+for (const { unit, text } of texts) {
+  const owner = objectId(unit.object_type, unit.object_name);
+  if (!text.toUpperCase().includes('DEFINITION')) continue;
+  for (const { tokens } of statementsOf(text)) {
+    if (word(tokens, 0) !== 'CLASS' || word(tokens, 2) !== 'DEFINITION') continue;
+    if (tokens.some((_token, at) => word(tokens, at) === 'DEFERRED' || word(tokens, at) === 'LOAD')) continue;
+    const from = tokens.findIndex((_token, at) => word(tokens, at) === 'INHERITING' && word(tokens, at + 1) === 'FROM');
+    superclasses.set(\`\${owner}|\${word(tokens, 1)}\`, from === -1 ? null : word(tokens, from + 2));
+  }
+}
+/** The methods each boundary class's outline names, by its id. */
+const boundaryMethods = new Map(
+  index.objects.flatMap((object, at) =>
+    object.boundary && object.object_type === 'CLAS/OC'
+      ? [[objectId(object.object_type, object.object_name), new Set((objectData[at].elements ?? []).filter((element) => element.type === 'CLAS/OM').map((element) => element.name.toUpperCase()))]]
+      : [],
+  ),
+);
+
+/**
+ * The method \`CLASS=>METHOD\` as the class inherits it, called from the object
+ * \`owner\`: { node } the implementation, in the class or the nearest
+ * superclass the corpus holds; { ends } the class the chain ends at with the
+ * method not found, where the corpus holds the called class's definition;
+ * neither where it does not.
+ */
+function inherited(owner, className, method) {
+  const seen = new Set();
+  let at = className;
+  let from = owner;
+  for (;;) {
+    const local = superclasses.has(\`\${from}|\${at}\`) || methods.has(\`\${from}|\${at}|\${method}\`) ? from : \`CLAS \${at}\`;
+    const id = \`\${local}|\${at}\`;
+    const known = methods.get(\`\${id}|\${method}\`);
+    if (known !== undefined) return { node: known };
+    const outlined = boundaryMethods.get(local);
+    if (outlined?.has(method)) return { node: boundaryNode(local, 'method', method) };
+    const above = superclasses.get(id);
+    if (seen.has(id) || above === undefined || above === null) return seen.size === 0 && above === undefined && outlined === undefined ? {} : { ends: at };
+    seen.add(id);
+    at = above;
+    from = local;
+  }
+}
+
+/**
+ * The node \`CLASS=>METHOD\` reaches from the object \`owner\`: a local class
+ * first, then a global one; an inherited method is its superclass's. Where the
+ * chain of superclasses leaves the corpus, or ends, without the method the
+ * node has \`implementation: null\` and \`searched_to\`, the class it ends at.
+ */
 function staticMethod(owner, className, method) {
-  const known = methods.get(\`\${owner}|\${className}|\${method}\`) ?? methods.get(\`CLAS \${className}|\${className}|\${method}\`);
-  if (known !== undefined) return known;
+  const { node, ends } = inherited(owner, className, method);
+  if (node !== undefined) return node;
+  if (ends !== undefined) {
+    const id = boundaryIds.has(\`CLAS \${className}\`)
+      ? boundaryNode(\`CLAS \${className}\`, 'method', method)
+      : outside(\`\${className} / method \${method}\`, { object_type: null, object_name: className, level: 'method', part: method });
+    Object.assign(nodes.get(id), { implementation: null, searched_to: ends });
+    return id;
+  }
   for (const kind of ['CLAS', 'INTF']) {
     if (boundaryIds.has(\`\${kind} \${className}\`)) return boundaryNode(\`\${kind} \${className}\`, 'method', method);
   }
@@ -616,8 +688,11 @@ const CONSTRUCTORS = new Set([
 const edges = new Map();
 const unresolved = [];
 
-/** An edge's call site: the line of the unit \`unit\`, its include and the line there. */
-const siteOf = (unit, line) => ({ line, ...placeOf(unit.segments, line) });
+/** An edge's call site: the line of the unit \`unit\`, its include and the line there; \`in_development\` where the development modified that line of a standard object. */
+const siteOf = (unit, line) => {
+  const place = placeOf(unit.segments, line);
+  return { line, ...place, ...(isModified(place.include, place.include_line) ? { in_development: true } : {}) };
+};
 
 function edge(unit, to, kind, line) {
   const from = unit.unit;
@@ -625,7 +700,9 @@ function edge(unit, to, kind, line) {
   if (unread !== undefined) unreadNode(to, unread.fields, unread.gap);
   const key = \`\${from}\\n\${to}\\n\${kind}\`;
   const found = edges.get(key) ?? { from, to, kind, sites: [] };
-  found.sites.push(siteOf(unit, line));
+  const site = siteOf(unit, line);
+  found.sites.push(site);
+  if (site.in_development) found.in_development = true;
   edges.set(key, found);
 }
 
@@ -1680,9 +1757,11 @@ function unitsOf(each) {
     const lines = texts[kind];
     const ranges = [];
     let start;
-    for (let line = 1; line <= lines.length + 1; line += 1) {
+    // The text after the last line break is no line.
+    const count = lines.at(-1) === '' ? lines.length - 1 : lines.length;
+    for (let line = 1; line <= count + 1; line += 1) {
       const inside = covered[kind].some((range) => range.first <= line && line <= range.last);
-      const left = line <= lines.length && !inside;
+      const left = line <= count && !inside;
       if (left && start === undefined) start = line;
       if (!left && start !== undefined) {
         ranges.push({ first: start, last: line - 1 });
@@ -2042,7 +2121,7 @@ return {
     code: `/**
  * @script code-facts
  * @description Extracts the facts a specification is written from out of a corpus's code — the
- * inputs (selection screen fields, parameters of function modules and public methods), the
+ * inputs (selection screen fields, parameters of function modules and public methods, files read), the
  * database tables with their access, the messages, the authorization checks, the external calls
  * (RFC, SUBMIT, transactions, update task), every call of a function module, the calls into
  * enhancements (BAdIs, customer functions), the outputs (lists, ALV, files, forms, mail, IDocs),
@@ -2062,7 +2141,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the tables, their counts and how far they go (evidence). overview_uri, to read first: each table with its URI, its rows and their kinds, and per object how many rows of each table it has, its database tables by access, authorization objects and message classes. Each table is a resource of its own, { corpus, table, columns, macros, rows }, one row a line, absent where it has no row: inputs, data, messages, authorizations, external_calls, function_calls, enhancement_calls, outputs, flow, conditions, screens. Every row has object, unit, include, line and code, the statement as written (of a chain, its keyword and the one part), then the table's own columns, which \`columns\` explains; dynamic: true where a name is held in a variable, the name then null; macro where the statement stands in a macro's definition, the places that call the macro under \`macros\`. facts_uri: the same list of tables with every macro, for a script. gaps_uri, where something is missing: what and why — code the corpus does not hold, a database write whose table the code alone cannot prove, a message without a known class, a BAdI the code does not name. counts: the rows by table. resources lists each resource with a line saying what it holds, and next the steps that read on.",
+ *   "description": "The URIs of the tables, their counts and how far they go (evidence). overview_uri, to read first: each table with its URI, its rows and their kinds, and per object how many rows of each table it has, its database tables by access, authorization objects and message classes. Each table is a resource of its own, { corpus, table, columns, macros, rows }, one row a line, absent where it has no row: inputs, data, messages, authorizations, external_calls, function_calls, enhancement_calls, outputs, flow, conditions, screens. Every row has object, unit, include, line and code, the statement as written (of a chain, its keyword and the one part), in_development: true on a line the development modified in a standard object, then the table's own columns, which \`columns\` explains; dynamic: true where a name is held in a variable, the name then null; macro where the statement stands in a macro's definition, the places that call the macro under \`macros\`. facts_uri: the same list of tables with every macro, for a script. gaps_uri, where something is missing: what and why — code the corpus does not hold, a database write whose table the code alone cannot prove, a message without a known class, a BAdI the code does not name. counts: the rows by table. resources lists each resource with a line saying what it holds, and next the steps that read on.",
  *   "properties": {
  *     "evidence": {"type": "string", "description": "What the run established, from its own counts: what is missing first, the code read, the rows found, and where its knowledge ends."},
  *     "overview_uri": {"type": "string"},
@@ -2452,6 +2531,19 @@ const includeName = (address) => {
 };
 
 const index = JSON.parse(await readText(args.index, 0));
+/** The lines of standard sources the development modified, by the include's name: [first, last] each. */
+const modifiedLines = new Map();
+for (const object of index.objects) {
+  for (const block of object.modifications ?? []) {
+    for (const { include, first_line, last_line } of block.held_by) {
+      const name = includeName(include);
+      modifiedLines.set(name, [...(modifiedLines.get(name) ?? []), [first_line, last_line]]);
+    }
+  }
+}
+/** Whether line \`line\` of \`include\` is the development's in a standard object. */
+const isModified = (include, line) => (modifiedLines.get(include) ?? []).some(([first, last]) => first <= line && line <= last);
+
 /** Each object's resource: its outline, its declarations and its units. */
 const objectData = await inLanes(index.objects, async (object, key) =>
   JSON.parse(await readText(object.uri, key)),
@@ -2828,13 +2920,20 @@ const OUTPUT_CLASSES = new Map([
   ['CL_BCS', 'mail'], ['CL_BCS_MESSAGE', 'mail'],
 ]);
 
+/** Whether OPEN DATASET opens its file to be read alone: FOR INPUT. */
+const opensForInput = (tokens, depths) => {
+  const at = find(tokens, depths, ['FOR'], 3);
+  return at !== -1 && word(tokens, at + 1) === 'INPUT';
+};
+
 /** What a statement puts out: { kind, target }; undefined for none. A list's WRITE, SKIP and ULINE have \`list\`. */
 function outputOf(tokens, depths) {
   const [first, second] = [tokens[0].v, word(tokens, 1)];
   if (isKeyword(tokens)) {
     if (first === 'WRITE') return find(tokens, depths, ['TO']) === -1 ? { kind: 'list', target: null, list: true } : undefined;
     if (first === 'ULINE' || first === 'SKIP') return { kind: 'list', target: null, list: true };
-    if ((first === 'OPEN' || first === 'DELETE') && second === 'DATASET') return { kind: 'file', target: tokens[2]?.raw ?? null };
+    if (first === 'DELETE' && second === 'DATASET') return { kind: 'file', target: tokens[2]?.raw ?? null };
+    if (first === 'OPEN' && second === 'DATASET' && !opensForInput(tokens, depths)) return { kind: 'file', target: tokens[2]?.raw ?? null };
     if (first === 'TRANSFER') {
       const to = find(tokens, depths, ['TO']);
       return to === -1 ? undefined : { kind: 'file', target: tokens[to + 1]?.raw ?? null };
@@ -3250,6 +3349,7 @@ const isVariableOf = (at, unit, name) =>
 /** Adds a row to \`table\`: the place, the code, the table's own columns, and the macro its statement stands in. */
 function row(table, { where, text, macro }, columns, place = {}) {
   const made = { ...where, code: text, ...place, ...columns, ...(macro === undefined ? {} : { macro }) };
+  if (!made.object.startsWith('CLAS') && isModified(made.include, made.line)) made.in_development = true;
   rowsOf[table].push(made);
   return made;
 }
@@ -3416,7 +3516,7 @@ function methodInputs(statement, owner, section) {
   if (method === undefined || !isKeyword(tokens) || section === 'PROTECTED' || section === 'PRIVATE') return;
   const name = owner === undefined ? method : \`\${owner}=>\${method}\`;
   for (const { tokens: own, ...parameter } of parametersOf(tokens)) {
-    row('inputs', { where: { ...where, unit: \`method \${name}\`, line: lineOf(own[0].line) ?? where.line }, text: written(own), macro }, {
+    row('inputs', { where: { ...where, line: lineOf(own[0].line) ?? where.line }, text: written(own), macro }, {
       kind: 'method parameter',
       of: name,
       ...parameter,
@@ -3474,6 +3574,7 @@ for (const statement of statements) {
 
   const field = selectionField(tokens);
   if (field !== undefined) row('inputs', statement, field);
+  if (first === 'OPEN' && word(tokens, 1) === 'DATASET' && isKeyword(tokens) && opensForInput(tokens, depths)) row('inputs', statement, { kind: 'file', name: tokens[2]?.raw ?? null });
   if (first === 'FUNCTION' && word(tokens, 1) !== undefined && isKeyword(tokens)) {
     for (const { tokens: own, ...parameter } of parametersOf(tokens)) {
       row('inputs', { ...statement, text: written(own) }, { kind: 'function parameter', of: word(tokens, 1), ...parameter }, { line: lineOf(own[0].line) });
@@ -3555,7 +3656,7 @@ objectData.forEach((data, at) => {
       const inside = declares({ tokens });
       const alone = scope.name === undefined && ['METHODS', 'CLASS-METHODS'].includes(word(tokens, 0));
       if (!inside && !alone) continue;
-      const where = { object: ids[at], unit: '', include: include === undefined || include === null ? null : includeName(include), line: lineOf(statement.line) };
+      const where = { object: ids[at], unit: null, include: include === undefined || include === null ? null : includeName(include), line: lineOf(statement.line) };
       if (!facts[at].includes.includes(where.include)) facts[at].includes.push(where.include);
       const key = \`\${where.include}\\n\${where.line}\\n\${statement.text}\\n1\`;
       if (facts[at].seen.has(key)) continue;
@@ -3626,8 +3727,8 @@ for (const { unit, at, text } of read) {
 
 /** The columns of every table, and of each its own. */
 const COLUMNS = {
-  all: 'object, then unit (object + " / " + unit is the id excerpt.js takes), include and line there; code: the statement as written, of a chain its keyword and the one part; dynamic: true where a name is held in a variable, the name null; macro: the macro whose definition holds the statement, its calls under macros; enhancement: the enhancement whose source code plug-in holds the statement, its include and line those of the plug-in',
-  inputs: 'kind (parameter, select-option, function parameter, method parameter); name; type as written; obligatory, default, shown_as, no_display of a selection field; of, direction, optional, default of a parameter; visibility of the method of a parameter: public, or null where its section is not known',
+  all: 'object, then unit (object + " / " + unit is the id excerpt.js takes, unit null where the corpus has none with the line), include and line there; in_development: true where the line is one the development modified in a standard object; code: the statement as written, of a chain its keyword and the one part; dynamic: true where a name is held in a variable, the name null; macro: the macro whose definition holds the statement, its calls under macros; enhancement: the enhancement whose source code plug-in holds the statement, its include and line those of the plug-in',
+  inputs: 'kind (parameter, select-option, function parameter, method parameter, file: one opened to be read); name, of a file the expression as written; type as written; obligatory, default, shown_as, no_display of a selection field; of, direction, optional, default of a parameter; visibility of the method of a parameter: public, or null where its section is not known',
   data: 'table; access (read, insert, update, modify, delete, native SQL); cluster: a data cluster in that table; unproven: the code alone does not prove the name is a table of the database',
   messages: 'class, type, number; class_from where the statement names no class; free_text for a text given in place of a message',
   authorizations: 'authorization_object; fields, each { id, field } with the value as written or { id, dummy }; for_user',
@@ -3697,7 +3798,7 @@ function tally(rows, column) {
 
 /** What a table holds, in a line. */
 const HOLDS = {
-  inputs: 'the fields of the selection screens and the parameters of function modules and public methods',
+  inputs: 'the fields of the selection screens, the parameters of function modules and public methods, and the files opened to be read',
   data: 'the tables and views of the database, each access a row',
   messages: 'the messages with class, type and number',
   authorizations: 'the authorization checks with object, fields and values',
@@ -3790,7 +3891,7 @@ function evidenceOf() {
   const lines = read.reduce((sum, each) => sum + (each.text === '' ? 0 : each.text.split('\\n').length), 0);
   said.push(\`The code of \${some(read.length, 'unit')} of \${some(new Set(read.map((each) => each.at)).size, 'object')} was read from the corpus: \${some(lines, 'line')}, \${some(statements.length, 'statement')}.\`);
   said.push(\`The tables hold \${some(TABLES.reduce((sum, table) => sum + counts[table], 0), 'row')}: \${TABLES.map((table) => \`\${counts[table]} \${table}\`).join(', ')}.\`);
-  const outlines = index.objects.filter((object) => object.boundary).length;
+  const outlines = index.objects.filter((object) => object.boundary && object.kind === undefined).length;
   if (outlines > 0) said.push(\`\${some(outlines, 'object')} outside the development \${outlines === 1 ? 'is' : 'are'} in the corpus as an outline only and gave no row.\`);
   const dynamic = TABLES.reduce((sum, table) => sum + rowsOf[table].filter((each) => each.dynamic).length, 0);
   if (dynamic > 0) said.push(\`\${some(dynamic, 'row names', 'rows name')} something held in a variable.\`);
@@ -3859,7 +3960,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code (each line behind its number in its include, \`196: code\`, after a line \`## <INCLUDE>\`), and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.",
+ *   "description": "The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code (each line behind its number in its include, \`196: code\`, after a line \`## <INCLUDE>\`), and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, modifications of a standard object (the development's: its blocks, each with the units that hold it), with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.",
  *   "properties": {
  *     "index_uri": {"type": "string"},
  *     "overview_uri": {"type": "string"},
@@ -4493,6 +4594,11 @@ function usesOf(tokens) {
 
 /** The kinds of use a local class or interface of the object may answer: never a program or a function. */
 const CLASS_KINDS = new Set(['static', 'new', 'cast', 'type-ref', 'create-object', 'inherits', 'interface']);
+/** The built-in types: what a reference or NEW names with one is a data reference, no class. */
+const BUILT_IN_TYPES = new Set([
+  'ANY', 'B', 'C', 'CLIKE', 'CSEQUENCE', 'D', 'DATA', 'DECFLOAT', 'DECFLOAT16', 'DECFLOAT34', 'F', 'I', 'INT8', 'N', 'NUMERIC',
+  'P', 'S', 'SIMPLE', 'STRING', 'T', 'TABLE', 'UTCLONG', 'X', 'XSEQUENCE', 'XSTRING',
+]);
 
 // ---- the scope ------------------------------------------------------------
 
@@ -4778,7 +4884,7 @@ function referencesOf(texts, localNames) {
     for (const statement of statementsOf(text)) {
       for (const used of usesOf(statement.tokens)) {
         if (NOT_OBJECTS.has(used.name)) continue;
-        if (CLASS_KINDS.has(used.kind) && localNames.has(used.name)) continue;
+        if (CLASS_KINDS.has(used.kind) && (localNames.has(used.name) || BUILT_IN_TYPES.has(used.name))) continue;
         refs.push({ kind: used.kind, name: used.name });
       }
     }
@@ -5606,7 +5712,7 @@ const requestEntries = [];
  * The objects of the transports \`numbers\`, as the corpus reads them: for
  * each, in order, { objects, entries, gaps } — each object { type, name }, a
  * function module's group found by a search, one for the modules of all;
- * \`entries\` the request's entries as it lists them; \`gaps\` what it lists
+ * \`entries\` the request's entries as it lists them, a function module's with its \`group\`; \`gaps\` what it lists
  * nameless, each function module whose group was not found, or why the
  * request itself was not read.
  */
@@ -5643,8 +5749,12 @@ async function transportsObjects(numbers) {
   return transports.map(({ objects, functions, entries, gaps }, at) => {
     for (const name of functions) {
       const { target, failed } = groups.get(name);
-      if (target !== undefined) objects.push({ type: target.type, name: target.name });
-      else {
+      if (target !== undefined) {
+        objects.push({ type: target.type, name: target.name });
+        for (const entry of entries) {
+          if (entry.pgmid === 'LIMU' && entry.type === 'FUNC' && entry.name === name) entry.group = { name: target.name, package: target.package ?? null };
+        }
+      } else {
         gaps.push({
           transport: numbers[at],
           object_type: 'LIMU FUNC',
@@ -5965,6 +6075,10 @@ function markedBlocks(text) {
  */
 const droppedRequests = [];
 
+/** Why no modification is known where the development has no request. */
+const NO_REQUESTS =
+  'what the development modifies in standard objects is not known: modifications are found through the entries of its transport requests, and no request of it is known';
+
 /**
  * The standard sources the development's requests carry (outside its
  * namespace: an include or a program), each read once and its marked
@@ -5981,6 +6095,9 @@ const droppedRequests = [];
  * not read), \`read_failed\` (its source was refused: a gap that names it).
  */
 async function modifiedSources() {
+  if (development.transports.length === 0 && (development.packages.size > 0 || development.namespace !== undefined)) {
+    developmentGaps.push({ code: 'modifications_unknown', message: NO_REQUESTS });
+  }
   // The development read them: its blocks, what they counted and why the others were dropped.
   const saved = development.modified;
   if (saved !== undefined) Object.assign(markers, saved.markers);
@@ -6107,18 +6224,55 @@ async function developmentArg(root) {
   return developmentOf(root, { packages: args.packages, transports: args.transports, namespace: args.namespace });
 }
 
+/** Whether the units of \`each\` are the code of objects, not of a modification or an enhancement. */
+const isHostCode = (each) => each.kind === undefined;
+
 /**
- * The modifications as corpus units: each marked block of the
- * development's requests a unit, the rest of the source one step outside
- * the development; a source marked by another development's requests
- * alone is listed outside it as a foreign modification, no code read.
+ * Where the units of \`read\` hold the lines \`first\` to \`last\` of the program
+ * or include \`name\`: { unit, uri, include, first_line, last_line } each;
+ * undefined where they do not hold them all. A class of that name is none.
  */
-async function readModifications() {
+function heldIn(read, name, first, last) {
+  const held = read.filter(isHostCode).flatMap((each) =>
+    each.units.flatMap((unit) =>
+      unit.segments
+        .filter((segment) => segment.first_line <= last && segment.last_line >= first && !segment.include.includes('/oo/') && sourceName(segment.include) === name)
+        .map((segment) => ({
+          unit: unit.unit,
+          uri: unit.uri,
+          include: segment.include,
+          first_line: Math.max(first, segment.first_line),
+          last_line: Math.min(last, segment.last_line),
+        })),
+    ),
+  );
+  for (let line = first; line <= last; line += 1) {
+    if (!held.some((each) => each.first_line <= line && line <= each.last_line)) return undefined;
+  }
+  return held;
+}
+
+/**
+ * The modifications, the development's own: each block its requests marked
+ * is the development's, the rest of the source is not. A block is a unit;
+ * one in a source \`read\` holds whole is no second unit, its lines stay in
+ * the units that hold them. \`modifications\` lists every block with
+ * \`held_by\`, the units with its lines. A source marked by another
+ * development's requests alone is listed outside as a foreign modification,
+ * no code read.
+ */
+async function readModifications(read) {
   const sources = await modifiedSources();
   return inLanes(sources, async ({ object, own, foreign }, key) => {
     const main = object.type.slice(0, 4);
     const units = [];
+    const modifications = [];
     for (const block of own) {
+      const held = heldIn(read, object.name, block.first_line, block.last_line);
+      if (held !== undefined) {
+        modifications.push({ ...blockFacts(block), held_by: held });
+        continue;
+      }
       const unit = \`\${main} \${object.name} / modification \${block.first_line}\`;
       const description = \`\${unit}: \${block.kind} \${block.request}\`;
       const segments = [{ include: object.name, first_line: block.first_line, last_line: block.last_line, unit_line: 1 }];
@@ -6135,13 +6289,16 @@ async function readModifications() {
         kind: block.kind,
         request: block.request,
         complete: true,
+        in_development: true,
         segments,
       });
+      const place = { include: object.name, first_line: block.first_line, last_line: block.last_line };
+      modifications.push({ ...blockFacts(block), held_by: [{ unit, uri, ...place }] });
     }
     const kind = own.length > 0 ? 'modification' : 'foreign-modification';
     const description =
       kind === 'modification'
-        ? \`\${main} \${object.name} / object \${object.name}: modifications, outside the development\`
+        ? \`\${main} \${object.name} / object \${object.name}: modifications of the development\`
         : \`\${main} \${object.name} / object \${object.name}: modified by another development's requests\`;
     const uri = await write(
       JSON.stringify({
@@ -6151,6 +6308,7 @@ async function readModifications() {
         elements: [],
         declarations: [],
         units,
+        ...(own.length > 0 ? { modifications } : {}),
         foreign_blocks: foreign.map(blockFacts),
       }),
       description,
@@ -6162,7 +6320,9 @@ async function readModifications() {
       depth: null,
       boundary: true,
       kind,
+      ...(own.length > 0 ? { inside: true } : {}),
       changes: \`\${object.type} \${object.name}\`,
+      ...(own.length > 0 ? { modifications } : {}),
       object: { object_type: object.type, object_name: object.name, uri, description, units: units.length },
       units,
       gaps: [],
@@ -6440,12 +6600,15 @@ function positionOf(uri) {
 
 /**
  * Where a plug-in the list of \`host\` names hooks in: the anchor of its entry
- * there, undefined, with a gap, where it has none.
+ * there, undefined where it has none; with a gap where it names no position.
  */
 function hookedAt(host, name, [anchor] = []) {
   if (anchor === undefined) {
     modificationGaps.push({ ...gapOfHost(host), code: 'enhancement_places_unread', message: \`its list names no place of the source code plug-in \${name}\` });
     return undefined;
+  }
+  if (anchor.position_uri === undefined) {
+    modificationGaps.push({ ...gapOfHost(host), code: 'enhancement_places_unread', message: \`its list names no position of the source code plug-in \${name}\` });
   }
   return {
     ...(anchor.position_uri === undefined ? {} : positionOf(anchor.position_uri)),
@@ -6465,9 +6628,10 @@ const pluginsKept = new Map();
  * development holds (its requests', or its package hierarchy's — their
  * packages in one batch). Each is a unit of its own, its source the list's
  * or, where that carries none, the read's by its name; with neither it is
- * listed unread, a gap. \`held\`: what \`developmentEnhancements\` answered.
+ * listed unread, a gap. \`held\`: what \`developmentEnhancements\` answered;
+ * \`known\`: entries made before, a plug-in of one at its object is not read again.
  */
-async function readEnhancements(hosts, held) {
+async function readEnhancements(hosts, held, known = []) {
   if (hosts.length === 0) return [];
   // One entry per host, in the order asked, one SAP refused with its error.
   const answer = await mcp.call(
@@ -6502,6 +6666,7 @@ async function readEnhancements(hosts, held) {
   for (const { host, enhancements } of listed) {
     for (const enhancement of enhancements) {
       const name = String(enhancement.name ?? '').toUpperCase();
+      if (known.some((each) => each.item.name === name && each.changes === host.owner)) continue;
       if (!byName.has(name)) byName.set(name, { name, rows: [] });
       const { rows } = byName.get(name);
       rows.push({ host, anchors: enhancement.anchors, text: enhancement.sourceCode || undefined });
@@ -6612,18 +6777,31 @@ async function readWhole(objects) {
   return read.filter((each) => each.failed === undefined);
 }
 
-/** The enhancements of \`read\`, the corpus read so far: the plug-ins in its sources, the development's others, and those in the classes these are implemented by. */
+/**
+ * The enhancements of \`read\`, the corpus read so far: the plug-ins in its
+ * sources, the development's others, and those in the classes these are
+ * implemented by. Such a class \`read\` holds as an outline alone takes the
+ * outline's place, read whole.
+ */
 async function enhancementsOf(read) {
   const held = await developmentEnhancements();
   const found = await readEnhancements(hostsOf(read), held);
   const others = await listEnhancements(
     new Set(found.map((each) => each.item.name)),
-    new Set([...read, ...found].map((each) => objectKey(each.item))),
+    new Set([...read.filter((each) => each.boundary !== true), ...found].map((each) => objectKey(each.item))),
     held,
   );
-  return [...found, ...others, ...(await readEnhancements(hostsOf(others), held))];
+  const places = new Map(read.flatMap((each, at) => (each.boundary === true && each.kind === undefined ? [[objectKey(each.item), at]] : [])));
+  const added = [];
+  for (const each of others) {
+    const at = each.kind === undefined ? places.get(objectKey(each.item)) : undefined;
+    if (at === undefined) added.push(each);
+    else read[at] = { ...each, item: read[at].item, depth: read[at].depth };
+  }
+  return [...found, ...added, ...(await readEnhancements(hostsOf(others), held, found))];
 }
 
+/** The hops read. */
 const byDepth = [];
 const unresolved = [];
 const walkGaps = [];
@@ -6707,12 +6885,7 @@ if (args.root !== undefined) {
     }
     const done = read.filter((each) => each.failed === undefined);
     results.push(...done);
-    byDepth.push({
-      depth,
-      objects: done.length,
-      units: done.reduce((sum, each) => sum + each.units.length, 0),
-      boundary: done.filter((each) => each.boundary).length,
-    });
+    byDepth.push(depth);
     if (!follow) break;
     const next = new Map();
     const reach = (target, via) => {
@@ -6755,7 +6928,7 @@ if (args.root !== undefined) {
   }
   // What the development changes in standard objects: its modifications,
   // read by their marks, and its enhancement implementations.
-  results.push(...(await readModifications()).filter((each) => each !== undefined));
+  results.push(...(await readModifications(results)));
   results.push(...(await enhancementsOf(results)));
 } else if (args.development !== undefined) {
   // The development's own objects of code, then what it changes in
@@ -6771,7 +6944,7 @@ if (args.root !== undefined) {
     }
   }
   results.push(...(await readWhole(objects)));
-  results.push(...(await readModifications()));
+  results.push(...(await readModifications(results)));
   results.push(...(await enhancementsOf(results)));
 } else {
   results.push(...(await readWhole(objects)));
@@ -6788,6 +6961,15 @@ const units = results.flatMap((each) => each.units);
 const distinctGaps = (gaps) => [...new Map(gaps.map((gap) => [JSON.stringify(gap), gap])).values()];
 const gaps = distinctGaps([...scopeGaps, ...results.flatMap((each) => each.gaps), ...walkGaps, ...developmentGaps, ...modificationGaps]);
 const candidates = results.flatMap((each) => each.candidates);
+
+/** The objects that hold the code of the development's modifications in their own units. */
+const modifiedHosts = new Set(results.flatMap((each) => (each.modifications ?? []).flatMap((block) => block.held_by.map(({ unit }) => unit.slice(0, unit.indexOf(' / '))))));
+/** Whether an object is the development's: the root asked for too, but a standard one the development modifies is not, its marked lines are. */
+function isOwn(each) {
+  if (each.inside !== undefined) return each.inside;
+  if (each.boundary === true || each.own === true) return false;
+  return each.depth !== 0 || development === undefined || args.root === undefined || !modifiedHosts.has(\`\${each.item.type.slice(0, 4)} \${each.item.name}\`) || inside(development, each.item);
+}
 
 const candidatesUri = await write(
   JSON.stringify({ corpus, candidates }),
@@ -6820,14 +7002,18 @@ const indexUri = await write(
       ...each.object,
       depth: each.depth,
       package: each.item.package ?? looked.get(objectKey(each.item)) ?? null,
-      in_development: each.inside === undefined ? each.boundary !== true && each.own !== true : each.inside,
+      in_development: isOwn(each),
       boundary: each.boundary === true,
       ...(each.kind === undefined ? {} : { kind: each.kind, changes: each.changes }),
+      ...(each.modifications === undefined ? {} : { modifications: each.modifications }),
       ...(each.implementation === undefined ? {} : { implementation: each.implementation }),
       ...(args.root !== undefined ? { via: each.item.via } : {}),
     })),
     ...(args.root !== undefined
-      ? { development: developmentEntry(development), by_depth: byDepth, not_followed: unresolved }
+      ? { development: developmentEntry(development), by_depth: byDepth.map((depth) => {
+          const at = results.filter((each) => each.depth === depth);
+          return { depth, objects: at.length, units: at.reduce((sum, each) => sum + each.units.length, 0), boundary: at.filter((each) => each.boundary).length };
+        }), not_followed: unresolved }
       : args.development !== undefined
         ? { development: developmentEntry(development) }
         : {}),
@@ -6847,7 +7033,8 @@ const indexUri = await write(
 // not a scan of the index.
 const ROLES_BY_TYPE = { 'FUGR/F': 'function group', 'CLAS/OC': 'class', 'INTF/OI': 'interface', 'PROG/P': 'program' };
 function roleOf(each) {
-  if (each.kind !== undefined) return each.inside === false ? \`foreign-\${each.kind}\` : each.kind;
+  if (each.kind === 'enhancement' && each.inside === false) return 'foreign-enhancement';
+  if (each.kind !== undefined) return each.kind;
   if (args.root === undefined) return 'object';
   if (each.depth === 0) return 'root';
   if (each.item.via?.kind === 'logical-database' && each.depth === 1) return 'logical database';
@@ -6876,7 +7063,8 @@ function holdsOf(each) {
   const via = each.item.via;
   const reached = via ? \`, from \${via.from.slice(via.from.indexOf(' ') + 1)} by \${via.kind} \${via.name}\` : '';
   if (each.boundary === true && each.kind === undefined) return \`outline only\${reached}\`;
-  return \`\${each.object.units} units\${reached}\`;
+  const elsewhere = (each.modifications ?? []).filter((block) => block.held_by.some(({ unit }) => !each.units.some((own) => own.unit === unit))).length;
+  return \`\${each.object.units} units\${elsewhere === 0 ? '' : \`, \${elsewhere} modifications in units of the source read whole\`}\${reached}\`;
 }
 /** The roles whose includes the overview names: the root's own code; a called object's are in its resource. */
 const INCLUDES_SHOWN = new Set(['root', 'logical database', 'own', 'object']);
@@ -6974,7 +7162,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "nodes": {"type": "integer"},
@@ -7350,6 +7538,16 @@ if (args.development !== undefined) {
         requested.has(\`\${object.object_type} \${object.object_name}\`));
   }
 }
+/** The lines of standard sources the development modified, by the include as the units name it: [first, last] each. */
+const modifiedLines = new Map();
+for (const object of index.objects) {
+  for (const block of object.modifications ?? []) {
+    for (const { include, first_line, last_line } of block.held_by) modifiedLines.set(include, [...(modifiedLines.get(include) ?? []), [first_line, last_line]]);
+  }
+}
+/** Whether line \`line\` of \`include\` is the development's in a standard object. */
+const isModified = (include, line) => (modifiedLines.get(include) ?? []).some(([first, last]) => first <= line && line <= last);
+
 /** Each object's resource: its outline, its declarations and its units. */
 const objectData = await inLanes(index.objects, async (object, key) =>
   JSON.parse(await readText(object.uri, key)),
@@ -7493,6 +7691,11 @@ function usesOf(tokens) {
 
 /** The kinds of use a local class or interface of the object may answer: never a program or a function. */
 const CLASS_KINDS = new Set(['static', 'new', 'cast', 'type-ref', 'create-object', 'inherits', 'interface']);
+/** The built-in types: what a reference or NEW names with one is a data reference, no class. */
+const BUILT_IN_TYPES = new Set([
+  'ANY', 'B', 'C', 'CLIKE', 'CSEQUENCE', 'D', 'DATA', 'DECFLOAT', 'DECFLOAT16', 'DECFLOAT34', 'F', 'I', 'INT8', 'N', 'NUMERIC',
+  'P', 'S', 'SIMPLE', 'STRING', 'T', 'TABLE', 'UTCLONG', 'X', 'XSEQUENCE', 'XSTRING',
+]);
 
 /** The main types a use of each kind may reach, in order; the first names an object outside the corpus. */
 const KIND_TYPES = {
@@ -7510,12 +7713,15 @@ const CLASS_OR_INTERFACE = ['CLAS', 'INTF'];
 const nodes = new Map();
 for (const object of index.objects) {
   const id = objectId(object.object_type, object.object_name);
+  // A standard object the development modifies is outside it: the lines it modified are marked on the edges.
+  const modified = object.kind === 'modification';
+  if (modified && nodes.has(id)) continue;
   nodes.set(id, {
     id,
     type: object.object_type.slice(0, 4),
     name: object.object_name,
     in_corpus: true,
-    in_development: object.in_development === undefined ? true : object.in_development,
+    in_development: modified ? false : object.in_development === undefined ? true : object.in_development,
     boundary: object.boundary === true,
   });
 }
@@ -7622,12 +7828,14 @@ function addUses(fromId, site, text, segments, hostId = undefined) {
   for (const statement of statementsOf(text)) {
     for (const used of usesOf(statement.tokens)) {
       if (NOT_OBJECTS.has(used.name)) continue;
-      if (CLASS_KINDS.has(used.kind) && local.has(used.name)) continue;
+      if (CLASS_KINDS.has(used.kind) && (local.has(used.name) || BUILT_IN_TYPES.has(used.name))) continue;
       // The includes SAP writes for a group's function modules are its own code, the modules.
       if (used.kind === 'include' && moduleIncludes.get(fromId)?.has(used.name)) continue;
       const to = target(used.kind, used.name);
       if (to === from) continue;
-      edgeOf(from.id, to.id, used.kind).sites.push({ unit: site, line: used.line, ...placeOf(segments, used.line) });
+      const place = placeOf(segments, used.line);
+      const own = isModified(place.include, place.include_line) ? { in_development: true } : {};
+      Object.assign(edgeOf(from.id, to.id, used.kind), own).sites.push({ unit: site, line: used.line, ...place, ...own });
     }
   }
 }
@@ -8180,7 +8388,7 @@ function incompleteOf(read, number) {
  * The objects of the transports \`numbers\`, as the corpus reads them: for
  * each, in order, { objects, entries, gaps } — each object { type, name }, a
  * function module's group found by a search, one for the modules of all;
- * \`entries\` the request's entries as it lists them; \`gaps\` what it lists
+ * \`entries\` the request's entries as it lists them, a function module's with its \`group\`; \`gaps\` what it lists
  * nameless, each function module whose group was not found, or why the
  * request itself was not read.
  */
@@ -8217,8 +8425,12 @@ async function transportsObjects(numbers) {
   return transports.map(({ objects, functions, entries, gaps }, at) => {
     for (const name of functions) {
       const { target, failed } = groups.get(name);
-      if (target !== undefined) objects.push({ type: target.type, name: target.name });
-      else {
+      if (target !== undefined) {
+        objects.push({ type: target.type, name: target.name });
+        for (const entry of entries) {
+          if (entry.pgmid === 'LIMU' && entry.type === 'FUNC' && entry.name === name) entry.group = { name: target.name, package: target.package ?? null };
+        }
+      } else {
         gaps.push({
           transport: numbers[at],
           object_type: 'LIMU FUNC',
@@ -8538,6 +8750,10 @@ function markedBlocks(text) {
  */
 const droppedRequests = [];
 
+/** Why no modification is known where the development has no request. */
+const NO_REQUESTS =
+  'what the development modifies in standard objects is not known: modifications are found through the entries of its transport requests, and no request of it is known';
+
 /**
  * What each standard source read came to, by \`TYPE NAME\`: \`counted\`, or why it
  * was dropped. One that was refused is not here: who reads the development
@@ -8561,6 +8777,9 @@ const sourceOutcomes = {};
  * not read), \`read_failed\` (its source was refused: a gap that names it).
  */
 async function modifiedSources() {
+  if (development.transports.length === 0 && (development.packages.size > 0 || development.namespace !== undefined)) {
+    developmentGaps.push({ code: 'modifications_unknown', message: NO_REQUESTS });
+  }
   /** Per request: its standard entries, each by \`TYPE NAME\`. */
   const byRequest = new Map();
   const seen = new Set();
@@ -8737,7 +8956,7 @@ if (development.packages.size > 0) {
 
 // The requests' entries: an object of the hierarchy gets its requests; one
 // outside it is a member when it is in the namespace. A part of a class is
-// its class; another entry keeps its own type.
+// its class, a function module its group; another entry keeps its own type.
 for (const entry of requestEntries) {
   const type =
     entry.pgmid === 'LIMU' && CLASS_PARTS.has(entry.type)
@@ -8746,6 +8965,11 @@ for (const entry of requestEntries) {
         ? (READ_TYPES[entry.type] ?? entry.type)
         : \`\${entry.pgmid} \${entry.type}\`;
   const name = entry.pgmid === 'LIMU' && CLASS_PARTS.has(entry.type) ? entry.name.slice(0, 30).trim() : entry.name;
+  const { group } = entry;
+  if (group !== undefined && (members.has(\`FUGR \${group.name}\`) || (development.namespace !== undefined && group.name.startsWith(development.namespace)))) {
+    addMember('FUGR/F', group.name, group.package ?? undefined, entry.request);
+    continue;
+  }
   const inNamespace = development.namespace !== undefined && name.startsWith(development.namespace);
   if (members.has(\`\${type.slice(0, 4)} \${name}\`) || inNamespace) addMember(type, name, undefined, entry.request);
 }
@@ -8932,7 +9156,7 @@ return {
  *   "properties": {
  *     "facts": {
  *       "type": "object",
- *       "description": "What a reader needs first, as facts, read from what the runs stored: change (the object to change; with targets the targets), direct_users (in_development each by name with its package and number of uses; outside by type and package with the number of users and uses, one alone by its name), users_further (those further away, counted by hop), users_of_the_rest_of_the_corpus (those of the other objects of the corpus), evidence (what the list of users rests on) and not_known (in words: what was not read, the uses in a literal alone, the calls whose target only a run knows). Whatever is counted names in all the URI that holds each one."
+ *       "description": "What a reader needs first, as facts, read from what the runs stored: change (the object to change, with the development's modifications in it; { asked_for, unread } where it was not read; with targets the targets), direct_users (in_development each by name with its package and number of uses; in_modifications the standard objects that use it in lines the development modified; outside by type and package with the number of users and uses, one alone by its name), users_further (those further away, counted by hop), users_of_the_rest_of_the_corpus (those of the other objects of the corpus), evidence (what the list of users rests on) and not_known (in words: what was not read, the uses in a literal alone, the calls whose target only a run knows). Whatever is counted names in all the URI that holds each one."
  *     },
  *     "index_uri": {
  *       "type": "string"
@@ -9108,6 +9332,12 @@ function wordsOf(gap) {
   return \`\${of === '' ? '' : \`\${of}\${part ? \`, \${part}\` : ''}: \`}\${gap.message}\`;
 }
 
+/** Why the root \`asked\` ({ type, name }) of the corpus \`index\` was not read, in words: the gaps of it, else all of them. */
+function unreadWords(index, asked) {
+  const own = index.gaps.filter((gap) => (gap.object_name ?? gap.name) === asked.name);
+  return own.length > 0 ? own.map((gap) => gap.message) : [\`no object was read for it; the gaps of the corpus: \${index.gaps.map(wordsOf).join('; ') || 'none'}\`];
+}
+
 /** Gaps in words: each of the object \`own\` tells, and one alone of its code; of several, their number and the first. */
 function gapsInWords(gaps, own) {
   const said = gaps.filter(own).map(wordsOf);
@@ -9129,13 +9359,29 @@ async function factsOf({ corpus, impact }) {
   const root = index?.objects.find((object) => object.depth === 0);
   const asked = index?.scope.root;
   const facts = {};
+  /** The development's modifications of the standard object \`type\` \`name\`: how many blocks, of which requests, and where they are read. */
+  const modifications = (index?.objects ?? []).filter((object) => object.modifications !== undefined);
+  const blocksOf = (found) => ({
+    blocks: found.reduce((sum, object) => sum + object.modifications.length, 0),
+    requests: [...new Set(found.flatMap((object) => object.modifications.map((block) => block.request)))],
+    uris: found.map((object) => object.uri),
+  });
+  if (root === undefined && asked !== undefined) {
+    // The root was not read: what was asked for, and why there is nothing of it.
+    facts.change = { asked_for: \`\${asked.type} \${asked.name}\`, unread: unreadWords(index, asked) };
+  }
   if (root !== undefined) {
+    const main = \`\${root.object_type.slice(0, 4)} \${root.object_name}\`;
+    const own = modifications.filter(
+      (object) => object.object_name === root.object_name || object.modifications.some((block) => block.held_by.some(({ unit }) => unit.startsWith(\`\${main} / \`))),
+    );
     facts.change = {
       ...(asked.name === root.object_name ? {} : { asked_for: \`\${asked.type} \${asked.name}\` }),
       type: root.object_type,
       name: root.object_name,
       package: root.package,
       description: asked.short_text ?? null,
+      ...(own.length === 0 ? {} : { modifications: blocksOf(own) }),
       uri: root.uri,
     };
   }
@@ -9143,14 +9389,14 @@ async function factsOf({ corpus, impact }) {
     const nodeOf = new Map(graph.nodes.map((node) => [node.id, node]));
     const starts = graph.nodes.filter((node) => node.depth === 0);
     // A function group is used by its modules; a module asked for, by itself.
-    const module = asked !== undefined && asked.name !== root.object_name ? asked.name : undefined;
+    const module = root !== undefined && asked.name !== root.object_name ? asked.name : undefined;
     const isChanged = (node) =>
       root === undefined ||
       (root.object_type === 'FUGR/F'
         ? node.name.startsWith(\`\${root.object_name}|\`) && (module === undefined || node.name === \`\${root.object_name}|\${module}\`)
         : node.type === root.object_type && node.name === root.object_name);
     const changed = starts.filter(isChanged).map((node) => node.id);
-    if (root === undefined) facts.change = starts.map(({ type, name }) => ({ type, name }));
+    if (asked === undefined) facts.change = starts.map(({ type, name }) => ({ type, name }));
     const edgesOf = groupedBy(graph.edges, (edge) => edge.target);
 
     const hops = [];
@@ -9165,12 +9411,16 @@ async function factsOf({ corpus, impact }) {
     const [direct = new Map(), ...further] = hops;
     const users = [...direct].map(([id, edges]) => {
       const { type, name } = nodeOf.get(id);
-      return { type, name, package: edges[0].package, uses: edges.length, inside: nodeOf.get(id).in_development };
+      const modified = edges.filter((edge) => edge.in_development).length;
+      return { type, name, package: edges[0].package, uses: edges.length, inside: nodeOf.get(id).in_development, modified };
     });
-    const entry = ({ inside: _inside, ...user }) => user;
+    const entry = ({ inside: _inside, modified: _modified, ...user }) => user;
+    /** The standard objects that use it in lines the development modified there. */
+    const modifying = users.filter((user) => !user.inside && user.modified > 0);
     const where = impact.overview_uri ?? impact.uses_uri;
     facts.direct_users = {
       in_development: users.filter((user) => user.inside).map(entry),
+      ...(modifying.length === 0 ? {} : { in_modifications: modifying.map(({ type, name, package: pkg, modified }) => ({ type, name, package: pkg, uses: modified })) }),
       outside: [...groupedBy(users.filter((user) => !user.inside), (user) => JSON.stringify([user.type, user.package]))].map(([, group]) =>
         group.length === 1 ? entry(group[0]) : { type: group[0].type, package: group[0].package, users: group.length, uses: group.reduce((sum, user) => sum + user.uses, 0) },
       ),
@@ -9184,7 +9434,7 @@ async function factsOf({ corpus, impact }) {
     if (others.size > 0) facts.users_of_the_rest_of_the_corpus = { users: others.size, all: where };
     facts.evidence = impact.evidence;
   }
-  const changedName = root?.object_name;
+  const changedName = root?.object_name ?? asked?.name;
   facts.not_known = {
     ...(impact?.cautions === undefined ? {} : { cautions: impact.cautions }),
     gaps: gapsInWords(graph?.gaps ?? index.gaps, (gap) => changedName !== undefined && (gap.object_name ?? gap.name) === changedName),
@@ -9618,7 +9868,7 @@ return {
  *   "properties": {
  *     "facts": {
  *       "type": "object",
- *       "description": "What a reader needs first, as facts, read from what the runs stored; absent where the corpus failed. With root: object (type, name, package, description), consists_of (its units by kind, named, and its sources with their lines), superclass and interfaces of a class, entry_points (a program's events, a group's function modules, a class's public methods, those it implements of its interfaces too), uses (the objects its code names outside itself, by type, in the development and outside; by_what_it_reaches counts those of the other objects by type and package) and enhanced_by (the enhancements that hook into it). With packages or transport: of, consists_of, entry_points, uses_outside and enhanced_by, counted by type and package. other_enhancements counts the rest. not_known says in words what was not read or not found, and how many calls have a target only a run knows. Whatever is counted names in all the URI that holds each one."
+ *       "description": "What a reader needs first, as facts, read from what the runs stored; absent where the corpus failed. With root: object (type, name, package, description), consists_of (its units by kind, named, its sources with their lines, and modifications: the standard objects the development modifies, with their blocks counted, their requests and the URI to read them), superclass and interfaces of a class, entry_points (a program's events, a group's function modules, a class's public methods, those it implements of its interfaces too), uses (the objects its code names outside itself, by type, in the development and outside; by_what_it_reaches counts those of the other objects by type and package) and enhanced_by (the enhancements that hook into it). For a root that was not read: object { asked_for, unread }, why. With packages or transport: of, consists_of (modifications too), entry_points, uses_outside and enhanced_by, counted by type and package. other_enhancements counts the rest. not_known says in words what was not read or not found, and how many calls have a target only a run knows. Whatever is counted names in all the URI that holds each one."
  *     },
  *     "index_uri": {
  *       "type": "string"
@@ -9822,6 +10072,12 @@ function wordsOf(gap) {
   return \`\${of === '' ? '' : \`\${of}\${part ? \`, \${part}\` : ''}: \`}\${gap.message}\`;
 }
 
+/** Why the root \`asked\` ({ type, name }) of the corpus \`index\` was not read, in words: the gaps of it, else all of them. */
+function unreadWords(index, asked) {
+  const own = index.gaps.filter((gap) => (gap.object_name ?? gap.name) === asked.name);
+  return own.length > 0 ? own.map((gap) => gap.message) : [\`no object was read for it; the gaps of the corpus: \${index.gaps.map(wordsOf).join('; ') || 'none'}\`];
+}
+
 /** Gaps in words: each of the object \`own\` tells, and one alone of its code; of several, their number and the first. */
 function gapsInWords(gaps, own) {
   const said = gaps.filter(own).map(wordsOf);
@@ -9869,7 +10125,18 @@ async function factsOf({ corpus, development, dependencyGraph }) {
   /** The names of the root's own sources. */
   const sources = new Set();
 
-  if (root !== undefined) {
+  /** What the development modifies in standard objects: each with its marked blocks, their requests and the URI that says where each is read. */
+  const modified = index.objects
+    .filter((object) => object.modifications !== undefined)
+    .map((object) => ({ ...entryOf(object), blocks: object.modifications.length, requests: [...new Set(object.modifications.map((block) => block.request))], uri: object.uri }));
+  const modifications = modified.length === 0 ? {} : { modifications: modified };
+
+  if (root === undefined && args.root !== undefined) {
+    // The root was not read: what was asked for, and why there is nothing of it.
+    const asked = index.scope.root;
+    facts.object = { asked_for: \`\${asked.type} \${asked.name}\`, unread: unreadWords(index, asked) };
+    if (modified.length > 0) facts.consists_of = modifications;
+  } else if (root !== undefined) {
     const asked = index.scope.root;
     facts.object = {
       ...(asked.name === root.object_name ? {} : { asked_for: \`\${asked.type} \${asked.name}\` }),
@@ -9883,7 +10150,7 @@ async function factsOf({ corpus, development, dependencyGraph }) {
     for (const [level, group] of groupedBy(own.units.filter((unit) => unit.level !== 'declarations'), (unit) => unit.level)) {
       units[level] = group.map((unit) => (unit.class === undefined || unit.class === root.object_name ? unit.name : \`\${unit.class}=>\${unit.name}\`));
     }
-    facts.consists_of = { units, sources: own.sources };
+    facts.consists_of = { units, sources: own.sources, ...modifications };
     if (root.logical_database !== undefined) facts.logical_database = { name: root.logical_database, program: root.logical_database_program };
     const definition = graph?.nodes.find((node) => node.id === rootId)?.definition;
     if (definition !== undefined) {
@@ -9908,7 +10175,7 @@ async function factsOf({ corpus, development, dependencyGraph }) {
         : held.members.filter((member) => member.kind === 'own').map(entryOf);
     // Its own enhancements are its objects too; one that hooks into several objects counts once.
     const ownHooks = [...new Map(index.objects.filter((object) => object.kind === 'enhancement' && object.in_development === true).map((object) => [object.object_name, entryOf(object)])).values()];
-    facts.consists_of = { objects: countedObjects([...members, ...ownHooks]), all: held === undefined ? corpus.index_uri : development.development_uri };
+    facts.consists_of = { objects: countedObjects([...members, ...ownHooks]), ...modifications, all: held === undefined ? corpus.index_uri : development.development_uri };
     if (graph !== undefined) {
       const nodes = graph.nodes.filter((node) => node.in_corpus && node.in_development);
       const unitsOf = (type) => nodes.filter((node) => node.type === type && node.units?.[ENTRY_LEVELS[type]] > 0);
@@ -9944,8 +10211,8 @@ async function factsOf({ corpus, development, dependencyGraph }) {
         ...(further.length === 0 ? {} : { by_what_it_reaches: beyond(further) }),
         all: dependencyGraph.graph_uri,
       };
-    } else {
-      facts.uses_outside = { objects: beyond(reached.filter((edge) => nodeOf.get(edge.from).in_development === true && outside(edge))), all: dependencyGraph.graph_uri };
+    } else if (args.root === undefined) {
+      facts.uses_outside = { objects: beyond(reached.filter((edge) => (nodeOf.get(edge.from).in_development === true || edge.in_development === true) && outside(edge))), all: dependencyGraph.graph_uri };
     }
   }
 
@@ -9954,13 +10221,13 @@ async function factsOf({ corpus, development, dependencyGraph }) {
   const rootKey = root === undefined ? undefined : \`\${root.object_type} \${root.object_name}\`;
   const ownKeys = new Set(index.objects.filter((object) => object.kind === undefined && object.in_development === true).map((object) => \`\${object.object_type} \${object.object_name}\`));
   const enhancedOwn = enhancements.filter((object) => (root === undefined ? ownKeys.has(object.changes) : object.changes === rootKey));
-  facts.enhanced_by = root === undefined ? { objects: countedObjects(enhancedOwn.map(entryOf)), all: corpus.overview_uri } : enhancedOwn.map(hookOf);
+  if (args.root === undefined || root !== undefined) facts.enhanced_by = root === undefined ? { objects: countedObjects(enhancedOwn.map(entryOf)), all: corpus.overview_uri } : enhancedOwn.map(hookOf);
   const others = enhancements.filter((object) => !enhancedOwn.includes(object));
   if (others.length > 0) {
     facts.other_enhancements = { objects: countedObjects(others.map(entryOf)), all: corpus.overview_uri };
   }
 
-  const ownGap = (gap) => root !== undefined && (gap.object_name ?? gap.name) === root.object_name;
+  const ownGap = (gap) => args.root !== undefined && (gap.object_name ?? gap.name) === (root?.object_name ?? index.scope.root.name);
   facts.not_known = {
     gaps: gapsInWords(index.gaps, ownGap),
     ...((index.not_followed ?? []).length === 0
@@ -10132,7 +10399,7 @@ return await answer({
  *   "description": "Who uses an object, with the line of code of each use: for a list of targets, or for the objects of a corpus, and who uses those users, up to the full closure inside a development (the reverse dependency graph, the impact of a change). Each use has its using object's type, name and package, for a using include the main program SAP's list names with it (one program, though an include can be part of several), the include, the line number, the code of that line and the lines before and after it that complete its ABAP statement. The users are SAP's where-used list: a use the list does not hold is not looked for. A line is found by the target's name in the user's active source, a literal too, so an indirect use, through a variable of the target's type, is not listed beside it. Where the source does not name the target the lines are SAP's.",
  *   "properties": {
  *     "index": {"type": "string", "description": "With index: the URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets."},
- *     "targets": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "With targets: the objects whose users are wanted, each { type, name }: type CLAS (class), INTF (interface), PROG (program), INCL (include), FUNC (function module, its name GROUP|FM, or the group found by a search), FUGR (function group), TABL/DT (table), TABL/DS (structure), TTYP (table type), DTEL (data element), DOMA (domain), DDLS (CDS view), VIEW/DV (dictionary view), or the ADT code of any other type the where-used list takes."},
+ *     "targets": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}, "container": {"type": "string", "enum": ["program", "function_group"]}}, "required": ["type", "name"]}, "description": "With targets: the objects whose users are wanted, each { type, name }: type CLAS (class), INTF (interface), PROG (program), INCL (include), FUNC (function module, its name GROUP|FM, or the group found by a search), FUGR (function group), TABL/DT (table), TABL/DS (structure), TTYP (table type), DTEL (data element), DOMA (domain), DDLS (CDS view), VIEW/DV (dictionary view), PROG/PX (text elements, with \`container\`: whose they are, program or function_group), or the ADT code of any other type the where-used list takes."},
  *     "development": {"type": "string", "description": "The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace — the scope, given in its place. A user inside it is followed to the closure; a user outside it is shown with its lines, and its own users are not searched."},
  *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With a scope: the development's packages, each with its subpackages (default the first target's main package; none for a standard target)."},
  *     "transports": {"type": "array", "items": {"type": "string"}, "description": "With a scope: the development's transport requests (default those in the first target's version history)."},
@@ -10143,7 +10410,7 @@ return await answer({
  * }
  * @output {
  *   "type": "object",
- *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
+ *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
  *   "properties": {
  *     "evidence": {"type": "string", "description": "What the run established, from its own counts: what is missing first, where the list comes from and whether it is whole, the sources read, the lines found, and where its knowledge ends."},
  *     "cautions": {"type": "array", "items": {"type": "string"}, "description": "Only where one applies to this result: each with the number of lines it applies to."},
@@ -10500,7 +10767,7 @@ function incompleteOf(read, number) {
  * The objects of the transports \`numbers\`, as the corpus reads them: for
  * each, in order, { objects, entries, gaps } — each object { type, name }, a
  * function module's group found by a search, one for the modules of all;
- * \`entries\` the request's entries as it lists them; \`gaps\` what it lists
+ * \`entries\` the request's entries as it lists them, a function module's with its \`group\`; \`gaps\` what it lists
  * nameless, each function module whose group was not found, or why the
  * request itself was not read.
  */
@@ -10537,8 +10804,12 @@ async function transportsObjects(numbers) {
   return transports.map(({ objects, functions, entries, gaps }, at) => {
     for (const name of functions) {
       const { target, failed } = groups.get(name);
-      if (target !== undefined) objects.push({ type: target.type, name: target.name });
-      else {
+      if (target !== undefined) {
+        objects.push({ type: target.type, name: target.name });
+        for (const entry of entries) {
+          if (entry.pgmid === 'LIMU' && entry.type === 'FUNC' && entry.name === name) entry.group = { name: target.name, package: target.package ?? null };
+        }
+      } else {
         gaps.push({
           transport: numbers[at],
           object_type: 'LIMU FUNC',
@@ -10681,8 +10952,17 @@ const TARGET_TYPES = {
   DDLS: 'DDLS/DF',
 };
 
-/** A where-used target: { object_type, object_name }, a function module as GROUP|FM. */
-const targetKey = (target) => \`\${target.object_type} \${target.object_name}\`;
+/** A where-used target: { object_type, object_name }, a function module as GROUP|FM, text elements with their \`container\`. */
+const targetKey = (target) => \`\${target.object_type} \${target.object_name}\${target.container === undefined ? '' : \` (\${target.container})\`}\`;
+/** Whose text elements a target PROG/PX names. */
+const CONTAINERS = new Set(['program', 'function_group']);
+
+/** The lines of standard programs and includes the development modified, by the name of the source: [first, last] each. */
+const modifiedLines = new Map();
+/** Keeps the blocks, each { first_line, last_line }, of the source \`name\`. */
+const keepModified = (name, blocks) => modifiedLines.set(name, [...(modifiedLines.get(name) ?? []), ...blocks.map((block) => [block.first_line, block.last_line])]);
+/** Whether line \`line\` of \`source\`, a program's or an include's name, is the development's. */
+const isModified = (source, line) => line !== null && (modifiedLines.get(source) ?? []).some(([first, last]) => first <= line && line <= last);
 
 /** The user types followed in turn: those whose own users where-used reads. */
 const FOLLOWED = new Set(['CLAS/OC', 'INTF/OI', 'PROG/P', 'PROG/I', 'FUGR/FF', 'TABL/DS', 'TABL/DT', 'TTYP/DA', 'DTEL/DE', 'DDLS/DF']);
@@ -10701,11 +10981,12 @@ if (args.index !== undefined) {
   indexDevelopment = index.development;
   // What the corpus lacks may be a target, or a user, that is not here.
   developmentGaps.push(...(index.gaps ?? []));
+  for (const object of index.objects) if (object.modifications !== undefined) keepModified(object.object_name, object.modifications);
   // The corpus's own objects (in its development) and what its development
-  // changes: an object read only to explain them — a standard object it
+  // changes, a standard object it modified among them: an object read only to explain them — one it
   // calls, read whole or as an outline, a plug-in of others — is no target;
   // its users are not the corpus's.
-  const read = index.objects.filter((object) => object.in_development === true || (object.kind !== undefined && object.kind !== 'enhancement'));
+  const read = index.objects.filter((object) => object.depth === 0 || object.in_development === true);
   const groups = read.filter((object) => object.object_type === 'FUGR/F');
   const groupData = await inLanes(groups, async (object, key) =>
     JSON.parse((await call('ReadResource', { uri: object.uri }, key)).text),
@@ -10716,17 +10997,17 @@ if (args.index !== undefined) {
       unsearched.push(\`\${object.object_type} \${object.object_name}\`);
       continue;
     }
-    roots.push({ object_type: object.object_type, object_name: object.object_name });
+    const modified = object.kind === 'modification' || object.in_development === false;
+    roots.push({ object_type: object.object_type, object_name: object.object_name, ...(modified ? { outside: true } : {}) });
   }
   if (unsearched.length > 0) {
     gaps.push({ target: unsearched.join(', '), code: 'where_used_unserved', message: 'SAP serves no where-used list for an enhancement of this kind, so none was asked for' });
   }
   groupData.forEach((data, at) => {
-    for (const unit of data.units) {
-      if (unit.level === 'function') {
-        roots.push({ object_type: 'FUGR/FF', object_name: \`\${groups[at].object_name}|\${unit.name}\` });
-      }
-    }
+    // Its outline names every module, one whose source was refused too.
+    const named = data.elements.filter((element) => element.type.endsWith('/FF')).map((element) => element.name.toUpperCase());
+    const read = data.units.filter((unit) => unit.level === 'function').map((unit) => unit.name);
+    for (const name of new Set([...read, ...named])) roots.push({ object_type: 'FUGR/FF', object_name: \`\${groups[at].object_name}|\${name}\` });
   });
 } else {
   // A function module named without its group holds its place until its group is found.
@@ -10742,8 +11023,13 @@ if (args.index !== undefined) {
         unresolved.push({ at: wanted.length, name });
         wanted.push(undefined);
       }
-    } else {
+    } else if (type !== 'PROG/PX') {
       wanted.push({ object_type: type, object_name: name });
+    } else if (CONTAINERS.has(given.container)) {
+      wanted.push({ object_type: type, object_name: name, container: given.container });
+    } else {
+      // Where-used refuses a whole call for one such target: it is its own gap, the others are searched.
+      gaps.push({ target: \`\${type} \${name}\`, code: 'container_missing', message: 'whose text elements they are is not said: container is program or function_group' });
     }
   }
   const resolved = await resolveAll(unresolved.map(({ name }) => ({ how: 'function', name })));
@@ -10777,6 +11063,7 @@ if (args.index === undefined) {
 let development;
 if (args.development !== undefined) {
   development = await developmentFrom(String(args.development));
+  for (const member of development.members) if (member.kind === 'modification') keepModified(member.object_name, member.blocks);
 } else if (args.packages === undefined && args.transports === undefined && args.namespace === undefined && indexDevelopment !== undefined && indexDevelopment !== null) {
   development = {
     packages: new Set(indexDevelopment.packages),
@@ -11023,7 +11310,7 @@ function readOf(address) {
         MACROS: 'GetLocalMacros',
         TESTCLASSES: 'GetLocalTestClass',
       }[inner];
-      return tool === undefined ? undefined : read(tool, { class_name: name }, { include: \`\${name} (\${inner.toLowerCase()})\`, address, together: false });
+      return tool === undefined ? undefined : read(tool, { class_name: name }, { include: \`\${name} (\${inner.toLowerCase()})\`, address });
     }
     case 'OO INTERFACES':
       return read('GetInterface', { interface_name: name });
@@ -11616,7 +11903,7 @@ for (const root of roots) {
     name: root.object_name,
     package: null,
     depth: 0,
-    in_development: true,
+    in_development: root.outside !== true,
     boundary: false,
   });
 }
@@ -11640,7 +11927,7 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
     try {
       const found = await call(
         'GetWhereUsed',
-        { objects: group.map((target) => ({ object_type: target.object_type, object_name: target.object_name })), detail: 'full' },
+        { objects: group.map(({ object_type, object_name, container }) => ({ object_type, object_name, ...(container === undefined ? {} : { container }) })), detail: 'full' },
         key,
       );
       return { queries: found.queries };
@@ -11728,10 +12015,11 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
       const { include, line, line_in_element, statement, element, found_by } = site;
       const own = line_in_element === undefined ? {} : { line_in_element };
       tally(site);
-      edges.push({ ...edge, include, line, ...own, statement, element, found_by });
-      const { code, ...more } = site.use;
       const part = include === null ? null : (readOf(include)?.include ?? include);
-      rows.push({ ...using, ...(part === user.object_name ? {} : { include: part }), line, ...own, ...(element === null ? {} : { element }), code, ...more });
+      const modified = !user.object_type.startsWith('CLAS') && isModified(part, line) ? { in_development: true } : {};
+      edges.push({ ...edge, include, line, ...own, statement, element, found_by, ...modified });
+      const { code, ...more } = site.use;
+      rows.push({ ...using, ...modified, ...(part === user.object_name ? {} : { include: part }), line, ...own, ...(element === null ? {} : { element }), code, ...more });
     }
     if (sites.length === 0) {
       if (absent.length === 0) facts.notInCode += 1;
@@ -11928,7 +12216,7 @@ if (usedTargets.length > 1 || usedTargets.some((target) => target.packages.lengt
 }
 
 // The answer names what is stored and how to read it (README, "What a script answers").
-const userCount = nodes.size - roots.length;
+const userCount = new Set(edges.map((edge) => edge.user)).size;
 const sized = (text) => \`; \${text.length} characters\`;
 const steps = [];
 if (overview !== undefined) {
@@ -11998,7 +12286,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "overview_uri": {"type": "string"},
@@ -12376,6 +12664,16 @@ if (args.development !== undefined) {
         requested.has(\`\${object.object_type} \${object.object_name}\`));
   }
 }
+/** The lines of standard sources the development modified, by the include as the units name it: [first, last] each. */
+const modifiedLines = new Map();
+for (const object of index.objects) {
+  for (const block of object.modifications ?? []) {
+    for (const { include, first_line, last_line } of block.held_by) modifiedLines.set(include, [...(modifiedLines.get(include) ?? []), [first_line, last_line]]);
+  }
+}
+/** Whether line \`line\` of \`include\` is the development's in a standard object. */
+const isModified = (include, line) => (modifiedLines.get(include) ?? []).some(([first, last]) => first <= line && line <= last);
+
 /** Each object's resource: its outline, its declarations and its units. */
 const objectData = await inLanes(index.objects, async (object, key) =>
   JSON.parse(await readText(object.uri, key)),
@@ -12415,9 +12713,9 @@ const methods = new Map();
 const forms = new Map();
 const functions = new Map();
 const objectIds = new Set(index.objects.map((object) => objectId(object.object_type, object.object_name)));
-/** Whether each object of the corpus is inside the development, by its id. */
+/** Whether each object of the corpus is inside the development, by its id: a standard one it modifies is not. */
 const insideIds = new Map(
-  index.objects.map((object) => [objectId(object.object_type, object.object_name), object.in_development === undefined ? true : object.in_development]),
+  index.objects.filter((object) => object.kind !== 'modification').map((object) => [objectId(object.object_type, object.object_name), object.in_development === undefined ? true : object.in_development]),
 );
 for (const unit of units) {
   const owner = objectId(unit.object_type, unit.object_name);
@@ -12429,7 +12727,7 @@ for (const unit of units) {
     part: unit.part,
     uri: unit.uri,
     in_corpus: true,
-    in_development: insideIds.has(owner) ? insideIds.get(owner) : true,
+    in_development: unit.in_development === true || (insideIds.has(owner) ? insideIds.get(owner) : true),
     boundary: false,
     complete: unit.complete,
   });
@@ -12542,10 +12840,72 @@ function programObject(name) {
   return ids.find((id) => objectIds.has(id)) ?? ids.find(isUnread);
 }
 
-/** The node \`CLASS=>METHOD\` reaches from the object \`owner\`: a local class first, then a global one. */
+/**
+ * The superclass of each class the corpus holds the definition of, by
+ * \`OBJECT ID|CLASS\`: { owner, name }, null for a class with none.
+ */
+const superclasses = new Map();
+for (const { unit, text } of texts) {
+  const owner = objectId(unit.object_type, unit.object_name);
+  if (!text.toUpperCase().includes('DEFINITION')) continue;
+  for (const { tokens } of statementsOf(text)) {
+    if (word(tokens, 0) !== 'CLASS' || word(tokens, 2) !== 'DEFINITION') continue;
+    if (tokens.some((_token, at) => word(tokens, at) === 'DEFERRED' || word(tokens, at) === 'LOAD')) continue;
+    const from = tokens.findIndex((_token, at) => word(tokens, at) === 'INHERITING' && word(tokens, at + 1) === 'FROM');
+    superclasses.set(\`\${owner}|\${word(tokens, 1)}\`, from === -1 ? null : word(tokens, from + 2));
+  }
+}
+/** The methods each boundary class's outline names, by its id. */
+const boundaryMethods = new Map(
+  index.objects.flatMap((object, at) =>
+    object.boundary && object.object_type === 'CLAS/OC'
+      ? [[objectId(object.object_type, object.object_name), new Set((objectData[at].elements ?? []).filter((element) => element.type === 'CLAS/OM').map((element) => element.name.toUpperCase()))]]
+      : [],
+  ),
+);
+
+/**
+ * The method \`CLASS=>METHOD\` as the class inherits it, called from the object
+ * \`owner\`: { node } the implementation, in the class or the nearest
+ * superclass the corpus holds; { ends } the class the chain ends at with the
+ * method not found, where the corpus holds the called class's definition;
+ * neither where it does not.
+ */
+function inherited(owner, className, method) {
+  const seen = new Set();
+  let at = className;
+  let from = owner;
+  for (;;) {
+    const local = superclasses.has(\`\${from}|\${at}\`) || methods.has(\`\${from}|\${at}|\${method}\`) ? from : \`CLAS \${at}\`;
+    const id = \`\${local}|\${at}\`;
+    const known = methods.get(\`\${id}|\${method}\`);
+    if (known !== undefined) return { node: known };
+    const outlined = boundaryMethods.get(local);
+    if (outlined?.has(method)) return { node: boundaryNode(local, 'method', method) };
+    const above = superclasses.get(id);
+    if (seen.has(id) || above === undefined || above === null) return seen.size === 0 && above === undefined && outlined === undefined ? {} : { ends: at };
+    seen.add(id);
+    at = above;
+    from = local;
+  }
+}
+
+/**
+ * The node \`CLASS=>METHOD\` reaches from the object \`owner\`: a local class
+ * first, then a global one; an inherited method is its superclass's. Where the
+ * chain of superclasses leaves the corpus, or ends, without the method the
+ * node has \`implementation: null\` and \`searched_to\`, the class it ends at.
+ */
 function staticMethod(owner, className, method) {
-  const known = methods.get(\`\${owner}|\${className}|\${method}\`) ?? methods.get(\`CLAS \${className}|\${className}|\${method}\`);
-  if (known !== undefined) return known;
+  const { node, ends } = inherited(owner, className, method);
+  if (node !== undefined) return node;
+  if (ends !== undefined) {
+    const id = boundaryIds.has(\`CLAS \${className}\`)
+      ? boundaryNode(\`CLAS \${className}\`, 'method', method)
+      : outside(\`\${className} / method \${method}\`, { object_type: null, object_name: className, level: 'method', part: method });
+    Object.assign(nodes.get(id), { implementation: null, searched_to: ends });
+    return id;
+  }
   for (const kind of ['CLAS', 'INTF']) {
     if (boundaryIds.has(\`\${kind} \${className}\`)) return boundaryNode(\`\${kind} \${className}\`, 'method', method);
   }
@@ -12574,8 +12934,11 @@ const CONSTRUCTORS = new Set([
 const edges = new Map();
 const unresolved = [];
 
-/** An edge's call site: the line of the unit \`unit\`, its include and the line there. */
-const siteOf = (unit, line) => ({ line, ...placeOf(unit.segments, line) });
+/** An edge's call site: the line of the unit \`unit\`, its include and the line there; \`in_development\` where the development modified that line of a standard object. */
+const siteOf = (unit, line) => {
+  const place = placeOf(unit.segments, line);
+  return { line, ...place, ...(isModified(place.include, place.include_line) ? { in_development: true } : {}) };
+};
 
 function edge(unit, to, kind, line) {
   const from = unit.unit;
@@ -12583,7 +12946,9 @@ function edge(unit, to, kind, line) {
   if (unread !== undefined) unreadNode(to, unread.fields, unread.gap);
   const key = \`\${from}\\n\${to}\\n\${kind}\`;
   const found = edges.get(key) ?? { from, to, kind, sites: [] };
-  found.sites.push(siteOf(unit, line));
+  const site = siteOf(unit, line);
+  found.sites.push(site);
+  if (site.in_development) found.in_development = true;
   edges.set(key, found);
 }
 
@@ -13643,9 +14008,11 @@ function unitsOf(each) {
     const lines = texts[kind];
     const ranges = [];
     let start;
-    for (let line = 1; line <= lines.length + 1; line += 1) {
+    // The text after the last line break is no line.
+    const count = lines.at(-1) === '' ? lines.length - 1 : lines.length;
+    for (let line = 1; line <= count + 1; line += 1) {
       const inside = covered[kind].some((range) => range.first <= line && line <= range.last);
-      const left = line <= lines.length && !inside;
+      const left = line <= count && !inside;
       if (left && start === undefined) start = line;
       if (!left && start !== undefined) {
         ranges.push({ first: start, last: line - 1 });
@@ -14005,7 +14372,7 @@ return {
     code: `/**
  * @script code-facts
  * @description Extracts the facts a specification is written from out of a corpus's code — the
- * inputs (selection screen fields, parameters of function modules and public methods), the
+ * inputs (selection screen fields, parameters of function modules and public methods, files read), the
  * database tables with their access, the messages, the authorization checks, the external calls
  * (RFC, SUBMIT, transactions, update task), every call of a function module, the calls into
  * enhancements (BAdIs, customer functions), the outputs (lists, ALV, files, forms, mail, IDocs),
@@ -14025,7 +14392,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the tables, their counts and how far they go (evidence). overview_uri, to read first: each table with its URI, its rows and their kinds, and per object how many rows of each table it has, its database tables by access, authorization objects and message classes. Each table is a resource of its own, { corpus, table, columns, macros, rows }, one row a line, absent where it has no row: inputs, data, messages, authorizations, external_calls, function_calls, enhancement_calls, outputs, flow, conditions, screens. Every row has object, unit, include, line and code, the statement as written (of a chain, its keyword and the one part), then the table's own columns, which \`columns\` explains; dynamic: true where a name is held in a variable, the name then null; macro where the statement stands in a macro's definition, the places that call the macro under \`macros\`. facts_uri: the same list of tables with every macro, for a script. gaps_uri, where something is missing: what and why — code the corpus does not hold, a database write whose table the code alone cannot prove, a message without a known class, a BAdI the code does not name. counts: the rows by table. resources lists each resource with a line saying what it holds, and next the steps that read on.",
+ *   "description": "The URIs of the tables, their counts and how far they go (evidence). overview_uri, to read first: each table with its URI, its rows and their kinds, and per object how many rows of each table it has, its database tables by access, authorization objects and message classes. Each table is a resource of its own, { corpus, table, columns, macros, rows }, one row a line, absent where it has no row: inputs, data, messages, authorizations, external_calls, function_calls, enhancement_calls, outputs, flow, conditions, screens. Every row has object, unit, include, line and code, the statement as written (of a chain, its keyword and the one part), in_development: true on a line the development modified in a standard object, then the table's own columns, which \`columns\` explains; dynamic: true where a name is held in a variable, the name then null; macro where the statement stands in a macro's definition, the places that call the macro under \`macros\`. facts_uri: the same list of tables with every macro, for a script. gaps_uri, where something is missing: what and why — code the corpus does not hold, a database write whose table the code alone cannot prove, a message without a known class, a BAdI the code does not name. counts: the rows by table. resources lists each resource with a line saying what it holds, and next the steps that read on.",
  *   "properties": {
  *     "evidence": {"type": "string", "description": "What the run established, from its own counts: what is missing first, the code read, the rows found, and where its knowledge ends."},
  *     "overview_uri": {"type": "string"},
@@ -14415,6 +14782,19 @@ const includeName = (address) => {
 };
 
 const index = JSON.parse(await readText(args.index, 0));
+/** The lines of standard sources the development modified, by the include's name: [first, last] each. */
+const modifiedLines = new Map();
+for (const object of index.objects) {
+  for (const block of object.modifications ?? []) {
+    for (const { include, first_line, last_line } of block.held_by) {
+      const name = includeName(include);
+      modifiedLines.set(name, [...(modifiedLines.get(name) ?? []), [first_line, last_line]]);
+    }
+  }
+}
+/** Whether line \`line\` of \`include\` is the development's in a standard object. */
+const isModified = (include, line) => (modifiedLines.get(include) ?? []).some(([first, last]) => first <= line && line <= last);
+
 /** Each object's resource: its outline, its declarations and its units. */
 const objectData = await inLanes(index.objects, async (object, key) =>
   JSON.parse(await readText(object.uri, key)),
@@ -14791,13 +15171,20 @@ const OUTPUT_CLASSES = new Map([
   ['CL_BCS', 'mail'], ['CL_BCS_MESSAGE', 'mail'],
 ]);
 
+/** Whether OPEN DATASET opens its file to be read alone: FOR INPUT. */
+const opensForInput = (tokens, depths) => {
+  const at = find(tokens, depths, ['FOR'], 3);
+  return at !== -1 && word(tokens, at + 1) === 'INPUT';
+};
+
 /** What a statement puts out: { kind, target }; undefined for none. A list's WRITE, SKIP and ULINE have \`list\`. */
 function outputOf(tokens, depths) {
   const [first, second] = [tokens[0].v, word(tokens, 1)];
   if (isKeyword(tokens)) {
     if (first === 'WRITE') return find(tokens, depths, ['TO']) === -1 ? { kind: 'list', target: null, list: true } : undefined;
     if (first === 'ULINE' || first === 'SKIP') return { kind: 'list', target: null, list: true };
-    if ((first === 'OPEN' || first === 'DELETE') && second === 'DATASET') return { kind: 'file', target: tokens[2]?.raw ?? null };
+    if (first === 'DELETE' && second === 'DATASET') return { kind: 'file', target: tokens[2]?.raw ?? null };
+    if (first === 'OPEN' && second === 'DATASET' && !opensForInput(tokens, depths)) return { kind: 'file', target: tokens[2]?.raw ?? null };
     if (first === 'TRANSFER') {
       const to = find(tokens, depths, ['TO']);
       return to === -1 ? undefined : { kind: 'file', target: tokens[to + 1]?.raw ?? null };
@@ -15213,6 +15600,7 @@ const isVariableOf = (at, unit, name) =>
 /** Adds a row to \`table\`: the place, the code, the table's own columns, and the macro its statement stands in. */
 function row(table, { where, text, macro }, columns, place = {}) {
   const made = { ...where, code: text, ...place, ...columns, ...(macro === undefined ? {} : { macro }) };
+  if (!made.object.startsWith('CLAS') && isModified(made.include, made.line)) made.in_development = true;
   rowsOf[table].push(made);
   return made;
 }
@@ -15379,7 +15767,7 @@ function methodInputs(statement, owner, section) {
   if (method === undefined || !isKeyword(tokens) || section === 'PROTECTED' || section === 'PRIVATE') return;
   const name = owner === undefined ? method : \`\${owner}=>\${method}\`;
   for (const { tokens: own, ...parameter } of parametersOf(tokens)) {
-    row('inputs', { where: { ...where, unit: \`method \${name}\`, line: lineOf(own[0].line) ?? where.line }, text: written(own), macro }, {
+    row('inputs', { where: { ...where, line: lineOf(own[0].line) ?? where.line }, text: written(own), macro }, {
       kind: 'method parameter',
       of: name,
       ...parameter,
@@ -15437,6 +15825,7 @@ for (const statement of statements) {
 
   const field = selectionField(tokens);
   if (field !== undefined) row('inputs', statement, field);
+  if (first === 'OPEN' && word(tokens, 1) === 'DATASET' && isKeyword(tokens) && opensForInput(tokens, depths)) row('inputs', statement, { kind: 'file', name: tokens[2]?.raw ?? null });
   if (first === 'FUNCTION' && word(tokens, 1) !== undefined && isKeyword(tokens)) {
     for (const { tokens: own, ...parameter } of parametersOf(tokens)) {
       row('inputs', { ...statement, text: written(own) }, { kind: 'function parameter', of: word(tokens, 1), ...parameter }, { line: lineOf(own[0].line) });
@@ -15518,7 +15907,7 @@ objectData.forEach((data, at) => {
       const inside = declares({ tokens });
       const alone = scope.name === undefined && ['METHODS', 'CLASS-METHODS'].includes(word(tokens, 0));
       if (!inside && !alone) continue;
-      const where = { object: ids[at], unit: '', include: include === undefined || include === null ? null : includeName(include), line: lineOf(statement.line) };
+      const where = { object: ids[at], unit: null, include: include === undefined || include === null ? null : includeName(include), line: lineOf(statement.line) };
       if (!facts[at].includes.includes(where.include)) facts[at].includes.push(where.include);
       const key = \`\${where.include}\\n\${where.line}\\n\${statement.text}\\n1\`;
       if (facts[at].seen.has(key)) continue;
@@ -15589,8 +15978,8 @@ for (const { unit, at, text } of read) {
 
 /** The columns of every table, and of each its own. */
 const COLUMNS = {
-  all: 'object, then unit (object + " / " + unit is the id excerpt.js takes), include and line there; code: the statement as written, of a chain its keyword and the one part; dynamic: true where a name is held in a variable, the name null; macro: the macro whose definition holds the statement, its calls under macros; enhancement: the enhancement whose source code plug-in holds the statement, its include and line those of the plug-in',
-  inputs: 'kind (parameter, select-option, function parameter, method parameter); name; type as written; obligatory, default, shown_as, no_display of a selection field; of, direction, optional, default of a parameter; visibility of the method of a parameter: public, or null where its section is not known',
+  all: 'object, then unit (object + " / " + unit is the id excerpt.js takes, unit null where the corpus has none with the line), include and line there; in_development: true where the line is one the development modified in a standard object; code: the statement as written, of a chain its keyword and the one part; dynamic: true where a name is held in a variable, the name null; macro: the macro whose definition holds the statement, its calls under macros; enhancement: the enhancement whose source code plug-in holds the statement, its include and line those of the plug-in',
+  inputs: 'kind (parameter, select-option, function parameter, method parameter, file: one opened to be read); name, of a file the expression as written; type as written; obligatory, default, shown_as, no_display of a selection field; of, direction, optional, default of a parameter; visibility of the method of a parameter: public, or null where its section is not known',
   data: 'table; access (read, insert, update, modify, delete, native SQL); cluster: a data cluster in that table; unproven: the code alone does not prove the name is a table of the database',
   messages: 'class, type, number; class_from where the statement names no class; free_text for a text given in place of a message',
   authorizations: 'authorization_object; fields, each { id, field } with the value as written or { id, dummy }; for_user',
@@ -15660,7 +16049,7 @@ function tally(rows, column) {
 
 /** What a table holds, in a line. */
 const HOLDS = {
-  inputs: 'the fields of the selection screens and the parameters of function modules and public methods',
+  inputs: 'the fields of the selection screens, the parameters of function modules and public methods, and the files opened to be read',
   data: 'the tables and views of the database, each access a row',
   messages: 'the messages with class, type and number',
   authorizations: 'the authorization checks with object, fields and values',
@@ -15753,7 +16142,7 @@ function evidenceOf() {
   const lines = read.reduce((sum, each) => sum + (each.text === '' ? 0 : each.text.split('\\n').length), 0);
   said.push(\`The code of \${some(read.length, 'unit')} of \${some(new Set(read.map((each) => each.at)).size, 'object')} was read from the corpus: \${some(lines, 'line')}, \${some(statements.length, 'statement')}.\`);
   said.push(\`The tables hold \${some(TABLES.reduce((sum, table) => sum + counts[table], 0), 'row')}: \${TABLES.map((table) => \`\${counts[table]} \${table}\`).join(', ')}.\`);
-  const outlines = index.objects.filter((object) => object.boundary).length;
+  const outlines = index.objects.filter((object) => object.boundary && object.kind === undefined).length;
   if (outlines > 0) said.push(\`\${some(outlines, 'object')} outside the development \${outlines === 1 ? 'is' : 'are'} in the corpus as an outline only and gave no row.\`);
   const dynamic = TABLES.reduce((sum, table) => sum + rowsOf[table].filter((each) => each.dynamic).length, 0);
   if (dynamic > 0) said.push(\`\${some(dynamic, 'row names', 'rows name')} something held in a variable.\`);
@@ -15822,7 +16211,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code (each line behind its number in its include, \`196: code\`, after a line \`## <INCLUDE>\`), and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.",
+ *   "description": "The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code (each line behind its number in its include, \`196: code\`, after a line \`## <INCLUDE>\`), and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, modifications of a standard object (the development's: its blocks, each with the units that hold it), with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.",
  *   "properties": {
  *     "index_uri": {"type": "string"},
  *     "overview_uri": {"type": "string"},
@@ -16461,6 +16850,11 @@ function usesOf(tokens) {
 
 /** The kinds of use a local class or interface of the object may answer: never a program or a function. */
 const CLASS_KINDS = new Set(['static', 'new', 'cast', 'type-ref', 'create-object', 'inherits', 'interface']);
+/** The built-in types: what a reference or NEW names with one is a data reference, no class. */
+const BUILT_IN_TYPES = new Set([
+  'ANY', 'B', 'C', 'CLIKE', 'CSEQUENCE', 'D', 'DATA', 'DECFLOAT', 'DECFLOAT16', 'DECFLOAT34', 'F', 'I', 'INT8', 'N', 'NUMERIC',
+  'P', 'S', 'SIMPLE', 'STRING', 'T', 'TABLE', 'UTCLONG', 'X', 'XSEQUENCE', 'XSTRING',
+]);
 
 // ---- the scope ------------------------------------------------------------
 
@@ -16752,7 +17146,7 @@ function referencesOf(texts, localNames) {
     for (const statement of statementsOf(text)) {
       for (const used of usesOf(statement.tokens)) {
         if (NOT_OBJECTS.has(used.name)) continue;
-        if (CLASS_KINDS.has(used.kind) && localNames.has(used.name)) continue;
+        if (CLASS_KINDS.has(used.kind) && (localNames.has(used.name) || BUILT_IN_TYPES.has(used.name))) continue;
         refs.push({ kind: used.kind, name: used.name });
       }
     }
@@ -17544,7 +17938,7 @@ const requestEntries = [];
  * The objects of the transports \`numbers\`, as the corpus reads them: for
  * each, in order, { objects, entries, gaps } — each object { type, name }, a
  * function module's group found by a search, one for the modules of all;
- * \`entries\` the request's entries as it lists them; \`gaps\` what it lists
+ * \`entries\` the request's entries as it lists them, a function module's with its \`group\`; \`gaps\` what it lists
  * nameless, each function module whose group was not found, or why the
  * request itself was not read.
  */
@@ -17583,8 +17977,12 @@ async function transportsObjects(numbers) {
   return transports.map(({ objects, functions, entries, gaps }, at) => {
     for (const name of functions) {
       const { target, failed } = groups.get(name);
-      if (target !== undefined) objects.push({ type: target.type, name: target.name });
-      else {
+      if (target !== undefined) {
+        objects.push({ type: target.type, name: target.name });
+        for (const entry of entries) {
+          if (entry.pgmid === 'LIMU' && entry.type === 'FUNC' && entry.name === name) entry.group = { name: target.name, package: target.package ?? null };
+        }
+      } else {
         gaps.push({
           transport: numbers[at],
           object_type: 'LIMU FUNC',
@@ -17907,6 +18305,10 @@ function markedBlocks(text) {
  */
 const droppedRequests = [];
 
+/** Why no modification is known where the development has no request. */
+const NO_REQUESTS =
+  'what the development modifies in standard objects is not known: modifications are found through the entries of its transport requests, and no request of it is known';
+
 /**
  * The standard sources the development's requests carry (outside its
  * namespace: an include or a program), each read once and its marked
@@ -17923,6 +18325,9 @@ const droppedRequests = [];
  * not read), \`read_failed\` (its source was refused: a gap that names it).
  */
 async function modifiedSources() {
+  if (development.transports.length === 0 && (development.packages.size > 0 || development.namespace !== undefined)) {
+    developmentGaps.push({ code: 'modifications_unknown', message: NO_REQUESTS });
+  }
   // The development read them: its blocks, what they counted and why the others were dropped.
   const saved = development.modified;
   if (saved !== undefined) Object.assign(markers, saved.markers);
@@ -18049,18 +18454,55 @@ async function developmentArg(root) {
   return developmentOf(root, { packages: args.packages, transports: args.transports, namespace: args.namespace });
 }
 
+/** Whether the units of \`each\` are the code of objects, not of a modification or an enhancement. */
+const isHostCode = (each) => each.kind === undefined;
+
 /**
- * The modifications as corpus units: each marked block of the
- * development's requests a unit, the rest of the source one step outside
- * the development; a source marked by another development's requests
- * alone is listed outside it as a foreign modification, no code read.
+ * Where the units of \`read\` hold the lines \`first\` to \`last\` of the program
+ * or include \`name\`: { unit, uri, include, first_line, last_line } each;
+ * undefined where they do not hold them all. A class of that name is none.
  */
-async function readModifications() {
+function heldIn(read, name, first, last) {
+  const held = read.filter(isHostCode).flatMap((each) =>
+    each.units.flatMap((unit) =>
+      unit.segments
+        .filter((segment) => segment.first_line <= last && segment.last_line >= first && !segment.include.includes('/oo/') && sourceName(segment.include) === name)
+        .map((segment) => ({
+          unit: unit.unit,
+          uri: unit.uri,
+          include: segment.include,
+          first_line: Math.max(first, segment.first_line),
+          last_line: Math.min(last, segment.last_line),
+        })),
+    ),
+  );
+  for (let line = first; line <= last; line += 1) {
+    if (!held.some((each) => each.first_line <= line && line <= each.last_line)) return undefined;
+  }
+  return held;
+}
+
+/**
+ * The modifications, the development's own: each block its requests marked
+ * is the development's, the rest of the source is not. A block is a unit;
+ * one in a source \`read\` holds whole is no second unit, its lines stay in
+ * the units that hold them. \`modifications\` lists every block with
+ * \`held_by\`, the units with its lines. A source marked by another
+ * development's requests alone is listed outside as a foreign modification,
+ * no code read.
+ */
+async function readModifications(read) {
   const sources = await modifiedSources();
   return inLanes(sources, async ({ object, own, foreign }, key) => {
     const main = object.type.slice(0, 4);
     const units = [];
+    const modifications = [];
     for (const block of own) {
+      const held = heldIn(read, object.name, block.first_line, block.last_line);
+      if (held !== undefined) {
+        modifications.push({ ...blockFacts(block), held_by: held });
+        continue;
+      }
       const unit = \`\${main} \${object.name} / modification \${block.first_line}\`;
       const description = \`\${unit}: \${block.kind} \${block.request}\`;
       const segments = [{ include: object.name, first_line: block.first_line, last_line: block.last_line, unit_line: 1 }];
@@ -18077,13 +18519,16 @@ async function readModifications() {
         kind: block.kind,
         request: block.request,
         complete: true,
+        in_development: true,
         segments,
       });
+      const place = { include: object.name, first_line: block.first_line, last_line: block.last_line };
+      modifications.push({ ...blockFacts(block), held_by: [{ unit, uri, ...place }] });
     }
     const kind = own.length > 0 ? 'modification' : 'foreign-modification';
     const description =
       kind === 'modification'
-        ? \`\${main} \${object.name} / object \${object.name}: modifications, outside the development\`
+        ? \`\${main} \${object.name} / object \${object.name}: modifications of the development\`
         : \`\${main} \${object.name} / object \${object.name}: modified by another development's requests\`;
     const uri = await write(
       JSON.stringify({
@@ -18093,6 +18538,7 @@ async function readModifications() {
         elements: [],
         declarations: [],
         units,
+        ...(own.length > 0 ? { modifications } : {}),
         foreign_blocks: foreign.map(blockFacts),
       }),
       description,
@@ -18104,7 +18550,9 @@ async function readModifications() {
       depth: null,
       boundary: true,
       kind,
+      ...(own.length > 0 ? { inside: true } : {}),
       changes: \`\${object.type} \${object.name}\`,
+      ...(own.length > 0 ? { modifications } : {}),
       object: { object_type: object.type, object_name: object.name, uri, description, units: units.length },
       units,
       gaps: [],
@@ -18380,32 +18828,24 @@ function positionOf(uri) {
   return { include: sourceName(cut === -1 ? uri : uri.slice(0, cut)), line: Number.isInteger(line) ? line : null };
 }
 
-/** Where the plug-ins of each host in \`hosts\` hook in, by host and plug-in: the bindings of each, read together. */
-async function readPlaces(hosts) {
-  const places = new Map();
-  const reads = hosts.map(({ type, name }) => ({ tool: 'HandlerGet', input: { part: 'enhancements', object_type: HOST_TYPES[type], object_name: name } }));
-  const answers = await readMany(reads);
-  hosts.forEach((host, at) => {
-    const { read, failed } = settled('HandlerGet', answers[at], (tool, answer) => {
-      if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
-      return JSON.parse(textOf(answer));
-    });
-    if (failed !== undefined) {
-      modificationGaps.push({ ...gapOfHost(host), code: 'enhancement_places_unread', message: \`where its source code plug-ins hook in is not read: \${failed}\` });
-      return;
-    }
-    for (const { name, anchors = [] } of read.implementations ?? []) {
-      const id = \`\${objectKey(host)} \${String(name).toUpperCase()}\`;
-      const found = anchors.map((anchor) => ({
-        ...(anchor.position_uri === undefined ? {} : positionOf(anchor.position_uri)),
-        option: anchor.full_name ?? null,
-        mode: anchor.mode ?? null,
-        replacing: anchor.replacing ?? null,
-      }));
-      places.set(id, [...(places.get(id) ?? []), ...found]);
-    }
-  });
-  return places;
+/**
+ * Where a plug-in the list of \`host\` names hooks in: the anchor of its entry
+ * there, undefined where it has none; with a gap where it names no position.
+ */
+function hookedAt(host, name, [anchor] = []) {
+  if (anchor === undefined) {
+    modificationGaps.push({ ...gapOfHost(host), code: 'enhancement_places_unread', message: \`its list names no place of the source code plug-in \${name}\` });
+    return undefined;
+  }
+  if (anchor.position_uri === undefined) {
+    modificationGaps.push({ ...gapOfHost(host), code: 'enhancement_places_unread', message: \`its list names no position of the source code plug-in \${name}\` });
+  }
+  return {
+    ...(anchor.position_uri === undefined ? {} : positionOf(anchor.position_uri)),
+    option: anchor.full_name ?? null,
+    mode: anchor.mode ?? null,
+    replacing: anchor.replacing ?? null,
+  };
 }
 
 /** The plug-ins kept, by name: each different code with the entry that holds it. */
@@ -18418,9 +18858,10 @@ const pluginsKept = new Map();
  * development holds (its requests', or its package hierarchy's — their
  * packages in one batch). Each is a unit of its own, its source the list's
  * or, where that carries none, the read's by its name; with neither it is
- * listed unread, a gap. \`held\`: what \`developmentEnhancements\` answered.
+ * listed unread, a gap. \`held\`: what \`developmentEnhancements\` answered;
+ * \`known\`: entries made before, a plug-in of one at its object is not read again.
  */
-async function readEnhancements(hosts, held) {
+async function readEnhancements(hosts, held, known = []) {
   if (hosts.length === 0) return [];
   // One entry per host, in the order asked, one SAP refused with its error.
   const answer = await mcp.call(
@@ -18455,9 +18896,10 @@ async function readEnhancements(hosts, held) {
   for (const { host, enhancements } of listed) {
     for (const enhancement of enhancements) {
       const name = String(enhancement.name ?? '').toUpperCase();
+      if (known.some((each) => each.item.name === name && each.changes === host.owner)) continue;
       if (!byName.has(name)) byName.set(name, { name, rows: [] });
       const { rows } = byName.get(name);
-      rows.push({ host, at: rows.filter((row) => row.host === host).length, text: enhancement.sourceCode || undefined });
+      rows.push({ host, anchors: enhancement.anchors, text: enhancement.sourceCode || undefined });
     }
   }
   const all = [...byName.values()].map((each) => ({ ...each, whole: each.rows.some((row) => row.host.whole) }));
@@ -18465,41 +18907,32 @@ async function readEnhancements(hosts, held) {
   const packages = unknown.length === 0 ? new Map() : await packagesOf(unknown.map((each) => ({ type: 'ENHO', name: each.name })));
   const packageOfPlugin = (name) => held.packages.get(name) ?? packages.get(\`ENHO \${name}\`);
   const kept = all.filter((each) => each.whole || insideOf(held, each.name, packageOfPlugin(each.name)) === true);
-  const places = await readPlaces(
-    hosts.filter((host) => kept.some((each) => each.rows.some((row) => row.host === host))),
-    kept.map((each) => each.name),
-  );
+  for (const { name, rows } of kept) for (const row of rows) row.place = hookedAt(row.host, name, row.anchors);
   const answered = await inLanes(kept, async ({ name, rows }, key) => {
     const pkg = packageOfPlugin(name);
     const inside = insideOf(held, name, pkg);
     const hooks = [...new Set(rows.map(({ host }) => host.owner))];
-    /** Where a row hooks in: its own place where there is one for each row, else all of the plug-in's there. */
-    const placesOf = ({ host, at }) => {
-      const found = places.get(\`\${objectKey(host)} \${name}\`) ?? [];
-      const own = rows.filter((row) => row.host === host).length;
-      const its = found.length === own ? [found[at]] : own === 1 ? found : [];
-      return (its.length === 0 ? [{}] : its).map((place) => ({
-        object: host.owner,
-        include: place.include ?? host.source,
-        line: place.line ?? null,
-        option: place.option ?? null,
-        mode: place.mode ?? null,
-        replacing: place.replacing ?? null,
-      }));
-    };
+    const hookOf = ({ host, place = {} }) => ({
+      object: host.owner,
+      include: place.include ?? host.source,
+      line: place.line ?? null,
+      option: place.option ?? null,
+      mode: place.mode ?? null,
+      replacing: place.replacing ?? null,
+    });
     const codes = [];
     for (const row of rows) {
       if (row.text === undefined) continue;
       let code = codes.find((each) => each.text === row.text);
       if (code === undefined) codes.push((code = { text: row.text, hooks: [], places: [] }));
       if (!code.hooks.includes(row.host.owner)) code.hooks.push(row.host.owner);
-      code.places.push(...placesOf(row));
+      code.places.push(hookOf(row));
     }
     let why = 'the list of the object it hooks and the read by its name answered no source';
     if (codes.length === 0) {
       try {
         const text = await readHook(name, key);
-        if (text) codes.push({ text, hooks, places: rows.flatMap(placesOf) });
+        if (text) codes.push({ text, hooks, places: rows.map(hookOf) });
       } catch (error) {
         why = \`its source could not be read: \${String(error?.message ?? error)}\`;
       }
@@ -18574,18 +19007,31 @@ async function readWhole(objects) {
   return read.filter((each) => each.failed === undefined);
 }
 
-/** The enhancements of \`read\`, the corpus read so far: the plug-ins in its sources, the development's others, and those in the classes these are implemented by. */
+/**
+ * The enhancements of \`read\`, the corpus read so far: the plug-ins in its
+ * sources, the development's others, and those in the classes these are
+ * implemented by. Such a class \`read\` holds as an outline alone takes the
+ * outline's place, read whole.
+ */
 async function enhancementsOf(read) {
   const held = await developmentEnhancements();
   const found = await readEnhancements(hostsOf(read), held);
   const others = await listEnhancements(
     new Set(found.map((each) => each.item.name)),
-    new Set([...read, ...found].map((each) => objectKey(each.item))),
+    new Set([...read.filter((each) => each.boundary !== true), ...found].map((each) => objectKey(each.item))),
     held,
   );
-  return [...found, ...others, ...(await readEnhancements(hostsOf(others), held))];
+  const places = new Map(read.flatMap((each, at) => (each.boundary === true && each.kind === undefined ? [[objectKey(each.item), at]] : [])));
+  const added = [];
+  for (const each of others) {
+    const at = each.kind === undefined ? places.get(objectKey(each.item)) : undefined;
+    if (at === undefined) added.push(each);
+    else read[at] = { ...each, item: read[at].item, depth: read[at].depth };
+  }
+  return [...found, ...added, ...(await readEnhancements(hostsOf(others), held, found))];
 }
 
+/** The hops read. */
 const byDepth = [];
 const unresolved = [];
 const walkGaps = [];
@@ -18669,12 +19115,7 @@ if (args.root !== undefined) {
     }
     const done = read.filter((each) => each.failed === undefined);
     results.push(...done);
-    byDepth.push({
-      depth,
-      objects: done.length,
-      units: done.reduce((sum, each) => sum + each.units.length, 0),
-      boundary: done.filter((each) => each.boundary).length,
-    });
+    byDepth.push(depth);
     if (!follow) break;
     const next = new Map();
     const reach = (target, via) => {
@@ -18717,7 +19158,7 @@ if (args.root !== undefined) {
   }
   // What the development changes in standard objects: its modifications,
   // read by their marks, and its enhancement implementations.
-  results.push(...(await readModifications()).filter((each) => each !== undefined));
+  results.push(...(await readModifications(results)));
   results.push(...(await enhancementsOf(results)));
 } else if (args.development !== undefined) {
   // The development's own objects of code, then what it changes in
@@ -18733,7 +19174,7 @@ if (args.root !== undefined) {
     }
   }
   results.push(...(await readWhole(objects)));
-  results.push(...(await readModifications()));
+  results.push(...(await readModifications(results)));
   results.push(...(await enhancementsOf(results)));
 } else {
   results.push(...(await readWhole(objects)));
@@ -18750,6 +19191,15 @@ const units = results.flatMap((each) => each.units);
 const distinctGaps = (gaps) => [...new Map(gaps.map((gap) => [JSON.stringify(gap), gap])).values()];
 const gaps = distinctGaps([...scopeGaps, ...results.flatMap((each) => each.gaps), ...walkGaps, ...developmentGaps, ...modificationGaps]);
 const candidates = results.flatMap((each) => each.candidates);
+
+/** The objects that hold the code of the development's modifications in their own units. */
+const modifiedHosts = new Set(results.flatMap((each) => (each.modifications ?? []).flatMap((block) => block.held_by.map(({ unit }) => unit.slice(0, unit.indexOf(' / '))))));
+/** Whether an object is the development's: the root asked for too, but a standard one the development modifies is not, its marked lines are. */
+function isOwn(each) {
+  if (each.inside !== undefined) return each.inside;
+  if (each.boundary === true || each.own === true) return false;
+  return each.depth !== 0 || development === undefined || args.root === undefined || !modifiedHosts.has(\`\${each.item.type.slice(0, 4)} \${each.item.name}\`) || inside(development, each.item);
+}
 
 const candidatesUri = await write(
   JSON.stringify({ corpus, candidates }),
@@ -18782,14 +19232,18 @@ const indexUri = await write(
       ...each.object,
       depth: each.depth,
       package: each.item.package ?? looked.get(objectKey(each.item)) ?? null,
-      in_development: each.inside === undefined ? each.boundary !== true && each.own !== true : each.inside,
+      in_development: isOwn(each),
       boundary: each.boundary === true,
       ...(each.kind === undefined ? {} : { kind: each.kind, changes: each.changes }),
+      ...(each.modifications === undefined ? {} : { modifications: each.modifications }),
       ...(each.implementation === undefined ? {} : { implementation: each.implementation }),
       ...(args.root !== undefined ? { via: each.item.via } : {}),
     })),
     ...(args.root !== undefined
-      ? { development: developmentEntry(development), by_depth: byDepth, not_followed: unresolved }
+      ? { development: developmentEntry(development), by_depth: byDepth.map((depth) => {
+          const at = results.filter((each) => each.depth === depth);
+          return { depth, objects: at.length, units: at.reduce((sum, each) => sum + each.units.length, 0), boundary: at.filter((each) => each.boundary).length };
+        }), not_followed: unresolved }
       : args.development !== undefined
         ? { development: developmentEntry(development) }
         : {}),
@@ -18809,7 +19263,8 @@ const indexUri = await write(
 // not a scan of the index.
 const ROLES_BY_TYPE = { 'FUGR/F': 'function group', 'CLAS/OC': 'class', 'INTF/OI': 'interface', 'PROG/P': 'program' };
 function roleOf(each) {
-  if (each.kind !== undefined) return each.inside === false ? \`foreign-\${each.kind}\` : each.kind;
+  if (each.kind === 'enhancement' && each.inside === false) return 'foreign-enhancement';
+  if (each.kind !== undefined) return each.kind;
   if (args.root === undefined) return 'object';
   if (each.depth === 0) return 'root';
   if (each.item.via?.kind === 'logical-database' && each.depth === 1) return 'logical database';
@@ -18838,7 +19293,8 @@ function holdsOf(each) {
   const via = each.item.via;
   const reached = via ? \`, from \${via.from.slice(via.from.indexOf(' ') + 1)} by \${via.kind} \${via.name}\` : '';
   if (each.boundary === true && each.kind === undefined) return \`outline only\${reached}\`;
-  return \`\${each.object.units} units\${reached}\`;
+  const elsewhere = (each.modifications ?? []).filter((block) => block.held_by.some(({ unit }) => !each.units.some((own) => own.unit === unit))).length;
+  return \`\${each.object.units} units\${elsewhere === 0 ? '' : \`, \${elsewhere} modifications in units of the source read whole\`}\${reached}\`;
 }
 /** The roles whose includes the overview names: the root's own code; a called object's are in its resource. */
 const INCLUDES_SHOWN = new Set(['root', 'logical database', 'own', 'object']);
@@ -18936,7 +19392,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "nodes": {"type": "integer"},
@@ -19312,6 +19768,16 @@ if (args.development !== undefined) {
         requested.has(\`\${object.object_type} \${object.object_name}\`));
   }
 }
+/** The lines of standard sources the development modified, by the include as the units name it: [first, last] each. */
+const modifiedLines = new Map();
+for (const object of index.objects) {
+  for (const block of object.modifications ?? []) {
+    for (const { include, first_line, last_line } of block.held_by) modifiedLines.set(include, [...(modifiedLines.get(include) ?? []), [first_line, last_line]]);
+  }
+}
+/** Whether line \`line\` of \`include\` is the development's in a standard object. */
+const isModified = (include, line) => (modifiedLines.get(include) ?? []).some(([first, last]) => first <= line && line <= last);
+
 /** Each object's resource: its outline, its declarations and its units. */
 const objectData = await inLanes(index.objects, async (object, key) =>
   JSON.parse(await readText(object.uri, key)),
@@ -19455,6 +19921,11 @@ function usesOf(tokens) {
 
 /** The kinds of use a local class or interface of the object may answer: never a program or a function. */
 const CLASS_KINDS = new Set(['static', 'new', 'cast', 'type-ref', 'create-object', 'inherits', 'interface']);
+/** The built-in types: what a reference or NEW names with one is a data reference, no class. */
+const BUILT_IN_TYPES = new Set([
+  'ANY', 'B', 'C', 'CLIKE', 'CSEQUENCE', 'D', 'DATA', 'DECFLOAT', 'DECFLOAT16', 'DECFLOAT34', 'F', 'I', 'INT8', 'N', 'NUMERIC',
+  'P', 'S', 'SIMPLE', 'STRING', 'T', 'TABLE', 'UTCLONG', 'X', 'XSEQUENCE', 'XSTRING',
+]);
 
 /** The main types a use of each kind may reach, in order; the first names an object outside the corpus. */
 const KIND_TYPES = {
@@ -19472,12 +19943,15 @@ const CLASS_OR_INTERFACE = ['CLAS', 'INTF'];
 const nodes = new Map();
 for (const object of index.objects) {
   const id = objectId(object.object_type, object.object_name);
+  // A standard object the development modifies is outside it: the lines it modified are marked on the edges.
+  const modified = object.kind === 'modification';
+  if (modified && nodes.has(id)) continue;
   nodes.set(id, {
     id,
     type: object.object_type.slice(0, 4),
     name: object.object_name,
     in_corpus: true,
-    in_development: object.in_development === undefined ? true : object.in_development,
+    in_development: modified ? false : object.in_development === undefined ? true : object.in_development,
     boundary: object.boundary === true,
   });
 }
@@ -19584,12 +20058,14 @@ function addUses(fromId, site, text, segments, hostId = undefined) {
   for (const statement of statementsOf(text)) {
     for (const used of usesOf(statement.tokens)) {
       if (NOT_OBJECTS.has(used.name)) continue;
-      if (CLASS_KINDS.has(used.kind) && local.has(used.name)) continue;
+      if (CLASS_KINDS.has(used.kind) && (local.has(used.name) || BUILT_IN_TYPES.has(used.name))) continue;
       // The includes SAP writes for a group's function modules are its own code, the modules.
       if (used.kind === 'include' && moduleIncludes.get(fromId)?.has(used.name)) continue;
       const to = target(used.kind, used.name);
       if (to === from) continue;
-      edgeOf(from.id, to.id, used.kind).sites.push({ unit: site, line: used.line, ...placeOf(segments, used.line) });
+      const place = placeOf(segments, used.line);
+      const own = isModified(place.include, place.include_line) ? { in_development: true } : {};
+      Object.assign(edgeOf(from.id, to.id, used.kind), own).sites.push({ unit: site, line: used.line, ...place, ...own });
     }
   }
 }
@@ -20106,7 +20582,7 @@ function incompleteOf(read, number) {
  * The objects of the transports \`numbers\`, as the corpus reads them: for
  * each, in order, { objects, entries, gaps } — each object { type, name }, a
  * function module's group found by a search, one for the modules of all;
- * \`entries\` the request's entries as it lists them; \`gaps\` what it lists
+ * \`entries\` the request's entries as it lists them, a function module's with its \`group\`; \`gaps\` what it lists
  * nameless, each function module whose group was not found, or why the
  * request itself was not read.
  */
@@ -20145,8 +20621,12 @@ async function transportsObjects(numbers) {
   return transports.map(({ objects, functions, entries, gaps }, at) => {
     for (const name of functions) {
       const { target, failed } = groups.get(name);
-      if (target !== undefined) objects.push({ type: target.type, name: target.name });
-      else {
+      if (target !== undefined) {
+        objects.push({ type: target.type, name: target.name });
+        for (const entry of entries) {
+          if (entry.pgmid === 'LIMU' && entry.type === 'FUNC' && entry.name === name) entry.group = { name: target.name, package: target.package ?? null };
+        }
+      } else {
         gaps.push({
           transport: numbers[at],
           object_type: 'LIMU FUNC',
@@ -20468,6 +20948,10 @@ function markedBlocks(text) {
  */
 const droppedRequests = [];
 
+/** Why no modification is known where the development has no request. */
+const NO_REQUESTS =
+  'what the development modifies in standard objects is not known: modifications are found through the entries of its transport requests, and no request of it is known';
+
 /**
  * What each standard source read came to, by \`TYPE NAME\`: \`counted\`, or why it
  * was dropped. One that was refused is not here: who reads the development
@@ -20491,6 +20975,9 @@ const sourceOutcomes = {};
  * not read), \`read_failed\` (its source was refused: a gap that names it).
  */
 async function modifiedSources() {
+  if (development.transports.length === 0 && (development.packages.size > 0 || development.namespace !== undefined)) {
+    developmentGaps.push({ code: 'modifications_unknown', message: NO_REQUESTS });
+  }
   /** Per request: its standard entries, each by \`TYPE NAME\`. */
   const byRequest = new Map();
   const seen = new Set();
@@ -20671,7 +21158,7 @@ if (development.packages.size > 0) {
 
 // The requests' entries: an object of the hierarchy gets its requests; one
 // outside it is a member when it is in the namespace. A part of a class is
-// its class; another entry keeps its own type.
+// its class, a function module its group; another entry keeps its own type.
 for (const entry of requestEntries) {
   const type =
     entry.pgmid === 'LIMU' && CLASS_PARTS.has(entry.type)
@@ -20680,6 +21167,11 @@ for (const entry of requestEntries) {
         ? (READ_TYPES[entry.type] ?? entry.type)
         : \`\${entry.pgmid} \${entry.type}\`;
   const name = entry.pgmid === 'LIMU' && CLASS_PARTS.has(entry.type) ? entry.name.slice(0, 30).trim() : entry.name;
+  const { group } = entry;
+  if (group !== undefined && (members.has(\`FUGR \${group.name}\`) || (development.namespace !== undefined && group.name.startsWith(development.namespace)))) {
+    addMember('FUGR/F', group.name, group.package ?? undefined, entry.request);
+    continue;
+  }
   const inNamespace = development.namespace !== undefined && name.startsWith(development.namespace);
   if (members.has(\`\${type.slice(0, 4)} \${name}\`) || inNamespace) addMember(type, name, undefined, entry.request);
 }
@@ -20866,7 +21358,7 @@ return {
  *   "properties": {
  *     "facts": {
  *       "type": "object",
- *       "description": "What a reader needs first, as facts, read from what the runs stored: change (the object to change; with targets the targets), direct_users (in_development each by name with its package and number of uses; outside by type and package with the number of users and uses, one alone by its name), users_further (those further away, counted by hop), users_of_the_rest_of_the_corpus (those of the other objects of the corpus), evidence (what the list of users rests on) and not_known (in words: what was not read, the uses in a literal alone, the calls whose target only a run knows). Whatever is counted names in all the URI that holds each one."
+ *       "description": "What a reader needs first, as facts, read from what the runs stored: change (the object to change, with the development's modifications in it; { asked_for, unread } where it was not read; with targets the targets), direct_users (in_development each by name with its package and number of uses; in_modifications the standard objects that use it in lines the development modified; outside by type and package with the number of users and uses, one alone by its name), users_further (those further away, counted by hop), users_of_the_rest_of_the_corpus (those of the other objects of the corpus), evidence (what the list of users rests on) and not_known (in words: what was not read, the uses in a literal alone, the calls whose target only a run knows). Whatever is counted names in all the URI that holds each one."
  *     },
  *     "index_uri": {
  *       "type": "string"
@@ -21042,6 +21534,12 @@ function wordsOf(gap) {
   return \`\${of === '' ? '' : \`\${of}\${part ? \`, \${part}\` : ''}: \`}\${gap.message}\`;
 }
 
+/** Why the root \`asked\` ({ type, name }) of the corpus \`index\` was not read, in words: the gaps of it, else all of them. */
+function unreadWords(index, asked) {
+  const own = index.gaps.filter((gap) => (gap.object_name ?? gap.name) === asked.name);
+  return own.length > 0 ? own.map((gap) => gap.message) : [\`no object was read for it; the gaps of the corpus: \${index.gaps.map(wordsOf).join('; ') || 'none'}\`];
+}
+
 /** Gaps in words: each of the object \`own\` tells, and one alone of its code; of several, their number and the first. */
 function gapsInWords(gaps, own) {
   const said = gaps.filter(own).map(wordsOf);
@@ -21063,13 +21561,29 @@ async function factsOf({ corpus, impact }) {
   const root = index?.objects.find((object) => object.depth === 0);
   const asked = index?.scope.root;
   const facts = {};
+  /** The development's modifications of the standard object \`type\` \`name\`: how many blocks, of which requests, and where they are read. */
+  const modifications = (index?.objects ?? []).filter((object) => object.modifications !== undefined);
+  const blocksOf = (found) => ({
+    blocks: found.reduce((sum, object) => sum + object.modifications.length, 0),
+    requests: [...new Set(found.flatMap((object) => object.modifications.map((block) => block.request)))],
+    uris: found.map((object) => object.uri),
+  });
+  if (root === undefined && asked !== undefined) {
+    // The root was not read: what was asked for, and why there is nothing of it.
+    facts.change = { asked_for: \`\${asked.type} \${asked.name}\`, unread: unreadWords(index, asked) };
+  }
   if (root !== undefined) {
+    const main = \`\${root.object_type.slice(0, 4)} \${root.object_name}\`;
+    const own = modifications.filter(
+      (object) => object.object_name === root.object_name || object.modifications.some((block) => block.held_by.some(({ unit }) => unit.startsWith(\`\${main} / \`))),
+    );
     facts.change = {
       ...(asked.name === root.object_name ? {} : { asked_for: \`\${asked.type} \${asked.name}\` }),
       type: root.object_type,
       name: root.object_name,
       package: root.package,
       description: asked.short_text ?? null,
+      ...(own.length === 0 ? {} : { modifications: blocksOf(own) }),
       uri: root.uri,
     };
   }
@@ -21077,14 +21591,14 @@ async function factsOf({ corpus, impact }) {
     const nodeOf = new Map(graph.nodes.map((node) => [node.id, node]));
     const starts = graph.nodes.filter((node) => node.depth === 0);
     // A function group is used by its modules; a module asked for, by itself.
-    const module = asked !== undefined && asked.name !== root.object_name ? asked.name : undefined;
+    const module = root !== undefined && asked.name !== root.object_name ? asked.name : undefined;
     const isChanged = (node) =>
       root === undefined ||
       (root.object_type === 'FUGR/F'
         ? node.name.startsWith(\`\${root.object_name}|\`) && (module === undefined || node.name === \`\${root.object_name}|\${module}\`)
         : node.type === root.object_type && node.name === root.object_name);
     const changed = starts.filter(isChanged).map((node) => node.id);
-    if (root === undefined) facts.change = starts.map(({ type, name }) => ({ type, name }));
+    if (asked === undefined) facts.change = starts.map(({ type, name }) => ({ type, name }));
     const edgesOf = groupedBy(graph.edges, (edge) => edge.target);
 
     const hops = [];
@@ -21099,12 +21613,16 @@ async function factsOf({ corpus, impact }) {
     const [direct = new Map(), ...further] = hops;
     const users = [...direct].map(([id, edges]) => {
       const { type, name } = nodeOf.get(id);
-      return { type, name, package: edges[0].package, uses: edges.length, inside: nodeOf.get(id).in_development };
+      const modified = edges.filter((edge) => edge.in_development).length;
+      return { type, name, package: edges[0].package, uses: edges.length, inside: nodeOf.get(id).in_development, modified };
     });
-    const entry = ({ inside: _inside, ...user }) => user;
+    const entry = ({ inside: _inside, modified: _modified, ...user }) => user;
+    /** The standard objects that use it in lines the development modified there. */
+    const modifying = users.filter((user) => !user.inside && user.modified > 0);
     const where = impact.overview_uri ?? impact.uses_uri;
     facts.direct_users = {
       in_development: users.filter((user) => user.inside).map(entry),
+      ...(modifying.length === 0 ? {} : { in_modifications: modifying.map(({ type, name, package: pkg, modified }) => ({ type, name, package: pkg, uses: modified })) }),
       outside: [...groupedBy(users.filter((user) => !user.inside), (user) => JSON.stringify([user.type, user.package]))].map(([, group]) =>
         group.length === 1 ? entry(group[0]) : { type: group[0].type, package: group[0].package, users: group.length, uses: group.reduce((sum, user) => sum + user.uses, 0) },
       ),
@@ -21118,7 +21636,7 @@ async function factsOf({ corpus, impact }) {
     if (others.size > 0) facts.users_of_the_rest_of_the_corpus = { users: others.size, all: where };
     facts.evidence = impact.evidence;
   }
-  const changedName = root?.object_name;
+  const changedName = root?.object_name ?? asked?.name;
   facts.not_known = {
     ...(impact?.cautions === undefined ? {} : { cautions: impact.cautions }),
     gaps: gapsInWords(graph?.gaps ?? index.gaps, (gap) => changedName !== undefined && (gap.object_name ?? gap.name) === changedName),
@@ -21552,7 +22070,7 @@ return {
  *   "properties": {
  *     "facts": {
  *       "type": "object",
- *       "description": "What a reader needs first, as facts, read from what the runs stored; absent where the corpus failed. With root: object (type, name, package, description), consists_of (its units by kind, named, and its sources with their lines), superclass and interfaces of a class, entry_points (a program's events, a group's function modules, a class's public methods, those it implements of its interfaces too), uses (the objects its code names outside itself, by type, in the development and outside; by_what_it_reaches counts those of the other objects by type and package) and enhanced_by (the enhancements that hook into it). With packages or transport: of, consists_of, entry_points, uses_outside and enhanced_by, counted by type and package. other_enhancements counts the rest. not_known says in words what was not read or not found, and how many calls have a target only a run knows. Whatever is counted names in all the URI that holds each one."
+ *       "description": "What a reader needs first, as facts, read from what the runs stored; absent where the corpus failed. With root: object (type, name, package, description), consists_of (its units by kind, named, its sources with their lines, and modifications: the standard objects the development modifies, with their blocks counted, their requests and the URI to read them), superclass and interfaces of a class, entry_points (a program's events, a group's function modules, a class's public methods, those it implements of its interfaces too), uses (the objects its code names outside itself, by type, in the development and outside; by_what_it_reaches counts those of the other objects by type and package) and enhanced_by (the enhancements that hook into it). For a root that was not read: object { asked_for, unread }, why. With packages or transport: of, consists_of (modifications too), entry_points, uses_outside and enhanced_by, counted by type and package. other_enhancements counts the rest. not_known says in words what was not read or not found, and how many calls have a target only a run knows. Whatever is counted names in all the URI that holds each one."
  *     },
  *     "index_uri": {
  *       "type": "string"
@@ -21756,6 +22274,12 @@ function wordsOf(gap) {
   return \`\${of === '' ? '' : \`\${of}\${part ? \`, \${part}\` : ''}: \`}\${gap.message}\`;
 }
 
+/** Why the root \`asked\` ({ type, name }) of the corpus \`index\` was not read, in words: the gaps of it, else all of them. */
+function unreadWords(index, asked) {
+  const own = index.gaps.filter((gap) => (gap.object_name ?? gap.name) === asked.name);
+  return own.length > 0 ? own.map((gap) => gap.message) : [\`no object was read for it; the gaps of the corpus: \${index.gaps.map(wordsOf).join('; ') || 'none'}\`];
+}
+
 /** Gaps in words: each of the object \`own\` tells, and one alone of its code; of several, their number and the first. */
 function gapsInWords(gaps, own) {
   const said = gaps.filter(own).map(wordsOf);
@@ -21803,7 +22327,18 @@ async function factsOf({ corpus, development, dependencyGraph }) {
   /** The names of the root's own sources. */
   const sources = new Set();
 
-  if (root !== undefined) {
+  /** What the development modifies in standard objects: each with its marked blocks, their requests and the URI that says where each is read. */
+  const modified = index.objects
+    .filter((object) => object.modifications !== undefined)
+    .map((object) => ({ ...entryOf(object), blocks: object.modifications.length, requests: [...new Set(object.modifications.map((block) => block.request))], uri: object.uri }));
+  const modifications = modified.length === 0 ? {} : { modifications: modified };
+
+  if (root === undefined && args.root !== undefined) {
+    // The root was not read: what was asked for, and why there is nothing of it.
+    const asked = index.scope.root;
+    facts.object = { asked_for: \`\${asked.type} \${asked.name}\`, unread: unreadWords(index, asked) };
+    if (modified.length > 0) facts.consists_of = modifications;
+  } else if (root !== undefined) {
     const asked = index.scope.root;
     facts.object = {
       ...(asked.name === root.object_name ? {} : { asked_for: \`\${asked.type} \${asked.name}\` }),
@@ -21817,7 +22352,7 @@ async function factsOf({ corpus, development, dependencyGraph }) {
     for (const [level, group] of groupedBy(own.units.filter((unit) => unit.level !== 'declarations'), (unit) => unit.level)) {
       units[level] = group.map((unit) => (unit.class === undefined || unit.class === root.object_name ? unit.name : \`\${unit.class}=>\${unit.name}\`));
     }
-    facts.consists_of = { units, sources: own.sources };
+    facts.consists_of = { units, sources: own.sources, ...modifications };
     if (root.logical_database !== undefined) facts.logical_database = { name: root.logical_database, program: root.logical_database_program };
     const definition = graph?.nodes.find((node) => node.id === rootId)?.definition;
     if (definition !== undefined) {
@@ -21842,7 +22377,7 @@ async function factsOf({ corpus, development, dependencyGraph }) {
         : held.members.filter((member) => member.kind === 'own').map(entryOf);
     // Its own enhancements are its objects too; one that hooks into several objects counts once.
     const ownHooks = [...new Map(index.objects.filter((object) => object.kind === 'enhancement' && object.in_development === true).map((object) => [object.object_name, entryOf(object)])).values()];
-    facts.consists_of = { objects: countedObjects([...members, ...ownHooks]), all: held === undefined ? corpus.index_uri : development.development_uri };
+    facts.consists_of = { objects: countedObjects([...members, ...ownHooks]), ...modifications, all: held === undefined ? corpus.index_uri : development.development_uri };
     if (graph !== undefined) {
       const nodes = graph.nodes.filter((node) => node.in_corpus && node.in_development);
       const unitsOf = (type) => nodes.filter((node) => node.type === type && node.units?.[ENTRY_LEVELS[type]] > 0);
@@ -21878,8 +22413,8 @@ async function factsOf({ corpus, development, dependencyGraph }) {
         ...(further.length === 0 ? {} : { by_what_it_reaches: beyond(further) }),
         all: dependencyGraph.graph_uri,
       };
-    } else {
-      facts.uses_outside = { objects: beyond(reached.filter((edge) => nodeOf.get(edge.from).in_development === true && outside(edge))), all: dependencyGraph.graph_uri };
+    } else if (args.root === undefined) {
+      facts.uses_outside = { objects: beyond(reached.filter((edge) => (nodeOf.get(edge.from).in_development === true || edge.in_development === true) && outside(edge))), all: dependencyGraph.graph_uri };
     }
   }
 
@@ -21888,13 +22423,13 @@ async function factsOf({ corpus, development, dependencyGraph }) {
   const rootKey = root === undefined ? undefined : \`\${root.object_type} \${root.object_name}\`;
   const ownKeys = new Set(index.objects.filter((object) => object.kind === undefined && object.in_development === true).map((object) => \`\${object.object_type} \${object.object_name}\`));
   const enhancedOwn = enhancements.filter((object) => (root === undefined ? ownKeys.has(object.changes) : object.changes === rootKey));
-  facts.enhanced_by = root === undefined ? { objects: countedObjects(enhancedOwn.map(entryOf)), all: corpus.overview_uri } : enhancedOwn.map(hookOf);
+  if (args.root === undefined || root !== undefined) facts.enhanced_by = root === undefined ? { objects: countedObjects(enhancedOwn.map(entryOf)), all: corpus.overview_uri } : enhancedOwn.map(hookOf);
   const others = enhancements.filter((object) => !enhancedOwn.includes(object));
   if (others.length > 0) {
     facts.other_enhancements = { objects: countedObjects(others.map(entryOf)), all: corpus.overview_uri };
   }
 
-  const ownGap = (gap) => root !== undefined && (gap.object_name ?? gap.name) === root.object_name;
+  const ownGap = (gap) => args.root !== undefined && (gap.object_name ?? gap.name) === (root?.object_name ?? index.scope.root.name);
   facts.not_known = {
     gaps: gapsInWords(index.gaps, ownGap),
     ...((index.not_followed ?? []).length === 0
@@ -22066,7 +22601,7 @@ return await answer({
  *   "description": "Who uses an object, with the line of code of each use: for a list of targets, or for the objects of a corpus, and who uses those users, up to the full closure inside a development (the reverse dependency graph, the impact of a change). Each use has its using object's type, name and package, for a using include the main program SAP's list names with it (one program, though an include can be part of several), the include, the line number, the code of that line and the lines before and after it that complete its ABAP statement. The users are SAP's where-used list: a use the list does not hold is not looked for. A line is found by the target's name in the user's active source, a literal too, so an indirect use, through a variable of the target's type, is not listed beside it. Where the source does not name the target the lines are SAP's.",
  *   "properties": {
  *     "index": {"type": "string", "description": "With index: the URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets."},
- *     "targets": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "With targets: the objects whose users are wanted, each { type, name }: type CLAS (class), INTF (interface), PROG (program), INCL (include), FUNC (function module, its name GROUP|FM, or the group found by a search), FUGR (function group), TABL/DT (table), TABL/DS (structure), TTYP (table type), DTEL (data element), DOMA (domain), DDLS (CDS view), VIEW/DV (dictionary view), or the ADT code of any other type the where-used list takes."},
+ *     "targets": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}, "container": {"type": "string", "enum": ["program", "function_group"]}}, "required": ["type", "name"]}, "description": "With targets: the objects whose users are wanted, each { type, name }: type CLAS (class), INTF (interface), PROG (program), INCL (include), FUNC (function module, its name GROUP|FM, or the group found by a search), FUGR (function group), TABL/DT (table), TABL/DS (structure), TTYP (table type), DTEL (data element), DOMA (domain), DDLS (CDS view), VIEW/DV (dictionary view), PROG/PX (text elements, with \`container\`: whose they are, program or function_group), or the ADT code of any other type the where-used list takes."},
  *     "development": {"type": "string", "description": "The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace — the scope, given in its place. A user inside it is followed to the closure; a user outside it is shown with its lines, and its own users are not searched."},
  *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With a scope: the development's packages, each with its subpackages (default the first target's main package; none for a standard target)."},
  *     "transports": {"type": "array", "items": {"type": "string"}, "description": "With a scope: the development's transport requests (default those in the first target's version history)."},
@@ -22077,7 +22612,7 @@ return await answer({
  * }
  * @output {
  *   "type": "object",
- *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
+ *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
  *   "properties": {
  *     "evidence": {"type": "string", "description": "What the run established, from its own counts: what is missing first, where the list comes from and whether it is whole, the sources read, the lines found, and where its knowledge ends."},
  *     "cautions": {"type": "array", "items": {"type": "string"}, "description": "Only where one applies to this result: each with the number of lines it applies to."},
@@ -22447,7 +22982,7 @@ function incompleteOf(read, number) {
  * The objects of the transports \`numbers\`, as the corpus reads them: for
  * each, in order, { objects, entries, gaps } — each object { type, name }, a
  * function module's group found by a search, one for the modules of all;
- * \`entries\` the request's entries as it lists them; \`gaps\` what it lists
+ * \`entries\` the request's entries as it lists them, a function module's with its \`group\`; \`gaps\` what it lists
  * nameless, each function module whose group was not found, or why the
  * request itself was not read.
  */
@@ -22486,8 +23021,12 @@ async function transportsObjects(numbers) {
   return transports.map(({ objects, functions, entries, gaps }, at) => {
     for (const name of functions) {
       const { target, failed } = groups.get(name);
-      if (target !== undefined) objects.push({ type: target.type, name: target.name });
-      else {
+      if (target !== undefined) {
+        objects.push({ type: target.type, name: target.name });
+        for (const entry of entries) {
+          if (entry.pgmid === 'LIMU' && entry.type === 'FUNC' && entry.name === name) entry.group = { name: target.name, package: target.package ?? null };
+        }
+      } else {
         gaps.push({
           transport: numbers[at],
           object_type: 'LIMU FUNC',
@@ -22630,8 +23169,17 @@ const TARGET_TYPES = {
   DDLS: 'DDLS/DF',
 };
 
-/** A where-used target: { object_type, object_name }, a function module as GROUP|FM. */
-const targetKey = (target) => \`\${target.object_type} \${target.object_name}\`;
+/** A where-used target: { object_type, object_name }, a function module as GROUP|FM, text elements with their \`container\`. */
+const targetKey = (target) => \`\${target.object_type} \${target.object_name}\${target.container === undefined ? '' : \` (\${target.container})\`}\`;
+/** Whose text elements a target PROG/PX names. */
+const CONTAINERS = new Set(['program', 'function_group']);
+
+/** The lines of standard programs and includes the development modified, by the name of the source: [first, last] each. */
+const modifiedLines = new Map();
+/** Keeps the blocks, each { first_line, last_line }, of the source \`name\`. */
+const keepModified = (name, blocks) => modifiedLines.set(name, [...(modifiedLines.get(name) ?? []), ...blocks.map((block) => [block.first_line, block.last_line])]);
+/** Whether line \`line\` of \`source\`, a program's or an include's name, is the development's. */
+const isModified = (source, line) => line !== null && (modifiedLines.get(source) ?? []).some(([first, last]) => first <= line && line <= last);
 
 /** The user types followed in turn: those whose own users where-used reads. */
 const FOLLOWED = new Set(['CLAS/OC', 'INTF/OI', 'PROG/P', 'PROG/I', 'FUGR/FF', 'TABL/DS', 'TABL/DT', 'TTYP/DA', 'DTEL/DE', 'DDLS/DF']);
@@ -22650,11 +23198,12 @@ if (args.index !== undefined) {
   indexDevelopment = index.development;
   // What the corpus lacks may be a target, or a user, that is not here.
   developmentGaps.push(...(index.gaps ?? []));
+  for (const object of index.objects) if (object.modifications !== undefined) keepModified(object.object_name, object.modifications);
   // The corpus's own objects (in its development) and what its development
-  // changes: an object read only to explain them — a standard object it
+  // changes, a standard object it modified among them: an object read only to explain them — one it
   // calls, read whole or as an outline, a plug-in of others — is no target;
   // its users are not the corpus's.
-  const read = index.objects.filter((object) => object.in_development === true || (object.kind !== undefined && object.kind !== 'enhancement'));
+  const read = index.objects.filter((object) => object.depth === 0 || object.in_development === true);
   const groups = read.filter((object) => object.object_type === 'FUGR/F');
   const groupData = await inLanes(groups, async (object, key) =>
     JSON.parse((await call('ReadResource', { uri: object.uri }, key)).text),
@@ -22665,17 +23214,17 @@ if (args.index !== undefined) {
       unsearched.push(\`\${object.object_type} \${object.object_name}\`);
       continue;
     }
-    roots.push({ object_type: object.object_type, object_name: object.object_name });
+    const modified = object.kind === 'modification' || object.in_development === false;
+    roots.push({ object_type: object.object_type, object_name: object.object_name, ...(modified ? { outside: true } : {}) });
   }
   if (unsearched.length > 0) {
     gaps.push({ target: unsearched.join(', '), code: 'where_used_unserved', message: 'SAP serves no where-used list for an enhancement of this kind, so none was asked for' });
   }
   groupData.forEach((data, at) => {
-    for (const unit of data.units) {
-      if (unit.level === 'function') {
-        roots.push({ object_type: 'FUGR/FF', object_name: \`\${groups[at].object_name}|\${unit.name}\` });
-      }
-    }
+    // Its outline names every module, one whose source was refused too.
+    const named = data.elements.filter((element) => element.type.endsWith('/FF')).map((element) => element.name.toUpperCase());
+    const read = data.units.filter((unit) => unit.level === 'function').map((unit) => unit.name);
+    for (const name of new Set([...read, ...named])) roots.push({ object_type: 'FUGR/FF', object_name: \`\${groups[at].object_name}|\${name}\` });
   });
 } else {
   // A function module named without its group holds its place until its group is found.
@@ -22691,8 +23240,13 @@ if (args.index !== undefined) {
         unresolved.push({ at: wanted.length, name });
         wanted.push(undefined);
       }
-    } else {
+    } else if (type !== 'PROG/PX') {
       wanted.push({ object_type: type, object_name: name });
+    } else if (CONTAINERS.has(given.container)) {
+      wanted.push({ object_type: type, object_name: name, container: given.container });
+    } else {
+      // Where-used refuses a whole call for one such target: it is its own gap, the others are searched.
+      gaps.push({ target: \`\${type} \${name}\`, code: 'container_missing', message: 'whose text elements they are is not said: container is program or function_group' });
     }
   }
   const resolved = await resolveAll(unresolved.map(({ name }) => ({ how: 'function', name })));
@@ -22726,6 +23280,7 @@ if (args.index === undefined) {
 let development;
 if (args.development !== undefined) {
   development = await developmentFrom(String(args.development));
+  for (const member of development.members) if (member.kind === 'modification') keepModified(member.object_name, member.blocks);
 } else if (args.packages === undefined && args.transports === undefined && args.namespace === undefined && indexDevelopment !== undefined && indexDevelopment !== null) {
   development = {
     packages: new Set(indexDevelopment.packages),
@@ -23539,7 +24094,7 @@ for (const root of roots) {
     name: root.object_name,
     package: null,
     depth: 0,
-    in_development: true,
+    in_development: root.outside !== true,
     boundary: false,
   });
 }
@@ -23563,7 +24118,7 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
     try {
       const found = await call(
         'HandlerSystem',
-        { action: 'where_used', objects: group.map((target) => ({ object_type: target.object_type, object_name: target.object_name })), detail: 'full' },
+        { action: 'where_used', objects: group.map(({ object_type, object_name, container }) => ({ object_type, object_name, ...(container === undefined ? {} : { container }) })), detail: 'full' },
         key,
       );
       return { queries: found.queries };
@@ -23651,10 +24206,11 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
       const { include, line, line_in_element, statement, element, found_by } = site;
       const own = line_in_element === undefined ? {} : { line_in_element };
       tally(site);
-      edges.push({ ...edge, include, line, ...own, statement, element, found_by });
-      const { code, ...more } = site.use;
       const part = include === null ? null : (readOf(include)?.include ?? include);
-      rows.push({ ...using, ...(part === user.object_name ? {} : { include: part }), line, ...own, ...(element === null ? {} : { element }), code, ...more });
+      const modified = !user.object_type.startsWith('CLAS') && isModified(part, line) ? { in_development: true } : {};
+      edges.push({ ...edge, include, line, ...own, statement, element, found_by, ...modified });
+      const { code, ...more } = site.use;
+      rows.push({ ...using, ...modified, ...(part === user.object_name ? {} : { include: part }), line, ...own, ...(element === null ? {} : { element }), code, ...more });
     }
     if (sites.length === 0) {
       if (absent.length === 0) facts.notInCode += 1;
@@ -23851,7 +24407,7 @@ if (usedTargets.length > 1 || usedTargets.some((target) => target.packages.lengt
 }
 
 // The answer names what is stored and how to read it (README, "What a script answers").
-const userCount = nodes.size - roots.length;
+const userCount = new Set(edges.map((edge) => edge.user)).size;
 const sized = (text) => \`; \${text.length} characters\`;
 const steps = [];
 if (overview !== undefined) {
@@ -33104,6 +33660,7 @@ development: \`corpus\` and \`impact\` take its URI as \`development\`.
   - \`modification\` — a standard include or program of its requests, with each block the
     Modification Assistant marked (\`*{ INSERT|REPLACE|DELETE <request> <n>\` … \`*}\`, read by plain
     code): its kind, lines and request.
+- A function module a request lists is its function group, a member with that request.
 - **A mark counts only when its request is in the system and is the development's** (one of its
   requests, or a task of one). A mark of a request not in the system is a trace of a patch and is
   dropped; a mark of another development's request is dropped from the members and listed at the
@@ -33133,7 +33690,9 @@ SAP refused to list), \`not_loaded\` (a node of a package SAP listed without loa
 \`transport_unread\`, \`incomplete_object\` (an entry of a request without its name or type),
 \`function_group_unread\` (a function module of a request whose group was not found),
 \`versions_unread\`, \`package_lookup_failed\` (the root's package could not be looked up), \`read_failed\`
-(a modified source), \`enhancement_unread\` and \`enhancement_objects_unread\`.
+(a modified source), \`enhancement_unread\`, \`enhancement_objects_unread\` and \`modifications_unknown\`: a
+development given by packages or a namespace with no transport request known. Modifications are found
+through the entries of its requests alone, so none is looked for; give \`transports\`.
 
 ## corpus
 
@@ -33181,12 +33740,17 @@ SAP once and kept in resources.
   - \`objects\` — a list of \`{ type, name }\`, \`type\` one of \`CLAS\`, \`INTF\`, \`PROG\`, \`FUGR\`; one given
     twice is one.
 - **What a development changes in standard SAP** (with \`root\`, or \`development\` alone): a
-  standard object is never part of the development, but the change it made is.
+  standard object is never part of the development, but the change it made is: \`in_development\` is
+  \`false\` for the object, \`true\` for the modification. With \`transport\`, \`package\` or \`objects\` no
+  development is computed, and no modification is looked for.
   - A **modification**: each standard include or program in the development's requests is read
     once, and each block the Modification Assistant marked with a request that counts — in the
     system, and the development's, as \`development\` checks it (a development URI's blocks
     and checks are reused, no source read again but one \`development\` could not read) — is a development unit, \`<TYPE> <OBJECT> / modification <line>: <KIND> <request>\`; the
-    rest of the object stays one step outside. A source marked only by another development's
+    rest of the object stays one step outside. In a source the corpus reads whole its lines stay in
+    the units that hold them and make no second unit. \`modifications\`, in the index and in the
+    resource, lists every block either way: \`{ kind, request, first_line, last_line, held_by }\`,
+    \`held_by\` the units that hold it with their URIs and lines. A source marked only by another development's
     requests is listed outside as \`foreign-modification\`, no code read; a mark of a request not in
     the system is dropped. A standard object with no counted block — a change not marked, a
     note's correction, a function module or method (their marks are not read) — is not the
@@ -33201,7 +33765,7 @@ SAP once and kept in resources.
       own, \`enhancement <NAME> (2)\`); one the hooked object's read gives
       no source of is read by its name, and one no read answers is listed unread, a gap;
     - a BAdI implementation (\`BADI_IMPL\`): listed, linked to its enhancement spot, with
-      \`implementation\`, its implementing classes, each read as an object of the development; its
+      \`implementation\`, its implementing classes, each read whole as an object of the development; its
       metadata names them, and where SAP refused it that is a gap;
     - SAP's package list files every kind as a class enhancement, so the search names the kind of each;
     - one the search names neither — a class enhancement, or another kind ADT has no read for: listed
@@ -33214,7 +33778,8 @@ SAP once and kept in resources.
   Each is a unit of its own (level \`enhancement\`), never part of its host's code, with
   \`enhancement\`, its name; \`in_development\`, \`true\`, \`false\`, or \`null\` where nothing read tells;
   and \`hooks\`, the places it stands in: \`{ object, include, line, option, mode, replacing }\`.
-  A place SAP did not tell has \`null\` in the last four, a gap \`enhancement_places_unread\`.
+  A place SAP did not tell has \`null\` in the last four, one told without its position \`null\` in
+  \`line\`; both are a gap \`enhancement_places_unread\`.
   A host whose list SAP refused is a gap \`enhancements_unread\`.
 - The index marks modifications and enhancements \`kind: modification | foreign-modification | enhancement\`, with
   \`changes\`, the object they change (or the spot), and keeps \`markers\`, the marks' counts, and
@@ -33322,7 +33887,8 @@ together.
 The edges come from the code of the units and the outline's declarations: static method calls and
 attributes (\`ZCL_X=>\`), \`NEW\`, \`CAST\`, \`CREATE OBJECT … TYPE\`, \`TYPE REF TO\`, \`CALL FUNCTION\` with a
 literal name, \`SUBMIT\`, \`PERFORM … IN PROGRAM\`, \`INCLUDE\` (not of the includes SAP writes for a group's function modules), \`INHERITING FROM\`, \`INTERFACES\` — each
-member of a chain (\`CALL FUNCTION: a, b.\`) and each expression inside a string template. A name
+member of a chain (\`CALL FUNCTION: a, b.\`) and each expression inside a string template. A reference
+to a built-in type (\`TYPE REF TO i\`) is no edge. A name
 reaches only an object of a type its statement allows (\`SUBMIT\` a program, \`INTERFACES\` an
 interface, \`ZCL_X=>\` a class or an interface). A local class's name is no class edge, and hides no
 program or function of that name. The dynamic part of a call — a name held in a variable,
@@ -33341,7 +33907,8 @@ as they go; \`gaps\` what it could not read, as its index lists it: an object na
 from the corpus, not outside it. A node is
 \`{ id, type, name, in_corpus, unread? }\` (\`unread: true\` an object the corpus could not read; \`id\` \`<TYPE> <NAME>\`, or the name alone where the code does not
 tell a class from an interface); an edge is \`{ from, to, kinds, sites }\`, each site a unit and its
-line.
+line. A line the development modified in a standard object is the development's: its site and the edge have
+\`in_development: true\`, while the object's node stays outside.
 
 ## call-graph
 
@@ -33380,6 +33947,12 @@ description up to the colon (\`CLAS ZCL_X / method RUN\`); a target outside the 
 \`in_corpus: false\` and no URI; one the corpus could not read, an object or a unit its \`gaps\` name,
 has \`unread: true\` too. An edge is \`{ from, to, kind, sites }\`, each site a call: \`{ line, include, include_line }\`, the line
 of the unit, the include it is in and the line there; an unresolved call carries the same.
+A line the development modified in a standard object is the development's: its site and the edge have
+\`in_development: true\`, while the node of the unit that holds it stays outside.
+
+A static method a class inherits is the one of the nearest superclass in the corpus that has it.
+Where the superclasses lead out of the corpus before that, the node has \`implementation: null\` and
+\`searched_to\`, the class the search ended at: who implements it is not known.
 
 ## code-facts
 
@@ -33397,10 +33970,13 @@ A statement in a source code plug-in gives rows like any other, \`enhancement\` 
 Each table is a resource of its own, \`<corpus> / facts: <table>\`: JSON \`{ corpus, index_uri, table,
 columns, macros?, rows }\`, one row a line. Every row has \`object\`, \`unit\`, \`include\`, \`line\` and
 \`code\`, the statement as written; a chained statement gives a row per part, on the part's own line.
-\`<object> / <unit>\` is the unit's id \`excerpt\` takes. The tables and their own columns:
+\`<object> / <unit>\` is the unit's id \`excerpt\` takes; \`unit\` is \`null\` for a declaration of the
+outline no unit holds. A row of a line the development modified in a standard object has
+\`in_development: true\`. The tables and their own columns:
 
 - \`inputs\` — \`PARAMETERS\` and \`SELECT-OPTIONS\`; the parameters of function modules and public methods
-  (\`of\`, \`direction\`): \`kind\`, \`name\`, \`type\`, \`obligatory\`, \`default\`;
+  (\`of\` the method or module, \`direction\`); the files opened to be read (\`OPEN DATASET … FOR INPUT\`,
+  kind \`file\`): \`kind\`, \`name\`, \`type\`, \`obligatory\`, \`default\`;
 - \`data\` — each table or view with its \`access\`: \`read\` (after \`FROM\` and every \`JOIN\`, subqueries
   too), \`insert\`, \`update\`, \`modify\`, \`delete\`; \`cluster\` for a data cluster. A statement on an
   internal table is none. \`unproven\` marks a write whose words serve both (\`MODIFY x FROM wa\`) and
@@ -33481,12 +34057,14 @@ from SAP again after it. The judgement of the impact stays with the reader.
   - \`index\` — a corpus index: the classes, interfaces and programs of its development, and the
     function modules of its development's function groups, are the targets (with what its
     development changes) — a standard object it read only to explain them, called or an outline
-    one step outside, is not (its users are not the corpus's);
+    one step outside, is not (its users are not the corpus's), nor is one that only another
+    development modified. A group's modules are its outline's, one whose source was not read too;
   - \`targets\` — a list of \`{ type, name }\`, \`type\` one of \`CLAS\`, \`INTF\`, \`PROG\`, \`INCL\` (an
     include), \`FUNC\` for a function module (named \`GROUP|FM\`, or with \`group\`, or its group found
     by a search), \`FUGR\`, \`TABL/DT\` (a table), \`TABL/DS\` (a structure), \`TTYP\`, \`DTEL\`, \`DOMA\`,
-    \`DDLS\` (a CDS view), \`VIEW/DV\` (a dictionary view), or the ADT code of any other type the
-    where-used list takes. A target
+    \`DDLS\` (a CDS view), \`VIEW/DV\` (a dictionary view), \`PROG/PX\` (text elements, with \`container\`:
+    \`program\` or \`function_group\`, whose they are; without it that target is a gap), or the ADT code
+    of any other type the where-used list takes. A target
     given twice is one; a function module that is not found, or is in another group, is a gap and
     the other targets are searched.
 - **The development** (optional): \`development\`, the URI \`development\` answered, or else
@@ -33494,7 +34072,7 @@ from SAP again after it. The judgement of the impact stays with the reader.
   corpus with a development), else the one around the first target. A user inside the development
   is followed to the closure; a
   user outside it is shown with its lines, marked a boundary, and its own users are not
-  searched.
+  searched. A use in lines the development modified there has \`in_development: true\`.
 - **\`depth\`** (optional) stops after that many hops of users.
 - Example: \`{ targets: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }] }\`, or
   \`{ index: '<index_uri>', depth: 1 }\`.
@@ -33509,7 +34087,7 @@ Each target's list is read once. Then the sources the usages are in are read, ea
 hop whatever number of usages and targets it has, divided evenly over the run's parallel calls; each
 sends its sources' reads in one request (a read envelope, in compact a batch). An include of a
 function group is read alone, not its whole group. Read by themselves, since no such request takes
-them: function modules, and in core type groups and the local includes of a class. No tool reads the source of a Web Dynpro component, an
+them: function modules, and in core type groups. No tool reads the source of a Web Dynpro component, an
 enhancement and other types without a source tool: their lines are SAP's, below. Every line
 that names the target — the whole word, in either case, outside a comment, a literal too — is a
 use, \`found_by: 'name'\`. So the users are SAP's, the line is found by name: a use through a
@@ -33633,10 +34211,14 @@ It returns \`facts\`, what a reader needs first, taken from what the runs stored
 more:
 
 - for a \`root\`: \`object\` (type, name, package, description), \`consists_of\` (its units by kind, named,
-  and its sources with their lines), the \`superclass\` and \`interfaces\` of a class, \`entry_points\`,
+  and its sources with their lines; \`modifications\`, below), the \`superclass\` and \`interfaces\` of a class, \`entry_points\`,
   \`uses\` (the objects its code names outside itself, by type, those in the development apart;
   \`by_what_it_reaches\` counts those of the other objects) and \`enhanced_by\` (the enhancements that hook
   into it);
+- \`consists_of.modifications\`: each standard object the development modifies, with its \`blocks\`
+  counted, their \`requests\` and the \`uri\` that says which units hold them;
+- for a \`root\` that was not read: \`object\`, \`{ asked_for, unread }\`, what was asked for and why it
+  was not read;
 - for \`packages\` or a \`transport\`: \`of\`, \`consists_of\` (its own enhancements too), \`entry_points\`,
   \`uses_outside\` and \`enhanced_by\`, counted by type and package. A transport has no description there: no run reads it;
 - \`other_enhancements\`, those of the other objects, counted;
@@ -33656,8 +34238,10 @@ Give \`root\` and optionally \`depth\` to run \`corpus\` on an object, then run 
 its index. Read first what the answer names first — the overview of the uses, or the uses of the one
 object —, not the whole graph, and use \`excerpt\` on the index for evidence.
 
-It returns \`facts\`, what a reader needs first: \`change\`, the object to change; \`direct_users\`, those in
-the development each by name with its package and number of uses, those outside by type and package,
+It returns \`facts\`, what a reader needs first: \`change\`, the object to change — with \`modifications\`, the
+blocks the development has in it, their requests and where to read them; \`{ asked_for, unread }\` where it
+was not read —; \`direct_users\`, those in the development each by name with its package and number of uses,
+in \`in_modifications\` the standard objects that use it in lines the development modified, those outside by type and package,
 one alone by its name; \`users_further\`, counted by hop; \`users_of_the_rest_of_the_corpus\`, those of the
 other objects the corpus holds; \`evidence\`, what the list rests on; and \`not_known\`, in words. What is
 counted names in \`all\` the URI that holds each one.

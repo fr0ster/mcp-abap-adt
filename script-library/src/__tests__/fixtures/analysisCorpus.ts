@@ -1073,9 +1073,7 @@ export class FixtureServer {
           return packageOf(text(args, 'package_name'));
         }
         if (text(args, 'part') === 'enhancements') {
-          return member(args, 'objects') === undefined
-            ? bindingsOf(text(args, 'object_name') ?? '')
-            : enhancementsOfEach(args, COMPACT_HOSTS, false);
+          return enhancementsOfEach(args, COMPACT_HOSTS);
         }
         if (text(args, 'object_type') === 'ENHANCEMENT_IMPLEMENTATION') {
           return text(args, 'part') === 'metadata'
@@ -1117,7 +1115,7 @@ export class FixtureServer {
             )
           : refused('GetProgram: no such part');
       case 'GetEnhancements':
-        return enhancementsOfEach(args, CORE_HOSTS, true);
+        return enhancementsOfEach(args, CORE_HOSTS);
       case 'GetPackage':
         return packageOf(text(args, 'package_name'));
       case 'HandlerVersionHistory':
@@ -2153,7 +2151,6 @@ const ENHANCEMENTS: readonly {
 function enhancementsOf(
   type: string | undefined,
   name: string | undefined,
-  anchored: boolean,
 ): McpResult {
   // One the fixture has no object for, an include above all, has nothing in its list.
   const known = objectNamed(name)?.type;
@@ -2165,8 +2162,7 @@ function enhancementsOf(
       name: each.name,
       type: 'ENHO',
       ...(each.source === undefined ? {} : { sourceCode: each.source }),
-      // The list of compact carries none.
-      ...(anchored ? { anchors: [anchorOf(each.host)] } : {}),
+      anchors: [anchorOf(each.host)],
     }),
   );
   return textAnswer({
@@ -2186,20 +2182,6 @@ const anchorOf = (host: string): JsonValue => ({
   position_uri: `/sap/bc/adt/programs/programs/${host.toLowerCase()}/source/main#start=1,0`,
 });
 
-/** HandlerGet part enhancements of one host: its plug-ins with their place, no source. */
-function bindingsOf(host: string): McpResult {
-  return textAnswer({
-    object_name: host,
-    implementations: ENHANCEMENTS.filter((each) => each.host === host).map(
-      (each) => ({
-        name: each.name,
-        type: 'ENHO/XHH',
-        anchors: [anchorOf(host)],
-      }),
-    ),
-  });
-}
-
 /**
  * GetEnhancements with a list, at detail medium: one entry per object, in
  * the order asked — its answer, or its name and type with the error.
@@ -2207,14 +2189,13 @@ function bindingsOf(host: string): McpResult {
 function enhancementsOfEach(
   args: JsonValue,
   hosts: Readonly<Record<string, string>>,
-  anchored: boolean,
 ): McpResult {
   const objects = member(args, 'objects');
   if (!Array.isArray(objects)) return refused('give objects');
   const entries = objects.map((each): JsonValue => {
     const object_type = text(each, 'object_type') ?? '';
     const object_name = text(each, 'object_name') ?? '';
-    const answer = enhancementsOf(hosts[object_type], object_name, anchored);
+    const answer = enhancementsOf(hosts[object_type], object_name);
     const words = text(answer.content[0] ?? null, 'text') ?? '';
     return answer.isError === true
       ? { object_name, object_type, error: words }

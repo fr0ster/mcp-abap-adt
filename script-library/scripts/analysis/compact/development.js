@@ -400,7 +400,7 @@ function incompleteOf(read, number) {
  * The objects of the transports `numbers`, as the corpus reads them: for
  * each, in order, { objects, entries, gaps } — each object { type, name }, a
  * function module's group found by a search, one for the modules of all;
- * `entries` the request's entries as it lists them; `gaps` what it lists
+ * `entries` the request's entries as it lists them, a function module's with its `group`; `gaps` what it lists
  * nameless, each function module whose group was not found, or why the
  * request itself was not read.
  */
@@ -439,8 +439,12 @@ async function transportsObjects(numbers) {
   return transports.map(({ objects, functions, entries, gaps }, at) => {
     for (const name of functions) {
       const { target, failed } = groups.get(name);
-      if (target !== undefined) objects.push({ type: target.type, name: target.name });
-      else {
+      if (target !== undefined) {
+        objects.push({ type: target.type, name: target.name });
+        for (const entry of entries) {
+          if (entry.pgmid === 'LIMU' && entry.type === 'FUNC' && entry.name === name) entry.group = { name: target.name, package: target.package ?? null };
+        }
+      } else {
         gaps.push({
           transport: numbers[at],
           object_type: 'LIMU FUNC',
@@ -762,6 +766,10 @@ function markedBlocks(text) {
  */
 const droppedRequests = [];
 
+/** Why no modification is known where the development has no request. */
+const NO_REQUESTS =
+  'what the development modifies in standard objects is not known: modifications are found through the entries of its transport requests, and no request of it is known';
+
 /**
  * What each standard source read came to, by `TYPE NAME`: `counted`, or why it
  * was dropped. One that was refused is not here: who reads the development
@@ -785,6 +793,9 @@ const sourceOutcomes = {};
  * not read), `read_failed` (its source was refused: a gap that names it).
  */
 async function modifiedSources() {
+  if (development.transports.length === 0 && (development.packages.size > 0 || development.namespace !== undefined)) {
+    developmentGaps.push({ code: 'modifications_unknown', message: NO_REQUESTS });
+  }
   /** Per request: its standard entries, each by `TYPE NAME`. */
   const byRequest = new Map();
   const seen = new Set();
@@ -965,7 +976,7 @@ if (development.packages.size > 0) {
 
 // The requests' entries: an object of the hierarchy gets its requests; one
 // outside it is a member when it is in the namespace. A part of a class is
-// its class; another entry keeps its own type.
+// its class, a function module its group; another entry keeps its own type.
 for (const entry of requestEntries) {
   const type =
     entry.pgmid === 'LIMU' && CLASS_PARTS.has(entry.type)
@@ -974,6 +985,11 @@ for (const entry of requestEntries) {
         ? (READ_TYPES[entry.type] ?? entry.type)
         : `${entry.pgmid} ${entry.type}`;
   const name = entry.pgmid === 'LIMU' && CLASS_PARTS.has(entry.type) ? entry.name.slice(0, 30).trim() : entry.name;
+  const { group } = entry;
+  if (group !== undefined && (members.has(`FUGR ${group.name}`) || (development.namespace !== undefined && group.name.startsWith(development.namespace)))) {
+    addMember('FUGR/F', group.name, group.package ?? undefined, entry.request);
+    continue;
+  }
   const inNamespace = development.namespace !== undefined && name.startsWith(development.namespace);
   if (members.has(`${type.slice(0, 4)} ${name}`) || inNamespace) addMember(type, name, undefined, entry.request);
 }

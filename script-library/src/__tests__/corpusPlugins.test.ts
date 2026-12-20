@@ -290,7 +290,7 @@ for (const set of SETS) {
       assert.ok(String(unread?.message).includes('its includes (1)'));
     });
 
-    it('asks for the main source of every object once, all in one call, for no include, and for places only of those with a plug-in', async () => {
+    it('asks for the main source of every object once, all in one call, for no include, and for nothing else', async () => {
       const { server } = await corpusOf(set);
       const lists = server.calls.filter(
         (call) =>
@@ -306,22 +306,40 @@ for (const set of SETS) {
         ['ZHOST', 'ZHOST2', 'ZHG', 'ZREFUSED'],
       );
       const reads = [...server.asked].filter(([read]) =>
-        ['enhancements', 'places', 'plug-in'].includes(
-          read.split(' ')[0] ?? '',
-        ),
+        ['enhancements', 'plug-in'].includes(read.split(' ')[0] ?? ''),
       );
       assert.deepEqual(
         reads.filter(([, times]) => times !== 1),
         [],
       );
       assert.deepEqual(
-        reads.flatMap(([read]) => (read.startsWith('places ') ? [read] : [])),
-        set === 'core' ? [] : ['places ZHOST', 'places ZHOST2', 'places ZHG'],
-      );
-      assert.deepEqual(
         reads.flatMap(([read]) => (read.startsWith('plug-in ') ? [read] : [])),
         ['plug-in ZENH_BYNAME', 'plug-in ZENH_GONE'],
       );
+    });
+
+    it('a place with no position keeps its option and its mode, and is a gap', async () => {
+      const host: WorldObject = {
+        ...SECOND,
+        plugins: [
+          plugin('ZENH_BOTH', 'PR:ZHOST2:A:EI', 2, "  WRITE 'both'.", {
+            mode: 'dynamic',
+            placeless: true,
+          }),
+        ],
+      };
+      const { index, unitsOf } = await corpusOf(set, [host]);
+      const [hook] = listOf(unitsOf('ZENH_BOTH')[0]?.hooks).map(objectOf);
+      assert.deepEqual(
+        [hook?.line, hook?.option, hook?.mode],
+        [null, 'PR:ZHOST2:A:EI', 'dynamic'],
+      );
+      const [gap, ...more] = listOf(index.gaps)
+        .map(objectOf)
+        .filter((each) => each.code === 'enhancement_places_unread');
+      assert.deepEqual(more, []);
+      assert.equal(gap?.object_name, 'ZHOST2');
+      assert.ok(String(gap?.message).includes('no position'));
     });
 
     it('a refused call is a gap of each object; the code is kept', async () => {
@@ -338,7 +356,7 @@ for (const set of SETS) {
       assert.deepEqual(faultsOf(REPORT, unitsOf('ZHOST'), textOf), []);
     });
 
-    it('a host whose places are refused is a gap; its plug-ins keep their code and the include', async () => {
+    it('a host whose list names no place is a gap; its plug-ins keep their code and the include', async () => {
       const { index, unitsOf, codeOfUnit } = await corpusOf(set, WORLD, {
         places: 'ZHG',
       });

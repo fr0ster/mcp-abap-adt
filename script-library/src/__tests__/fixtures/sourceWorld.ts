@@ -45,6 +45,8 @@ export interface WorldPlugin {
   readonly text: string;
   /** The list carries no source: it is read by the name of the plug-in. */
   readonly unlistedSource?: boolean;
+  /** Its place has a mode and no position. */
+  readonly placeless?: boolean;
   /** No read answers its source. */
   readonly lost?: boolean;
 }
@@ -355,7 +357,11 @@ const anchorIn = (host: string, plugin: WorldPlugin): JsonObject => ({
   full_name: plugin.option,
   mode: plugin.mode,
   replacing: plugin.replacing,
-  position_uri: `/sap/bc/adt/programs/includes/${encodeURIComponent(host.toLowerCase())}/source/main#start=${plugin.line},0`,
+  ...(plugin.placeless === true
+    ? {}
+    : {
+        position_uri: `/sap/bc/adt/programs/includes/${encodeURIComponent(host.toLowerCase())}/source/main#start=${plugin.line},0`,
+      }),
 });
 
 export class WorldServer extends FixtureServer {
@@ -371,7 +377,7 @@ export class WorldServer extends FixtureServer {
 
   /** SAP refuses the lists of enhancements, all of them. */
   listsRefused = false;
-  /** The host whose places SAP refuses (compact), or leaves out of its list (core). */
+  /** The host whose list names no place of its plug-ins. */
   placesRefused = '';
 
   /** The plug-ins in the list of `host`, an object or an include, once; undefined where SAP has no such host. */
@@ -416,26 +422,7 @@ export class WorldServer extends FixtureServer {
         ? undefined
         : args.objects;
     if (this.listsRefused) return sapRefusal(500, 'no list today');
-    if (!Array.isArray(objects)) {
-      const host = argument(args, 'object_name') ?? '';
-      this.count(`places ${host}`);
-      if (host === this.placesRefused) return sapRefusal(500, 'no places');
-      const implementations = new Map<string, JsonObject[]>();
-      for (const each of this.pluginsIn(host) ?? []) {
-        implementations.set(each.name, [
-          ...(implementations.get(each.name) ?? []),
-          anchorIn(host, each),
-        ]);
-      }
-      return answered({
-        object_name: host,
-        implementations: [...implementations].map(([own, anchors]) => ({
-          name: own,
-          type: 'ENHO/XHH',
-          anchors,
-        })),
-      });
-    }
+    if (!Array.isArray(objects)) return undefined;
     return answered(
       objects.map((each) => {
         const host = argument(each, 'object_name') ?? '';
@@ -450,8 +437,7 @@ export class WorldServer extends FixtureServer {
               enhancements: plugins.map((own) => ({
                 name: own.name,
                 type: 'ENHO/XHH',
-                // Core's list names each place; compact's has none.
-                ...(name === 'GetEnhancements' && host !== this.placesRefused
+                ...(host !== this.placesRefused
                   ? { anchors: [anchorIn(host, own)] }
                   : {}),
                 ...(own.unlistedSource === true || own.lost === true
@@ -464,6 +450,10 @@ export class WorldServer extends FixtureServer {
   }
 
   override async answer(name: string, args: JsonValue): Promise<McpResult> {
+    // What a BAdI implementation names is the fixture's, not a plug-in's.
+    if (argument(args, 'enhancement_name') === 'ZENH_BADI') {
+      return super.answer(name, args);
+    }
     const enhancements = this.enhancements(name, args);
     if (enhancements !== undefined) return enhancements;
     const named = (wanted: string | undefined) =>

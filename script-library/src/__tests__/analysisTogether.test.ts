@@ -163,7 +163,7 @@ for (const set of SETS) {
         .filter((each) => each.kind === 'modification');
       assert.equal(modified.length, 1);
       const stored = server.described(
-        'PROG RSTD_INC / object RSTD_INC: modifications, outside the development',
+        'PROG RSTD_INC / object RSTD_INC: modifications of the development',
       );
       assert.ok(stored !== undefined);
       const [unit] = listOf(objectOf(JSON.parse(stored.text)).units).map(
@@ -375,8 +375,7 @@ for (const set of SETS) {
       const [asked, ...more] = whole.calls.filter(enhancementsRead);
       assert.ok(asked !== undefined);
       // The class of a BAdI implementation, known only once its metadata is
-      // read, is asked after; compact reads the place of the plug-ins too, of
-      // the hosts that have some.
+      // read, is asked after.
       assert.deepEqual(
         more.map(
           (call) =>
@@ -385,7 +384,7 @@ for (const set of SETS) {
               (each) => objectOf(each).object_name,
             ),
         ),
-        set === 'core' ? [['ZCL_FIX_B']] : ['SAPDBZLDB', ['ZCL_FIX_B']],
+        [['ZCL_FIX_B']],
       );
       const hosts = listOf(arg(asked, 'objects')).map((each) =>
         String(objectOf(each).object_name),

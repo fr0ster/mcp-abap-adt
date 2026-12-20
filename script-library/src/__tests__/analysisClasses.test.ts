@@ -587,6 +587,20 @@ for (const set of SETS) {
       );
     });
 
+    it('a line break at the end of a source is no line of it', async () => {
+      const texts = async (macros: readonly string[]) => {
+        const server = new ClassesServer({ ZCL_FIX_ORDER: { macros } });
+        await classesOf(set, server);
+        return [...server.resources.values()].map((each) => each.text);
+      };
+      const macros = [
+        'DEFINE log_line.',
+        '  WRITE / &1.',
+        'END-OF-DEFINITION.',
+      ];
+      assert.deepEqual(await texts([...macros, '']), await texts(macros));
+    });
+
     it('a unit the source read ends in keeps the lines that came, at their places; the rest is the gap', async () => {
       // Cut in NEXT_ID (47-49), then in a local class of the test include.
       for (const ending of [[], ['']]) {

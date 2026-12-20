@@ -13,7 +13,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "nodes": {"type": "integer"},
@@ -389,6 +389,16 @@ if (args.development !== undefined) {
         requested.has(`${object.object_type} ${object.object_name}`));
   }
 }
+/** The lines of standard sources the development modified, by the include as the units name it: [first, last] each. */
+const modifiedLines = new Map();
+for (const object of index.objects) {
+  for (const block of object.modifications ?? []) {
+    for (const { include, first_line, last_line } of block.held_by) modifiedLines.set(include, [...(modifiedLines.get(include) ?? []), [first_line, last_line]]);
+  }
+}
+/** Whether line `line` of `include` is the development's in a standard object. */
+const isModified = (include, line) => (modifiedLines.get(include) ?? []).some(([first, last]) => first <= line && line <= last);
+
 /** Each object's resource: its outline, its declarations and its units. */
 const objectData = await inLanes(index.objects, async (object, key) =>
   JSON.parse(await readText(object.uri, key)),
@@ -532,6 +542,11 @@ function usesOf(tokens) {
 
 /** The kinds of use a local class or interface of the object may answer: never a program or a function. */
 const CLASS_KINDS = new Set(['static', 'new', 'cast', 'type-ref', 'create-object', 'inherits', 'interface']);
+/** The built-in types: what a reference or NEW names with one is a data reference, no class. */
+const BUILT_IN_TYPES = new Set([
+  'ANY', 'B', 'C', 'CLIKE', 'CSEQUENCE', 'D', 'DATA', 'DECFLOAT', 'DECFLOAT16', 'DECFLOAT34', 'F', 'I', 'INT8', 'N', 'NUMERIC',
+  'P', 'S', 'SIMPLE', 'STRING', 'T', 'TABLE', 'UTCLONG', 'X', 'XSEQUENCE', 'XSTRING',
+]);
 
 /** The main types a use of each kind may reach, in order; the first names an object outside the corpus. */
 const KIND_TYPES = {
@@ -549,12 +564,15 @@ const CLASS_OR_INTERFACE = ['CLAS', 'INTF'];
 const nodes = new Map();
 for (const object of index.objects) {
   const id = objectId(object.object_type, object.object_name);
+  // A standard object the development modifies is outside it: the lines it modified are marked on the edges.
+  const modified = object.kind === 'modification';
+  if (modified && nodes.has(id)) continue;
   nodes.set(id, {
     id,
     type: object.object_type.slice(0, 4),
     name: object.object_name,
     in_corpus: true,
-    in_development: object.in_development === undefined ? true : object.in_development,
+    in_development: modified ? false : object.in_development === undefined ? true : object.in_development,
     boundary: object.boundary === true,
   });
 }
@@ -661,12 +679,14 @@ function addUses(fromId, site, text, segments, hostId = undefined) {
   for (const statement of statementsOf(text)) {
     for (const used of usesOf(statement.tokens)) {
       if (NOT_OBJECTS.has(used.name)) continue;
-      if (CLASS_KINDS.has(used.kind) && local.has(used.name)) continue;
+      if (CLASS_KINDS.has(used.kind) && (local.has(used.name) || BUILT_IN_TYPES.has(used.name))) continue;
       // The includes SAP writes for a group's function modules are its own code, the modules.
       if (used.kind === 'include' && moduleIncludes.get(fromId)?.has(used.name)) continue;
       const to = target(used.kind, used.name);
       if (to === from) continue;
-      edgeOf(from.id, to.id, used.kind).sites.push({ unit: site, line: used.line, ...placeOf(segments, used.line) });
+      const place = placeOf(segments, used.line);
+      const own = isModified(place.include, place.include_line) ? { in_development: true } : {};
+      Object.assign(edgeOf(from.id, to.id, used.kind), own).sites.push({ unit: site, line: used.line, ...place, ...own });
     }
   }
 }

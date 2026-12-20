@@ -413,6 +413,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A modification belongs to the development that made it** (2026-12-20, owner), in both families. The index of `corpus.js` said a block the development marked in a standard source was outside it, and `explain-development.js` named none.
+  - `corpus.js` marks the entry and its blocks `in_development`; the standard object stays outside. `modifications` lists each block with its request and the units that hold it. In a source read whole its lines are stored once; they were in the index twice.
+  - `call-graph.js`, `dependency-graph.js`, `code-facts.js` and `impact.js` mark the edges and rows of those lines `in_development: true`.
+  - `explain-development.js` names them in `consists_of.modifications`, `examine-change.js` in `change` and in `direct_users.in_modifications`.
+  - What another development modified stays outside and is no target of `impact.js`.
+  - Packages or a namespace with no transport request known: a gap `modifications_unknown` says that the modifications are not known, and why.
+
+- **What the analysis scripts told wrong or left out** (2026-12-20), in both families.
+  - `development.js`: a function module a request lists is its function group, so `corpus.js` of that development reads it.
+  - `corpus.js`: the class of the development's BAdI implementation is read whole where the walk held its outline alone. A place of a plug-in without a position is a gap. Compact takes the places from the one list of all objects, as core does, with no read per object.
+  - `corpus.js` and `dependency-graph.js`: `TYPE REF TO i` and the other built-in types name no class.
+  - `call-graph.js`: an inherited static method is its superclass's; where the superclasses lead out of the corpus the node says that its implementation is not known.
+  - `impact.js`: the modules of a function group are its outline's, one whose source was refused too; `users` counts a target that uses another; `PROG/PX` takes `container`, and one without it is a gap of its own. Core reads the local includes of a class together with the other sources.
+  - `code-facts.js`: a file opened `FOR INPUT` is an input, no output; the `unit` of a method's parameter is one `excerpt.js` opens, else `null`.
+  - `classes.js`: a line break at the end of an include is no missing line.
+  - `examine-change.js` and `explain-development.js` with a root that could not be read name it and say why.
+
 - **Core `impact.js` runs on an object of a development whose transport requests it reads itself** (2026-12-20). It ended with `settled is not defined`; compact was not affected. A test now finds a name no shipped script declares.
 
 - **`development.js`, `corpus.js` and `impact.js` name what they could not read and read the rest** (2026-12-20), in both families. Now a gap, and no longer silent or the end of the run: a package SAP refused to list and a node it did not load (`contents_unread`, `not_loaded`), an entry of a request without a name (`incomplete_object`), a function module whose group was not found (`function_group_unread`), a part of an outline SAP refused, a program's metadata (`metadata_unread`) or TOP include, and one object of a package, a request or a list (`read_failed`). `corpus.js` and `impact.js` carry on the gaps of the development and the index they are given. An object given twice in `objects` is one.

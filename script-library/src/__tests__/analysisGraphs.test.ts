@@ -173,6 +173,9 @@ function seeded(
         name: unit.part,
         complete: true,
         ...(unit.level === 'method' ? { class: entry.name } : {}),
+        ...(entry.index?.kind === 'modification'
+          ? { in_development: true }
+          : {}),
         segments: [...unit.segments],
       };
     });
@@ -297,8 +300,123 @@ const CALLER_GAPS: JsonObject[] = [
 const edgeTo = (graph: JsonObject, from: string, to: string) =>
   listOf(graph.edges).find((edge) => edge.from === from && edge.to === to);
 
+/** ZCL_LOW inherits from ZCL_MID, which the corpus holds and whose superclass it does not. */
+const HEIRS: readonly Entry[] = [
+  {
+    type: 'PROG/P',
+    name: 'ZG_MAIN',
+    units: [
+      {
+        level: 'event',
+        part: 'START-OF-SELECTION',
+        text: [
+          'START-OF-SELECTION.',
+          '  zcl_low=>held( ).',
+          '  zcl_low=>above( ).',
+          '  zcl_top=>lost( ).',
+        ],
+        segments: whole(MAIN, 4),
+      },
+    ],
+  },
+  ...(
+    [
+      ['ZCL_LOW', ' INHERITING FROM zcl_mid'],
+      ['ZCL_MID', ' INHERITING FROM zcl_far'],
+      ['ZCL_TOP', ''],
+    ] as const
+  ).map(
+    ([name, from]): Entry => ({
+      type: 'CLAS/OC',
+      name,
+      units: [
+        {
+          level: 'declarations',
+          part: name,
+          text: [`CLASS ${name.toLowerCase()} DEFINITION${from}.`, 'ENDCLASS.'],
+          segments: whole(
+            `/sap/bc/adt/oo/classes/${name.toLowerCase()}/source/main`,
+            2,
+          ),
+        },
+        ...(name === 'ZCL_MID'
+          ? [
+              {
+                level: 'method',
+                part: 'HELD',
+                text: ['METHOD held.', 'ENDMETHOD.'],
+                segments: [
+                  {
+                    include: '/sap/bc/adt/oo/classes/zcl_mid/source/main',
+                    first_line: 4,
+                    last_line: 5,
+                    unit_line: 1,
+                  },
+                ],
+              },
+            ]
+          : []),
+      ],
+    }),
+  ),
+];
+
 for (const set of SETS) {
   describe(`analysis/${set}: the graphs over a corpus's index`, () => {
+    it('a modification is the development’s beside the outline of its object, which is not', async () => {
+      const standard = { type: 'PROG/P', name: 'RSTD' };
+      const corpus: readonly Entry[] = [
+        {
+          ...standard,
+          units: [],
+          index: { boundary: true, in_development: false },
+        },
+        {
+          ...standard,
+          units: [
+            {
+              level: 'modification',
+              part: '5',
+              text: ["CALL FUNCTION 'Z_X'."],
+              segments: whole('RSTD', 1),
+            },
+          ],
+          index: {
+            kind: 'modification',
+            boundary: true,
+            modifications: [],
+          },
+        },
+      ];
+      const own = async (name: string) =>
+        listOf((await graphOf(set, name, [], corpus)).graph.nodes)
+          .filter((node) => String(node.id).startsWith('PROG RSTD'))
+          .map((node) => node.in_development);
+      assert.deepEqual(await own('call-graph'), [true]);
+      assert.deepEqual(await own('dependency-graph'), [false]);
+    });
+
+    it('call-graph: an inherited static method is its superclass’s; where the chain leaves the corpus its implementation is not known', async () => {
+      const { graph } = await graphOf(set, 'call-graph', [], HEIRS);
+      assert.deepEqual(
+        listOf(graph.edges).map((edge) => edge.to),
+        [
+          'CLAS ZCL_MID / method HELD',
+          'ZCL_LOW / method ABOVE',
+          'ZCL_TOP / method LOST',
+        ],
+      );
+      assert.deepEqual(
+        listOf(graph.nodes)
+          .filter((node) => node.implementation === null)
+          .map((node) => [node.id, node.searched_to]),
+        [
+          ['ZCL_LOW / method ABOVE', 'ZCL_FAR'],
+          ['ZCL_TOP / method LOST', 'ZCL_TOP'],
+        ],
+      );
+    });
+
     for (const name of ['call-graph', 'dependency-graph']) {
       it(`${name} carries on the gaps of the corpus unchanged, and counts them`, async () => {
         const { graph, answer } = await graphOf(set, name);

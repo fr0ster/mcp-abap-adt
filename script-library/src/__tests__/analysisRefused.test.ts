@@ -231,8 +231,6 @@ for (const set of SETS) {
           arg(call, 'part') !== 'enhancements'
         )
           return undefined;
-        // The places of one host's plug-ins: none is told.
-        if (objects === undefined) return json({ implementations: [] });
         // The first list; a later one is of the class of a BAdI implementation.
         if (hosts.length === 0) {
           hosts = listOf(objects).map((each) =>

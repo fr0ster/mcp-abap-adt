@@ -55,7 +55,7 @@
  *   "properties": {
  *     "facts": {
  *       "type": "object",
- *       "description": "What a reader needs first, as facts, read from what the runs stored: change (the object to change; with targets the targets), direct_users (in_development each by name with its package and number of uses; outside by type and package with the number of users and uses, one alone by its name), users_further (those further away, counted by hop), users_of_the_rest_of_the_corpus (those of the other objects of the corpus), evidence (what the list of users rests on) and not_known (in words: what was not read, the uses in a literal alone, the calls whose target only a run knows). Whatever is counted names in all the URI that holds each one."
+ *       "description": "What a reader needs first, as facts, read from what the runs stored: change (the object to change, with the development's modifications in it; { asked_for, unread } where it was not read; with targets the targets), direct_users (in_development each by name with its package and number of uses; in_modifications the standard objects that use it in lines the development modified; outside by type and package with the number of users and uses, one alone by its name), users_further (those further away, counted by hop), users_of_the_rest_of_the_corpus (those of the other objects of the corpus), evidence (what the list of users rests on) and not_known (in words: what was not read, the uses in a literal alone, the calls whose target only a run knows). Whatever is counted names in all the URI that holds each one."
  *     },
  *     "index_uri": {
  *       "type": "string"
@@ -231,6 +231,12 @@ function wordsOf(gap) {
   return `${of === '' ? '' : `${of}${part ? `, ${part}` : ''}: `}${gap.message}`;
 }
 
+/** Why the root `asked` ({ type, name }) of the corpus `index` was not read, in words: the gaps of it, else all of them. */
+function unreadWords(index, asked) {
+  const own = index.gaps.filter((gap) => (gap.object_name ?? gap.name) === asked.name);
+  return own.length > 0 ? own.map((gap) => gap.message) : [`no object was read for it; the gaps of the corpus: ${index.gaps.map(wordsOf).join('; ') || 'none'}`];
+}
+
 /** Gaps in words: each of the object `own` tells, and one alone of its code; of several, their number and the first. */
 function gapsInWords(gaps, own) {
   const said = gaps.filter(own).map(wordsOf);
@@ -252,13 +258,29 @@ async function factsOf({ corpus, impact }) {
   const root = index?.objects.find((object) => object.depth === 0);
   const asked = index?.scope.root;
   const facts = {};
+  /** The development's modifications of the standard object `type` `name`: how many blocks, of which requests, and where they are read. */
+  const modifications = (index?.objects ?? []).filter((object) => object.modifications !== undefined);
+  const blocksOf = (found) => ({
+    blocks: found.reduce((sum, object) => sum + object.modifications.length, 0),
+    requests: [...new Set(found.flatMap((object) => object.modifications.map((block) => block.request)))],
+    uris: found.map((object) => object.uri),
+  });
+  if (root === undefined && asked !== undefined) {
+    // The root was not read: what was asked for, and why there is nothing of it.
+    facts.change = { asked_for: `${asked.type} ${asked.name}`, unread: unreadWords(index, asked) };
+  }
   if (root !== undefined) {
+    const main = `${root.object_type.slice(0, 4)} ${root.object_name}`;
+    const own = modifications.filter(
+      (object) => object.object_name === root.object_name || object.modifications.some((block) => block.held_by.some(({ unit }) => unit.startsWith(`${main} / `))),
+    );
     facts.change = {
       ...(asked.name === root.object_name ? {} : { asked_for: `${asked.type} ${asked.name}` }),
       type: root.object_type,
       name: root.object_name,
       package: root.package,
       description: asked.short_text ?? null,
+      ...(own.length === 0 ? {} : { modifications: blocksOf(own) }),
       uri: root.uri,
     };
   }
@@ -266,14 +288,14 @@ async function factsOf({ corpus, impact }) {
     const nodeOf = new Map(graph.nodes.map((node) => [node.id, node]));
     const starts = graph.nodes.filter((node) => node.depth === 0);
     // A function group is used by its modules; a module asked for, by itself.
-    const module = asked !== undefined && asked.name !== root.object_name ? asked.name : undefined;
+    const module = root !== undefined && asked.name !== root.object_name ? asked.name : undefined;
     const isChanged = (node) =>
       root === undefined ||
       (root.object_type === 'FUGR/F'
         ? node.name.startsWith(`${root.object_name}|`) && (module === undefined || node.name === `${root.object_name}|${module}`)
         : node.type === root.object_type && node.name === root.object_name);
     const changed = starts.filter(isChanged).map((node) => node.id);
-    if (root === undefined) facts.change = starts.map(({ type, name }) => ({ type, name }));
+    if (asked === undefined) facts.change = starts.map(({ type, name }) => ({ type, name }));
     const edgesOf = groupedBy(graph.edges, (edge) => edge.target);
 
     const hops = [];
@@ -288,12 +310,16 @@ async function factsOf({ corpus, impact }) {
     const [direct = new Map(), ...further] = hops;
     const users = [...direct].map(([id, edges]) => {
       const { type, name } = nodeOf.get(id);
-      return { type, name, package: edges[0].package, uses: edges.length, inside: nodeOf.get(id).in_development };
+      const modified = edges.filter((edge) => edge.in_development).length;
+      return { type, name, package: edges[0].package, uses: edges.length, inside: nodeOf.get(id).in_development, modified };
     });
-    const entry = ({ inside: _inside, ...user }) => user;
+    const entry = ({ inside: _inside, modified: _modified, ...user }) => user;
+    /** The standard objects that use it in lines the development modified there. */
+    const modifying = users.filter((user) => !user.inside && user.modified > 0);
     const where = impact.overview_uri ?? impact.uses_uri;
     facts.direct_users = {
       in_development: users.filter((user) => user.inside).map(entry),
+      ...(modifying.length === 0 ? {} : { in_modifications: modifying.map(({ type, name, package: pkg, modified }) => ({ type, name, package: pkg, uses: modified })) }),
       outside: [...groupedBy(users.filter((user) => !user.inside), (user) => JSON.stringify([user.type, user.package]))].map(([, group]) =>
         group.length === 1 ? entry(group[0]) : { type: group[0].type, package: group[0].package, users: group.length, uses: group.reduce((sum, user) => sum + user.uses, 0) },
       ),
@@ -307,7 +333,7 @@ async function factsOf({ corpus, impact }) {
     if (others.size > 0) facts.users_of_the_rest_of_the_corpus = { users: others.size, all: where };
     facts.evidence = impact.evidence;
   }
-  const changedName = root?.object_name;
+  const changedName = root?.object_name ?? asked?.name;
   facts.not_known = {
     ...(impact?.cautions === undefined ? {} : { cautions: impact.cautions }),
     gaps: gapsInWords(graph?.gaps ?? index.gaps, (gap) => changedName !== undefined && (gap.object_name ?? gap.name) === changedName),

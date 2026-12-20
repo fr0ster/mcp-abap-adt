@@ -173,7 +173,14 @@ describe('the paths that hand a connection to work', () => {
     );
     assert.ok(
       detached.includes(
-        'const take = (signal: AbortSignal) => session.take(signal);',
+        'const own = (signal: AbortSignal) => session.take(signal);',
+      ),
+    );
+    // A call recorded into an envelope sends nothing: it reads the run's main
+    // connection, taken through the check at the run's start, else its own.
+    assert.ok(
+      detached.includes(
+        '(recorded ? sessions.main() : undefined) ?? (await own(signal));',
       ),
     );
     assert.ok(detached.includes('kindRequired: true,'));

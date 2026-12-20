@@ -625,6 +625,22 @@ communication batch and in a debugger batch alike: `SessionOpen` leaves an open 
 and logs off the SAP session (which releases its locks); its answer names what was held
 (`"batch": true`). On stdio nothing is needed: the batch is the process's.
 
+## In a script
+
+A script run has envelopes and batches of its own, under the same rules, table and refusals
+(since 26.6.0). They are not the model's: neither reaches the other's, nor does another run or a
+sub-run. `--batch-open-envelopes` bounds each run by itself.
+
+- **Core**: an envelope belongs to the run and is named by its handle on any session key. It is sent
+  on the key of its execute call; several, executed on different keys, go out side by side.
+- **Compact**: batch mode is the state of one session key: `begin` on a key records the calls made
+  on that key alone, and `end` and `answers` are called on it too.
+- What is open when the run ends is let go, nothing sent. No `state_handle` is answered or taken:
+  the run is the session.
+- The debugger batch is not a script's.
+
+See [Script runs](SCRIPT_RUNS.md#many-reads-in-one-request).
+
 ## Credentials and failures
 
 `HandlerBatch` `end` sends on the instance's connection as it is at that moment, with the credential in

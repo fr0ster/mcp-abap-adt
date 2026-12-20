@@ -898,7 +898,7 @@ error first), keeps the first registration's session and leaves its tools and re
   `readOnly` and the `caller` (`{ system, client, user }`, the SAP identity read from the starting
   call's connection, never anything stated). It is asked for every call, with the call's signal,
   aborted when the run is stopped; a throw or rejection refuses the call. **A strategy only
-  narrows.** It is never asked for a tool the library excludes (session-bound, batch, debugger batch,
+  narrows.** It is never asked for a tool the library excludes (session-bound, debugger batch,
   background-run and script tools but for an eligible nested `RunScript`, which it is asked for like
   any other; `background`, and a `state_handle` other than the run's own on a debugger tool), and `allowed` lifts nothing: the
   schema, the exporter's access checks, the tool policy and the kind check run at execution
@@ -1051,7 +1051,7 @@ creates.
 
 - **The owner** (`InstanceBatch`, `src/lib/batch/InstanceBatch.ts`, exported from
   `@mcp-abap-adt/lib/embeddable`): `new InstanceBatch({ keepRawParts })`, one per instance, never
-  shared; no module global, nothing in `src/lib/batch` a singleton. It holds the mode (`mode()`:
+  shared (a script run makes its own, with the instance's settings); no module global, nothing in `src/lib/batch` a singleton. It holds the mode (`mode()`:
   `'off'`, `'communication'` or `'debugger'` — one batch at a time), the open batch (`begin(kind,
   { connection, recorded })`, the batch's `AdtBatchConnection` and the record of its calls,
   `opened()`), its counter (`nextNumber()`: 1, 2, … in the order taken), its signal (`signal()`,

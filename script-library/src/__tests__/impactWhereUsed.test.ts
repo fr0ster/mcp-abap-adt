@@ -8,10 +8,17 @@
  * The line answers are played in SAP's measured form (`usageSnippets.ts`):
  * one `codeSnippetObject` per identifier asked, with its lines; an
  * identifier of `DROPPED` is left out of a request that holds several, as
- * SAP was seen to do, and answered when asked alone.
+ * SAP was seen to do, and answered when asked alone. The sources of the users
+ * are played by their address (`sources`), 404 for any other; they are read
+ * through a script run of a real instance of the set (`runWorld`), so the
+ * envelopes and the batches are the run's own and the requests are counted as
+ * they leave.
  */
+process.env.SAP_SYSTEM_TYPE = 'onprem';
+
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { compactToolSets } from '../../../compact/src/launcher';
 import type {
   JsonObject,
   JsonValue,
@@ -23,6 +30,10 @@ import {
   type RecordedRequest,
   recordingConnection,
 } from '../../../src/__tests__/helpers/recordingConnection';
+import {
+  type RunWorldCall,
+  runWorld,
+} from '../../../src/__tests__/helpers/runWorld';
 import { servedEntries } from '../../../src/__tests__/helpers/servedEntries';
 import {
   createBatchAvailability,
@@ -30,6 +41,7 @@ import {
 } from '../../../src/lib/batch/availability';
 import { USAGE_SNIPPETS_URL } from '../../../src/lib/strategies/usageSnippets';
 import { declareSystemKind } from '../../../src/lib/systemKind';
+import { fullToolSet } from '../../../src/lib/toolSet';
 import { FixtureServer } from './fixtures/analysisCorpus';
 import {
   arg,
@@ -96,6 +108,8 @@ interface Played {
   readonly lines?: (identifier: string) => readonly string[] | undefined;
   /** Left out of a request that holds several. */
   readonly dropped?: ReadonlySet<string>;
+  /** The sources by their address, read for the lines that name a target. */
+  readonly sources?: Readonly<Record<string, string>>;
   /** Asked in a request, the request is refused. */
   readonly refused?: ReadonlySet<string>;
 }
@@ -112,8 +126,73 @@ const usualLine = (identifier: string): string[] => [
 /** The fixture server, where-used answered by the served entries over a played SAP. */
 class WhereUsedServer extends FixtureServer {
   readonly requests: RecordedRequest[] = [];
-  constructor(private readonly sap: Played) {
+  /** The run's calls, and the connections it opened. */
+  private run:
+    | Promise<{
+        call: RunWorldCall;
+        sent: () => { envelopes: number[]; alone: number };
+      }>
+    | undefined;
+
+  constructor(
+    private readonly set: SetName,
+    private readonly sap: Played,
+  ) {
     super();
+  }
+
+  private runOf() {
+    this.run ??= (async () => {
+      const toolSet = this.set === 'core' ? fullToolSet : compactToolSets.rw;
+      const world = await runWorld(toolSet, {
+        answer: (inner) => {
+          const { status = 200, data } = this.played({
+            method: inner.method,
+            url: inner.url,
+            data: inner.body,
+          });
+          return {
+            status,
+            headers: { 'content-type': 'text/plain' },
+            body: data,
+          };
+        },
+      });
+      const { call } = await world.run();
+      const sent = () => ({
+        envelopes: world.fresh.flatMap((fake) =>
+          fake.envelopes.map((envelope) => envelope.parts.length),
+        ),
+        alone: world.fresh
+          .flatMap((fake) => fake.directs)
+          .filter((request) => !request.url.includes('systeminformation'))
+          .length,
+      });
+      return { call, sent };
+    })();
+    return this.run;
+  }
+
+  /** The requests that read sources: each envelope's number of reads, and those sent by themselves. */
+  async sent() {
+    return (await this.runOf()).sent();
+  }
+
+  override async served(
+    name: string,
+    args: JsonValue,
+    session: number,
+  ): Promise<McpResult> {
+    if (!sourceRead({ name, args })) return this.answer(name, args);
+    const { call } = await this.runOf();
+    const { answer } = await call(name, objectOf(args), session);
+    const message = readParentMessage({
+      type: 'answer',
+      id: 1,
+      result: JSON.parse(JSON.stringify(answer)),
+    });
+    assert.ok(message?.type === 'answer', JSON.stringify(answer));
+    return message.result;
   }
 
   private played(request: RecordedRequest): { data: string; status?: number } {
@@ -144,17 +223,24 @@ class WhereUsedServer extends FixtureServer {
       assert.ok(list !== undefined, `no list for ${address}`);
       return { data: list[1] };
     }
+    const path = request.url.split('?')[0] ?? '';
+    if (path.endsWith('/source/main') || path.includes('/includes/')) {
+      const source = this.sap.sources?.[path];
+      return source === undefined
+        ? { data: 'not found', status: 404 }
+        : { data: source };
+    }
     // The group check of a function module.
     return { data: MODULE_DOCUMENT };
   }
 
   override async answer(name: string, args: JsonValue): Promise<McpResult> {
-    if (!whereUsed({ name, args })) return super.answer(name, args);
+    if (!played({ name, args })) return super.answer(name, args);
     const entry = servedEntries('onprem').get(name);
     assert.ok(entry !== undefined, name);
     const connection = recordingConnection(
       Array.from(
-        { length: 40 },
+        { length: 400 },
         () => (request: RecordedRequest) => this.played(request),
       ),
     );
@@ -185,10 +271,38 @@ class WhereUsedServer extends FixtureServer {
       .filter((each) => each.url === USAGE_SNIPPETS_URL)
       .map(askedOf);
   }
+  /** The sources read, by address, in order. */
+  get sourcesRead(): string[] {
+    return this.requests
+      .map((each) => each.url.split('?')[0] ?? '')
+      .filter(
+        (path) => path.endsWith('/source/main') || path.includes('/includes/'),
+      );
+  }
 }
 
-/** Whether `call` is a where-used call of either set. */
-const whereUsed = (call: Call): boolean =>
+/** The tools that read sources together, or one source. */
+const SOURCE_READS = new Set([
+  'CreateReadEnvelope',
+  'ExecuteReadEnvelope',
+  'HandlerBatch',
+  'GetClass',
+  'GetLocalTypes',
+  'GetLocalTestClass',
+  'GetProgram',
+  'GetInclude',
+  'GetFunctionInclude',
+  'GetFunctionModule',
+  'GetDdl',
+]);
+
+/** Whether `call` reads sources, through the run. */
+const sourceRead = (call: Call): boolean =>
+  SOURCE_READS.has(call.name) ||
+  (call.name === 'HandlerGet' && arg(call, 'part') === 'source');
+
+/** Whether the served entries answer `call`: a where-used call of either set. */
+const played = (call: Call): boolean =>
   call.name === 'GetWhereUsed' ||
   (call.name === 'HandlerSystem' && arg(call, 'action') === 'where_used');
 
@@ -197,9 +311,15 @@ async function graphOf(
   set: SetName,
   server: WhereUsedServer,
   targets: JsonValue[],
+  lanes?: number,
 ): Promise<{ graph: JsonObject; answer: JsonObject }> {
   const answer = objectOf(
-    await runScript(codeOf(set, 'impact'), { targets, depth: 1 }, server),
+    await runScript(
+      codeOf(set, 'impact'),
+      { targets, depth: 1 },
+      server,
+      lanes,
+    ),
   );
   return { graph: resourceOf(server, answer, 'graph_uri'), answer };
 }
@@ -207,7 +327,7 @@ async function graphOf(
 for (const set of SETS) {
   describe(`analysis/${set}/impact.js over the served where-used`, () => {
     it('every usage of the recorded list is an edge with its include, line and statement', async () => {
-      const server = new WhereUsedServer({
+      const server = new WhereUsedServer(set, {
         lists: { '/fmodules/bapi_user_get_detail': MODULE_LIST },
       });
       const { graph } = await graphOf(set, server, [MODULE]);
@@ -231,7 +351,7 @@ for (const set of SETS) {
       assert.equal(new Set(asked.flat()).size, USAGES);
     });
 
-    /** Two usages in methods of one class, one in a program, one in a table. */
+    /** Two usages in methods of one class, one in a program, one in a view with no line, one in a table; no source of theirs is read. */
     const CLASS = '/sap/bc/adt/oo/classes/zcl_user';
     const TARGET = { type: 'CLAS', name: 'ZCL_T' };
     const TARGET_KEY = 'CLAS/OC ZCL_T';
@@ -240,6 +360,7 @@ for (const set of SETS) {
       { uri: `${CLASS}#m1`, name: 'M1', parentUri: CLASS, identifier: 'ID-M1' },
       { uri: `${CLASS}#m2`, name: 'M2', parentUri: CLASS, identifier: 'ID-M2' },
       { uri: '/p/zuser', name: 'ZUSER', type: 'PROG/P', identifier: 'ID-P' },
+      { uri: '/v/zview', name: 'ZVIEW', type: 'WDYN/WZ', identifier: 'ID-V' },
       { uri: '/t/ztab', name: 'ZTAB', type: 'TABL/DT', identifier: 'ID-T' },
     ];
     const LISTS = { '/classes/zcl_t': listOfUsages(USED) };
@@ -253,7 +374,7 @@ for (const set of SETS) {
         snippetOf(`${CLASS}/source/main#name=M2;`, 2, 'DATA o TYPE zcl_t.'),
       ],
       'ID-P': [snippetOf('/p/zuser/source/main', 3, 'zcl_t=&gt;run( ).')],
-      'ID-T': [],
+      'ID-V': [],
     };
     const lines = (identifier: string) => LINES[identifier];
 
@@ -272,15 +393,30 @@ for (const set of SETS) {
     ];
     const PROGRAM_SITE = 'PROG/P ZUSER /p/zuser/source/main:3 zcl_t=>run( ).';
 
-    it('an edge per site, the usages of a class in its methods under the class; a usage with no line is a gap and an edge without a place', async () => {
-      const server = new WhereUsedServer({ lists: LISTS, lines });
+    it('an edge per site, the usages of a class in its methods under the class; a usage with no line is a gap and an edge without a place; one in a table is no gap and not asked', async () => {
+      const server = new WhereUsedServer(set, { lists: LISTS, lines });
       const { graph, answer } = await graphOf(set, server, [TARGET]);
       assert.deepEqual(sitesOf(graph), [
         ...CLASS_SITES,
         PROGRAM_SITE,
+        'WDYN/WZ ZVIEW null:null null',
         'TABL/DT ZTAB null:null null',
       ]);
-      assert.equal(answer.users, 3);
+      // SAP's lines say so, and name the method they count from.
+      assert.deepEqual(
+        listOf(graph.edges)
+          .map(objectOf)
+          .map((edge) => [edge.element, edge.found_by]),
+        [
+          ['M1', 'sap'],
+          ['M1', 'sap'],
+          ['M2', 'sap'],
+          [null, 'sap'],
+          [null, null],
+          [null, null],
+        ],
+      );
+      assert.equal(answer.users, 4);
       const gaps = listOf(graph.gaps).map(objectOf);
       assert.deepEqual(
         gaps.map(({ target, user, code, usages }) => [
@@ -289,27 +425,27 @@ for (const set of SETS) {
           code,
           usages,
         ]),
-        [[TARGET_KEY, 'TABL/DT ZTAB', 'line_absent', ['/t/ztab']]],
+        [[TARGET_KEY, 'WDYN/WZ ZVIEW', 'line_absent', ['/v/zview']]],
       );
       // The pack, then the one that came without a line, alone.
       assert.equal(server.lists, 1);
       assert.deepEqual(server.lineRequests, [
-        ['ID-M1', 'ID-M2', 'ID-P', 'ID-T'],
-        ['ID-T'],
+        ['ID-M1', 'ID-M2', 'ID-P', 'ID-V'],
+        ['ID-V'],
       ]);
     });
 
     it('a usage SAP leaves out of a pack is asked alone and has its line; one left out alone too is a gap', async () => {
-      const served = new WhereUsedServer({
+      const served = new WhereUsedServer(set, {
         lists: LISTS,
         lines,
         dropped: new Set(['ID-P']),
       });
       const found = await graphOf(set, served, [TARGET]);
       assert.ok(sitesOf(found.graph).includes(PROGRAM_SITE));
-      assert.deepEqual(served.lineRequests.slice(1), [['ID-P'], ['ID-T']]);
+      assert.deepEqual(served.lineRequests.slice(1), [['ID-P'], ['ID-V']]);
 
-      const silent = new WhereUsedServer({
+      const silent = new WhereUsedServer(set, {
         lists: LISTS,
         lines: (identifier) =>
           identifier === 'ID-P' ? undefined : LINES[identifier],
@@ -323,13 +459,13 @@ for (const set of SETS) {
     });
 
     it('a refused line read is a gap for each of its users, the lines not asked again; the users stay', async () => {
-      const server = new WhereUsedServer({
+      const server = new WhereUsedServer(set, {
         lists: LISTS,
         lines,
         refused: new Set(['ID-M1']),
       });
       const { graph, answer } = await graphOf(set, server, [TARGET]);
-      assert.equal(answer.users, 3);
+      assert.equal(answer.users, 4);
       assert.deepEqual(
         listOf(graph.gaps)
           .map(objectOf)
@@ -337,14 +473,14 @@ for (const set of SETS) {
         [
           ['CLAS/OC ZCL_USER', 'lines_failed'],
           ['PROG/P ZUSER', 'lines_failed'],
-          ['TABL/DT ZTAB', 'lines_failed'],
+          ['WDYN/WZ ZVIEW', 'lines_failed'],
         ],
       );
       assert.equal(server.lineRequests.length, 1);
     });
 
     it('a count above the list, and a usage no object is named for, are gaps', async () => {
-      const server = new WhereUsedServer({
+      const server = new WhereUsedServer(set, {
         lists: {
           '/classes/zcl_t': listOfUsages(
             [
@@ -378,8 +514,8 @@ for (const set of SETS) {
     });
 
     it('a target given twice is one: asked once, its edges and users counted once', async () => {
-      const once = new WhereUsedServer({ lists: LISTS, lines });
-      const twice = new WhereUsedServer({ lists: LISTS, lines });
+      const once = new WhereUsedServer(set, { lists: LISTS, lines });
+      const twice = new WhereUsedServer(set, { lists: LISTS, lines });
       const single = await graphOf(set, once, [TARGET]);
       const double = await graphOf(set, twice, [
         TARGET,
@@ -387,19 +523,19 @@ for (const set of SETS) {
       ]);
       assert.deepEqual(double.graph, single.graph);
       assert.equal(double.answer.targets, 1);
-      assert.equal(double.answer.users, 3);
+      assert.equal(double.answer.users, 4);
       assert.equal(twice.lists, 1);
     });
 
     it('a function module in another group, and one not found, are gaps; the other targets are answered', async () => {
-      const server = new WhereUsedServer({ lists: LISTS, lines });
+      const server = new WhereUsedServer(set, { lists: LISTS, lines });
       const { graph, answer } = await graphOf(set, server, [
         { type: 'FUNC', name: 'Z_NOWHERE' },
         // The recorded metadata names the group SU_USER.
         { type: 'FUNC', name: MODULE.name, group: 'ZOTHER' },
         TARGET,
       ]);
-      assert.equal(answer.users, 3);
+      assert.equal(answer.users, 4);
       assert.ok(sitesOf(graph).includes(PROGRAM_SITE));
       assert.deepEqual(
         listOf(graph.gaps)
@@ -414,7 +550,7 @@ for (const set of SETS) {
     });
 
     it('a function module that uses the target is named by the group in its address, not by the package it hangs under', async () => {
-      const server = new WhereUsedServer({
+      const server = new WhereUsedServer(set, {
         lists: {
           '/classes/zcl_t': listOfUsages([
             { uri: '/d/zpkg', name: 'ZEXT_PKG', type: 'DEVC/K', node: true },
@@ -432,5 +568,261 @@ for (const set of SETS) {
       const { graph } = await graphOf(set, server, [TARGET]);
       assert.equal(objectOf(listOf(graph.edges)[0]).user, 'FUGR/FF ZFG|Z_CALL');
     });
+
+    const ADT = '/sap/bc/adt';
+    const PROGRAM = `${ADT}/programs/programs/zuser/source/main`;
+    const MAIN = `${ADT}/oo/classes/zcl_user/source/main`;
+
+    /** A played SAP where `TARGET` is used at `usages`, the sources as given. */
+    const used = (
+      usages: readonly Usage[],
+      sources: Readonly<Record<string, string>>,
+    ) =>
+      new WhereUsedServer(set, {
+        lists: { '/classes/zcl_t': listOfUsages(usages) },
+        lines,
+        sources,
+      });
+
+    /** The edges' places: `include:line found_by`. */
+    const placesOf = (graph: JsonObject): string[] =>
+      listOf(graph.edges)
+        .map(objectOf)
+        .map(
+          (edge) =>
+            `${String(edge.include)}:${String(edge.line)} ${String(edge.found_by)}`,
+        );
+
+    it('the lines that name the target are the call sites: the whole word, in either case, outside comments, a literal too', async () => {
+      const source = [
+        '* zcl_t in a comment line',
+        '  DATA o TYPE REF TO ZCL_T. "zcl_t',
+        '  DATA x TYPE zcl_t2.',
+        '  DATA y TYPE /ns/zcl_t.',
+        "  WRITE 'a \" zcl_t'.",
+        "  x = |{ zcl_t=>a( '|\"' ) }|.",
+        '  y = 1. " zcl_t later',
+        '  z = |\\|"| && zcl_t=>b.',
+        '  my_zcl_t = 1.',
+        '  w = `"` && zcl_t=>c.',
+      ].join('\n');
+      const server = used(
+        [{ uri: PROGRAM, name: 'ZUSER', type: 'PROG/P', identifier: 'ID-P' }],
+        { [PROGRAM]: source },
+      );
+      const { graph, answer } = await graphOf(set, server, [TARGET]);
+      assert.deepEqual(
+        placesOf(graph),
+        [2, 5, 6, 8, 10].map((line) => `${PROGRAM}:${line} name`),
+      );
+      assert.equal(
+        objectOf(listOf(graph.edges)[0]).statement,
+        'DATA o TYPE REF TO ZCL_T. "zcl_t',
+      );
+      assert.deepEqual(server.lineRequests, []);
+      assert.deepEqual(graph.gaps, []);
+      // The answer and the graph say what a line found by name is.
+      assert.ok(String(graph.lines).includes('through a variable'));
+      const [resource] = listOf(answer.resources).map(objectOf);
+      assert.ok(String(resource?.holds).includes('through a variable'));
+    });
+
+    it('a name in a namespace is found as a whole, not inside a longer one', async () => {
+      const server = new WhereUsedServer(set, {
+        lists: {
+          '/classes/%2Fns%2Fcl_t': listOfUsages([
+            { uri: PROGRAM, name: 'ZUSER', type: 'PROG/P', identifier: 'ID-P' },
+          ]),
+        },
+        lines,
+        sources: {
+          [PROGRAM]: [
+            'x = /ns/cl_t_more=>a( ).',
+            'x = /ns/cl_t=>a( ).',
+            'x = cl_t=>a( ).',
+          ].join('\n'),
+        },
+      });
+      const { graph } = await graphOf(set, server, [
+        { type: 'CLAS', name: '/NS/CL_T' },
+      ]);
+      assert.deepEqual(placesOf(graph), [`${PROGRAM}:2 name`]);
+    });
+
+    it('a source with several usages is read once; a class line is the source’s own; an include of a group is read alone', async () => {
+      const include = `${ADT}/functions/groups/zfg/includes/lzfgf01/source/main`;
+      // Compact reads a group's include as an include, by its name.
+      const read =
+        set === 'core'
+          ? include
+          : `${ADT}/programs/includes/lzfgf01/source/main`;
+      const method = (name: string) => `${MAIN}#type=CLAS%2FOM;name=${name}`;
+      const server = used(
+        [
+          { uri: MAIN, name: 'ZCL_USER', type: 'CLAS/OC', node: true },
+          {
+            uri: method('M1'),
+            name: 'M1',
+            parentUri: MAIN,
+            identifier: 'ID-M1',
+          },
+          {
+            uri: method('M2'),
+            name: 'M2',
+            parentUri: MAIN,
+            identifier: 'ID-M2',
+          },
+          {
+            uri: `${include}?context=x#start=3,1`,
+            name: 'LZFGF01',
+            type: 'FUGR/I',
+            identifier: 'ID-P',
+          },
+        ],
+        {
+          [MAIN]: 'CLASS zcl_user.\n\nzcl_t=>a( ).\nzcl_t=>b( ).',
+          [read]: 'zcl_t=>c( ).',
+        },
+      );
+      const { graph } = await graphOf(set, server, [TARGET]);
+      assert.deepEqual(placesOf(graph), [
+        `${MAIN}:3 name`,
+        `${MAIN}:4 name`,
+        `${include}:1 name`,
+      ]);
+      assert.deepEqual(server.sourcesRead, [MAIN, read]);
+      assert.deepEqual(server.lineRequests, []);
+    });
+
+    it('SAP’s lines are asked for a user whose source names the target nowhere, and for one whose source is not read; found nowhere is a gap', async () => {
+      const gone = `${ADT}/programs/programs/zgone/source/main`;
+      const server = used(
+        [
+          { uri: PROGRAM, name: 'ZUSER', type: 'PROG/P', identifier: 'ID-P' },
+          { uri: gone, name: 'ZGONE', type: 'PROG/P', identifier: 'ID-V' },
+          { uri: MAIN, name: 'ZCL_USER', type: 'CLAS/OC', identifier: 'ID-N' },
+        ],
+        { [PROGRAM]: 'IF g_timer IS INITIAL.', [MAIN]: 'zcl_t=>a( ).' },
+      );
+      const { graph } = await graphOf(set, server, [TARGET]);
+      assert.deepEqual(placesOf(graph), [
+        '/p/zuser/source/main:3 sap',
+        'null:null null',
+        `${MAIN}:1 name`,
+      ]);
+      assert.deepEqual(server.lineRequests, [['ID-P', 'ID-V'], ['ID-V']]);
+      assert.deepEqual(
+        listOf(graph.gaps)
+          .map(objectOf)
+          .map((gap) => [gap.user, gap.code]),
+        [['PROG/P ZGONE', 'line_absent']],
+      );
+    });
+
+    it('two targets: each name is looked for in its own users’ sources', async () => {
+      const row = { name: 'ZUSER', type: 'PROG/P', identifier: 'ID-P' };
+      const server = new WhereUsedServer(set, {
+        lists: {
+          '/classes/zcl_t': listOfUsages([{ uri: PROGRAM, ...row }]),
+          '/classes/zcl_u': listOfUsages([{ uri: PROGRAM, ...row }]),
+        },
+        lines,
+        sources: { [PROGRAM]: 'zcl_u=>a( ).\nzcl_t=>a( ).' },
+      });
+      const { graph } = await graphOf(set, server, [
+        TARGET,
+        { type: 'CLAS', name: 'ZCL_U' },
+      ]);
+      assert.deepEqual(
+        listOf(graph.edges)
+          .map(objectOf)
+          .map((edge) => [edge.target, edge.line]),
+        [
+          ['CLAS/OC ZCL_T', 2],
+          ['CLAS/OC ZCL_U', 1],
+        ],
+      );
+    });
+
+    it('a class’s local include, a function module and a CDS source are read too, the comments of CDS left out; a source read once serves two targets', async () => {
+      const local = `${ADT}/oo/classes/zcl_user/includes/implementations`;
+      const module = `${ADT}/functions/groups/su_user/fmodules/bapi_user_get_detail`;
+      const view = `${ADT}/ddic/ddl/sources/zv_user/source/main`;
+      const rows = [
+        { uri: local, name: 'ZCL_USER', type: 'CLAS/OC', identifier: 'ID-M1' },
+        {
+          uri: module,
+          name: 'BAPI_USER_GET_DETAIL',
+          type: 'FUGR/FF',
+          identifier: 'ID-M2',
+        },
+        { uri: view, name: 'ZV_USER', type: 'DDLS/DF', identifier: 'ID-P' },
+      ];
+      const server = new WhereUsedServer(set, {
+        lists: {
+          '/classes/zcl_t': listOfUsages(rows),
+          '/classes/zcl_u': listOfUsages(rows.slice(0, 1)),
+        },
+        lines,
+        sources: {
+          [local]: 'zcl_t=>a( ).\nzcl_u=>a( ).',
+          [`${module}/source/main`]: '\nzcl_t=>b( ).',
+          [view]: [
+            '// zcl_t',
+            '/* zcl_t',
+            "zcl_t */ @x: 'ABAP:ZCL_T' -- zcl_t",
+            "@y: '/* // --' /* */ zcl_t",
+          ].join('\n'),
+        },
+      });
+      const { graph } = await graphOf(set, server, [
+        TARGET,
+        { type: 'CLAS', name: 'ZCL_U' },
+      ]);
+      assert.deepEqual(placesOf(graph), [
+        `${local}:1 name`,
+        `${module}/source/main:2 name`,
+        `${view}:3 name`,
+        `${view}:4 name`,
+        `${local}:2 name`,
+      ]);
+      assert.deepEqual(server.lineRequests, []);
+      assert.equal(
+        server.sourcesRead.filter((path) => path === local).length,
+        1,
+      );
+    });
+
+    for (const [lanes, calls] of [
+      [16, 16],
+      [1, 1],
+    ] as const) {
+      it(`283 users over ${lanes} lane(s): one list, ${calls} request(s) of even size for the sources, no line request`, async () => {
+        const address = (at: number) =>
+          `${ADT}/programs/programs/zu${at}/source/main`;
+        const every = Array.from({ length: 283 }, (_, at) => at);
+        const server = used(
+          every.map((at) => ({
+            uri: address(at),
+            name: `ZU${at}`,
+            type: 'PROG/P',
+            identifier: `ID-${at}`,
+          })),
+          Object.fromEntries(every.map((at) => [address(at), 'zcl_t=>a( ).'])),
+        );
+        const { graph, answer } = await graphOf(set, server, [TARGET], lanes);
+        assert.equal(answer.users, 283);
+        assert.equal(answer.edges, 283);
+        assert.deepEqual(graph.gaps, []);
+        assert.equal(server.lists, 1);
+        assert.deepEqual(server.lineRequests, []);
+        const { envelopes: sizes, alone } = await server.sent();
+        assert.equal(sizes.length, calls);
+        assert.equal(alone, 0);
+        assert.ok(Math.max(...sizes) - Math.min(...sizes) <= 1);
+        assert.equal(new Set(server.sourcesRead).size, 283);
+        assert.equal(server.sourcesRead.length, 283);
+      });
+    }
   });
 }

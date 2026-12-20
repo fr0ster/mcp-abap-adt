@@ -600,6 +600,12 @@ export interface RecordedCall {
   end: number;
 }
 
+/** A read recorded to be sent later. */
+interface Recorded {
+  readonly name: string;
+  readonly args: JsonValue;
+}
+
 /** A resource the fake's store holds. */
 export interface StoredResource {
   readonly uri: string;
@@ -851,6 +857,69 @@ export class FixtureServer {
   /** With `connection`, the outline and parts reads are the served entries' over it. */
   constructor(private readonly connection?: IAbapConnection) {}
 
+  /** The reads recorded into each open envelope (core), and in each key's open batch (compact). */
+  private readonly envelopes = new Map<string, Recorded[]>();
+  private readonly batches = new Map<number, Recorded[]>();
+  private readonly ended = new Map<number, Recorded[]>();
+
+  /**
+   * One call of the script on session key `session`: a read recorded into an
+   * envelope or a batch, the envelope's and the batch's own calls, else the
+   * answer itself. What is recorded is answered by `answer`, as the call is.
+   */
+  async served(
+    name: string,
+    args: JsonValue,
+    session: number,
+  ): Promise<McpResult> {
+    const handle = text(args, 'envelope_handle');
+    if (name === 'CreateReadEnvelope') {
+      const envelope_handle = `ENVELOPE${this.next}`;
+      this.next += 1;
+      this.envelopes.set(envelope_handle, []);
+      return plain({ envelope_handle });
+    }
+    if (handle !== undefined) {
+      const open = this.envelopes.get(handle);
+      if (open === undefined) return refused('envelope is not available');
+      if (name === 'ExecuteReadEnvelope') {
+        this.envelopes.delete(handle);
+        return this.numbered(open);
+      }
+      open.push({ name, args });
+      return plain({ envelope_handle: handle, number: open.length });
+    }
+    if (name === 'HandlerBatch') {
+      const action = text(args, 'action');
+      if (action === 'answers') {
+        return this.numbered(this.ended.get(session) ?? []);
+      }
+      if (action === 'begin') this.batches.set(session, []);
+      else {
+        this.ended.set(session, this.batches.get(session) ?? []);
+        this.batches.delete(session);
+      }
+      return plain({ batch: action === 'begin' ? 'on' : 'off' });
+    }
+    const batch = this.batches.get(session);
+    if (batch !== undefined) {
+      batch.push({ name, args });
+      return { content: [] };
+    }
+    return this.answer(name, args);
+  }
+
+  /** The answers of `recorded` by their numbers, as an executed envelope gives them. */
+  private async numbered(recorded: readonly Recorded[]): Promise<McpResult> {
+    const answers = await Promise.all(
+      recorded.map(async ({ name, args }, at) => ({
+        number: at + 1,
+        ...(await this.answer(name, args)),
+      })),
+    );
+    return { content: [{ type: 'text', text: JSON.stringify(answers) }] };
+  }
+
   /**
    * The answer as the server gives it: a structured tool that takes `detail`
    * answers its text's answer in the structured channel at `terse` (the
@@ -882,6 +951,8 @@ export class FixtureServer {
   }
 
   private async typed(name: string, args: JsonValue): Promise<McpResult> {
+    const used = usedSourceOf(name, args);
+    if (used !== undefined) return used;
     if (this.connection !== undefined && HANDLED.has(name)) {
       return handled(name, args, this.connection);
     }
@@ -1570,7 +1641,7 @@ export const USES: Readonly<Record<string, readonly FixtureUse[]>> = {
       user: { object_type: 'PROG/P', object_name: 'ZROOT' },
       sites: [
         {
-          include: '/sap/bc/adt/zroot/source/main',
+          include: '/sap/bc/adt/programs/programs/zroot/source/main',
           line: 4,
           code: "CALL FUNCTION 'Z_FM'.",
         },
@@ -1600,6 +1671,42 @@ function usageRecord(
     usage_information: 'gradeDirect,includeProductive',
     object_identifier: usageId(target, use, at),
   };
+}
+
+/** The source of a class or a program a use is in, where `name` reads it; undefined for any other call. */
+function usedSourceOf(name: string, args: JsonValue): McpResult | undefined {
+  const part = text(args, 'part') ?? 'source';
+  if (part !== 'source') return undefined;
+  const kind = name === 'HandlerGet' ? text(args, 'object_type') : name;
+  const named = (key: string) => (text(args, key) ?? '').toLowerCase();
+  if (kind === 'GetClass' || kind === 'CLASS') {
+    return sourceWithUses(
+      `/sap/bc/adt/oo/classes/${named('class_name')}/source/main`,
+    );
+  }
+  if (kind === 'GetProgram' || kind === 'PROGRAM') {
+    return sourceWithUses(
+      `/sap/bc/adt/programs/programs/${named('program_name')}/source/main`,
+    );
+  }
+  return undefined;
+}
+
+/** A source that holds a use, as its own read answers it: the sites' lines, the others empty; undefined for another object. */
+function sourceWithUses(address: string): McpResult | undefined {
+  const sites = Object.values(USES)
+    .flat()
+    .flatMap((use) => use.sites)
+    .filter((site) => site.include === address);
+  if (sites.length === 0) return undefined;
+  const lines = Array.from(
+    { length: Math.max(...sites.map((site) => site.line)) },
+    (_, at) => {
+      const site = sites.find((each) => each.line === at + 1);
+      return site === undefined ? '' : `  ${site.code}`;
+    },
+  );
+  return plain({ success: true, source: lines.join('\n') });
 }
 
 /** The lines of the usages `identifiers` name, as `object_identifiers` answers them at full. */

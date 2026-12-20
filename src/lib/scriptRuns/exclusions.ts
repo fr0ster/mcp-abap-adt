@@ -14,7 +14,7 @@ import { scriptEligible } from './eligibility';
 
 /** The words of a tool a script may not call (spec §6.2). */
 export function scriptExcludedWords(tool: string): string {
-  return `${tool} cannot be called from a script: it is bound to a session, a batch, an envelope, the background runs or the script runs, which a script does not reach; nothing was sent`;
+  return `${tool} cannot be called from a script: it is bound to a session, the debugger's batch, the background runs or the script runs, which a script does not reach; nothing was sent`;
 }
 
 /** The words of an argument a script's call may not give (spec §6.2). */
@@ -59,6 +59,7 @@ export function scriptExclusion(
         | 'scriptResource'
         | 'scriptRunStart'
         | 'scriptDebugger'
+        | 'scriptBatch'
       >
     | undefined,
   name: string,

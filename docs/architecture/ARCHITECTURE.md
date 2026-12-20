@@ -482,7 +482,13 @@ the recorded parts through the phases' sender (`sendPlanned`, `src/lib/batch/pha
 format correction; the answered runs' handlers resume first, then the failed or unsent runs' calls are
 let go and answered the failure itself. See [Batch Mode](../user-guide/BATCH_MODE.md#envelopes-in-the-core-binaries).
 
-**Batch mode.** While a batch is open, `BaseMcpServer`'s dispatch records each call the eligibility table
+**One recorder for an instance and a script run.** The recording into a batch or an envelope is
+`RecordedCalls` (`src/embeddable/admission/recordedCalls.ts`), given its site's owners: the instance's, or
+those a run's dispatcher makes for the run (`src/lib/scriptRuns/dispatcher.ts`) — one `InstanceEnvelopes`
+under a key of the run's, one `InstanceBatch` per session key —, attached to the run's state, which lets
+them go when the run ends.
+
+**Batch mode.** While a batch is open, the dispatch records each call the eligibility table
 (`tools/batch-handlers.json`) admits — its handler runs on a per-call recorder over adt-clients'
 `AdtBatchConnection`, numbered in the order made — and refuses every other call. Batch mode is the
 compact sets' (`HandlerBatch`, `CompactBatchHandlersGroup`); the full sets serve none. Its end takes the
@@ -653,8 +659,9 @@ key captured at its start.
   from a snapshot of the starting instance and owns: the session's tools as registered, the access
   checks, the abapGit restrictions, the system type, the starting call's request context, an
   `InstanceState` with no idle bound and the run's own `HeldLocks`. The script dispatcher adds
-  only its exclusions: an entry marked `connectionless` or `scriptExcluded` (session, batch,
-  envelope, debugger batch, background runs, script — but for the wait-mode `RunScript`), and the
+  only its exclusions: an entry marked `connectionless` or `scriptExcluded` (session, debugger
+  batch, background runs, script — but for the wait-mode `RunScript`, and for the envelope and
+  batch tools, `scriptBatch`, which work on the run's own owners), and the
   `background` argument and the `state_handle` of any tool but a debugger tool, where it must be the
   run's own; a listed long tool runs in the call with its schema untouched. A new `HandlerEntry`
   is callable from a script unless its metadata excludes it; a test classifies every registered

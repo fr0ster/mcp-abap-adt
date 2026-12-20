@@ -1,8 +1,7 @@
 /**
  * The committed decision of which calls create caller-visible state (spec
  * §2.1, `stateCreation.test.ts`), for every tool bound to state — a tool a
- * script may not call because it is bound to a session, a batch, an
- * envelope, the debugger, the background runs or the script runs, and
+ * script may not call because it is bound to a session, the debugger, the background runs or the script runs, and
  * every connectionless tool — and for every tool that declares one. A
  * state-bound tool with no row fails the test: add its row when its entry
  * is added.

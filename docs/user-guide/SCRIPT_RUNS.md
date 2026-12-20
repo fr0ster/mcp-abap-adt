@@ -658,9 +658,8 @@ Every tool this session offers, by the names and arguments its schema states, **
 
 - the tools bound to a session of their own: the long session (`SessionOpen`, `SessionClose`,
   `HandlerSession`) and the leftover-session tools;
-- batch mode (`HandlerBatch`), the read envelopes and the debugger batch (`DebugBatchBegin`,
-  `DebugBatchEnd`, `DebugBatchAnswers`, `HandlerDebugBatch`): a script has no batch owner and calls
-  the steps directly;
+- the debugger batch (`DebugBatchBegin`, `DebugBatchEnd`, `DebugBatchAnswers`,
+  `HandlerDebugBatch`): a script calls the steps directly;
 - the background-run tools;
 - the script tools, but for `RunScript` (compact `HandlerScriptRun`) in wait mode: `RunScripts` /
   `HandlerScriptRuns`, `GetScriptRun` / `HandlerScriptGet` and `StopScript` / `HandlerScriptStop`
@@ -669,6 +668,12 @@ Every tool this session offers, by the names and arguments its schema states, **
 The **debugger** is callable: every debugger tool, with every parameter, as the model has it
 ([Debugging from a script](#debugging-from-a-script)). On `HandlerExporter`'s own paths a script
 reaches no debugger, as the exporter serves none to the model.
+
+The **read envelopes** (core `CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope`,
+`ListReadEnvelopes`, and `envelope_handle` on the reads that take it) and **batch mode** (compact
+`HandlerBatch`) are callable, with the rules and refusals they have for the model
+([Batch mode](BATCH_MODE.md#in-a-script)): many reads go to SAP in one request
+([an example](#many-reads-in-one-request)).
 
 **The script's view of the tool policy.** A script reaches what the tool policy leaves the
 script, which differs from the model's view by the [script-only
@@ -810,6 +815,36 @@ script tools is callable from a script.
 - **Stopping reaches the whole tree.** A run stopped — `StopScript`, the client's cancel of its
   waiting `RunScript` (stdio), its long session's end, the server's shutdown — stops its
   sub-runs, deepest first, and its cleanup waits for theirs.
+
+## Many reads in one request
+
+A script that reads many objects records the reads and sends them together. What it opens is the
+run's own: the model and another run, a sub-run included, do not reach it, and what is open when
+the run ends is let go with nothing sent.
+
+Core: an envelope belongs to the run. A read recorded into it sends nothing and opens no session,
+whatever session key it is made on (a server with [access checks](ACCESS_RESTRICTIONS.md) takes
+the key's session, since a check may read the object's package). The envelope goes out on the key
+of its `ExecuteReadEnvelope`, so several go out side by side on different keys:
+
+```js
+const read = async (names, session) => {
+  const textOf = (answer) => answer.content[0].text;
+  const open = await mcp.call('CreateReadEnvelope', {}, { session });
+  const { envelope_handle } = JSON.parse(textOf(open));
+  for (const class_name of names) {
+    await mcp.call('GetClass', { class_name, envelope_handle }, { session });
+  }
+  const sent = await mcp.call('ExecuteReadEnvelope', { envelope_handle }, { session });
+  // One entry per read, { number, content }, in the order recorded.
+  return JSON.parse(textOf(sent));
+};
+return Promise.all([read(args.first, 0), read(args.second, 1)]);
+```
+
+Compact: batch mode is the state of one session key. `HandlerBatch` `begin` on a key records the
+calls made on that key — writes too, as for the model —, the calls on other keys go on as they
+were; `end` sends them on that key's session, and `answers` on the same key reads them by number.
 
 ## Debugging from a script
 

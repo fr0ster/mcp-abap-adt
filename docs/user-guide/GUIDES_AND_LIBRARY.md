@@ -600,9 +600,18 @@ as many groups as the run's parallel calls (`--script-parallel-calls`, 16 by def
 than targets. One call for many objects is one ADT batch, which SAP answers object after object, so
 the groups are what runs in parallel; a group whose call fails is a gap `where_used_failed` for
 each of its targets, the other groups' answers kept. A function module goes in a call of its own.
-Each target's list is read once. Then the lines of every usage in those lists, asked by the
-usages' own identifiers, each once, four to a call, the calls side by side: each line with its
-include and number, read by SAP's own snippet read (no whole source is read). The users that can themselves be used — classes, interfaces, programs,
+Each target's list is read once. Then the sources the usages are in are read, each once for the
+hop whatever number of usages and targets it has, divided evenly over the run's parallel calls; each
+sends its sources' reads in one request (a read envelope, in compact a batch). An include of a
+function group is read alone, not its whole group. Read by themselves, since no such request takes
+them: function modules, and in core the local includes of a class. No tool reads the source of a Web Dynpro component, an
+enhancement and other types without a source tool: their lines are SAP's, below. Every line
+that names the target — the whole word, in either case, outside a comment, a literal too — is a
+call site, `found_by: 'name'`. So the users are SAP's, the line is found by name: a use through a
+variable of the target's type is not listed beside it. For a usage whose source does not name the
+target, or could not be read, the lines are asked from SAP by the usages' own identifiers, four to
+a call: `found_by: 'sap'`, with the `element` (a method) where SAP names one, whose own lines the
+number may count. The sources give the lines only: none is stored or answered. The users that can themselves be used — classes, interfaces, programs,
 includes, function modules, structures, tables, table types, data elements, CDS views — are the
 next hop's targets; each is asked once.
 
@@ -611,11 +620,12 @@ counts. A standard first target has no development of its own unless `packages`,
 `development` give one: its direct users are shown and not followed.
 
 It writes `<targets> / reverse dependency graph`, `<targets>` the corpus's name or the first target:
-JSON `{ targets, development, nodes, edges, gaps, by_depth }` (`by_depth`: the targets and users
-of each hop). A node is `{ id, type, name, package, depth,
+JSON `{ targets, development, lines, nodes, edges, gaps, by_depth }` (`lines`: how the lines were
+found, in words; `by_depth`: the targets and users of each hop). A node is `{ id, type, name, package, depth,
 in_development, boundary }`; an edge is
-`{ target, user, package, include, line, statement }`, one per line a user uses a target on (a use
-not in code has no include, line or statement). A gap is what the graph lacks, by its `code`:
+`{ target, user, package, include, line, statement, element, found_by }`, one per line a user uses
+a target on (a use not in code, in a table or a data element, has none of the last five and is no
+gap). A gap is what the graph lacks, by its `code`:
 `target_not_found`, `where_used_failed` (SAP refused the list), `usages_missing` (SAP counts more
 usages than its list holds), `user_unresolved` (a usage SAP names no object for), `lines_failed`
 (the line read was refused) and `line_absent` (a usage without a line), the last two with the

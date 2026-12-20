@@ -67,7 +67,7 @@ export async function runScript(
     };
     server.calls.push(recorded);
     setImmediate(() => {
-      server.answer(call.name, call.args).then(
+      server.served(call.name, call.args, session).then(
         (result) => {
           clock += 1;
           recorded.end = clock;

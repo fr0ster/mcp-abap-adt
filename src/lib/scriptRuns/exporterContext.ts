@@ -198,8 +198,10 @@ export function exporterRunContext(input: ExporterRunInput): RunContextBuilder {
   /** Each tool's own declaration of a lock its call takes. */
   const takesLock = new Map<string, HandlerEntry['takesLock']>();
   /**
-   * The tools that start the script's sub-runs, as handed out: they work
-   * on no connection, so a call of one takes none of the run's.
+   * The tools that start the script's sub-runs, as handed out, and those of
+   * the read envelopes and the batch: they work on no connection, so a call
+   * of one takes none of the run's. No owner of envelopes or of a batch is
+   * here, as for a model's call on this path: refused in the same words.
    */
   const starts = new Map<string, HandlerEntry>();
   for (const [name, tool] of input.entries) {
@@ -209,7 +211,8 @@ export function exporterRunContext(input: ExporterRunInput): RunContextBuilder {
     });
     heldLockOf.set(name, tool.entry.heldLockOf);
     takesLock.set(name, tool.entry.takesLock);
-    if (tool.entry.scriptRunStart === true) starts.set(name, tool.entry);
+    if (tool.entry.scriptRunStart === true || tool.entry.scriptBatch === true)
+      starts.set(name, tool.entry);
   }
   const { readScript } = input;
   return (run, parallelCalls, nested) => {

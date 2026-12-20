@@ -12,7 +12,7 @@ import {
   type HandlerEntry,
   stateCreatingCalls,
 } from '../../handlers/index';
-import { excludedFromScripts } from '../../scriptRuns/eligibility';
+import { ofRunBatch } from '../../scriptRuns/eligibility';
 import {
   batchActionIsConnectionless,
   TOOL_DEFINITION as HandlerBatch_Tool,
@@ -20,7 +20,7 @@ import {
 } from './handleHandlerBatch';
 
 export function compactBatchEntries(): HandlerEntry[] {
-  return excludedFromScripts('batch', [
+  return ofRunBatch([
     {
       ...defineTool(HandlerBatch_Tool, handleHandlerBatch),
       connectionless: batchActionIsConnectionless,

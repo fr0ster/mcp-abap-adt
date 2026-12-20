@@ -1367,7 +1367,7 @@ for (const set of SETS) {
         false,
       );
       assert.deepEqual(usesOf(graph), [
-        "FUGR/FF ZFG|Z_FM ← PROG/P ZROOT /sap/bc/adt/zroot/source/main:4 CALL FUNCTION 'Z_FM'.",
+        "FUGR/FF ZFG|Z_FM ← PROG/P ZROOT /sap/bc/adt/programs/programs/zroot/source/main:4 CALL FUNCTION 'Z_FM'.",
       ]);
     });
 

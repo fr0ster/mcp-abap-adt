@@ -926,6 +926,7 @@ export function detachedContext(
       // `get` checks the system kind on every take, as `getConnection` does.
       connections: {
         get: (signal) => take(signal),
+        ...(recorded ? { forCheck: own } : {}),
         // Each call holds its session's turn until it answers: no other
         // call sends on its connection, so the call's flow is its own.
         enterMainFlow: () => Promise.resolve(() => undefined),
@@ -959,12 +960,10 @@ export function detachedContext(
     };
   };
   /**
-   * Whether the call is one an envelope records, which sends nothing. With
-   * access checks configured it is taken as any other: a check may read the
-   * object's package, on the call's session.
+   * Whether the call is one an envelope records, which sends nothing: only an
+   * access check that reads a package opens the call's session (`forCheck`).
    */
   const recordedCall = (name: string, args: JsonValue): boolean =>
-    snapshot.accessChecks === undefined &&
     snapshot.tools.get(name)?.envelopeDeclared !== undefined &&
     isJsonObject(args) &&
     Object.hasOwn(args, 'envelope_handle');

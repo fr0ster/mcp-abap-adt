@@ -333,6 +333,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An executed read envelope sends nothing more once its call ended** (2026-12-20), for the model and for a script. With `--batch-parts-per-envelope` an envelope goes out in several requests; a run stopped, or a session closed, while one was under way went on with the rest. Now the one under way ends and no further one is sent.
+
+- **A read a script records into an envelope opens no session for an access check that reads nothing** (2026-12-20). Where access checks were configured, every recorded read opened the session of its key; now only a check that reads a package does.
+
+- **A script's `HandlerBatch` is described by the session key** (2026-12-20). The description a script reads told it to pass a `state_handle` on, which a run neither gives nor takes.
+
+- **`impact.js` tells apart the parts of Web Dynpro components that share a name** (2026-12-20), in both families. Two views `MAIN` of two components were one user with the lines of both; a part is now named with its component, `WDYN/WZ <COMPONENT>|MAIN`. A statement SAP gives without its line is a gap `line_absent` beside its edge. The source of a type group is read for the lines, and one source is read once however its address is spelled.
+
 - **`impact.js` finds the lines by the target's name in the users' sources** (2026-12-20), in both families. The distinct sources of a hop are read once each, divided evenly over the run's parallel calls, each of which sends its reads in one request: 16 requests for 283 users over 16 sessions, one over one. A line that names the target, the whole word and outside a comment, is a call site; a use through a variable is not listed beside it. SAP's own lines are asked only where the source does not name the target or was not read. Each edge says which in `found_by` (`name` or `sap`), with the `element` SAP names. A use in a table, a data element or another object without code is no longer asked for a line, and is no gap.
 
 - **`impact.js` finds the call sites again, and reads each where-used list once** (2026-12-20), in both families. It read a field the full answer does not carry, so every edge came without its include, line and statement. It also read the whole list again for each user: now one list per target, then the lines by the usages' own identifiers, four to a call, over the run's parallel calls. A target given twice is one. A function module that is missing or in another group is a gap and no longer fails the other targets; it goes in a call of its own. What the graph lacks is named in its gaps: `target_not_found`, `usages_missing` (SAP counts more usages than it listed), `user_unresolved`, `lines_failed` (was `in_object_failed`) and `line_absent`.

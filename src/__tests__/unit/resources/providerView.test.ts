@@ -166,6 +166,20 @@ describe('the provider view', () => {
     assert.equal(typeof schema, 'object');
   });
 
+  it('gives a script its own words for HandlerBatch: the session key, not a state handle', async () => {
+    const view = await viewOf(compactSet, { owner: {} });
+    const words = (tools: ProviderView['modelTools']) =>
+      tools.get('HandlerBatch')?.description ?? '';
+    assert.ok(words(view.modelTools).includes('state_handle'));
+    assert.equal(words(view.scriptTools).includes('state_handle'), false);
+    assert.ok(words(view.scriptTools).includes('{ session: n }'));
+    // Any other tool reads the same to both.
+    assert.equal(
+      view.scriptTools.get('HandlerGet')?.description,
+      view.modelTools.get('HandlerGet')?.description,
+    );
+  });
+
   it('leaves out of the script view a tool no script may call', async () => {
     const view = await viewOf(fullToolSet, { owner: {} });
     const ineligible = registryFor(fullToolSet, {})

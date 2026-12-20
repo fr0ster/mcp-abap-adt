@@ -820,11 +820,12 @@ script tools is callable from a script.
 
 A script that reads many objects records the reads and sends them together. What it opens is the
 run's own: the model and another run, a sub-run included, do not reach it, and what is open when
-the run ends is let go with nothing sent.
+the run ends is let go with nothing sent. Where an envelope goes out in several requests
+(`--batch-parts-per-envelope`), a stop lets the one under way end and sends no further one.
 
 Core: an envelope belongs to the run. A read recorded into it sends nothing and opens no session,
-whatever session key it is made on (a server with [access checks](ACCESS_RESTRICTIONS.md) takes
-the key's session, since a check may read the object's package). The envelope goes out on the key
+whatever session key it is made on; only an [access check](ACCESS_RESTRICTIONS.md) that reads a
+package opens the key's session. The envelope goes out on the key
 of its `ExecuteReadEnvelope`, so several go out side by side on different keys:
 
 ```js

@@ -56,6 +56,12 @@ export const stateHandleAnswered: Note = new Note(
   'Over Streamable HTTP it runs inside a long session, and the state_handle it gives (the state_handle of that session) goes with every later call: send it as the state_handle argument of every call (or in the x-mcp-state-handle header).',
 );
 
+/** `stateHandleAnswered` as a script has it: what the call begins is its session key's. */
+export const sessionKeyHeld: Note = new Note(
+  minted,
+  "It is the state of one session key: make every later call of it with the same { session: n } of mcp.call; calls on the run's other keys are not recorded.",
+);
+
 /**
  * ListResources: the listing is one answer, and descriptions have no bound
  * of their own; the transport frame is the ceiling (owner, 2026-12-12).

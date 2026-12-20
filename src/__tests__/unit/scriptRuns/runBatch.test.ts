@@ -16,6 +16,7 @@ process.env.SAP_SYSTEM_TYPE = 'onprem';
 import assert from 'node:assert/strict';
 import { afterEach, describe, it, mock } from 'node:test';
 import { compactToolSets } from '../../../../compact/src/launcher';
+import { ALLOWED } from '../../../lib/access/accessChecks';
 import { parseTableEntry } from '../../../lib/access/accessLists';
 import { listedAccessChecks } from '../../../lib/access/listedAccessChecks';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
@@ -169,8 +170,37 @@ describe("a run's read envelopes", () => {
     await run.dispose();
   });
 
-  it('with access checks configured a recorded read takes the session of its key, where a check may read', async () => {
+  it('a stop while one request of an executed envelope is out: the rest of it is not sent', async () => {
+    const gate = deferred();
     const w = await world(fullToolSet, {
+      gate: gate.promise,
+      partsPerEnvelope: 1,
+    });
+    const run = await w.run();
+    const envelope_handle = await created(run);
+    for (const class_name of ['ZCL_A', 'ZCL_B', 'ZCL_C']) {
+      await run.call('GetClass', { class_name, envelope_handle });
+    }
+    const stop = new AbortController();
+    const executed = run.call(
+      'ExecuteReadEnvelope',
+      { envelope_handle },
+      0,
+      stop.signal,
+    );
+    await until(() => sent(w.fresh).join() === '1');
+    stop.abort();
+    gate.resolve();
+    const answer = await executed;
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(sent(w.fresh), [1]);
+    assert.ok(answer.text.includes('cancelled'), answer.text);
+    await run.dispose();
+  });
+
+  it('a recorded read opens no session for an access check that reads nothing', async () => {
+    const w = await world(fullToolSet, {
+      dataTools: true,
       accessChecks: listedAccessChecks({
         deniedTables: [parseTableEntry('MARC', 'test')],
       }),
@@ -178,12 +208,39 @@ describe("a run's read envelopes", () => {
     const run = await w.run();
     const envelope_handle = await created(run);
     const answer = await run.call(
-      'GetClass',
-      { class_name: 'ZCL_A', envelope_handle },
+      'GetSqlQuery',
+      { sql_query: 'SELECT mandt FROM t000', row_number: 1, envelope_handle },
       1,
     );
     assert.equal(JSON.parse(answer.text).number, 1, answer.text);
+    assert.equal(w.fresh.length, 1);
+    await run.dispose();
+  });
+
+  it('an access check that reads a package reads it on the session of the recorded call’s key', async () => {
+    const asked: string[] = [];
+    const w = await world(fullToolSet, {
+      dataTools: true,
+      accessChecks: {
+        check: async (_call, sap) => {
+          asked.push('ZPKG');
+          await sap.superPackageOf('ZPKG').catch(() => undefined);
+          return ALLOWED;
+        },
+      },
+    });
+    const run = await w.run();
+    const envelope_handle = await created(run);
+    const answer = await run.call(
+      'GetSqlQuery',
+      { sql_query: 'SELECT mandt FROM t000', row_number: 1, envelope_handle },
+      1,
+    );
+    assert.equal(JSON.parse(answer.text).number, 1, answer.text);
+    assert.deepEqual(asked, ['ZPKG']);
     assert.equal(w.fresh.length, 2);
+    // The read went on key 1's session, none on the main one.
+    assert.deepEqual([reads(w.fresh[0]), reads(w.fresh[1])], [0, 1]);
     assert.deepEqual(sent(w.fresh), [0, 0]);
     await run.dispose();
   });

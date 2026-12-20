@@ -234,6 +234,12 @@ export interface CallSite {
   /** The connection source and the main flow. */
   readonly connections: {
     get(signal: AbortSignal): Promise<IAbapConnection>;
+    /**
+     * The connection an access check reads a package on, where it is not the
+     * call's: a script's call that is recorded into an envelope opens no
+     * session, and only a check that reads opens its key's.
+     */
+    forCheck?(signal: AbortSignal): Promise<IAbapConnection>;
     enterMainFlow(signal: AbortSignal): Promise<() => void>;
     isStale(connection: IAbapConnection): boolean;
     released(connection: IAbapConnection): void;
@@ -696,7 +702,12 @@ async function runCall(
       const verdict = await site.accessChecks.check(
         accessCall,
         lazyPackageReader(
-          async () => (await take()).connection,
+          async () => {
+            const reading = await site.connections.forCheck?.(signal);
+            if (reading === undefined) return (await take()).connection;
+            declareSystemKind(reading, site.systemType);
+            return reading;
+          },
           site.logger,
           signal,
         ),

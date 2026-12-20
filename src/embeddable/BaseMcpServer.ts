@@ -159,6 +159,8 @@ import {
   batchable,
   librarySection,
   partsOfDescription,
+  sessionKeyHeld,
+  stateHandleAnswered,
   toolDescription,
   withParallelCallsNote,
   withScriptRunsParallelNote,
@@ -4912,7 +4914,12 @@ export abstract class BaseMcpServer extends McpServer {
       for (const [name, site] of scriptSites) {
         const tool = scriptViews.get(name);
         if (tool !== undefined && scriptEligible(site.entry)) {
-          script.push(tool);
+          const description = scriptDescription(tool.description);
+          script.push(
+            description === tool.description
+              ? tool
+              : redescribed(tool, description),
+          );
         }
       }
     }
@@ -5985,6 +5992,21 @@ export function servedDescription(
         ...parts,
         notes: [...(parts.notes ?? []), batchable(tool)],
       });
+}
+
+/**
+ * `description` as a script reads it: a state the model's calls carry on by
+ * a `state_handle` is, in a run, its session key's.
+ */
+export function scriptDescription(description: string): string {
+  const parts = partsOfDescription(description);
+  if (parts?.notes?.includes(stateHandleAnswered) !== true) return description;
+  return toolDescription({
+    ...parts,
+    notes: parts.notes.map((note) =>
+      note === stateHandleAnswered ? sessionKeyHeld : note,
+    ),
+  });
 }
 
 export { envelopedDescription };

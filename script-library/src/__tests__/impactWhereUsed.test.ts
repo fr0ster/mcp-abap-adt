@@ -294,6 +294,7 @@ const SOURCE_READS = new Set([
   'GetFunctionInclude',
   'GetFunctionModule',
   'GetDdl',
+  'GetTypeGroup',
 ]);
 
 /** Whether `call` reads sources, through the run. */
@@ -791,6 +792,118 @@ for (const set of SETS) {
         server.sourcesRead.filter((path) => path === local).length,
         1,
       );
+    });
+
+    it('two views of one name in two components are two users, each with its own lines', async () => {
+      const component = (name: string, id: string): Usage[] => [
+        { uri: `/wdy/${name}`, name, type: 'WDYN/YC', node: true },
+        {
+          uri: `/wdy/views/${name}/main`,
+          name: 'MAIN',
+          type: 'WDYN/WZ',
+          parentUri: `/wdy/${name}`,
+          identifier: id,
+        },
+      ];
+      const server = used(
+        [...component('ZCOMP_A', 'ID-P'), ...component('ZCOMP_B', 'ID-V')],
+        {},
+      );
+      const { graph, answer } = await graphOf(set, server, [TARGET]);
+      assert.equal(answer.users, 2);
+      assert.deepEqual(
+        listOf(graph.nodes)
+          .map(objectOf)
+          .slice(1)
+          .map((node) => [node.id, node.name]),
+        [
+          ['WDYN/WZ ZCOMP_A|MAIN', 'ZCOMP_A|MAIN'],
+          ['WDYN/WZ ZCOMP_B|MAIN', 'ZCOMP_B|MAIN'],
+        ],
+      );
+      assert.deepEqual(
+        listOf(graph.gaps)
+          .map(objectOf)
+          .map((gap) => gap.user),
+        ['WDYN/WZ ZCOMP_B|MAIN'],
+      );
+    });
+
+    it('a statement SAP gives without its line is kept, and a gap; the step that reads on promises no line for every use', async () => {
+      const server = new WhereUsedServer(set, {
+        lists: {
+          '/classes/zcl_t': listOfUsages([
+            { uri: '/v/zv', name: 'ZV', type: 'PROG/P', identifier: 'ID-X' },
+          ]),
+        },
+        lines: () => [
+          '<u:codeSnippet uri="/v/zv/source/main"><content>zcl_t=&gt;x( ).</content></u:codeSnippet>',
+        ],
+      });
+      const { graph, answer } = await graphOf(set, server, [TARGET]);
+      assert.deepEqual(
+        listOf(graph.edges)
+          .map(objectOf)
+          .map(({ line, statement }) => [line, statement]),
+        [[null, 'zcl_t=>x( ).']],
+      );
+      assert.deepEqual(
+        listOf(graph.gaps)
+          .map(objectOf)
+          .map(({ user, code, usages }) => [user, code, usages]),
+        [['PROG/P ZV', 'line_absent', ['/v/zv']]],
+      );
+      const [next] = listOf(answer.next).map(objectOf);
+      assert.equal(String(next?.for).includes('every use'), false);
+      assert.ok(String(next?.for).includes('gaps'));
+    });
+
+    it('a type group’s source is read for the lines', async () => {
+      const group = `${ADT}/ddic/typegroups/zpin/source/main`;
+      const server = used(
+        [{ uri: group, name: 'ZPIN', type: 'TYPE/DG', identifier: 'ID-P' }],
+        {
+          // The tool names the type group in upper case.
+          [`${ADT}/ddic/typegroups/ZPIN/source/main`]:
+            'TYPE-POOL zpin.\nTYPES zpin_t TYPE REF TO zcl_t.',
+        },
+      );
+      const { graph } = await graphOf(set, server, [TARGET]);
+      assert.deepEqual(placesOf(graph), [`${group}:2 name`]);
+      assert.deepEqual(server.lineRequests, []);
+      const { envelopes, alone } = await server.sent();
+      // Compact records it in its batch, core has no envelope for it.
+      assert.deepEqual([envelopes, alone], set === 'core' ? [[], 1] : [[1], 0]);
+    });
+
+    it('one source is read once and its lines counted once, however its address is spelled', async () => {
+      const lower = `${ADT}/oo/classes/%2fns%2fcl_x/source/main`;
+      const upper = `${ADT}/oo/classes/%2Fns%2Fcl_x/source/main`;
+      const ofGroup = `${ADT}/functions/groups/zfg/includes/lzfgf01/source/main`;
+      const ofIncludes = `${ADT}/programs/includes/lzfgf01/source/main`;
+      const source = 'zcl_t=>a( ).';
+      const inClass = { name: '/NS/CL_X', type: 'CLAS/OC' };
+      const inGroup = { name: 'LZFGF01', type: 'PROG/I' };
+      const server = used(
+        [
+          { uri: lower, ...inClass, identifier: 'ID-M1' },
+          { uri: upper, ...inClass, identifier: 'ID-M2' },
+          { uri: ofGroup, ...inGroup, identifier: 'ID-P' },
+          { uri: ofIncludes, ...inGroup, identifier: 'ID-V' },
+        ],
+        {
+          [lower]: source,
+          [upper]: source,
+          [ofGroup]: source,
+          [ofIncludes]: source,
+        },
+      );
+      const { graph } = await graphOf(set, server, [TARGET]);
+      assert.deepEqual(placesOf(graph), [
+        `${lower}:1 name`,
+        `${ofGroup}:1 name`,
+      ]);
+      assert.equal(server.sourcesRead.length, 2);
     });
 
     for (const [lanes, calls] of [

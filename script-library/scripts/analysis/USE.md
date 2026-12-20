@@ -338,7 +338,7 @@ Each target's list is read once. Then the sources the usages are in are read, ea
 hop whatever number of usages and targets it has, divided evenly over the run's parallel calls; each
 sends its sources' reads in one request (a read envelope, in compact a batch). An include of a
 function group is read alone, not its whole group. Read by themselves, since no such request takes
-them: function modules, and in core the local includes of a class. No tool reads the source of a Web Dynpro component, an
+them: function modules, and in core type groups and the local includes of a class. No tool reads the source of a Web Dynpro component, an
 enhancement and other types without a source tool: their lines are SAP's, below. Every line
 that names the target — the whole word, in either case, outside a comment, a literal too — is a
 call site, `found_by: 'name'`. So the users are SAP's, the line is found by name: a use through a
@@ -356,13 +356,14 @@ counts. A standard first target has no development of its own unless `packages`,
 It writes `<targets> / reverse dependency graph`, `<targets>` the corpus's name or the first target:
 JSON `{ targets, development, lines, nodes, edges, gaps, by_depth }` (`lines`: how the lines were
 found, in words; `by_depth`: the targets and users of each hop). A node is `{ id, type, name, package, depth,
-in_development, boundary }`; an edge is
+in_development, boundary }`, a part of a Web Dynpro component named `<COMPONENT>|<NAME>`; an edge is
 `{ target, user, package, include, line, statement, element, found_by }`, one per line a user uses
 a target on (a use not in code, in a table or a data element, has none of the last five and is no
 gap). A gap is what the graph lacks, by its `code`:
 `target_not_found`, `where_used_failed` (SAP refused the list), `usages_missing` (SAP counts more
 usages than its list holds), `user_unresolved` (a usage SAP names no object for), `lines_failed`
-(the line read was refused) and `line_absent` (a usage without a line), the last two with the
+(the line read was refused) and `line_absent` (a usage without a line, or a statement SAP gave
+without one), the last two with the
 `user` and the addresses of its `usages`.
 
 ## classes

@@ -8,6 +8,7 @@
  */
 import assert from 'node:assert/strict';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
+import type { CallAnswer } from '../../embeddable/admission/admitAndExecute';
 import { BaseMcpServer } from '../../embeddable/BaseMcpServer';
 import type { IAccessChecks } from '../../lib/access/accessChecks';
 import { parseDeniedEntry } from '../../lib/access/deniedActions';
@@ -34,9 +35,13 @@ export interface RunWorldOptions {
   /** The host gives no owner of envelopes and no batch. */
   readonly noOwners?: boolean;
   readonly denied?: readonly string[];
+  /** Whether the tools that read table data are served. */
+  readonly dataTools?: boolean;
   readonly accessChecks?: IAccessChecks;
   /** Held until settled: an envelope's answer. */
   readonly gate?: Promise<void>;
+  /** How many requests one envelope holds at most (`--batch-parts-per-envelope`). */
+  readonly partsPerEnvelope?: number;
   /** SAP's answer to one request, in an envelope or not; absent, the request's own address as a source. */
   readonly answer?: (inner: InnerRequest) => PartAnswer;
 }
@@ -52,6 +57,9 @@ class RunInstance extends BaseMcpServer {
       name: 'run-batch',
       logger: noopLogger,
       systemType: 'onprem',
+      ...(options.partsPerEnvelope !== undefined && {
+        partsPerEnvelope: options.partsPerEnvelope,
+      }),
       scriptRunPrincipal: 'principal',
       ...(options.accessChecks !== undefined && {
         accessChecks: options.accessChecks,
@@ -63,7 +71,7 @@ class RunInstance extends BaseMcpServer {
       registryOf(
         set,
         'stdio',
-        { dataTools: false },
+        { dataTools: options.dataTools === true },
         (options.denied ?? []).map((entry) => parseDeniedEntry(entry, 'test')),
       ),
     );
@@ -78,6 +86,14 @@ const ownAddress = (inner: InnerRequest): PartAnswer => ({
   headers: { 'content-type': 'text/plain' },
   body: `* ${inner.url.split('?')[0]}`,
 });
+
+/** One call of a run: its tool, its arguments, its session key, the signal that stops it. */
+export type RunWorldCall = (
+  name: string,
+  args?: JsonObject,
+  key?: number,
+  signal?: AbortSignal,
+) => Promise<{ isError: boolean; text: string; answer: CallAnswer }>;
 
 /** An instance of `set`, and the connections its runs opened, in order. */
 export async function runWorld(set: ToolSet, options: RunWorldOptions = {}) {
@@ -128,13 +144,13 @@ export async function runWorld(set: ToolSet, options: RunWorldOptions = {}) {
   const run = async () => {
     const { context } = detachedContext(snapshot, {}, 16);
     await context.connect();
-    const call = async (name: string, args: JsonObject = {}, key = 0) => {
-      const answer = await context.dispatch(
-        name,
-        args,
-        new AbortController().signal,
-        key,
-      );
+    const call: RunWorldCall = async (
+      name,
+      args = {},
+      key = 0,
+      signal = new AbortController().signal,
+    ) => {
+      const answer = await context.dispatch(name, args, signal, key);
       const text = answer.content.map((entry) => entry.text).join('');
       return { isError: answer.isError === true, text, answer };
     };
@@ -142,8 +158,3 @@ export async function runWorld(set: ToolSet, options: RunWorldOptions = {}) {
   };
   return { fresh, envelopes, batch, snapshot, run };
 }
-
-/** One call of a run: its tool, its arguments, its session key. */
-export type RunWorldCall = Awaited<
-  ReturnType<Awaited<ReturnType<typeof runWorld>>['run']>
->['call'];

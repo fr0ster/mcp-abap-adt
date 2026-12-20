@@ -341,6 +341,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The analysis scripts `classes`, `excerpt`, `call-graph` and `dependency-graph` say what is missing and where a call stands** (2026-12-20), in both families.
+  - `classes` names a class whose main source was not read in `unread`; before, it was an empty class marked complete. A local include is passed over only where SAP answers 404 and the outline names nothing in it. Any other that was not read is in `gaps` of the overview and the index, and its units are `incomplete code`.
+  - `classes` reads no source twice: it takes the positions from an outline without declaration texts (core: the outline at `detail: medium`; compact: the index view).
+  - `excerpt` finds an include of a namespace by its name (`/NS/INC`) and a class's local include by its kind (`definitions`, `implementations`, `macros`, `testclasses`).
+  - Both graphs carry on the corpus's `gaps` and count them in the answer.
+  - In `call-graph` each call has its include and the line there: an edge has `sites`, `{ line, include, include_line }`, in place of `lines`, and an unresolved call the same.
+  - Both graphs know a function group of a namespace by its main program, `/NS/SAPL…`.
+  - `dependency-graph` gives a function module outside the development to its function group, and keeps the uses of an object that an enhancement also changes or that also implements it; before, the second edge replaced the first.
+
 - **The workaround scripts read what is asked for twice once** (2026-12-20), in both families: a text of `read-sapscript-texts`, a document of `read-documentation` (also one named as a document and as a message), a job of `read-job-logs`, a number of `read-application-logs`. `read-transport-keys` looks up only the requested numbers among the requests, no longer their tasks too; the keys of the tasks are read as before.
 
 - **The workaround scripts say what they did not read, and lose nothing they read** (2026-12-20), in both families.

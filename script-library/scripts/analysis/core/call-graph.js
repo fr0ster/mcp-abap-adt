@@ -14,18 +14,19 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, and outside_uri, the objects it calls but did not read, each with its slice (`<corpus> / call graph of <TYPE> <OBJECT>`: JSON { object, units, calls, called_by }, its calls and the calls to it, unresolved ones marked) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }, whole; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, and outside_uri, the objects it calls but did not read, each with its slice (`<corpus> / call graph of <TYPE> <OBJECT>`: JSON { object, units, calls, called_by }, its calls and the calls to it, unresolved ones marked) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, and gaps what the corpus could not read, as its index lists it; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "overview_uri": {"type": "string"},
  *     "nodes": {"type": "integer"},
  *     "edges": {"type": "integer"},
  *     "unresolved": {"type": "integer"},
+ *     "gaps": {"type": "integer"},
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"}
  *   },
- *   "required": ["graph_uri", "overview_uri", "nodes", "edges", "unresolved", "stored_in", "resources", "next"]
+ *   "required": ["graph_uri", "overview_uri", "nodes", "edges", "unresolved", "gaps", "stored_in", "resources", "next"]
  * }
  * @calls ReadResource
  * @calls WriteResource
@@ -346,6 +347,8 @@ const objectData = await inLanes(index.objects, async (object, key) =>
 const units = objectData.flatMap((data) => data.units);
 /** The units the corpus could not read whole: analysed as read, and listed. */
 const incompleteUnits = units.filter((unit) => !unit.complete).map((unit) => unit.unit);
+/** What the corpus could not read, as its index lists it: a target among them is no object outside. */
+const gaps = index.gaps ?? [];
 
 // ---- the graph ----------------------------------------------------------------
 
@@ -426,13 +429,18 @@ function outside(id, fields) {
   return id;
 }
 
+/** The function group whose main program `name` is — SAPL<group>, /NS/SAPL<group> in a namespace —, or undefined for another program. */
+function groupOfProgram(name) {
+  const cut = name.lastIndexOf('/') + 1;
+  const own = name.slice(cut);
+  return own.startsWith('SAPL') && own.length > 4 ? name.slice(0, cut) + own.slice(4) : undefined;
+}
+
 /** The object id a program name means: a program of the corpus, or a function group's SAPL… program. */
 function programObject(name) {
   if (objectIds.has(`PROG ${name}`)) return `PROG ${name}`;
-  if (name.startsWith('SAPL') && objectIds.has(`FUGR ${name.slice(4)}`)) {
-    return `FUGR ${name.slice(4)}`;
-  }
-  return undefined;
+  const group = groupOfProgram(name);
+  return group !== undefined && objectIds.has(`FUGR ${group}`) ? `FUGR ${group}` : undefined;
 }
 
 /** The node `CLASS=>METHOD` reaches from the object `owner`: a local class first, then a global one. */
@@ -460,10 +468,14 @@ const CONSTRUCTORS = new Set([
 const edges = new Map();
 const unresolved = [];
 
-function edge(from, to, kind, line) {
+/** An edge's call site: the line of the unit `unit`, its include and the line there. */
+const siteOf = (unit, line) => ({ line, ...placeOf(unit.segments, line) });
+
+function edge(unit, to, kind, line) {
+  const from = unit.unit;
   const key = `${from}\n${to}\n${kind}`;
-  const found = edges.get(key) ?? { from, to, kind, lines: [] };
-  found.lines.push(line);
+  const found = edges.get(key) ?? { from, to, kind, sites: [] };
+  found.sites.push(siteOf(unit, line));
   edges.set(key, found);
 }
 
@@ -483,7 +495,7 @@ for (const { unit, text } of texts) {
         functions.get(name) ??
         (group === undefined ? undefined : boundaryNode(group, 'function', name)) ??
         outside(`function ${name}`, { object_type: null, object_name: null, level: 'function', part: name });
-      edge(from, to, 'function', tokens[2].line);
+      edge(unit, to, 'function', tokens[2].line);
     }
     const performs = first === 'PERFORM' && second !== undefined;
     if (performs) {
@@ -510,7 +522,7 @@ for (const { unit, text } of texts) {
             level: 'form',
             part: second,
           });
-        edge(from, to, 'perform', tokens[1].line);
+        edge(unit, to, 'perform', tokens[1].line);
       }
     }
     const explicit = first === 'CALL' && second === 'METHOD';
@@ -528,13 +540,13 @@ for (const { unit, text } of texts) {
         if (!called) continue;
         const line = tokens[at].line;
         if (arrow === '=>') {
-          edge(from, staticMethod(owner, name, method), 'method', line);
+          edge(unit, staticMethod(owner, name, method), 'method', line);
         } else if (name === 'ME' && ownClass !== undefined) {
           const to = methods.get(`${owner}|${ownClass}|${method}`);
-          if (to !== undefined) edge(from, to, 'method', line);
-          else unresolved.push({ from, call: `me->${method.toLowerCase()}`, line, reason: 'not a method of the class in the corpus' });
+          if (to !== undefined) edge(unit, to, 'method', line);
+          else unresolved.push({ from, call: `me->${method.toLowerCase()}`, ...siteOf(unit, line), reason: 'not a method of the class in the corpus' });
         } else {
-          unresolved.push({ from, call: `${name.toLowerCase()}->${method.toLowerCase()}`, line, reason: 'an instance reference: its class is known at run time' });
+          unresolved.push({ from, call: `${name.toLowerCase()}->${method.toLowerCase()}`, ...siteOf(unit, line), reason: 'an instance reference: its class is known at run time' });
         }
         at += 2;
         continue;
@@ -545,7 +557,7 @@ for (const { unit, text } of texts) {
       const bare = (explicit && at === 2) || (tokens[at + 1]?.v === '(' && tokens[at + 1].glued);
       if (!bare) continue;
       const to = methods.get(`${owner}|${ownClass}|${name}`);
-      if (to !== undefined) edge(from, to, 'method', tokens[at].line);
+      if (to !== undefined) edge(unit, to, 'method', tokens[at].line);
     }
   }
 }
@@ -567,7 +579,7 @@ for (const unit of units) {
     forms.get(`PROG ${program}|${form}`) ??
     (boundaryIds.has(`PROG ${program}`) ? boundaryNode(`PROG ${program}`, 'form', form) : undefined) ??
     outside(`${program} / form ${form}`, { object_type: null, object_name: program, level: 'form', part: form });
-  edge(unit.unit, to, 'logical-database', 1);
+  edge(unit, to, 'logical-database', 1);
 }
 
 const graph = {
@@ -578,6 +590,7 @@ const graph = {
   edges: [...edges.values()],
   unresolved,
   incomplete_units: incompleteUnits,
+  gaps,
 };
 const saved = await call(
   'WriteResource',
@@ -671,6 +684,7 @@ return {
   nodes: graph.nodes.length,
   edges: graph.edges.length,
   unresolved: unresolved.length,
+  gaps: gaps.length,
   stored_in: `Stored in 3 resources of this session; read ${overview.uri} first.`,
   resources: [
     {
@@ -683,7 +697,7 @@ return {
     },
     {
       uri: saved.uri,
-      holds: `the call graph, whole: ${graph.nodes.length} units, ${graph.edges.length} calls between them, ${unresolved.length} calls through an instance reference not resolved`,
+      holds: `the call graph, whole: ${graph.nodes.length} units, ${graph.edges.length} calls between them, ${unresolved.length} calls through an instance reference not resolved, and the ${gaps.length} gaps of the corpus, code it could not read`,
     },
   ],
   next: [

@@ -16,6 +16,14 @@ import type {
   JsonObject,
   JsonValue,
 } from '../../../script-runs/src/runner/wire';
+import {
+  CLASS,
+  CLASS_DEFINITIONS,
+  CLASS_IMPLEMENTATIONS,
+  CLASS_MAIN,
+  fixture,
+  world,
+} from '../../../src/__tests__/helpers/sourcePartsWorld';
 import { parseHeader, shippedLibrary } from '../index';
 import {
   ClassesServer,
@@ -24,7 +32,9 @@ import {
   ORDER_INTERFACE,
   ORDER_MAIN,
   ORDER_TESTCLASSES,
+  ServedClass,
 } from './fixtures/analysisClasses';
+import type { FixtureServer } from './fixtures/analysisCorpus';
 import { overlapOnDistinctKeys, runScript } from './quickjsRun';
 
 const SETS = ['core', 'compact'] as const;
@@ -61,7 +71,7 @@ function stringOf(value: JsonValue | undefined): string {
 }
 
 /** The text of the resource the server holds described `description`. */
-function described(server: ClassesServer, description: string): string {
+function described(server: FixtureServer, description: string): string {
   const found = server.described(description);
   assert.ok(found !== undefined, `a resource described ${description}`);
   return found.text;
@@ -409,6 +419,166 @@ for (const set of SETS) {
           '# CLAS ZCL_FIX_ORDER / method NEXT_ID',
           'ZCL_FIX_ORDER:48     rv_id = lcl_counter=>next( ).',
         ].join('\n'),
+      );
+    });
+
+    it('a class whose main source is not read is unread, with SAP’s words: no unit of it is written', async () => {
+      const server = new ClassesServer({ ZCL_FIX_ORDER: { main: 500 } });
+      const answer = await classesOf(set, server);
+      assert.deepEqual(answer.unread, [
+        { class: 'ZCL_FIX_ORDER', error: 'The include could not be read.' },
+        {
+          class: 'ZCL_FIX_MISSING',
+          error: 'Resource CLASS zcl_fix_missing does not exist.',
+        },
+      ]);
+      assert.deepEqual(
+        [...server.resources.values()].filter((each) =>
+          each.description?.startsWith('CLAS ZCL_FIX_ORDER / '),
+        ),
+        [],
+      );
+    });
+
+    it('a local include the outline names and SAP does not answer is a gap, its 404 too: what was read is told incomplete', async () => {
+      for (const status of [404, 500]) {
+        const server = new ClassesServer({
+          ZCL_FIX_ORDER: { implementations: status, testclasses: status },
+        });
+        const answer = await classesOf(set, server);
+        const incomplete = described(
+          server,
+          'CLAS ZCL_FIX_ORDER / local class LCL_COUNTER: incomplete code',
+        );
+        assert.equal(incomplete, lines(ORDER_DEFINITIONS, 2, 5));
+        const index = objectOf(
+          JSON.parse(
+            described(server, 'CLAS ZCL_FIX_ORDER and 2 more / corpus index'),
+          ),
+        );
+        const gaps = listOf(index.gaps)
+          .map(objectOf)
+          .filter((gap) => gap.object_name === 'ZCL_FIX_ORDER');
+        const words =
+          status === 404
+            ? 'Resource does not exist.'
+            : 'The include could not be read.';
+        assert.deepEqual(gaps[0], {
+          object_type: 'CLAS/OC',
+          object_name: 'ZCL_FIX_ORDER',
+          part: 'local implementations',
+          code: 'include_not_read',
+          message: words,
+        });
+        assert.deepEqual(
+          gaps.map((gap) => `${stringOf(gap.part)}: ${stringOf(gap.message)}`),
+          [
+            `local implementations: ${words}`,
+            `test classes include: ${words}`,
+            'local class LCL_COUNTER: local implementations 1-5',
+            'test class LTD_STORE: test classes include 4-7, test classes include 9-12',
+            'test class LTCL_ORDER: test classes include 14-19, test classes include 21-26',
+          ],
+        );
+        const units = listOf(
+          objectOf(
+            JSON.parse(
+              described(
+                server,
+                'CLAS ZCL_FIX_ORDER / object ZCL_FIX_ORDER: units',
+              ),
+            ),
+          ).units,
+        ).map(objectOf);
+        // A test class nothing of was read is no unit; the rest stays complete.
+        assert.deepEqual(
+          units.map((unit) => [unit.part, unit.complete]),
+          [
+            ['ZCL_FIX_ORDER', true],
+            ['CONSTRUCTOR', true],
+            ['NEXT_ID', true],
+            ['PLACE', true],
+            ['LCL_COUNTER', false],
+          ],
+        );
+        const overview = described(
+          server,
+          'CLAS ZCL_FIX_ORDER / overview: declarations and code, each line with the URI of its resource',
+        );
+        assert.ok(
+          lineOf(overview, 'test class LTCL_ORDER').endsWith(
+            'its definition was not read (test classes include 14-19, test classes include 21-26) — its code was not read (see gaps)',
+          ),
+          overview,
+        );
+        assert.ok(
+          lineOf(overview, 'local class LCL_COUNTER').includes(
+            '— incomplete code (4 lines): ',
+          ),
+          overview,
+        );
+        assert.ok(
+          listOf(answer.resources)
+            .map((each) => stringOf(objectOf(each).holds))
+            .some((holds) => holds.includes('its incomplete code, 4 lines')),
+        );
+      }
+    });
+
+    it('a method whose lines are not in the source read is named, never told as code', async () => {
+      const server = new ClassesServer({
+        ZCL_FIX_ORDER: { main: ORDER_MAIN.slice(0, 46) },
+      });
+      await classesOf(set, server);
+      assert.equal(
+        server.described('CLAS ZCL_FIX_ORDER / method NEXT_ID: full code'),
+        undefined,
+      );
+      const overview = described(
+        server,
+        'CLAS ZCL_FIX_ORDER / overview: declarations and code, each line with the URI of its resource',
+      );
+      assert.deepEqual(sectionOf(overview, 'gaps:'), [
+        '  method NEXT_ID: not read (main 47-49)',
+      ]);
+      assert.ok(
+        lineOf(overview, 'private static next_id').endsWith(
+          '— its code was not read (see gaps)',
+        ),
+      );
+    });
+
+    it('reads no source twice over the served outline: one read per include, each side of each block its own', async () => {
+      const connection = world();
+      const server = new ServedClass(connection);
+      const answer = objectOf(
+        await runScript(
+          codeOf(set, 'classes'),
+          { classes: ['ZMCP_D1_276D_CL'] },
+          server,
+        ),
+      );
+      assert.equal(answer.unread, undefined, JSON.stringify(answer));
+      const urls = connection.trace.map((each) => each.url.split('?')[0] ?? '');
+      assert.deepEqual(urls.sort(), [
+        CLASS_DEFINITIONS,
+        CLASS_IMPLEMENTATIONS,
+        `${CLASS}/objectstructure`,
+        CLASS_MAIN,
+      ]);
+      const main = fixture('zcl_main.abap.txt').split('\n');
+      const unit = (name: string) =>
+        described(server, `CLAS ZMCP_D1_276D_CL / ${name}: full code`);
+      assert.equal(unit('definition ZMCP_D1_276D_CL'), lines(main, 1, 7));
+      assert.equal(unit('method PUB'), lines(main, 10, 13));
+      assert.equal(unit('method PRIV'), lines(main, 14, 15));
+      assert.equal(
+        unit('local class LCL_HELPER'),
+        `${lines(fixture('zcl_definitions.abap.txt').split('\n'), 3, 6)}\n${lines(
+          fixture('zcl_implementations.abap.txt').split('\n'),
+          2,
+          6,
+        )}`,
       );
     });
 

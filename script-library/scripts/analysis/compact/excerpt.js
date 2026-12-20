@@ -7,7 +7,7 @@
  *   "description": "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read.",
  *   "properties": {
  *     "index": {"type": "string", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
- *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS <class> / method <method>`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored."},
+ *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS <class> / method <method>`); include, an include's name, with its namespace where it has one (`/NS/INC`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored."},
  *     "format": {"enum": ["json", "lines"], "description": "How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line `# <unit>` and then one line per line taken, `<INCLUDE>:<line> <text>` (`+<unit line> <text>` where no include is known), the shortest form to read or quote."}
  *   },
  *   "required": ["index", "take"]
@@ -93,11 +93,28 @@ function placeOf(segments, line) {
   return {};
 }
 
-/** Whether a segment's include is the one a take names, by name or URI, case ignored. */
+/** A text of an address decoded (`%2f` a slash), lower case; as it is where it is no encoded text. */
+function decoded(text) {
+  try {
+    return decodeURIComponent(text).toLowerCase();
+  } catch {
+    return text.toLowerCase();
+  }
+}
+
+/**
+ * Whether a segment's include is the one a take names, case ignored: by its
+ * URI, or by a name in it — decoded, as SAP encodes the slashes of a
+ * namespace —, a class's local include by its kind (…/includes/<kind>).
+ */
 function isInclude(segmentInclude, given) {
-  const held = String(segmentInclude ?? '').toLowerCase();
-  const wanted = String(given).toLowerCase();
-  return held === wanted || held.includes(`/${wanted}/`);
+  if (segmentInclude === undefined || segmentInclude === null) return false;
+  const held = String(segmentInclude);
+  const wanted = decoded(String(given));
+  if (decoded(held) === wanted) return true;
+  const parts = held.split('/');
+  const source = parts.lastIndexOf('source');
+  return parts.slice(0, source === -1 ? parts.length : source).some((part) => part !== '' && decoded(part) === wanted);
 }
 
 /** Whether `text` holds `pattern`, case ignored: plain text, never a pattern language. */

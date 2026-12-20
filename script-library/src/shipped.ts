@@ -40,18 +40,19 @@ export const SHIPPED_SCRIPTS: readonly ShippedScript[] = [
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, and outside_uri, the objects it calls but did not read, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by }, its calls and the calls to it, unresolved ones marked) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }, whole; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, and outside_uri, the objects it calls but did not read, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by }, its calls and the calls to it, unresolved ones marked) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, and gaps what the corpus could not read, as its index lists it; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "overview_uri": {"type": "string"},
  *     "nodes": {"type": "integer"},
  *     "edges": {"type": "integer"},
  *     "unresolved": {"type": "integer"},
+ *     "gaps": {"type": "integer"},
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"}
  *   },
- *   "required": ["graph_uri", "overview_uri", "nodes", "edges", "unresolved", "stored_in", "resources", "next"]
+ *   "required": ["graph_uri", "overview_uri", "nodes", "edges", "unresolved", "gaps", "stored_in", "resources", "next"]
  * }
  * @calls ReadResource
  * @calls WriteResource
@@ -372,6 +373,8 @@ const objectData = await inLanes(index.objects, async (object, key) =>
 const units = objectData.flatMap((data) => data.units);
 /** The units the corpus could not read whole: analysed as read, and listed. */
 const incompleteUnits = units.filter((unit) => !unit.complete).map((unit) => unit.unit);
+/** What the corpus could not read, as its index lists it: a target among them is no object outside. */
+const gaps = index.gaps ?? [];
 
 // ---- the graph ----------------------------------------------------------------
 
@@ -452,13 +455,18 @@ function outside(id, fields) {
   return id;
 }
 
+/** The function group whose main program \`name\` is — SAPL<group>, /NS/SAPL<group> in a namespace —, or undefined for another program. */
+function groupOfProgram(name) {
+  const cut = name.lastIndexOf('/') + 1;
+  const own = name.slice(cut);
+  return own.startsWith('SAPL') && own.length > 4 ? name.slice(0, cut) + own.slice(4) : undefined;
+}
+
 /** The object id a program name means: a program of the corpus, or a function group's SAPL… program. */
 function programObject(name) {
   if (objectIds.has(\`PROG \${name}\`)) return \`PROG \${name}\`;
-  if (name.startsWith('SAPL') && objectIds.has(\`FUGR \${name.slice(4)}\`)) {
-    return \`FUGR \${name.slice(4)}\`;
-  }
-  return undefined;
+  const group = groupOfProgram(name);
+  return group !== undefined && objectIds.has(\`FUGR \${group}\`) ? \`FUGR \${group}\` : undefined;
 }
 
 /** The node \`CLASS=>METHOD\` reaches from the object \`owner\`: a local class first, then a global one. */
@@ -486,10 +494,14 @@ const CONSTRUCTORS = new Set([
 const edges = new Map();
 const unresolved = [];
 
-function edge(from, to, kind, line) {
+/** An edge's call site: the line of the unit \`unit\`, its include and the line there. */
+const siteOf = (unit, line) => ({ line, ...placeOf(unit.segments, line) });
+
+function edge(unit, to, kind, line) {
+  const from = unit.unit;
   const key = \`\${from}\\n\${to}\\n\${kind}\`;
-  const found = edges.get(key) ?? { from, to, kind, lines: [] };
-  found.lines.push(line);
+  const found = edges.get(key) ?? { from, to, kind, sites: [] };
+  found.sites.push(siteOf(unit, line));
   edges.set(key, found);
 }
 
@@ -509,7 +521,7 @@ for (const { unit, text } of texts) {
         functions.get(name) ??
         (group === undefined ? undefined : boundaryNode(group, 'function', name)) ??
         outside(\`function \${name}\`, { object_type: null, object_name: null, level: 'function', part: name });
-      edge(from, to, 'function', tokens[2].line);
+      edge(unit, to, 'function', tokens[2].line);
     }
     const performs = first === 'PERFORM' && second !== undefined;
     if (performs) {
@@ -536,7 +548,7 @@ for (const { unit, text } of texts) {
             level: 'form',
             part: second,
           });
-        edge(from, to, 'perform', tokens[1].line);
+        edge(unit, to, 'perform', tokens[1].line);
       }
     }
     const explicit = first === 'CALL' && second === 'METHOD';
@@ -554,13 +566,13 @@ for (const { unit, text } of texts) {
         if (!called) continue;
         const line = tokens[at].line;
         if (arrow === '=>') {
-          edge(from, staticMethod(owner, name, method), 'method', line);
+          edge(unit, staticMethod(owner, name, method), 'method', line);
         } else if (name === 'ME' && ownClass !== undefined) {
           const to = methods.get(\`\${owner}|\${ownClass}|\${method}\`);
-          if (to !== undefined) edge(from, to, 'method', line);
-          else unresolved.push({ from, call: \`me->\${method.toLowerCase()}\`, line, reason: 'not a method of the class in the corpus' });
+          if (to !== undefined) edge(unit, to, 'method', line);
+          else unresolved.push({ from, call: \`me->\${method.toLowerCase()}\`, ...siteOf(unit, line), reason: 'not a method of the class in the corpus' });
         } else {
-          unresolved.push({ from, call: \`\${name.toLowerCase()}->\${method.toLowerCase()}\`, line, reason: 'an instance reference: its class is known at run time' });
+          unresolved.push({ from, call: \`\${name.toLowerCase()}->\${method.toLowerCase()}\`, ...siteOf(unit, line), reason: 'an instance reference: its class is known at run time' });
         }
         at += 2;
         continue;
@@ -571,7 +583,7 @@ for (const { unit, text } of texts) {
       const bare = (explicit && at === 2) || (tokens[at + 1]?.v === '(' && tokens[at + 1].glued);
       if (!bare) continue;
       const to = methods.get(\`\${owner}|\${ownClass}|\${name}\`);
-      if (to !== undefined) edge(from, to, 'method', tokens[at].line);
+      if (to !== undefined) edge(unit, to, 'method', tokens[at].line);
     }
   }
 }
@@ -593,7 +605,7 @@ for (const unit of units) {
     forms.get(\`PROG \${program}|\${form}\`) ??
     (boundaryIds.has(\`PROG \${program}\`) ? boundaryNode(\`PROG \${program}\`, 'form', form) : undefined) ??
     outside(\`\${program} / form \${form}\`, { object_type: null, object_name: program, level: 'form', part: form });
-  edge(unit.unit, to, 'logical-database', 1);
+  edge(unit, to, 'logical-database', 1);
 }
 
 const graph = {
@@ -604,6 +616,7 @@ const graph = {
   edges: [...edges.values()],
   unresolved,
   incomplete_units: incompleteUnits,
+  gaps,
 };
 const saved = await call(
   'WriteResource',
@@ -697,6 +710,7 @@ return {
   nodes: graph.nodes.length,
   edges: graph.edges.length,
   unresolved: unresolved.length,
+  gaps: gaps.length,
   stored_in: \`Stored in 3 resources of this session; read \${overview.uri} first.\`,
   resources: [
     {
@@ -709,7 +723,7 @@ return {
     },
     {
       uri: saved.uri,
-      holds: \`the call graph, whole: \${graph.nodes.length} units, \${graph.edges.length} calls between them, \${unresolved.length} calls through an instance reference not resolved\`,
+      holds: \`the call graph, whole: \${graph.nodes.length} units, \${graph.edges.length} calls between them, \${unresolved.length} calls through an instance reference not resolved, and the \${gaps.length} gaps of the corpus, code it could not read\`,
     },
   ],
   next: [
@@ -742,7 +756,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "Resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. unread names a class that could not be read, with SAP's words. The overview is plain text; every declaration in it carries its line in the definition resource, and every unit of code the URI of its resource.",
+ *   "description": "Resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. unread names a class whose metadata, outline or main source could not be read, with SAP's words; a unit whose lines were not all read is described as incomplete code, or not written where none were, and the class's overview and the index name it in gaps. The overview is plain text; every declaration in it carries its line in the definition resource, and every unit of code the URI of its resource.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -782,9 +796,46 @@ const setName =
 const readMetadata = async (name, key) =>
   String((await call('GetClass', { class_name: name, part: 'metadata' }, key)).metadata ?? '');
 
-/** The outline's parts view: every element with its include and lines. */
-const readParts = (type, name, key) =>
-  call('GetObjectOutline', { object_type: type === 'CLAS' ? 'CLAS/OC' : 'INTF/OI', object_name: name, view: 'parts' }, key);
+/**
+ * The elements of a class or an interface, from its outline with the links:
+ * the blocks SAP states, no declaration text — the parts view reads the
+ * sources for those, and the script reads the sources itself. Each element
+ * { type, name, scope, include, first_line, last_line, side }, one per block
+ * (its definition, its implementation); one SAP places nowhere has no lines.
+ */
+async function readElements(type, name, key) {
+  const root = (
+    await callJson(
+      'GetObjectOutline',
+      { object_type: type === 'CLAS' ? 'CLAS/OC' : 'INTF/OI', object_name: name, detail: 'medium' },
+      key,
+    )
+  ).outline;
+  const blockOf = (component, rel) =>
+    component.links.find((link) => link.rel === rel && link.start !== undefined && link.end !== undefined);
+  const includeOf = (link) => (link === undefined ? '' : link.source.split('?')[0]);
+  const rootInclude = includeOf(blockOf(root, 'definitionBlock'));
+  const elements = [];
+  const visit = (component, outer) => {
+    // In the main source an element's scope starts with the class; in a local include it does not.
+    const scopeIn = (include) => (component === root ? [] : include === rootInclude ? [root.name, ...outer] : outer);
+    const own = { type: component.type, name: component.name };
+    const blocks = ['definition', 'implementation']
+      .map((side) => ({ side, link: blockOf(component, \`\${side}Block\`) }))
+      .filter((block) => block.link !== undefined);
+    for (const { side, link } of blocks) {
+      const include = includeOf(link);
+      elements.push({ ...own, scope: scopeIn(include), include, first_line: link.start.line, last_line: link.end.line, side });
+    }
+    if (blocks.length === 0) {
+      const include = includeOf(component.links[0]);
+      elements.push({ ...own, scope: scopeIn(include), include });
+    }
+    for (const child of component.children) visit(child, component === root ? [] : [...outer, component.name]);
+  };
+  visit(root, []);
+  return elements;
+}
 
 /** The source of one include of a class: \`main\` or a local include. */
 const INCLUDE_READS = {
@@ -818,6 +869,13 @@ async function call(tool, input, key) {
     }
     return structured.data;
   }
+  return JSON.parse(textOf(answer));
+}
+
+/** A tool's answer, its text as JSON. Throws on an error. */
+async function callJson(tool, input, key) {
+  const answer = await mcp.call(tool, input, { session: key });
+  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
   return JSON.parse(textOf(answer));
 }
 
@@ -1163,7 +1221,7 @@ function componentsOf(elements, lines, block, owner) {
   for (const element of elements) {
     const kind = COMPONENT_KINDS[codeOf(element.type)];
     if (kind === undefined || kind === 'friend') continue;
-    if (element.address?.side === 'implementation') continue;
+    if (element.side === 'implementation') continue;
     if (typeof element.first_line !== 'number') continue;
     const statement = statementAt(lines, element.first_line);
     const declared = declarationOf(statement, element.name.includes('~') ? element.name.split('~')[1] : element.name);
@@ -1216,22 +1274,32 @@ function packageOf(xml) {
   return attribute(xml.slice(at), 'adtcore:name');
 }
 
+/** What was not read of a class, in the form of a corpus's gaps. */
+const gapOf = (name, part, code, message) => ({ object_type: 'CLAS/OC', object_name: name, part, code, message });
+
 const read = await inLanes(classNames, async (name, key) => {
   try {
     const metadata = await readMetadata(name, key);
-    const parts = await readParts('CLAS', name, key);
+    const elements = await readElements('CLAS', name, key);
     const texts = {};
     const gaps = [];
+    // The includes whose source was not read though the class has them.
+    const unreadIncludes = new Set();
     for (const [kind, readInclude] of Object.entries(INCLUDE_READS)) {
       try {
         texts[kind] = linesOf(await readInclude(name, key));
       } catch (error) {
-        // A class without the include: SAP answers 404, and there is nothing to read.
+        // Without its main source the class is not read: no unit of it is told complete.
+        if (kind === 'main') throw error;
         texts[kind] = [];
-        if (!isNotFound(error)) gaps.push(\`\${INCLUDE_LABELS[kind]}: not read (\${sapWords(error)})\`);
+        // A class without the local include: SAP answers 404, its outline
+        // names nothing there, and there is nothing to read.
+        if (isNotFound(error) && !elements.some((element) => includeKind(element.include) === kind)) continue;
+        unreadIncludes.add(kind);
+        gaps.push(gapOf(name, INCLUDE_LABELS[kind], 'include_not_read', sapWords(error)));
       }
     }
-    return { name, metadata, elements: parts.elements ?? [], texts, gaps };
+    return { name, metadata, elements, texts, gaps, unreadIncludes };
   } catch (error) {
     return { name, failed: sapWords(error) };
   }
@@ -1252,10 +1320,10 @@ const interfaceNames = [
 ];
 const interfaceList = await inLanes(interfaceNames, async (name, key) => {
   try {
-    const parts = await readParts('INTF', name, key);
+    const listed = await readElements('INTF', name, key);
     const lines = linesOf(await readInterface(name, key));
-    const elements = (parts.elements ?? []).filter((element) => element.type !== 'INTF/OI');
-    const container = (parts.elements ?? []).find((element) => element.type === 'INTF/OI');
+    const elements = listed.filter((element) => element.type !== 'INTF/OI');
+    const container = listed.find((element) => element.type === 'INTF/OI');
     const block = container === undefined ? undefined : { first: container.first_line, last: container.last_line };
     return { name, lines, components: componentsOf(elements, lines, block, \`INTF \${name}\`) };
   } catch (error) {
@@ -1291,12 +1359,24 @@ for (const each of classes) {
 function unitsOf(each) {
   const { name, elements, texts } = each;
   const units = [];
-  const unit = (level, part, include, ranges, extra = {}) => {
+  const gaps = [...each.gaps];
+  /** Whether the lines of \`range\` are in the source read of include \`kind\`. */
+  const isRead = (kind, range) => !each.unreadIncludes.has(kind) && range.last <= texts[kind].length;
+  /** Names the ranges of a unit that were not read among the class's gaps. */
+  const unreadLines = (part, ranges) => {
+    if (ranges.length === 0) return;
+    const where = ranges.map((range) => \`\${INCLUDE_LABELS[range.kind]} \${range.first}-\${range.last}\`).join(', ');
+    gaps.push(gapOf(name, part, 'lines_not_read', where));
+  };
+  const unit = (level, part, include, ranges) => {
     const lines = texts[include];
     const segments = [];
     const pieces = [];
     let unitLine = 1;
-    for (const range of ranges) {
+    unreadLines(\`\${level} \${part}\`, ranges.filter((range) => !isRead(include, range)).map((range) => ({ ...range, kind: include })));
+    const held = ranges.filter((range) => isRead(include, range));
+    if (held.length === 0) return;
+    for (const range of held) {
       pieces.push(slice(lines, range.first, range.last));
       segments.push({ include: range.address, first_line: range.first, last_line: range.last, unit_line: unitLine });
       unitLine += range.last - range.first + 1;
@@ -1308,16 +1388,16 @@ function unitsOf(each) {
       include,
       text: pieces.join('\\n'),
       lines: unitLine - 1,
+      complete: held.length === ranges.length,
       segments,
-      ...extra,
     });
   };
-  const container = elements.find((element) => element.type === 'CLAS/OC' && element.address?.side === 'definition');
+  const container = elements.find((element) => element.type === 'CLAS/OC' && element.side === 'definition');
   if (container !== undefined) {
     unit('definition', name, 'main', [{ first: container.first_line, last: container.last_line, address: container.include }]);
   }
   for (const element of elements) {
-    if (element.type !== 'CLAS/OM' || element.address?.side !== 'implementation') continue;
+    if (element.type !== 'CLAS/OM' || element.side !== 'implementation') continue;
     unit('method', element.name.toUpperCase(), 'main', [
       { first: element.first_line, last: element.last_line, address: element.include },
     ]);
@@ -1332,25 +1412,30 @@ function unitsOf(each) {
     if (kind === undefined || kind === 'main' || typeof element.first_line !== 'number') continue;
     const key = element.name.toUpperCase();
     const entry = locals.get(key) ?? { name: key, type: element.type, ranges: [] };
-    entry.ranges.push({ kind, first: element.first_line, last: element.last_line, address: element.include, side: element.address?.side });
+    entry.ranges.push({ kind, first: element.first_line, last: element.last_line, address: element.include, side: element.side });
     locals.set(key, entry);
   }
   for (const local of locals.values()) {
     local.ranges.sort((a, b) => (a.side === b.side ? 0 : a.side === 'definition' ? -1 : 1));
     const definition = local.ranges.find((range) => range.side === 'definition') ?? local.ranges[0];
-    const head = statementAt(texts[definition.kind], definition.first);
+    const declared = isRead(definition.kind, definition);
+    const head = declared ? statementAt(texts[definition.kind], definition.first) : { text: 'its definition was not read' };
     const words = wordsOf(head.text);
     const forTesting = wordAfter(words, 'FOR') === 'TESTING';
     const inTests = local.ranges.some((range) => range.kind === 'testclasses');
     local.level = local.type === 'CLAS/ON' ? 'local interface' : forTesting || inTests ? 'test class' : 'local class';
     local.head = head.text;
+    local.declared = declared;
     local.for_testing = forTesting;
     for (const range of local.ranges) covered[range.kind].push(range);
     // A unit's ranges may sit in two includes: each segment names its own.
+    unreadLines(\`\${local.level} \${local.name}\`, local.ranges.filter((range) => !isRead(range.kind, range)));
+    const held = local.ranges.filter((range) => isRead(range.kind, range));
+    if (held.length === 0) continue;
     const lines = [];
     const segments = [];
     let unitLine = 1;
-    for (const range of local.ranges) {
+    for (const range of held) {
       lines.push(slice(texts[range.kind], range.first, range.last));
       segments.push({ include: range.address, first_line: range.first, last_line: range.last, unit_line: unitLine });
       unitLine += range.last - range.first + 1;
@@ -1362,6 +1447,7 @@ function unitsOf(each) {
       include: definition.kind,
       text: lines.join('\\n'),
       lines: unitLine - 1,
+      complete: held.length === local.ranges.length,
       segments,
     });
   }
@@ -1384,7 +1470,7 @@ function unitsOf(each) {
     const address = \`/sap/bc/adt/oo/classes/\${name.toLowerCase()}/includes/\${kind}\`;
     unit('other code', \`of the \${INCLUDE_LABELS[kind]}\`, kind, kept.map((range) => ({ ...range, address })));
   }
-  return { units, locals: [...locals.values()] };
+  return { units, gaps, locals: [...locals.values()] };
 }
 
 const built = classes.map((each) => ({ ...each, ...unitsOf(each) }));
@@ -1426,7 +1512,7 @@ for (const user of built) {
 function overviewOf(each, uris, interfaceUris) {
   const { name, metadata, elements, texts, units, locals, gaps } = each;
   const main = texts.main;
-  const container = elements.find((element) => element.type === 'CLAS/OC' && element.address?.side === 'definition');
+  const container = elements.find((element) => element.type === 'CLAS/OC' && element.side === 'definition');
   const block = container === undefined ? undefined : { first: container.first_line, last: container.last_line };
   const definitionUnit = units.find((unit) => unit.level === 'definition');
   const lineInDefinition = (line) => (block === undefined ? line : line - block.first + 1);
@@ -1509,11 +1595,12 @@ function overviewOf(each, uris, interfaceUris) {
   out.push('', 'methods (each with the resource of its implementation):');
   const implementations = new Map(
     elements
-      .filter((element) => element.type === 'CLAS/OM' && element.address?.side === 'implementation')
+      .filter((element) => element.type === 'CLAS/OM' && element.side === 'implementation')
       .map((element) => [element.name.toUpperCase(), element]),
   );
   const code = (methodName) => {
     const unit = units.find((each) => each.level === 'method' && each.part === methodName);
+    if (unit === undefined && implementations.has(methodName)) return 'its code was not read (see gaps)';
     return unit === undefined ? 'no implementation in the class' : \`code (\${unit.lines} lines): \${uris.get(unit.unit)}\`;
   };
   const listedMethods = new Set();
@@ -1543,7 +1630,8 @@ function overviewOf(each, uris, interfaceUris) {
   for (const local of locals) {
     const unit = units.find((each) => each.unit === \`CLAS \${name} / \${local.level} \${local.name}\`);
     const where = local.ranges.map((range) => \`\${INCLUDE_LABELS[range.kind]} \${range.first}-\${range.last}\`).join(', ');
-    out.push(\`  \${local.level} \${local.name}: \${local.head} (\${where}) — code (\${unit.lines} lines): \${uris.get(unit.unit)}\`);
+    out.push(\`  \${local.level} \${local.name}: \${local.head} (\${where}) — \${unit === undefined ? 'its code was not read (see gaps)' : \`\${unit.complete ? 'code' : 'incomplete code'} (\${unit.lines} lines): \${uris.get(unit.unit)}\`}\`);
+    if (!local.declared) continue;
     const definition = local.ranges.find((range) => range.side === 'definition') ?? local.ranges[0];
     const localElements = elements.filter((element) => element.scope.length > 0 && element.scope.at(-1).toUpperCase() === local.name);
     const localComponents = componentsOf(
@@ -1556,7 +1644,7 @@ function overviewOf(each, uris, interfaceUris) {
       out.push(\`    \${component.kind} \${[component.visibility, component.level].filter((w) => w !== undefined).join(' ')} \${component.declaration}\`);
     }
     for (const element of localElements) {
-      if (element.type === 'CLAS/OLD' && element.address?.side === 'implementation' && element.name.includes('~')) {
+      if (element.type === 'CLAS/OLD' && element.side === 'implementation' && element.name.includes('~')) {
         const [intf, comp] = element.name.toUpperCase().split('~');
         const declared = interfaceComponent(intf, comp);
         out.push(\`    method \${element.name.toUpperCase()}\${declared === undefined ? '' : \`: \${declared.declaration}\`}\`);
@@ -1587,7 +1675,7 @@ function overviewOf(each, uris, interfaceUris) {
       out.push(\`  \${user}\${found.name === name ? '' : \` through \${found.name}\`}: \${found.where.join(', ')}\`);
     }
   }
-  if (gaps.length > 0) out.push('', 'gaps:', ...gaps.map((gap) => \`  \${gap}\`));
+  if (gaps.length > 0) out.push('', 'gaps:', ...gaps.map((gap) => \`  \${gap.part}: not read (\${gap.message})\`));
   return { text: out.join('\\n'), description, components };
 }
 
@@ -1602,17 +1690,20 @@ const interfaceUris = new Map(
   ),
 );
 
+/** What a unit's resource holds: its full code, or incomplete code. */
+const holdsOfUnit = (unit) => (unit.complete ? 'full code' : 'incomplete code');
+
 const written = await inLanes(built, async (each, key) => {
   const uris = new Map();
   const resources = [];
   for (const unit of each.units) {
-    const description = \`\${unit.unit}: full code\`;
+    const description = \`\${unit.unit}: \${holdsOfUnit(unit)}\`;
     const uri = await write(unit.text, description, 'text/plain', key);
     uris.set(unit.unit, uri);
     const where = unit.segments.map((segment) => \`\${segment.first_line}-\${segment.last_line}\`).join(', ');
     resources.push({
       uri,
-      holds: \`\${unit.unit}: its full code, \${unit.lines} lines (\${INCLUDE_LABELS[unit.include]} lines \${where})\`,
+      holds: \`\${unit.unit}: its \${holdsOfUnit(unit)}, \${unit.lines} lines (\${INCLUDE_LABELS[unit.include]} lines \${where})\`,
     });
   }
   const unitsUri = await write(
@@ -1621,13 +1712,13 @@ const written = await inLanes(built, async (each, key) => {
       object_name: each.name,
       units: each.units.map((unit) => ({
         uri: uris.get(unit.unit),
-        description: \`\${unit.unit}: full code\`,
+        description: \`\${unit.unit}: \${holdsOfUnit(unit)}\`,
         unit: unit.unit,
         object_type: 'CLAS/OC',
         object_name: each.name,
         level: unit.level,
         part: unit.part,
-        complete: true,
+        complete: unit.complete,
         segments: unit.segments,
       })),
     }),
@@ -1655,7 +1746,7 @@ const written = await inLanes(built, async (each, key) => {
     resources: [
       {
         uri: overviewUri,
-        holds: \`CLAS \${each.name} overview\${overview.description ? \` (\${overview.description})\` : ''}: package, superclass, interfaces, friends, \${count('attribute')} attributes, \${count('constant')} constants, \${count('type')} types, \${count('alias')} aliases, \${methods} method implementations with their declarations, \${locals} local and test classes, the uses among the given classes; each line with the URI of its code\`,
+        holds: \`CLAS \${each.name} overview\${overview.description ? \` (\${overview.description})\` : ''}: package, superclass, interfaces, friends, \${count('attribute')} attributes, \${count('constant')} constants, \${count('type')} types, \${count('alias')} aliases, \${methods} method implementations with their declarations, \${locals} local and test classes, the uses among the given classes\${each.gaps.length > 0 ? \`, \${each.gaps.length} gaps\` : ''}; each line with the URI of its code\`,
       },
       ...resources,
     ],
@@ -1680,6 +1771,7 @@ const indexUri = await write(
       implemented_by: implementers.get(each.name) ?? [],
     })),
     unread: notRead,
+    gaps: built.flatMap((each) => each.gaps),
   }),
   \`\${setName} / corpus index\`,
   'application/json',
@@ -4026,16 +4118,17 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units }; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, gaps what the corpus could not read, as its index lists it; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "nodes": {"type": "integer"},
  *     "edges": {"type": "integer"},
+ *     "gaps": {"type": "integer"},
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"}
  *   },
- *   "required": ["graph_uri", "nodes", "edges", "stored_in", "resources", "next"]
+ *   "required": ["graph_uri", "nodes", "edges", "gaps", "stored_in", "resources", "next"]
  * }
  * @calls ReadResource
  * @calls WriteResource
@@ -4356,6 +4449,8 @@ const objectData = await inLanes(index.objects, async (object, key) =>
 const units = objectData.flatMap((data) => data.units);
 /** The units the corpus could not read whole: analysed as read, and listed. */
 const incompleteUnits = units.filter((unit) => !unit.complete).map((unit) => unit.unit);
+/** What the corpus could not read, as its index lists it: a target among them is no object outside. */
+const gaps = index.gaps ?? [];
 
 // ---- what a statement uses ------------------------------------------------
 
@@ -4439,13 +4534,16 @@ for (const object of index.objects) {
     boundary: object.boundary === true,
   });
 }
-/** A function module of the corpus → its function group's node. */
+/** A function module → its function group's node: the outline of each group of the corpus names its modules, one whose code was not read too. */
 const functionOwners = new Map();
-for (const unit of units) {
-  if (unit.level === 'function') {
-    functionOwners.set(unit.name, nodes.get(objectId(unit.object_type, unit.object_name)));
+index.objects.forEach((object, at) => {
+  if (object.object_type !== 'FUGR/F') return;
+  for (const element of objectData[at].elements) {
+    if (element.type.endsWith('/FF')) {
+      functionOwners.set(element.name.toUpperCase(), nodes.get(objectId(object.object_type, object.object_name)));
+    }
   }
-}
+});
 
 const outlines = index.objects.map((object, at) => ({ object, outline: objectData[at] }));
 const texts = await inLanes(units, async (unit, key) => ({
@@ -4464,14 +4562,21 @@ for (const { object, outline } of outlines) {
   localNames.set(objectId(object.object_type, object.object_name), names);
 }
 
+/** The function group whose main program \`name\` is — SAPL<group>, /NS/SAPL<group> in a namespace —, or undefined for another program. */
+function groupOfProgram(name) {
+  const cut = name.lastIndexOf('/') + 1;
+  const own = name.slice(cut);
+  return own.startsWith('SAPL') && own.length > 4 ? name.slice(0, cut) + own.slice(4) : undefined;
+}
+
 /** The node a use of \`name\` by \`kind\` reaches: an object of a type the use permits. */
 function target(kind, name) {
   if (kind === 'function') {
     const owner = functionOwners.get(name);
     if (owner !== undefined) return owner;
   }
-  if (kind === 'perform' && name.startsWith('SAPL')) {
-    const group = nodes.get(\`FUGR \${name.slice(4)}\`);
+  if (kind === 'perform') {
+    const group = nodes.get(\`FUGR \${groupOfProgram(name)}\`);
     if (group?.in_corpus) return group;
   }
   const types = KIND_TYPES[kind] ?? CLASS_OR_INTERFACE;
@@ -4486,6 +4591,15 @@ function target(kind, name) {
 }
 
 const edges = new Map();
+/** The edge between two nodes, made once, \`kind\` among its kinds: an object may use another in more than one way. */
+function edgeOf(from, to, kind) {
+  const key = \`\${from}\\n\${to}\`;
+  const edge = edges.get(key) ?? { from, to, kinds: [], sites: [] };
+  if (!edge.kinds.includes(kind)) edge.kinds.push(kind);
+  edges.set(key, edge);
+  return edge;
+}
+
 function addUses(fromId, site, text, segments) {
   const from = nodes.get(fromId);
   const local = localNames.get(fromId) ?? new Set();
@@ -4495,11 +4609,7 @@ function addUses(fromId, site, text, segments) {
       if (CLASS_KINDS.has(used.kind) && local.has(used.name)) continue;
       const to = target(used.kind, used.name);
       if (to === from) continue;
-      const key = \`\${from.id}\\n\${to.id}\`;
-      const edge = edges.get(key) ?? { from: from.id, to: to.id, kinds: [], sites: [] };
-      if (!edge.kinds.includes(used.kind)) edge.kinds.push(used.kind);
-      edge.sites.push({ unit: site, line: used.line, ...placeOf(segments, used.line) });
-      edges.set(key, edge);
+      edgeOf(from.id, to.id, used.kind).sites.push({ unit: site, line: used.line, ...placeOf(segments, used.line) });
     }
   }
 }
@@ -4534,7 +4644,7 @@ for (const object of index.objects) {
     nodes.set(to, { id: to, type: type.slice(0, 4), name, in_corpus: false, in_development: false, boundary: true });
   }
   const from = objectId(object.object_type, object.object_name);
-  edges.set(\`\${from}\\n\${to}\`, { from, to, kinds: ['enhancement'], sites: [] });
+  edgeOf(from, to, 'enhancement');
 }
 // A BAdI implementation is implemented by its classes: the edge to each.
 for (const object of index.objects) {
@@ -4546,7 +4656,7 @@ for (const object of index.objects) {
     if (!nodes.has(to)) {
       nodes.set(to, { id: to, type: to.slice(0, 4), name: implementation.slice(cut + 1), in_corpus: false, in_development: true, boundary: false });
     }
-    edges.set(\`\${from}\\n\${to}\`, { from, to, kinds: ['implementation'], sites: [] });
+    edgeOf(from, to, 'implementation');
   }
 }
 
@@ -4557,6 +4667,7 @@ const graph = {
   nodes: [...nodes.values()],
   edges: [...edges.values()],
   incomplete_units: incompleteUnits,
+  gaps,
 };
 const saved = await call(
   'WriteResource',
@@ -4574,11 +4685,12 @@ return {
   graph_uri: saved.uri,
   nodes: graph.nodes.length,
   edges: graph.edges.length,
+  gaps: gaps.length,
   stored_in: \`Stored in 1 resources of this session; read \${saved.uri} first.\`,
   resources: [
     {
       uri: saved.uri,
-      holds: \`the dependency graph: \${graph.nodes.length} objects, \${graph.edges.length} uses between them, each with its kinds and sites\`,
+      holds: \`the dependency graph: \${graph.nodes.length} objects, \${graph.edges.length} uses between them, each with its kinds and sites, and the \${gaps.length} gaps of the corpus, code it could not read\`,
     },
   ],
   next: [
@@ -5816,7 +5928,7 @@ return await answer({
  *   "description": "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read.",
  *   "properties": {
  *     "index": {"type": "string", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
- *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (\`CLAS <class> / method <method>\`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored."},
+ *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (\`CLAS <class> / method <method>\`); include, an include's name, with its namespace where it has one (\`/NS/INC\`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored."},
  *     "format": {"enum": ["json", "lines"], "description": "How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line \`# <unit>\` and then one line per line taken, \`<INCLUDE>:<line> <text>\` (\`+<unit line> <text>\` where no include is known), the shortest form to read or quote."}
  *   },
  *   "required": ["index", "take"]
@@ -5902,11 +6014,28 @@ function placeOf(segments, line) {
   return {};
 }
 
-/** Whether a segment's include is the one a take names, by name or URI, case ignored. */
+/** A text of an address decoded (\`%2f\` a slash), lower case; as it is where it is no encoded text. */
+function decoded(text) {
+  try {
+    return decodeURIComponent(text).toLowerCase();
+  } catch {
+    return text.toLowerCase();
+  }
+}
+
+/**
+ * Whether a segment's include is the one a take names, case ignored: by its
+ * URI, or by a name in it — decoded, as SAP encodes the slashes of a
+ * namespace —, a class's local include by its kind (…/includes/<kind>).
+ */
 function isInclude(segmentInclude, given) {
-  const held = String(segmentInclude ?? '').toLowerCase();
-  const wanted = String(given).toLowerCase();
-  return held === wanted || held.includes(\`/\${wanted}/\`);
+  if (segmentInclude === undefined || segmentInclude === null) return false;
+  const held = String(segmentInclude);
+  const wanted = decoded(String(given));
+  if (decoded(held) === wanted) return true;
+  const parts = held.split('/');
+  const source = parts.lastIndexOf('source');
+  return parts.slice(0, source === -1 ? parts.length : source).some((part) => part !== '' && decoded(part) === wanted);
 }
 
 /** Whether \`text\` holds \`pattern\`, case ignored: plain text, never a pattern language. */
@@ -7200,18 +7329,19 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, and outside_uri, the objects it calls but did not read, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by }, its calls and the calls to it, unresolved ones marked) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }, whole; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, and outside_uri, the objects it calls but did not read, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by }, its calls and the calls to it, unresolved ones marked) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, and gaps what the corpus could not read, as its index lists it; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "overview_uri": {"type": "string"},
  *     "nodes": {"type": "integer"},
  *     "edges": {"type": "integer"},
  *     "unresolved": {"type": "integer"},
+ *     "gaps": {"type": "integer"},
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"}
  *   },
- *   "required": ["graph_uri", "overview_uri", "nodes", "edges", "unresolved", "stored_in", "resources", "next"]
+ *   "required": ["graph_uri", "overview_uri", "nodes", "edges", "unresolved", "gaps", "stored_in", "resources", "next"]
  * }
  * @calls ReadResource
  * @calls WriteResource
@@ -7532,6 +7662,8 @@ const objectData = await inLanes(index.objects, async (object, key) =>
 const units = objectData.flatMap((data) => data.units);
 /** The units the corpus could not read whole: analysed as read, and listed. */
 const incompleteUnits = units.filter((unit) => !unit.complete).map((unit) => unit.unit);
+/** What the corpus could not read, as its index lists it: a target among them is no object outside. */
+const gaps = index.gaps ?? [];
 
 // ---- the graph ----------------------------------------------------------------
 
@@ -7612,13 +7744,18 @@ function outside(id, fields) {
   return id;
 }
 
+/** The function group whose main program \`name\` is — SAPL<group>, /NS/SAPL<group> in a namespace —, or undefined for another program. */
+function groupOfProgram(name) {
+  const cut = name.lastIndexOf('/') + 1;
+  const own = name.slice(cut);
+  return own.startsWith('SAPL') && own.length > 4 ? name.slice(0, cut) + own.slice(4) : undefined;
+}
+
 /** The object id a program name means: a program of the corpus, or a function group's SAPL… program. */
 function programObject(name) {
   if (objectIds.has(\`PROG \${name}\`)) return \`PROG \${name}\`;
-  if (name.startsWith('SAPL') && objectIds.has(\`FUGR \${name.slice(4)}\`)) {
-    return \`FUGR \${name.slice(4)}\`;
-  }
-  return undefined;
+  const group = groupOfProgram(name);
+  return group !== undefined && objectIds.has(\`FUGR \${group}\`) ? \`FUGR \${group}\` : undefined;
 }
 
 /** The node \`CLASS=>METHOD\` reaches from the object \`owner\`: a local class first, then a global one. */
@@ -7646,10 +7783,14 @@ const CONSTRUCTORS = new Set([
 const edges = new Map();
 const unresolved = [];
 
-function edge(from, to, kind, line) {
+/** An edge's call site: the line of the unit \`unit\`, its include and the line there. */
+const siteOf = (unit, line) => ({ line, ...placeOf(unit.segments, line) });
+
+function edge(unit, to, kind, line) {
+  const from = unit.unit;
   const key = \`\${from}\\n\${to}\\n\${kind}\`;
-  const found = edges.get(key) ?? { from, to, kind, lines: [] };
-  found.lines.push(line);
+  const found = edges.get(key) ?? { from, to, kind, sites: [] };
+  found.sites.push(siteOf(unit, line));
   edges.set(key, found);
 }
 
@@ -7669,7 +7810,7 @@ for (const { unit, text } of texts) {
         functions.get(name) ??
         (group === undefined ? undefined : boundaryNode(group, 'function', name)) ??
         outside(\`function \${name}\`, { object_type: null, object_name: null, level: 'function', part: name });
-      edge(from, to, 'function', tokens[2].line);
+      edge(unit, to, 'function', tokens[2].line);
     }
     const performs = first === 'PERFORM' && second !== undefined;
     if (performs) {
@@ -7696,7 +7837,7 @@ for (const { unit, text } of texts) {
             level: 'form',
             part: second,
           });
-        edge(from, to, 'perform', tokens[1].line);
+        edge(unit, to, 'perform', tokens[1].line);
       }
     }
     const explicit = first === 'CALL' && second === 'METHOD';
@@ -7714,13 +7855,13 @@ for (const { unit, text } of texts) {
         if (!called) continue;
         const line = tokens[at].line;
         if (arrow === '=>') {
-          edge(from, staticMethod(owner, name, method), 'method', line);
+          edge(unit, staticMethod(owner, name, method), 'method', line);
         } else if (name === 'ME' && ownClass !== undefined) {
           const to = methods.get(\`\${owner}|\${ownClass}|\${method}\`);
-          if (to !== undefined) edge(from, to, 'method', line);
-          else unresolved.push({ from, call: \`me->\${method.toLowerCase()}\`, line, reason: 'not a method of the class in the corpus' });
+          if (to !== undefined) edge(unit, to, 'method', line);
+          else unresolved.push({ from, call: \`me->\${method.toLowerCase()}\`, ...siteOf(unit, line), reason: 'not a method of the class in the corpus' });
         } else {
-          unresolved.push({ from, call: \`\${name.toLowerCase()}->\${method.toLowerCase()}\`, line, reason: 'an instance reference: its class is known at run time' });
+          unresolved.push({ from, call: \`\${name.toLowerCase()}->\${method.toLowerCase()}\`, ...siteOf(unit, line), reason: 'an instance reference: its class is known at run time' });
         }
         at += 2;
         continue;
@@ -7731,7 +7872,7 @@ for (const { unit, text } of texts) {
       const bare = (explicit && at === 2) || (tokens[at + 1]?.v === '(' && tokens[at + 1].glued);
       if (!bare) continue;
       const to = methods.get(\`\${owner}|\${ownClass}|\${name}\`);
-      if (to !== undefined) edge(from, to, 'method', tokens[at].line);
+      if (to !== undefined) edge(unit, to, 'method', tokens[at].line);
     }
   }
 }
@@ -7753,7 +7894,7 @@ for (const unit of units) {
     forms.get(\`PROG \${program}|\${form}\`) ??
     (boundaryIds.has(\`PROG \${program}\`) ? boundaryNode(\`PROG \${program}\`, 'form', form) : undefined) ??
     outside(\`\${program} / form \${form}\`, { object_type: null, object_name: program, level: 'form', part: form });
-  edge(unit.unit, to, 'logical-database', 1);
+  edge(unit, to, 'logical-database', 1);
 }
 
 const graph = {
@@ -7764,6 +7905,7 @@ const graph = {
   edges: [...edges.values()],
   unresolved,
   incomplete_units: incompleteUnits,
+  gaps,
 };
 const saved = await call(
   'WriteResource',
@@ -7857,6 +7999,7 @@ return {
   nodes: graph.nodes.length,
   edges: graph.edges.length,
   unresolved: unresolved.length,
+  gaps: gaps.length,
   stored_in: \`Stored in 3 resources of this session; read \${overview.uri} first.\`,
   resources: [
     {
@@ -7869,7 +8012,7 @@ return {
     },
     {
       uri: saved.uri,
-      holds: \`the call graph, whole: \${graph.nodes.length} units, \${graph.edges.length} calls between them, \${unresolved.length} calls through an instance reference not resolved\`,
+      holds: \`the call graph, whole: \${graph.nodes.length} units, \${graph.edges.length} calls between them, \${unresolved.length} calls through an instance reference not resolved, and the \${gaps.length} gaps of the corpus, code it could not read\`,
     },
   ],
   next: [
@@ -7902,7 +8045,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "Resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. unread names a class that could not be read, with SAP's words. The overview is plain text; every declaration in it carries its line in the definition resource, and every unit of code the URI of its resource.",
+ *   "description": "Resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. unread names a class whose metadata, outline or main source could not be read, with SAP's words; a unit whose lines were not all read is described as incomplete code, or not written where none were, and the class's overview and the index name it in gaps. The overview is plain text; every declaration in it carries its line in the definition resource, and every unit of code the URI of its resource.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -7943,9 +8086,50 @@ const setName =
 const readMetadata = async (name, key) =>
   String((await call('HandlerGet', { object_type: 'CLASS', class_name: name, part: 'metadata' }, key)).metadata ?? '');
 
-/** The outline's parts view: every element with its include and lines. */
-const readParts = (type, name, key) =>
-  call('HandlerGetPartial', { object_type: type === 'CLAS' ? 'CLASS' : 'INTERFACE', object_name: name, view: 'parts' }, key);
+/**
+ * The elements of a class or an interface, from its outline's index view:
+ * their lines, no declaration text — the parts view reads the sources for
+ * those, and the script reads the sources itself. Each element { type, name,
+ * scope, include, first_line, last_line, side }; one SAP places nowhere has
+ * no lines. The index lists the two blocks of a class one after the other,
+ * its definition first; any other element is implementation where it lies in
+ * a class's implementation block.
+ */
+async function readElements(type, name, key) {
+  const index = await callJson(
+    'HandlerGetPartial',
+    { object_type: type === 'CLAS' ? 'CLASS' : 'INTERFACE', object_name: name, view: 'index' },
+    key,
+  );
+  const elements = index.elements.map((element) => ({
+    type: element.type,
+    name: element.name,
+    scope: element.scope ?? [],
+    include: index.includes[element.include],
+    first_line: element.first_line,
+    last_line: element.last_line,
+  }));
+  const defined = new Set();
+  const implementations = [];
+  for (const element of elements) {
+    if (element.first_line === undefined || (element.type !== 'CLAS/OC' && element.type !== 'CLAS/OCL')) continue;
+    const block = \`\${element.type} \${element.name}\`;
+    if (defined.has(block)) implementations.push(element);
+    defined.add(block);
+  }
+  const implemented = (element) =>
+    implementations.some(
+      (block) =>
+        block.include === element.include &&
+        block.first_line <= element.first_line &&
+        element.last_line <= block.last_line,
+    );
+  return elements.map((element) =>
+    element.first_line === undefined
+      ? element
+      : { ...element, side: implemented(element) ? 'implementation' : 'definition' },
+  );
+}
 
 /** The source of one include of a class: \`main\` or a local include. */
 const INCLUDE_READS = {
@@ -7979,6 +8163,13 @@ async function call(tool, input, key) {
     }
     return structured.data;
   }
+  return JSON.parse(textOf(answer));
+}
+
+/** A tool's answer, its text as JSON. Throws on an error. */
+async function callJson(tool, input, key) {
+  const answer = await mcp.call(tool, input, { session: key });
+  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
   return JSON.parse(textOf(answer));
 }
 
@@ -8324,7 +8515,7 @@ function componentsOf(elements, lines, block, owner) {
   for (const element of elements) {
     const kind = COMPONENT_KINDS[codeOf(element.type)];
     if (kind === undefined || kind === 'friend') continue;
-    if (element.address?.side === 'implementation') continue;
+    if (element.side === 'implementation') continue;
     if (typeof element.first_line !== 'number') continue;
     const statement = statementAt(lines, element.first_line);
     const declared = declarationOf(statement, element.name.includes('~') ? element.name.split('~')[1] : element.name);
@@ -8377,22 +8568,32 @@ function packageOf(xml) {
   return attribute(xml.slice(at), 'adtcore:name');
 }
 
+/** What was not read of a class, in the form of a corpus's gaps. */
+const gapOf = (name, part, code, message) => ({ object_type: 'CLAS/OC', object_name: name, part, code, message });
+
 const read = await inLanes(classNames, async (name, key) => {
   try {
     const metadata = await readMetadata(name, key);
-    const parts = await readParts('CLAS', name, key);
+    const elements = await readElements('CLAS', name, key);
     const texts = {};
     const gaps = [];
+    // The includes whose source was not read though the class has them.
+    const unreadIncludes = new Set();
     for (const [kind, readInclude] of Object.entries(INCLUDE_READS)) {
       try {
         texts[kind] = linesOf(await readInclude(name, key));
       } catch (error) {
-        // A class without the include: SAP answers 404, and there is nothing to read.
+        // Without its main source the class is not read: no unit of it is told complete.
+        if (kind === 'main') throw error;
         texts[kind] = [];
-        if (!isNotFound(error)) gaps.push(\`\${INCLUDE_LABELS[kind]}: not read (\${sapWords(error)})\`);
+        // A class without the local include: SAP answers 404, its outline
+        // names nothing there, and there is nothing to read.
+        if (isNotFound(error) && !elements.some((element) => includeKind(element.include) === kind)) continue;
+        unreadIncludes.add(kind);
+        gaps.push(gapOf(name, INCLUDE_LABELS[kind], 'include_not_read', sapWords(error)));
       }
     }
-    return { name, metadata, elements: parts.elements ?? [], texts, gaps };
+    return { name, metadata, elements, texts, gaps, unreadIncludes };
   } catch (error) {
     return { name, failed: sapWords(error) };
   }
@@ -8413,10 +8614,10 @@ const interfaceNames = [
 ];
 const interfaceList = await inLanes(interfaceNames, async (name, key) => {
   try {
-    const parts = await readParts('INTF', name, key);
+    const listed = await readElements('INTF', name, key);
     const lines = linesOf(await readInterface(name, key));
-    const elements = (parts.elements ?? []).filter((element) => element.type !== 'INTF/OI');
-    const container = (parts.elements ?? []).find((element) => element.type === 'INTF/OI');
+    const elements = listed.filter((element) => element.type !== 'INTF/OI');
+    const container = listed.find((element) => element.type === 'INTF/OI');
     const block = container === undefined ? undefined : { first: container.first_line, last: container.last_line };
     return { name, lines, components: componentsOf(elements, lines, block, \`INTF \${name}\`) };
   } catch (error) {
@@ -8452,12 +8653,24 @@ for (const each of classes) {
 function unitsOf(each) {
   const { name, elements, texts } = each;
   const units = [];
-  const unit = (level, part, include, ranges, extra = {}) => {
+  const gaps = [...each.gaps];
+  /** Whether the lines of \`range\` are in the source read of include \`kind\`. */
+  const isRead = (kind, range) => !each.unreadIncludes.has(kind) && range.last <= texts[kind].length;
+  /** Names the ranges of a unit that were not read among the class's gaps. */
+  const unreadLines = (part, ranges) => {
+    if (ranges.length === 0) return;
+    const where = ranges.map((range) => \`\${INCLUDE_LABELS[range.kind]} \${range.first}-\${range.last}\`).join(', ');
+    gaps.push(gapOf(name, part, 'lines_not_read', where));
+  };
+  const unit = (level, part, include, ranges) => {
     const lines = texts[include];
     const segments = [];
     const pieces = [];
     let unitLine = 1;
-    for (const range of ranges) {
+    unreadLines(\`\${level} \${part}\`, ranges.filter((range) => !isRead(include, range)).map((range) => ({ ...range, kind: include })));
+    const held = ranges.filter((range) => isRead(include, range));
+    if (held.length === 0) return;
+    for (const range of held) {
       pieces.push(slice(lines, range.first, range.last));
       segments.push({ include: range.address, first_line: range.first, last_line: range.last, unit_line: unitLine });
       unitLine += range.last - range.first + 1;
@@ -8469,16 +8682,16 @@ function unitsOf(each) {
       include,
       text: pieces.join('\\n'),
       lines: unitLine - 1,
+      complete: held.length === ranges.length,
       segments,
-      ...extra,
     });
   };
-  const container = elements.find((element) => element.type === 'CLAS/OC' && element.address?.side === 'definition');
+  const container = elements.find((element) => element.type === 'CLAS/OC' && element.side === 'definition');
   if (container !== undefined) {
     unit('definition', name, 'main', [{ first: container.first_line, last: container.last_line, address: container.include }]);
   }
   for (const element of elements) {
-    if (element.type !== 'CLAS/OM' || element.address?.side !== 'implementation') continue;
+    if (element.type !== 'CLAS/OM' || element.side !== 'implementation') continue;
     unit('method', element.name.toUpperCase(), 'main', [
       { first: element.first_line, last: element.last_line, address: element.include },
     ]);
@@ -8493,25 +8706,30 @@ function unitsOf(each) {
     if (kind === undefined || kind === 'main' || typeof element.first_line !== 'number') continue;
     const key = element.name.toUpperCase();
     const entry = locals.get(key) ?? { name: key, type: element.type, ranges: [] };
-    entry.ranges.push({ kind, first: element.first_line, last: element.last_line, address: element.include, side: element.address?.side });
+    entry.ranges.push({ kind, first: element.first_line, last: element.last_line, address: element.include, side: element.side });
     locals.set(key, entry);
   }
   for (const local of locals.values()) {
     local.ranges.sort((a, b) => (a.side === b.side ? 0 : a.side === 'definition' ? -1 : 1));
     const definition = local.ranges.find((range) => range.side === 'definition') ?? local.ranges[0];
-    const head = statementAt(texts[definition.kind], definition.first);
+    const declared = isRead(definition.kind, definition);
+    const head = declared ? statementAt(texts[definition.kind], definition.first) : { text: 'its definition was not read' };
     const words = wordsOf(head.text);
     const forTesting = wordAfter(words, 'FOR') === 'TESTING';
     const inTests = local.ranges.some((range) => range.kind === 'testclasses');
     local.level = local.type === 'CLAS/ON' ? 'local interface' : forTesting || inTests ? 'test class' : 'local class';
     local.head = head.text;
+    local.declared = declared;
     local.for_testing = forTesting;
     for (const range of local.ranges) covered[range.kind].push(range);
     // A unit's ranges may sit in two includes: each segment names its own.
+    unreadLines(\`\${local.level} \${local.name}\`, local.ranges.filter((range) => !isRead(range.kind, range)));
+    const held = local.ranges.filter((range) => isRead(range.kind, range));
+    if (held.length === 0) continue;
     const lines = [];
     const segments = [];
     let unitLine = 1;
-    for (const range of local.ranges) {
+    for (const range of held) {
       lines.push(slice(texts[range.kind], range.first, range.last));
       segments.push({ include: range.address, first_line: range.first, last_line: range.last, unit_line: unitLine });
       unitLine += range.last - range.first + 1;
@@ -8523,6 +8741,7 @@ function unitsOf(each) {
       include: definition.kind,
       text: lines.join('\\n'),
       lines: unitLine - 1,
+      complete: held.length === local.ranges.length,
       segments,
     });
   }
@@ -8545,7 +8764,7 @@ function unitsOf(each) {
     const address = \`/sap/bc/adt/oo/classes/\${name.toLowerCase()}/includes/\${kind}\`;
     unit('other code', \`of the \${INCLUDE_LABELS[kind]}\`, kind, kept.map((range) => ({ ...range, address })));
   }
-  return { units, locals: [...locals.values()] };
+  return { units, gaps, locals: [...locals.values()] };
 }
 
 const built = classes.map((each) => ({ ...each, ...unitsOf(each) }));
@@ -8587,7 +8806,7 @@ for (const user of built) {
 function overviewOf(each, uris, interfaceUris) {
   const { name, metadata, elements, texts, units, locals, gaps } = each;
   const main = texts.main;
-  const container = elements.find((element) => element.type === 'CLAS/OC' && element.address?.side === 'definition');
+  const container = elements.find((element) => element.type === 'CLAS/OC' && element.side === 'definition');
   const block = container === undefined ? undefined : { first: container.first_line, last: container.last_line };
   const definitionUnit = units.find((unit) => unit.level === 'definition');
   const lineInDefinition = (line) => (block === undefined ? line : line - block.first + 1);
@@ -8670,11 +8889,12 @@ function overviewOf(each, uris, interfaceUris) {
   out.push('', 'methods (each with the resource of its implementation):');
   const implementations = new Map(
     elements
-      .filter((element) => element.type === 'CLAS/OM' && element.address?.side === 'implementation')
+      .filter((element) => element.type === 'CLAS/OM' && element.side === 'implementation')
       .map((element) => [element.name.toUpperCase(), element]),
   );
   const code = (methodName) => {
     const unit = units.find((each) => each.level === 'method' && each.part === methodName);
+    if (unit === undefined && implementations.has(methodName)) return 'its code was not read (see gaps)';
     return unit === undefined ? 'no implementation in the class' : \`code (\${unit.lines} lines): \${uris.get(unit.unit)}\`;
   };
   const listedMethods = new Set();
@@ -8704,7 +8924,8 @@ function overviewOf(each, uris, interfaceUris) {
   for (const local of locals) {
     const unit = units.find((each) => each.unit === \`CLAS \${name} / \${local.level} \${local.name}\`);
     const where = local.ranges.map((range) => \`\${INCLUDE_LABELS[range.kind]} \${range.first}-\${range.last}\`).join(', ');
-    out.push(\`  \${local.level} \${local.name}: \${local.head} (\${where}) — code (\${unit.lines} lines): \${uris.get(unit.unit)}\`);
+    out.push(\`  \${local.level} \${local.name}: \${local.head} (\${where}) — \${unit === undefined ? 'its code was not read (see gaps)' : \`\${unit.complete ? 'code' : 'incomplete code'} (\${unit.lines} lines): \${uris.get(unit.unit)}\`}\`);
+    if (!local.declared) continue;
     const definition = local.ranges.find((range) => range.side === 'definition') ?? local.ranges[0];
     const localElements = elements.filter((element) => element.scope.length > 0 && element.scope.at(-1).toUpperCase() === local.name);
     const localComponents = componentsOf(
@@ -8717,7 +8938,7 @@ function overviewOf(each, uris, interfaceUris) {
       out.push(\`    \${component.kind} \${[component.visibility, component.level].filter((w) => w !== undefined).join(' ')} \${component.declaration}\`);
     }
     for (const element of localElements) {
-      if (element.type === 'CLAS/OLD' && element.address?.side === 'implementation' && element.name.includes('~')) {
+      if (element.type === 'CLAS/OLD' && element.side === 'implementation' && element.name.includes('~')) {
         const [intf, comp] = element.name.toUpperCase().split('~');
         const declared = interfaceComponent(intf, comp);
         out.push(\`    method \${element.name.toUpperCase()}\${declared === undefined ? '' : \`: \${declared.declaration}\`}\`);
@@ -8748,7 +8969,7 @@ function overviewOf(each, uris, interfaceUris) {
       out.push(\`  \${user}\${found.name === name ? '' : \` through \${found.name}\`}: \${found.where.join(', ')}\`);
     }
   }
-  if (gaps.length > 0) out.push('', 'gaps:', ...gaps.map((gap) => \`  \${gap}\`));
+  if (gaps.length > 0) out.push('', 'gaps:', ...gaps.map((gap) => \`  \${gap.part}: not read (\${gap.message})\`));
   return { text: out.join('\\n'), description, components };
 }
 
@@ -8763,17 +8984,20 @@ const interfaceUris = new Map(
   ),
 );
 
+/** What a unit's resource holds: its full code, or incomplete code. */
+const holdsOfUnit = (unit) => (unit.complete ? 'full code' : 'incomplete code');
+
 const written = await inLanes(built, async (each, key) => {
   const uris = new Map();
   const resources = [];
   for (const unit of each.units) {
-    const description = \`\${unit.unit}: full code\`;
+    const description = \`\${unit.unit}: \${holdsOfUnit(unit)}\`;
     const uri = await write(unit.text, description, 'text/plain', key);
     uris.set(unit.unit, uri);
     const where = unit.segments.map((segment) => \`\${segment.first_line}-\${segment.last_line}\`).join(', ');
     resources.push({
       uri,
-      holds: \`\${unit.unit}: its full code, \${unit.lines} lines (\${INCLUDE_LABELS[unit.include]} lines \${where})\`,
+      holds: \`\${unit.unit}: its \${holdsOfUnit(unit)}, \${unit.lines} lines (\${INCLUDE_LABELS[unit.include]} lines \${where})\`,
     });
   }
   const unitsUri = await write(
@@ -8782,13 +9006,13 @@ const written = await inLanes(built, async (each, key) => {
       object_name: each.name,
       units: each.units.map((unit) => ({
         uri: uris.get(unit.unit),
-        description: \`\${unit.unit}: full code\`,
+        description: \`\${unit.unit}: \${holdsOfUnit(unit)}\`,
         unit: unit.unit,
         object_type: 'CLAS/OC',
         object_name: each.name,
         level: unit.level,
         part: unit.part,
-        complete: true,
+        complete: unit.complete,
         segments: unit.segments,
       })),
     }),
@@ -8816,7 +9040,7 @@ const written = await inLanes(built, async (each, key) => {
     resources: [
       {
         uri: overviewUri,
-        holds: \`CLAS \${each.name} overview\${overview.description ? \` (\${overview.description})\` : ''}: package, superclass, interfaces, friends, \${count('attribute')} attributes, \${count('constant')} constants, \${count('type')} types, \${count('alias')} aliases, \${methods} method implementations with their declarations, \${locals} local and test classes, the uses among the given classes; each line with the URI of its code\`,
+        holds: \`CLAS \${each.name} overview\${overview.description ? \` (\${overview.description})\` : ''}: package, superclass, interfaces, friends, \${count('attribute')} attributes, \${count('constant')} constants, \${count('type')} types, \${count('alias')} aliases, \${methods} method implementations with their declarations, \${locals} local and test classes, the uses among the given classes\${each.gaps.length > 0 ? \`, \${each.gaps.length} gaps\` : ''}; each line with the URI of its code\`,
       },
       ...resources,
     ],
@@ -8841,6 +9065,7 @@ const indexUri = await write(
       implemented_by: implementers.get(each.name) ?? [],
     })),
     unread: notRead,
+    gaps: built.flatMap((each) => each.gaps),
   }),
   \`\${setName} / corpus index\`,
   'application/json',
@@ -11158,16 +11383,17 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units }; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, gaps what the corpus could not read, as its index lists it; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "nodes": {"type": "integer"},
  *     "edges": {"type": "integer"},
+ *     "gaps": {"type": "integer"},
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"}
  *   },
- *   "required": ["graph_uri", "nodes", "edges", "stored_in", "resources", "next"]
+ *   "required": ["graph_uri", "nodes", "edges", "gaps", "stored_in", "resources", "next"]
  * }
  * @calls ReadResource
  * @calls WriteResource
@@ -11488,6 +11714,8 @@ const objectData = await inLanes(index.objects, async (object, key) =>
 const units = objectData.flatMap((data) => data.units);
 /** The units the corpus could not read whole: analysed as read, and listed. */
 const incompleteUnits = units.filter((unit) => !unit.complete).map((unit) => unit.unit);
+/** What the corpus could not read, as its index lists it: a target among them is no object outside. */
+const gaps = index.gaps ?? [];
 
 // ---- what a statement uses ------------------------------------------------
 
@@ -11571,13 +11799,16 @@ for (const object of index.objects) {
     boundary: object.boundary === true,
   });
 }
-/** A function module of the corpus → its function group's node. */
+/** A function module → its function group's node: the outline of each group of the corpus names its modules, one whose code was not read too. */
 const functionOwners = new Map();
-for (const unit of units) {
-  if (unit.level === 'function') {
-    functionOwners.set(unit.name, nodes.get(objectId(unit.object_type, unit.object_name)));
+index.objects.forEach((object, at) => {
+  if (object.object_type !== 'FUGR/F') return;
+  for (const element of objectData[at].elements) {
+    if (element.type.endsWith('/FF')) {
+      functionOwners.set(element.name.toUpperCase(), nodes.get(objectId(object.object_type, object.object_name)));
+    }
   }
-}
+});
 
 const outlines = index.objects.map((object, at) => ({ object, outline: objectData[at] }));
 const texts = await inLanes(units, async (unit, key) => ({
@@ -11596,14 +11827,21 @@ for (const { object, outline } of outlines) {
   localNames.set(objectId(object.object_type, object.object_name), names);
 }
 
+/** The function group whose main program \`name\` is — SAPL<group>, /NS/SAPL<group> in a namespace —, or undefined for another program. */
+function groupOfProgram(name) {
+  const cut = name.lastIndexOf('/') + 1;
+  const own = name.slice(cut);
+  return own.startsWith('SAPL') && own.length > 4 ? name.slice(0, cut) + own.slice(4) : undefined;
+}
+
 /** The node a use of \`name\` by \`kind\` reaches: an object of a type the use permits. */
 function target(kind, name) {
   if (kind === 'function') {
     const owner = functionOwners.get(name);
     if (owner !== undefined) return owner;
   }
-  if (kind === 'perform' && name.startsWith('SAPL')) {
-    const group = nodes.get(\`FUGR \${name.slice(4)}\`);
+  if (kind === 'perform') {
+    const group = nodes.get(\`FUGR \${groupOfProgram(name)}\`);
     if (group?.in_corpus) return group;
   }
   const types = KIND_TYPES[kind] ?? CLASS_OR_INTERFACE;
@@ -11618,6 +11856,15 @@ function target(kind, name) {
 }
 
 const edges = new Map();
+/** The edge between two nodes, made once, \`kind\` among its kinds: an object may use another in more than one way. */
+function edgeOf(from, to, kind) {
+  const key = \`\${from}\\n\${to}\`;
+  const edge = edges.get(key) ?? { from, to, kinds: [], sites: [] };
+  if (!edge.kinds.includes(kind)) edge.kinds.push(kind);
+  edges.set(key, edge);
+  return edge;
+}
+
 function addUses(fromId, site, text, segments) {
   const from = nodes.get(fromId);
   const local = localNames.get(fromId) ?? new Set();
@@ -11627,11 +11874,7 @@ function addUses(fromId, site, text, segments) {
       if (CLASS_KINDS.has(used.kind) && local.has(used.name)) continue;
       const to = target(used.kind, used.name);
       if (to === from) continue;
-      const key = \`\${from.id}\\n\${to.id}\`;
-      const edge = edges.get(key) ?? { from: from.id, to: to.id, kinds: [], sites: [] };
-      if (!edge.kinds.includes(used.kind)) edge.kinds.push(used.kind);
-      edge.sites.push({ unit: site, line: used.line, ...placeOf(segments, used.line) });
-      edges.set(key, edge);
+      edgeOf(from.id, to.id, used.kind).sites.push({ unit: site, line: used.line, ...placeOf(segments, used.line) });
     }
   }
 }
@@ -11666,7 +11909,7 @@ for (const object of index.objects) {
     nodes.set(to, { id: to, type: type.slice(0, 4), name, in_corpus: false, in_development: false, boundary: true });
   }
   const from = objectId(object.object_type, object.object_name);
-  edges.set(\`\${from}\\n\${to}\`, { from, to, kinds: ['enhancement'], sites: [] });
+  edgeOf(from, to, 'enhancement');
 }
 // A BAdI implementation is implemented by its classes: the edge to each.
 for (const object of index.objects) {
@@ -11678,7 +11921,7 @@ for (const object of index.objects) {
     if (!nodes.has(to)) {
       nodes.set(to, { id: to, type: to.slice(0, 4), name: implementation.slice(cut + 1), in_corpus: false, in_development: true, boundary: false });
     }
-    edges.set(\`\${from}\\n\${to}\`, { from, to, kinds: ['implementation'], sites: [] });
+    edgeOf(from, to, 'implementation');
   }
 }
 
@@ -11689,6 +11932,7 @@ const graph = {
   nodes: [...nodes.values()],
   edges: [...edges.values()],
   incomplete_units: incompleteUnits,
+  gaps,
 };
 const saved = await call(
   'WriteResource',
@@ -11706,11 +11950,12 @@ return {
   graph_uri: saved.uri,
   nodes: graph.nodes.length,
   edges: graph.edges.length,
+  gaps: gaps.length,
   stored_in: \`Stored in 1 resources of this session; read \${saved.uri} first.\`,
   resources: [
     {
       uri: saved.uri,
-      holds: \`the dependency graph: \${graph.nodes.length} objects, \${graph.edges.length} uses between them, each with its kinds and sites\`,
+      holds: \`the dependency graph: \${graph.nodes.length} objects, \${graph.edges.length} uses between them, each with its kinds and sites, and the \${gaps.length} gaps of the corpus, code it could not read\`,
     },
   ],
   next: [
@@ -12906,7 +13151,7 @@ return await answer({
  *   "description": "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read.",
  *   "properties": {
  *     "index": {"type": "string", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
- *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (\`CLAS <class> / method <method>\`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored."},
+ *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (\`CLAS <class> / method <method>\`); include, an include's name, with its namespace where it has one (\`/NS/INC\`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored."},
  *     "format": {"enum": ["json", "lines"], "description": "How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line \`# <unit>\` and then one line per line taken, \`<INCLUDE>:<line> <text>\` (\`+<unit line> <text>\` where no include is known), the shortest form to read or quote."}
  *   },
  *   "required": ["index", "take"]
@@ -12992,11 +13237,28 @@ function placeOf(segments, line) {
   return {};
 }
 
-/** Whether a segment's include is the one a take names, by name or URI, case ignored. */
+/** A text of an address decoded (\`%2f\` a slash), lower case; as it is where it is no encoded text. */
+function decoded(text) {
+  try {
+    return decodeURIComponent(text).toLowerCase();
+  } catch {
+    return text.toLowerCase();
+  }
+}
+
+/**
+ * Whether a segment's include is the one a take names, case ignored: by its
+ * URI, or by a name in it — decoded, as SAP encodes the slashes of a
+ * namespace —, a class's local include by its kind (…/includes/<kind>).
+ */
 function isInclude(segmentInclude, given) {
-  const held = String(segmentInclude ?? '').toLowerCase();
-  const wanted = String(given).toLowerCase();
-  return held === wanted || held.includes(\`/\${wanted}/\`);
+  if (segmentInclude === undefined || segmentInclude === null) return false;
+  const held = String(segmentInclude);
+  const wanted = decoded(String(given));
+  if (decoded(held) === wanted) return true;
+  const parts = held.split('/');
+  const source = parts.lastIndexOf('source');
+  return parts.slice(0, source === -1 ? parts.length : source).some((part) => part !== '' && decoded(part) === wanted);
 }
 
 /** Whether \`text\` holds \`pattern\`, case ignored: plain text, never a pattern language. */
@@ -23378,13 +23640,16 @@ interface, \`ZCL_X=>\` a class or an interface). A local class's name is no clas
 program or function of that name. The dynamic part of a call — a name held in a variable,
 \`(lv_name)\` — is no edge; the statement's other names are. An enhancement implementation has an edge
 \`enhancement\` to what it changes, and a BAdI implementation an edge \`implementation\` to each of
-its classes.
+its classes; where it also uses that object by name, the one edge has both kinds and the sites. A
+function group's main program (\`SAPL…\`, \`/NS/SAPL…\` in a namespace) stands for its group, and a
+function module for the group whose outline names it, read whole or not.
 
-It returns \`{ graph_uri, nodes, edges }\`: the URI of the graph and its counts.
+It returns \`{ graph_uri, nodes, edges, gaps }\`: the URI of the graph and its counts.
 
 It writes \`<corpus> / dependency graph\`: JSON \`{ corpus, index_uri, nodes, edges,
-incomplete_units }\` — \`incomplete_units\` the units the corpus could not read whole, read as far as
-they go. A node is
+incomplete_units, gaps }\` — \`incomplete_units\` the units the corpus could not read whole, read as far
+as they go; \`gaps\` what it could not read, as its index lists it: an object named there is missing
+from the corpus, not outside it. A node is
 \`{ id, type, name, in_corpus }\` (\`id\` \`<TYPE> <NAME>\`, or the name alone where the code does not
 tell a class from an interface); an edge is \`{ from, to, kinds, sites }\`, each site a unit and its
 line.
@@ -23409,7 +23674,7 @@ since its class is known at run time. The dynamic part of a call — a name held
 \`(lv_name)\` — is no edge; the statement's other calls are. A chain member's call is at the member's
 own line.
 
-It returns \`{ graph_uri, overview_uri, nodes, edges, unresolved }\`: the URIs of the graph and of
+It returns \`{ graph_uri, overview_uri, nodes, edges, unresolved, gaps }\`: the URIs of the graph and of
 its overview, and counts. Read the overview first: each object of the corpus with its units, its
 calls and its callers counted and the URI of its slice (and \`outside_uri\`, the objects it calls but
 did not read, each with its slice), \`<corpus> / call graph of <TYPE> <OBJECT>: its calls and
@@ -23417,10 +23682,11 @@ its callers\` — JSON \`{ object, units, calls, called_by }\`, the edges from i
 (unresolved calls marked). "Who calls X" is one read of X's slice, not of the whole graph.
 
 It writes \`<corpus> / call graph\`: JSON \`{ corpus, index_uri, nodes, edges, unresolved,
-incomplete_units }\`. A node is a unit, \`{ id, object_type, object_name, level, part, uri, in_corpus,
+incomplete_units, gaps }\`, \`gaps\` what the corpus could not read, as its index lists it. A node is a unit, \`{ id, object_type, object_name, level, part, uri, in_corpus,
 complete }\`, its \`id\` the unit's
 description up to the colon (\`CLAS ZCL_X / method RUN\`); a target outside the corpus is a node with
-\`in_corpus: false\` and no URI. An edge is \`{ from, to, kind, lines }\`.
+\`in_corpus: false\` and no URI. An edge is \`{ from, to, kind, sites }\`, each site a call: \`{ line, include, include_line }\`, the line
+of the unit, the include it is in and the line there; an unresolved call carries the same.
 
 ## excerpt
 
@@ -23431,7 +23697,9 @@ there. Use it to quote code already read: it reads only the corpus's resources, 
 - **\`take\`**: a list, each \`{ unit | include, from?, to?, pattern? }\`:
   - \`unit\` — a unit's id as the corpus names it (\`CLAS ZCL_X / method RUN\`); \`from\` and \`to\` are
     lines of the unit;
-  - \`include\` — an include's name or URI; \`from\` and \`to\` are lines of the include;
+  - \`include\` — an include's name, with its namespace where it has one (\`/NS/INC\`), a class's local
+    include by its kind (\`definitions\`, \`implementations\`, \`macros\`, \`testclasses\`), or its URI; \`from\`
+    and \`to\` are lines of the include;
   - \`pattern\` — a text a line must hold, case ignored (plain text, never a pattern language). With
     \`pattern\` and neither \`unit\` nor \`include\`, every unit of the corpus is searched: the search of
     code already read.
@@ -23513,8 +23781,8 @@ everything one object reaches, use \`corpus\`.
   and N more\`.
 - Example: \`{ classes: ['ZCL_MY_ORDER', 'ZCL_MY_STORE', 'ZCL_MY_FACTORY'] }\`.
 
-For each class it reads its metadata, its outline (SAP's parts view: each element with its include
-and lines) and its includes — the main source, the local definitions and implementations, the local
+For each class it reads its metadata, its outline (each element with its include and lines, no
+declaration text) and its includes — the main source, the local definitions and implementations, the local
 macros and the test classes —, once each; then each interface the classes implement, once. It writes:
 
 - \`CLAS <class> / overview: …\` — plain text, the class at a glance: its description, package,
@@ -23539,9 +23807,12 @@ macros and the test classes —, once each; then each interface the classes impl
   \`excerpt\`.
 
 Its declarations are cut by plain code from the statement SAP's outline places each element on: a
-chain's member, a structure from its \`BEGIN OF\` to its \`END OF\`. A class SAP does not answer is named
-in \`unread\` with SAP's words; an include a class lacks (SAP's 404) is no gap, another refusal is
-one in its overview.
+chain's member, a structure from its \`BEGIN OF\` to its \`END OF\`. A class whose metadata, outline or
+main source SAP does not answer is named in \`unread\` with SAP's words. A local include a class lacks
+(SAP's 404, and its outline names nothing there) is no gap; any other that was not read is one, and so
+are the lines of a unit the source read does not hold: such a unit is described as \`incomplete code\`
+(\`complete: false\`), or not written where none of it was read. The overview and the index list the
+gaps.
 
 It returns \`{ resources, next, unread? }\`: every resource it wrote with a line saying what it
 holds — each class's overview first, then its other resources —, then the interfaces and the index;

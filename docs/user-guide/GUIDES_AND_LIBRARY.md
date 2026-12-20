@@ -498,13 +498,16 @@ interface, `ZCL_X=>` a class or an interface). A local class's name is no class 
 program or function of that name. The dynamic part of a call — a name held in a variable,
 `(lv_name)` — is no edge; the statement's other names are. An enhancement implementation has an edge
 `enhancement` to what it changes, and a BAdI implementation an edge `implementation` to each of
-its classes.
+its classes; where it also uses that object by name, the one edge has both kinds and the sites. A
+function group's main program (`SAPL…`, `/NS/SAPL…` in a namespace) stands for its group, and a
+function module for the group whose outline names it, read whole or not.
 
-It returns `{ graph_uri, nodes, edges }`: the URI of the graph and its counts.
+It returns `{ graph_uri, nodes, edges, gaps }`: the URI of the graph and its counts.
 
 It writes `<corpus> / dependency graph`: JSON `{ corpus, index_uri, nodes, edges,
-incomplete_units }` — `incomplete_units` the units the corpus could not read whole, read as far as
-they go. A node is
+incomplete_units, gaps }` — `incomplete_units` the units the corpus could not read whole, read as far
+as they go; `gaps` what it could not read, as its index lists it: an object named there is missing
+from the corpus, not outside it. A node is
 `{ id, type, name, in_corpus }` (`id` `<TYPE> <NAME>`, or the name alone where the code does not
 tell a class from an interface); an edge is `{ from, to, kinds, sites }`, each site a unit and its
 line.
@@ -529,7 +532,7 @@ since its class is known at run time. The dynamic part of a call — a name held
 `(lv_name)` — is no edge; the statement's other calls are. A chain member's call is at the member's
 own line.
 
-It returns `{ graph_uri, overview_uri, nodes, edges, unresolved }`: the URIs of the graph and of
+It returns `{ graph_uri, overview_uri, nodes, edges, unresolved, gaps }`: the URIs of the graph and of
 its overview, and counts. Read the overview first: each object of the corpus with its units, its
 calls and its callers counted and the URI of its slice (and `outside_uri`, the objects it calls but
 did not read, each with its slice), `<corpus> / call graph of <TYPE> <OBJECT>: its calls and
@@ -537,10 +540,11 @@ its callers` — JSON `{ object, units, calls, called_by }`, the edges from its 
 (unresolved calls marked). "Who calls X" is one read of X's slice, not of the whole graph.
 
 It writes `<corpus> / call graph`: JSON `{ corpus, index_uri, nodes, edges, unresolved,
-incomplete_units }`. A node is a unit, `{ id, object_type, object_name, level, part, uri, in_corpus,
+incomplete_units, gaps }`, `gaps` what the corpus could not read, as its index lists it. A node is a unit, `{ id, object_type, object_name, level, part, uri, in_corpus,
 complete }`, its `id` the unit's
 description up to the colon (`CLAS ZCL_X / method RUN`); a target outside the corpus is a node with
-`in_corpus: false` and no URI. An edge is `{ from, to, kind, lines }`.
+`in_corpus: false` and no URI. An edge is `{ from, to, kind, sites }`, each site a call: `{ line, include, include_line }`, the line
+of the unit, the include it is in and the line there; an unresolved call carries the same.
 
 #### excerpt
 
@@ -551,7 +555,9 @@ there. Use it to quote code already read: it reads only the corpus's resources, 
 - **`take`**: a list, each `{ unit | include, from?, to?, pattern? }`:
   - `unit` — a unit's id as the corpus names it (`CLAS ZCL_X / method RUN`); `from` and `to` are
     lines of the unit;
-  - `include` — an include's name or URI; `from` and `to` are lines of the include;
+  - `include` — an include's name, with its namespace where it has one (`/NS/INC`), a class's local
+    include by its kind (`definitions`, `implementations`, `macros`, `testclasses`), or its URI; `from`
+    and `to` are lines of the include;
   - `pattern` — a text a line must hold, case ignored (plain text, never a pattern language). With
     `pattern` and neither `unit` nor `include`, every unit of the corpus is searched: the search of
     code already read.

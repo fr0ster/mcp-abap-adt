@@ -50,7 +50,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the reverse dependency graph (graph_uri, only where impact finished) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the reverse graph and the corpus overview to read, excerpt with the index filled in.",
+ *   "description": "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the whole record of the uses, the reverse dependency graph (graph_uri, only where impact finished) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the uses with their lines of code and the corpus overview to read, excerpt with the index filled in.",
  *   "properties": {
  *     "index_uri": {
  *       "type": "string"
@@ -289,7 +289,7 @@ if (args.targets !== undefined) {
   const target = args.targets[0];
   return await answer({
     label: `${target.type} ${target.name}${args.targets.length > 1 ? ` and ${args.targets.length - 1} more` : ''} / usages`,
-    first: impact.graph_uri,
+    first: impact.next[0].read,
     uris: { graph_uri: impact.graph_uri },
   });
 }
@@ -303,7 +303,7 @@ const impact = await run('impact', {
 
 return await answer({
   label: `${args.root.type} ${args.root.name} / change impact`,
-  first: impact?.graph_uri ?? corpus.overview_uri,
+  first: impact?.next[0].read ?? corpus.overview_uri,
   index: corpus.index_uri,
   uris: {
     index_uri: corpus.index_uri,

@@ -111,6 +111,11 @@ declare in `@output`
 - `next`: the steps that read on, each `{ read: <uri>, for }` (a resource to read) or
   `{ run: <script URI>, args, for }` (a library script to run, its arguments ready, a value in
   angle brackets the caller's), `for` one line saying what the step gives;
+- `evidence` (`impact`): in plain sentences made from the run's own counts, what is missing first, where the
+  result comes from and whether it is whole, what was read of how much, and where the knowledge of
+  the script ends; never more than the run established. `cautions`, only where one applies to the
+  result, each with the number of lines it applies to; the general limits of a method stay in the
+  header;
 - the data the next step needs: counts, the URIs a chain passes on (`index_uri`, `graph_uri`, …),
   the route a workaround took and its helper class.
 

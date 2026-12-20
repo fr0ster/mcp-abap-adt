@@ -348,24 +348,30 @@ It writes `<corpus> / excerpts`: JSON `{ corpus, index_uri, excerpts }`, each ex
 
 ## impact
 
-Answers: the impact of a development — what uses its objects, what uses those, and so on: the
-reverse dependency graph. Use it before a change, to see what it may touch. It reports the uses;
-the judgement of the impact stays with the reader.
+Answers: who uses an object, each use with its line number and its line of code — and, for a
+development, what uses its objects, what uses those, and so on: the reverse dependency graph. Use it
+to list every user of a class, a function module, an include, a table, …, and before a change, to
+see what it may touch. The script collects all of it itself — SAP's where-used list, the sources of
+the users, the lines — and builds the finished table: nothing is to be collected before it or read
+from SAP again after it. The judgement of the impact stays with the reader.
 
 - **Targets**, one of two:
   - `index` — a corpus index: the classes, interfaces and programs of its development, and the
     function modules of its development's function groups, are the targets (with what its
     development changes) — a standard object it read only to explain them, called or an outline
     one step outside, is not (its users are not the corpus's);
-  - `targets` — a list of `{ type, name }`, `type` one of `CLAS`, `INTF`, `PROG`, or `FUNC` for a
-    function module (named `GROUP|FM`, or with `group`, or its group found by a search). A target
+  - `targets` — a list of `{ type, name }`, `type` one of `CLAS`, `INTF`, `PROG`, `INCL` (an
+    include), `FUNC` for a function module (named `GROUP|FM`, or with `group`, or its group found
+    by a search), `FUGR`, `TABL/DT` (a table), `TABL/DS` (a structure), `TTYP`, `DTEL`, `DOMA`,
+    `DDLS` (a CDS view), `VIEW/DV` (a dictionary view), or the ADT code of any other type the
+    where-used list takes. A target
     given twice is one; a function module that is not found, or is in another group, is a gap and
     the other targets are searched.
 - **The development** (optional): `development`, the URI `development` answered, or else
   `packages`, `transports` and `namespace`, as the corpus takes them; by default the index's (a
   corpus with a development), else the one around the first target. A user inside the development
   is followed to the closure; a
-  user outside it is shown with its call site, marked a boundary, and its own users are not
+  user outside it is shown with its lines, marked a boundary, and its own users are not
   searched.
 - **`depth`** (optional) stops after that many hops of users.
 - Example: `{ targets: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }] }`, or
@@ -384,20 +390,40 @@ function group is read alone, not its whole group. Read by themselves, since no 
 them: function modules, and in core type groups and the local includes of a class. No tool reads the source of a Web Dynpro component, an
 enhancement and other types without a source tool: their lines are SAP's, below. Every line
 that names the target — the whole word, in either case, outside a comment, a literal too — is a
-call site, `found_by: 'name'`. So the users are SAP's, the line is found by name: a use through a
+use, `found_by: 'name'`. So the users are SAP's, the line is found by name: a use through a
 variable of the target's type is not listed beside it. For a usage whose source does not name the
 target, or could not be read, the lines are asked from SAP by the usages' own identifiers, four to
 a call: `found_by: 'sap'`, with the `element` (a method) where SAP names one, whose own lines the
-number may count. The sources give the lines only: none is stored or answered. The users that can themselves be used — classes, interfaces, programs,
+number may count. Of the sources only the lines of the uses' statements are stored. The users that can themselves be used — classes, interfaces, programs,
 includes, function modules, structures, tables, table types, data elements, CDS views — are the
 next hop's targets; each is asked once.
 
-It returns `{ graph_uri, targets, users, edges, gaps, boundary }`: the URI of the graph and its
-counts. A standard first target has no development of its own unless `packages`, `namespace` or
+It returns `evidence`, counts (`targets`, `users`, `edges`, `gaps`, `boundary`) and URIs.
+`evidence` says in sentences made from the run's counts what was established: what is missing, by
+name, first; the list the users come from and whether it holds as many usages as SAP counts; how
+many active sources were read of how many; how many lines were found and in which statements; and
+where the knowledge ends — a use SAP's list does not hold is not looked for. `cautions` is there only
+where one applies, with its number of lines: names that stand in a literal alone, lines of SAP's whose
+statement is not known. A standard first target has no development of its own unless `packages`, `namespace` or
 `development` give one: its direct users are shown and not followed.
 
-It writes `<targets> / reverse dependency graph`, `<targets>` the corpus's name or the first target:
-JSON `{ targets, development, lines, nodes, edges, gaps, by_depth }` (`lines`: how the lines were
+**The uses, as rows.** `uses_uri`, where one target has users, is all its uses,
+`<TYPE> <NAME> / uses: …`: JSON `{ target, rows, uses }`, one row per use in the order of SAP's list,
+ready for a table — `{ type, name, package, include, line, code }`, a function module with its
+`function_group`. `code` is the source's own line at that number, as written. The other lines of
+the ABAP statement it stands in are beside it, each `{ line, text }`: `before` and `after`; a row with
+neither holds the whole statement in `code`. The bounds are the statement's own, from its periods, its
+chain colon and commas, its literals and comments. Of a chain (`INCLUDE: a, b.`) the row has the lines
+of the keyword up to the colon and those of the part the use is in; `left_out` names the lines between
+that belong to other parts, `{ first_line, last_line }`. `note` says what is not known: a line of SAP's
+whose source was not read, a use not in code, a CDS source, native SQL.
+
+`overview_uri`, where several targets have users or the users are in several packages, is small: each
+target with its counts and the URI of its uses, whole and by the users' package. `gaps_uri`, where
+something is missing, lists what and why. Read the uses or the overview; the graph is for a script.
+
+It also writes the whole record, `<targets> / reverse dependency graph` (`graph_uri`), `<targets>` the
+corpus's name or the first target: JSON `{ targets, development, lines, nodes, edges, gaps, by_depth }` (`lines`: how the lines were
 found, in words; `by_depth`: the targets and users of each hop). A node is `{ id, type, name, package, depth,
 in_development, boundary }`, a part of a Web Dynpro component named `<COMPONENT>|<NAME>`; an edge is
 `{ target, user, package, include, line, statement, element, found_by }`, one per line a user uses
@@ -481,12 +507,13 @@ ends with its error. `gaps` says how many gaps each run states; they are in its 
 ## examine-change
 
 Give `root` and optionally `depth` to run `corpus` on an object, then run `impact` on
-its index. Read the reverse graph first and use `excerpt` on the index for evidence.
+its index. Read first what the answer names first — the overview of the uses, or the uses of the one
+object —, not the whole graph, and use `excerpt` on the index for evidence.
 
 For a list of direct users, give `targets`. The script runs `impact` directly with
-`depth: 1`. The graph records each usage with its include, line and statement where its place is
+`depth: 1`. Each use is a row with its include, line and line of code where its place is
 known; one without a place (a use not in code, a line SAP did not give) has the user alone, and the
-graph's `gaps` say which lines are missing.
+gaps say which lines are missing.
 
 Every answer has its counts and `runs_uri`, and the reverse graph URI (`graph_uri`) where `impact`
 finished. The root branch also returns the corpus URIs; where `impact` fails, they stand without a

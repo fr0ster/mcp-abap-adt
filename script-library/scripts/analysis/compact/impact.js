@@ -1,14 +1,22 @@
 /**
  * @script impact
- * @description Reverse dependency graph of a corpus or targets: what uses them,
- * with call sites; stores it in a session resource, returns its URI.
+ * @description Finds every object that uses the given one — a class (CLAS), interface (INTF),
+ * program (PROG), include (INCL), function module (FUNC) or group (FUGR), table (TABL/DT),
+ * structure (TABL/DS), table type (TTYP), data element (DTEL), domain (DOMA), CDS view (DDLS) or
+ * dictionary view (VIEW/DV) — and builds the finished table of the uses: object, type, package,
+ * include, line number, the line of code and the lines that complete its statement. The script
+ * itself collects all the data — SAP's where-used list, the active source of each user, the lines
+ * that name the object — and builds the table from it: the object's type and name are all it
+ * needs, and the table is ready to report. Inside a development also who uses the users (the
+ * reverse dependency graph, the impact of a change); stores the result in session resources,
+ * returns their URIs.
  * @input {
  *   "type": "object",
- *   "description": "The reverse dependency graph — the impact of a development: what uses the objects of a corpus, or of a list of targets, and what uses those, up to the full closure; each use with its using object, its package, and the include, line and statement it is on. The users are SAP's where-used list; a line is found by the target's name in the user's source, so an indirect use, through a variable of the target's type, is not listed beside it. Where the source does not name the target the lines are SAP's.",
+ *   "description": "Who uses an object, with the line of code of each use: for a list of targets, or for the objects of a corpus, and who uses those users, up to the full closure inside a development (the reverse dependency graph, the impact of a change). Each use has its using object's type, name and package, the include, the line number, the code of that line and the lines before and after it that complete its ABAP statement. The users are SAP's where-used list: a use the list does not hold is not looked for. A line is found by the target's name in the user's active source, a literal too, so an indirect use, through a variable of the target's type, is not listed beside it. Where the source does not name the target the lines are SAP's.",
  *   "properties": {
  *     "index": {"type": "string", "description": "With index: the URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets."},
- *     "targets": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search)."},
- *     "development": {"type": "string", "description": "The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace — the scope, given in its place. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched."},
+ *     "targets": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "With targets: the objects whose users are wanted, each { type, name }: type CLAS (class), INTF (interface), PROG (program), INCL (include), FUNC (function module, its name GROUP|FM, or the group found by a search), FUGR (function group), TABL/DT (table), TABL/DS (structure), TTYP (table type), DTEL (data element), DOMA (domain), DDLS (CDS view), VIEW/DV (dictionary view), or the ADT code of any other type the where-used list takes."},
+ *     "development": {"type": "string", "description": "The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace — the scope, given in its place. A user inside it is followed to the closure; a user outside it is shown with its lines, and its own users are not searched."},
  *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With a scope: the development's packages, each with its subpackages (default the first target's main package; none for a standard target)."},
  *     "transports": {"type": "array", "items": {"type": "string"}, "description": "With a scope: the development's transport requests (default those in the first target's version history in the core script; the compact script takes none by default)."},
  *     "namespace": {"type": "string", "description": "With a scope: the development's namespace (default the first target's)."},
@@ -18,8 +26,13 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URI of the graph resource and its counts. The graph is JSON { targets, development, lines, nodes, edges, gaps, by_depth } (lines: how the lines were found; by_depth: the targets and users of each hop), each edge { target, user, package, include, line, statement, element, found_by }: found_by 'name' (the line names the target), 'sap' (SAP's own line; with an element, a method, its number may count from there) or null (a use not in code, or a gap); read it with ReadResource. The judgement of the impact is the reader's. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, include, line, code, before, after } (a function module with its function_group): code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: each target with its counts and the URI of its rows, and of its rows by the users' package. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, each edge { target, user, package, include, line, statement, element, found_by }: found_by 'name' (the line names the target), 'sap' (SAP's own line; with an element, a method, its number may count from there) or null (a use not in code, or a gap). The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
  *   "properties": {
+ *     "evidence": {"type": "string", "description": "What the run established, from its own counts: what is missing first, where the list comes from and whether it is whole, the sources read, the lines found, and where its knowledge ends."},
+ *     "cautions": {"type": "array", "items": {"type": "string"}, "description": "Only where one applies to this result: each with the number of lines it applies to."},
+ *     "uses_uri": {"type": "string"},
+ *     "overview_uri": {"type": "string"},
+ *     "gaps_uri": {"type": "string"},
  *     "graph_uri": {"type": "string"},
  *     "targets": {"type": "integer"},
  *     "users": {"type": "integer"},
@@ -30,7 +43,7 @@
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"}
  *   },
- *   "required": ["graph_uri", "targets", "users", "edges", "gaps", "boundary", "stored_in", "resources", "next"]
+ *   "required": ["evidence", "graph_uri", "targets", "users", "edges", "gaps", "boundary", "stored_in", "resources", "next"]
  * }
  * @calls ReadResource
  * @calls HandlerSystem where_used
@@ -536,7 +549,18 @@ async function developmentArg(root) {
 const gaps = [];
 
 /** The types where-used is asked for, by what a caller names. */
-const TARGET_TYPES = { CLAS: 'CLAS/OC', INTF: 'INTF/OI', PROG: 'PROG/P', FUNC: 'FUGR/FF' };
+const TARGET_TYPES = {
+  CLAS: 'CLAS/OC',
+  INTF: 'INTF/OI',
+  PROG: 'PROG/P',
+  INCL: 'PROG/I',
+  FUNC: 'FUGR/FF',
+  FUGR: 'FUGR/F',
+  DTEL: 'DTEL/DE',
+  DOMA: 'DOMA/DD',
+  TTYP: 'TTYP/DA',
+  DDLS: 'DDLS/DF',
+};
 
 /** A where-used target: { object_type, object_name }, a function module as GROUP|FM. */
 const targetKey = (target) => `${target.object_type} ${target.object_name}`;
@@ -682,6 +706,13 @@ function inWebDynpro(item) {
   return String(item?.object_type).split('/')[0] === 'WDYN';
 }
 
+/** A target's name in its parts: `{ name }`, with the function group of a module, the component of a Web Dynpro part. */
+function namedParts(type, name) {
+  const cut = name.indexOf('|');
+  if (cut === -1) return { name };
+  return { name: name.slice(cut + 1), [type === 'FUGR/FF' ? 'function_group' : 'component']: name.slice(0, cut) };
+}
+
 /** The id of a user of an answer, its node's and its edges'. */
 function idOfUser(item) {
   const target = asTarget(item);
@@ -764,10 +795,16 @@ function sourceOf(item) {
   return String(item.reference_uri ?? '').split('#')[0].split('?')[0];
 }
 
+/** The main program of a function group: SAPL<group>, in the group's namespace. */
+function mainProgramOf(group) {
+  const cut = group.lastIndexOf('/') + 1;
+  return `${group.slice(0, cut)}SAPL${group.slice(cut)}`;
+}
+
 /**
- * The read that answers a source, by the source's address: `{ source, address,
+ * The read that answers a source, by the source's address: `{ source, include, address,
  * tool, input, together, cds }`, `source` the same for one source however its
- * address is spelled, `together` false for a read batch mode does not
+ * address is spelled, `include` the name of the include it is, `together` false for a read batch mode does not
  * record (the function modules, whose group is checked first), `cds` for a source in CDS words. Undefined where no tool
  * reads the address (a Web Dynpro controller, an enhancement, …).
  */
@@ -785,6 +822,7 @@ function readOf(address) {
   const main = address.endsWith('/source/main') ? address : `${address}/source/main`;
   const read = (object_type, input, more) => ({
     source: `${object_type} ${JSON.stringify(input)}`,
+    include: name,
     address: main,
     tool: 'HandlerGet',
     input: { object_type, part: 'source', ...input },
@@ -803,7 +841,7 @@ function readOf(address) {
         MACROS: 'LOCAL_MACROS',
         TESTCLASSES: 'LOCAL_TEST_CLASS',
       }[inner];
-      return type === undefined ? undefined : read(type, { class_name: name }, { address });
+      return type === undefined ? undefined : read(type, { class_name: name }, { include: `${name} (${inner.toLowerCase()})`, address });
     }
     case 'OO INTERFACES':
       return read('INTERFACE', { interface_name: name });
@@ -812,49 +850,244 @@ function readOf(address) {
     case 'PROGRAMS INCLUDES':
       return read('INCLUDE', { include_name: name });
     case 'FUNCTIONS GROUPS':
-      if (part === 'INCLUDES') return read('INCLUDE', { include_name: inner });
+      if (part === 'INCLUDES') return read('INCLUDE', { include_name: inner }, { include: inner });
       if (part === 'FMODULES') {
-        return read('FUNCTION_MODULE', { function_group_name: name, function_module_name: inner }, { together: false });
+        return read('FUNCTION_MODULE', { function_group_name: name, function_module_name: inner }, { include: inner, together: false });
       }
-      return read('FUNCTION_GROUP', { function_group_name: name });
+      return read('FUNCTION_GROUP', { function_group_name: name }, { include: mainProgramOf(name) });
     case 'BO BEHAVIORDEFINITIONS':
       return read('BEHAVIOR_DEFINITION', { behavior_definition_name: name }, { cds: true });
     case 'DDIC TYPEGROUPS':
       return read('TYPE_GROUP', { type_group_name: name });
     case 'DDIC DDL':
-      return read('DDL', { ddl_name: part }, { cds: true });
+      return read('DDL', { ddl_name: part }, { include: part, cds: true });
     case 'DDIC DDLX':
-      return read('METADATA_EXTENSION', { metadata_extension_name: part }, { cds: true });
+      return read('METADATA_EXTENSION', { metadata_extension_name: part }, { include: part, cds: true });
     case 'DDIC SRVD':
-      return read('SERVICE_DEFINITION', { service_definition_name: part }, { cds: true });
+      return read('SERVICE_DEFINITION', { service_definition_name: part }, { include: part, cds: true });
     default:
       return undefined;
   }
 }
 
-/** Where the comment of an ABAP line starts: a `*` in column 1, a `"` outside a literal; its end without one. */
-function commentAt(line) {
-  if (line.startsWith('*')) return 0;
-  // The literals open at a place: ' and `, a string template |, and the code { in one.
-  const open = [];
+/** What opens a literal, a string template or a comment in a line of ABAP. */
+const OPENING = ["'", '`', '|', '"'];
+
+/** The periods, colons and commas of a line that is code alone, each `{ char, at }`, in order. */
+function marksIn(line) {
+  const marks = [];
+  for (const char of ['.', ':', ',']) {
+    for (let at = line.indexOf(char); at !== -1; at = line.indexOf(char, at + 1)) marks.push({ char, at });
+  }
+  return marks.length > 1 ? marks.sort((a, b) => a.at - b.at) : marks;
+}
+
+/**
+ * One line of ABAP, read by plain code: `{ end, marks, literals }` — `end`
+ * where its comment starts (a `*` in column 1, a `"` outside a literal), its
+ * length without one; `marks` the periods, colons and commas of its code,
+ * each `{ char, at }`; `literals` the stretches of text in literals, each
+ * `[from, to]`. `open` is what stands open at its start and is left as it
+ * stands at its end: only the code inside a string template, `{ … }`, goes on
+ * over a line's end.
+ */
+function readLine(line, open) {
+  if (line.startsWith('*')) return { end: 0, marks: [], literals: [] };
+  // The most lines hold no literal and no comment: their marks are found at once.
+  if (open.length === 0 && !OPENING.some((char) => line.includes(char))) return { end: line.length, marks: marksIn(line), literals: [] };
+  const marks = [];
+  const literals = [];
+  let end = line.length;
+  let text = 0;
   for (let at = 0; at < line.length; at += 1) {
     const char = line[at];
     const within = open[open.length - 1];
     if (within === "'" || within === '`') {
-      if (char === within) open.pop();
+      if (char === within) {
+        open.pop();
+        literals.push([text, at]);
+      }
     } else if (within === '|') {
       if (char === '\\') at += 1;
-      else if (char === '|') open.pop();
-      else if (char === '{') open.push(char);
+      else if (char === '|' || char === '{') {
+        literals.push([text, at]);
+        if (char === '|') open.pop();
+        else open.push(char);
+      }
     } else if (char === '"') {
-      return at;
+      end = at;
+      break;
     } else if (char === "'" || char === '`' || char === '|') {
       open.push(char);
+      text = at + 1;
     } else if (char === '}' && within === '{') {
       open.pop();
+      text = at + 1;
+    } else if (within === undefined && (char === '.' || char === ':' || char === ',')) {
+      marks.push({ char, at });
     }
   }
-  return line.length;
+  if (open.length > 0 && open[open.length - 1] !== '{') open.length = 0;
+  return { end, marks, literals };
+}
+
+/** The blocks of code that is not ABAP, by the word of the line that ends each. */
+function foreignAfter(words) {
+  if (words[0] === 'EXEC' && words[1] === 'SQL') return 'ENDEXEC';
+  const by = words.indexOf('BY');
+  return words[0] === 'METHOD' && by !== -1 && words[by + 1] === 'DATABASE' ? 'ENDMETHOD' : undefined;
+}
+
+/**
+ * The statements of an ABAP source around its line `near`, in order: those
+ * from the nearest line above that holds a period — from the first line in a
+ * source with native SQL (`mixed`), whose blocks are told from above — to the
+ * end of the one `near` is in. Each `{ from, last, parts, foreign }` — `from` its first place `{ line, at }`, `last` its last line,
+ * the one of its period; `parts`, of a chain, what its colon and its commas
+ * divide, each with its own `from` and `last`, and `colon` its place;
+ * `foreign` for a block of native SQL, whose statements are not told apart.
+ * `read` is what `readLine` gave of each line.
+ */
+function statementsOf({ lines, read, mixed }, near) {
+  let first = mixed ? 0 : near - 1;
+  while (first > 0 && !read[first].marks.some((mark) => mark.char === '.')) first -= 1;
+  const statements = [];
+  let current;
+  let ends;
+  const begun = (from) => {
+    current = { from, last: from.line };
+    statements.push(current);
+  };
+  for (let line = Math.max(first, 0); line < lines.length && (line <= near || current !== undefined); line += 1) {
+    const { end, marks } = read[line];
+    const code = lines[line].slice(0, end);
+    if (ends !== undefined) {
+      if (!code.trim().toUpperCase().startsWith(ends)) {
+        if (current === undefined) begun({ line, at: 0 });
+        current.foreign = true;
+        current.last = line;
+        continue;
+      }
+      ends = undefined;
+      current = undefined;
+    }
+    let at = 0;
+    for (const mark of [...marks, { at: end }]) {
+      const stretch = code.slice(at, mark.at);
+      const held = stretch.trimStart();
+      if (held !== '') {
+        const from = { line, at: mark.at - held.length };
+        if (current === undefined) begun(from);
+        const part = current.parts?.[current.parts.length - 1];
+        if (part !== undefined) part.from ??= from;
+      }
+      at = mark.at + 1;
+      if (current === undefined) continue;
+      const part = current.parts?.[current.parts.length - 1];
+      if (held !== '' || mark.char !== undefined) {
+        current.last = line;
+        if (part?.from !== undefined) part.last = line;
+      }
+      if (mark.char === ':' && current.parts === undefined) {
+        current.colon = { line, at: mark.at };
+        current.parts = [{}];
+      } else if (mark.char === ',' && current.parts !== undefined) {
+        current.parts.push({});
+      } else if (mark.char === '.') {
+        const words = codeFrom(lines, read, current, line).split(' ').filter((word) => word !== '');
+        ends = foreignAfter(words.map((word) => (word.endsWith('.') ? word.slice(0, -1) : word)));
+        current = undefined;
+      }
+    }
+  }
+  return statements;
+}
+
+/** The code of `statement` up to the end of line `last`, upper case, its comments left out. */
+function codeFrom(lines, read, statement, last = statement.last) {
+  const { line: first, at } = statement.from;
+  return lines
+    .slice(first, last + 1)
+    .map((line, offset) => line.slice(offset === 0 ? at : 0, read[first + offset].end).trim())
+    .join(' ')
+    .toUpperCase();
+}
+
+/** Whether the place `one` is at or before `other`. */
+const upTo = (one, other) => one.line < other.line || (one.line === other.line && one.at <= other.at);
+
+/**
+ * A source's lines as they are looked through: `{ lines, code, cds, read,
+ * mixed }`. `code` is each line upper case with its comment left out; `mixed`
+ * whether native SQL may stand in it.
+ */
+function sourceIn(text, cds) {
+  const lines = text.split('\n');
+  if (cds) return { lines, cds, code: codeOfCds(lines) };
+  const open = [];
+  const read = lines.map((line) => readLine(line, open));
+  const code = lines.map((line, at) => line.slice(0, read[at].end).toUpperCase());
+  return { lines, cds, code, read, mixed: code.some((line) => line.includes('EXEC SQL') || line.includes('BY DATABASE')) };
+}
+
+/** The statement of `source` that the place `{ line, at }` is in; undefined where it is in none. */
+function statementAt(source, place) {
+  const found = statementsOf(source, place.line).findLast((each) => upTo(each.from, place));
+  return found !== undefined && place.line <= found.last ? found : undefined;
+}
+
+/** The stretches of lines, each `[first, last]`, that make up `statement` around `place`: of a chain, its keyword up to the colon and the part the place is in. */
+function stretchesOf(statement, place) {
+  if (statement.parts === undefined || upTo(place, statement.colon)) return [[statement.from.line, statement.last]];
+  const part = statement.parts.findLast((each) => each.from !== undefined && upTo(each.from, place));
+  return [
+    [statement.from.line, statement.colon.line],
+    [part.from.line, part.last],
+  ];
+}
+
+/**
+ * The line `line` (from 0) of `source` as a use: `{ code, before, after,
+ * left_out, note }` — the line as it is written, the other lines of the
+ * statement each place of `places` (columns of the line) is in, and the
+ * stretches of lines between them that belong to other parts of a chain.
+ */
+function lineOfUse(source, line, places) {
+  const use = { code: source.lines[line] };
+  if (source.cds) return { ...use, note: 'a CDS source: it has no ABAP statement' };
+  const wanted = new Set([line]);
+  for (const at of places) {
+    const statement = statementAt(source, { line, at });
+    if (statement?.foreign) return { ...use, note: 'in native SQL: where its statement begins and ends is not known' };
+    if (statement === undefined) continue;
+    for (const [first, last] of stretchesOf(statement, { line, at })) {
+      for (let each = first; each <= last; each += 1) wanted.add(each);
+    }
+  }
+  const all = [...wanted].sort((a, b) => a - b);
+  const shown = (each) => ({ line: each + 1, text: source.lines[each] });
+  const before = all.filter((each) => each < line).map(shown);
+  const after = all.filter((each) => each > line).map(shown);
+  const leftOut = [];
+  all.forEach((each, at) => {
+    const previous = all[at - 1];
+    if (previous !== undefined && each > previous + 1) leftOut.push({ first_line: previous + 2, last_line: each });
+  });
+  return {
+    ...use,
+    ...(before.length === 0 ? {} : { before }),
+    ...(after.length === 0 ? {} : { after }),
+    ...(leftOut.length === 0 ? {} : { left_out: leftOut }),
+  };
+}
+
+/** The word a statement's `code` opens with (INCLUDE, DATA, …); `other` for one that opens with no keyword (an assignment, a call). */
+function keywordOf(code) {
+  let end = 0;
+  while (end < code.length && code[end] >= 'A' && code[end] <= 'Z') end += 1;
+  const next = code[end];
+  const ended = next === undefined || next === ' ' || next === ':' || next === '.';
+  return end === 0 || !ended || code.slice(end).trimStart().startsWith('=') ? 'other' : code.slice(0, end);
 }
 
 /** Whether `char` can be part of an ABAP name: a letter, a digit, `_`, or the `/` of a namespace. */
@@ -863,9 +1096,8 @@ function ofName(char) {
   return char === '_' || char === '/' || (char >= '0' && char <= '9') || char.toLowerCase() !== char.toUpperCase();
 }
 
-/** The code of a source's lines, upper case, comments left out: ABAP's, or CDS's (`//`, `--`, and the block form over lines). */
-function codeOfLines(lines, cds) {
-  if (!cds) return lines.map((line) => line.slice(0, commentAt(line)).toUpperCase());
+/** The code of a CDS source's lines, upper case, its comments left out (`//`, `--`, and the block form over lines). */
+function codeOfCds(lines) {
   let block = false;
   return lines.map((line) => {
     let code = '';
@@ -892,12 +1124,44 @@ function codeOfLines(lines, cds) {
   });
 }
 
-/** Whether `code`, a line without its comment, names `name`: the whole word; a literal counts. */
-function names(code, name) {
+/** Where `code`, a line without its comment, names `name`, each by its column: the whole word; a literal counts. */
+function placesOf(code, name) {
+  const places = [];
   for (let at = code.indexOf(name); at !== -1; at = code.indexOf(name, at + 1)) {
-    if (!ofName(code[at - 1]) && !ofName(code[at + name.length])) return true;
+    if (!ofName(code[at - 1]) && !ofName(code[at + name.length])) places.push(at);
   }
-  return false;
+  return places;
+}
+
+/**
+ * The lines of `source` that name `target`, each a site: its place, the line
+ * as a use, the `keyword` of its statement, and `literal` where the name
+ * stands in literals alone — the name in a CALL FUNCTION is the call itself.
+ */
+function sitesIn(source, read, target) {
+  const name = target.object_name.slice(target.object_name.indexOf('|') + 1).toUpperCase();
+  const found = [];
+  source.code.forEach((code, line) => {
+    const places = placesOf(code, name);
+    if (places.length === 0) return;
+    const statement = source.cds ? undefined : statementAt(source, { line, at: places[0] });
+    const opening = statement === undefined ? '' : codeFrom(source.lines, source.read, statement);
+    const called = target.object_type === 'FUGR/FF' && opening.startsWith('CALL FUNCTION');
+    found.push({
+      include: read.address,
+      line: line + 1,
+      statement: source.lines[line].trim(),
+      element: null,
+      found_by: 'name',
+      use: lineOfUse(source, line, places),
+      keyword: source.cds ? 'CDS' : keywordOf(opening),
+      literal:
+        !source.cds &&
+        !called &&
+        places.every((at) => source.read[line].literals.some(([from, to]) => from <= at && at < to)),
+    });
+  });
+  return found;
 }
 
 /** The key of one source read for one target. */
@@ -911,8 +1175,8 @@ async function readAlone(read, key) {
 }
 
 /**
- * The lines that name each target in the sources its users use it in: a map
- * readKey → sites. Each distinct source of the hop is read once, whatever
+ * The lines that name each target in the sources its users use it in: `{ sites,
+ * sources }`, `sites` a map readKey → sites, `sources` a map source → its lines. Each distinct source of the hop is read once, whatever
  * number of usages and targets it has, and searched here. The sources are
  * divided evenly over the keys 0..parallel-1, each key's read together in one
  * request (measured on premise, 2026-12-20, the sources of 283 users: 4 s;
@@ -922,10 +1186,13 @@ async function readAlone(read, key) {
  */
 async function linesByName(pairs) {
   const wanted = new Map();
-  for (const { target, usages } of pairs) {
+  for (const { target, user, usages } of pairs) {
     for (const usage of usages) {
       const read = inCode(usage) ? readOf(sourceOf(usage)) : undefined;
-      if (read === undefined) continue;
+      if (read === undefined) {
+        if (inCode(usage)) facts.noReader.add(idOfUser(user));
+        continue;
+      }
       if (!wanted.has(read.source)) wanted.set(read.source, { read, targets: new Map() });
       wanted.get(read.source).targets.set(targetKey(target), target);
     }
@@ -954,22 +1221,20 @@ async function linesByName(pairs) {
     }
   });
   const sites = new Map();
+  const sources = new Map();
   for (const [source, { read, targets }] of wanted) {
+    facts.sources.add(source);
     const text = texts.get(source);
     if (typeof text !== 'string') continue;
-    const lines = text.split('\n');
-    const code = codeOfLines(lines, read.cds);
+    facts.read.add(source);
+    const looked = sourceIn(text, read.cds);
+    sources.set(source, looked);
     for (const target of targets.values()) {
-      const name = target.object_name.slice(target.object_name.indexOf('|') + 1).toUpperCase();
-      const found = [];
-      lines.forEach((line, at) => {
-        if (!names(code[at], name)) return;
-        found.push({ include: read.address, line: at + 1, statement: line.trim(), element: null, found_by: 'name' });
-      });
+      const found = sitesIn(looked, read, target);
       if (found.length > 0) sites.set(readKey(target, source), found);
     }
   }
-  return sites;
+  return { sites, sources };
 }
 
 /** The method or other element a snippet's URI names (`…#type=…;name=<element>;…`): its lines may count from there. */
@@ -985,15 +1250,33 @@ function elementOf(uri) {
 }
 
 /**
- * The call sites of every pair of a target and its user, in the pairs' order:
+ * SAP's own line as a use: the source's line at that number where the source
+ * was read and holds SAP's text there; else the text SAP gave, its
+ * statement's other lines not known.
+ */
+function useOfSap(source, { line, statement, element }) {
+  const at = line === null ? undefined : source?.lines[line - 1];
+  if (element === null && at !== undefined && at.trim() === statement) {
+    return lineOfUse(source, line - 1, [at.length - at.trimStart().length]);
+  }
+  const counts = element === null ? '' : `, and its number may count from the start of ${element}`;
+  return {
+    code: statement,
+    note: `SAP's line${source === undefined ? ', the source was not read' : ''}: the other lines of its statement are not known${counts}`,
+  };
+}
+
+/**
+ * The lines of every pair of a target and its user, in the pairs' order:
  * `{ sites, absent }`. A site is a line that names the target in the source
  * the usage is in (`found_by: 'name'`); for a usage whose source names it
  * nowhere, or was not read, SAP's own lines (`found_by: 'sap'`). `absent`:
  * why a usage in code has neither.
  */
 async function sitesOf(pairs) {
-  const byName = await linesByName(pairs);
-  const namedIn = (target, usage) => byName.get(readKey(target, readOf(sourceOf(usage))?.source ?? ''));
+  const { sites: byName, sources } = await linesByName(pairs);
+  const sourceKeyOf = (usage) => readOf(sourceOf(usage))?.source ?? '';
+  const namedIn = (target, usage) => byName.get(readKey(target, sourceKeyOf(usage)));
   const unnamed = (target) => (usage) => inCode(usage) && namedIn(target, usage) === undefined;
   const lines = await linesOf(pairs.flatMap(({ target, usages }) => usages.filter(unnamed(target))));
   return pairs.map(({ target, usages }) => {
@@ -1017,18 +1300,54 @@ async function sitesOf(pairs) {
         absent.get(key).usages.push(usage.reference_uri ?? null);
       }
       for (const snippet of lines.get(usage.object_identifier)?.snippets ?? []) {
-        const place = placeOfSnippet(snippet.uri);
-        const statement = snippet.content.trim();
-        const key = JSON.stringify([snippet.uri.split('start=')[0], place.line, statement]);
-        if (!sites.has(key)) sites.set(key, { ...place, statement, element: elementOf(snippet.uri), found_by: 'sap' });
+        const site = { ...placeOfSnippet(snippet.uri), statement: snippet.content.trim(), element: elementOf(snippet.uri), found_by: 'sap' };
+        const key = JSON.stringify([snippet.uri.split('start=')[0], site.line, site.statement]);
+        if (!sites.has(key)) sites.set(key, { ...site, use: useOfSap(sources.get(sourceKeyOf(usage)), site) });
       }
     }
     return { sites: [...sites.values()], absent: [...absent.values()] };
   });
 }
 
+/**
+ * What the run established, for the answer's evidence: the lists read, the
+ * usages SAP counts and its lists hold, the users they name (`noReader`:
+ * those in a source no tool reads), the sources the uses are in and those
+ * read, and the uses by kind.
+ */
+const facts = {
+  /** The targets whose list was read, by key. */
+  listed: [],
+  counted: 0,
+  held: 0,
+  users: new Set(),
+  noReader: new Set(),
+  sources: new Set(),
+  read: new Set(),
+  named: 0,
+  bySap: 0,
+  notInCode: 0,
+  literals: 0,
+  unbounded: 0,
+  keywords: new Map(),
+};
+
+/** Counts a site in `facts`. */
+function tally(site) {
+  if (site.found_by === 'sap') {
+    facts.bySap += 1;
+    if (site.use.note !== undefined) facts.unbounded += 1;
+    return;
+  }
+  facts.named += 1;
+  if (site.literal) facts.literals += 1;
+  facts.keywords.set(site.keyword, (facts.keywords.get(site.keyword) ?? 0) + 1);
+}
+
 const nodes = new Map();
 const edges = [];
+/** Each target's uses as rows, by its key, in the order of SAP's list. */
+const usesOf = new Map();
 const byDepth = [];
 const visited = new Set();
 for (const root of roots) {
@@ -1088,6 +1407,9 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
       gaps.push({ target: targetKey(target), code: error.code, message: error.message });
     }
     const { references_sap: counted, references_returned: returned } = query.totals;
+    if ((query.errors ?? []).length === 0) facts.listed.push(targetKey(target));
+    facts.counted += counted;
+    facts.held += returned;
     if (counted > returned) {
       gaps.push({ target: targetKey(target), code: 'usages_missing', message: `SAP counts ${counted} usages, its list holds ${returned}` });
     }
@@ -1113,6 +1435,7 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
     const userTarget = asTarget(user);
     const userId = idOfUser(user);
     usersAt.add(userId);
+    facts.users.add(userId);
     const within = userInside(user);
     if (!nodes.has(userId)) {
       nodes.set(userId, {
@@ -1125,12 +1448,36 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
         boundary: !within,
       });
     }
-    // An edge per site; a user with none has one edge without a place.
+    // An edge per site; a user with none has one edge without a place. The
+    // same as a row: the target's uses, in the order of SAP's list.
     const { sites, absent } = found[at];
     const edge = { target: targetKey(target), user: userId, package: user.package ?? null };
     for (const gap of absent) gaps.push({ target: edge.target, user: userId, ...gap });
-    for (const site of sites.length > 0 ? sites : [{ include: null, line: null, statement: null, element: null, found_by: null }]) {
-      edges.push({ ...edge, ...site });
+    const rows = usesOf.get(edge.target) ?? [];
+    usesOf.set(edge.target, rows);
+    const using = {
+      type: user.object_type,
+      ...namedParts(user.object_type, userTarget?.object_name ?? user.object_name),
+      package: edge.package,
+      ...(within ? { in_development: true } : {}),
+    };
+    for (const site of sites) {
+      const { include, line, statement, element, found_by } = site;
+      tally(site);
+      edges.push({ ...edge, include, line, statement, element, found_by });
+      const { code, ...more } = site.use;
+      rows.push({ ...using, include: include === null ? null : (readOf(include)?.include ?? include), line, ...(element === null ? {} : { element }), code, ...more });
+    }
+    if (sites.length === 0) {
+      if (absent.length === 0) facts.notInCode += 1;
+      edges.push({ ...edge, include: null, line: null, statement: null, element: null, found_by: null });
+      rows.push({
+        ...using,
+        include: null,
+        line: null,
+        code: null,
+        note: absent.length === 0 ? 'not in code: an object of its type holds no ABAP' : absent.map((gap) => gap.message).join('; '),
+      });
     }
     // A user outside the development is shown with its call site; its own users are not searched.
     if (within && userTarget !== undefined && FOLLOWED.has(userTarget.object_type) && !visited.has(userId)) {
@@ -1145,7 +1492,7 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
 /** `gaps`, each once: a gap carried on from a resource may be found again here. */
 const distinctGaps = (gaps) => [...new Map(gaps.map((gap) => [JSON.stringify(gap), gap])).values()];
 
-/** How the lines were found, in the graph and in the answer. */
+/** How the lines were found, in the graph. */
 const LINES_NOTE =
   "the users are SAP's; a line with found_by 'name' names the target in the user's source (a literal too), so an indirect use through a variable is not listed; a line with found_by 'sap' is SAP's own, where the source does not name the target";
 
@@ -1158,36 +1505,197 @@ const graph = {
   gaps: distinctGaps([...gaps, ...developmentGaps]),
   by_depth: byDepth,
 };
-const saved = await call(
-  'WriteResource',
-  {
-    kind: 'transfer',
-    text: JSON.stringify(graph),
-    description: `${label} / reverse dependency graph`,
-    mime_type: 'application/json',
-  },
-  0,
-);
+
+// ---- what the run established ------------------------------------------------------
+
+const some = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+
+/** The gaps of a use of a target, by code; any other of `gaps` is a list not read. */
+const USE_GAPS = new Set(['usages_missing', 'user_unresolved', 'lines_failed', 'line_absent']);
+const keysOf = (found, key) => [...new Set(found.map((gap) => gap[key]))];
+const unlisted = keysOf(gaps.filter((gap) => !USE_GAPS.has(gap.code)), 'target');
+const lineless = keysOf(gaps.filter((gap) => gap.code === 'lines_failed' || gap.code === 'line_absent'), 'user');
+const unresolved = gaps.filter((gap) => gap.code === 'user_unresolved').length;
+
+/** What the result lacks, each as a phrase that names it. */
+function missingOf() {
+  const missing = [];
+  if (unlisted.length > 0) missing.push(`no where-used list of ${unlisted.join(', ')}`);
+  for (const gap of gaps) {
+    if (gap.code === 'usages_missing') missing.push(`of ${gap.target} ${gap.message}`);
+  }
+  if (unresolved > 0) missing.push(`SAP names no object for ${some(unresolved, 'usage')}`);
+  if (lineless.length > 0) missing.push(`a line is missing for the use in ${lineless.join(', ')}`);
+  if (developmentGaps.length > 0) {
+    missing.push(`${some(distinctGaps(developmentGaps).length, 'read')} of the development failed, so a user may belong to it and not be followed`);
+  }
+  return missing;
+}
+
+/** The evidence: what the run established, in sentences made from its counts, and where its knowledge ends. */
+function evidenceOf() {
+  const said = [];
+  const missing = missingOf();
+  if (missing.length > 0) said.push(`Partial: ${missing.join('; ')}.`);
+  const users = facts.users.size;
+  const hops = byDepth.length;
+  if (facts.listed.length === 0) said.push('No where-used list was read.');
+  else {
+    const lists =
+      facts.listed.length === 1
+        ? `SAP's where-used list of ${facts.listed[0]} names`
+        : `SAP's where-used lists of ${facts.listed.length} objects${hops > 1 ? `, over ${hops} hops,` : ''} name`;
+    const whole = facts.counted === facts.held ? ', as many as SAP counts' : '';
+    said.push(users === 0 ? `${lists} no user.` : `${lists} ${some(users, 'user')} in ${some(facts.held, 'usage')}${whole}.`);
+  }
+  const named = [...facts.keywords].sort((a, b) => b[1] - a[1]);
+  const kinds =
+    named.length === 1 && named[0][0] !== 'other'
+      ? `${facts.named === 1 ? '' : 'all '}in ${named[0][0]} ${facts.named === 1 ? 'statement' : 'statements'}`
+      : named.map(([word, count]) => `${count} ${word === 'other' ? 'with no keyword, as a call or an assignment' : word}`).join(', ');
+  if (facts.sources.size > 0) {
+    const all = facts.read.size === facts.sources.size && facts.noReader.size === 0;
+    said.push(
+      `${all ? 'The active source of every use was read' : 'Active sources of the uses read'}: ${facts.read.size} of ${facts.sources.size}. ${some(facts.named, 'line')} in them ${facts.named === 1 ? 'names' : 'name'} the object used${facts.named === 0 ? '' : ` (${kinds})`}.`,
+    );
+  }
+  if (facts.noReader.size > 0) said.push(`${some(facts.noReader.size, 'user is', 'users are')} in a source no tool reads.`);
+  if (facts.bySap > 0) said.push(`${some(facts.bySap, 'line is', 'lines are')} SAP's own, where the source was not read or does not name the object.`);
+  if (facts.notInCode > 0) said.push(`${some(facts.notInCode, 'use is', 'uses are')} in an object without code and ${facts.notInCode === 1 ? 'has' : 'have'} no line.`);
+  if (facts.named + facts.bySap > 0 && lineless.length === 0) said.push('No user in code is without its line.');
+  if (users > 0) {
+    const outside = graph.nodes.filter((node) => node.boundary).length;
+    if (hops === 1) said.push('Who uses these users was not searched.');
+    else if (outside > 0) said.push(`Who uses the ${some(outside, 'user')} outside the development was not searched.`);
+  }
+  said.push("A use that SAP's list does not hold is not looked for.");
+  return said.join(' ');
+}
+
+/** The cautions that apply to this result, each with the number of lines it applies to. */
+function cautionsOf() {
+  const found = [];
+  if (facts.literals > 0) {
+    found.push(`${facts.literals} of ${some(edges.length, 'use')} ${facts.literals === 1 ? 'names' : 'name'} the object inside a literal only: a dynamic use, or mere text.`);
+  }
+  if (facts.unbounded > 0) {
+    found.push(`${facts.unbounded} of ${some(edges.length, 'use')} ${facts.unbounded === 1 ? 'is a line' : 'are lines'} of SAP's answer alone: the other lines of the statement are not known, and in a method the number may count from its start (the row's note says so).`);
+  }
+  return found;
+}
+
+// ---- the uses in pieces --------------------------------------------------------------
+
+const ROWS_NOTE =
+  "one row per use, in the order of SAP's list; code is the source's line at that number as written, before and after the other lines of its statement (a row without them holds the whole statement in code), left_out the lines between that belong to other parts of a chain, note what is not known of the use";
+
+/** The text of a piece: JSON, each use on a line of its own. */
+function pieceOf(head, uses) {
+  const opened = JSON.stringify({ ...head, rows: ROWS_NOTE });
+  return `${opened.slice(0, -1)},"uses":[\n${uses.map((use) => JSON.stringify(use)).join(',\n')}\n]}`;
+}
+
+/** What a list of uses counts: its users and its uses. */
+const countsOf = (uses) => ({
+  users: new Set(uses.map((use) => JSON.stringify([use.type, use.function_group ?? use.component, use.name]))).size,
+  uses: uses.length,
+});
+
+/** The pieces to write: each target's uses, and those of each package where its users are in several. */
+const pieces = [];
+const usedTargets = [...usesOf].map(([key, uses]) => {
+  const { type, name, depth } = nodes.get(key);
+  const target = { type, ...namedParts(type, name) };
+  const whole = { text: pieceOf({ target }, uses), description: `${key} / uses: each with its line of code` };
+  pieces.push(whole);
+  const byPackage = new Map();
+  for (const use of uses) {
+    if (!byPackage.has(use.package)) byPackage.set(use.package, []);
+    byPackage.get(use.package).push(use);
+  }
+  const packages =
+    byPackage.size === 1
+      ? []
+      : [...byPackage].map(([name, part]) => {
+          const piece = { text: pieceOf({ target, package: name }, part), description: `${key} / uses in package ${name ?? 'not known'}: each with its line of code` };
+          pieces.push(piece);
+          return { package: name, ...countsOf(part), piece };
+        });
+  return { key, ...target, hop: depth + 1, ...countsOf(uses), whole, packages };
+});
+
+const gapsPiece =
+  graph.gaps.length === 0 ? undefined : { text: JSON.stringify({ targets: label, gaps: graph.gaps }), description: `${label} / gaps of the where-used: what is missing and why` };
+const graphPiece = { text: JSON.stringify(graph), description: `${label} / reverse dependency graph` };
+pieces.push(...(gapsPiece === undefined ? [] : [gapsPiece]), graphPiece);
+
+/** Writes a piece on `key` and keeps its URI in it. */
+async function write(piece, key) {
+  const { uri } = await call('WriteResource', { kind: 'transfer', text: piece.text, description: piece.description, mime_type: 'application/json' }, key);
+  piece.uri = uri;
+}
+await inLanes(pieces, write);
+
+const single = usedTargets.length === 1 ? usedTargets[0] : undefined;
+let overview;
+if (usedTargets.length > 1 || usedTargets.some((target) => target.packages.length > 0)) {
+  const unused = facts.listed.filter((key) => !usesOf.has(key));
+  overview = {
+    text: JSON.stringify({
+      targets: label,
+      used: usedTargets.map(({ key: _key, whole, packages, ...target }) => ({
+        ...target,
+        uri: whole.uri,
+        ...(packages.length === 0 ? {} : { packages: packages.map(({ piece, ...each }) => ({ ...each, uri: piece.uri })) }),
+      })),
+      ...(unused.length === 0 ? {} : { no_user_named: unused }),
+    }),
+    description: `${label} / uses overview: each object with the URI of its uses, whole and by package`,
+  };
+  await write(overview, 0);
+}
 
 // The answer names what is stored and how to read it (README, "What a script answers").
+const userCount = nodes.size - roots.length;
+const steps = [];
+if (single !== undefined) {
+  steps.push({
+    uri: single.whole.uri,
+    holds: `${single.uses === 1 ? 'the 1 use' : `all ${single.uses} uses`} of ${single.key}, one row each: the using object's type, name and package, the include, the line number, the code of that line and the lines that complete its statement`,
+    for: `the whole list of uses with their lines of code, in SAP's order, ready for a table: this one read holds it all, nothing has to be read from SAP again`,
+  });
+}
+if (overview !== undefined) {
+  steps.push({
+    uri: overview.uri,
+    holds:
+      single === undefined
+        ? `the overview: ${some(usedTargets.length, 'object')} with users, each with its counts and the URI of its uses — one row per use with its line of code —, whole and by the users' package`
+        : `the same uses by the users' package: ${some(single.packages.length, 'package')}, each with its counts and the URI of its rows`,
+    for: single === undefined ? "which object is used how often: read it, then the uses of the one object, or of one package of its users, that you need" : "the uses of one package's objects alone",
+  });
+}
+if (gapsPiece !== undefined) {
+  steps.push({ uri: gapsPiece.uri, holds: `the ${some(graph.gaps.length, 'gap')}: what is missing and why`, for: 'what is missing from the uses, and why' });
+}
+const recordHolds = `the whole record for a script, not for reading: ${some(roots.length, 'target')}, ${some(userCount, 'user')}, ${some(edges.length, 'use')} as nodes and edges`;
+const cautions = cautionsOf();
 return {
-  graph_uri: saved.uri,
+  evidence: evidenceOf(),
+  ...(cautions.length === 0 ? {} : { cautions }),
+  ...(single === undefined ? {} : { uses_uri: single.whole.uri }),
+  ...(overview === undefined ? {} : { overview_uri: overview.uri }),
+  ...(gapsPiece === undefined ? {} : { gaps_uri: gapsPiece.uri }),
+  graph_uri: graphPiece.uri,
   targets: roots.length,
-  users: nodes.size - roots.length,
+  users: userCount,
   edges: edges.length,
   gaps: graph.gaps.length,
-  boundary: [...nodes.values()].filter((node) => node.boundary).length,
-  stored_in: `Stored in 1 resources of this session; read ${saved.uri} first.`,
-  resources: [
-    {
-      uri: saved.uri,
-      holds: `the reverse dependency graph: ${roots.length} targets, ${nodes.size - roots.length} users, ${edges.length} uses, each { target, user, package, include, line, statement, element, found_by }; ${LINES_NOTE}`,
-    },
-  ],
-  next: [
-    {
-      read: saved.uri,
-      for: 'the uses of each target, with the line and the statement where they are known; its gaps name the others — the where-used lists are not read again',
-    },
-  ],
+  boundary: graph.nodes.filter((node) => node.boundary).length,
+  stored_in: `Stored in ${pieces.length + (overview === undefined ? 0 : 1)} resources of this session; read ${steps[0]?.uri ?? graphPiece.uri} first.`,
+  resources: [...steps.map(({ uri, holds }) => ({ uri, holds })), { uri: graphPiece.uri, holds: recordHolds }],
+  next:
+    steps.length === 0
+      ? [{ read: graphPiece.uri, for: 'the record of the search: the objects asked for; no use was found' }]
+      : steps.map((step) => ({ read: step.uri, for: step.for })),
 };

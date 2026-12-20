@@ -102,7 +102,7 @@ function askedOf(request: RecordedRequest): string[] {
 
 /** What SAP is played to answer. */
 interface Played {
-  /** The where-used documents, by a part of the target's address. */
+  /** The where-used documents, by a part of the target's address; an empty one is a refused read. */
   readonly lists: Readonly<Record<string, string>>;
   /** The lines of an identifier: its snippets, `undefined` for none said. */
   readonly lines?: (identifier: string) => readonly string[] | undefined;
@@ -226,6 +226,7 @@ class WhereUsedServer extends FixtureServer {
         address.includes(part),
       );
       assert.ok(list !== undefined, `no list for ${address}`);
+      if (list[1] === '') return { data: 'refused', status: 500 };
       return { data: list[1] };
     }
     const path = request.url.split('?')[0] ?? '';
@@ -647,10 +648,12 @@ for (const set of SETS) {
       );
       assert.deepEqual(server.lineRequests, []);
       assert.deepEqual(graph.gaps, []);
-      // The answer and the graph say what a line found by name is.
+      // The graph says what a line found by name is; the answer cautions
+      // of the one line of these that has the name in a literal alone.
       assert.ok(String(graph.lines).includes('through a variable'));
-      const [resource] = listOf(answer.resources).map(objectOf);
-      assert.ok(String(resource?.holds).includes('through a variable'));
+      assert.deepEqual(answer.cautions, [
+        '1 of 5 uses names the object inside a literal only: a dynamic use, or mere text.',
+      ]);
     });
 
     it('a name in a namespace is found as a whole, not inside a longer one', async () => {
@@ -878,9 +881,16 @@ for (const set of SETS) {
           .map(({ user, code, usages }) => [user, code, usages]),
         [['PROG/P ZV', 'line_absent', ['/v/zv']]],
       );
-      const [next] = listOf(answer.next).map(objectOf);
-      assert.equal(String(next?.for).includes('every use'), false);
-      assert.ok(String(next?.for).includes('gaps'));
+      assert.ok(
+        String(answer.evidence).startsWith(
+          'Partial: a line is missing for the use in PROG/P ZV. ',
+        ),
+      );
+      assert.ok(
+        listOf(answer.next)
+          .map(objectOf)
+          .some((step) => step.read === answer.gaps_uri),
+      );
     });
 
     it('a type group’s source is read for the lines', async () => {
@@ -890,11 +900,13 @@ for (const set of SETS) {
         {
           // The tool names the type group in upper case.
           [`${ADT}/ddic/typegroups/ZPIN/source/main`]:
-            'TYPE-POOL zpin.\nTYPES zpin_t TYPE REF TO zcl_t.',
+            'TYPE-POOL zpin.\r\nTYPES zpin_t TYPE REF TO zcl_t,\r\n  x.',
         },
       );
-      const { graph } = await graphOf(set, server, [TARGET]);
+      const { graph, answer } = await graphOf(set, server, [TARGET]);
       assert.deepEqual(placesOf(graph), [`${group}:2 name`]);
+      const [row] = listOf(resourceOf(server, answer, 'uses_uri').uses);
+      assert.equal(objectOf(row).code, 'TYPES zpin_t TYPE REF TO zcl_t,');
       assert.deepEqual(server.lineRequests, []);
       const { envelopes, alone } = await server.sent();
       // Compact records it in its batch, core has no envelope for it.
@@ -962,5 +974,359 @@ for (const set of SETS) {
         assert.equal(server.sourcesRead.length, 283);
       });
     }
+
+    /** The rows of the uses of one target, and the answer. */
+    async function rowsOf(server: WhereUsedServer, targets: JsonValue[]) {
+      const { answer } = await graphOf(set, server, targets);
+      const piece = resourceOf(server, answer, 'uses_uri');
+      return { answer, piece, rows: listOf(piece.uses).map(objectOf) };
+    }
+    const INCLUDE_TARGET = { type: 'INCL', name: 'RVDIREKT' };
+    const including = (sources: Readonly<Record<string, string>>) =>
+      new WhereUsedServer(set, {
+        lists: {
+          '/includes/rvdirekt': listOfUsages(
+            Object.keys(sources).map((name) => ({
+              uri: `${ADT}/programs/includes/${name.toLowerCase()}/source/main`,
+              name,
+              type: 'PROG/I',
+              identifier: `ID-${name}`,
+            })),
+          ),
+        },
+        lines,
+        sources: Object.fromEntries(
+          Object.entries(sources).map(([name, source]) => [
+            `${ADT}/programs/includes/${name.toLowerCase()}/source/main`,
+            source,
+          ]),
+        ),
+      });
+
+    it('a use is a row: the line as written, the lines before and after that complete its statement, the other parts of a chain named by their lines', async () => {
+      const { answer, piece, rows } = await rowsOf(
+        including({
+          ZCHAIN: [
+            '* head',
+            'DATA a TYPE i. DATA b TYPE i.',
+            '',
+            'INCLUDE:',
+            '  other1,  "rvdirekt',
+            '* a comment',
+            '  other2,',
+            '  rvdirekt,',
+            '  other3.',
+          ].join('\r\n'),
+          ZSPLIT: "WRITE 'a. b'.\nINCLUDE  \"why.\n  rvdirekt.\nWRITE 1.",
+          ZFIRST: 'INCLUDE:  RVDIREKT,\n          OTHER.',
+          ZONE: '  INCLUDE rvdirekt.   " the direct values, all. of them',
+        }),
+        [INCLUDE_TARGET],
+      );
+      const row = (name: string, more: JsonObject) => ({
+        type: 'PROG/I',
+        name,
+        package: 'ZEXT_PKG',
+        include: name,
+        ...more,
+      });
+      assert.deepEqual(rows, [
+        row('ZCHAIN', {
+          line: 8,
+          code: '  rvdirekt,',
+          before: [{ line: 4, text: 'INCLUDE:' }],
+          left_out: [{ first_line: 5, last_line: 7 }],
+        }),
+        row('ZSPLIT', {
+          line: 3,
+          code: '  rvdirekt.',
+          before: [{ line: 2, text: 'INCLUDE  "why.' }],
+        }),
+        row('ZFIRST', { line: 1, code: 'INCLUDE:  RVDIREKT,' }),
+        row('ZONE', {
+          line: 1,
+          code: '  INCLUDE rvdirekt.   " the direct values, all. of them',
+        }),
+      ]);
+      assert.deepEqual(piece.target, { type: 'PROG/I', name: 'RVDIREKT' });
+      // One target, one package: the rows alone, then the record.
+      assert.equal(
+        answer.stored_in,
+        `Stored in 2 resources of this session; read ${String(answer.uses_uri)} first.`,
+      );
+      assert.equal(answer.overview_uri, undefined);
+      assert.equal(answer.cautions, undefined);
+      assert.equal(answer.gaps_uri, undefined);
+      assert.equal(
+        answer.evidence,
+        "SAP's where-used list of PROG/I RVDIREKT names 4 users in 4 usages, as many as SAP counts. " +
+          'The active source of every use was read: 4 of 4. ' +
+          '4 lines in them name the object used (all in INCLUDE statements). ' +
+          'No user in code is without its line. ' +
+          'Who uses these users was not searched. ' +
+          "A use that SAP's list does not hold is not looked for.",
+      );
+    });
+
+    it('a statement is bounded by its syntax: literals, templates over lines, a part over lines, two statements on a line; native SQL and CDS say so', async () => {
+      const view = `${ADT}/ddic/ddl/sources/zv_user/source/main`;
+      const source = [
+        'DATA: a TYPE i,',
+        '      o TYPE REF TO',
+        '        zcl_t',
+        '        ##NEEDED,',
+        '      b TYPE i.',
+        "x = 'a.b' && |c. { zcl_t=>a(",
+        "  'd.' ) } e.| && `.`.",
+        'CALL METHOD zcl_t=>a. WRITE',
+        '  b.',
+        'EXEC SQL.',
+        '  SELECT zcl_t FROM x.y',
+        'ENDEXEC.',
+        'CALL METHOD zcl_t=>run( : 1 ),',
+        '  2 ).',
+        'zcl_t=>open(',
+      ].join('\n');
+      const { rows, answer } = await rowsOf(
+        used(
+          [
+            { uri: PROGRAM, name: 'ZUSER', type: 'PROG/P', identifier: 'ID-P' },
+            { uri: view, name: 'ZV_USER', type: 'DDLS/DF', identifier: 'ID-V' },
+          ],
+          { [PROGRAM]: source, [view]: 'define view v\nas select from zcl_t' },
+        ),
+        [TARGET],
+      );
+      const around = (list: JsonValue | undefined) =>
+        list === undefined
+          ? []
+          : listOf(list).map((each) => objectOf(each).line);
+      assert.deepEqual(
+        rows.map((row) => [
+          row.line,
+          around(row.before),
+          around(row.after),
+          row.note ?? null,
+        ]),
+        [
+          [3, [1, 2], [4], null],
+          [6, [], [7], null],
+          [8, [], [], null],
+          [
+            11,
+            [],
+            [],
+            'in native SQL: where its statement begins and ends is not known',
+          ],
+          [13, [], [14], null],
+          [15, [], [], null],
+          [2, [], [], 'a CDS source: it has no ABAP statement'],
+        ],
+      );
+      assert.ok(String(answer.evidence).includes('1 DATA'));
+      assert.ok(String(answer.evidence).includes('2 CALL'));
+      assert.equal(answer.cautions, undefined);
+    });
+
+    it('SAP’s line of a source that was read has its statement from there; of one that was not, the row and a caution say what is not known', async () => {
+      const { rows, answer } = await rowsOf(
+        new WhereUsedServer(set, {
+          lists: {
+            '/classes/zcl_t': listOfUsages([
+              {
+                uri: PROGRAM,
+                name: 'ZUSER',
+                type: 'PROG/P',
+                identifier: 'ID-A',
+              },
+              {
+                uri: '/p/zgone',
+                name: 'ZGONE',
+                type: 'PROG/P',
+                identifier: 'ID-B',
+              },
+              {
+                uri: '/t/ztab',
+                name: 'ZTAB',
+                type: 'TABL/DT',
+                identifier: 'ID-T',
+              },
+            ]),
+          },
+          lines: (identifier) =>
+            identifier === 'ID-A'
+              ? [
+                  snippetOf(PROGRAM, 2, 'go( ).'),
+                  // Not what the source holds at that line.
+                  snippetOf(PROGRAM, 1, 'other( ).'),
+                ]
+              : [snippetOf('/p/zgone/source/main', 5, 'o-&gt;go( ).')],
+          sources: { [PROGRAM]: 'o->\n  go( ).' },
+        }),
+        [TARGET],
+      );
+      assert.deepEqual(
+        rows.map(({ name, line, code, before, note }) => [
+          name,
+          line,
+          code,
+          before ?? null,
+          note ?? null,
+        ]),
+        [
+          ['ZUSER', 2, '  go( ).', [{ line: 1, text: 'o->' }], null],
+          [
+            'ZUSER',
+            1,
+            'other( ).',
+            null,
+            "SAP's line: the other lines of its statement are not known",
+          ],
+          [
+            'ZGONE',
+            5,
+            'o->go( ).',
+            null,
+            "SAP's line, the source was not read: the other lines of its statement are not known",
+          ],
+          [
+            'ZTAB',
+            null,
+            null,
+            null,
+            'not in code: an object of its type holds no ABAP',
+          ],
+        ],
+      );
+      assert.deepEqual(answer.cautions, [
+        "2 of 4 uses are lines of SAP's answer alone: the other lines of the statement are not known, and in a method the number may count from its start (the row's note says so).",
+      ]);
+      assert.equal(
+        answer.evidence,
+        "SAP's where-used list of CLAS/OC ZCL_T names 3 users in 3 usages, as many as SAP counts. " +
+          'Active sources of the uses read: 1 of 1. 0 lines in them name the object used. ' +
+          '1 user is in a source no tool reads. ' +
+          "3 lines are SAP's own, where the source was not read or does not name the object. " +
+          '1 use is in an object without code and has no line. ' +
+          'No user in code is without its line. ' +
+          'Who uses these users was not searched. ' +
+          "A use that SAP's list does not hold is not looked for.",
+      );
+    });
+
+    it('several objects and packages: an overview of small pieces, the rows of each package as in the whole; the module of a CALL FUNCTION is no literal to caution of', async () => {
+      const at = (name: string, pack: string) =>
+        listOfUsages([
+          { uri: PROGRAM, name: 'ZUSER', type: 'PROG/P', identifier: 'ID-P' },
+          { uri: MAIN, name, type: 'CLAS/OC', identifier: 'ID-N' },
+        ]).replace('ZEXT_PKG', pack);
+      const server = new WhereUsedServer(set, {
+        lists: {
+          '/classes/zcl_t': at('ZCL_USER', 'ZOTHER_PKG'),
+          '/fmodules/bapi_user_get_detail': at('ZCL_USER', 'ZOTHER_PKG'),
+          '/classes/zcl_none': listOfUsages([]),
+        },
+        lines,
+        sources: {
+          [PROGRAM]:
+            "zcl_t=>a( ).\nCALL FUNCTION\n  'BAPI_USER_GET_DETAIL'.\nzcl_t=>b( ).",
+          [MAIN]: "zcl_t=>c( ).\nx = 'BAPI_USER_GET_DETAIL'.",
+        },
+      });
+      const { answer } = await graphOf(set, server, [
+        TARGET,
+        MODULE,
+        { type: 'CLAS', name: 'ZCL_NONE' },
+      ]);
+      assert.equal(answer.uses_uri, undefined);
+      const overview = resourceOf(server, answer, 'overview_uri');
+      const usedOnes = listOf(overview.used).map(objectOf);
+      assert.deepEqual(
+        usedOnes.map(
+          ({ type, name, function_group, users, uses, packages }) => [
+            type,
+            name,
+            function_group ?? null,
+            users,
+            uses,
+            listOf(packages)
+              .map(objectOf)
+              .map((each) => [each.package, each.users, each.uses]),
+          ],
+        ),
+        [
+          [
+            'CLAS/OC',
+            'ZCL_T',
+            null,
+            2,
+            3,
+            [
+              ['ZOTHER_PKG', 1, 2],
+              ['ZEXT_PKG', 1, 1],
+            ],
+          ],
+          [
+            'FUGR/FF',
+            'BAPI_USER_GET_DETAIL',
+            'SU_USER',
+            2,
+            2,
+            [
+              ['ZOTHER_PKG', 1, 1],
+              ['ZEXT_PKG', 1, 1],
+            ],
+          ],
+        ],
+      );
+      assert.deepEqual(overview.no_user_named, ['CLAS/OC ZCL_NONE']);
+      for (const each of usedOnes) {
+        const whole = listOf(resourceOf(server, each, 'uri').uses);
+        const parts = listOf(each.packages)
+          .map(objectOf)
+          .flatMap((part) => listOf(resourceOf(server, part, 'uri').uses));
+        assert.deepEqual(parts, whole);
+      }
+      assert.deepEqual(answer.cautions, [
+        '1 of 5 uses names the object inside a literal only: a dynamic use, or mere text.',
+      ]);
+      assert.equal(objectOf(listOf(answer.next)[0]).read, answer.overview_uri);
+    });
+
+    it('no user named: said so, with the boundary of what is known, no caution; a list refused: partial first', async () => {
+      const server = new WhereUsedServer(set, {
+        lists: { '/classes/zcl_t': listOfUsages([]) },
+      });
+      const { answer } = await graphOf(set, server, [TARGET]);
+      assert.equal(
+        answer.evidence,
+        "SAP's where-used list of CLAS/OC ZCL_T names no user. A use that SAP's list does not hold is not looked for.",
+      );
+      assert.equal(answer.cautions, undefined);
+      assert.equal(answer.uses_uri, undefined);
+      assert.equal(objectOf(listOf(answer.next)[0]).read, answer.graph_uri);
+      // One of two lists of one call refused.
+      const half = await graphOf(
+        set,
+        new WhereUsedServer(set, {
+          lists: { '/classes/zcl_t': listOfUsages([]), '/classes/zcl_u': '' },
+        }),
+        [TARGET, { type: 'CLAS', name: 'ZCL_U' }],
+        1,
+      );
+      assert.equal(
+        half.answer.evidence,
+        "Partial: no where-used list of CLAS/OC ZCL_U. SAP's where-used list of CLAS/OC ZCL_T names no user. A use that SAP's list does not hold is not looked for.",
+      );
+      const refused = await graphOf(
+        set,
+        new WhereUsedServer(set, { lists: LISTS, lines }),
+        [{ type: 'FUNC', name: MODULE.name, group: 'ZOTHER' }],
+      );
+      assert.equal(
+        refused.answer.evidence,
+        `Partial: no where-used list of FUGR/FF ZOTHER|${MODULE.name}. No where-used list was read. A use that SAP's list does not hold is not looked for.`,
+      );
+    });
   });
 }

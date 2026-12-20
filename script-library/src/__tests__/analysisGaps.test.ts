@@ -147,6 +147,18 @@ async function developmentOn(
   };
 }
 
+/** What the marks counted in a corpus of the root that works the development out itself. */
+async function corpusMarks(
+  set: SetName,
+  server: FixtureServer,
+  transports: string[] = DEVELOPMENT.transports,
+): Promise<JsonObject> {
+  const answer = objectOf(
+    await runScript(codeOf(set, 'corpus'), { root: ROOT, transports }, server),
+  );
+  return objectOf(resourceOf(server, answer, 'index_uri').markers);
+}
+
 const objectsRead = (index: JsonObject): string[] =>
   listOf(index.objects)
     .map(objectOf)
@@ -276,7 +288,7 @@ for (const set of SETS) {
         return edited(answer, (data) => ({
           ...data,
           objects: [
-            ...listOf(data.objects),
+            ...listOf(data.objects ?? []),
             { pgmid: 'LIMU', type: 'FUNC', name: 'Z_GONE', position: null },
           ],
           incomplete_objects: [{ pgmid: 'R3TR', type: 'CLAS' }],
@@ -311,7 +323,7 @@ for (const set of SETS) {
         return number === DEVELOPMENT_TRANSPORT
           ? edited(answer, (data) => ({
               ...data,
-              objects: listOf(data.objects)
+              objects: listOf(data.objects ?? [])
                 .map(objectOf)
                 .map((each) => ({ ...each, task: 'ZFXK900004' })),
             }))
@@ -330,16 +342,51 @@ for (const set of SETS) {
         dropped_not_in_system: 0,
         dropped_foreign: 1,
         dropped_unread: 1,
-        checked_by: 'reads',
       });
       assert.ok(gapsOf(resource).includes('transport_unread ZFXK999999'));
-      // Its own requests are known: neither is read for the check.
+      // Its own request is read for what it is too: a mark is of none of
+      // them, and one that is a task makes its request the development's.
       assert.deepEqual(
         server.calls
           .filter(transportRead)
           .map((call) => arg(call, 'transport_number'))
           .sort(),
-        [DEVELOPMENT_TRANSPORT, 'ZFXK999998', 'ZFXK999999'],
+        [
+          DEVELOPMENT_TRANSPORT,
+          DEVELOPMENT_TRANSPORT,
+          'ZFXK999998',
+          'ZFXK999999',
+        ],
+      );
+      assert.deepEqual(await corpusMarks(set, server), resource.markers);
+    });
+
+    it('a development given one of its tasks holds the marks of the task’s request', async () => {
+      const server = new ChangedServer((_call, answer) => answer);
+      // The task lists what the request lists; the marks name both.
+      const base = server.answer.bind(server);
+      server.answer = async (name, args) =>
+        arg({ name, args }, 'transport_number') === 'ZFXK900004' &&
+        name !== 'GetTransport' &&
+        arg({ name, args }, 'part') !== 'metadata'
+          ? base(name, {
+              ...objectOf(args),
+              transport_number: DEVELOPMENT_TRANSPORT,
+            })
+          : base(name, args);
+      const { resource } = await developmentOn(set, server, {
+        root: { type: 'PROG', name: 'ZROOT' },
+        transports: ['ZFXK900004'],
+      });
+      assert.deepEqual(resource.requests_checked, {
+        ZFXK900003: 'own',
+        ZFXK900004: 'own',
+        ZFXK999998: 'foreign',
+        ZFXK999999: 'missing',
+      });
+      assert.deepEqual(
+        await corpusMarks(set, server, ['ZFXK900004']),
+        resource.markers,
       );
     });
 

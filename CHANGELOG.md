@@ -31,7 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The price is more reads, sent together with the others.
 
 - **The corpus keeps the source code plug-ins of every object it reads whole** (2026-12-20, owner), in both families. `corpus.js` looked for them only with a root, in the objects one step outside; a plug-in in the root itself or in any object of a package, a request or a list was not there. Now one call lists those of the main source or class of every object read whole, whoever owns them. Those hooked into its includes are not read, as SAP parses the whole program for the list of each include: one gap of the object says so (`include_enhancements_unread`).
-  - Each is a unit of its own with the enhancement's name, whether it is the development's (`in_development`, `null` where nothing read tells) and the places it hooks. The compact script reads the line, the option, the mode and whether the code is replaced; no tool of the core set answers them, which is a gap (`enhancement_places_unread`).
+  - Each is a unit of its own with the enhancement's name, whether it is the development's (`in_development`, `null` where nothing read tells) and the places it hooks. A place has its line, option, mode and whether the code is replaced; one SAP did not tell is a gap (`enhancement_places_unread`).
   - `code-facts.js` names the enhancement in the rows of its code. In `call-graph.js` and `dependency-graph.js` the edges of its calls start at the plug-in. `impact.js` takes a plug-in of others for no target.
 
 - **Every line of code a script stores carries its include and its number there** (2026-12-20, owner), in both families: by them a tool reads exactly that line.
@@ -267,6 +267,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `accessStartLine` takes the unmatched entries of both lists, `{ denied, scriptOnly }`, and the script-only counts. Its earlier call, with the deny list's unmatched entries as an array, still compiles and gives the same line.
 
 ### Changed
+
+- **`corpus.js` and `development.js` read no table** (2026-12-20, owner), in both families: they answer the same with the data tools on or off, and declare none. Each request a mark names is read as a request (`GetTransport`, compact `HandlerGet` with `part: 'metadata'`), which names the request a task is on. The kind of an enhancement implementation is its ADT type, from its package or the search; what it changes and the classes of its BAdIs are its metadata's (`GetEnhancementImpl`, compact `HandlerGet` `ENHANCEMENT_IMPLEMENTATION`, with `part: 'metadata'`), one read each.
+  - So without the data tools a task of the development is its own, and the class of each BAdI implementation of the development is read with it; only the SQL reads told these before.
+  - `markers` has no `checked_by` any more. A member's `tool` is `HOOK_IMPL`, `BADI_IMPL` or `null`; before, the tool ENHHEADER named. Types are ADT's (`PROG/P`, `ENHS/XSB`) in `objects` and `changes`. An enhancement whose metadata SAP refused is a gap `enhancement_objects_unread` that names it (before, one `enhancement_kinds_unread` for all).
 
 - **The script group `analytics` is `analysis`** (2026-12-20, owner-approved, task profiles design; the group was in no release). Its scripts are `mcp-abap://library/analysis/<script>.js` and their prompts `analysis-<script>`. Its two composing scripts take the names of their use cases: `understand-development` is `explain-development`, `change-impact` is `examine-change`, their prompts `analysis-explain-development-script` and `analysis-examine-change-script`. `@mcp-abap-adt/lib/embeddable` exports the type `PromptClient`, formerly `AnalyticsClient`.
 

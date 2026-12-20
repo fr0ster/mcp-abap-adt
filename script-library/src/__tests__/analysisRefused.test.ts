@@ -233,19 +233,22 @@ for (const set of SETS) {
           return undefined;
         // The places of one host's plug-ins: none is told.
         if (objects === undefined) return json({ implementations: [] });
-        hosts = listOf(objects).map((each) =>
-          String(objectOf(each).object_name),
-        );
+        // The first list; a later one is of the class of a BAdI implementation.
+        if (hosts.length === 0) {
+          hosts = listOf(objects).map((each) =>
+            String(objectOf(each).object_name),
+          );
+        }
         return json(
           listOf(objects)
             .map(objectOf)
-            .map((host, at) => ({
+            .map((host) => ({
               object_name: host.object_name ?? '',
               object_type: host.object_type ?? '',
               enhancements:
-                at === 0
+                host.object_name === hosts[0]
                   ? [entry("  WRITE 'one'."), entry("  WRITE 'two'.")]
-                  : at === 1
+                  : host.object_name === hosts[1]
                     ? [entry("  WRITE 'one'.")]
                     : [],
             })),
@@ -290,7 +293,6 @@ for (const set of SETS) {
 
     it('a plug-in in a class that implements a BAdI of the development is read; one of others in an object outside it is not', async () => {
       const server = new RefusingServer();
-      server.sql = true;
       const hosts: string[] = [];
       server.instead = (call) => {
         if (
@@ -425,6 +427,12 @@ for (const set of SETS) {
           1,
           'its refusal is not asked again',
         );
+        const index = resourceOf(
+          server,
+          await run(set, 'corpus', server, WALK),
+          'index_uri',
+        );
+        assert.deepEqual(index.markers, resource.markers);
       }
     });
 

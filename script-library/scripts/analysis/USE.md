@@ -57,12 +57,13 @@ development: `corpus` and `impact` take its URI as `development`.
 - **Members**, each with its kind and the requests that list it:
   - `own` — an object of the package hierarchy (one read of the packages' contents), or one of the
     requests in the namespace (an object merely locked with the development's is not);
-  - `enhancement` — an enhancement implementation among them. Where the server serves its SQL
-    read, each carries its tool (`HOOK_IMPL`, `BADI_IMPL`, `CLASENH`, …, from ENHHEADER), the
-    objects it names (ENHOBJ), its BAdIs with their implementing classes (BADI_IMPL) and what it
-    changes (`changes`: the object it hooks, else its enhancement spot); a class enhancement is a
-    gap `enhancement_unread`, as no tool reads its code. Without the SQL read, which ones are
-    class enhancements is a gap of its own;
+  - `enhancement` — an enhancement implementation among them, with its tool by its ADT type:
+    `HOOK_IMPL` for `ENHO/XHH`, a source code plugin, `BADI_IMPL` for `ENHO/XHB`, a BAdI
+    implementation, else `null`. One of the type `ENHO/XH` — a class enhancement, or another kind ADT
+    has no read for — is a gap `enhancement_unread`. Each of the others also carries, from its
+    metadata, the objects it names with SAP's usage code, its BAdIs with their implementing classes
+    and what it changes (`changes`: the object it hooks, else its enhancement spot); one whose
+    metadata SAP refused is a gap `enhancement_objects_unread` that names it;
   - `modification` — a standard include or program of its requests, with each block the
     Modification Assistant marked (`*{ INSERT|REPLACE|DELETE <request> <n>` … `*}`, read by plain
     code): its kind, lines and request.
@@ -70,11 +71,9 @@ development: `corpus` and `impact` take its URI as `development`.
   requests, or a task of one). A mark of a request not in the system is a trace of a patch and is
   dropped; a mark of another development's request is dropped from the members and listed at the
   boundary as `foreign-modification`; a mark of a request SAP refused to answer is dropped as
-  unread, and the request is a gap: it may well be in the system. The requests are checked once: one SQL read of E070
-  (`trkorr IN (…)`) where the server serves it, else one read of each request that is not
-  the development's own (that way a task is known as its request's only where the request lists an
-  object under it). `markers` counts the marks found, counted,
-  and dropped by each rule, and names the way they were checked.
+  unread, and the request is a gap: it may well be in the system. Each request a mark names
+  is read once, and a task is known by the request it is on; where one is of another development,
+  the development's requests are read once too, as one given may itself be a task. `markers` counts the marks found, counted, and dropped by each rule.
 - **A patch is not the development.** A standard object of its requests (outside the namespace)
   with no counted modification — a note's correction, say — is neither a member nor a gap. Each
   request with such objects is one entry of `dropped_requests`: the request, how many of its
@@ -97,7 +96,7 @@ SAP refused to list), `not_loaded` (a node of a package SAP listed without loadi
 `transport_unread`, `incomplete_object` (an entry of a request without its name or type),
 `function_group_unread` (a function module of a request whose group was not found),
 `versions_unread`, `package_lookup_failed` (the root's package could not be looked up), `read_failed`
-(a modified source), `enhancement_unread` and `enhancement_kinds_unread`.
+(a modified source), `enhancement_unread` and `enhancement_objects_unread`.
 
 ## corpus
 
@@ -160,14 +159,15 @@ SAP once and kept in resources.
       below, and those one step outside —, else by its name (`GetEnhancementImpl`; on compact `HandlerGet`
       `ENHANCEMENT_IMPLEMENTATION`), each a development unit
       `ENHO <NAME> / enhancement <NAME>: full code`, linked to the object it hooks where that is
-      known (the hooked object, or ENHOBJ through the SQL read; one that hooks several places is listed
+      known (the hooked object, or the one its metadata names; one that hooks several places is listed
       once for each, equal code kept once, with the first, and each different code as a part of its
       own, `enhancement <NAME> (2)`); one the hooked object's read gives
       no source of is read by its name, and one no read answers is listed unread, a gap;
-    - a BAdI implementation (`BADI_IMPL`, through the SQL read): listed, linked to its
-      enhancement spot, with `implementation`, its implementing classes, each read as an object of
-      the development; without the SQL read its class is not known, and it is a gap;
-    - a class enhancement: listed unread, a gap `enhancement_unread` — no tool reads its code.
+    - a BAdI implementation (`BADI_IMPL`): listed, linked to its enhancement spot, with
+      `implementation`, its implementing classes, each read as an object of the development; its
+      metadata names them, and where SAP refused it that is a gap;
+    - one of the type `ENHO/XH` — a class enhancement, or another kind ADT has no read for: listed
+      unread, a gap `enhancement_unread`.
 - **What hooks into the code read whole**, in every mode: the source code plug-ins of each object
   read whole, whoever owns them, listed by its main source (or class) for all objects in one call.
   Those hooked into its includes are not read — SAP parses the whole program for the list of each
@@ -175,8 +175,8 @@ SAP once and kept in resources.
   the development's own is read by its name all the same.
   Each is a unit of its own (level `enhancement`), never part of its host's code, with
   `enhancement`, its name; `in_development`, `true`, `false`, or `null` where nothing read tells;
-  and `hooks`, the places it stands in: `{ object, include, line, option, mode, replacing }`. The core
-  script's tools answer no place: there the last four are `null`, one gap `enhancement_places_unread`.
+  and `hooks`, the places it stands in: `{ object, include, line, option, mode, replacing }`.
+  A place SAP did not tell has `null` in the last four, a gap `enhancement_places_unread`.
   A host whose list SAP refused is a gap `enhancements_unread`.
 - The index marks modifications and enhancements `kind: modification | foreign-modification | enhancement`, with
   `changes`, the object they change (or the spot), and keeps `markers`, the marks' counts, and

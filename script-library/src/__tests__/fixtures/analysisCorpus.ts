@@ -33,6 +33,11 @@ import {
   readParentMessage,
 } from '../../../../script-runs/src/runner/wire';
 import { servedEntries } from '../../../../src/__tests__/helpers/servedEntries';
+import {
+  batchNotRecordableWords,
+  envelopeNotRecordableWords,
+} from '../../../../src/lib/auth/serverRefusal';
+import { type BatchSet, eligible } from '../../../../src/lib/batch/eligibility';
 import { bareText } from './storedCode';
 
 /** A piece of an expanded part: lines of an include, or an INCLUDE not read. */
@@ -881,13 +886,17 @@ function followsDetail(name: string, args: JsonValue): boolean {
   }
 }
 
+/** Whether the server records this call into an envelope (core) or a batch (compact): by its own table, over HTTP. */
+function recordable(set: BatchSet, name: string, args: JsonValue): boolean {
+  const given =
+    args !== null && typeof args === 'object' && !Array.isArray(args);
+  return eligible(name, given ? args : {}, 'http', set).ok;
+}
+
 export class FixtureServer {
   readonly calls: RecordedCall[] = [];
   readonly resources = new Map<string, StoredResource>();
   private next = 1;
-
-  /** Whether the SQL read is served (`--enable-data-tools`): off by default. */
-  sql = false;
 
   /** With `connection`, the outline and parts reads are the served entries' over it. */
   constructor(private readonly connection?: IAbapConnection) {}
@@ -926,6 +935,11 @@ export class FixtureServer {
         this.envelopes.delete(handle);
         return this.numbered(open);
       }
+      if (!recordable('core', name, args)) {
+        return refused(
+          `envelope_not_recordable: ${envelopeNotRecordableWords(name)}`,
+        );
+      }
       open.push({ name, args });
       return plain({ envelope_handle: handle, number: open.length });
     }
@@ -943,6 +957,11 @@ export class FixtureServer {
     }
     const batch = this.batches.get(session);
     if (batch !== undefined) {
+      if (!recordable('compact', name, args)) {
+        return refused(
+          `batch_not_recordable: ${batchNotRecordableWords(name)}`,
+        );
+      }
       batch.push({ name, args });
       return { content: [] };
     }
@@ -1053,16 +1072,20 @@ export class FixtureServer {
         if (text(args, 'part') === 'enhancements') {
           return member(args, 'objects') === undefined
             ? bindingsOf(text(args, 'object_name') ?? '')
-            : enhancementsOfEach(args, COMPACT_HOSTS);
+            : enhancementsOfEach(args, COMPACT_HOSTS, false);
         }
         if (text(args, 'object_type') === 'ENHANCEMENT_IMPLEMENTATION') {
-          return enhancementImplOf(text(args, 'enhancement_name'), 'enhoxhh');
+          return text(args, 'part') === 'metadata'
+            ? enhancementMetadataOf(text(args, 'enhancement_name'))
+            : enhancementImplOf(text(args, 'enhancement_name'), 'enhoxhh');
         }
         if (text(args, 'object_type') === 'INCLUDE') {
           return includeOf(text(args, 'include_name'), true);
         }
         if (text(args, 'object_type') === 'TRANSPORT') {
-          return transportOf(text(args, 'transport_number'));
+          return text(args, 'part') === 'metadata'
+            ? requestOf(text(args, 'transport_number'))
+            : transportOf(text(args, 'transport_number'));
         }
         if (
           text(args, 'object_type') === 'PACKAGE' &&
@@ -1084,7 +1107,7 @@ export class FixtureServer {
             )
           : refused('GetProgram: no such part');
       case 'GetEnhancements':
-        return enhancementsOfEach(args, CORE_HOSTS);
+        return enhancementsOfEach(args, CORE_HOSTS, true);
       case 'GetPackage':
         return packageOf(text(args, 'package_name'));
       case 'GetObjectVersions':
@@ -1093,6 +1116,8 @@ export class FixtureServer {
         return includeOf(text(args, 'include_name'), false);
       case 'ReadTransportObjects':
         return transportOf(text(args, 'transport_number'));
+      case 'GetTransport':
+        return requestOf(text(args, 'transport_number'));
       case 'SearchObject':
         return searched(args);
       case 'GetWhereUsed':
@@ -1150,20 +1175,13 @@ export class FixtureServer {
         });
       }
       case 'GetEnhancementImpl':
+        if (text(args, 'part') === 'metadata') {
+          return enhancementMetadataOf(text(args, 'enhancement_name'));
+        }
         return enhancementImplOf(
           text(args, 'enhancement_name'),
           text(args, 'enhancement_spot'),
         );
-      case 'GetSqlQuery':
-      case 'HandlerGetData':
-        if (!this.sql) {
-          return refused(`MCP error -32602: Tool ${name} not found`);
-        }
-        // At its default detail the read answers a table as text, not
-        // JSON (measured live): the scripts ask for medium.
-        return text(args, 'detail') === 'medium'
-          ? sqlOf(text(args, 'sql_query'))
-          : { content: [{ type: 'text', text: '# SQL\n| TRKORR |' }] };
       case 'ReadResource': {
         const stored = this.resources.get(text(args, 'uri') ?? '');
         if (stored === undefined) return refused('resource_not_available');
@@ -1327,9 +1345,9 @@ function hitsOf(
   }
   if (name === 'ZENH_PKG') {
     hits.push({
-      type: 'ENHO/XHH',
+      type: 'ENHO/XH',
       name,
-      uri: '/sap/bc/adt/enhancements/enhoxhh/zenh_pkg',
+      uri: '/sap/bc/adt/enhancements/enhoxh/zenh_pkg',
       package: 'ZFIX_SUB',
     });
   }
@@ -1447,7 +1465,33 @@ export const MODIFIED_TEXT = [
 /** A request of a note's corrections: standard objects only, none marked. */
 export const NOTE_TRANSPORT = 'ZFXK900005';
 
-/** The requests E070 holds, each with its parent request ('' for a request). */
+/** What a request or a task is, as GetTransport answers it at terse (compact: part metadata); SAP's 404 for one the system does not hold. */
+function requestOf(number: string | undefined): McpResult {
+  const parent = REQUESTS[number ?? ''];
+  if (number === undefined || parent === undefined) {
+    return refused(JSON.stringify({ error: 'no such transport', status: 404 }));
+  }
+  return textAnswer(
+    parent === ''
+      ? {
+          success: true,
+          transport_number: number,
+          kind: 'request',
+          transport: { number },
+          task_count: 1,
+        }
+      : {
+          success: true,
+          transport_number: number,
+          kind: 'task',
+          task: { number, parent },
+          parent_request: { number: parent },
+          object_count: 0,
+        },
+  );
+}
+
+/** The requests the system holds, each with its parent request ('' for a request). */
 const REQUESTS: Readonly<Record<string, string>> = {
   ZFXK900005: '',
   ZFXK900001: '',
@@ -1457,90 +1501,65 @@ const REQUESTS: Readonly<Record<string, string>> = {
   ZFXK999998: '',
 };
 
-/** The enhancement implementations' tools (ENHHEADER) and what each names (ENHOBJ). */
-const ENHANCEMENT_ROWS: Readonly<
+/** What each enhancement implementation names, with its usage, and its BAdIs, each with its class. */
+const ENHANCEMENT_FACTS: Readonly<
   Record<
     string,
     {
-      tool: string;
-      objects: readonly [string, string, string][];
-      badis?: readonly [string, string][];
+      readonly objects: readonly JsonValue[];
+      readonly badis?: readonly [string, string][];
     }
   >
 > = {
-  ZENH_LDB: { tool: 'HOOK_IMPL', objects: [['PROG', 'SAPDBZLDB', 'REDO']] },
+  ZENH_LDB: {
+    objects: [{ name: 'SAPDBZLDB', type: 'PROG/P', usage: 'REDO' }],
+  },
   ZENH_HOOK: {
-    tool: 'HOOK_IMPL',
     objects: [
-      ['FUGR', 'ZFG', 'REDO'],
-      ['REPS', 'LZFGU01', 'REDI'],
+      // The include first: what it changes is the group the include is of.
+      {
+        name: 'LZFGU01',
+        type: 'FUGR/I',
+        usage: 'REDO',
+        main_object: { name: 'ZFG', type: 'FUGR/F' },
+      },
+      { name: 'LZFGU01', type: 'PROG/I', usage: 'REDI' },
     ],
   },
   ZENH_BADI: {
-    tool: 'BADI_IMPL',
     objects: [
-      ['CLAS', 'ZCL_FIX_B', 'USEO'],
-      ['ENHS', 'ZES_FIX', 'EXTO'],
+      { name: 'ZCL_FIX_B', type: 'CLAS/OC', usage: 'USEO' },
+      { name: 'ZES_FIX', type: 'ENHS/XSB', usage: 'EXTO' },
     ],
     badis: [['ZBADI_FIX', 'ZCL_FIX_B']],
   },
-  ZENH_PKG: {
-    tool: 'CLASENH',
-    objects: [
-      ['CLAS', 'CL_STD_X', 'RDEF'],
-      ['INTF', 'IF_STD_X', 'USEO'],
-    ],
-  },
 };
 
-/**
- * An SQL read of the fixture's tables: E070, ENHHEADER and ENHOBJ, by the
- * names between the parentheses of its IN; read by plain code. Any other
- * query is refused.
- */
-function sqlOf(query: string | undefined): McpResult {
-  const lower = (query ?? '').toLowerCase();
-  const open = lower.indexOf('(');
-  const close = lower.indexOf(')', open);
-  if (open === -1 || close === -1) return refused('an IN list is expected');
-  const names = (query ?? '')
-    .slice(open + 1, close)
-    .split(',')
-    .map((each) => each.trim())
-    .map((each) => each.slice(1, -1));
-  let rows: JsonValue[];
-  if (lower.includes(' from e070 ')) {
-    rows = names
-      .filter((name) => REQUESTS[name] !== undefined)
-      .map((name) => ({ TRKORR: name, STRKORR: REQUESTS[name] ?? '' }));
-  } else if (lower.includes(' from enhheader ')) {
-    rows = names.flatMap((name) => {
-      const row = ENHANCEMENT_ROWS[name];
-      return row === undefined
-        ? []
-        : [{ ENHNAME: name, ENHTOOLTYPE: row.tool }];
-    });
-  } else if (lower.includes(' from enhobj ')) {
-    rows = names.flatMap((name) =>
-      (ENHANCEMENT_ROWS[name]?.objects ?? []).map(([type, object, usage]) => ({
-        ENHNAME: name,
-        OBJ_TYPE: type,
-        OBJ_NAME: object,
-        ELEMUSAGE: usage,
-      })),
-    );
-  } else if (lower.includes(' from badi_impl ')) {
-    rows = names.flatMap((name) =>
-      (ENHANCEMENT_ROWS[name]?.badis ?? []).map(([badi, owner]) => ({
-        ENHNAME: name,
-        BADI_NAME: badi,
-        CLASS_NAME: owner,
-      })),
-    );
-  } else {
-    return refused('not a table of the fixture');
+/** An enhancement implementation's metadata, as both sets answer part metadata; a type ADT has no read for has none. */
+function enhancementMetadataOf(name: string | undefined): McpResult {
+  const found = ENHANCEMENT_FACTS[name ?? ''];
+  if (name === undefined || found === undefined) {
+    return refused(`${name ?? ''}: no metadata to read`);
   }
-  return textAnswer({ sql_query: query ?? '', total_rows: rows.length, rows });
+  const { objects, badis } = found;
+  return textAnswer({
+    enhancement_name: name,
+    part: 'metadata',
+    metadata: {
+      name,
+      tool_type: badis === undefined ? 'HOOK_IMPL' : 'BADI_IMPL',
+      objects: [...objects],
+      ...(badis === undefined
+        ? {}
+        : {
+            badi_implementations: badis.map(([badi, owner], at) => ({
+              name: `${name}_${at + 1}`,
+              badi_definition: badi,
+              implementing_class: owner,
+            })),
+          }),
+    },
+  });
 }
 
 /**
@@ -2092,6 +2111,7 @@ const ENHANCEMENTS: readonly {
 function enhancementsOf(
   type: string | undefined,
   name: string | undefined,
+  anchored: boolean,
 ): McpResult {
   // One the fixture has no object for, an include above all, has nothing in its list.
   const known = objectNamed(name)?.type;
@@ -2103,6 +2123,8 @@ function enhancementsOf(
       name: each.name,
       type: 'ENHO',
       ...(each.source === undefined ? {} : { sourceCode: each.source }),
+      // The list of compact carries none.
+      ...(anchored ? { anchors: [anchorOf(each.host)] } : {}),
     }),
   );
   return textAnswer({
@@ -2114,6 +2136,14 @@ function enhancementsOf(
   });
 }
 
+/** The place a played plug-in hooks `host` at. */
+const anchorOf = (host: string): JsonValue => ({
+  full_name: 'PR:PLAYED:EI',
+  mode: 'static',
+  replacing: false,
+  position_uri: `/sap/bc/adt/programs/programs/${host.toLowerCase()}/source/main#start=1,0`,
+});
+
 /** HandlerGet part enhancements of one host: its plug-ins with their place, no source. */
 function bindingsOf(host: string): McpResult {
   return textAnswer({
@@ -2122,14 +2152,7 @@ function bindingsOf(host: string): McpResult {
       (each) => ({
         name: each.name,
         type: 'ENHO/XHH',
-        anchors: [
-          {
-            full_name: 'PR:PLAYED:EI',
-            mode: 'static',
-            replacing: false,
-            position_uri: `/sap/bc/adt/programs/programs/${host.toLowerCase()}/source/main#start=1,0`,
-          },
-        ],
+        anchors: [anchorOf(host)],
       }),
     ),
   });
@@ -2142,13 +2165,14 @@ function bindingsOf(host: string): McpResult {
 function enhancementsOfEach(
   args: JsonValue,
   hosts: Readonly<Record<string, string>>,
+  anchored: boolean,
 ): McpResult {
   const objects = member(args, 'objects');
   if (!Array.isArray(objects)) return refused('give objects');
   const entries = objects.map((each): JsonValue => {
     const object_type = text(each, 'object_type') ?? '';
     const object_name = text(each, 'object_name') ?? '';
-    const answer = enhancementsOf(hosts[object_type], object_name);
+    const answer = enhancementsOf(hosts[object_type], object_name, anchored);
     const words = text(answer.content[0] ?? null, 'text') ?? '';
     return answer.isError === true
       ? { object_name, object_type, error: words }
@@ -2163,7 +2187,7 @@ function enhancementsOfEach(
  * enhancement implementation ZENH_PKG.
  */
 const SUB_ENHANCEMENTS: readonly [string, string][] = [
-  ['ENHO/XHH', 'ZENH_PKG'],
+  ['ENHO/XH', 'ZENH_PKG'],
   ['ENHO/XHH', 'ZENH_HOOK'],
   ['ENHO/XHB', 'ZENH_BADI'],
 ];

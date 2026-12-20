@@ -224,6 +224,116 @@ for (const set of SETS) {
       assert.equal(asked.length, 1);
     });
 
+    it('a development with many tasks: each a mark names is read once, and is its request’s', async () => {
+      const tasks = Array.from({ length: 30 }, (_, at) => `ZFXT9000${10 + at}`);
+      const server = new CountingServer();
+      const answer = server.answer.bind(server);
+      const given = (body: JsonObject): McpResult => ({
+        content: [{ type: 'text', text: JSON.stringify(body) }],
+      });
+      server.answer = async (name, args) => {
+        const call = { name, args };
+        const number = String(arg(call, 'transport_number') ?? '');
+        if (transportRead(call) && tasks.includes(number)) {
+          await answer(name, args);
+          return given({
+            kind: 'task',
+            task: { number },
+            parent_request: { number: DEVELOPMENT_TRANSPORT },
+          });
+        }
+        if (arg(call, 'include_name') !== 'RSTD_INC') return answer(name, args);
+        await answer(name, args);
+        const source = tasks
+          .flatMap((task) => [
+            `*{   INSERT         ${task}         1`,
+            `  WRITE '${task}'.`,
+            '*}   INSERT',
+          ])
+          .join('\n');
+        return name === 'GetInclude'
+          ? { content: [{ type: 'text', text: source }] }
+          : given({ source });
+      };
+      const resource = resourceOf(
+        server,
+        await scriptOn(set, 'development', server, {
+          root: ROOT,
+          ...DEVELOPMENT,
+        }),
+        'development_uri',
+      );
+      assert.deepEqual(
+        resource.requests_checked,
+        Object.fromEntries(tasks.map((task) => [task, 'own'])),
+      );
+      assert.deepEqual(
+        server.reads
+          .filter(transportRead)
+          .map((call) => arg(call, 'transport_number'))
+          .sort(),
+        [DEVELOPMENT_TRANSPORT, ...tasks],
+      );
+      server.reads.splice(0);
+      const index = resourceOf(
+        server,
+        await scriptOn(set, 'corpus', server, { root: ROOT, ...DEVELOPMENT }),
+        'index_uri',
+      );
+      assert.deepEqual(index.markers, resource.markers);
+      assert.equal(server.reads.filter(transportRead).length, tasks.length + 1);
+    });
+
+    it('corpus asks the search once for the kind of an enhancement a request names', async () => {
+      const server = new CountingServer();
+      const answer = server.answer.bind(server);
+      server.answer = async (name, args) => {
+        const read = await answer(name, args);
+        return transportRead({ name, args })
+          ? {
+              content: [
+                {
+                  type: 'text',
+                  text: JSON.stringify({
+                    objects: ['ZENH_PKG', 'ZENH_NOWHERE'].map(
+                      (enhancement) => ({
+                        pgmid: 'R3TR',
+                        type: 'ENHO',
+                        name: enhancement,
+                      }),
+                    ),
+                  }),
+                },
+              ],
+            }
+          : read;
+      };
+      const index = resourceOf(
+        server,
+        await scriptOn(set, 'corpus', server, {
+          root: { type: 'PROG', name: 'RSTDROOT' },
+          ...DEVELOPMENT,
+        }),
+        'index_uri',
+      );
+      const entry = listOf(index.objects)
+        .map(objectOf)
+        .find((each) => each.object_name === 'ZENH_PKG');
+      assert.deepEqual(
+        [entry?.object_type, entry?.package, entry?.units],
+        ['ENHO/XH', 'ZFIX_SUB', 0],
+      );
+      const gap = listOf(index.gaps)
+        .map(objectOf)
+        .find((each) => each.object_name === 'ZENH_PKG');
+      assert.equal(gap?.code, 'enhancement_unread');
+      // No script is named: it may be one the server does not serve.
+      assert.equal(String(gap?.message).includes('mcp-abap://'), false);
+      for (const name of ['ZENH_PKG', 'ZENH_NOWHERE']) {
+        assert.equal(server.reads.filter(searched(name)).length, 1, name);
+      }
+    });
+
     it('corpus asks once for the package of an object no search finds', async () => {
       const server = new CountingServer();
       await scriptOn(set, 'corpus', server, {
@@ -264,10 +374,18 @@ for (const set of SETS) {
       await scriptOn(set, 'corpus', whole, { root: ROOT, ...DEVELOPMENT });
       const [asked, ...more] = whole.calls.filter(enhancementsRead);
       assert.ok(asked !== undefined);
-      // Compact reads the place of the plug-ins too, of the hosts that have some.
+      // The class of a BAdI implementation, known only once its metadata is
+      // read, is asked after; compact reads the place of the plug-ins too, of
+      // the hosts that have some.
       assert.deepEqual(
-        more.map((call) => arg(call, 'object_name')),
-        set === 'core' ? [] : ['SAPDBZLDB'],
+        more.map(
+          (call) =>
+            arg(call, 'object_name') ??
+            listOf(arg(call, 'objects')).map(
+              (each) => objectOf(each).object_name,
+            ),
+        ),
+        set === 'core' ? [['ZCL_FIX_B']] : ['SAPDBZLDB', ['ZCL_FIX_B']],
       );
       const hosts = listOf(arg(asked, 'objects')).map((each) =>
         String(objectOf(each).object_name),
@@ -285,18 +403,24 @@ for (const set of SETS) {
                   text: JSON.stringify(
                     listOf(objectOf(args).objects)
                       .map(objectOf)
-                      .map((host, at) =>
-                        at < 2
+                      .map((host) =>
+                        host.object_name === 'ZCL_FIX_B'
                           ? {
                               object_name: host.object_name,
                               object_type: host.object_type,
-                              enhancements: [{ name: 'ZENH_LDB' }],
+                              enhancements: [],
                             }
-                          : {
-                              object_name: host.object_name,
-                              object_type: host.object_type,
-                              error: 'refused in the case',
-                            },
+                          : hosts.indexOf(String(host.object_name)) < 2
+                            ? {
+                                object_name: host.object_name,
+                                object_type: host.object_type,
+                                enhancements: [{ name: 'ZENH_LDB' }],
+                              }
+                            : {
+                                object_name: host.object_name,
+                                object_type: host.object_type,
+                                error: 'refused in the case',
+                              },
                       ),
                   ),
                 },

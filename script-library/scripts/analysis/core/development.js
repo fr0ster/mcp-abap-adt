@@ -34,12 +34,13 @@
  * @calls GetPackageContents
  * @calls GetPackage
  * @calls ReadTransportObjects
+ * @calls GetTransport
  * @calls DescribeByList
  * @calls GetObjectVersions
  * @calls GetProgram
  * @calls GetInclude
+ * @calls GetEnhancementImpl
  * @calls WriteResource
- * @calls [GetSqlQuery]
  * @calls [CreateReadEnvelope]
  * @calls [ExecuteReadEnvelope]
  * @set core
@@ -212,7 +213,7 @@ function targetOfHit(search, hits) {
   if (search.how === 'object') {
     // A main type (ENHO) names every subtype of it.
     const hit = hits.find((each) => each.object_type === search.type || String(each.object_type ?? '').startsWith(`${search.type}/`));
-    return hit === undefined ? undefined : { type: search.type, name: search.name, ...packageOf(hit) };
+    return hit === undefined ? undefined : { type: search.type, name: search.name, found: hit.object_type, ...packageOf(hit) };
   }
   const hit = hits.find((each) => each.object_type === 'CLAS/OC' || each.object_type === 'INTF/OI');
   return hit === undefined ? undefined : { type: hit.object_type, name: hit.object_name, ...packageOf(hit) };
@@ -569,7 +570,7 @@ async function transportsOf(root) {
 const modificationGaps = [];
 
 /** What the marks of the development's sources counted: found, counted, and dropped by rule. */
-const markers = { found: 0, counted: 0, dropped_not_in_system: 0, dropped_foreign: 0, dropped_unread: 0, checked_by: null };
+const markers = { found: 0, counted: 0, dropped_not_in_system: 0, dropped_foreign: 0, dropped_unread: 0 };
 
 /** Whether `text` holds only upper-case letters, digits and `extra`'s characters, and is not empty. */
 function plainName(text, extra) {
@@ -583,60 +584,23 @@ function plainName(text, extra) {
 }
 
 /**
- * The rows of an SQL read (the set's), or undefined where the set serves
- * none or it answers an error: the caller then does without it.
+ * The requests among `numbers` the system holds, each read once:
+ * { found, unread }, `found` each with its parent request ('' for a request
+ * itself, the request of a task). One SAP answers with 404 is not in the
+ * system; one refused in any other way is `unread`, with why: it may well be
+ * there.
  */
-async function sqlRows(sql, rows) {
-  const answer = await mcp.call(
-    'GetSqlQuery',
-    { sql_query: sql, row_number: rows, detail: 'medium' },
-    { session: 0 },
-  );
-  if (answer.isError) return undefined;
-  const structured = answer.structuredContent?.answer;
-  if (structured !== undefined && structured.kind !== 'unstructured') {
-    return structured.kind === 'answer' ? (structured.data?.rows ?? []) : undefined;
-  }
-  return JSON.parse(textOf(answer)).rows ?? [];
-}
-
-/**
- * The requests among `numbers` the system holds, each with its parent
- * request ('' for a request itself): one SQL read of E070 per hundred,
- * undefined where the set reads no SQL.
- */
-async function requestsBySql(numbers) {
-  const found = new Map();
-  for (let at = 0; at < numbers.length; at += 100) {
-    const chunk = numbers.slice(at, at + 100);
-    const rows = await sqlRows(
-      `SELECT trkorr, strkorr FROM e070 WHERE trkorr IN ( ${chunk.map((number) => `'${number}'`).join(', ')} )`,
-      chunk.length,
-    );
-    if (rows === undefined) return undefined;
-    for (const row of rows) {
-      found.set(String(row.TRKORR ?? '').toUpperCase(), String(row.STRKORR ?? '').toUpperCase());
-    }
-  }
-  return found;
-}
-
-/**
- * The same without SQL, one read of each request: { found, unread }. A
- * request SAP answers with 404 is not in the system; one refused in any other
- * way is `unread`, with why: it may well be there.
- */
-async function requestsOneByOne(numbers) {
+async function requestsRead(numbers) {
   const answers = await inLanes(numbers, async (number, key) =>
     settled(
-      'ReadTransportObjects',
-      await mcp.call('ReadTransportObjects', { transport_number: number, detail: 'medium' }, { session: key }),
+      'GetTransport',
+      await mcp.call('GetTransport', { transport_number: number, include_objects: false, include_tasks: false, detail: 'terse' }, { session: key }),
     ),
   );
   const found = new Map();
   const unread = new Map();
-  answers.forEach(({ failed }, at) => {
-    if (failed === undefined) found.set(numbers[at], '');
+  answers.forEach(({ read, failed }, at) => {
+    if (failed === undefined) found.set(numbers[at], String(read.kind === 'task' ? (read.parent_request?.number ?? read.task?.parent ?? '') : '').toUpperCase());
     else if (!failed.includes('"status":404')) unread.set(numbers[at], failed);
   });
   return { found, unread };
@@ -647,10 +611,10 @@ async function requestsOneByOne(numbers) {
  * `development.verdicts`: `own` (in the system, and one of the
  * development's requests or a task of one), `foreign` (in the system,
  * another's), `missing` (not in the system: a trace of a patch) or `unread`
- * (SAP refused to say: a gap). Without SQL a task is the development's where
- * its request lists an object under it; a request of the development is not
- * read again: read, it is the development's; refused, its refusal says what it
- * would say of any other.
+ * (SAP refused to say: a gap). A request of the development is not asked
+ * whether it is in the system: read, it is; refused, its refusal says what it
+ * would say of any other. Where a mark is of none of them, each is read for
+ * what it is: one that is a task makes its request the development's too.
  */
 async function checkRequests(development, numbers) {
   // A request of the development whose read SAP refused proves nothing by being listed.
@@ -666,101 +630,109 @@ async function checkRequests(development, numbers) {
   }
   if (shaped.length === 0) return;
   const owned = new Set(development.transports);
-  const asked = [...new Set([...shaped, ...development.transports.filter((number) => plainName(number, ''))])];
-  let found = await requestsBySql(asked);
-  let unread = new Map();
-  if (found === undefined) {
-    markers.checked_by = 'reads';
-    for (const number of refusals.keys()) owned.delete(number);
-    for (const entry of requestEntries) {
-      if (entry.task !== undefined && owned.has(entry.request)) owned.add(entry.task);
-    }
-    ({ found, unread } = await requestsOneByOne(
-      shaped.filter((number) => !owned.has(number) && !refusals.has(number)),
-    ));
-    for (const number of owned) found.set(number, '');
-    for (const [number, message] of unread) {
-      modificationGaps.push({ transport: number, code: 'transport_unread', message: `marks name this request, and it could not be read: ${message}` });
-    }
-    // Its refusal is a gap of the development already: a 404 says it is absent, anything else nothing.
-    for (const [number, message] of refusals) {
-      if (!message.includes('"status":404')) unread.set(number, message);
-    }
-  } else {
-    markers.checked_by = 'sql';
-    for (const number of development.transports) {
-      const parent = found.get(number);
-      if (parent !== undefined && parent !== '') owned.add(parent);
-    }
+  for (const number of refusals.keys()) owned.delete(number);
+  for (const entry of requestEntries) {
+    if (entry.task !== undefined && owned.has(entry.request)) owned.add(entry.task);
+  }
+  const { found, unread } = await requestsRead(
+    shaped.filter((number) => !owned.has(number) && !refusals.has(number)),
+  );
+  for (const [number, message] of unread) {
+    modificationGaps.push({ transport: number, code: 'transport_unread', message: `marks name this request, and it could not be read: ${message}` });
+  }
+  const isOwn = (number) => owned.has(number) || (found.get(number) !== '' && owned.has(found.get(number)));
+  if ([...found.keys()].some((number) => !isOwn(number))) {
+    const own = await requestsRead(development.transports.filter((number) => plainName(number, '') && owned.has(number)));
+    for (const parent of own.found.values()) if (parent !== '') owned.add(parent);
+  }
+  for (const number of owned) if (!found.has(number)) found.set(number, '');
+  // Its refusal is a gap of the development already: a 404 says it is absent, anything else nothing.
+  for (const [number, message] of refusals) {
+    if (!message.includes('"status":404')) unread.set(number, message);
   }
   for (const number of shaped) {
-    const parent = found.get(number);
     development.verdicts.set(
       number,
-      unread.has(number) ? 'unread' : parent === undefined ? 'missing' : owned.has(number) || (parent !== '' && owned.has(parent)) ? 'own' : 'foreign',
+      unread.has(number) ? 'unread' : !found.has(number) ? 'missing' : isOwn(number) ? 'own' : 'foreign',
     );
   }
 }
 
-// ---- the enhancement implementations: what the SQL read says of them ------------
+// ---- the enhancement implementations: their kind, and what they change ----------
+
+/** The tool of an enhancement implementation, by the ADT type its package or a search names. */
+const ENHANCEMENT_TOOLS = { 'ENHO/XHH': 'HOOK_IMPL', 'ENHO/XHB': 'BADI_IMPL' };
+
+/** Why an enhancement of the type ENHO/XH is not read. */
+const NO_ADT_READ = 'a class enhancement, or another kind ADT has no read for';
+
+/** The ADT types (and packages) of the enhancement implementations `names`, which a request names without: a map name → { type, package }, found by the set's search. One SAP refused is a gap. */
+async function enhancementTypes(names) {
+  const types = new Map();
+  for (const { wanted, target, failed } of await resolveAll(names.map((name) => ({ how: 'object', type: 'ENHO', name })))) {
+    if (failed !== undefined) developmentGaps.push(packageGap(wanted, failed));
+    else if (target !== undefined) types.set(wanted.name, { type: target.found, package: target.package });
+  }
+  return types;
+}
 
 /**
- * What the SQL read says of the enhancement implementations `names`: a map
- * name → { tool, objects, badis } — its tool (ENHHEADER), the objects it
- * names with their usage (ENHOBJ), and the BAdIs it implements with their
- * classes (BADI_IMPL); undefined where the set reads no SQL.
+ * What the enhancement implementations `names` name, each by its metadata:
+ * a map name → { objects, badis } — the objects with their usage, and the
+ * BAdIs it implements with their classes. Read are those of a type ADT reads
+ * (`types`, by name); one SAP refused is a gap, and not in the map.
  */
-async function enhancementFacts(names) {
+async function enhancementFacts(names, types) {
   const facts = new Map();
-  const named = names.filter((name) => plainName(name, '_/'));
-  if (named.length === 0) return facts;
-  const list = named.map((name) => `'${name}'`).join(', ');
-  const headers = await sqlRows(
-    `SELECT enhname, enhtooltype FROM enhheader WHERE version = 'A' AND enhname IN ( ${list} )`,
-    named.length,
+  const readable = names.filter((name) => ENHANCEMENT_TOOLS[types.get(name)] !== undefined);
+  const answers = await inLanes(readable, async (name, key) =>
+    settled(
+      'GetEnhancementImpl',
+      await mcp.call(
+        'GetEnhancementImpl',
+        { enhancement_name: name, enhancement_spot: types.get(name).slice('ENHO/'.length) === 'XHB' ? 'enhoxhb' : 'enhoxhh', part: 'metadata' },
+        { session: key },
+      ),
+    ),
   );
-  if (headers === undefined) return undefined;
-  const objects = await sqlRows(
-    `SELECT enhname, obj_type, obj_name, elemusage FROM enhobj WHERE version = 'A' AND enhname IN ( ${list} )`,
-    named.length * 50,
-  );
-  const badis = await sqlRows(
-    `SELECT enhname, badi_name, class_name FROM badi_impl WHERE enhname IN ( ${list} )`,
-    named.length * 50,
-  );
-  if (objects === undefined || badis === undefined) return undefined;
-  for (const name of named) facts.set(name, { tool: null, objects: [], badis: [] });
-  const of = (row) => facts.get(String(row.ENHNAME ?? '').toUpperCase());
-  for (const row of headers) {
-    const each = of(row);
-    if (each !== undefined) each.tool = String(row.ENHTOOLTYPE ?? '');
-  }
-  for (const row of objects) {
-    of(row)?.objects.push({
-      object_type: String(row.OBJ_TYPE ?? ''),
-      object_name: String(row.OBJ_NAME ?? ''),
-      usage: String(row.ELEMUSAGE ?? ''),
+  const named = ({ type, name }) => ({ object_type: type, object_name: name });
+  answers.forEach(({ read, failed }, at) => {
+    const name = readable[at];
+    if (failed !== undefined) {
+      modificationGaps.push({
+        object_type: 'ENHO',
+        object_name: name,
+        code: 'enhancement_objects_unread',
+        message: `what it changes, and the classes of its BAdIs, are not known: ${failed}`,
+      });
+      return;
+    }
+    const { objects = [], badi_implementations: badis = [] } = read.metadata;
+    facts.set(name, {
+      objects: objects.map((object) => ({
+        ...named(object),
+        usage: object.usage,
+        ...(object.main_object === undefined ? {} : { main_object: named(object.main_object) }),
+      })),
+      badis: badis.map((badi) => ({ badi: badi.badi_definition ?? badi.name, class: (badi.implementing_class ?? '').toUpperCase() })),
     });
-  }
-  for (const row of badis) {
-    of(row)?.badis.push({ badi: String(row.BADI_NAME ?? ''), class: String(row.CLASS_NAME ?? '').toUpperCase() });
-  }
+  });
   return facts;
 }
 
 /**
- * What an enhancement changes, by its facts: the object it hooks or
- * redefines (a class, an interface, a program or a function group the
- * corpus reads), else the enhancement spot it implements; null when
- * neither is named.
+ * What an enhancement changes, by its facts: the object it hooks (a class,
+ * an interface, a program or a function group; of an include, the one it is
+ * named with), else the enhancement spot it implements; null when neither
+ * is named.
  */
 function changedBy(facts) {
-  const hooked = facts.objects.find(
-    (object) => (object.usage === 'REDO' || object.usage === 'RDEF') && READ_TYPES[object.object_type] !== undefined,
-  );
-  if (hooked !== undefined) return `${READ_TYPES[hooked.object_type]} ${hooked.object_name}`;
-  const spot = facts.objects.find((object) => object.usage === 'EXTO');
-  return spot === undefined ? null : `${spot.object_type} ${spot.object_name}`;
+  const hooked = facts.objects
+    .filter((object) => object.usage === 'REDO')
+    .flatMap((object) => (object.main_object === undefined ? [object] : [object, object.main_object]))
+    .find((object) => Object.values(READ_TYPES).includes(object.object_type));
+  const changed = hooked ?? facts.objects.find((object) => object.usage === 'EXTO');
+  return changed === undefined ? null : `${changed.object_type} ${changed.object_name}`;
 }
 
 // ---- what the development changes in standard objects --------------------------
@@ -1030,28 +1002,29 @@ for (const entry of requestEntries) {
 
 const enhancements = [...members.values()].filter((member) => member.kind === 'enhancement');
 if (enhancements.length > 0) {
-  const facts = await enhancementFacts(enhancements.map((member) => member.object_name));
-  if (facts === undefined) {
-    modificationGaps.push({
-      code: 'enhancement_kinds_unread',
-      message: 'no SQL read: which enhancement implementations are class enhancements, and what each enhances, is not known',
-    });
-  } else {
-    for (const member of enhancements) {
-      const each = facts.get(member.object_name);
-      if (each === undefined) continue;
-      member.tool = each.tool;
+  // A request names an enhancement without its subtype: the search knows it, and the package.
+  const unnamed = enhancements.filter((member) => member.object_type === 'ENHO');
+  const types = await enhancementTypes(unnamed.map((member) => member.object_name));
+  for (const member of unnamed) {
+    const found = types.get(member.object_name);
+    if (found === undefined) continue;
+    member.object_type = found.type;
+    member.package = member.package ?? found.package ?? null;
+  }
+  const facts = await enhancementFacts(
+    enhancements.map((member) => member.object_name),
+    new Map(enhancements.map((member) => [member.object_name, member.object_type])),
+  );
+  for (const member of enhancements) {
+    member.tool = ENHANCEMENT_TOOLS[member.object_type] ?? null;
+    const each = facts.get(member.object_name);
+    if (each !== undefined) {
       member.objects = each.objects;
       member.badis = each.badis;
       member.changes = changedBy(each);
-      if (each.tool !== 'CLASENH') continue;
-      modificationGaps.push({
-        object_type: 'ENHO',
-        object_name: member.object_name,
-        code: 'enhancement_unread',
-        message: 'a class enhancement: no tool reads its code',
-      });
     }
+    if (member.object_type !== 'ENHO/XH') continue;
+    modificationGaps.push({ object_type: 'ENHO', object_name: member.object_name, code: 'enhancement_unread', message: NO_ADT_READ });
   }
 }
 

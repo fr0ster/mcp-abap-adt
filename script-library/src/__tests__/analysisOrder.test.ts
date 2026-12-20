@@ -32,14 +32,13 @@ import {
 
 for (const set of SETS) {
   describe(`analysis/${set}: lists in their own order, not the order reads end in`, () => {
-    it('corpus.js from a root with SQL answers as one key does: its enhancement gaps in the names’ order', async () => {
-      await sameAsOneKey(set, 'corpus', { root: ROOT, ...DEVELOPMENT }, true);
-      await sameAsOneKey(
-        set,
-        'corpus',
-        { root: ROOT, ...DEVELOPMENT, depth: 1 },
-        true,
-      );
+    it('corpus.js from a root answers as one key does: its enhancement gaps in the names’ order', async () => {
+      await sameAsOneKey(set, 'corpus', { root: ROOT, ...DEVELOPMENT });
+      await sameAsOneKey(set, 'corpus', {
+        root: ROOT,
+        ...DEVELOPMENT,
+        depth: 1,
+      });
     });
 
     it('development.js lists the requests’ entries in the requests’ order when the first answers last', async () => {
@@ -48,7 +47,6 @@ for (const set of SETS) {
           transportRead(call) &&
           arg(call, 'transport_number') === DEVELOPMENT_TRANSPORT,
       );
-      server.sql = true;
       const { answer } = await ran(
         set,
         'development',

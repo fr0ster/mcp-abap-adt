@@ -235,11 +235,10 @@ for (const set of SETS) {
       assert.equal(codeOfUnit(unitsOf('ZENH_BYNAME')[0]), "  WRITE 'by name'.");
     });
 
-    it('its place: the object and the include; the line, the option, the mode and replacing where a tool answers them, else one gap', async () => {
+    it('its place: the object and the include; the line, the option, the mode and replacing', async () => {
       const { index, unitsOf } = await corpusOf(set);
       const hooks = (name: string) =>
         unitsOf(name).map((unit) => listOf(unit.hooks));
-      const told = set === 'compact';
       const at = (
         object: string,
         include: string,
@@ -247,18 +246,7 @@ for (const set of SETS) {
         option: string,
         mode = 'static',
         replacing = false,
-      ) => [
-        told
-          ? { object, include, line, option, mode, replacing }
-          : {
-              object,
-              include,
-              line: null,
-              option: null,
-              mode: null,
-              replacing: null,
-            },
-      ];
+      ) => [{ object, include, line, option, mode, replacing }];
       assert.deepEqual(hooks('ZENH_MAIN'), [
         at('PROG/P ZHOST', 'ZHOST', 14, 'PR:ZHOST:SO:EI', 'dynamic', true),
       ]);
@@ -295,7 +283,6 @@ for (const set of SETS) {
           ['include_enhancements_unread', 'ZHG', 3],
           ['enhancements_unread', 'ZREFUSED', null],
           ['include_enhancements_unread', 'ZREFUSED', 1],
-          ...(told ? [] : [['enhancement_places_unread', null, null]]),
           ['enhancement_unread', 'ZENH_GONE', null],
         ],
       );
@@ -372,7 +359,7 @@ for (const set of SETS) {
           .map(objectOf)
           .filter((gap) => gap.code === 'enhancement_places_unread')
           .map((gap) => gap.object_name ?? null),
-        [set === 'core' ? null : 'ZHG'],
+        ['ZHG'],
       );
     });
 

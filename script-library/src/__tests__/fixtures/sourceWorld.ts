@@ -332,6 +332,15 @@ const argument = (args: JsonValue, key: string): string | undefined => {
 const REFUSED_HOSTS = new Set(['ZREFUSED']);
 
 /** The server over `world`; `asked` counts the reads of each source and outline. */
+/** The place `plugin` hooks `host` at, as ADT names it. */
+const anchorIn = (host: string, plugin: WorldPlugin): JsonObject => ({
+  id: '1',
+  full_name: plugin.option,
+  mode: plugin.mode,
+  replacing: plugin.replacing,
+  position_uri: `/sap/bc/adt/programs/includes/${encodeURIComponent(host.toLowerCase())}/source/main#start=${plugin.line},0`,
+});
+
 export class WorldServer extends FixtureServer {
   readonly asked = new Map<string, number>();
 
@@ -345,7 +354,7 @@ export class WorldServer extends FixtureServer {
 
   /** SAP refuses the lists of enhancements, all of them. */
   listsRefused = false;
-  /** The host whose places SAP refuses. */
+  /** The host whose places SAP refuses (compact), or leaves out of its list (core). */
   placesRefused = '';
 
   /** The plug-ins in the list of `host`, an object or an include, once; undefined where SAP has no such host. */
@@ -396,16 +405,9 @@ export class WorldServer extends FixtureServer {
       if (host === this.placesRefused) return sapRefusal(500, 'no places');
       const implementations = new Map<string, JsonObject[]>();
       for (const each of this.pluginsIn(host) ?? []) {
-        const position = `/sap/bc/adt/programs/includes/${encodeURIComponent(host.toLowerCase())}/source/main#start=${each.line},0`;
         implementations.set(each.name, [
           ...(implementations.get(each.name) ?? []),
-          {
-            id: '1',
-            full_name: each.option,
-            mode: each.mode,
-            replacing: each.replacing,
-            position_uri: position,
-          },
+          anchorIn(host, each),
         ]);
       }
       return answered({
@@ -431,6 +433,10 @@ export class WorldServer extends FixtureServer {
               enhancements: plugins.map((own) => ({
                 name: own.name,
                 type: 'ENHO/XHH',
+                // Core's list names each place; compact's has none.
+                ...(name === 'GetEnhancements' && host !== this.placesRefused
+                  ? { anchors: [anchorIn(host, own)] }
+                  : {}),
                 ...(own.unlistedSource === true || own.lost === true
                   ? {}
                   : { sourceCode: own.text }),

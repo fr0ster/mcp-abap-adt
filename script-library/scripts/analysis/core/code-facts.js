@@ -313,6 +313,19 @@ const word = (tokens, at) => (tokens[at]?.word ? tokens[at].v : undefined);
 /** An object's node id: its main type and name. */
 const objectId = (type, name) => `${type.slice(0, 4)} ${name}`;
 
+/**
+ * The bare code of a unit's resource: its lines without their numbers
+ * (`196: code`) and without the lines that name an include (`## <include>`).
+ * Where a line of it stands, the unit's `segments` tell (`placeOf`).
+ */
+function bareCode(stored) {
+  return stored
+    .split('\n')
+    .filter((line) => !line.startsWith('## '))
+    .map((line) => line.slice(line.indexOf(': ') + 2))
+    .join('\n');
+}
+
 /** Where line `line` of a unit stands: its include and the line there. */
 function placeOf(segments, line) {
   for (const segment of segments) {
@@ -365,7 +378,7 @@ const objectData = await inLanes(index.objects, async (object, key) =>
 /** Each unit with its object's place in the index and its code. */
 const read = await inLanes(
   objectData.flatMap((data, at) => data.units.map((unit) => ({ unit, at }))),
-  async ({ unit, at }, key) => ({ unit, at, text: await readText(unit.uri, key) }),
+  async ({ unit, at }, key) => ({ unit, at, text: bareCode(await readText(unit.uri, key)) }),
 );
 const ids = index.objects.map((object) => objectId(object.object_type, object.object_name));
 const objectAt = new Map(ids.map((id, at) => [id, at]));

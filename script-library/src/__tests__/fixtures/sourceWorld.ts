@@ -19,6 +19,7 @@ import {
   sapRefusal,
   sourceAnswer,
 } from './analysisCorpus';
+import { placedLines } from './storedCode';
 
 export interface WorldSource {
   /** An include's name; `definitions`, `implementations`, `macros` or `testclasses` of a class; absent, the object's own source. */
@@ -498,6 +499,18 @@ export interface LineFault {
   readonly held: number;
 }
 
+/** What a source's lines are read by: the object's own name, a group's main program, an include's name, a class's local part. */
+function codeNameOf(object: WorldObject, source: WorldSource): string {
+  if (source.name === undefined) {
+    if (object.type !== 'FUGR/F') return object.name;
+    const cut = object.name.lastIndexOf('/') + 1;
+    return `${object.name.slice(0, cut)}SAPL${object.name.slice(cut)}`;
+  }
+  return object.type === 'CLAS/OC'
+    ? `${object.name} (${source.name})`
+    : source.name;
+}
+
 /** The lines of the sources of `object` that are not in exactly one of `units` with their own text. */
 export function faultsOf(
   object: WorldObject,
@@ -505,13 +518,18 @@ export function faultsOf(
   textOf: (unit: JsonObject) => string,
 ): LineFault[] {
   const faults: LineFault[] = [];
-  const texts = units.map((unit) => ({
-    segments: unit.segments as readonly JsonObject[],
-    lines: textOf(unit).split('\n'),
-  }));
+  const texts = units.map((unit) => {
+    const placed = placedLines(textOf(unit));
+    return {
+      segments: unit.segments as readonly JsonObject[],
+      placed,
+      lines: placed.map((line) => line.text),
+    };
+  });
   for (const source of object.sources) {
     if (source.refused !== undefined) continue;
     const address = addressOf(object, source);
+    const name = codeNameOf(object, source);
     linesOf(source.text).forEach((line, index) => {
       const at = index + 1;
       const held = texts.flatMap(({ segments, lines }) =>
@@ -527,7 +545,18 @@ export function faultsOf(
               lines[Number(each.unit_line) - 1 + at - Number(each.first_line)],
           ),
       );
-      if (held.length === 1 && held[0] === line) return;
+      // The resource itself says the same: the include's name and the number.
+      const said = texts.flatMap(({ placed }) =>
+        placed.filter((each) => each.include === name && each.line === at),
+      );
+      if (
+        held.length === 1 &&
+        held[0] === line &&
+        said.length === 1 &&
+        said[0]?.text === line
+      ) {
+        return;
+      }
       faults.push({
         object: `${object.type.slice(0, 4)} ${object.name}`,
         source: source.name ?? object.name,

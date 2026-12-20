@@ -17,6 +17,7 @@ import type {
 } from '../../../script-runs/src/runner/wire';
 import { shippedLibrary } from '../index';
 import { FixtureServer } from './fixtures/analysisCorpus';
+import { storedCode } from './fixtures/storedCode';
 import { runScript } from './quickjsRun';
 
 const SETS = ['core', 'compact'] as const;
@@ -161,7 +162,7 @@ function seeded(
       return {
         uri: put(
           `mcp-abap://resource/unit-${at}-${place}`,
-          unit.text.join('\n'),
+          storedCode(unit.text, unit.segments),
         ),
         unit: id,
         description: `${id}: full code`,

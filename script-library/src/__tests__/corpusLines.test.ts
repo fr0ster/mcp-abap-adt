@@ -475,6 +475,38 @@ const linesIn = (unit: JsonObject | undefined): JsonValue[][] =>
     .map(objectOf)
     .map((each) => [each.first_line ?? null, each.last_line ?? null]);
 
+/** Code that looks like the numbers and the headings of its own resource. */
+const TRICKY: WorldObject = {
+  type: 'PROG/P',
+  name: 'ZTRICKY',
+  sources: [
+    {
+      text: abap(
+        'REPORT ztricky.',
+        '## ZNOT_AN_INCLUDE',
+        'INCLUDE ztricky_i.',
+        '',
+        '12: no number',
+        'START-OF-SELECTION.',
+        '  PERFORM f. " seen: here',
+      ),
+    },
+    {
+      name: 'ZTRICKY_I',
+      text: abap(
+        'FORM f.',
+        '196: text',
+        '?: text',
+        '## ZTRICKY',
+        '',
+        '  CALL FUNCTION lv_name.',
+        ': ',
+        'ENDFORM.',
+      ),
+    },
+  ],
+};
+
 /** The objects of the world made of includes too: the plug-ins hooked into those are not read. */
 const WITH_INCLUDES = [
   'ZREP',
@@ -497,6 +529,14 @@ for (const set of SETS) {
           [],
           object.name,
         );
+        // An include is named where it begins, and not again until another one.
+        for (const unit of unitsOf(object.name)) {
+          const named = textOf(unit)
+            .split('\n')
+            .filter((line) => line.startsWith('## '));
+          const again = named.filter((line, at) => line === named[at - 1]);
+          assert.deepEqual(again, [], String(unit.unit));
+        }
       }
       assert.deepEqual(
         listOf(index.gaps)
@@ -695,6 +735,65 @@ for (const set of SETS) {
           ['PROG ZBEFORE / event START-OF-SELECTION', 16],
           ['PROG ZBEFORE / declarations ZBEFORE', 12],
         ],
+      );
+    });
+
+    it('a resource holds each line behind its number, the include named at each change; excerpt and the graphs give the code back as it was', async () => {
+      const { server, answer, unitsOf, textOf } = await corpusOf(set, [TRICKY]);
+      assert.deepEqual(faultsOf(TRICKY, unitsOf('ZTRICKY'), textOf), []);
+      const form = unitsOf('ZTRICKY').find((unit) => unit.level === 'form');
+      assert.ok(form !== undefined);
+      assert.equal(
+        textOf(form),
+        [
+          '## ZTRICKY_I',
+          '1: FORM f.',
+          '2: 196: text',
+          '3: ?: text',
+          '4: ## ZTRICKY',
+          '5: ',
+          '6:   CALL FUNCTION lv_name.',
+          '7: : ',
+          '8: ENDFORM.',
+        ].join('\n'),
+      );
+      const taken = objectOf(
+        await runScript(
+          codeOf(set, 'excerpt'),
+          {
+            index: answer.index_uri ?? '',
+            take: [
+              { include: 'ZTRICKY_I' },
+              { include: 'ZTRICKY', from: 1, to: 5 },
+            ],
+            format: 'lines',
+          },
+          server,
+        ),
+      );
+      const excerpt = server.resources.get(String(taken.excerpts_uri))?.text;
+      const main = TRICKY.sources[0]?.text.split('\n') ?? [];
+      const include = TRICKY.sources[1]?.text.split('\n') ?? [];
+      for (const [at, line] of include.slice(0, 8).entries()) {
+        assert.ok(excerpt?.includes(`\nZTRICKY_I:${at + 1} ${line}`), line);
+      }
+      for (const [at, line] of main.slice(0, 5).entries()) {
+        assert.ok(excerpt?.includes(`\nZTRICKY:${at + 1} ${line}`), line);
+      }
+      const graph = objectOf(
+        await runScript(
+          codeOf(set, 'call-graph'),
+          { index: answer.index_uri ?? '' },
+          server,
+        ),
+      );
+      const [edge] = listOf(resourceOf(server, graph, 'graph_uri').edges).map(
+        objectOf,
+      );
+      const [site] = listOf(edge?.sites).map(objectOf);
+      assert.deepEqual(
+        [edge?.to, site?.include_line],
+        ['PROG ZTRICKY / form F', 7],
       );
     });
 

@@ -169,7 +169,11 @@ for (const set of SETS) {
       const [unit] = listOf(objectOf(JSON.parse(stored.text)).units).map(
         objectOf,
       );
-      assert.ok(server.resources.get(String(unit?.uri))?.text.startsWith('*{'));
+      assert.ok(
+        server.resources
+          .get(String(unit?.uri))
+          ?.text.startsWith('## RSTD_INC\n2: *{'),
+      );
     });
 
     it('a package and a request given twice are read once; the modules of all requests are searched once', async () => {

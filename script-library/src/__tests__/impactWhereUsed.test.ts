@@ -417,7 +417,7 @@ for (const set of SETS) {
         .map(objectOf)
         .map(
           (edge) =>
-            `${String(edge.user)} ${String(edge.include)}:${String(edge.line)} ${String(edge.statement)}`,
+            `${String(edge.user)} ${String(edge.include)}:${String(edge.line ?? edge.line_in_element ?? null)} ${String(edge.statement)}`,
         );
     const CLASS_SITES = [
       `CLAS/OC ZCL_USER ${CLASS}/source/main:2 DATA o TYPE zcl_t.`,
@@ -439,14 +439,20 @@ for (const set of SETS) {
       assert.deepEqual(
         listOf(graph.edges)
           .map(objectOf)
-          .map((edge) => [edge.element, edge.found_by]),
+          .map((edge) => [
+            edge.element,
+            edge.found_by,
+            edge.line,
+            edge.line_in_element,
+          ]),
         [
-          ['M1', 'sap'],
-          ['M1', 'sap'],
-          ['M2', 'sap'],
-          [null, 'sap'],
-          [null, null],
-          [null, null],
+          // No source shows the line: the number is the method's, no line.
+          ['M1', 'sap', null, 2],
+          ['M1', 'sap', null, 5],
+          ['M2', 'sap', null, 2],
+          [null, 'sap', 3, undefined],
+          [null, null, null, undefined],
+          [null, null, null, undefined],
         ],
       );
       assert.equal(answer.users, 4);
@@ -1295,7 +1301,7 @@ for (const set of SETS) {
         ],
       );
       assert.deepEqual(answer.cautions, [
-        "2 of 4 uses are lines of SAP's answer alone: the other lines of the statement are not known, and in a method the number may count from its start (the row's note says so).",
+        "2 of 4 uses are lines of SAP's answer alone: the other lines of the statement are not known, and in a method whose source does not show which line it is, line is null and line_in_element SAP's number, which may count from the method's start.",
       ]);
       assert.equal(
         answer.evidence,
@@ -1308,6 +1314,88 @@ for (const set of SETS) {
           'Who uses these users was not searched. ' +
           "A use that SAP's list does not hold is not looked for.",
       );
+    });
+
+    it('SAP’s line in a method, counted from its start, is the include’s line where the source proves it; else line is null and the number its own field', async () => {
+      const SOURCE = [
+        'CLASS zcl_user IMPLEMENTATION.',
+        '  METHOD m1.',
+        '    go( ).',
+        '    go( ).',
+        '    stop( ).',
+        '  ENDMETHOD.',
+        '  METHOD m2.',
+        '    go( ).',
+        '    run( one',
+        '      two ).',
+        '  ENDMETHOD.',
+        '  METHOD if~m3.',
+        '    " a comment',
+        '    again( ).',
+        '    again( ).',
+        '  ENDMETHOD.',
+        'ENDCLASS.',
+      ].join('\n');
+      const uses: readonly (readonly [string, number, string])[] = [
+        // Line 2 of m2, not of the source nor of m1, which hold the same text.
+        ['M2', 2, 'go( ).'],
+        ['M2', 4, 'two ).'],
+        // A number of the source itself, inside the method.
+        ['M1', 5, 'stop( ).'],
+        ['IF~M3', 4, 'again( ).'],
+        // Its method holds another text there, and the next one is past its end.
+        ['M1', 2, 'stop( ).'],
+        ['M1', 7, 'go( ).'],
+        ['GONE', 2, 'go( ).'],
+        // Line 3 of the source and line 3 of m1 hold the same text: either.
+        ['M1', 3, 'go( ).'],
+      ];
+      const { rows, answer } = await rowsOf(
+        new WhereUsedServer(set, {
+          lists: {
+            '/classes/zcl_t': listOfUsages([
+              {
+                uri: MAIN,
+                name: 'ZCL_USER',
+                type: 'CLAS/OC',
+                identifier: 'ID-A',
+              },
+            ]),
+          },
+          lines: () =>
+            uses.map(([name, line, text]) =>
+              snippetOf(`${MAIN}#type=CLAS%2FOM;name=${name};`, line, text),
+            ),
+          sources: { [MAIN]: SOURCE },
+        }),
+        [TARGET],
+      );
+      assert.deepEqual(
+        rows.map((row) => [
+          row.element,
+          row.line,
+          row.line_in_element ?? null,
+          row.code,
+        ]),
+        [
+          ['M2', 8, null, '    go( ).'],
+          ['M2', 10, null, '      two ).'],
+          ['M1', 5, null, '    stop( ).'],
+          ['IF~M3', 15, null, '    again( ).'],
+          ['M1', null, 2, 'stop( ).'],
+          ['M1', null, 7, 'go( ).'],
+          ['GONE', null, 2, 'go( ).'],
+          ['M1', null, 3, 'go( ).'],
+        ],
+      );
+      // A proved line has its statement and no note.
+      assert.deepEqual(
+        rows.map((row) => row.note === undefined),
+        [true, true, true, true, false, false, false, false],
+      );
+      assert.deepEqual(rows[1]?.before, [{ line: 9, text: '    run( one' }]);
+      assert.ok(String(rows[6]?.note).includes('line_in_element'));
+      assert.equal(listOf(answer.cautions).length, 1);
     });
 
     it('several objects and packages: an overview of small pieces, the rows of each package as in the whole; the module of a CALL FUNCTION is no literal to caution of', async () => {

@@ -332,6 +332,19 @@ const word = (tokens, at) => (tokens[at]?.word ? tokens[at].v : undefined);
 /** An object's node id: its main type and name. */
 const objectId = (type, name) => \`\${type.slice(0, 4)} \${name}\`;
 
+/**
+ * The bare code of a unit's resource: its lines without their numbers
+ * (\`196: code\`) and without the lines that name an include (\`## <include>\`).
+ * Where a line of it stands, the unit's \`segments\` tell (\`placeOf\`).
+ */
+function bareCode(stored) {
+  return stored
+    .split('\\n')
+    .filter((line) => !line.startsWith('## '))
+    .map((line) => line.slice(line.indexOf(': ') + 2))
+    .join('\\n');
+}
+
 /** Where line \`line\` of a unit stands: its include and the line there. */
 function placeOf(segments, line) {
   for (const segment of segments) {
@@ -395,7 +408,7 @@ for (const gap of gaps) {
 
 const texts = await inLanes(units, async (unit, key) => ({
   unit,
-  text: await readText(unit.uri, key),
+  text: bareCode(await readText(unit.uri, key)),
 }));
 
 const nodes = new Map();
@@ -864,7 +877,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "Resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. unread names a class whose metadata, outline or main source could not be read, with SAP's words; a unit whose lines were not all read is described as incomplete code, or not written where none were, and the class's overview and the index name it in gaps. The overview is plain text; every declaration in it carries its line in the definition resource, and every unit of code the URI of its resource.",
+ *   "description": "Resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. unread names a class whose metadata, outline or main source could not be read, with SAP's words; a unit whose lines were not all read is described as incomplete code, or not written where none were, and the class's overview and the index name it in gaps. The overview is plain text; every declaration in it carries its line in the class's source, and every unit of code the URI of its resource, where each line stands behind its number in its include (\`196: code\`) after a line \`## <INCLUDE>\`.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -1271,6 +1284,49 @@ function names(lines, name) {
   return false;
 }
 
+// ---- the code as it is stored ---------------------------------------------------
+
+/**
+ * What a segment's include is called where its code is read: an include's or
+ * a program's name, a class's, with the kind of a local include after it.
+ */
+function codeName(include) {
+  const address = String(include);
+  if (!address.startsWith('/sap/bc/adt/')) return address;
+  const parts = address.split('/');
+  const name = (at) => decodeURIComponent(parts[at]).toUpperCase();
+  const source = parts.lastIndexOf('source');
+  // A class's local include: …/classes/<class>/includes/<kind>.
+  if (source === -1) return parts.at(-2) === 'includes' ? \`\${name(parts.length - 3)} (\${parts.at(-1)})\` : name(parts.length - 1);
+  if (parts[source - 2] !== 'groups') return name(source - 1);
+  const group = name(source - 1);
+  const cut = group.lastIndexOf('/') + 1;
+  return \`\${group.slice(0, cut)}SAPL\${group.slice(cut)}\`;
+}
+
+/**
+ * A unit's code as its resource holds it: each line behind its number in its
+ * include (\`196: code\`), as the tools answer a part, and a line \`## <include>\`
+ * before the first line of each include. \`?\` is the number of a line SAP
+ * places nowhere.
+ */
+function numberedCode(text, segments) {
+  if (text === '') return '';
+  const lines = text.split('\\n');
+  const out = [];
+  let include;
+  segments.forEach((segment, at) => {
+    const name = codeName(segment.include);
+    if (name !== include) out.push(\`## \${name}\`);
+    include = name;
+    const end = segments[at + 1]?.unit_line ?? lines.length + 1;
+    for (let line = segment.unit_line; line < end; line += 1) {
+      out.push(\`\${segment.first_line === null ? '?' : segment.first_line + line - segment.unit_line}: \${lines[line - 1]}\`);
+    }
+  });
+  return out.join('\\n');
+}
+
 // ---- the elements of a class or interface -------------------------------------
 
 /** The include an element's address names: main, or the local include's kind. */
@@ -1643,7 +1699,6 @@ function overviewOf(each, uris, interfaceUris) {
   const container = elements.find((element) => element.type === 'CLAS/OC' && element.side === 'definition');
   const block = container === undefined ? undefined : { first: container.first_line, last: container.last_line };
   const definitionUnit = units.find((unit) => unit.level === 'definition');
-  const lineInDefinition = (line) => (block === undefined ? line : line - block.first + 1);
   const head = block === undefined ? undefined : statementAt(main, block.first);
   const words = head === undefined ? [] : wordsOf(head.text);
   const superclass = wordAfter(words, 'INHERITING', 'FROM');
@@ -1669,10 +1724,10 @@ function overviewOf(each, uris, interfaceUris) {
   const friends = elements.filter((element) => element.type === 'CLAS/OF').map((element) => element.name.toUpperCase());
   out.push(\`friends: \${friends.length === 0 ? 'none' : friends.map((friend) => \`\${friend}\${given(friend)}\`).join(', ')}\`);
   if (definitionUnit !== undefined) {
-    out.push(\`definition (\${definitionUnit.complete ? 'all sections' : 'incomplete'}, \${definitionUnit.lines} lines; "line N" below is its line N): \${uris.get(definitionUnit.unit)}\`);
+    out.push(\`definition (\${definitionUnit.complete ? 'all sections' : 'incomplete'}, \${definitionUnit.lines} lines; "line N" below is the line it numbers N): \${uris.get(definitionUnit.unit)}\`);
   }
   const ofKind = (kind) => components.filter((component) => component.kind === kind);
-  const where = (component) => \`line \${lineInDefinition(component.line)}\`;
+  const where = (component) => \`line \${component.line}\`;
   const shown = (component) =>
     [component.visibility, component.level, component.read_only ? 'read-only' : undefined, component.declaration]
       .filter((word) => word !== undefined)
@@ -1813,7 +1868,9 @@ const interfaceUris = new Map(
     interfaceList.filter((each) => each.failed === undefined),
     async (each, key) => [
       each.name,
-      await write(each.lines.join('\\n'), \`INTF \${each.name} / definition: full code\`, 'text/plain', key),
+      await write(
+        numberedCode(each.lines.join('\\n'), [{ include: each.name, first_line: 1, last_line: each.lines.length, unit_line: 1 }]),
+        \`INTF \${each.name} / definition: full code\`, 'text/plain', key),
     ],
   ),
 );
@@ -1826,7 +1883,7 @@ const written = await inLanes(built, async (each, key) => {
   const resources = [];
   for (const unit of each.units) {
     const description = \`\${unit.unit}: \${holdsOfUnit(unit)}\`;
-    const uri = await write(unit.text, description, 'text/plain', key);
+    const uri = await write(numberedCode(unit.text, unit.segments), description, 'text/plain', key);
     uris.set(unit.unit, uri);
     const where = unit.segments.map((segment) => \`\${segment.first_line}-\${segment.last_line}\`).join(', ');
     resources.push({
@@ -2257,6 +2314,19 @@ const word = (tokens, at) => (tokens[at]?.word ? tokens[at].v : undefined);
 /** An object's node id: its main type and name. */
 const objectId = (type, name) => \`\${type.slice(0, 4)} \${name}\`;
 
+/**
+ * The bare code of a unit's resource: its lines without their numbers
+ * (\`196: code\`) and without the lines that name an include (\`## <include>\`).
+ * Where a line of it stands, the unit's \`segments\` tell (\`placeOf\`).
+ */
+function bareCode(stored) {
+  return stored
+    .split('\\n')
+    .filter((line) => !line.startsWith('## '))
+    .map((line) => line.slice(line.indexOf(': ') + 2))
+    .join('\\n');
+}
+
 /** Where line \`line\` of a unit stands: its include and the line there. */
 function placeOf(segments, line) {
   for (const segment of segments) {
@@ -2309,7 +2379,7 @@ const objectData = await inLanes(index.objects, async (object, key) =>
 /** Each unit with its object's place in the index and its code. */
 const read = await inLanes(
   objectData.flatMap((data, at) => data.units.map((unit) => ({ unit, at }))),
-  async ({ unit, at }, key) => ({ unit, at, text: await readText(unit.uri, key) }),
+  async ({ unit, at }, key) => ({ unit, at, text: bareCode(await readText(unit.uri, key)) }),
 );
 const ids = index.objects.map((object) => objectId(object.object_type, object.object_name));
 const objectAt = new Map(ids.map((id, at) => [id, at]));
@@ -3715,7 +3785,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code, and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.",
+ *   "description": "The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code (each line behind its number in its include, \`196: code\`, after a line \`## <INCLUDE>\`), and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.",
  *   "properties": {
  *     "index_uri": {"type": "string"},
  *     "overview_uri": {"type": "string"},
@@ -4507,6 +4577,47 @@ function codeOf(part) {
   return { text: texts.join('\\n'), segments, gaps, complete: part.complete };
 }
 
+/**
+ * What a segment's include is called where its code is read: an include's or
+ * a program's name, a class's, with the kind of a local include after it.
+ */
+function codeName(include) {
+  const address = String(include);
+  if (!address.startsWith('/sap/bc/adt/')) return address;
+  const parts = address.split('/');
+  const name = (at) => decodeURIComponent(parts[at]).toUpperCase();
+  const source = parts.lastIndexOf('source');
+  // A class's local include: …/classes/<class>/includes/<kind>.
+  if (source === -1) return parts.at(-2) === 'includes' ? \`\${name(parts.length - 3)} (\${parts.at(-1)})\` : name(parts.length - 1);
+  if (parts[source - 2] !== 'groups') return name(source - 1);
+  const group = name(source - 1);
+  const cut = group.lastIndexOf('/') + 1;
+  return \`\${group.slice(0, cut)}SAPL\${group.slice(cut)}\`;
+}
+
+/**
+ * A unit's code as its resource holds it: each line behind its number in its
+ * include (\`196: code\`), as the tools answer a part, and a line \`## <include>\`
+ * before the first line of each include. \`?\` is the number of a line SAP
+ * places nowhere.
+ */
+function numberedCode(text, segments) {
+  if (text === '') return '';
+  const lines = text.split('\\n');
+  const out = [];
+  let include;
+  segments.forEach((segment, at) => {
+    const name = codeName(segment.include);
+    if (name !== include) out.push(\`## \${name}\`);
+    include = name;
+    const end = segments[at + 1]?.unit_line ?? lines.length + 1;
+    for (let line = segment.unit_line; line < end; line += 1) {
+      out.push(\`\${segment.first_line === null ? '?' : segment.first_line + line - segment.unit_line}: \${lines[line - 1]}\`);
+    }
+  });
+  return out.join('\\n');
+}
+
 /** Where line \`line\` of a unit stands: its include and the line there. */
 function placeOf(segments, line) {
   for (const segment of segments) {
@@ -4903,8 +5014,8 @@ async function readObject(object, key, follow = false, before = undefined) {
     if (rest === undefined) return;
     const unit = \`\${main} \${object.name} / declarations \${name}\`;
     const description = \`\${unit}: \${held.has(name) ? 'the code outside the other units' : 'full code'}\`;
-    const uri = await write(rest.text, description, 'text/plain', key);
     const segments = rest.stretches.map((stretch) => ({ include: addresses.get(name) ?? address, ...stretch }));
+    const uri = await write(numberedCode(rest.text, segments), description, 'text/plain', key);
     texts.push(rest.text);
     units.push({
       uri,
@@ -4946,7 +5057,7 @@ async function readObject(object, key, follow = false, before = undefined) {
     const name = partOf(object, element, level);
     const unit = \`\${main} \${object.name} / \${level} \${name}\`;
     const description = \`\${unit}: \${code.complete ? 'full code' : 'incomplete code'}\`;
-    const uri = await write(code.text, description, 'text/plain', key);
+    const uri = await write(numberedCode(code.text, code.segments), description, 'text/plain', key);
     texts.push(code.text);
     units.push({
       uri,
@@ -5892,7 +6003,8 @@ async function readModifications() {
     for (const block of own) {
       const unit = \`\${main} \${object.name} / modification \${block.first_line}\`;
       const description = \`\${unit}: \${block.kind} \${block.request}\`;
-      const uri = await write(block.text, description, 'text/plain', key);
+      const segments = [{ include: object.name, first_line: block.first_line, last_line: block.last_line, unit_line: 1 }];
+      const uri = await write(numberedCode(block.text, segments), description, 'text/plain', key);
       units.push({
         uri,
         description,
@@ -5905,7 +6017,7 @@ async function readModifications() {
         kind: block.kind,
         request: block.request,
         complete: true,
-        segments: [{ include: object.name, first_line: block.first_line, last_line: block.last_line, unit_line: 1 }],
+        segments,
       });
     }
     const kind = own.length > 0 ? 'modification' : 'foreign-modification';
@@ -5954,8 +6066,8 @@ async function enhancementEntry(name, text, changes, pkg, key, number = 1, { pla
   const part = number === 1 ? name : \`\${name} (\${number})\`;
   const unit = \`ENHO \${name} / enhancement \${part}\`;
   const description = \`\${unit}: full code\`;
-  const uri = await write(text, description, 'text/plain', key);
   const segments = [{ include: name, first_line: 1, last_line: text === '' ? 0 : text.split('\\n').length, unit_line: 1 }];
+  const uri = await write(numberedCode(text, segments), description, 'text/plain', key);
   const units = [
     {
       uri,
@@ -7020,6 +7132,19 @@ const word = (tokens, at) => (tokens[at]?.word ? tokens[at].v : undefined);
 /** An object's node id: its main type and name. */
 const objectId = (type, name) => \`\${type.slice(0, 4)} \${name}\`;
 
+/**
+ * The bare code of a unit's resource: its lines without their numbers
+ * (\`196: code\`) and without the lines that name an include (\`## <include>\`).
+ * Where a line of it stands, the unit's \`segments\` tell (\`placeOf\`).
+ */
+function bareCode(stored) {
+  return stored
+    .split('\\n')
+    .filter((line) => !line.startsWith('## '))
+    .map((line) => line.slice(line.indexOf(': ') + 2))
+    .join('\\n');
+}
+
 /** Where line \`line\` of a unit stands: its include and the line there. */
 function placeOf(segments, line) {
   for (const segment of segments) {
@@ -7213,7 +7338,7 @@ index.objects.forEach((object, at) => {
 const outlines = index.objects.map((object, at) => ({ object, outline: objectData[at] }));
 const texts = await inLanes(units, async (unit, key) => ({
   unit,
-  text: await readText(unit.uri, key),
+  text: bareCode(await readText(unit.uri, key)),
 }));
 
 /** The names local to each object (its local classes, interfaces and the like), by object id. */
@@ -8882,7 +9007,7 @@ return await answer({
  *   "description": "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read.",
  *   "properties": {
  *     "index": {"type": "string", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
- *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (\`CLAS <class> / method <method>\`); include, an include's name, with its namespace where it has one (\`/NS/INC\`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored."},
+ *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (\`CLAS <class> / method <method>\`); include, an include's name, with its namespace where it has one (\`/NS/INC\`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, counted from 1, or of the include, by the numbers the code resources show; pattern, a text a line must hold, case ignored."},
  *     "format": {"enum": ["json", "lines"], "description": "How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line \`# <unit>\` and then one line per line taken, \`<INCLUDE>:<line> <text>\` (\`+<unit line> <text>\` where no include is known), the shortest form to read or quote."}
  *   },
  *   "required": ["index", "take"]
@@ -8955,6 +9080,19 @@ async function inLanes(items, work) {
 
 if (!Array.isArray(args.take) || args.take.length === 0) {
   throw new Error('take: a list of what to take is required');
+}
+
+/**
+ * The bare code of a unit's resource: its lines without their numbers
+ * (\`196: code\`) and without the lines that name an include (\`## <include>\`).
+ * Where a line of it stands, the unit's \`segments\` tell (\`placeOf\`).
+ */
+function bareCode(stored) {
+  return stored
+    .split('\\n')
+    .filter((line) => !line.startsWith('## '))
+    .map((line) => line.slice(line.indexOf(': ') + 2))
+    .join('\\n');
 }
 
 /** Where line \`line\` of a unit stands: its include and the line there. */
@@ -9034,7 +9172,7 @@ const takes = args.take.map((take) => {
 
 const needed = [...new Set(takes.flatMap((each) => each.units.map((unit) => unit.unit)))];
 const texts = new Map(
-  await inLanes(needed, async (id, key) => [id, await readText(byId.get(id).uri, key)]),
+  await inLanes(needed, async (id, key) => [id, bareCode(await readText(byId.get(id).uri, key))]),
 );
 
 const excerpts = [];
@@ -9497,7 +9635,7 @@ return await answer({
  * }
  * @output {
  *   "type": "object",
- *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: each target with its counts and the URI of its rows, and of its rows by the users' package. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }: found_by 'name' (the line names the target), 'sap' (SAP's own line; with an element, a method, its number may count from there) or null (a use not in code, or a gap). The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
+ *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: each target with its counts and the URI of its rows, and of its rows by the users' package. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
  *   "properties": {
  *     "evidence": {"type": "string", "description": "What the run established, from its own counts: what is missing first, where the list comes from and whether it is whole, the sources read, the lines found, and where its knowledge ends."},
  *     "cautions": {"type": "array", "items": {"type": "string"}, "description": "Only where one applies to this result: each with the number of lines it applies to."},
@@ -10787,20 +10925,73 @@ function elementOf(uri) {
   }
 }
 
+/** The word that opens a block of code by its name, and the one that ends it. */
+const BLOCKS = new Map([
+  ['METHOD', 'ENDMETHOD'],
+  ['FORM', 'ENDFORM'],
+  ['FUNCTION', 'ENDFUNCTION'],
+  ['MODULE', 'ENDMODULE'],
+]);
+
+/** The words of a line of code, upper case, without the period at their end. */
+const wordsOf = (code) =>
+  code
+    .split(' ')
+    .filter((word) => word !== '')
+    .map((word) => (word.endsWith('.') ? word.slice(0, -1) : word));
+
+/** The blocks of \`source\` that implement \`element\` (a local class's method by its own name), each \`{ first, last }\` (from 0). */
+function blocksOf(source, element) {
+  const name = element.trim().split(' ').at(-1).toUpperCase();
+  const blocks = [];
+  source.code.forEach((code, first) => {
+    const [opening, named] = wordsOf(code);
+    if (named !== name || !BLOCKS.has(opening)) return;
+    const length = source.code.slice(first).findIndex((each) => wordsOf(each)[0] === BLOCKS.get(opening));
+    blocks.push({ first, last: length === -1 ? source.code.length - 1 : first + length });
+  });
+  return blocks;
+}
+
 /**
- * SAP's own line as a use: the source's line at that number where the source
- * was read and holds SAP's text there; else the text SAP gave, its
- * statement's other lines not known.
+ * The line (from 0) of \`source\` a snippet of SAP's means. Without an element
+ * its number is the source's. With one it counts from the element's own first
+ * line (measured: line 19 of a method that starts at 196 is 214), so it is
+ * the one line of the element that holds SAP's text at that number, counted
+ * from there or from the source's start; undefined where none or both do.
  */
-function useOfSap(source, { line, statement, element }) {
-  const at = line === null ? undefined : source?.lines[line - 1];
-  if (element === null && at !== undefined && at.trim() === statement) {
-    return lineOfUse(source, line - 1, [at.length - at.trimStart().length]);
+function lineOfSap(source, { line, statement, element }) {
+  if (line === null || source === undefined) return undefined;
+  const holds = (at) => source.lines[at]?.trim() === statement;
+  if (element === null || source.cds) return holds(line - 1) ? line - 1 : undefined;
+  const found = new Set();
+  for (const { first, last } of blocksOf(source, element)) {
+    for (const at of [first + line - 1, line - 1]) if (at >= first && at <= last && holds(at)) found.add(at);
   }
-  const counts = element === null ? '' : \`, and its number may count from the start of \${element}\`;
+  return found.size === 1 ? [...found][0] : undefined;
+}
+
+/**
+ * SAP's own line as a site: the source's line where the source was read and
+ * holds SAP's text there; else the text SAP gave, its statement's other lines
+ * not known. In an element whose place is not proved the number is the
+ * element's own, \`line_in_element\`, and \`line\` is null.
+ */
+function siteOfSap(source, said) {
+  const at = lineOfSap(source, said);
+  if (at !== undefined) {
+    const text = source.lines[at];
+    return { ...said, line: at + 1, use: lineOfUse(source, at, [text.length - text.trimStart().length]) };
+  }
+  const own = said.element !== null && said.line !== null && source?.cds !== true;
+  const counts = own ? \`, and its number, line_in_element, may count from the start of \${said.element}, so its line in the source is not known\` : '';
   return {
-    code: statement,
-    note: \`SAP's line\${source === undefined ? ', the source was not read' : ''}: the other lines of its statement are not known\${counts}\`,
+    ...said,
+    ...(own ? { line: null, line_in_element: said.line } : {}),
+    use: {
+      code: said.statement,
+      note: \`SAP's line\${source === undefined ? ', the source was not read' : ''}: the other lines of its statement are not known\${counts}\`,
+    },
   };
 }
 
@@ -10838,9 +11029,9 @@ async function sitesOf(pairs) {
         absent.get(key).usages.push(usage.reference_uri ?? null);
       }
       for (const snippet of lines.get(usage.object_identifier)?.snippets ?? []) {
-        const site = { ...placeOfSnippet(snippet.uri), statement: snippet.content.trim(), element: elementOf(snippet.uri), found_by: 'sap' };
-        const key = JSON.stringify([snippet.uri.split('start=')[0], site.line, site.statement]);
-        if (!sites.has(key)) sites.set(key, { ...site, use: useOfSap(sources.get(sourceKeyOf(usage)), site) });
+        const said = { ...placeOfSnippet(snippet.uri), statement: snippet.content.trim(), element: elementOf(snippet.uri), found_by: 'sap' };
+        const key = JSON.stringify([snippet.uri.split('start=')[0], said.line, said.statement]);
+        if (!sites.has(key)) sites.set(key, siteOfSap(sources.get(sourceKeyOf(usage)), said));
       }
     }
     return { sites: [...sites.values()], absent: [...absent.values()] };
@@ -11005,12 +11196,13 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
       ...(within ? { in_development: true } : {}),
     };
     for (const site of sites) {
-      const { include, line, statement, element, found_by } = site;
+      const { include, line, line_in_element, statement, element, found_by } = site;
+      const own = line_in_element === undefined ? {} : { line_in_element };
       tally(site);
-      edges.push({ ...edge, include, line, statement, element, found_by });
+      edges.push({ ...edge, include, line, ...own, statement, element, found_by });
       const { code, ...more } = site.use;
       const part = include === null ? null : (readOf(include)?.include ?? include);
-      rows.push({ ...using, ...(part === user.object_name ? {} : { include: part }), line, ...(element === null ? {} : { element }), code, ...more });
+      rows.push({ ...using, ...(part === user.object_name ? {} : { include: part }), line, ...own, ...(element === null ? {} : { element }), code, ...more });
     }
     if (sites.length === 0) {
       if (absent.length === 0) facts.notInCode += 1;
@@ -11038,7 +11230,7 @@ const distinctGaps = (gaps) => [...new Map(gaps.map((gap) => [JSON.stringify(gap
 
 /** How the lines were found, in the graph. */
 const LINES_NOTE =
-  "the users are SAP's; a line with found_by 'name' names the target in the user's source (a literal too), so an indirect use through a variable is not listed; a line with found_by 'sap' is SAP's own, where the source does not name the target";
+  "the users are SAP's; a line with found_by 'name' names the target in the user's source (a literal too), so an indirect use through a variable is not listed; a line with found_by 'sap' is SAP's own, where the source does not name the target; line is the number in the include, null with line_in_element (SAP's number in the element) where the include's is not known";
 
 const graph = {
   targets: label,
@@ -11129,7 +11321,7 @@ function cautionsOf() {
     found.push(\`\${facts.literals} of \${some(edges.length, 'use')} \${facts.literals === 1 ? 'names' : 'name'} the object inside a literal only: a dynamic use, or mere text.\`);
   }
   if (facts.unbounded > 0) {
-    found.push(\`\${facts.unbounded} of \${some(edges.length, 'use')} \${facts.unbounded === 1 ? 'is a line' : 'are lines'} of SAP's answer alone: the other lines of the statement are not known, and in a method the number may count from its start (the row's note says so).\`);
+    found.push(\`\${facts.unbounded} of \${some(edges.length, 'use')} \${facts.unbounded === 1 ? 'is a line' : 'are lines'} of SAP's answer alone: the other lines of the statement are not known, and in a method whose source does not show which line it is, line is null and line_in_element SAP's number, which may count from the method's start.\`);
   }
   return found;
 }
@@ -11137,7 +11329,7 @@ function cautionsOf() {
 // ---- the uses in pieces --------------------------------------------------------------
 
 const ROWS_NOTE =
-  "one row per use, in the order of SAP's list; program is the one main program SAP's list names with a using include, which can be part of others too (a program names itself); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's line at that number as written, before and after the other lines of its statement (a row without them holds the whole statement in code), left_out the lines between that belong to other parts of a chain, note what is not known of the use";
+  "one row per use, in the order of SAP's list; program is the one main program SAP's list names with a using include, which can be part of others too (a program names itself); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; line is the number in the include, by which a tool reads that line — null with line_in_element, SAP's number in the element, where it is not known; code is the source's line at that number as written, before and after the other lines of its statement (a row without them holds the whole statement in code), left_out the lines between that belong to other parts of a chain, note what is not known of the use";
 
 /** The text of a piece: JSON, each use on a line of its own. */
 function pieceOf(head, uses) {
@@ -11563,6 +11755,19 @@ const word = (tokens, at) => (tokens[at]?.word ? tokens[at].v : undefined);
 /** An object's node id: its main type and name. */
 const objectId = (type, name) => \`\${type.slice(0, 4)} \${name}\`;
 
+/**
+ * The bare code of a unit's resource: its lines without their numbers
+ * (\`196: code\`) and without the lines that name an include (\`## <include>\`).
+ * Where a line of it stands, the unit's \`segments\` tell (\`placeOf\`).
+ */
+function bareCode(stored) {
+  return stored
+    .split('\\n')
+    .filter((line) => !line.startsWith('## '))
+    .map((line) => line.slice(line.indexOf(': ') + 2))
+    .join('\\n');
+}
+
 /** Where line \`line\` of a unit stands: its include and the line there. */
 function placeOf(segments, line) {
   for (const segment of segments) {
@@ -11626,7 +11831,7 @@ for (const gap of gaps) {
 
 const texts = await inLanes(units, async (unit, key) => ({
   unit,
-  text: await readText(unit.uri, key),
+  text: bareCode(await readText(unit.uri, key)),
 }));
 
 const nodes = new Map();
@@ -12095,7 +12300,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "Resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. unread names a class whose metadata, outline or main source could not be read, with SAP's words; a unit whose lines were not all read is described as incomplete code, or not written where none were, and the class's overview and the index name it in gaps. The overview is plain text; every declaration in it carries its line in the definition resource, and every unit of code the URI of its resource.",
+ *   "description": "Resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. unread names a class whose metadata, outline or main source could not be read, with SAP's words; a unit whose lines were not all read is described as incomplete code, or not written where none were, and the class's overview and the index name it in gaps. The overview is plain text; every declaration in it carries its line in the class's source, and every unit of code the URI of its resource, where each line stands behind its number in its include (\`196: code\`) after a line \`## <INCLUDE>\`.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -12507,6 +12712,49 @@ function names(lines, name) {
   return false;
 }
 
+// ---- the code as it is stored ---------------------------------------------------
+
+/**
+ * What a segment's include is called where its code is read: an include's or
+ * a program's name, a class's, with the kind of a local include after it.
+ */
+function codeName(include) {
+  const address = String(include);
+  if (!address.startsWith('/sap/bc/adt/')) return address;
+  const parts = address.split('/');
+  const name = (at) => decodeURIComponent(parts[at]).toUpperCase();
+  const source = parts.lastIndexOf('source');
+  // A class's local include: …/classes/<class>/includes/<kind>.
+  if (source === -1) return parts.at(-2) === 'includes' ? \`\${name(parts.length - 3)} (\${parts.at(-1)})\` : name(parts.length - 1);
+  if (parts[source - 2] !== 'groups') return name(source - 1);
+  const group = name(source - 1);
+  const cut = group.lastIndexOf('/') + 1;
+  return \`\${group.slice(0, cut)}SAPL\${group.slice(cut)}\`;
+}
+
+/**
+ * A unit's code as its resource holds it: each line behind its number in its
+ * include (\`196: code\`), as the tools answer a part, and a line \`## <include>\`
+ * before the first line of each include. \`?\` is the number of a line SAP
+ * places nowhere.
+ */
+function numberedCode(text, segments) {
+  if (text === '') return '';
+  const lines = text.split('\\n');
+  const out = [];
+  let include;
+  segments.forEach((segment, at) => {
+    const name = codeName(segment.include);
+    if (name !== include) out.push(\`## \${name}\`);
+    include = name;
+    const end = segments[at + 1]?.unit_line ?? lines.length + 1;
+    for (let line = segment.unit_line; line < end; line += 1) {
+      out.push(\`\${segment.first_line === null ? '?' : segment.first_line + line - segment.unit_line}: \${lines[line - 1]}\`);
+    }
+  });
+  return out.join('\\n');
+}
+
 // ---- the elements of a class or interface -------------------------------------
 
 /** The include an element's address names: main, or the local include's kind. */
@@ -12879,7 +13127,6 @@ function overviewOf(each, uris, interfaceUris) {
   const container = elements.find((element) => element.type === 'CLAS/OC' && element.side === 'definition');
   const block = container === undefined ? undefined : { first: container.first_line, last: container.last_line };
   const definitionUnit = units.find((unit) => unit.level === 'definition');
-  const lineInDefinition = (line) => (block === undefined ? line : line - block.first + 1);
   const head = block === undefined ? undefined : statementAt(main, block.first);
   const words = head === undefined ? [] : wordsOf(head.text);
   const superclass = wordAfter(words, 'INHERITING', 'FROM');
@@ -12905,10 +13152,10 @@ function overviewOf(each, uris, interfaceUris) {
   const friends = elements.filter((element) => element.type === 'CLAS/OF').map((element) => element.name.toUpperCase());
   out.push(\`friends: \${friends.length === 0 ? 'none' : friends.map((friend) => \`\${friend}\${given(friend)}\`).join(', ')}\`);
   if (definitionUnit !== undefined) {
-    out.push(\`definition (\${definitionUnit.complete ? 'all sections' : 'incomplete'}, \${definitionUnit.lines} lines; "line N" below is its line N): \${uris.get(definitionUnit.unit)}\`);
+    out.push(\`definition (\${definitionUnit.complete ? 'all sections' : 'incomplete'}, \${definitionUnit.lines} lines; "line N" below is the line it numbers N): \${uris.get(definitionUnit.unit)}\`);
   }
   const ofKind = (kind) => components.filter((component) => component.kind === kind);
-  const where = (component) => \`line \${lineInDefinition(component.line)}\`;
+  const where = (component) => \`line \${component.line}\`;
   const shown = (component) =>
     [component.visibility, component.level, component.read_only ? 'read-only' : undefined, component.declaration]
       .filter((word) => word !== undefined)
@@ -13049,7 +13296,9 @@ const interfaceUris = new Map(
     interfaceList.filter((each) => each.failed === undefined),
     async (each, key) => [
       each.name,
-      await write(each.lines.join('\\n'), \`INTF \${each.name} / definition: full code\`, 'text/plain', key),
+      await write(
+        numberedCode(each.lines.join('\\n'), [{ include: each.name, first_line: 1, last_line: each.lines.length, unit_line: 1 }]),
+        \`INTF \${each.name} / definition: full code\`, 'text/plain', key),
     ],
   ),
 );
@@ -13062,7 +13311,7 @@ const written = await inLanes(built, async (each, key) => {
   const resources = [];
   for (const unit of each.units) {
     const description = \`\${unit.unit}: \${holdsOfUnit(unit)}\`;
-    const uri = await write(unit.text, description, 'text/plain', key);
+    const uri = await write(numberedCode(unit.text, unit.segments), description, 'text/plain', key);
     uris.set(unit.unit, uri);
     const where = unit.segments.map((segment) => \`\${segment.first_line}-\${segment.last_line}\`).join(', ');
     resources.push({
@@ -13493,6 +13742,19 @@ const word = (tokens, at) => (tokens[at]?.word ? tokens[at].v : undefined);
 /** An object's node id: its main type and name. */
 const objectId = (type, name) => \`\${type.slice(0, 4)} \${name}\`;
 
+/**
+ * The bare code of a unit's resource: its lines without their numbers
+ * (\`196: code\`) and without the lines that name an include (\`## <include>\`).
+ * Where a line of it stands, the unit's \`segments\` tell (\`placeOf\`).
+ */
+function bareCode(stored) {
+  return stored
+    .split('\\n')
+    .filter((line) => !line.startsWith('## '))
+    .map((line) => line.slice(line.indexOf(': ') + 2))
+    .join('\\n');
+}
+
 /** Where line \`line\` of a unit stands: its include and the line there. */
 function placeOf(segments, line) {
   for (const segment of segments) {
@@ -13545,7 +13807,7 @@ const objectData = await inLanes(index.objects, async (object, key) =>
 /** Each unit with its object's place in the index and its code. */
 const read = await inLanes(
   objectData.flatMap((data, at) => data.units.map((unit) => ({ unit, at }))),
-  async ({ unit, at }, key) => ({ unit, at, text: await readText(unit.uri, key) }),
+  async ({ unit, at }, key) => ({ unit, at, text: bareCode(await readText(unit.uri, key)) }),
 );
 const ids = index.objects.map((object) => objectId(object.object_type, object.object_name));
 const objectAt = new Map(ids.map((id, at) => [id, at]));
@@ -14951,7 +15213,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code, and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.",
+ *   "description": "The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code (each line behind its number in its include, \`196: code\`, after a line \`## <INCLUDE>\`), and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.",
  *   "properties": {
  *     "index_uri": {"type": "string"},
  *     "overview_uri": {"type": "string"},
@@ -15754,6 +16016,47 @@ function codeOf(part) {
   return { text: texts.join('\\n'), segments, gaps, complete: part.complete };
 }
 
+/**
+ * What a segment's include is called where its code is read: an include's or
+ * a program's name, a class's, with the kind of a local include after it.
+ */
+function codeName(include) {
+  const address = String(include);
+  if (!address.startsWith('/sap/bc/adt/')) return address;
+  const parts = address.split('/');
+  const name = (at) => decodeURIComponent(parts[at]).toUpperCase();
+  const source = parts.lastIndexOf('source');
+  // A class's local include: …/classes/<class>/includes/<kind>.
+  if (source === -1) return parts.at(-2) === 'includes' ? \`\${name(parts.length - 3)} (\${parts.at(-1)})\` : name(parts.length - 1);
+  if (parts[source - 2] !== 'groups') return name(source - 1);
+  const group = name(source - 1);
+  const cut = group.lastIndexOf('/') + 1;
+  return \`\${group.slice(0, cut)}SAPL\${group.slice(cut)}\`;
+}
+
+/**
+ * A unit's code as its resource holds it: each line behind its number in its
+ * include (\`196: code\`), as the tools answer a part, and a line \`## <include>\`
+ * before the first line of each include. \`?\` is the number of a line SAP
+ * places nowhere.
+ */
+function numberedCode(text, segments) {
+  if (text === '') return '';
+  const lines = text.split('\\n');
+  const out = [];
+  let include;
+  segments.forEach((segment, at) => {
+    const name = codeName(segment.include);
+    if (name !== include) out.push(\`## \${name}\`);
+    include = name;
+    const end = segments[at + 1]?.unit_line ?? lines.length + 1;
+    for (let line = segment.unit_line; line < end; line += 1) {
+      out.push(\`\${segment.first_line === null ? '?' : segment.first_line + line - segment.unit_line}: \${lines[line - 1]}\`);
+    }
+  });
+  return out.join('\\n');
+}
+
 /** Where line \`line\` of a unit stands: its include and the line there. */
 function placeOf(segments, line) {
   for (const segment of segments) {
@@ -16150,8 +16453,8 @@ async function readObject(object, key, follow = false, before = undefined) {
     if (rest === undefined) return;
     const unit = \`\${main} \${object.name} / declarations \${name}\`;
     const description = \`\${unit}: \${held.has(name) ? 'the code outside the other units' : 'full code'}\`;
-    const uri = await write(rest.text, description, 'text/plain', key);
     const segments = rest.stretches.map((stretch) => ({ include: addresses.get(name) ?? address, ...stretch }));
+    const uri = await write(numberedCode(rest.text, segments), description, 'text/plain', key);
     texts.push(rest.text);
     units.push({
       uri,
@@ -16193,7 +16496,7 @@ async function readObject(object, key, follow = false, before = undefined) {
     const name = partOf(object, element, level);
     const unit = \`\${main} \${object.name} / \${level} \${name}\`;
     const description = \`\${unit}: \${code.complete ? 'full code' : 'incomplete code'}\`;
-    const uri = await write(code.text, description, 'text/plain', key);
+    const uri = await write(numberedCode(code.text, code.segments), description, 'text/plain', key);
     texts.push(code.text);
     units.push({
       uri,
@@ -17096,7 +17399,8 @@ async function readModifications() {
     for (const block of own) {
       const unit = \`\${main} \${object.name} / modification \${block.first_line}\`;
       const description = \`\${unit}: \${block.kind} \${block.request}\`;
-      const uri = await write(block.text, description, 'text/plain', key);
+      const segments = [{ include: object.name, first_line: block.first_line, last_line: block.last_line, unit_line: 1 }];
+      const uri = await write(numberedCode(block.text, segments), description, 'text/plain', key);
       units.push({
         uri,
         description,
@@ -17109,7 +17413,7 @@ async function readModifications() {
         kind: block.kind,
         request: block.request,
         complete: true,
-        segments: [{ include: object.name, first_line: block.first_line, last_line: block.last_line, unit_line: 1 }],
+        segments,
       });
     }
     const kind = own.length > 0 ? 'modification' : 'foreign-modification';
@@ -17158,8 +17462,8 @@ async function enhancementEntry(name, text, changes, pkg, key, number = 1, { pla
   const part = number === 1 ? name : \`\${name} (\${number})\`;
   const unit = \`ENHO \${name} / enhancement \${part}\`;
   const description = \`\${unit}: full code\`;
-  const uri = await write(text, description, 'text/plain', key);
   const segments = [{ include: name, first_line: 1, last_line: text === '' ? 0 : text.split('\\n').length, unit_line: 1 }];
+  const uri = await write(numberedCode(text, segments), description, 'text/plain', key);
   const units = [
     {
       uri,
@@ -18245,6 +18549,19 @@ const word = (tokens, at) => (tokens[at]?.word ? tokens[at].v : undefined);
 /** An object's node id: its main type and name. */
 const objectId = (type, name) => \`\${type.slice(0, 4)} \${name}\`;
 
+/**
+ * The bare code of a unit's resource: its lines without their numbers
+ * (\`196: code\`) and without the lines that name an include (\`## <include>\`).
+ * Where a line of it stands, the unit's \`segments\` tell (\`placeOf\`).
+ */
+function bareCode(stored) {
+  return stored
+    .split('\\n')
+    .filter((line) => !line.startsWith('## '))
+    .map((line) => line.slice(line.indexOf(': ') + 2))
+    .join('\\n');
+}
+
 /** Where line \`line\` of a unit stands: its include and the line there. */
 function placeOf(segments, line) {
   for (const segment of segments) {
@@ -18438,7 +18755,7 @@ index.objects.forEach((object, at) => {
 const outlines = index.objects.map((object, at) => ({ object, outline: objectData[at] }));
 const texts = await inLanes(units, async (unit, key) => ({
   unit,
-  text: await readText(unit.uri, key),
+  text: bareCode(await readText(unit.uri, key)),
 }));
 
 /** The names local to each object (its local classes, interfaces and the like), by object id. */
@@ -20067,7 +20384,7 @@ return await answer({
  *   "description": "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read.",
  *   "properties": {
  *     "index": {"type": "string", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
- *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (\`CLAS <class> / method <method>\`); include, an include's name, with its namespace where it has one (\`/NS/INC\`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored."},
+ *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (\`CLAS <class> / method <method>\`); include, an include's name, with its namespace where it has one (\`/NS/INC\`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, counted from 1, or of the include, by the numbers the code resources show; pattern, a text a line must hold, case ignored."},
  *     "format": {"enum": ["json", "lines"], "description": "How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line \`# <unit>\` and then one line per line taken, \`<INCLUDE>:<line> <text>\` (\`+<unit line> <text>\` where no include is known), the shortest form to read or quote."}
  *   },
  *   "required": ["index", "take"]
@@ -20140,6 +20457,19 @@ async function inLanes(items, work) {
 
 if (!Array.isArray(args.take) || args.take.length === 0) {
   throw new Error('take: a list of what to take is required');
+}
+
+/**
+ * The bare code of a unit's resource: its lines without their numbers
+ * (\`196: code\`) and without the lines that name an include (\`## <include>\`).
+ * Where a line of it stands, the unit's \`segments\` tell (\`placeOf\`).
+ */
+function bareCode(stored) {
+  return stored
+    .split('\\n')
+    .filter((line) => !line.startsWith('## '))
+    .map((line) => line.slice(line.indexOf(': ') + 2))
+    .join('\\n');
 }
 
 /** Where line \`line\` of a unit stands: its include and the line there. */
@@ -20219,7 +20549,7 @@ const takes = args.take.map((take) => {
 
 const needed = [...new Set(takes.flatMap((each) => each.units.map((unit) => unit.unit)))];
 const texts = new Map(
-  await inLanes(needed, async (id, key) => [id, await readText(byId.get(id).uri, key)]),
+  await inLanes(needed, async (id, key) => [id, bareCode(await readText(byId.get(id).uri, key))]),
 );
 
 const excerpts = [];
@@ -20682,7 +21012,7 @@ return await answer({
  * }
  * @output {
  *   "type": "object",
- *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: each target with its counts and the URI of its rows, and of its rows by the users' package. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }: found_by 'name' (the line names the target), 'sap' (SAP's own line; with an element, a method, its number may count from there) or null (a use not in code, or a gap). The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
+ *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: each target with its counts and the URI of its rows, and of its rows by the users' package. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
  *   "properties": {
  *     "evidence": {"type": "string", "description": "What the run established, from its own counts: what is missing first, where the list comes from and whether it is whole, the sources read, the lines found, and where its knowledge ends."},
  *     "cautions": {"type": "array", "items": {"type": "string"}, "description": "Only where one applies to this result: each with the number of lines it applies to."},
@@ -21957,20 +22287,73 @@ function elementOf(uri) {
   }
 }
 
+/** The word that opens a block of code by its name, and the one that ends it. */
+const BLOCKS = new Map([
+  ['METHOD', 'ENDMETHOD'],
+  ['FORM', 'ENDFORM'],
+  ['FUNCTION', 'ENDFUNCTION'],
+  ['MODULE', 'ENDMODULE'],
+]);
+
+/** The words of a line of code, upper case, without the period at their end. */
+const wordsOf = (code) =>
+  code
+    .split(' ')
+    .filter((word) => word !== '')
+    .map((word) => (word.endsWith('.') ? word.slice(0, -1) : word));
+
+/** The blocks of \`source\` that implement \`element\` (a local class's method by its own name), each \`{ first, last }\` (from 0). */
+function blocksOf(source, element) {
+  const name = element.trim().split(' ').at(-1).toUpperCase();
+  const blocks = [];
+  source.code.forEach((code, first) => {
+    const [opening, named] = wordsOf(code);
+    if (named !== name || !BLOCKS.has(opening)) return;
+    const length = source.code.slice(first).findIndex((each) => wordsOf(each)[0] === BLOCKS.get(opening));
+    blocks.push({ first, last: length === -1 ? source.code.length - 1 : first + length });
+  });
+  return blocks;
+}
+
 /**
- * SAP's own line as a use: the source's line at that number where the source
- * was read and holds SAP's text there; else the text SAP gave, its
- * statement's other lines not known.
+ * The line (from 0) of \`source\` a snippet of SAP's means. Without an element
+ * its number is the source's. With one it counts from the element's own first
+ * line (measured: line 19 of a method that starts at 196 is 214), so it is
+ * the one line of the element that holds SAP's text at that number, counted
+ * from there or from the source's start; undefined where none or both do.
  */
-function useOfSap(source, { line, statement, element }) {
-  const at = line === null ? undefined : source?.lines[line - 1];
-  if (element === null && at !== undefined && at.trim() === statement) {
-    return lineOfUse(source, line - 1, [at.length - at.trimStart().length]);
+function lineOfSap(source, { line, statement, element }) {
+  if (line === null || source === undefined) return undefined;
+  const holds = (at) => source.lines[at]?.trim() === statement;
+  if (element === null || source.cds) return holds(line - 1) ? line - 1 : undefined;
+  const found = new Set();
+  for (const { first, last } of blocksOf(source, element)) {
+    for (const at of [first + line - 1, line - 1]) if (at >= first && at <= last && holds(at)) found.add(at);
   }
-  const counts = element === null ? '' : \`, and its number may count from the start of \${element}\`;
+  return found.size === 1 ? [...found][0] : undefined;
+}
+
+/**
+ * SAP's own line as a site: the source's line where the source was read and
+ * holds SAP's text there; else the text SAP gave, its statement's other lines
+ * not known. In an element whose place is not proved the number is the
+ * element's own, \`line_in_element\`, and \`line\` is null.
+ */
+function siteOfSap(source, said) {
+  const at = lineOfSap(source, said);
+  if (at !== undefined) {
+    const text = source.lines[at];
+    return { ...said, line: at + 1, use: lineOfUse(source, at, [text.length - text.trimStart().length]) };
+  }
+  const own = said.element !== null && said.line !== null && source?.cds !== true;
+  const counts = own ? \`, and its number, line_in_element, may count from the start of \${said.element}, so its line in the source is not known\` : '';
   return {
-    code: statement,
-    note: \`SAP's line\${source === undefined ? ', the source was not read' : ''}: the other lines of its statement are not known\${counts}\`,
+    ...said,
+    ...(own ? { line: null, line_in_element: said.line } : {}),
+    use: {
+      code: said.statement,
+      note: \`SAP's line\${source === undefined ? ', the source was not read' : ''}: the other lines of its statement are not known\${counts}\`,
+    },
   };
 }
 
@@ -22008,9 +22391,9 @@ async function sitesOf(pairs) {
         absent.get(key).usages.push(usage.reference_uri ?? null);
       }
       for (const snippet of lines.get(usage.object_identifier)?.snippets ?? []) {
-        const site = { ...placeOfSnippet(snippet.uri), statement: snippet.content.trim(), element: elementOf(snippet.uri), found_by: 'sap' };
-        const key = JSON.stringify([snippet.uri.split('start=')[0], site.line, site.statement]);
-        if (!sites.has(key)) sites.set(key, { ...site, use: useOfSap(sources.get(sourceKeyOf(usage)), site) });
+        const said = { ...placeOfSnippet(snippet.uri), statement: snippet.content.trim(), element: elementOf(snippet.uri), found_by: 'sap' };
+        const key = JSON.stringify([snippet.uri.split('start=')[0], said.line, said.statement]);
+        if (!sites.has(key)) sites.set(key, siteOfSap(sources.get(sourceKeyOf(usage)), said));
       }
     }
     return { sites: [...sites.values()], absent: [...absent.values()] };
@@ -22175,12 +22558,13 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
       ...(within ? { in_development: true } : {}),
     };
     for (const site of sites) {
-      const { include, line, statement, element, found_by } = site;
+      const { include, line, line_in_element, statement, element, found_by } = site;
+      const own = line_in_element === undefined ? {} : { line_in_element };
       tally(site);
-      edges.push({ ...edge, include, line, statement, element, found_by });
+      edges.push({ ...edge, include, line, ...own, statement, element, found_by });
       const { code, ...more } = site.use;
       const part = include === null ? null : (readOf(include)?.include ?? include);
-      rows.push({ ...using, ...(part === user.object_name ? {} : { include: part }), line, ...(element === null ? {} : { element }), code, ...more });
+      rows.push({ ...using, ...(part === user.object_name ? {} : { include: part }), line, ...own, ...(element === null ? {} : { element }), code, ...more });
     }
     if (sites.length === 0) {
       if (absent.length === 0) facts.notInCode += 1;
@@ -22208,7 +22592,7 @@ const distinctGaps = (gaps) => [...new Map(gaps.map((gap) => [JSON.stringify(gap
 
 /** How the lines were found, in the graph. */
 const LINES_NOTE =
-  "the users are SAP's; a line with found_by 'name' names the target in the user's source (a literal too), so an indirect use through a variable is not listed; a line with found_by 'sap' is SAP's own, where the source does not name the target";
+  "the users are SAP's; a line with found_by 'name' names the target in the user's source (a literal too), so an indirect use through a variable is not listed; a line with found_by 'sap' is SAP's own, where the source does not name the target; line is the number in the include, null with line_in_element (SAP's number in the element) where the include's is not known";
 
 const graph = {
   targets: label,
@@ -22299,7 +22683,7 @@ function cautionsOf() {
     found.push(\`\${facts.literals} of \${some(edges.length, 'use')} \${facts.literals === 1 ? 'names' : 'name'} the object inside a literal only: a dynamic use, or mere text.\`);
   }
   if (facts.unbounded > 0) {
-    found.push(\`\${facts.unbounded} of \${some(edges.length, 'use')} \${facts.unbounded === 1 ? 'is a line' : 'are lines'} of SAP's answer alone: the other lines of the statement are not known, and in a method the number may count from its start (the row's note says so).\`);
+    found.push(\`\${facts.unbounded} of \${some(edges.length, 'use')} \${facts.unbounded === 1 ? 'is a line' : 'are lines'} of SAP's answer alone: the other lines of the statement are not known, and in a method whose source does not show which line it is, line is null and line_in_element SAP's number, which may count from the method's start.\`);
   }
   return found;
 }
@@ -22307,7 +22691,7 @@ function cautionsOf() {
 // ---- the uses in pieces --------------------------------------------------------------
 
 const ROWS_NOTE =
-  "one row per use, in the order of SAP's list; program is the one main program SAP's list names with a using include, which can be part of others too (a program names itself); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's line at that number as written, before and after the other lines of its statement (a row without them holds the whole statement in code), left_out the lines between that belong to other parts of a chain, note what is not known of the use";
+  "one row per use, in the order of SAP's list; program is the one main program SAP's list names with a using include, which can be part of others too (a program names itself); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; line is the number in the include, by which a tool reads that line — null with line_in_element, SAP's number in the element, where it is not known; code is the source's line at that number as written, before and after the other lines of its statement (a row without them holds the whole statement in code), left_out the lines between that belong to other parts of a chain, note what is not known of the use";
 
 /** The text of a piece: JSON, each use on a line of its own. */
 function pieceOf(head, uses) {
@@ -31788,7 +32172,10 @@ It writes:
 
 - \`<TYPE> <OBJECT> / <level> <PART>: full code\` for each unit, \`level\` one of \`method\`, \`event\`,
   \`form\`, \`module\`, \`function\`, \`declarations\` (a method of a local class is \`<CLASS>=><METHOD>\`; a repeated event block is
-  \`<EVENT> (<n>)\`), the unit's text as SAP holds it; \`…: incomplete code\` instead for an event
+  \`<EVENT> (<n>)\`), the unit's lines as SAP holds them, each behind its number in its include
+  (\`196: code\`, as the tools answer a part), a line \`## <INCLUDE>\` before the first line of each
+  include (a class's local part as \`<CLASS> (testclasses)\`): the number and the include are what a
+  tool reads that line by; \`…: incomplete code\` instead for an event
   block read across an \`INCLUDE\` SAP did not answer, the gap in the index;
 - \`<TYPE> <OBJECT> / object <OBJECT>: outline and units\` for each object, as JSON: its elements,
   the declarations the outline answers, and its units — each with its URI and description, its
@@ -31963,7 +32350,7 @@ there. Use it to quote code already read: it reads only the corpus's resources, 
 - **\`index\`**: the URI of a corpus index.
 - **\`take\`**: a list, each \`{ unit | include, from?, to?, pattern? }\`:
   - \`unit\` — a unit's id as the corpus names it (\`CLAS ZCL_X / method RUN\`); \`from\` and \`to\` are
-    lines of the unit;
+    lines of the unit, counted from 1; to take lines by the numbers its resource shows, give \`include\`;
   - \`include\` — an include's name, with its namespace where it has one (\`/NS/INC\`), a class's local
     include by its kind (\`definitions\`, \`implementations\`, \`macros\`, \`testclasses\`), or its URI; \`from\`
     and \`to\` are lines of the include;
@@ -32032,7 +32419,9 @@ use, \`found_by: 'name'\`. So the users are SAP's, the line is found by name: a 
 variable of the target's type is not listed beside it. For a usage whose source does not name the
 target, or could not be read, the lines are asked from SAP by the usages' own identifiers, four to
 a call: \`found_by: 'sap'\`, with the \`element\` (a method) where SAP names one, whose own lines the
-number may count. Of the sources only the lines of the uses' statements are stored. The users that can themselves be used — classes, interfaces, programs,
+number counts. Where the source was read, the line is found from the element's first line and proved
+by SAP's text: \`line\` is the include's own number. Where it cannot be proved, \`line\` is \`null\` and
+\`line_in_element\` is SAP's number. Of the sources only the lines of the uses' statements are stored. The users that can themselves be used — classes, interfaces, programs,
 includes, function modules, structures, tables, table types, data elements, CDS views — are the
 next hop's targets; each is asked once.
 
@@ -32064,7 +32453,7 @@ It also writes the whole record, \`<targets> / reverse dependency graph\` (\`gra
 corpus's name or the first target: JSON \`{ targets, development, lines, nodes, edges, gaps, by_depth }\` (\`lines\`: how the lines were
 found, in words; \`by_depth\`: the targets and users of each hop). A node is \`{ id, type, name, package, depth,
 in_development, boundary }\`, a part of a Web Dynpro component named \`<COMPONENT>|<NAME>\`; an edge is
-\`{ target, user, package, include, line, statement, element, found_by }\`, one per line a user uses
+\`{ target, user, package, include, line, line_in_element?, statement, element, found_by }\`, one per line a user uses
 a target on (a use not in code, in a table or a data element, has none of the last five and is no
 gap). A gap is what the graph lacks, by its \`code\`:
 \`target_not_found\`, \`where_used_failed\` (SAP refused the list), \`usages_missing\` (SAP counts more
@@ -32094,12 +32483,14 @@ macros and the test classes —, once each; then each interface the classes impl
 - \`CLAS <class> / overview: …\` — plain text, the class at a glance: its description, package,
   dates, statement, superclass, friends; then its interfaces, aliases (with what each names in its
   interface), attributes, constants, types and events, each with its visibility, level, declaration
-  and its line in the definition; its methods, each with its declaration (an interface method's
+  and its line in the class's source; its methods, each with its declaration (an interface method's
   from its interface) and the URI of its implementation; its local classes, local interfaces and
   test classes, each with its statement, its components and the URI of its code; and which of the
   other given classes it uses and is used by — the units that name a class, or an interface of the
   class's namespace that only it implements (comments left out) —, and its gaps;
-- \`CLAS <class> / definition <class>: full code\` — the class definition, all its sections;
+- \`CLAS <class> / definition <class>: full code\` — the class definition, all its sections; this and
+  every code below has each line behind its number in its include (\`196: code\`), and a line
+  \`## <INCLUDE>\` before the first line of each include, as the corpus's units;
 - \`CLAS <class> / method <METHOD>: full code\` — each method implementation (\`<INTF>~<METHOD>\` for
   an interface method not aliased);
 - \`CLAS <class> / local class <NAME>\`, \`/ local interface <NAME>\`, \`/ test class <NAME>: full code\`

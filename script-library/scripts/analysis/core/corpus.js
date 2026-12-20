@@ -24,7 +24,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code, and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.",
+ *   "description": "The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code (each line behind its number in its include, `196: code`, after a line `## <INCLUDE>`), and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.",
  *   "properties": {
  *     "index_uri": {"type": "string"},
  *     "overview_uri": {"type": "string"},
@@ -816,6 +816,47 @@ function codeOf(part) {
   return { text: texts.join('\n'), segments, gaps, complete: part.complete };
 }
 
+/**
+ * What a segment's include is called where its code is read: an include's or
+ * a program's name, a class's, with the kind of a local include after it.
+ */
+function codeName(include) {
+  const address = String(include);
+  if (!address.startsWith('/sap/bc/adt/')) return address;
+  const parts = address.split('/');
+  const name = (at) => decodeURIComponent(parts[at]).toUpperCase();
+  const source = parts.lastIndexOf('source');
+  // A class's local include: …/classes/<class>/includes/<kind>.
+  if (source === -1) return parts.at(-2) === 'includes' ? `${name(parts.length - 3)} (${parts.at(-1)})` : name(parts.length - 1);
+  if (parts[source - 2] !== 'groups') return name(source - 1);
+  const group = name(source - 1);
+  const cut = group.lastIndexOf('/') + 1;
+  return `${group.slice(0, cut)}SAPL${group.slice(cut)}`;
+}
+
+/**
+ * A unit's code as its resource holds it: each line behind its number in its
+ * include (`196: code`), as the tools answer a part, and a line `## <include>`
+ * before the first line of each include. `?` is the number of a line SAP
+ * places nowhere.
+ */
+function numberedCode(text, segments) {
+  if (text === '') return '';
+  const lines = text.split('\n');
+  const out = [];
+  let include;
+  segments.forEach((segment, at) => {
+    const name = codeName(segment.include);
+    if (name !== include) out.push(`## ${name}`);
+    include = name;
+    const end = segments[at + 1]?.unit_line ?? lines.length + 1;
+    for (let line = segment.unit_line; line < end; line += 1) {
+      out.push(`${segment.first_line === null ? '?' : segment.first_line + line - segment.unit_line}: ${lines[line - 1]}`);
+    }
+  });
+  return out.join('\n');
+}
+
 /** Where line `line` of a unit stands: its include and the line there. */
 function placeOf(segments, line) {
   for (const segment of segments) {
@@ -1212,8 +1253,8 @@ async function readObject(object, key, follow = false, before = undefined) {
     if (rest === undefined) return;
     const unit = `${main} ${object.name} / declarations ${name}`;
     const description = `${unit}: ${held.has(name) ? 'the code outside the other units' : 'full code'}`;
-    const uri = await write(rest.text, description, 'text/plain', key);
     const segments = rest.stretches.map((stretch) => ({ include: addresses.get(name) ?? address, ...stretch }));
+    const uri = await write(numberedCode(rest.text, segments), description, 'text/plain', key);
     texts.push(rest.text);
     units.push({
       uri,
@@ -1255,7 +1296,7 @@ async function readObject(object, key, follow = false, before = undefined) {
     const name = partOf(object, element, level);
     const unit = `${main} ${object.name} / ${level} ${name}`;
     const description = `${unit}: ${code.complete ? 'full code' : 'incomplete code'}`;
-    const uri = await write(code.text, description, 'text/plain', key);
+    const uri = await write(numberedCode(code.text, code.segments), description, 'text/plain', key);
     texts.push(code.text);
     units.push({
       uri,
@@ -2201,7 +2242,8 @@ async function readModifications() {
     for (const block of own) {
       const unit = `${main} ${object.name} / modification ${block.first_line}`;
       const description = `${unit}: ${block.kind} ${block.request}`;
-      const uri = await write(block.text, description, 'text/plain', key);
+      const segments = [{ include: object.name, first_line: block.first_line, last_line: block.last_line, unit_line: 1 }];
+      const uri = await write(numberedCode(block.text, segments), description, 'text/plain', key);
       units.push({
         uri,
         description,
@@ -2214,7 +2256,7 @@ async function readModifications() {
         kind: block.kind,
         request: block.request,
         complete: true,
-        segments: [{ include: object.name, first_line: block.first_line, last_line: block.last_line, unit_line: 1 }],
+        segments,
       });
     }
     const kind = own.length > 0 ? 'modification' : 'foreign-modification';
@@ -2263,8 +2305,8 @@ async function enhancementEntry(name, text, changes, pkg, key, number = 1, { pla
   const part = number === 1 ? name : `${name} (${number})`;
   const unit = `ENHO ${name} / enhancement ${part}`;
   const description = `${unit}: full code`;
-  const uri = await write(text, description, 'text/plain', key);
   const segments = [{ include: name, first_line: 1, last_line: text === '' ? 0 : text.split('\n').length, unit_line: 1 }];
+  const uri = await write(numberedCode(text, segments), description, 'text/plain', key);
   const units = [
     {
       uri,

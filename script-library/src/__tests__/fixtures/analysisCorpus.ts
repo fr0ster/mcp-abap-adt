@@ -33,6 +33,7 @@ import {
   readParentMessage,
 } from '../../../../script-runs/src/runner/wire';
 import { servedEntries } from '../../../../src/__tests__/helpers/servedEntries';
+import { bareText } from './storedCode';
 
 /** A piece of an expanded part: lines of an include, or an INCLUDE not read. */
 export type FixtureSegment =
@@ -1181,6 +1182,12 @@ export class FixtureServer {
       default:
         return refused(`${name}: not a tool of the fixture`);
     }
+  }
+
+  /** The code alone of the resource described `description`, without the numbers and the includes before its lines. */
+  code(description: string): string | undefined {
+    const stored = this.described(description);
+    return stored === undefined ? undefined : bareText(stored.text);
   }
 
   /** The resource whose description is `description`; it must be one. */

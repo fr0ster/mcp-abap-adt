@@ -24,6 +24,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Each is a unit of its own with the enhancement's name, whether it is the development's (`in_development`, `null` where nothing read tells) and the places it hooks. The compact script reads the line, the option, the mode and whether the code is replaced; no tool of the core set answers them, which is a gap (`enhancement_places_unread`).
   - `code-facts.js` names the enhancement in the rows of its code. In `call-graph.js` and `dependency-graph.js` the edges of its calls start at the plug-in. `impact.js` takes a plug-in of others for no target.
 
+- **Every line of code a script stores carries its include and its number there** (2026-12-20, owner), in both families: by them a tool reads exactly that line.
+  - The code resources of `corpus.js` and `classes.js` hold each line as `196: code`, as the part reads of the tools answer it, and a line `## <INCLUDE>` before the first line of each include. They were bare code. A script of your own that reads them takes the code after the first `: ` of a line.
+  - `impact.js` answers a line of SAP's in a class method with its number in the include: SAP counts it from the start of the method. Where the source does not prove the line, `line` is `null` and `line_in_element` is SAP's number; before, `line` was the wrong number with a note.
+  - The overview of `classes.js` gives a declaration its line in the class's source, no longer in the definition.
+
 - **`FindScript` lists every ready script whole** (2026-12-20, owner), in core and compact, under every profile. It answers each script this server serves with its URI, what it does, its args and what it returns, then the user's own stored scripts. The descriptions of the run tools (`RunScript`, `RunScripts`, `HandlerScriptRun`, `HandlerScriptRuns`) no longer hold that list, only the name of the tool: Claude Code cuts a tool's description at 4,096 characters, so the scripts at its end were unknown to the model. `query` narrows the list by words of the task; words that no script has narrow nothing.
   - `FindTool` answers the ready scripts that hold the words of its `query` (`scripts`) before the tools.
   - The server's instructions send the model to `FindScript` first, to the guides where no script does the task.

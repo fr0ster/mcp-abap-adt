@@ -15,6 +15,7 @@ import type {
 } from '../../../script-runs/src/runner/wire';
 import { shippedLibrary } from '../index';
 import { FixtureServer } from './fixtures/analysisCorpus';
+import { storedCode } from './fixtures/storedCode';
 import { runScript } from './quickjsRun';
 
 const SETS = ['core', 'compact'] as const;
@@ -58,11 +59,19 @@ function seeded(
     return uri;
   };
   const objects = corpus.map((entry, at): JsonValue => {
-    const units = entry.units.map(
-      (unit, place): JsonValue => ({
+    const units = entry.units.map((unit, place): JsonValue => {
+      const segments = unit.segments ?? [
+        {
+          include: MAIN,
+          first_line: 1,
+          last_line: unit.text.length,
+          unit_line: 1,
+        },
+      ];
+      return {
         uri: put(
           `mcp-abap://resource/unit-${at}-${place}`,
-          unit.text.join('\n'),
+          storedCode(unit.text, segments),
         ),
         unit: `${entry.type.slice(0, 4)} ${entry.name} / ${unit.level} ${unit.part}`,
         object_type: entry.type,
@@ -71,18 +80,9 @@ function seeded(
         part: unit.part,
         name: unit.part,
         complete: true,
-        segments: [
-          ...(unit.segments ?? [
-            {
-              include: MAIN,
-              first_line: 1,
-              last_line: unit.text.length,
-              unit_line: 1,
-            },
-          ]),
-        ],
-      }),
-    );
+        segments: [...segments],
+      };
+    });
     return {
       object_type: entry.type,
       object_name: entry.name,

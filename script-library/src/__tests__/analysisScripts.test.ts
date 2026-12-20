@@ -40,6 +40,7 @@ import {
   TRANSPORT,
 } from './fixtures/analysisCorpus';
 import { WorldServer } from './fixtures/sourceWorld';
+import { bareText } from './fixtures/storedCode';
 import { hopWhereUsed, sameAsOneKey } from './parallelFixture';
 import {
   inFlightTogether,
@@ -149,9 +150,8 @@ for (const set of SETS) {
       const a = server.described('CLAS ZCL_FIX_A / method RUN: full code');
       assert.ok(a !== undefined, 'CLAS ZCL_FIX_A / method RUN is written');
       for (const { object, unit } of CODE_UNITS) {
-        const written = server.described(unitDescription(object.name, unit));
-        assert.ok(written !== undefined, unitDescription(object.name, unit));
-        assert.equal(written.text, unit.text);
+        const description = unitDescription(object.name, unit);
+        assert.equal(server.code(description), unit.text, description);
       }
       // A method's definition is not a unit of code.
       assert.equal(
@@ -623,9 +623,17 @@ for (const set of SETS) {
         'PROG ZFIX_R / event START-OF-SELECTION: full code',
       );
       assert.ok(whole !== undefined);
+      // Each line with its number in its include, the includes named at each change.
       assert.equal(
         whole.text,
-        "START-OF-SELECTION.\n  INCLUDE zfix_r_top.\n  WRITE 'top'.\n  SUBMIT (lv_report).",
+        [
+          '## ZFIX_R',
+          '4: START-OF-SELECTION.',
+          '5:   INCLUDE zfix_r_top.',
+          '## ZFIX_R_TOP',
+          "1:   WRITE 'top'.",
+          '2:   SUBMIT (lv_report).',
+        ].join('\n'),
       );
       assert.ok(
         server.described(
@@ -1163,7 +1171,7 @@ for (const set of SETS) {
         'FUGR ZFG / declarations LZFGTOP: full code',
       );
       assert.ok(declarations !== undefined);
-      assert.equal(declarations.text, TOP_TEXT);
+      assert.equal(bareText(declarations.text), TOP_TEXT);
     });
   });
 }
@@ -1638,7 +1646,7 @@ for (const set of SETS) {
         ['PROG RSTD_INC / modification 6: REPLACE ZFXK900003', block(6, 9)],
         ['PROG RSTD_INC / modification 10: DELETE ZFXK900003', block(10, 12)],
       ] as const) {
-        assert.equal(server.described(description)?.text, text, description);
+        assert.equal(server.code(description), text, description);
       }
       assert.equal(
         [...server.resources.values()].some((each) =>
@@ -1673,8 +1681,7 @@ for (const set of SETS) {
         ['enhancement', 'PROG/P SAPDBZLDB', true, false],
       );
       assert.equal(
-        server.described('ENHO ZENH_LDB / enhancement ZENH_LDB: full code')
-          ?.text,
+        server.code('ENHO ZENH_LDB / enhancement ZENH_LDB: full code'),
         "  CALL FUNCTION 'Z_FM'.",
       );
       const graph = await graphOf(
@@ -1723,8 +1730,7 @@ for (const set of SETS) {
         ['enhancement', 'FUGR/F STD', 1],
       );
       assert.equal(
-        server.described('ENHO ZENH_BARE / enhancement ZENH_BARE: full code')
-          ?.text,
+        server.code('ENHO ZENH_BARE / enhancement ZENH_BARE: full code'),
         "  WRITE 'bare'.",
       );
       const lost = entryOf(server, answer, 'ZENH_LOST');
@@ -2077,8 +2083,7 @@ for (const set of SETS) {
         ['enhancement', 'FUGR/F ZFG', 1],
       );
       assert.equal(
-        server.described('ENHO ZENH_HOOK / enhancement ZENH_HOOK: full code')
-          ?.text,
+        server.code('ENHO ZENH_HOOK / enhancement ZENH_HOOK: full code'),
         '  zcl_fix_a=>run( ).',
       );
       const ldb = entryOf(server, answer, 'ZENH_LDB');

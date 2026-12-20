@@ -27,7 +27,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: each target with its counts and the URI of its rows, and of its rows by the users' package. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }: found_by 'name' (the line names the target), 'sap' (SAP's own line; with an element, a method, its number may count from there) or null (a use not in code, or a gap). The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
+ *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: each target with its counts and the URI of its rows, and of its rows by the users' package. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
  *   "properties": {
  *     "evidence": {"type": "string", "description": "What the run established, from its own counts: what is missing first, where the list comes from and whether it is whole, the sources read, the lines found, and where its knowledge ends."},
  *     "cautions": {"type": "array", "items": {"type": "string"}, "description": "Only where one applies to this result: each with the number of lines it applies to."},
@@ -1302,20 +1302,73 @@ function elementOf(uri) {
   }
 }
 
+/** The word that opens a block of code by its name, and the one that ends it. */
+const BLOCKS = new Map([
+  ['METHOD', 'ENDMETHOD'],
+  ['FORM', 'ENDFORM'],
+  ['FUNCTION', 'ENDFUNCTION'],
+  ['MODULE', 'ENDMODULE'],
+]);
+
+/** The words of a line of code, upper case, without the period at their end. */
+const wordsOf = (code) =>
+  code
+    .split(' ')
+    .filter((word) => word !== '')
+    .map((word) => (word.endsWith('.') ? word.slice(0, -1) : word));
+
+/** The blocks of `source` that implement `element` (a local class's method by its own name), each `{ first, last }` (from 0). */
+function blocksOf(source, element) {
+  const name = element.trim().split(' ').at(-1).toUpperCase();
+  const blocks = [];
+  source.code.forEach((code, first) => {
+    const [opening, named] = wordsOf(code);
+    if (named !== name || !BLOCKS.has(opening)) return;
+    const length = source.code.slice(first).findIndex((each) => wordsOf(each)[0] === BLOCKS.get(opening));
+    blocks.push({ first, last: length === -1 ? source.code.length - 1 : first + length });
+  });
+  return blocks;
+}
+
 /**
- * SAP's own line as a use: the source's line at that number where the source
- * was read and holds SAP's text there; else the text SAP gave, its
- * statement's other lines not known.
+ * The line (from 0) of `source` a snippet of SAP's means. Without an element
+ * its number is the source's. With one it counts from the element's own first
+ * line (measured: line 19 of a method that starts at 196 is 214), so it is
+ * the one line of the element that holds SAP's text at that number, counted
+ * from there or from the source's start; undefined where none or both do.
  */
-function useOfSap(source, { line, statement, element }) {
-  const at = line === null ? undefined : source?.lines[line - 1];
-  if (element === null && at !== undefined && at.trim() === statement) {
-    return lineOfUse(source, line - 1, [at.length - at.trimStart().length]);
+function lineOfSap(source, { line, statement, element }) {
+  if (line === null || source === undefined) return undefined;
+  const holds = (at) => source.lines[at]?.trim() === statement;
+  if (element === null || source.cds) return holds(line - 1) ? line - 1 : undefined;
+  const found = new Set();
+  for (const { first, last } of blocksOf(source, element)) {
+    for (const at of [first + line - 1, line - 1]) if (at >= first && at <= last && holds(at)) found.add(at);
   }
-  const counts = element === null ? '' : `, and its number may count from the start of ${element}`;
+  return found.size === 1 ? [...found][0] : undefined;
+}
+
+/**
+ * SAP's own line as a site: the source's line where the source was read and
+ * holds SAP's text there; else the text SAP gave, its statement's other lines
+ * not known. In an element whose place is not proved the number is the
+ * element's own, `line_in_element`, and `line` is null.
+ */
+function siteOfSap(source, said) {
+  const at = lineOfSap(source, said);
+  if (at !== undefined) {
+    const text = source.lines[at];
+    return { ...said, line: at + 1, use: lineOfUse(source, at, [text.length - text.trimStart().length]) };
+  }
+  const own = said.element !== null && said.line !== null && source?.cds !== true;
+  const counts = own ? `, and its number, line_in_element, may count from the start of ${said.element}, so its line in the source is not known` : '';
   return {
-    code: statement,
-    note: `SAP's line${source === undefined ? ', the source was not read' : ''}: the other lines of its statement are not known${counts}`,
+    ...said,
+    ...(own ? { line: null, line_in_element: said.line } : {}),
+    use: {
+      code: said.statement,
+      note: `SAP's line${source === undefined ? ', the source was not read' : ''}: the other lines of its statement are not known${counts}`,
+    },
   };
 }
 
@@ -1353,9 +1406,9 @@ async function sitesOf(pairs) {
         absent.get(key).usages.push(usage.reference_uri ?? null);
       }
       for (const snippet of lines.get(usage.object_identifier)?.snippets ?? []) {
-        const site = { ...placeOfSnippet(snippet.uri), statement: snippet.content.trim(), element: elementOf(snippet.uri), found_by: 'sap' };
-        const key = JSON.stringify([snippet.uri.split('start=')[0], site.line, site.statement]);
-        if (!sites.has(key)) sites.set(key, { ...site, use: useOfSap(sources.get(sourceKeyOf(usage)), site) });
+        const said = { ...placeOfSnippet(snippet.uri), statement: snippet.content.trim(), element: elementOf(snippet.uri), found_by: 'sap' };
+        const key = JSON.stringify([snippet.uri.split('start=')[0], said.line, said.statement]);
+        if (!sites.has(key)) sites.set(key, siteOfSap(sources.get(sourceKeyOf(usage)), said));
       }
     }
     return { sites: [...sites.values()], absent: [...absent.values()] };
@@ -1520,12 +1573,13 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
       ...(within ? { in_development: true } : {}),
     };
     for (const site of sites) {
-      const { include, line, statement, element, found_by } = site;
+      const { include, line, line_in_element, statement, element, found_by } = site;
+      const own = line_in_element === undefined ? {} : { line_in_element };
       tally(site);
-      edges.push({ ...edge, include, line, statement, element, found_by });
+      edges.push({ ...edge, include, line, ...own, statement, element, found_by });
       const { code, ...more } = site.use;
       const part = include === null ? null : (readOf(include)?.include ?? include);
-      rows.push({ ...using, ...(part === user.object_name ? {} : { include: part }), line, ...(element === null ? {} : { element }), code, ...more });
+      rows.push({ ...using, ...(part === user.object_name ? {} : { include: part }), line, ...own, ...(element === null ? {} : { element }), code, ...more });
     }
     if (sites.length === 0) {
       if (absent.length === 0) facts.notInCode += 1;
@@ -1553,7 +1607,7 @@ const distinctGaps = (gaps) => [...new Map(gaps.map((gap) => [JSON.stringify(gap
 
 /** How the lines were found, in the graph. */
 const LINES_NOTE =
-  "the users are SAP's; a line with found_by 'name' names the target in the user's source (a literal too), so an indirect use through a variable is not listed; a line with found_by 'sap' is SAP's own, where the source does not name the target";
+  "the users are SAP's; a line with found_by 'name' names the target in the user's source (a literal too), so an indirect use through a variable is not listed; a line with found_by 'sap' is SAP's own, where the source does not name the target; line is the number in the include, null with line_in_element (SAP's number in the element) where the include's is not known";
 
 const graph = {
   targets: label,
@@ -1644,7 +1698,7 @@ function cautionsOf() {
     found.push(`${facts.literals} of ${some(edges.length, 'use')} ${facts.literals === 1 ? 'names' : 'name'} the object inside a literal only: a dynamic use, or mere text.`);
   }
   if (facts.unbounded > 0) {
-    found.push(`${facts.unbounded} of ${some(edges.length, 'use')} ${facts.unbounded === 1 ? 'is a line' : 'are lines'} of SAP's answer alone: the other lines of the statement are not known, and in a method the number may count from its start (the row's note says so).`);
+    found.push(`${facts.unbounded} of ${some(edges.length, 'use')} ${facts.unbounded === 1 ? 'is a line' : 'are lines'} of SAP's answer alone: the other lines of the statement are not known, and in a method whose source does not show which line it is, line is null and line_in_element SAP's number, which may count from the method's start.`);
   }
   return found;
 }
@@ -1652,7 +1706,7 @@ function cautionsOf() {
 // ---- the uses in pieces --------------------------------------------------------------
 
 const ROWS_NOTE =
-  "one row per use, in the order of SAP's list; program is the one main program SAP's list names with a using include, which can be part of others too (a program names itself); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's line at that number as written, before and after the other lines of its statement (a row without them holds the whole statement in code), left_out the lines between that belong to other parts of a chain, note what is not known of the use";
+  "one row per use, in the order of SAP's list; program is the one main program SAP's list names with a using include, which can be part of others too (a program names itself); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; line is the number in the include, by which a tool reads that line — null with line_in_element, SAP's number in the element, where it is not known; code is the source's line at that number as written, before and after the other lines of its statement (a row without them holds the whole statement in code), left_out the lines between that belong to other parts of a chain, note what is not known of the use";
 
 /** The text of a piece: JSON, each use on a line of its own. */
 function pieceOf(head, uses) {

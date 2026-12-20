@@ -274,12 +274,12 @@ for (const set of SETS) {
         {
           changes: hosts[0],
           unit: 'ENHO ZENH_LDB / enhancement ZENH_LDB',
-          text: "  WRITE 'one'.",
+          text: "## ZENH_LDB\n1:   WRITE 'one'.",
         },
         {
           changes: hosts[0],
           unit: 'ENHO ZENH_LDB / enhancement ZENH_LDB (2)',
-          text: "  WRITE 'two'.",
+          text: "## ZENH_LDB\n1:   WRITE 'two'.",
         },
       ]);
       assert.deepEqual(

@@ -13,7 +13,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "Resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. unread names a class whose metadata, outline or main source could not be read, with SAP's words; a unit whose lines were not all read is described as incomplete code, or not written where none were, and the class's overview and the index name it in gaps. The overview is plain text; every declaration in it carries its line in the definition resource, and every unit of code the URI of its resource.",
+ *   "description": "Resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. unread names a class whose metadata, outline or main source could not be read, with SAP's words; a unit whose lines were not all read is described as incomplete code, or not written where none were, and the class's overview and the index name it in gaps. The overview is plain text; every declaration in it carries its line in the class's source, and every unit of code the URI of its resource, where each line stands behind its number in its include (`196: code`) after a line `## <INCLUDE>`.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -420,6 +420,49 @@ function names(lines, name) {
   return false;
 }
 
+// ---- the code as it is stored ---------------------------------------------------
+
+/**
+ * What a segment's include is called where its code is read: an include's or
+ * a program's name, a class's, with the kind of a local include after it.
+ */
+function codeName(include) {
+  const address = String(include);
+  if (!address.startsWith('/sap/bc/adt/')) return address;
+  const parts = address.split('/');
+  const name = (at) => decodeURIComponent(parts[at]).toUpperCase();
+  const source = parts.lastIndexOf('source');
+  // A class's local include: …/classes/<class>/includes/<kind>.
+  if (source === -1) return parts.at(-2) === 'includes' ? `${name(parts.length - 3)} (${parts.at(-1)})` : name(parts.length - 1);
+  if (parts[source - 2] !== 'groups') return name(source - 1);
+  const group = name(source - 1);
+  const cut = group.lastIndexOf('/') + 1;
+  return `${group.slice(0, cut)}SAPL${group.slice(cut)}`;
+}
+
+/**
+ * A unit's code as its resource holds it: each line behind its number in its
+ * include (`196: code`), as the tools answer a part, and a line `## <include>`
+ * before the first line of each include. `?` is the number of a line SAP
+ * places nowhere.
+ */
+function numberedCode(text, segments) {
+  if (text === '') return '';
+  const lines = text.split('\n');
+  const out = [];
+  let include;
+  segments.forEach((segment, at) => {
+    const name = codeName(segment.include);
+    if (name !== include) out.push(`## ${name}`);
+    include = name;
+    const end = segments[at + 1]?.unit_line ?? lines.length + 1;
+    for (let line = segment.unit_line; line < end; line += 1) {
+      out.push(`${segment.first_line === null ? '?' : segment.first_line + line - segment.unit_line}: ${lines[line - 1]}`);
+    }
+  });
+  return out.join('\n');
+}
+
 // ---- the elements of a class or interface -------------------------------------
 
 /** The include an element's address names: main, or the local include's kind. */
@@ -792,7 +835,6 @@ function overviewOf(each, uris, interfaceUris) {
   const container = elements.find((element) => element.type === 'CLAS/OC' && element.side === 'definition');
   const block = container === undefined ? undefined : { first: container.first_line, last: container.last_line };
   const definitionUnit = units.find((unit) => unit.level === 'definition');
-  const lineInDefinition = (line) => (block === undefined ? line : line - block.first + 1);
   const head = block === undefined ? undefined : statementAt(main, block.first);
   const words = head === undefined ? [] : wordsOf(head.text);
   const superclass = wordAfter(words, 'INHERITING', 'FROM');
@@ -818,10 +860,10 @@ function overviewOf(each, uris, interfaceUris) {
   const friends = elements.filter((element) => element.type === 'CLAS/OF').map((element) => element.name.toUpperCase());
   out.push(`friends: ${friends.length === 0 ? 'none' : friends.map((friend) => `${friend}${given(friend)}`).join(', ')}`);
   if (definitionUnit !== undefined) {
-    out.push(`definition (${definitionUnit.complete ? 'all sections' : 'incomplete'}, ${definitionUnit.lines} lines; "line N" below is its line N): ${uris.get(definitionUnit.unit)}`);
+    out.push(`definition (${definitionUnit.complete ? 'all sections' : 'incomplete'}, ${definitionUnit.lines} lines; "line N" below is the line it numbers N): ${uris.get(definitionUnit.unit)}`);
   }
   const ofKind = (kind) => components.filter((component) => component.kind === kind);
-  const where = (component) => `line ${lineInDefinition(component.line)}`;
+  const where = (component) => `line ${component.line}`;
   const shown = (component) =>
     [component.visibility, component.level, component.read_only ? 'read-only' : undefined, component.declaration]
       .filter((word) => word !== undefined)
@@ -962,7 +1004,9 @@ const interfaceUris = new Map(
     interfaceList.filter((each) => each.failed === undefined),
     async (each, key) => [
       each.name,
-      await write(each.lines.join('\n'), `INTF ${each.name} / definition: full code`, 'text/plain', key),
+      await write(
+        numberedCode(each.lines.join('\n'), [{ include: each.name, first_line: 1, last_line: each.lines.length, unit_line: 1 }]),
+        `INTF ${each.name} / definition: full code`, 'text/plain', key),
     ],
   ),
 );
@@ -975,7 +1019,7 @@ const written = await inLanes(built, async (each, key) => {
   const resources = [];
   for (const unit of each.units) {
     const description = `${unit.unit}: ${holdsOfUnit(unit)}`;
-    const uri = await write(unit.text, description, 'text/plain', key);
+    const uri = await write(numberedCode(unit.text, unit.segments), description, 'text/plain', key);
     uris.set(unit.unit, uri);
     const where = unit.segments.map((segment) => `${segment.first_line}-${segment.last_line}`).join(', ');
     resources.push({

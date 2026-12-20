@@ -498,7 +498,10 @@ It writes:
 
 - `<TYPE> <OBJECT> / <level> <PART>: full code` for each unit, `level` one of `method`, `event`,
   `form`, `module`, `function`, `declarations` (a method of a local class is `<CLASS>=><METHOD>`; a repeated event block is
-  `<EVENT> (<n>)`), the unit's text as SAP holds it; `…: incomplete code` instead for an event
+  `<EVENT> (<n>)`), the unit's lines as SAP holds them, each behind its number in its include
+  (`196: code`, as the tools answer a part), a line `## <INCLUDE>` before the first line of each
+  include (a class's local part as `<CLASS> (testclasses)`): the number and the include are what a
+  tool reads that line by; `…: incomplete code` instead for an event
   block read across an `INCLUDE` SAP did not answer, the gap in the index;
 - `<TYPE> <OBJECT> / object <OBJECT>: outline and units` for each object, as JSON: its elements,
   the declarations the outline answers, and its units — each with its URI and description, its
@@ -673,7 +676,7 @@ there. Use it to quote code already read: it reads only the corpus's resources, 
 - **`index`**: the URI of a corpus index.
 - **`take`**: a list, each `{ unit | include, from?, to?, pattern? }`:
   - `unit` — a unit's id as the corpus names it (`CLAS ZCL_X / method RUN`); `from` and `to` are
-    lines of the unit;
+    lines of the unit, counted from 1; to take lines by the numbers its resource shows, give `include`;
   - `include` — an include's name, with its namespace where it has one (`/NS/INC`), a class's local
     include by its kind (`definitions`, `implementations`, `macros`, `testclasses`), or its URI; `from`
     and `to` are lines of the include;
@@ -752,7 +755,9 @@ use, `found_by: 'name'`. So the users are SAP's, the line is found by name: a us
 variable of the target's type is not listed beside it. For a usage whose source does not name the
 target, or could not be read, the lines are asked from SAP by the usages' own identifiers, four to
 a call: `found_by: 'sap'`, with the `element` (a method) where SAP names one, whose own lines the
-number may count. Of the sources only the lines of the uses' statements are stored. The users that can themselves be used — classes, interfaces, programs,
+number counts. Where the source was read, the line is found from the element's first line and proved
+by SAP's text: `line` is the include's own number. Where it cannot be proved, `line` is `null` and
+`line_in_element` is SAP's number. Of the sources only the lines of the uses' statements are stored. The users that can themselves be used — classes, interfaces, programs,
 includes, function modules, structures, tables, table types, data elements, CDS views — are the
 next hop's targets; each is asked once.
 
@@ -784,7 +789,7 @@ It also writes the whole record, `<targets> / reverse dependency graph` (`graph_
 corpus's name or the first target: JSON `{ targets, development, lines, nodes, edges, gaps, by_depth }` (`lines`: how the lines were
 found, in words; `by_depth`: the targets and users of each hop). A node is `{ id, type, name, package, depth,
 in_development, boundary }`, a part of a Web Dynpro component named `<COMPONENT>|<NAME>`; an edge is
-`{ target, user, package, include, line, statement, element, found_by }`, one per line a user uses
+`{ target, user, package, include, line, line_in_element?, statement, element, found_by }`, one per line a user uses
 a target on (a use not in code, in a table or a data element, has none of the last five and is no
 gap). A gap is what the graph lacks, by its `code`:
 `target_not_found`, `where_used_failed` (SAP refused the list), `usages_missing` (SAP counts more

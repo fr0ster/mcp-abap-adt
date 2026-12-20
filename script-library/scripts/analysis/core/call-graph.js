@@ -306,6 +306,19 @@ const word = (tokens, at) => (tokens[at]?.word ? tokens[at].v : undefined);
 /** An object's node id: its main type and name. */
 const objectId = (type, name) => `${type.slice(0, 4)} ${name}`;
 
+/**
+ * The bare code of a unit's resource: its lines without their numbers
+ * (`196: code`) and without the lines that name an include (`## <include>`).
+ * Where a line of it stands, the unit's `segments` tell (`placeOf`).
+ */
+function bareCode(stored) {
+  return stored
+    .split('\n')
+    .filter((line) => !line.startsWith('## '))
+    .map((line) => line.slice(line.indexOf(': ') + 2))
+    .join('\n');
+}
+
 /** Where line `line` of a unit stands: its include and the line there. */
 function placeOf(segments, line) {
   for (const segment of segments) {
@@ -369,7 +382,7 @@ for (const gap of gaps) {
 
 const texts = await inLanes(units, async (unit, key) => ({
   unit,
-  text: await readText(unit.uri, key),
+  text: bareCode(await readText(unit.uri, key)),
 }));
 
 const nodes = new Map();

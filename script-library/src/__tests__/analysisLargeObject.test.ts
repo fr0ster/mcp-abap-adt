@@ -64,7 +64,7 @@ for (const set of SETS) {
         objectOf,
       );
       for (const played of group.units) {
-        assert.equal(server.described(played.description)?.text, played.text);
+        assert.equal(server.code(played.description), played.text);
         const unit = units.find(
           (each) => each.description === played.description,
         );

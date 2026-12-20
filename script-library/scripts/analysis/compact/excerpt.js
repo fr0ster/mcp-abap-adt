@@ -7,7 +7,7 @@
  *   "description": "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read.",
  *   "properties": {
  *     "index": {"type": "string", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
- *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS <class> / method <method>`); include, an include's name, with its namespace where it has one (`/NS/INC`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored."},
+ *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS <class> / method <method>`); include, an include's name, with its namespace where it has one (`/NS/INC`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, counted from 1, or of the include, by the numbers the code resources show; pattern, a text a line must hold, case ignored."},
  *     "format": {"enum": ["json", "lines"], "description": "How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line `# <unit>` and then one line per line taken, `<INCLUDE>:<line> <text>` (`+<unit line> <text>` where no include is known), the shortest form to read or quote."}
  *   },
  *   "required": ["index", "take"]
@@ -80,6 +80,19 @@ async function inLanes(items, work) {
 
 if (!Array.isArray(args.take) || args.take.length === 0) {
   throw new Error('take: a list of what to take is required');
+}
+
+/**
+ * The bare code of a unit's resource: its lines without their numbers
+ * (`196: code`) and without the lines that name an include (`## <include>`).
+ * Where a line of it stands, the unit's `segments` tell (`placeOf`).
+ */
+function bareCode(stored) {
+  return stored
+    .split('\n')
+    .filter((line) => !line.startsWith('## '))
+    .map((line) => line.slice(line.indexOf(': ') + 2))
+    .join('\n');
 }
 
 /** Where line `line` of a unit stands: its include and the line there. */
@@ -159,7 +172,7 @@ const takes = args.take.map((take) => {
 
 const needed = [...new Set(takes.flatMap((each) => each.units.map((unit) => unit.unit)))];
 const texts = new Map(
-  await inLanes(needed, async (id, key) => [id, await readText(byId.get(id).uri, key)]),
+  await inLanes(needed, async (id, key) => [id, bareCode(await readText(byId.get(id).uri, key))]),
 );
 
 const excerpts = [];

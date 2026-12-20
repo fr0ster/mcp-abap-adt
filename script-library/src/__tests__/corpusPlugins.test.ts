@@ -16,6 +16,7 @@ import {
   type WorldPlugin,
   WorldServer,
 } from './fixtures/sourceWorld';
+import { bareText } from './fixtures/storedCode';
 import {
   codeOf,
   listOf,
@@ -175,6 +176,8 @@ async function corpusOf(
       );
   const textOf = (unit: JsonObject | undefined): string =>
     server.resources.get(String(unit?.uri))?.text ?? '';
+  const codeOfUnit = (unit: JsonObject | undefined): string =>
+    bareText(textOf(unit));
   const script = async (name: string) =>
     objectOf(
       await runScript(
@@ -183,13 +186,22 @@ async function corpusOf(
         server,
       ),
     );
-  return { server, answer, index, entries, unitsOf, textOf, script };
+  return {
+    server,
+    answer,
+    index,
+    entries,
+    unitsOf,
+    textOf,
+    codeOfUnit,
+    script,
+  };
 }
 
 for (const set of SETS) {
   describe(`analysis/${set}/corpus.js: the source code plug-ins of what it reads whole`, () => {
     it('each is a unit of its own, by its name, its code whole; the code of the host is as it was', async () => {
-      const { entries, unitsOf, textOf } = await corpusOf(set);
+      const { entries, unitsOf, textOf, codeOfUnit } = await corpusOf(set);
       for (const object of WORLD) {
         assert.deepEqual(faultsOf(object, unitsOf(object.name), textOf), []);
       }
@@ -211,16 +223,16 @@ for (const set of SETS) {
         ],
       );
       const [unit] = unitsOf('ZENH_MAIN');
-      assert.equal(textOf(unit), REPORT.plugins?.[0]?.text);
+      assert.equal(codeOfUnit(unit), REPORT.plugins?.[0]?.text);
       assert.deepEqual(
         [unit?.unit, unit?.level, unit?.enhancement],
         ['ENHO ZENH_MAIN / enhancement ZENH_MAIN', 'enhancement', 'ZENH_MAIN'],
       );
-      assert.deepEqual(unitsOf('ZENH_TWICE').map(textOf), [
+      assert.deepEqual(unitsOf('ZENH_TWICE').map(codeOfUnit), [
         "  WRITE 'one'.",
         "  WRITE 'two'.",
       ]);
-      assert.equal(textOf(unitsOf('ZENH_BYNAME')[0]), "  WRITE 'by name'.");
+      assert.equal(codeOfUnit(unitsOf('ZENH_BYNAME')[0]), "  WRITE 'by name'.");
     });
 
     it('its place: the object and the include; the line, the option, the mode and replacing where a tool answers them, else one gap', async () => {
@@ -340,11 +352,11 @@ for (const set of SETS) {
     });
 
     it('a host whose places are refused is a gap; its plug-ins keep their code and the include', async () => {
-      const { index, unitsOf, textOf } = await corpusOf(set, WORLD, {
+      const { index, unitsOf, codeOfUnit } = await corpusOf(set, WORLD, {
         places: 'ZHG',
       });
       const [unit] = unitsOf('ZENH_GROUP');
-      assert.equal(textOf(unit), "  WRITE 'group'.");
+      assert.equal(codeOfUnit(unit), "  WRITE 'group'.");
       assert.deepEqual(listOf(unit?.hooks), [
         {
           object: 'FUGR/F ZHG',

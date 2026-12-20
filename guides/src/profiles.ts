@@ -83,7 +83,7 @@ export function profilePromptNames(
       .map((each) => each.name),
     ...(name === SCRIPTS_PROFILE
       ? prompts
-          .filter((each) => each.name.startsWith('analysis-'))
+          .filter((each) => each.group === SCRIPTS_PROFILE)
           .map((each) => each.name)
       : []),
   ];

@@ -9,7 +9,7 @@
 import type { AbapSystemKind, Caller } from '@mcp-abap-adt/lib/embeddable';
 import type { ToolGroup } from './groups.js';
 import type { UseCaseProfile } from './profileNames.js';
-import type { PromptSet, PromptSubgroup } from './promptRows.js';
+import type { PromptGroup, PromptSet, PromptSubgroup } from './promptRows.js';
 import type { DispatchField } from './render.js';
 
 /** A tool a piece needs, with what its registered schema must offer. */
@@ -182,6 +182,8 @@ export interface PromptPiece {
   readonly description: string;
   /** The first words of its instruction, up to the arguments given. */
   readonly lead: string;
+  /** Whose work it is: a profile's, or none's for a workaround. */
+  readonly group: PromptGroup;
   readonly subgroup: PromptSubgroup;
   readonly sets: readonly PromptSet[];
   /** What it says of its task: the steps it takes. */
@@ -198,6 +200,7 @@ export interface PromptPiece {
 export interface ScriptPromptPiece {
   readonly name: string;
   readonly lead: string;
+  readonly group: PromptGroup;
   readonly script: string;
   readonly requires: readonly Need[];
 }

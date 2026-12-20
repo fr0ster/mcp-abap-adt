@@ -20,7 +20,7 @@ import { COMPACT_GROUP_TOOLS } from './compactGroups.js';
 import { CORE_GROUP_TOOLS } from './coreGroups.js';
 import { TOOL_GROUPS, TOOL_HINTS, type ToolGroup } from './groups.js';
 import { grantOf, type ToolFamily } from './makeProfiles.js';
-import { libraryUri, needOf, needsOf, scriptNeed } from './needs.js';
+import { libraryUri, needOf, needsOf, scriptNeed, toolNeed } from './needs.js';
 import type { Link, Page, SetText, Step } from './pages.js';
 import type {
   AdvicePiece,
@@ -380,6 +380,7 @@ function promptPieces(set: ProviderSetKind): PromptPiece[] {
         name: promptName(row),
         description: `${page.summary} ${routeLine(row)}`,
         lead: `The use case "${page.title}", for `,
+        group: row.group,
         subgroup: row.subgroup,
         sets: row.sets.filter(
           (each) => (each === 'compact') === (set === 'compact'),
@@ -403,23 +404,25 @@ function scriptPromptPieces(set: ProviderSetKind): ScriptPromptPiece[] {
     : SCRIPT_PROMPTS.map((script) => ({
         name: `analysis-${script}`,
         lead: `The analysis script ${script}, for `,
+        group: 'analysis',
         script: libraryUri(`analysis/${script}`),
         requires,
       }));
 }
 
-/** The tools `need` names, at any depth. */
-function toolsNamed(need: Need): readonly string[] {
-  switch (need.kind) {
-    case 'tool':
-      return [need.tool];
-    case 'anyOf':
-      return need.of.flatMap(toolsNamed);
-    case 'caller':
-      return toolsNamed(need.of);
-    default:
-      return [];
+/**
+ * The tools `link` names on `set`, at any depth. The link is read as the page
+ * states it: a need made of it drops what stands beside a link that is always
+ * served.
+ */
+function toolsNamed(link: Link, set: ProviderSetKind): readonly string[] {
+  if ('tool' in link) {
+    const need = toolNeed(link.tool, set);
+    return need === undefined ? [] : [need.tool];
   }
+  if ('anyOf' in link) return link.anyOf.flatMap((one) => toolsNamed(one, set));
+  if ('on' in link) return link.on === set ? toolsNamed(link.link, set) : [];
+  return 'caller' in link ? toolsNamed(link.link, set) : [];
 }
 
 /**
@@ -432,10 +435,7 @@ export function checkPages(family: ToolFamily, pages: readonly Page[]): void {
   const faults = pages.flatMap((page) => {
     const missing = (links: readonly Link[], where: string): string[] =>
       links
-        .flatMap((link) => {
-          const need = needOf(link, set);
-          return typeof need === 'string' ? [] : toolsNamed(need);
-        })
+        .flatMap((link) => toolsNamed(link, set))
         .filter((tool) => !tools.has(tool))
         .map(
           (tool) =>

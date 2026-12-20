@@ -21,7 +21,11 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { scriptLibraryProvider } from '../../../script-library/src/provider';
 import { InMemoryScriptRuns } from '../../../script-runs/src/InMemoryScriptRuns';
 import { MemoryResourceStore } from '../../../server-runtime/src/resourceStore';
-import { registryOf } from '../../../src/__tests__/helpers/tinySets';
+import {
+  compactTinyToolSet,
+  registryOf,
+  tinyToolSet,
+} from '../../../src/__tests__/helpers/tinySets';
 import { ProviderServer } from '../../../src/__tests__/unit/resources/providerStand';
 import { fakeRunner } from '../../../src/__tests__/unit/scriptRuns/runHarness';
 import { toolProfileOf } from '../../../src/lib/access/toolProfile';
@@ -432,6 +436,47 @@ describe('a use case’s prompt', () => {
     }
   });
 
+  it('without UseProfile the prompts of the workarounds and of the library’s scripts follow the same rule', async () => {
+    for (const [, set] of FAMILIES) {
+      const view = await viewOf(set);
+      const listedWith = (profiles?: ServedProfiles): string[] =>
+        (
+          guidesProvider({ library: scriptLibraryProvider() }).prompts?.(
+            promptKitOf(view, false, profiles),
+          ) ?? []
+        ).map(({ name }) => name);
+      const all = listedWith();
+      assert.ok(all.includes('analysis-corpus'));
+      assert.ok(all.includes('workaround-logs'));
+      assert.ok(all.includes('workaround-logs-script'));
+      for (const inUse of [...USE_CASE_PROFILES, 'own']) {
+        assert.deepEqual(
+          listedWith({ ...NO_PROFILES, inUse }),
+          all.filter((name) => name.startsWith(`${inUse}-`)),
+          inUse,
+        );
+      }
+    }
+    // Under tiny a script is how the model works: every one stays.
+    for (const set of [tinyToolSet, compactTinyToolSet]) {
+      const kit = promptKitOf(await viewOf(set), false, {
+        ...NO_PROFILES,
+        inUse: 'tiny',
+      });
+      const names = (
+        guidesProvider({ library: scriptLibraryProvider() }).prompts?.(kit) ??
+        []
+      ).map(({ name }) => name);
+      for (const name of [
+        'analysis-corpus',
+        'workaround-logs-script',
+        'support-script-generation-script',
+      ]) {
+        assert.ok(names.includes(name), `${kit.view.setKind} ${name}`);
+      }
+    }
+  });
+
   it('a server of one named profile and no switch lists that profile’s prompts alone, in use, and names no UseProfile', async () => {
     const library = scriptLibraryProvider();
     for (const [, set] of FAMILIES) {
@@ -462,12 +507,13 @@ describe('a use case’s prompt', () => {
           instructions,
         );
         assert.ok(!instructions.includes('UseProfile'), instructions);
-        const listed = (await client.listPrompts()).prompts
-          .map(({ name }) => name)
-          .filter((name) => NAMES.includes(name));
+        // The whole list: no workaround, no library script's prompt.
         assert.deepEqual(
-          listed,
-          NAMES.filter((name) => name.startsWith('support-')),
+          (await client.listPrompts()).prompts.map(({ name }) => name),
+          [
+            ...NAMES.filter((name) => name.startsWith('support-')),
+            'support-script-generation-script',
+          ],
         );
         const { messages } = await client.getPrompt({
           name: 'support-analyze-dump',

@@ -6,8 +6,10 @@
  *   given and the profile whose tools reach it, in XML sections
  *   (lib's `promptText`). It asks for the switch with `UseProfile` where
  *   another profile is in use; a profile neither in use nor offered by the
- *   switch lists none of its prompts. Where a server names no profile, every
- *   tool is served and so is every prompt;
+ *   switch lists none of its prompts, and none of the scripts' of its group;
+ *   a workaround is no profile's, so a server of a named profile lists it
+ *   nowhere. Where a server names no profile, every tool is served and so is
+ *   every prompt; under tiny the scripts' prompts all are;
  * - **workarounds, with tools** (`workaround-<page>`, core and compact): the
  *   page's steps the model takes with the tools it calls itself — every tool
  *   link checked for the model alone, no library script and no script at all;
@@ -48,7 +50,7 @@ import type {
   ScriptPromptPiece,
   UseCasePiece,
 } from './pieces.js';
-import type { PromptSet } from './promptRows.js';
+import type { PromptGroup, PromptSet } from './promptRows.js';
 import { descriptionOf, requiredOf } from './render.js';
 import {
   allServed,
@@ -524,17 +526,24 @@ export function providedPrompts(
   const set = setOf(kit.view);
   const { useCases, prompts, scriptPrompts } = GUIDE_PIECES[kit.view.setKind];
   const offer = offerOf(links, kit);
+  // A prompt that belongs to a group of work is listed as that profile's use
+  // cases are; a workaround is no profile's. Under tiny every script is the
+  // model's way of working.
+  const listed = ({ group }: { readonly group: PromptGroup }): boolean =>
+    kit.view.ceiling || profileReached(kit.profiles, group);
   return [
     ...useCases.flatMap((each) => useCasePrompt(kit, each) ?? []),
     ...prompts.flatMap((row) => {
-      if (!row.sets.includes(set)) return [];
+      if (!row.sets.includes(set) || !listed(row)) return [];
       return (
         (row.subgroup === 'tools'
           ? toolsPrompt(offer, row)
           : scriptsPrompt(offer, row)) ?? []
       );
     }),
-    ...scriptPrompts.flatMap((row) => perScriptPrompt(offer, row) ?? []),
+    ...scriptPrompts
+      .filter(listed)
+      .flatMap((row) => perScriptPrompt(offer, row) ?? []),
   ];
 }
 

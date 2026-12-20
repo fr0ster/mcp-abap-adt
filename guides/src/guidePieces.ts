@@ -4469,6 +4469,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           "Run ABAP no tool runs (a function module, a report with selection values): create a helper class, run it, read its output. Step by step, with this server's tools.",
         lead: 'The use case "Run code no tool runs: a helper class", for ',
+        group: 'workaround',
         subgroup: 'tools',
         sets: ['core'],
         page: {
@@ -4578,6 +4579,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           "Run a sequence of function modules, reports or classes, with or without shared state between the steps. Step by step, with this server's tools.",
         lead: 'The use case "Run several function modules, reports or classes in order", for ',
+        group: 'workaround',
         subgroup: 'tools',
         sets: ['core'],
         page: {
@@ -4674,6 +4676,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           "Customizing whose value standard logic computes (number range levels, the factory calendar, conversions): call the function module from a helper class. Step by step, with this server's tools.",
         lead: 'The use case "Customizing that only standard logic answers", for ',
+        group: 'workaround',
         subgroup: 'tools',
         sets: ['core'],
         page: {
@@ -4759,6 +4762,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           "Read the logs no tool reads: application log messages (SLG1) and background job logs (SM37), through a helper class. Step by step, with this server's tools.",
         lead: 'The use case "Read application logs and job logs", for ',
+        group: 'workaround',
         subgroup: 'tools',
         sets: ['core'],
         page: {
@@ -4852,6 +4856,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           "Read the long texts no tool reads: object documentation and message long texts (SE61), and SAPscript texts (SO10 and the long texts of documents), through a helper class. Step by step, with this server's tools.",
         lead: 'The use case "Read documentation, message long texts and SAPscript texts", for ',
+        group: 'workaround',
         subgroup: 'tools',
         sets: ['core'],
         page: {
@@ -4926,6 +4931,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           "Read what the resolved field list of a table or structure does not state (offsets, domains, check tables, labels, fixed values) with DDIF_FIELDINFO_GET, through a helper class. Step by step, with this server's tools.",
         lead: 'The use case "A table\'s field catalog: offsets, labels, fixed values", for ',
+        group: 'workaround',
         subgroup: 'tools',
         sets: ['core'],
         page: {
@@ -4990,6 +4996,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           "Read the table keys of a transport request and its tasks (which entries of a table or customizing object it carries), which the transport tools name but do not read. Step by step, with this server's tools.",
         lead: 'The use case "The table keys a transport request carries", for ',
+        group: 'workaround',
         subgroup: 'tools',
         sets: ['core'],
         page: {
@@ -5049,6 +5056,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           "Read the versions of an object whose history ADT does not serve (a package, a view, a message class, text elements, an enhancement other than a source code plugin, an older version of a class enhancement; a data element or a domain where the version tools do not list it) with the version function modules, through a helper class. Step by step, with this server's tools.",
         lead: 'The use case "Read the version history ADT does not serve", for ',
+        group: 'workaround',
         subgroup: 'tools',
         sets: ['core'],
         page: {
@@ -5153,6 +5161,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           "Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve: its includes read through a helper class. Step by step, with this server's tools.",
         lead: 'The use case "Read a class enhancement", for ',
+        group: 'workaround',
         subgroup: 'tools',
         sets: ['core'],
         page: {
@@ -5218,6 +5227,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport. One run of the library script explain-development.js.',
         lead: 'The use case "Understand a development", for ',
+        group: 'analysis',
         subgroup: 'scripts',
         sets: ['core', 'tiny'],
         page: { title: 'Understand a development', requires: [], steps: [] },
@@ -5260,6 +5270,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'List the users of an object or one of its parts, or assess what a change would affect. One run of the library script examine-change.js.',
         lead: 'The use case "Find usages and assess change impact", for ',
+        group: 'analysis',
         subgroup: 'scripts',
         sets: ['core', 'tiny'],
         page: {
@@ -5308,6 +5319,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           "Write and run a script of your own where no library script does the work: reuse the library, read in parallel, store the results in resources. Scripts of your own, run with this server's run tool.",
         lead: 'The use case "Write a script of your own", for ',
+        group: 'support',
         subgroup: 'scripts',
         sets: ['core', 'tiny'],
         page: {
@@ -5450,6 +5462,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'Read the logs no tool reads: application log messages (SLG1) and background job logs (SM37), through a helper class. One run of the library script read-application-logs.js.',
         lead: 'The use case "Read application logs and job logs", for ',
+        group: 'workaround',
         subgroup: 'scripts',
         sets: ['core', 'tiny'],
         page: {
@@ -5553,6 +5566,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'Read the long texts no tool reads: object documentation and message long texts (SE61), and SAPscript texts (SO10 and the long texts of documents), through a helper class. One run of the library script read-documentation.js.',
         lead: 'The use case "Read documentation, message long texts and SAPscript texts", for ',
+        group: 'workaround',
         subgroup: 'scripts',
         sets: ['core', 'tiny'],
         page: {
@@ -5637,6 +5651,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'Read what the resolved field list of a table or structure does not state (offsets, domains, check tables, labels, fixed values) with DDIF_FIELDINFO_GET, through a helper class. One run of the library script read-field-catalog.js.',
         lead: 'The use case "A table\'s field catalog: offsets, labels, fixed values", for ',
+        group: 'workaround',
         subgroup: 'scripts',
         sets: ['core', 'tiny'],
         page: {
@@ -5711,6 +5726,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'Read the table keys of a transport request and its tasks (which entries of a table or customizing object it carries), which the transport tools name but do not read. One run of the library script read-transport-keys.js.',
         lead: 'The use case "The table keys a transport request carries", for ',
+        group: 'workaround',
         subgroup: 'scripts',
         sets: ['core', 'tiny'],
         page: {
@@ -5780,6 +5796,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'Read the versions of an object whose history ADT does not serve (a package, a view, a message class, text elements, an enhancement other than a source code plugin, an older version of a class enhancement; a data element or a domain where the version tools do not list it) with the version function modules, through a helper class. One run of the library script read-version-history.js.',
         lead: 'The use case "Read the version history ADT does not serve", for ',
+        group: 'workaround',
         subgroup: 'scripts',
         sets: ['core', 'tiny'],
         page: {
@@ -5894,6 +5911,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve: its includes read through a helper class. One run of the library script read-class-enhancement.js.',
         lead: 'The use case "Read a class enhancement", for ',
+        group: 'workaround',
         subgroup: 'scripts',
         sets: ['core', 'tiny'],
         page: {
@@ -5969,6 +5987,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'analysis-corpus',
         lead: 'The analysis script corpus, for ',
+        group: 'analysis',
         script: 'mcp-abap://library/analysis/corpus.js',
         requires: [
           { kind: 'codeRuns' },
@@ -5991,6 +6010,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'analysis-impact',
         lead: 'The analysis script impact, for ',
+        group: 'analysis',
         script: 'mcp-abap://library/analysis/impact.js',
         requires: [
           { kind: 'codeRuns' },
@@ -6013,6 +6033,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'analysis-development',
         lead: 'The analysis script development, for ',
+        group: 'analysis',
         script: 'mcp-abap://library/analysis/development.js',
         requires: [
           { kind: 'codeRuns' },
@@ -6035,6 +6056,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'analysis-call-graph',
         lead: 'The analysis script call-graph, for ',
+        group: 'analysis',
         script: 'mcp-abap://library/analysis/call-graph.js',
         requires: [
           { kind: 'codeRuns' },
@@ -6057,6 +6079,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'analysis-dependency-graph',
         lead: 'The analysis script dependency-graph, for ',
+        group: 'analysis',
         script: 'mcp-abap://library/analysis/dependency-graph.js',
         requires: [
           { kind: 'codeRuns' },
@@ -6079,6 +6102,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'analysis-excerpt',
         lead: 'The analysis script excerpt, for ',
+        group: 'analysis',
         script: 'mcp-abap://library/analysis/excerpt.js',
         requires: [
           { kind: 'codeRuns' },
@@ -6101,6 +6125,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'analysis-classes',
         lead: 'The analysis script classes, for ',
+        group: 'analysis',
         script: 'mcp-abap://library/analysis/classes.js',
         requires: [
           { kind: 'codeRuns' },
@@ -10805,6 +10830,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           "Run ABAP no tool runs (a function module, a report with selection values): create a helper class, run it, read its output. Step by step, with this server's tools.",
         lead: 'The use case "Run code no tool runs: a helper class", for ',
+        group: 'workaround',
         subgroup: 'tools',
         sets: ['compact'],
         page: {
@@ -10980,6 +11006,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           "Run a sequence of function modules, reports or classes, with or without shared state between the steps. Step by step, with this server's tools.",
         lead: 'The use case "Run several function modules, reports or classes in order", for ',
+        group: 'workaround',
         subgroup: 'tools',
         sets: ['compact'],
         page: {
@@ -11086,6 +11113,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           "Customizing whose value standard logic computes (number range levels, the factory calendar, conversions): call the function module from a helper class. Step by step, with this server's tools.",
         lead: 'The use case "Customizing that only standard logic answers", for ',
+        group: 'workaround',
         subgroup: 'tools',
         sets: ['compact'],
         page: {
@@ -11171,6 +11199,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           "Read the logs no tool reads: application log messages (SLG1) and background job logs (SM37), through a helper class. Step by step, with this server's tools.",
         lead: 'The use case "Read application logs and job logs", for ',
+        group: 'workaround',
         subgroup: 'tools',
         sets: ['compact'],
         page: {
@@ -11264,6 +11293,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           "Read the long texts no tool reads: object documentation and message long texts (SE61), and SAPscript texts (SO10 and the long texts of documents), through a helper class. Step by step, with this server's tools.",
         lead: 'The use case "Read documentation, message long texts and SAPscript texts", for ',
+        group: 'workaround',
         subgroup: 'tools',
         sets: ['compact'],
         page: {
@@ -11338,6 +11368,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           "Read what the resolved field list of a table or structure does not state (offsets, domains, check tables, labels, fixed values) with DDIF_FIELDINFO_GET, through a helper class. Step by step, with this server's tools.",
         lead: 'The use case "A table\'s field catalog: offsets, labels, fixed values", for ',
+        group: 'workaround',
         subgroup: 'tools',
         sets: ['compact'],
         page: {
@@ -11403,6 +11434,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           "Read the table keys of a transport request and its tasks (which entries of a table or customizing object it carries), which the transport tools name but do not read. Step by step, with this server's tools.",
         lead: 'The use case "The table keys a transport request carries", for ',
+        group: 'workaround',
         subgroup: 'tools',
         sets: ['compact'],
         page: {
@@ -11462,6 +11494,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           "Read the versions of an object whose history ADT does not serve (a package, a view, a message class, text elements, an enhancement other than a source code plugin, an older version of a class enhancement; a data element or a domain where the version tools do not list it) with the version function modules, through a helper class. Step by step, with this server's tools.",
         lead: 'The use case "Read the version history ADT does not serve", for ',
+        group: 'workaround',
         subgroup: 'tools',
         sets: ['compact'],
         page: {
@@ -11568,6 +11601,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           "Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve: its includes read through a helper class. Step by step, with this server's tools.",
         lead: 'The use case "Read a class enhancement", for ',
+        group: 'workaround',
         subgroup: 'tools',
         sets: ['compact'],
         page: {
@@ -11645,6 +11679,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport. One run of the library script explain-development.js.',
         lead: 'The use case "Understand a development", for ',
+        group: 'analysis',
         subgroup: 'scripts',
         sets: ['compact'],
         page: { title: 'Understand a development', requires: [], steps: [] },
@@ -11687,6 +11722,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'List the users of an object or one of its parts, or assess what a change would affect. One run of the library script examine-change.js.',
         lead: 'The use case "Find usages and assess change impact", for ',
+        group: 'analysis',
         subgroup: 'scripts',
         sets: ['compact'],
         page: {
@@ -11740,6 +11776,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           "Write and run a script of your own where no library script does the work: reuse the library, read in parallel, store the results in resources. Scripts of your own, run with this server's run tool.",
         lead: 'The use case "Write a script of your own", for ',
+        group: 'support',
         subgroup: 'scripts',
         sets: ['compact'],
         page: {
@@ -11914,6 +11951,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'Read the logs no tool reads: application log messages (SLG1) and background job logs (SM37), through a helper class. One run of the library script read-application-logs.js.',
         lead: 'The use case "Read application logs and job logs", for ',
+        group: 'workaround',
         subgroup: 'scripts',
         sets: ['compact'],
         page: {
@@ -12017,6 +12055,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'Read the long texts no tool reads: object documentation and message long texts (SE61), and SAPscript texts (SO10 and the long texts of documents), through a helper class. One run of the library script read-documentation.js.',
         lead: 'The use case "Read documentation, message long texts and SAPscript texts", for ',
+        group: 'workaround',
         subgroup: 'scripts',
         sets: ['compact'],
         page: {
@@ -12101,6 +12140,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'Read what the resolved field list of a table or structure does not state (offsets, domains, check tables, labels, fixed values) with DDIF_FIELDINFO_GET, through a helper class. One run of the library script read-field-catalog.js.',
         lead: 'The use case "A table\'s field catalog: offsets, labels, fixed values", for ',
+        group: 'workaround',
         subgroup: 'scripts',
         sets: ['compact'],
         page: {
@@ -12176,6 +12216,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'Read the table keys of a transport request and its tasks (which entries of a table or customizing object it carries), which the transport tools name but do not read. One run of the library script read-transport-keys.js.',
         lead: 'The use case "The table keys a transport request carries", for ',
+        group: 'workaround',
         subgroup: 'scripts',
         sets: ['compact'],
         page: {
@@ -12245,6 +12286,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'Read the versions of an object whose history ADT does not serve (a package, a view, a message class, text elements, an enhancement other than a source code plugin, an older version of a class enhancement; a data element or a domain where the version tools do not list it) with the version function modules, through a helper class. One run of the library script read-version-history.js.',
         lead: 'The use case "Read the version history ADT does not serve", for ',
+        group: 'workaround',
         subgroup: 'scripts',
         sets: ['compact'],
         page: {
@@ -12361,6 +12403,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'Read the code of a class enhancement (an enhancement implementation of a class), or of each active one of a class, which ADT does not serve: its includes read through a helper class. One run of the library script read-class-enhancement.js.',
         lead: 'The use case "Read a class enhancement", for ',
+        group: 'workaround',
         subgroup: 'scripts',
         sets: ['compact'],
         page: {
@@ -12448,6 +12491,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'analysis-corpus',
         lead: 'The analysis script corpus, for ',
+        group: 'analysis',
         script: 'mcp-abap://library/analysis/corpus.js',
         requires: [
           { kind: 'codeRuns' },
@@ -12470,6 +12514,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'analysis-impact',
         lead: 'The analysis script impact, for ',
+        group: 'analysis',
         script: 'mcp-abap://library/analysis/impact.js',
         requires: [
           { kind: 'codeRuns' },
@@ -12492,6 +12537,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'analysis-development',
         lead: 'The analysis script development, for ',
+        group: 'analysis',
         script: 'mcp-abap://library/analysis/development.js',
         requires: [
           { kind: 'codeRuns' },
@@ -12514,6 +12560,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'analysis-call-graph',
         lead: 'The analysis script call-graph, for ',
+        group: 'analysis',
         script: 'mcp-abap://library/analysis/call-graph.js',
         requires: [
           { kind: 'codeRuns' },
@@ -12536,6 +12583,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'analysis-dependency-graph',
         lead: 'The analysis script dependency-graph, for ',
+        group: 'analysis',
         script: 'mcp-abap://library/analysis/dependency-graph.js',
         requires: [
           { kind: 'codeRuns' },
@@ -12558,6 +12606,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'analysis-excerpt',
         lead: 'The analysis script excerpt, for ',
+        group: 'analysis',
         script: 'mcp-abap://library/analysis/excerpt.js',
         requires: [
           { kind: 'codeRuns' },
@@ -12580,6 +12629,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'analysis-classes',
         lead: 'The analysis script classes, for ',
+        group: 'analysis',
         script: 'mcp-abap://library/analysis/classes.js',
         requires: [
           { kind: 'codeRuns' },

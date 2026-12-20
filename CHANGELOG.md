@@ -37,6 +37,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A server of one named profile and no switch says so** (2026-12-20). A `BaseMcpServer` given `instructionScope.profile` and no `profileSwitch` lists the prompts of that profile alone, names it in them as the one in use, and its instructions name no `UseProfile`.
 
+- **With one named profile and no switch the prompts of scripts and workarounds follow the same rule** (2026-12-20). Such a server lists, beside the use cases of its profile, only the script prompts of its group (`analysis-…` under `analysis`, `support-script-generation-script` under `support`) and no `workaround-…`; before, it listed all of them. `--profile full` and `tiny` list what they did.
+
+- **The build sees every tool a guide names** (2026-12-20), also one that stands beside a link the family always serves; before, a wrong name there went unnoticed.
+
 - **`FindTool` names the task it found a tool by** (2026-12-20): `task`, with the use case's title and, on compact, the values the task calls the tool with. A compact tool is found by a task only where one of those values is served.
 
 - **The instructions and `UseProfile` name the profile and what it is for** (2026-12-20). Under every profile but `full` the server's instructions say which tool profile its tools are and, for a shipped one, its purpose in one line; `UseProfile` answers it as `purpose`.

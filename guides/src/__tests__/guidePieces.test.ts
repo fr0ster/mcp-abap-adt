@@ -17,7 +17,7 @@ import {
   makeGuidePieces,
   useCasePiece,
 } from '../makePieces';
-import type { Page } from '../pages';
+import type { Link, Page } from '../pages';
 import { SHIPPED_USE_CASES } from '../useCases';
 
 const REGENERATE =
@@ -89,6 +89,50 @@ describe('the guides’ generated pieces', () => {
     );
     checkPages(toolFamily('core'), [
       { ...page, steps: page.steps.slice(0, 1) },
+    ]);
+  });
+
+  it('a wrong tool is seen wherever it stands: beside a link that is always served, and under any link that holds another', () => {
+    const wrong = { tool: { core: 'GetNothing', compact: 'HandlerNothing' } };
+    const always: Link = {
+      on: 'compact',
+      link: { tool: { compact: 'HandlerGet' } },
+    };
+    const links: readonly Link[] = [
+      { anyOf: [always, wrong] },
+      { anyOf: [wrong, always] },
+      { anyOf: [{ hint: 'class-interface' }, { anyOf: [always, wrong] }] },
+      { caller: 'model', link: { anyOf: [always, wrong] } },
+      { on: 'core', link: { anyOf: [always, wrong] } },
+    ];
+    for (const link of links) {
+      assert.throws(
+        () =>
+          checkPages(toolFamily('core'), [
+            {
+              name: 'a-guide',
+              title: 'A guide',
+              summary: 'Do it.',
+              requires: [],
+              steps: [{ text: 'Read.', needs: [link] }],
+            },
+          ]),
+        {
+          message:
+            'the guide a-guide, step 1, names GetNothing, which core has not',
+        },
+        JSON.stringify(link),
+      );
+    }
+    // What another family's alone names is not this one's to have.
+    checkPages(toolFamily('core'), [
+      {
+        name: 'a-guide',
+        title: 'A guide',
+        summary: 'Do it.',
+        requires: [{ on: 'compact', link: wrong }],
+        steps: [],
+      },
     ]);
   });
 

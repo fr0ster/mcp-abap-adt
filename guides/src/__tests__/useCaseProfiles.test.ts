@@ -42,7 +42,8 @@ import {
 } from '../makeProfiles';
 import type { UseCaseProfile } from '../profileNames';
 import { PROFILE_PIECES } from '../profilePieces';
-import { servedTools } from '../profiles';
+import { servedTools, shippedProfiles } from '../profiles';
+import { descriptionOf } from '../render';
 import { SHIPPED_USE_CASES } from '../useCases';
 import type { UseCase, UseCaseCall } from '../useCases/types';
 import { compactSet, TOOL_SETS, viewOf } from './views';
@@ -340,6 +341,43 @@ describe('the shipped use cases', () => {
           `${family}: ${useCase.name}`,
         );
       }
+    }
+  });
+});
+
+describe('what an example and a narrowed schema say to the model', () => {
+  it('every example that reads a dump asks for the formatted view', () => {
+    const readers = { core: 'RuntimeGetDumpById', compact: 'HandlerDumpView' };
+    for (const { name } of FAMILIES) {
+      const read = SHIPPED_USE_CASES.flatMap((useCase) =>
+        useCase[name].filter(({ tool }) => tool === readers[name]),
+      );
+      assert.ok(read.length > 0, name);
+      for (const { args } of read) assert.equal(args.view, 'formatted', name);
+    }
+  });
+
+  it('under a profile HandlerDebugSession still says that the code to catch is started apart', async () => {
+    const full = await viewOf(compactSet);
+    for (const profile of ['development', 'support']) {
+      const grants = shippedProfiles(full).get(profile);
+      assert.ok(grants);
+      const { modelTools } = await viewOf(compactSet, {
+        profile: toolProfileOf(profile, grants, 'test'),
+      });
+      const tool = modelTools.get('HandlerDebugSession');
+      assert.ok(tool, profile);
+      assert.ok(
+        !toolFields(tool).values('operation').includes('start'),
+        'the schema is narrowed',
+      );
+      const hold = descriptionOf(tool.inputSchema, 'hold_seconds');
+      assert.ok(
+        hold?.includes(
+          'Start the code to catch by a call of its own while the listen holds.',
+        ),
+        `${profile}: ${hold}`,
+      );
     }
   });
 });

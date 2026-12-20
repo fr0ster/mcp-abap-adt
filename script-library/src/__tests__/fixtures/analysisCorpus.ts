@@ -909,7 +909,7 @@ export class FixtureServer {
     return this.answer(name, args);
   }
 
-  /** The answers of `recorded` by their numbers, as an executed envelope gives them. */
+  /** The answers of `recorded` by their numbers, as an executed envelope gives them: the structured parts beside the texts. */
   private async numbered(recorded: readonly Recorded[]): Promise<McpResult> {
     const answers = await Promise.all(
       recorded.map(async ({ name, args }, at) => ({
@@ -917,7 +917,27 @@ export class FixtureServer {
         ...(await this.answer(name, args)),
       })),
     );
-    return { content: [{ type: 'text', text: JSON.stringify(answers) }] };
+    // A tool's text beside its structured part is a rendering, not its JSON.
+    const texts = answers.map(({ structuredContent, ...rest }) =>
+      structuredContent === undefined
+        ? rest
+        : { ...rest, content: [{ type: 'text', text: 'a rendering' }] },
+    );
+    const structured = answers.flatMap(({ number, structuredContent }) =>
+      structuredContent === undefined ? [] : [{ number, structuredContent }],
+    );
+    const [only] = structured;
+    return {
+      content: [{ type: 'text', text: JSON.stringify(texts) }],
+      ...(only === undefined
+        ? {}
+        : {
+            structuredContent:
+              answers.length === 1
+                ? only.structuredContent
+                : { answers: structured },
+          }),
+    };
   }
 
   /**
@@ -981,10 +1001,7 @@ export class FixtureServer {
           return packageOf(text(args, 'package_name'));
         }
         if (text(args, 'part') === 'enhancements') {
-          return enhancementsOf(
-            COMPACT_HOSTS[text(args, 'object_type') ?? ''],
-            text(args, 'object_name'),
-          );
+          return enhancementsOfEach(args, COMPACT_HOSTS);
         }
         if (text(args, 'object_type') === 'ENHANCEMENT_IMPLEMENTATION') {
           return enhancementImplOf(text(args, 'enhancement_name'), 'enhoxhh');
@@ -1015,10 +1032,7 @@ export class FixtureServer {
             )
           : refused('GetProgram: the fixture serves the metadata only');
       case 'GetEnhancements':
-        return enhancementsOf(
-          CORE_HOSTS[text(args, 'object_type') ?? ''],
-          text(args, 'object_name'),
-        );
+        return enhancementsOfEach(args, CORE_HOSTS);
       case 'GetPackage':
         return packageOf(text(args, 'package_name'));
       case 'GetObjectVersions':
@@ -1936,6 +1950,28 @@ function enhancementsOf(
     total_enhancements: enhancements.length,
     enhancements,
   });
+}
+
+/**
+ * GetEnhancements with a list, at detail medium: one entry per object, in
+ * the order asked — its answer, or its name and type with the error.
+ */
+function enhancementsOfEach(
+  args: JsonValue,
+  hosts: Readonly<Record<string, string>>,
+): McpResult {
+  const objects = member(args, 'objects');
+  if (!Array.isArray(objects)) return refused('give objects');
+  const entries = objects.map((each): JsonValue => {
+    const object_type = text(each, 'object_type') ?? '';
+    const object_name = text(each, 'object_name') ?? '';
+    const answer = enhancementsOf(hosts[object_type], object_name);
+    const words = text(answer.content[0] ?? null, 'text') ?? '';
+    return answer.isError === true
+      ? { object_name, object_type, error: words }
+      : JSON.parse(words);
+  });
+  return { content: [{ type: 'text', text: JSON.stringify(entries) }] };
 }
 
 /**

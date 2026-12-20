@@ -86,7 +86,8 @@ development: `corpus` and `impact` take its URI as `development`.
   `{ packages: ['ZMY_PACKAGE'], transports: ['DEVK900123'] }`.
 
 The resource is JSON `{ name, development, members, boundary, markers, dropped_requests,
-requests_checked, request_entries, gaps }`; the answer is its URI and its counts. Give the URI as
+requests_checked, request_entries, modified_sources, gaps }` (`modified_sources`: each modified
+source with the code of its blocks); the answer is its URI and its counts. Give the URI as
 `development` to any script below that takes one; `corpus` and `impact` carry its gaps on as their
 own.
 
@@ -130,7 +131,7 @@ SAP once and kept in resources.
     read once; one that cannot be read is a gap and the walk goes on. A
     call whose target is held in a variable is not followed: it stays a candidate. An `INCLUDE` is
     read with its main program. The names of one hop are resolved together (core: one
-    `DescribeByList`; compact: one search per name, in parallel);
+    `DescribeByList`; compact: one search per name, sent together in batches);
   - `development` alone — **a development's own code**: the URI `development` answered; its own
     objects of code are read, with its modifications and enhancements as below;
   - `transport` — the objects of a transport request (or task). An entry for
@@ -144,8 +145,8 @@ SAP once and kept in resources.
   standard object is never part of the development, but the change it made is.
   - A **modification**: each standard include or program in the development's requests is read
     once, and each block the Modification Assistant marked with a request that counts — in the
-    system, and the development's, as `development` checks it (a development URI's checks are
-    reused) — is a development unit, `<TYPE> <OBJECT> / modification <line>: <KIND> <request>`; the
+    system, and the development's, as `development` checks it (a development URI's blocks
+    and checks are reused, no source read again) — is a development unit, `<TYPE> <OBJECT> / modification <line>: <KIND> <request>`; the
     rest of the object stays one step outside. A source marked only by another development's
     requests is listed outside as `foreign-modification`, no code read; a mark of a request not in
     the system is dropped. A standard object with no counted block — a change not marked, a
@@ -156,7 +157,8 @@ SAP once and kept in resources.
       step outside, else by its name (`GetEnhancementImpl`; on compact `HandlerGet`
       `ENHANCEMENT_IMPLEMENTATION`), each a development unit
       `ENHO <NAME> / enhancement <NAME>: full code`, linked to the object it hooks where that is
-      known (the hooked object, or ENHOBJ through the SQL read); one the hooked object's read gives
+      known (the hooked object, or ENHOBJ through the SQL read; one that hooks several objects is read once
+      and listed once for each, its code with the first); one the hooked object's read gives
       no source of is read by its name, and one no read answers is listed unread, a gap;
     - a BAdI implementation (`BADI_IMPL`, through the SQL read): listed, linked to its
       enhancement spot, with `implementation`, its implementing classes, each read as an object of
@@ -180,6 +182,11 @@ and a program's include named `…TOP`, is read too, as the object's `declaratio
 constants and data. A program's logical database is read from its metadata. Where one of these reads
 fails, or the outline names a part SAP refused, that is a gap of the object and the rest of it is
 read; an object whose outline fails is a gap, and the other objects are read.
+
+What one request can carry goes to SAP together (a read envelope; on compact a batch), divided
+evenly over the run's parallel calls: the modified sources and, where there are more programs and
+function groups than parallel calls, their TOP includes and metadata; on compact also the requests
+and the searches. The enhancements of all the hooked objects are one call.
 
 It returns `{ index_uri, overview_uri, candidates_uri, objects, units, written, candidates, gaps,
 unread, resources, next }`: the URIs of the corpus index, of its overview and of the dynamic-call

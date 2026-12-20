@@ -63,9 +63,8 @@ function textOf(answer) {
     .join('\n');
 }
 
-/** A tool's answer: its structured data, else its text as JSON. Throws on an error. */
-async function call(tool, input, key) {
-  const answer = await mcp.call(tool, input, { session: key });
+/** The data of `tool`'s answer: the structured data, else its text as JSON. Throws on an error. */
+function dataOf(tool, answer) {
   if (answer.isError) throw new Error(`${tool}: ${textOf(answer)}`);
   const structured = answer.structuredContent?.answer;
   if (structured !== undefined && structured.kind !== 'unstructured') {
@@ -76,6 +75,9 @@ async function call(tool, input, key) {
   }
   return JSON.parse(textOf(answer));
 }
+
+/** The data of one call of `tool` on session key `key`. Throws on an error. */
+const call = async (tool, input, key) => dataOf(tool, await mcp.call(tool, input, { session: key }));
 
 /** Runs `work(item, key)` over `items` on keys 0..parallel-1; results in order. */
 async function inLanes(items, work) {
@@ -111,6 +113,79 @@ function balancedGroups(items, count) {
     start = end;
   }
   return groups;
+}
+
+/**
+ * `answers` with the numbered answers of `sent` in the `places` (number →
+ * index) of the reads recorded: each with its structured part, which `sent`
+ * carries beside the texts — of a single answer as its own. A read with no
+ * answer has an error.
+ */
+function placed(answers, places, sent) {
+  const refusal = (error) => ({ isError: true, content: [{ type: 'text', text: typeof error === 'string' ? error : JSON.stringify(error) }] });
+  const entries = JSON.parse(textOf(sent));
+  const beside = sent.structuredContent;
+  const structured = new Map(
+    entries.length === 1
+      ? [[entries[0].number, beside]]
+      : (beside?.answers ?? []).map((each) => [each.number, each.structuredContent]),
+  );
+  for (const at of places.values()) answers[at] = refusal('no answer');
+  for (const { number, error, ...answer } of entries) {
+    answers[places.get(number)] = error === undefined ? { ...answer, structuredContent: structured.get(number) } : refusal(error);
+  }
+  return answers;
+}
+
+/**
+ * The answers of `reads` ({ tool, input }), in order, read together on
+ * `key`: recorded in that key's batch, which is sent once. A read refused as
+ * it was recorded has its refusal; undefined where the batch itself was
+ * refused.
+ */
+async function readTogether(reads, key) {
+  const batch = (input) => mcp.call('HandlerBatch', input, { session: key });
+  if ((await batch({ action: 'begin' })).isError) return undefined;
+  const answers = [];
+  const places = new Map();
+  for (const { tool, input } of reads) {
+    const answer = await mcp.call(tool, input, { session: key });
+    // A recorded call is numbered in its order, from 1; a refused one is not recorded.
+    if (!answer.isError) places.set(places.size + 1, answers.length);
+    answers.push(answer);
+  }
+  const ended = await batch({ action: 'end' });
+  if (places.size === 0) return answers;
+  if (ended.isError) return undefined;
+  const sent = await batch({ action: 'answers', numbers: [...places.keys()] });
+  return sent.isError ? undefined : placed(answers, places, sent);
+}
+
+/**
+ * The answers of `reads` ({ tool, input }), in order. They are divided evenly
+ * over the keys 0..parallel-1, each key's read together in one request; by
+ * themselves where a key has one, or where such a request is refused whole.
+ * Called only where no other work of the run holds a key.
+ */
+async function readMany(reads) {
+  const groups = balancedGroups(reads, Math.min(parallel, reads.length));
+  const answered = await inLanes(groups, async (group, key) => {
+    const together = group.length > 1 ? await readTogether(group, key) : undefined;
+    if (together !== undefined) return together;
+    const answers = [];
+    for (const { tool, input } of group) answers.push(await mcp.call(tool, input, { session: key }));
+    return answers;
+  });
+  return answered.flat();
+}
+
+/** What a read of `tool` answered: { read }, its data, or { failed }, why it has none. */
+function settled(tool, answer, dataIn = dataOf) {
+  try {
+    return { read: dataIn(tool, answer) };
+  } catch (error) {
+    return { failed: String(error?.message ?? error) };
+  }
 }
 
 // ---- names and their objects ------------------------------------------------
@@ -161,29 +236,28 @@ const READ_TYPES = { CLAS: 'CLAS/OC', INTF: 'INTF/OI', PROG: 'PROG/P', FUGR: 'FU
 const CLASS_PARTS = new Set(['METH', 'CPUB', 'CPRO', 'CPRI', 'CLSD', 'CINC', 'CDEF', 'CLAS']);
 
 /**
- * Each wanted name's object, one search per name on keys 0..parallel-1
- * (the compact set has no batch form of a search): `{ wanted, target }`,
+ * Each wanted name's object, one search per name, read together
+ * (`readMany`): `{ wanted, target }`,
  * target undefined where nothing of that name was found; `{ wanted,
  * failed }` where its search failed.
  */
 async function resolveAll(searches) {
-  return inLanes(searches, async (search, key) => {
-    try {
-      const found = await call(
-        'HandlerSystem',
-        {
-          action: 'search_object',
-          object_name: search.name,
-          ...(typeOfSearch(search) === undefined ? {} : { object_type: typeOfSearch(search) }),
-          detail: 'full',
-        },
-        key,
-      );
-      const hits = found.items.filter((item) => String(item.object_name ?? '').toUpperCase() === search.name);
-      return { wanted: search, target: targetOfHit(search, hits) };
-    } catch (error) {
-      return { wanted: search, failed: String(error?.message ?? error) };
-    }
+  const answers = await readMany(
+    searches.map((search) => ({
+      tool: 'HandlerSystem',
+      input: {
+        action: 'search_object',
+        object_name: search.name,
+        ...(typeOfSearch(search) === undefined ? {} : { object_type: typeOfSearch(search) }),
+        detail: 'full',
+      },
+    })),
+  );
+  return searches.map((search, at) => {
+    const { read, failed } = settled('HandlerSystem', answers[at]);
+    if (read === undefined) return { wanted: search, failed };
+    const hits = read.items.filter((item) => String(item.object_name ?? '').toUpperCase() === search.name);
+    return { wanted: search, target: targetOfHit(search, hits) };
   });
 }
 
@@ -250,7 +324,7 @@ async function mainPackageOf(name) {
 /** `roots` with all their subpackages, each package read once, the reads of one level in parallel. */
 async function hierarchyOf(roots) {
   const all = new Set();
-  let level = roots.filter((name) => !all.has(name));
+  let level = [...new Set(roots)];
   for (const name of level) all.add(name);
   while (level.length > 0) {
     const facts = await inLanes(level, (name, key) => packageOf(name, key));
@@ -292,43 +366,61 @@ function incompleteOf(read, number) {
 }
 
 /**
- * The objects of a transport, as the corpus reads them: { objects, entries,
- * gaps }, each object { type, name }, a function module's group found by a
- * search; `entries` the request's entries as it lists them; `gaps` what it
- * lists nameless, and each function module whose group was not found.
+ * The objects of the transports `numbers`, as the corpus reads them: for
+ * each, in order, { objects, entries, gaps } — each object { type, name }, a
+ * function module's group found by a search, one for the modules of all;
+ * `entries` the request's entries as it lists them; `gaps` what it lists
+ * nameless, each function module whose group was not found, or why the
+ * request itself was not read.
  */
-async function transportObjects(number, key) {
-  const read = await call(
-    'HandlerGet',
-    { object_type: 'TRANSPORT', transport_number: number, detail: 'medium' },
-    key,
-  );
-  const objects = [];
-  const entries = [];
-  const gaps = incompleteOf(read, number);
-  for (const entry of read.objects ?? []) {
-    const pgmid = String(entry.pgmid ?? 'R3TR').toUpperCase();
-    const type = String(entry.type ?? '').toUpperCase();
-    const name = String(entry.name ?? '').toUpperCase();
-    entries.push({ pgmid, type, name, request: number, ...(entry.task ? { task: String(entry.task).toUpperCase() } : {}) });
-    if (pgmid === 'R3TR' && READ_TYPES[type] !== undefined) objects.push({ type: READ_TYPES[type], name });
-    else if (pgmid === 'LIMU' && CLASS_PARTS.has(type)) objects.push({ type: 'CLAS/OC', name: name.slice(0, 30).trim() });
-    else if (pgmid === 'LIMU' && type === 'FUNC') objects.push({ type: 'FUNC', name });
-  }
-  const functions = objects.filter((object) => object.type === 'FUNC');
-  for (const answer of await resolveAll(functions.map((object) => ({ how: 'function', name: object.name })))) {
-    if (answer.target !== undefined) objects.push({ type: answer.target.type, name: answer.target.name });
-    else {
-      gaps.push({
-        transport: number,
-        object_type: 'LIMU FUNC',
-        object_name: answer.wanted.name,
-        code: 'function_group_unread',
-        message: answer.failed ?? 'its function group was not found',
-      });
+async function transportsObjects(numbers) {
+  const answers = (
+    await readMany(
+      numbers.map((number) => ({
+        tool: 'HandlerGet',
+        input: { object_type: 'TRANSPORT', transport_number: number, detail: 'medium' },
+      })),
+    )
+  ).map((answer) => settled('HandlerGet', answer));
+  const transports = answers.map(({ read, failed }, at) => {
+    const number = numbers[at];
+    if (read === undefined) {
+      return { objects: [], functions: [], entries: [], gaps: [{ transport: number, code: 'transport_unread', message: failed }] };
     }
-  }
-  return { objects: objects.filter((object) => object.type !== 'FUNC'), entries, gaps };
+    const objects = [];
+    const functions = [];
+    const entries = [];
+    for (const entry of read.objects ?? []) {
+      const pgmid = String(entry.pgmid ?? 'R3TR').toUpperCase();
+      const type = String(entry.type ?? '').toUpperCase();
+      const name = String(entry.name ?? '').toUpperCase();
+      entries.push({ pgmid, type, name, request: number, ...(entry.task ? { task: String(entry.task).toUpperCase() } : {}) });
+      if (pgmid === 'R3TR' && READ_TYPES[type] !== undefined) objects.push({ type: READ_TYPES[type], name });
+      else if (pgmid === 'LIMU' && CLASS_PARTS.has(type)) objects.push({ type: 'CLAS/OC', name: name.slice(0, 30).trim() });
+      else if (pgmid === 'LIMU' && type === 'FUNC') functions.push(name);
+    }
+    return { objects, functions, entries, gaps: incompleteOf(read, number) };
+  });
+  const names = [...new Set(transports.flatMap((each) => each.functions))];
+  const groups = new Map(
+    (await resolveAll(names.map((name) => ({ how: 'function', name })))).map((answer) => [answer.wanted.name, answer]),
+  );
+  return transports.map(({ objects, functions, entries, gaps }, at) => {
+    for (const name of functions) {
+      const { target, failed } = groups.get(name);
+      if (target !== undefined) objects.push({ type: target.type, name: target.name });
+      else {
+        gaps.push({
+          transport: numbers[at],
+          object_type: 'LIMU FUNC',
+          object_name: name,
+          code: 'function_group_unread',
+          message: failed ?? 'its function group was not found',
+        });
+      }
+    }
+    return { objects, entries, gaps };
+  });
 }
 
 /**
@@ -351,16 +443,10 @@ async function developmentOf(root, given) {
     packages = new Set();
   }
   const transports = Array.isArray(given?.transports)
-    ? given.transports.map((number) => String(number).toUpperCase())
+    ? [...new Set(given.transports.map((number) => String(number).toUpperCase()))]
     : await transportsOf(root);
   const requested = new Set();
-  const read = await inLanes(transports, async (number, key) => {
-    try {
-      return await transportObjects(number, key);
-    } catch (error) {
-      return { objects: [], entries: [], gaps: [{ transport: number, code: 'transport_unread', message: String(error?.message ?? error) }] };
-    }
-  });
+  const read = await transportsObjects(transports);
   // The entries and the gaps in the requests' order, not the order their reads end in.
   for (const each of read) {
     requestEntries.push(...each.entries);
@@ -668,7 +754,7 @@ function sourceOf(item) {
 
 /**
  * The read that answers a source, by the source's address: `{ source, address,
- * input, together, cds }`, `source` the same for one source however its
+ * tool, input, together, cds }`, `source` the same for one source however its
  * address is spelled, `together` false for a read batch mode does not
  * record (the function modules, whose group is checked first), `cds` for a source in CDS words. Undefined where no tool
  * reads the address (a Web Dynpro controller, an enhancement, …).
@@ -688,6 +774,7 @@ function readOf(address) {
   const read = (object_type, input, more) => ({
     source: `${object_type} ${JSON.stringify(input)}`,
     address: main,
+    tool: 'HandlerGet',
     input: { object_type, part: 'source', ...input },
     together: true,
     cds: false,
@@ -804,37 +891,10 @@ function names(code, name) {
 /** The key of one source read for one target. */
 const readKey = (target, source) => JSON.stringify([targetKey(target), source]);
 
-/** The sources in the numbered answers of `recorded` (number → read), by their `source`; an answer that failed has none. */
-function sourcesIn(answer, recorded) {
-  const texts = new Map();
-  if (answer.isError) return texts;
-  for (const entry of JSON.parse(textOf(answer))) {
-    const read = recorded.get(entry.number);
-    if (read === undefined || entry.error !== undefined || entry.isError) continue;
-    texts.set(read.source, JSON.parse(textOf(entry)).source);
-  }
-  return texts;
-}
-
-/** The sources of `reads` by their `source`, read together on `key`: recorded in that key's batch, which is sent once. */
-async function readTogether(reads, key) {
-  const batch = (input) => mcp.call('HandlerBatch', input, { session: key });
-  const begun = await batch({ action: 'begin' });
-  if (begun.isError) return new Map();
-  const recorded = new Map();
-  for (const read of reads) {
-    const answer = await mcp.call('HandlerGet', read.input, { session: key });
-    // A recorded call is numbered in its order, from 1; a refused one is not recorded.
-    if (!answer.isError) recorded.set(recorded.size + 1, read);
-  }
-  const ended = await batch({ action: 'end' });
-  if (ended.isError || recorded.size === 0) return new Map();
-  return sourcesIn(await batch({ action: 'answers', numbers: [...recorded.keys()] }), recorded);
-}
 
 /** The source one read answers by itself, on `key`. */
 async function readAlone(read, key) {
-  const answer = await mcp.call('HandlerGet', read.input, { session: key });
+  const answer = await mcp.call(read.tool, read.input, { session: key });
   return answer.isError ? undefined : JSON.parse(textOf(answer)).source;
 }
 
@@ -865,7 +925,10 @@ async function linesByName(pairs) {
   if (together.length > 0) {
     await inLanes(balancedGroups(together, Math.min(parallel, together.length)), async (group, key) => {
       try {
-        for (const [source, text] of await readTogether(group, key)) texts.set(source, text);
+        const answers = (await readTogether(group, key)) ?? [];
+        answers.forEach((answer, at) => {
+          if (!answer.isError) texts.set(group[at].source, JSON.parse(textOf(answer)).source);
+        });
       } catch {
         // Not read: SAP is asked for the lines.
       }

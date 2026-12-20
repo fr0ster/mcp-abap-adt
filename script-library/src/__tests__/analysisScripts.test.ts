@@ -323,7 +323,17 @@ for (const set of SETS) {
       for (const used of modes) {
         for (const tool of used) assert.ok(calls.includes(tool), tool);
       }
-      assert.deepEqual([...new Set(modes.flat())].sort(), calls);
+      // Served only where many reads go together (analysisTogether.test.ts).
+      const together = [
+        'CreateReadEnvelope',
+        'ExecuteReadEnvelope',
+        'HandlerBatch',
+      ];
+      const byItself = (tool: string) => !together.includes(tool);
+      assert.deepEqual(
+        [...new Set(modes.flat())].filter(byItself).sort(),
+        calls.filter(byItself),
+      );
       // The object list reads no package's contents.
       assert.equal(
         JSON.stringify(
@@ -1664,8 +1674,9 @@ for (const set of SETS) {
             call.name === 'GetEnhancements' ||
             objectOf(call.args).part === 'enhancements',
         )
-        .map((call) => {
-          const { object_type, object_name } = objectOf(call.args);
+        .flatMap((call) => listOf(objectOf(call.args).objects))
+        .map((each) => {
+          const { object_type, object_name } = objectOf(each);
           return [object_type, object_name];
         });
       assert.deepEqual(asked, [

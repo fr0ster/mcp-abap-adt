@@ -80,9 +80,8 @@ function textOf(answer) {
     .join('\n');
 }
 
-/** A tool's answer: its structured data, else its text as JSON. Throws on an error. */
-async function call(tool, input, key) {
-  const answer = await mcp.call(tool, input, { session: key });
+/** The data of `tool`'s answer: the structured data, else its text as JSON. Throws on an error. */
+function dataOf(tool, answer) {
   if (answer.isError) throw new Error(`${tool}: ${textOf(answer)}`);
   const structured = answer.structuredContent?.answer;
   if (structured !== undefined && structured.kind !== 'unstructured') {
@@ -93,6 +92,9 @@ async function call(tool, input, key) {
   }
   return JSON.parse(textOf(answer));
 }
+
+/** The data of one call of `tool` on session key `key`. Throws on an error. */
+const call = async (tool, input, key) => dataOf(tool, await mcp.call(tool, input, { session: key }));
 
 /** Runs `work(item, key)` over `items` on keys 0..parallel-1; results in order. */
 async function inLanes(items, work) {
@@ -297,7 +299,7 @@ async function mainPackageOf(name) {
 /** `roots` with all their subpackages, each package read once, the reads of one level in parallel. */
 async function hierarchyOf(roots) {
   const all = new Set();
-  let level = roots.filter((name) => !all.has(name));
+  let level = [...new Set(roots)];
   for (const name of level) all.add(name);
   while (level.length > 0) {
     const facts = await inLanes(level, (name, key) => packageOf(name, key));
@@ -339,43 +341,59 @@ function incompleteOf(read, number) {
 }
 
 /**
- * The objects of a transport, as the corpus reads them: { objects, entries,
- * gaps }, each object { type, name }, a function module's group found by a
- * search; `entries` the request's entries as it lists them; `gaps` what it
- * lists nameless, and each function module whose group was not found.
+ * The objects of the transports `numbers`, as the corpus reads them: for
+ * each, in order, { objects, entries, gaps } — each object { type, name }, a
+ * function module's group found by a search, one for the modules of all;
+ * `entries` the request's entries as it lists them; `gaps` what it lists
+ * nameless, each function module whose group was not found, or why the
+ * request itself was not read.
  */
-async function transportObjects(number, key) {
-  const read = await call(
-    'ReadTransportObjects',
-    { transport_number: number, detail: 'medium' },
-    key,
+async function transportsObjects(numbers) {
+  const answers = await inLanes(numbers, async (number, key) =>
+    settled(
+      'ReadTransportObjects',
+      await mcp.call('ReadTransportObjects', { transport_number: number, detail: 'medium' }, { session: key }),
+    ),
   );
-  const objects = [];
-  const entries = [];
-  const gaps = incompleteOf(read, number);
-  for (const entry of read.objects ?? []) {
-    const pgmid = String(entry.pgmid ?? 'R3TR').toUpperCase();
-    const type = String(entry.type ?? '').toUpperCase();
-    const name = String(entry.name ?? '').toUpperCase();
-    entries.push({ pgmid, type, name, request: number, ...(entry.task ? { task: String(entry.task).toUpperCase() } : {}) });
-    if (pgmid === 'R3TR' && READ_TYPES[type] !== undefined) objects.push({ type: READ_TYPES[type], name });
-    else if (pgmid === 'LIMU' && CLASS_PARTS.has(type)) objects.push({ type: 'CLAS/OC', name: name.slice(0, 30).trim() });
-    else if (pgmid === 'LIMU' && type === 'FUNC') objects.push({ type: 'FUNC', name });
-  }
-  const functions = objects.filter((object) => object.type === 'FUNC');
-  for (const answer of await resolveAll(functions.map((object) => ({ how: 'function', name: object.name })))) {
-    if (answer.target !== undefined) objects.push({ type: answer.target.type, name: answer.target.name });
-    else {
-      gaps.push({
-        transport: number,
-        object_type: 'LIMU FUNC',
-        object_name: answer.wanted.name,
-        code: 'function_group_unread',
-        message: answer.failed ?? 'its function group was not found',
-      });
+  const transports = answers.map(({ read, failed }, at) => {
+    const number = numbers[at];
+    if (read === undefined) {
+      return { objects: [], functions: [], entries: [], gaps: [{ transport: number, code: 'transport_unread', message: failed }] };
     }
-  }
-  return { objects: objects.filter((object) => object.type !== 'FUNC'), entries, gaps };
+    const objects = [];
+    const functions = [];
+    const entries = [];
+    for (const entry of read.objects ?? []) {
+      const pgmid = String(entry.pgmid ?? 'R3TR').toUpperCase();
+      const type = String(entry.type ?? '').toUpperCase();
+      const name = String(entry.name ?? '').toUpperCase();
+      entries.push({ pgmid, type, name, request: number, ...(entry.task ? { task: String(entry.task).toUpperCase() } : {}) });
+      if (pgmid === 'R3TR' && READ_TYPES[type] !== undefined) objects.push({ type: READ_TYPES[type], name });
+      else if (pgmid === 'LIMU' && CLASS_PARTS.has(type)) objects.push({ type: 'CLAS/OC', name: name.slice(0, 30).trim() });
+      else if (pgmid === 'LIMU' && type === 'FUNC') functions.push(name);
+    }
+    return { objects, functions, entries, gaps: incompleteOf(read, number) };
+  });
+  const names = [...new Set(transports.flatMap((each) => each.functions))];
+  const groups = new Map(
+    (await resolveAll(names.map((name) => ({ how: 'function', name })))).map((answer) => [answer.wanted.name, answer]),
+  );
+  return transports.map(({ objects, functions, entries, gaps }, at) => {
+    for (const name of functions) {
+      const { target, failed } = groups.get(name);
+      if (target !== undefined) objects.push({ type: target.type, name: target.name });
+      else {
+        gaps.push({
+          transport: numbers[at],
+          object_type: 'LIMU FUNC',
+          object_name: name,
+          code: 'function_group_unread',
+          message: failed ?? 'its function group was not found',
+        });
+      }
+    }
+    return { objects, entries, gaps };
+  });
 }
 
 /**
@@ -398,16 +416,10 @@ async function developmentOf(root, given) {
     packages = new Set();
   }
   const transports = Array.isArray(given?.transports)
-    ? given.transports.map((number) => String(number).toUpperCase())
+    ? [...new Set(given.transports.map((number) => String(number).toUpperCase()))]
     : await transportsOf(root);
   const requested = new Set();
-  const read = await inLanes(transports, async (number, key) => {
-    try {
-      return await transportObjects(number, key);
-    } catch (error) {
-      return { objects: [], entries: [], gaps: [{ transport: number, code: 'transport_unread', message: String(error?.message ?? error) }] };
-    }
-  });
+  const read = await transportsObjects(transports);
   // The entries and the gaps in the requests' order, not the order their reads end in.
   for (const each of read) {
     requestEntries.push(...each.entries);

@@ -7296,16 +7296,16 @@ return await answer({
  * program (PROG), include (INCL), function module (FUNC) or group (FUGR), table (TABL/DT),
  * structure (TABL/DS), table type (TTYP), data element (DTEL), domain (DOMA), CDS view (DDLS) or
  * dictionary view (VIEW/DV) — and builds the finished table of the uses: object, type, package,
- * for an include every main program it is part of, line number, the line of code and the lines
- * that complete its statement. The script itself collects all the data — SAP's where-used list,
- * the programs of each include, the active source of each user, the lines that name the object —
- * and builds the table from it: the object's type and name are all it
+ * for an include its main program as SAP's list names it, line number, the line of code and the
+ * lines that complete its statement. The script itself collects all the data — SAP's where-used
+ * list, the active source of each user, the lines that name the object — and builds the table
+ * from it: the object's type and name are all it
  * needs, and the table is ready to report. Inside a development also who uses the users (the
  * reverse dependency graph, the impact of a change); stores the result in session resources,
  * returns their URIs.
  * @input {
  *   "type": "object",
- *   "description": "Who uses an object, with the line of code of each use: for a list of targets, or for the objects of a corpus, and who uses those users, up to the full closure inside a development (the reverse dependency graph, the impact of a change). Each use has its using object's type, name and package, the main programs a using include is part of (an include has its meaning only in a program: all of them, also where SAP's list names one), the include, the line number, the code of that line and the lines before and after it that complete its ABAP statement. The users are SAP's where-used list: a use the list does not hold is not looked for. A line is found by the target's name in the user's active source, a literal too, so an indirect use, through a variable of the target's type, is not listed beside it. Where the source does not name the target the lines are SAP's.",
+ *   "description": "Who uses an object, with the line of code of each use: for a list of targets, or for the objects of a corpus, and who uses those users, up to the full closure inside a development (the reverse dependency graph, the impact of a change). Each use has its using object's type, name and package, for a using include the main program SAP's list names with it (one program, though an include can be part of several), the include, the line number, the code of that line and the lines before and after it that complete its ABAP statement. The users are SAP's where-used list: a use the list does not hold is not looked for. A line is found by the target's name in the user's active source, a literal too, so an indirect use, through a variable of the target's type, is not listed beside it. Where the source does not name the target the lines are SAP's.",
  *   "properties": {
  *     "index": {"type": "string", "description": "With index: the URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets."},
  *     "targets": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "With targets: the objects whose users are wanted, each { type, name }: type CLAS (class), INTF (interface), PROG (program), INCL (include), FUNC (function module, its name GROUP|FM, or the group found by a search), FUGR (function group), TABL/DT (table), TABL/DS (structure), TTYP (table type), DTEL (data element), DOMA (domain), DDLS (CDS view), VIEW/DV (dictionary view), or the ADT code of any other type the where-used list takes."},
@@ -7319,7 +7319,7 @@ return await answer({
  * }
  * @output {
  *   "type": "object",
- *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, programs, include, line, code, before, after } (a function module with its function_group): programs, of a program or an include, names the program itself or every main program the include is part of; include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: each target with its counts and the URI of its rows, and of its rows by the users' package. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its programs, each edge { target, user, package, include, line, statement, element, found_by }: found_by 'name' (the line names the target), 'sap' (SAP's own line; with an element, a method, its number may count from there) or null (a use not in code, or a gap). The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
+ *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: each target with its counts and the URI of its rows, and of its rows by the users' package. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }: found_by 'name' (the line names the target), 'sap' (SAP's own line; with an element, a method, its number may count from there) or null (a use not in code, or a gap). The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
  *   "properties": {
  *     "evidence": {"type": "string", "description": "What the run established, from its own counts: what is missing first, where the list comes from and whether it is whole, the sources read, the lines found, and where its knowledge ends."},
  *     "cautions": {"type": "array", "items": {"type": "string"}, "description": "Only where one applies to this result: each with the number of lines it applies to."},
@@ -7346,7 +7346,6 @@ return await answer({
  * @calls [GetInterface]
  * @calls [GetProgram]
  * @calls [GetInclude]
- * @calls [GetMainPrograms]
  * @calls [GetFunctionGroup]
  * @calls [GetFunctionInclude]
  * @calls [GetFunctionModule]
@@ -7974,96 +7973,17 @@ function userInside(item) {
 
 // ---- the walk over the users ------------------------------------------------------
 
-// ---- the programs of an include, and a package SAP's list leaves out --------------
+// ---- the program of an include, and a package SAP's list leaves out ----------------
 
 /** The types of an include: code that has its context, its data and its types, from a program it is part of. */
 const INCLUDE_TYPES = new Set(['PROG/I', 'FUGR/I']);
 
-/** The program an item's identifier names (\`ABAPFullName;<program>;<include>;…\`); undefined for an include named by itself alone. */
+/** The program SAP's list names with a program or an include (\`ABAPFullName;<program>;<include>;…\`): one, the include itself where it names no other; undefined for any other user. */
 function programNamedBy(item) {
-  const [kind, program = '', include = ''] = String(item.object_identifier ?? '').split(';').map((part) => part.trim());
-  if (kind !== 'ABAPFullName' || program === '') return undefined;
-  return INCLUDE_TYPES.has(item.object_type) && program === include ? undefined : program;
-}
-
-/** What SAP answers as the main programs of \`includes\` (names), read together: a map name → { read } or { failed }. */
-async function mainProgramsRead(includes) {
-  if (includes.length === 0) return new Map();
-  const answers = new Map();
-  await inLanes(balancedGroups(includes, Math.min(parallel, includes.length)), async (group, key) => {
-    try {
-      const { envelope_handle } = await call('CreateReadEnvelope', {}, key);
-      const recorded = new Map();
-      for (const name of group) {
-        const answer = await mcp.call('GetMainPrograms', { include_name: name, detail: 'medium', envelope_handle }, { session: key });
-        if (answer.isError) answers.set(name, { failed: \`GetMainPrograms: \${textOf(answer)}\` });
-        else recorded.set(JSON.parse(textOf(answer)).number, name);
-      }
-      const sent = await mcp.call('ExecuteReadEnvelope', { envelope_handle }, { session: key });
-      if (sent.isError) throw new Error(\`ExecuteReadEnvelope: \${textOf(sent)}\`);
-      for (const entry of JSON.parse(textOf(sent))) {
-        const name = recorded.get(entry.number);
-        if (name === undefined) continue;
-        if (entry.error !== undefined) answers.set(name, { failed: \`GetMainPrograms: \${JSON.stringify(entry.error)}\` });
-        else if (entry.isError) answers.set(name, { failed: \`GetMainPrograms: \${textOf(entry)}\` });
-        else answers.set(name, { read: JSON.parse(textOf(entry)) });
-      }
-    } catch (error) {
-      for (const name of group) if (!answers.has(name)) answers.set(name, { failed: String(error?.message ?? error) });
-    }
-  });
-  return answers;
-}
-
-/** The programs SAP's where-used lists of \`includes\` (names) name: a map name → names, read together. */
-async function programsUsing(includes) {
-  const named = new Map();
-  if (includes.length === 0) return named;
-  await inLanes(balancedGroups(includes, Math.min(parallel, includes.length)), async (group, key) => {
-    try {
-      const found = await call('GetWhereUsed', { objects: group.map((name) => ({ object_type: 'PROG/I', object_name: name })), detail: 'full' }, key);
-      found.queries.forEach((query, at) => {
-        const programs = query.items.filter((item) => item.role === 'result').map(programNamedBy);
-        named.set(group[at], programs.filter((program) => program !== undefined));
-      });
-    } catch {
-      // Not read: the include keeps the program SAP's list names, or is a gap.
-    }
-  });
-  return named;
-}
-
-/** The main programs of each include met, by its name. */
-const programsOf = new Map();
-
-/**
- * Reads into \`programsOf\` the main programs of the includes among \`pairs\`'
- * users, each once. SAP's where-used list names one program of an include,
- * whatever number it is part of (measured on premise, 2026-12-20: 283 uses,
- * 14 of the includes in 2 to 33 programs), so its main programs are read; an
- * include SAP names none for has its own where-used list read. What is not
- * read is a gap.
- */
-async function readPrograms(pairs) {
-  const met = new Map();
-  for (const { target, user, usages } of pairs) {
-    if (!INCLUDE_TYPES.has(user.object_type) || programsOf.has(user.object_name) || met.has(user.object_name)) continue;
-    met.set(user.object_name, { target: targetKey(target), user: idOfUser(user), named: usages.map(programNamedBy).filter((program) => program !== undefined) });
-  }
-  const answers = await mainProgramsRead([...met.keys()]);
-  const read = new Map();
-  for (const [name, { named }] of met) {
-    const programs = (answers.get(name)?.read?.main_programs ?? []).map((each) => (each.type === 'FUGR/F' ? mainProgramOf(each.name) : each.name));
-    read.set(name, new Set([...programs, ...named]));
-  }
-  const using = await programsUsing([...read].filter(([, programs]) => programs.size === 0).map(([name]) => name));
-  for (const [name, { target, user }] of met) {
-    const programs = [...new Set([...read.get(name), ...(using.get(name) ?? [])])].sort();
-    programsOf.set(name, programs);
-    const failed = answers.get(name)?.failed;
-    if (failed !== undefined) gaps.push({ target, user, code: 'programs_unread', message: \`its main programs were not read: \${failed}\` });
-    else if (programs.length === 0) gaps.push({ target, user, code: 'programs_unknown', message: 'SAP names no program it is part of' });
-  }
+  if (item.object_type !== 'PROG/P' && !INCLUDE_TYPES.has(item.object_type)) return undefined;
+  const [kind, program = ''] = String(item.object_identifier ?? '').split(';').map((part) => part.trim());
+  if (kind === 'ABAPFullName' && program !== '') return program;
+  return item.object_type === 'PROG/P' ? item.object_name : undefined;
 }
 
 /** The main program whose package a user is given, by the user's id, where SAP names none for the include itself. */
@@ -8073,8 +7993,8 @@ const packageFrom = new Map();
  * Gives each user of \`pairs\` SAP's list names without its package the one a
  * search of its name finds — whatever type SAP files it under: an include of
  * a user exit group is FUGS/I there —; an include no search finds (one of a
- * logical database) the package of a main program of it, which \`packageFrom\`
- * keeps. What none is found for is a gap.
+ * logical database) the package of the program SAP's list names with it, which
+ * \`packageFrom\` keeps. What none is found for is a gap.
  */
 async function readPackages(pairs) {
   const lacking = pairs.filter(({ user }) => !user.package);
@@ -8086,7 +8006,10 @@ async function readPackages(pairs) {
   };
   const nameOf = (user) => String(user.object_name).toUpperCase();
   const own = await find(lacking.map(({ user }) => nameOf(user)));
-  const programOf = (user) => (INCLUDE_TYPES.has(user.object_type) && own.get(nameOf(user)).target === undefined ? programsOf.get(user.object_name)?.[0] : undefined);
+  const programOf = (user) => {
+    const program = INCLUDE_TYPES.has(user.object_type) && own.get(nameOf(user)).target === undefined ? programNamedBy(user) : undefined;
+    return program === nameOf(user) ? undefined : program;
+  };
   const programs = await find(lacking.map(({ user }) => programOf(user)).filter((program) => program !== undefined));
   for (const { target, user } of lacking) {
     const found = own.get(nameOf(user));
@@ -8864,7 +8787,6 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
     }
     for (const usages of users.values()) pairs.push({ target, user: usages[0], usages });
   }
-  await readPrograms(pairs);
   await readPackages(pairs);
   // Where each user uses each target: no list is read again.
   const found = await sitesOf(pairs);
@@ -8876,14 +8798,14 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
     usersAt.add(userId);
     facts.users.add(userId);
     const within = userInside(user);
-    const programs = INCLUDE_TYPES.has(user.object_type) ? programsOf.get(user.object_name) : user.object_type === 'PROG/P' ? [user.object_name] : undefined;
+    const program = programNamedBy(user);
     if (!nodes.has(userId)) {
       nodes.set(userId, {
         id: userId,
         type: user.object_type,
         name: userTarget?.object_name ?? user.object_name,
         package: user.package ?? null,
-        ...(programs === undefined ? {} : { programs }),
+        ...(program === undefined ? {} : { program }),
         depth,
         in_development: within,
         boundary: !within,
@@ -8901,7 +8823,7 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
       ...namedParts(user.object_type, userTarget?.object_name ?? user.object_name),
       package: edge.package,
       ...(packageFrom.has(userId) ? { package_of: packageFrom.get(userId) } : {}),
-      ...(programs === undefined ? {} : { programs }),
+      ...(program === undefined ? {} : { program }),
       ...(within ? { in_development: true } : {}),
     };
     for (const site of sites) {
@@ -8955,7 +8877,7 @@ const graph = {
 const some = (count, one, many = \`\${one}s\`) => \`\${count} \${count === 1 ? one : many}\`;
 
 /** The gaps of a use of a target, by code; any other of \`gaps\` is a list not read. */
-const USE_GAPS = new Set(['usages_missing', 'user_unresolved', 'lines_failed', 'line_absent', 'programs_unread', 'programs_unknown', 'package_unknown']);
+const USE_GAPS = new Set(['usages_missing', 'user_unresolved', 'lines_failed', 'line_absent', 'package_unknown']);
 const keysOf = (found, key) => [...new Set(found.map((gap) => gap[key]))];
 const unlisted = keysOf(gaps.filter((gap) => !USE_GAPS.has(gap.code)), 'target');
 const lineless = keysOf(gaps.filter((gap) => gap.code === 'lines_failed' || gap.code === 'line_absent'), 'user');
@@ -8969,14 +8891,8 @@ function missingOf() {
     if (gap.code === 'usages_missing') missing.push(\`of \${gap.target} \${gap.message}\`);
   }
   if (unresolved > 0) missing.push(\`SAP names no object for \${some(unresolved, 'usage')}\`);
-  for (const [code, lacks] of [
-    ['programs_unread', 'the main programs were not read, so only the one SAP\\'s list names is given, for'],
-    ['programs_unknown', 'no main program is known of'],
-    ['package_unknown', 'no package is known of'],
-  ]) {
-    const without = keysOf(gaps.filter((gap) => gap.code === code), 'user');
-    if (without.length > 0) missing.push(\`\${lacks} \${without.join(', ')}\`);
-  }
+  const unpacked = keysOf(gaps.filter((gap) => gap.code === 'package_unknown'), 'user');
+  if (unpacked.length > 0) missing.push(\`no package is known of \${unpacked.join(', ')}\`);
   if (lineless.length > 0) missing.push(\`a line is missing for the use in \${lineless.join(', ')}\`);
   if (developmentGaps.length > 0) {
     missing.push(\`\${some(distinctGaps(developmentGaps).length, 'read')} of the development failed, so a user may belong to it and not be followed\`);
@@ -9000,13 +8916,9 @@ function evidenceOf() {
     const whole = facts.counted === facts.held ? ', as many as SAP counts' : '';
     said.push(users === 0 ? \`\${lists} no user.\` : \`\${lists} \${some(users, 'user')} in \${some(facts.held, 'usage')}\${whole}.\`);
   }
-  const inPrograms = [...programsOf.values()];
-  if (inPrograms.length > 0) {
-    const held = inPrograms.reduce((sum, programs) => sum + programs.length, 0);
-    const several = inPrograms.filter((programs) => programs.length > 1).length;
-    said.push(
-      \`\${some(inPrograms.length, 'user is an include', 'users are includes')}, in \${some(held, 'pair')} of a main program and an include\${several === 0 ? '' : \` (\${some(several, 'include')} in several programs)\`}: programs names them all.\`,
-    );
+  const includes = [...nodes.values()].filter((node) => INCLUDE_TYPES.has(node.type) && node.program !== undefined).length;
+  if (includes > 0) {
+    said.push(\`\${some(includes, 'user is an include', 'users are includes')}: program is the one main program SAP's list names with each; an include can be part of others too.\`);
   }
   const named = [...facts.keywords].sort((a, b) => b[1] - a[1]);
   const kinds =
@@ -9047,7 +8959,7 @@ function cautionsOf() {
 // ---- the uses in pieces --------------------------------------------------------------
 
 const ROWS_NOTE =
-  "one row per use, in the order of SAP's list; programs are all the main programs a using include is part of, each with the include a use in its own context (a program names itself); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's line at that number as written, before and after the other lines of its statement (a row without them holds the whole statement in code), left_out the lines between that belong to other parts of a chain, note what is not known of the use";
+  "one row per use, in the order of SAP's list; program is the one main program SAP's list names with a using include, which can be part of others too (a program names itself); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's line at that number as written, before and after the other lines of its statement (a row without them holds the whole statement in code), left_out the lines between that belong to other parts of a chain, note what is not known of the use";
 
 /** The text of a piece: JSON, each use on a line of its own. */
 function pieceOf(head, uses) {
@@ -9121,7 +9033,7 @@ const steps = [];
 if (single !== undefined) {
   steps.push({
     uri: single.whole.uri,
-    holds: \`\${single.uses === 1 ? 'the 1 use' : \`all \${single.uses} uses\`} of \${single.key}, one row each: the using object's type, name and package, every main program a using include is part of, the line number, the code of that line and the lines that complete its statement\`,
+    holds: \`\${single.uses === 1 ? 'the 1 use' : \`all \${single.uses} uses\`} of \${single.key}, one row each: the using object's type, name and package, the main program SAP's list names with a using include, the line number, the code of that line and the lines that complete its statement\`,
     for: \`the whole list of uses with their lines of code, in SAP's order, ready for a table: this one read holds it all, nothing has to be read from SAP again\`,
   });
 }
@@ -16380,16 +16292,16 @@ return await answer({
  * program (PROG), include (INCL), function module (FUNC) or group (FUGR), table (TABL/DT),
  * structure (TABL/DS), table type (TTYP), data element (DTEL), domain (DOMA), CDS view (DDLS) or
  * dictionary view (VIEW/DV) — and builds the finished table of the uses: object, type, package,
- * for an include every main program it is part of, line number, the line of code and the lines
- * that complete its statement. The script itself collects all the data — SAP's where-used list,
- * the programs of each include, the active source of each user, the lines that name the object —
- * and builds the table from it: the object's type and name are all it
+ * for an include its main program as SAP's list names it, line number, the line of code and the
+ * lines that complete its statement. The script itself collects all the data — SAP's where-used
+ * list, the active source of each user, the lines that name the object — and builds the table
+ * from it: the object's type and name are all it
  * needs, and the table is ready to report. Inside a development also who uses the users (the
  * reverse dependency graph, the impact of a change); stores the result in session resources,
  * returns their URIs.
  * @input {
  *   "type": "object",
- *   "description": "Who uses an object, with the line of code of each use: for a list of targets, or for the objects of a corpus, and who uses those users, up to the full closure inside a development (the reverse dependency graph, the impact of a change). Each use has its using object's type, name and package, the main programs a using include is part of (an include has its meaning only in a program: all of them, also where SAP's list names one), the include, the line number, the code of that line and the lines before and after it that complete its ABAP statement. The users are SAP's where-used list: a use the list does not hold is not looked for. A line is found by the target's name in the user's active source, a literal too, so an indirect use, through a variable of the target's type, is not listed beside it. Where the source does not name the target the lines are SAP's.",
+ *   "description": "Who uses an object, with the line of code of each use: for a list of targets, or for the objects of a corpus, and who uses those users, up to the full closure inside a development (the reverse dependency graph, the impact of a change). Each use has its using object's type, name and package, for a using include the main program SAP's list names with it (one program, though an include can be part of several), the include, the line number, the code of that line and the lines before and after it that complete its ABAP statement. The users are SAP's where-used list: a use the list does not hold is not looked for. A line is found by the target's name in the user's active source, a literal too, so an indirect use, through a variable of the target's type, is not listed beside it. Where the source does not name the target the lines are SAP's.",
  *   "properties": {
  *     "index": {"type": "string", "description": "With index: the URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets."},
  *     "targets": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "With targets: the objects whose users are wanted, each { type, name }: type CLAS (class), INTF (interface), PROG (program), INCL (include), FUNC (function module, its name GROUP|FM, or the group found by a search), FUGR (function group), TABL/DT (table), TABL/DS (structure), TTYP (table type), DTEL (data element), DOMA (domain), DDLS (CDS view), VIEW/DV (dictionary view), or the ADT code of any other type the where-used list takes."},
@@ -16403,7 +16315,7 @@ return await answer({
  * }
  * @output {
  *   "type": "object",
- *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, programs, include, line, code, before, after } (a function module with its function_group): programs, of a program or an include, names the program itself or every main program the include is part of; include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: each target with its counts and the URI of its rows, and of its rows by the users' package. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its programs, each edge { target, user, package, include, line, statement, element, found_by }: found_by 'name' (the line names the target), 'sap' (SAP's own line; with an element, a method, its number may count from there) or null (a use not in code, or a gap). The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
+ *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: each target with its counts and the URI of its rows, and of its rows by the users' package. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }: found_by 'name' (the line names the target), 'sap' (SAP's own line; with an element, a method, its number may count from there) or null (a use not in code, or a gap). The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
  *   "properties": {
  *     "evidence": {"type": "string", "description": "What the run established, from its own counts: what is missing first, where the list comes from and whether it is whole, the sources read, the lines found, and where its knowledge ends."},
  *     "cautions": {"type": "array", "items": {"type": "string"}, "description": "Only where one applies to this result: each with the number of lines it applies to."},
@@ -17068,76 +16980,17 @@ function userInside(item) {
 
 // ---- the walk over the users ------------------------------------------------------
 
-// ---- the programs of an include, and a package SAP's list leaves out --------------
+// ---- the program of an include, and a package SAP's list leaves out ----------------
 
 /** The types of an include: code that has its context, its data and its types, from a program it is part of. */
 const INCLUDE_TYPES = new Set(['PROG/I', 'FUGR/I']);
 
-/** The program an item's identifier names (\`ABAPFullName;<program>;<include>;…\`); undefined for an include named by itself alone. */
+/** The program SAP's list names with a program or an include (\`ABAPFullName;<program>;<include>;…\`): one, the include itself where it names no other; undefined for any other user. */
 function programNamedBy(item) {
-  const [kind, program = '', include = ''] = String(item.object_identifier ?? '').split(';').map((part) => part.trim());
-  if (kind !== 'ABAPFullName' || program === '') return undefined;
-  return INCLUDE_TYPES.has(item.object_type) && program === include ? undefined : program;
-}
-
-/** What SAP answers as the main programs of \`includes\` (names), read together: a map name → { read } or { failed }. */
-async function mainProgramsRead(includes) {
-  if (includes.length === 0) return new Map();
-  const answers = await readMany(
-    includes.map((name) => ({ tool: 'HandlerGet', input: { object_type: 'INCLUDE', include_name: name, part: 'main_programs', detail: 'medium' } })),
-  );
-  return new Map(includes.map((name, at) => [name, settled('HandlerGet', answers[at])]));
-}
-
-/** The programs SAP's where-used lists of \`includes\` (names) name: a map name → names, read together. */
-async function programsUsing(includes) {
-  const named = new Map();
-  if (includes.length === 0) return named;
-  await inLanes(balancedGroups(includes, Math.min(parallel, includes.length)), async (group, key) => {
-    try {
-      const found = await call('HandlerSystem', { action: 'where_used', objects: group.map((name) => ({ object_type: 'PROG/I', object_name: name })), detail: 'full' }, key);
-      found.queries.forEach((query, at) => {
-        const programs = query.items.filter((item) => item.role === 'result').map(programNamedBy);
-        named.set(group[at], programs.filter((program) => program !== undefined));
-      });
-    } catch {
-      // Not read: the include keeps the program SAP's list names, or is a gap.
-    }
-  });
-  return named;
-}
-
-/** The main programs of each include met, by its name. */
-const programsOf = new Map();
-
-/**
- * Reads into \`programsOf\` the main programs of the includes among \`pairs\`'
- * users, each once. SAP's where-used list names one program of an include,
- * whatever number it is part of (measured on premise, 2026-12-20: 283 uses,
- * 14 of the includes in 2 to 33 programs), so its main programs are read; an
- * include SAP names none for has its own where-used list read. What is not
- * read is a gap.
- */
-async function readPrograms(pairs) {
-  const met = new Map();
-  for (const { target, user, usages } of pairs) {
-    if (!INCLUDE_TYPES.has(user.object_type) || programsOf.has(user.object_name) || met.has(user.object_name)) continue;
-    met.set(user.object_name, { target: targetKey(target), user: idOfUser(user), named: usages.map(programNamedBy).filter((program) => program !== undefined) });
-  }
-  const answers = await mainProgramsRead([...met.keys()]);
-  const read = new Map();
-  for (const [name, { named }] of met) {
-    const programs = (answers.get(name)?.read?.main_programs ?? []).map((each) => (each.type === 'FUGR/F' ? mainProgramOf(each.name) : each.name));
-    read.set(name, new Set([...programs, ...named]));
-  }
-  const using = await programsUsing([...read].filter(([, programs]) => programs.size === 0).map(([name]) => name));
-  for (const [name, { target, user }] of met) {
-    const programs = [...new Set([...read.get(name), ...(using.get(name) ?? [])])].sort();
-    programsOf.set(name, programs);
-    const failed = answers.get(name)?.failed;
-    if (failed !== undefined) gaps.push({ target, user, code: 'programs_unread', message: \`its main programs were not read: \${failed}\` });
-    else if (programs.length === 0) gaps.push({ target, user, code: 'programs_unknown', message: 'SAP names no program it is part of' });
-  }
+  if (item.object_type !== 'PROG/P' && !INCLUDE_TYPES.has(item.object_type)) return undefined;
+  const [kind, program = ''] = String(item.object_identifier ?? '').split(';').map((part) => part.trim());
+  if (kind === 'ABAPFullName' && program !== '') return program;
+  return item.object_type === 'PROG/P' ? item.object_name : undefined;
 }
 
 /** The main program whose package a user is given, by the user's id, where SAP names none for the include itself. */
@@ -17147,8 +17000,8 @@ const packageFrom = new Map();
  * Gives each user of \`pairs\` SAP's list names without its package the one a
  * search of its name finds — whatever type SAP files it under: an include of
  * a user exit group is FUGS/I there —; an include no search finds (one of a
- * logical database) the package of a main program of it, which \`packageFrom\`
- * keeps. What none is found for is a gap.
+ * logical database) the package of the program SAP's list names with it, which
+ * \`packageFrom\` keeps. What none is found for is a gap.
  */
 async function readPackages(pairs) {
   const lacking = pairs.filter(({ user }) => !user.package);
@@ -17160,7 +17013,10 @@ async function readPackages(pairs) {
   };
   const nameOf = (user) => String(user.object_name).toUpperCase();
   const own = await find(lacking.map(({ user }) => nameOf(user)));
-  const programOf = (user) => (INCLUDE_TYPES.has(user.object_type) && own.get(nameOf(user)).target === undefined ? programsOf.get(user.object_name)?.[0] : undefined);
+  const programOf = (user) => {
+    const program = INCLUDE_TYPES.has(user.object_type) && own.get(nameOf(user)).target === undefined ? programNamedBy(user) : undefined;
+    return program === nameOf(user) ? undefined : program;
+  };
   const programs = await find(lacking.map(({ user }) => programOf(user)).filter((program) => program !== undefined));
   for (const { target, user } of lacking) {
     const found = own.get(nameOf(user));
@@ -17912,7 +17768,6 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
     }
     for (const usages of users.values()) pairs.push({ target, user: usages[0], usages });
   }
-  await readPrograms(pairs);
   await readPackages(pairs);
   // Where each user uses each target: no list is read again.
   const found = await sitesOf(pairs);
@@ -17924,14 +17779,14 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
     usersAt.add(userId);
     facts.users.add(userId);
     const within = userInside(user);
-    const programs = INCLUDE_TYPES.has(user.object_type) ? programsOf.get(user.object_name) : user.object_type === 'PROG/P' ? [user.object_name] : undefined;
+    const program = programNamedBy(user);
     if (!nodes.has(userId)) {
       nodes.set(userId, {
         id: userId,
         type: user.object_type,
         name: userTarget?.object_name ?? user.object_name,
         package: user.package ?? null,
-        ...(programs === undefined ? {} : { programs }),
+        ...(program === undefined ? {} : { program }),
         depth,
         in_development: within,
         boundary: !within,
@@ -17949,7 +17804,7 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
       ...namedParts(user.object_type, userTarget?.object_name ?? user.object_name),
       package: edge.package,
       ...(packageFrom.has(userId) ? { package_of: packageFrom.get(userId) } : {}),
-      ...(programs === undefined ? {} : { programs }),
+      ...(program === undefined ? {} : { program }),
       ...(within ? { in_development: true } : {}),
     };
     for (const site of sites) {
@@ -18003,7 +17858,7 @@ const graph = {
 const some = (count, one, many = \`\${one}s\`) => \`\${count} \${count === 1 ? one : many}\`;
 
 /** The gaps of a use of a target, by code; any other of \`gaps\` is a list not read. */
-const USE_GAPS = new Set(['usages_missing', 'user_unresolved', 'lines_failed', 'line_absent', 'programs_unread', 'programs_unknown', 'package_unknown']);
+const USE_GAPS = new Set(['usages_missing', 'user_unresolved', 'lines_failed', 'line_absent', 'package_unknown']);
 const keysOf = (found, key) => [...new Set(found.map((gap) => gap[key]))];
 const unlisted = keysOf(gaps.filter((gap) => !USE_GAPS.has(gap.code)), 'target');
 const lineless = keysOf(gaps.filter((gap) => gap.code === 'lines_failed' || gap.code === 'line_absent'), 'user');
@@ -18017,14 +17872,8 @@ function missingOf() {
     if (gap.code === 'usages_missing') missing.push(\`of \${gap.target} \${gap.message}\`);
   }
   if (unresolved > 0) missing.push(\`SAP names no object for \${some(unresolved, 'usage')}\`);
-  for (const [code, lacks] of [
-    ['programs_unread', 'the main programs were not read, so only the one SAP\\'s list names is given, for'],
-    ['programs_unknown', 'no main program is known of'],
-    ['package_unknown', 'no package is known of'],
-  ]) {
-    const without = keysOf(gaps.filter((gap) => gap.code === code), 'user');
-    if (without.length > 0) missing.push(\`\${lacks} \${without.join(', ')}\`);
-  }
+  const unpacked = keysOf(gaps.filter((gap) => gap.code === 'package_unknown'), 'user');
+  if (unpacked.length > 0) missing.push(\`no package is known of \${unpacked.join(', ')}\`);
   if (lineless.length > 0) missing.push(\`a line is missing for the use in \${lineless.join(', ')}\`);
   if (developmentGaps.length > 0) {
     missing.push(\`\${some(distinctGaps(developmentGaps).length, 'read')} of the development failed, so a user may belong to it and not be followed\`);
@@ -18048,13 +17897,9 @@ function evidenceOf() {
     const whole = facts.counted === facts.held ? ', as many as SAP counts' : '';
     said.push(users === 0 ? \`\${lists} no user.\` : \`\${lists} \${some(users, 'user')} in \${some(facts.held, 'usage')}\${whole}.\`);
   }
-  const inPrograms = [...programsOf.values()];
-  if (inPrograms.length > 0) {
-    const held = inPrograms.reduce((sum, programs) => sum + programs.length, 0);
-    const several = inPrograms.filter((programs) => programs.length > 1).length;
-    said.push(
-      \`\${some(inPrograms.length, 'user is an include', 'users are includes')}, in \${some(held, 'pair')} of a main program and an include\${several === 0 ? '' : \` (\${some(several, 'include')} in several programs)\`}: programs names them all.\`,
-    );
+  const includes = [...nodes.values()].filter((node) => INCLUDE_TYPES.has(node.type) && node.program !== undefined).length;
+  if (includes > 0) {
+    said.push(\`\${some(includes, 'user is an include', 'users are includes')}: program is the one main program SAP's list names with each; an include can be part of others too.\`);
   }
   const named = [...facts.keywords].sort((a, b) => b[1] - a[1]);
   const kinds =
@@ -18095,7 +17940,7 @@ function cautionsOf() {
 // ---- the uses in pieces --------------------------------------------------------------
 
 const ROWS_NOTE =
-  "one row per use, in the order of SAP's list; programs are all the main programs a using include is part of, each with the include a use in its own context (a program names itself); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's line at that number as written, before and after the other lines of its statement (a row without them holds the whole statement in code), left_out the lines between that belong to other parts of a chain, note what is not known of the use";
+  "one row per use, in the order of SAP's list; program is the one main program SAP's list names with a using include, which can be part of others too (a program names itself); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's line at that number as written, before and after the other lines of its statement (a row without them holds the whole statement in code), left_out the lines between that belong to other parts of a chain, note what is not known of the use";
 
 /** The text of a piece: JSON, each use on a line of its own. */
 function pieceOf(head, uses) {
@@ -18169,7 +18014,7 @@ const steps = [];
 if (single !== undefined) {
   steps.push({
     uri: single.whole.uri,
-    holds: \`\${single.uses === 1 ? 'the 1 use' : \`all \${single.uses} uses\`} of \${single.key}, one row each: the using object's type, name and package, every main program a using include is part of, the line number, the code of that line and the lines that complete its statement\`,
+    holds: \`\${single.uses === 1 ? 'the 1 use' : \`all \${single.uses} uses\`} of \${single.key}, one row each: the using object's type, name and package, the main program SAP's list names with a using include, the line number, the code of that line and the lines that complete its statement\`,
     for: \`the whole list of uses with their lines of code, in SAP's order, ready for a table: this one read holds it all, nothing has to be read from SAP again\`,
   });
 }

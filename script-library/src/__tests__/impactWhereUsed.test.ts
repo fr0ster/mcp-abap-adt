@@ -96,15 +96,6 @@ function listOfUsages(usages: readonly Usage[], total?: number): string {
   return `<?xml version="1.0" encoding="utf-8"?><u:usageReferenceResult numberOfResults="${total ?? usages.filter((usage) => !usage.node).length}" xmlns:u="http://www.sap.com/adt/ris/usageReferences"><u:referencedObjects>${rows.join('')}</u:referencedObjects></u:usageReferenceResult>`;
 }
 
-/** SAP's document of the main programs of an include, `type name` each. */
-function mainPrograms(programs: readonly string[]): string {
-  const references = programs.map((program) => {
-    const [type, name] = program.split(' ');
-    return `<adtcore:objectReference adtcore:uri="/x/${name}" adtcore:type="${type}" adtcore:name="${name}"/>`;
-  });
-  return `<?xml version="1.0" encoding="utf-8"?><adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">${references.join('')}</adtcore:objectReferences>`;
-}
-
 /** The identifiers a `usageSnippets` request asks, in its order. */
 function askedOf(request: RecordedRequest): string[] {
   const open = '<usagereferences:objectIdentifier optional="false">';
@@ -124,8 +115,6 @@ interface Played {
   readonly dropped?: ReadonlySet<string>;
   /** The sources by their address, read for the lines that name a target. */
   readonly sources?: Readonly<Record<string, string>>;
-  /** The main programs of an include, `type name` each, by its name in lower case; ZMAIN for any other, an empty list for none, `undefined` for a refused read. */
-  readonly programs?: Readonly<Record<string, readonly string[] | undefined>>;
   /** What a search of a name finds, `type package`, by the name; nothing for any other. Given, the searches are the served entries' own. */
   readonly found?: Readonly<Record<string, string>>;
   /** Asked in a request, the request is refused. */
@@ -261,14 +250,6 @@ class WhereUsedServer extends FixtureServer {
       };
     }
     const path = request.url.split('?')[0] ?? '';
-    if (path.endsWith('/mainprograms')) {
-      const name = path.split('/').at(-2) ?? '';
-      const given = this.sap.programs ?? {};
-      const programs = name in given ? given[name] : ['PROG/P ZMAIN'];
-      return programs === undefined
-        ? { data: 'refused', status: 500 }
-        : { data: mainPrograms(programs) };
-    }
     if (path.endsWith('/source/main') || path.includes('/includes/')) {
       const source = this.sap.sources?.[path];
       return source === undefined
@@ -327,9 +308,7 @@ class WhereUsedServer extends FixtureServer {
     return this.requests
       .map((each) => each.url.split('?')[0] ?? '')
       .filter(
-        (path) =>
-          !path.endsWith('/mainprograms') &&
-          (path.endsWith('/source/main') || path.includes('/includes/')),
+        (path) => path.endsWith('/source/main') || path.includes('/includes/'),
       );
   }
 }
@@ -346,7 +325,6 @@ const SOURCE_READS = new Set([
   'GetInclude',
   'GetFunctionInclude',
   'GetFunctionModule',
-  'GetMainPrograms',
   'GetDdl',
   'GetTypeGroup',
 ]);
@@ -354,8 +332,7 @@ const SOURCE_READS = new Set([
 /** Whether `call` reads sources, through the run. */
 const sourceRead = (call: Call): boolean =>
   SOURCE_READS.has(call.name) ||
-  (call.name === 'HandlerGet' &&
-    ['source', 'main_programs'].includes(String(arg(call, 'part'))));
+  (call.name === 'HandlerGet' && arg(call, 'part') === 'source');
 
 /** Whether the served entries answer `call`: a where-used call of either set. */
 const played = (call: Call): boolean =>
@@ -1039,7 +1016,7 @@ for (const set of SETS) {
               uri: `${ADT}/programs/includes/${name.toLowerCase()}/source/main`,
               name,
               type: 'PROG/I',
-              identifier: `ID-${name}`,
+              identifier: `ABAPFullName;ZMAIN;${name};\\IC:RVDIREKT`,
             })),
           ),
         },
@@ -1076,7 +1053,7 @@ for (const set of SETS) {
         type: 'PROG/I',
         name,
         package: 'ZEXT_PKG',
-        programs: ['ZMAIN'],
+        program: 'ZMAIN',
         ...more,
       });
       assert.deepEqual(rows, [
@@ -1109,7 +1086,7 @@ for (const set of SETS) {
       assert.equal(
         answer.evidence,
         "SAP's where-used list of PROG/I RVDIREKT names 4 users in 4 usages, as many as SAP counts. " +
-          '4 users are includes, in 4 pairs of a main program and an include: programs names them all. ' +
+          "4 users are includes: program is the one main program SAP's list names with each; an include can be part of others too. " +
           'The active source of every use was read: 4 of 4. ' +
           '4 lines in them name the object used (all in INCLUDE statements). ' +
           'No user in code is without its line. ' +
@@ -1118,7 +1095,7 @@ for (const set of SETS) {
       );
     });
 
-    it('an include is used in every main program it is part of: all of them, also where SAP’s list names one, and those its own where-used list names where SAP answers none; a package the list leaves out is found', async () => {
+    it('a use in an include is the pair SAP’s list names, the include and its main program, with no read of its own; a package the list leaves out is found', async () => {
       const usage = (
         name: string,
         type: string,
@@ -1138,75 +1115,50 @@ for (const set of SETS) {
         usage('ZALONE', 'PROG/I', 'ZALONE'),
         usage('DBZLDBTOP', 'PROG/I', 'SAPDBZLDB', { noPackage: true }),
         usage('LXZUTOP', 'FUGR/I', 'SAPLXZU', { noPackage: true }),
-        usage('ZREFUSED', 'PROG/I', 'ZP_R'),
         usage('ZLOST', 'PROG/I', 'ZLOST', { noPackage: true }),
       ];
       const server = new WhereUsedServer(set, {
-        lists: {
-          '/includes/rvdirekt': listOfUsages(usages),
-          '/includes/zalone': listOfUsages([
-            usage('ZP_ALONE', 'PROG/P', 'ZP_ALONE'),
-          ]),
-          '/includes/zlost': listOfUsages([]),
-        },
-        programs: {
-          zmany: ['PROG/P ZP_B', 'PROG/P ZP_A', 'FUGR/F ZFG', 'FUGR/F /NS/FG'],
-          lzfgtop: ['FUGR/F ZFG'],
-          zalone: [],
-          zlost: [],
-          dbzldbtop: ['PROG/P SAPDBZLDB'],
-          lxzutop: ['FUGR/F XZU'],
-          zrefused: undefined,
-        },
+        lists: { '/includes/rvdirekt': listOfUsages(usages) },
         found: { SAPDBZLDB: 'PROG/P ZLDB_PKG', LXZUTOP: 'FUGS/I ZEXIT_PKG' },
-        sources: Object.fromEntries([
-          ...usages.map((each) => [each.uri, 'INCLUDE rvdirekt.']),
-        ]),
+        sources: Object.fromEntries(
+          usages.map((each) => [each.uri, 'INCLUDE rvdirekt.']),
+        ),
       });
       const { answer, rows } = await rowsOf(server, [INCLUDE_TARGET]);
       assert.deepEqual(
         rows.map((row) => [
           row.name,
-          row.programs,
+          row.program,
           row.package,
           row.package_of,
           row.line,
         ]),
         [
-          ['ZPROG', ['ZPROG'], 'ZEXT_PKG', undefined, 1],
-          [
-            'ZMANY',
-            ['/NS/SAPLFG', 'SAPLZFG', 'ZP_A', 'ZP_B'],
-            'ZEXT_PKG',
-            undefined,
-            1,
-          ],
-          ['LZFGTOP', ['SAPLZFG'], 'ZEXT_PKG', undefined, 1],
-          ['ZALONE', ['ZP_ALONE'], 'ZEXT_PKG', undefined, 1],
-          ['DBZLDBTOP', ['SAPDBZLDB'], 'ZLDB_PKG', 'SAPDBZLDB', 1],
-          ['LXZUTOP', ['SAPLXZU'], 'ZEXIT_PKG', undefined, 1],
-          ['ZREFUSED', ['ZP_R'], 'ZEXT_PKG', undefined, 1],
-          ['ZLOST', [], null, undefined, 1],
+          ['ZPROG', 'ZPROG', 'ZEXT_PKG', undefined, 1],
+          ['ZMANY', 'ZP_B', 'ZEXT_PKG', undefined, 1],
+          ['LZFGTOP', 'SAPLZFG', 'ZEXT_PKG', undefined, 1],
+          ['ZALONE', 'ZALONE', 'ZEXT_PKG', undefined, 1],
+          ['DBZLDBTOP', 'SAPDBZLDB', 'ZLDB_PKG', 'SAPDBZLDB', 1],
+          ['LXZUTOP', 'SAPLXZU', 'ZEXIT_PKG', undefined, 1],
+          ['ZLOST', 'ZLOST', null, undefined, 1],
         ],
+      );
+      assert.deepEqual(
+        server.requests.filter((each) => each.url.includes('/mainprograms')),
+        [],
       );
       const gaps = listOf(resourceOf(server, answer, 'gaps_uri').gaps)
         .map(objectOf)
         .map(({ user, code }) => [user, code]);
-      assert.deepEqual(gaps, [
-        ['PROG/I ZREFUSED', 'programs_unread'],
-        ['PROG/I ZLOST', 'programs_unknown'],
-        ['PROG/I ZLOST', 'package_unknown'],
-      ]);
+      assert.deepEqual(gaps, [['PROG/I ZLOST', 'package_unknown']]);
       const evidence = String(answer.evidence);
       assert.ok(
-        evidence.startsWith(
-          "Partial: the main programs were not read, so only the one SAP's list names is given, for PROG/I ZREFUSED; no main program is known of PROG/I ZLOST; no package is known of PROG/I ZLOST. ",
-        ),
+        evidence.startsWith('Partial: no package is known of PROG/I ZLOST. '),
         evidence,
       );
       assert.ok(
         evidence.includes(
-          '7 users are includes, in 9 pairs of a main program and an include (1 include in several programs): programs names them all.',
+          "6 users are includes: program is the one main program SAP's list names with each; an include can be part of others too.",
         ),
         evidence,
       );

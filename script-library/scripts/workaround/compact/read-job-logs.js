@@ -7,7 +7,7 @@
  *   "description": "Reads background jobs (SM37) and their job logs, which no tool reads: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself.",
  *   "properties": {
  *     "jobs": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "count": {"type": "string"}}, "required": ["name", "count"]}, "description": "The jobs, each { name, count }: the job name and its job count, as SM37 shows them."},
- *     "name": {"type": "string", "description": "A job name, or a pattern with * for any characters; every run of the matching jobs is read."},
+ *     "name": {"type": "string", "description": "A job name, or a pattern with * for any characters (_ and % in it are themselves); every run of the matching jobs is read."},
  *     "from": {"type": "string", "description": "The earliest start date, YYYY-MM-DD."},
  *     "to": {"type": "string", "description": "The latest start date, YYYY-MM-DD."},
  *     "user": {"type": "string", "description": "The user who scheduled the job."},
@@ -19,7 +19,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; route is sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; a job asked for in jobs that was not found is { name, count, missing }; route is sql (no job found), sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -29,7 +29,9 @@
  *     "refused": {"type": "array"},
  *     "route": {"type": "string"},
  *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"}
+ *     "deleted": {"type": "boolean"},
+ *     "delete_failed": {"type": "string"},
+ *     "incomplete": {"type": "array"}
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
@@ -56,7 +58,7 @@ const UNITS = {
   jobs: {
     list: true,
     unit: (job) => `job ${job.name} ${job.count}`,
-    holds: (job) => `job ${job.name} ${job.count}, ${job.status}${job.started === undefined ? '' : `, started ${job.started}`}: ${job.log === undefined ? `no log, ${oneLine(job.missing ?? 'not read')}` : `${job.log.length} log lines`}`,
+    holds: (job) => `job ${job.name} ${job.count}${job.status === undefined ? '' : `, ${job.status}`}${job.started === undefined ? '' : `, started ${job.started}`}: ${job.log === undefined ? `no log, ${oneLine(job.missing ?? 'not read')}` : `${job.log.length} log lines`}`,
   },
 };
 
@@ -173,13 +175,13 @@ function dateOf(value, where) {
 
 const named = [];
 for (const [at, each] of (args.jobs ?? []).entries()) {
-  const name = String(each?.name ?? '');
+  const name = String(each?.name ?? '').trimEnd();
   const count = String(each?.count ?? '').trim();
   if (!literalText(name, 32)) throw new Error(`jobs[${at}]: name must be a job name, at most 32 characters, no quote`);
   if (count.length !== 8 || ![...count].every((character) => character >= '0' && character <= '9')) {
     throw new Error(`jobs[${at}]: count must be the job count, 8 digits`);
   }
-  named.push({ name, count });
+  if (!named.some((job) => job.name === name && job.count === count)) named.push({ name, count });
 }
 const pattern = args.name === undefined ? undefined : String(args.name);
 if (pattern !== undefined && !literalText(pattern, 32)) throw new Error('name must be a job name or a pattern with *, at most 32 characters, no quote');
@@ -221,30 +223,48 @@ async function call(tool, input, key) {
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
 /**
- * Every row of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for `expected` rows and, when SAP counts
- * more, reads again for all of them.
+ * The rows of an SQL read, or `refused` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for `expected`
+ * rows and, when there are more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows
+ * takes nothing away, and a count SAP gave holds whatever a later read
+ * counts. The rows are all there are only when a read shows it; where none
+ * does, `incomplete` says so, `what` naming what was read.
  */
-async function sqlRows(sql, expected, key) {
+async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
+  let best;
   for (;;) {
     const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' }, { session: key ?? 0 });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
+    const table = tableOf(answer);
+    if (table.refused !== undefined && best === undefined) return { refused: `${what}: the read was refused: ${table.refused}` };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? `${best.length} of the ${highest} rows SAP counts were read` : `only the first ${best.length} rows were read`;
+      const refusal = table.refused === undefined ? '' : `; the read of the rest was refused: ${table.refused}`;
+      return { rows: best, incomplete: `${what}: ${of}${refusal}` };
     }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (listed.length < rows || rows >= MOST_ROWS || (typeof total === 'number' && total <= listed.length)) return listed;
-    rows = Math.min(typeof total === 'number' ? total : rows * 2, MOST_ROWS);
+    rows = all;
   }
 }
 
@@ -266,8 +286,10 @@ function helperName(kind) {
  * Creates the class `className` with `source` (written under the lock it
  * takes and releases), activates and runs it, and hands its console output
  * to `read`; releases a lock still held and deletes the class at the end,
- * also when a step failed. An error says whether the class was deleted,
- * and names it when it was not.
+ * also when a step failed. It answers what `read` made of the output and
+ * the facts of the class: its name and whether it was deleted, with the
+ * words of a deletion that failed. A failed step is an error, which says
+ * whether the class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
   let created = false;
@@ -309,10 +331,12 @@ async function inHelperClass(className, source, description, read) {
     const left = deleteFailure === undefined ? (created ? `; the helper class ${className} was deleted` : '') : `; the helper class ${className} could not be deleted: ${deleteFailure?.message ?? deleteFailure}`;
     throw new Error(`${failure?.message ?? failure}${left}`);
   }
-  if (deleteFailure !== undefined) {
-    throw new Error(`the helper class ${className} could not be deleted: ${deleteFailure?.message ?? deleteFailure}`);
-  }
-  return result;
+  return { result, helper: { class_name: className, ...deletion(deleteFailure) } };
+}
+
+/** What became of the helper class, as the answer says it: deleted, or left with the words of the deletion that failed. */
+function deletion(failure) {
+  return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
 }
 
 // ---- the jobs ------------------------------------------------------------------
@@ -333,6 +357,20 @@ function matches(wanted, text) {
   return true;
 }
 
+/** `text` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => `'${String(text).split("'").join("''")}'`;
+
+/**
+ * `column LIKE` for a value where * stands for any characters: a _ or a %
+ * of the value is itself, not a wildcard of LIKE, behind the escape
+ * character.
+ */
+function likePattern(column, value) {
+  if (!value.includes('_') && !value.includes('%')) return `${column} LIKE ${literal(value.split('*').join('%'))}`;
+  const pattern = [...value].map((character) => (character === '*' ? '%' : '_%#'.includes(character) ? `#${character}` : character));
+  return `${column} LIKE ${literal(pattern.join(''))} ESCAPE '#'`;
+}
+
 /**
  * The job table's condition, the same in the SQL read and in ABAP SQL, as
  * its parts: joined with blanks it is one condition, and in the helper
@@ -344,17 +382,17 @@ function conditionParts() {
     named.forEach((job, at) => {
       const open = at === 0 ? '( ' : '';
       const close = at === named.length - 1 ? ' )' : ' OR';
-      parts.push(`${open}( jobname = '${job.name}' AND jobcount = '${job.count}' )${close}`);
+      parts.push(`${open}( jobname = ${literal(job.name)} AND jobcount = ${literal(job.count)} )${close}`);
     });
   } else if (pattern.includes('*')) {
-    parts.push(`jobname LIKE '${pattern.split('*').join('%')}'`);
+    parts.push(likePattern('jobname', pattern));
   } else {
-    parts.push(`jobname = '${pattern}'`);
+    parts.push(`jobname = ${literal(pattern)}`);
   }
-  if (from !== undefined) parts.push(`AND strtdate >= '${from}'`);
-  if (to !== undefined) parts.push(`AND strtdate <= '${to}'`);
-  if (user !== undefined) parts.push(`AND sdluname = '${user}'`);
-  if (statuses.length > 0) parts.push(`AND status IN ( ${statuses.map((status) => `'${status}'`).join(', ')} )`);
+  if (from !== undefined) parts.push(`AND strtdate >= ${literal(from)}`);
+  if (to !== undefined) parts.push(`AND strtdate <= ${literal(to)}`);
+  if (user !== undefined) parts.push(`AND sdluname = ${literal(user)}`);
+  if (statuses.length > 0) parts.push(`AND status IN ( ${statuses.map(literal).join(', ')} )`);
   return parts;
 }
 
@@ -405,7 +443,7 @@ function helperSource(className, listed) {
           `      out->write( |${MARK}H{ job-jobcount };{ job-status };{ job-strtdate };{ job-strttime };{ job-enddate };{ job-endtime };{ job-sdluname };{ job-authckman };{ job-jobname }| ).`,
           '    ENDLOOP.',
         ]
-      : listed.map((job) => `    APPEND VALUE #( jobname = '${job.name}' jobcount = '${job.count}' authckman = '${job.client}' ) TO jobs.`);
+      : listed.map((job) => `    APPEND VALUE #( jobname = ${literal(job.name)} jobcount = ${literal(job.count)} authckman = ${literal(job.client)} ) TO jobs.`);
   return [
     `CLASS ${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.`,
     '  PUBLIC SECTION.',
@@ -462,7 +500,7 @@ function readOutput(output, listed) {
     const rest = raw.slice(at + MARK.length);
     if (rest.startsWith('H')) {
       const fields = rest.slice(1).split(';');
-      const name = fields.slice(8).join(';');
+      const name = fields.slice(8).join(';').trimEnd();
       jobs.push(jobOf(name, fields[0], fields[1], fields[2], fields[3], fields[4], fields[5], fields[6], fields[7]));
     } else if (rest.startsWith('J')) {
       const [index, subrc] = rest.slice(1).split(';');
@@ -486,23 +524,33 @@ function readOutput(output, listed) {
   return jobs;
 }
 
-/** Drops what a LIKE matched beyond the * pattern (an _ in the name matches any character there). */
+/** Whether a job's name matches the pattern, the same way on every route. */
 function wanted(job) {
   return pattern === undefined || matches(pattern, job.name);
 }
 
-const rows = await sqlRows(`SELECT ${COLUMNS} FROM tbtco WHERE ${conditionParts().join(' ')}`, Math.max(named.length, 1), 0);
-const className = helperName('RJL');
-if (rows === undefined) {
-  const jobs = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads job logs', (output) => readOutput(output, undefined));
-  return stored({ jobs: jobs.filter(wanted), route: 'helper-class', class_name: className, deleted: true });
+/** The jobs found, and each job asked for by its name and count that was not, as missing. */
+function withMissing(jobs, incomplete) {
+  const none = from === undefined && to === undefined && user === undefined && statuses.length === 0 ? 'no such job' : 'no such job that meets the other conditions';
+  const absent = named
+    .filter((asked) => !jobs.some((job) => job.name === asked.name && job.count === asked.count))
+    .map((asked) => ({ ...asked, missing: incomplete === undefined ? none : `not found, but ${incomplete}` }));
+  return [...jobs, ...absent];
 }
-const listed = rows
+
+const read = await sqlRows(`SELECT ${COLUMNS} FROM tbtco WHERE ${conditionParts().join(' ')}`, Math.max(named.length, 1), 0, 'the jobs (TBTCO)');
+const className = helperName('RJL');
+if (read.refused !== undefined) {
+  const { result: jobs, helper } = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads job logs', (output) => readOutput(output, undefined));
+  return stored({ jobs: withMissing(jobs.filter(wanted)), route: 'helper-class', ...helper });
+}
+const short = read.incomplete === undefined ? {} : { incomplete: [read.incomplete] };
+const listed = read.rows
   .map((row) => {
     const answer = jobOf(cell(row, 'JOBNAME'), cell(row, 'JOBCOUNT'), cell(row, 'STATUS'), cell(row, 'STRTDATE'), cell(row, 'STRTTIME'), cell(row, 'ENDDATE'), cell(row, 'ENDTIME'), cell(row, 'SDLUNAME'), cell(row, 'AUTHCKMAN'));
     return { name: answer.name, count: answer.count, client: answer.client, answer };
   })
   .filter((job) => wanted(job.answer));
-if (listed.length === 0) return stored({ jobs: [], route: 'sql' });
-const jobs = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads job logs', (output) => readOutput(output, listed));
-return stored({ jobs, route: 'sql+helper-class', class_name: className, deleted: true });
+if (listed.length === 0) return stored({ jobs: withMissing([], read.incomplete), route: 'sql', ...short });
+const { result: jobs, helper } = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads job logs', (output) => readOutput(output, listed));
+return stored({ jobs: withMissing(jobs, read.incomplete), route: 'sql+helper-class', ...short, ...helper });

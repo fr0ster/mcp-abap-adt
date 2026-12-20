@@ -232,14 +232,17 @@ interface, `ZCL_X=>` a class or an interface). A local class's name is no class 
 program or function of that name. The dynamic part of a call — a name held in a variable,
 `(lv_name)` — is no edge; the statement's other names are. An enhancement implementation has an edge
 `enhancement` to what it changes, and a BAdI implementation an edge `implementation` to each of
-its classes.
+its classes; where it also uses that object by name, the one edge has both kinds and the sites. A
+function group's main program (`SAPL…`, `/NS/SAPL…` in a namespace) stands for its group, and a
+function module for the group whose outline names it, read whole or not.
 
-It returns `{ graph_uri, nodes, edges }`: the URI of the graph and its counts.
+It returns `{ graph_uri, nodes, edges, gaps }`: the URI of the graph and its counts.
 
 It writes `<corpus> / dependency graph`: JSON `{ corpus, index_uri, nodes, edges,
-incomplete_units }` — `incomplete_units` the units the corpus could not read whole, read as far as
-they go. A node is
-`{ id, type, name, in_corpus }` (`id` `<TYPE> <NAME>`, or the name alone where the code does not
+incomplete_units, gaps }` — `incomplete_units` the units the corpus could not read whole, read as far
+as they go; `gaps` what it could not read, as its index lists it: an object named there is missing
+from the corpus, not outside it. A node is
+`{ id, type, name, in_corpus, unread? }` (`unread: true` an object the corpus could not read; `id` `<TYPE> <NAME>`, or the name alone where the code does not
 tell a class from an interface); an edge is `{ from, to, kinds, sites }`, each site a unit and its
 line.
 
@@ -263,18 +266,23 @@ since its class is known at run time. The dynamic part of a call — a name held
 `(lv_name)` — is no edge; the statement's other calls are. A chain member's call is at the member's
 own line.
 
-It returns `{ graph_uri, overview_uri, nodes, edges, unresolved }`: the URIs of the graph and of
+It returns `{ graph_uri, overview_uri, nodes, edges, unresolved, gaps }`: the URIs of the graph and of
 its overview, and counts. Read the overview first: each object of the corpus with its units, its
-calls and its callers counted and the URI of its slice (and `outside_uri`, the objects it calls but
-did not read, each with its slice), `<corpus> / call graph of <TYPE> <OBJECT>: its calls and
-its callers` — JSON `{ object, units, calls, called_by }`, the edges from its units and to them
-(unresolved calls marked). "Who calls X" is one read of X's slice, not of the whole graph.
+calls and its callers counted, the number of its parts not read (`gaps`) and the URI of its slice;
+`unread`, the objects it calls that the corpus could not read, each with its slice and its gaps; and
+`outside_uri`, the objects it calls outside the corpus, each with its slice. A slice is
+`<corpus> / call graph of <TYPE> <OBJECT>: its calls and its callers` — JSON
+`{ object, units, calls, called_by, unread?, gaps? }`, the edges from its units and to them
+(unresolved calls and calls of an unread target marked), `gaps` what was not read of it and of what
+it calls. "Who calls X" is one read of X's slice, not of the whole graph.
 
 It writes `<corpus> / call graph`: JSON `{ corpus, index_uri, nodes, edges, unresolved,
-incomplete_units }`. A node is a unit, `{ id, object_type, object_name, level, part, uri, in_corpus,
+incomplete_units, gaps }`, `gaps` what the corpus could not read, as its index lists it. A node is a unit, `{ id, object_type, object_name, level, part, uri, in_corpus,
 complete }`, its `id` the unit's
 description up to the colon (`CLAS ZCL_X / method RUN`); a target outside the corpus is a node with
-`in_corpus: false` and no URI. An edge is `{ from, to, kind, lines }`.
+`in_corpus: false` and no URI; one the corpus could not read, an object or a unit its `gaps` name,
+has `unread: true` too. An edge is `{ from, to, kind, sites }`, each site a call: `{ line, include, include_line }`, the line
+of the unit, the include it is in and the line there; an unresolved call carries the same.
 
 ## excerpt
 
@@ -285,7 +293,9 @@ there. Use it to quote code already read: it reads only the corpus's resources, 
 - **`take`**: a list, each `{ unit | include, from?, to?, pattern? }`:
   - `unit` — a unit's id as the corpus names it (`CLAS ZCL_X / method RUN`); `from` and `to` are
     lines of the unit;
-  - `include` — an include's name or URI; `from` and `to` are lines of the include;
+  - `include` — an include's name, with its namespace where it has one (`/NS/INC`), a class's local
+    include by its kind (`definitions`, `implementations`, `macros`, `testclasses`), or its URI; `from`
+    and `to` are lines of the include;
   - `pattern` — a text a line must hold, case ignored (plain text, never a pattern language). With
     `pattern` and neither `unit` nor `include`, every unit of the corpus is searched: the search of
     code already read.
@@ -367,8 +377,8 @@ everything one object reaches, use `corpus`.
   and N more`.
 - Example: `{ classes: ['ZCL_MY_ORDER', 'ZCL_MY_STORE', 'ZCL_MY_FACTORY'] }`.
 
-For each class it reads its metadata, its outline (SAP's parts view: each element with its include
-and lines) and its includes — the main source, the local definitions and implementations, the local
+For each class it reads its metadata, its outline (each element with its include and lines, no
+declaration text) and its includes — the main source, the local definitions and implementations, the local
 macros and the test classes —, once each; then each interface the classes implement, once. It writes:
 
 - `CLAS <class> / overview: …` — plain text, the class at a glance: its description, package,
@@ -393,9 +403,12 @@ macros and the test classes —, once each; then each interface the classes impl
   `excerpt`.
 
 Its declarations are cut by plain code from the statement SAP's outline places each element on: a
-chain's member, a structure from its `BEGIN OF` to its `END OF`. A class SAP does not answer is named
-in `unread` with SAP's words; an include a class lacks (SAP's 404) is no gap, another refusal is
-one in its overview.
+chain's member, a structure from its `BEGIN OF` to its `END OF`. A class whose metadata, outline or
+main source SAP does not answer is named in `unread` with SAP's words. A local include a class lacks
+(SAP's 404, and its outline names nothing there) is no gap; any other that was not read is one, and so
+are the lines of a unit the source read does not hold: such a unit holds the lines that came, at their
+places, and is described as `incomplete code` (`complete: false`), or is not written where none came. The overview and the index list the
+gaps.
 
 It returns `{ resources, next, unread? }`: every resource it wrote with a line saying what it
 holds — each class's overview first, then its other resources —, then the interfaces and the index;

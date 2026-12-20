@@ -16,7 +16,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted }: the versions as the directory lists them (0 the active one), with a plain note when there is none; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -28,6 +28,7 @@
  *     "type": {"type": "string"},
  *     "class_name": {"type": "string"},
  *     "deleted": {"type": "boolean"},
+ *     "delete_failed": {"type": "string"},
  *     "note": {"type": "string"}
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "name", "type", "class_name", "deleted"]
@@ -267,16 +268,16 @@ function versionEntry(versno, request, author, date, time) {
   };
 }
 
-/** The answer, once the versions and the code are known. */
+/** The result, once the versions and the content are known: a version asked for is answered whatever the directory lists. */
 function answerOf(versions, code, enhancement, definition) {
   const answer = { name, type, versions };
   if (versions.length === 0) {
-    answer.note = `The version directory lists no version of ${type} ${name}: the object has none, or it was deleted with its history.`;
+    answer.note = `The version directory lists no version of ${type} ${name}.`;
   }
-  if (version !== undefined && versions.length > 0 && DDIC_READ[type] === undefined) answer.code = code;
-  if (enhancement !== undefined && version !== undefined && versions.length > 0) answer.enhancement = enhancement;
-  if (definition !== undefined && version !== undefined && versions.length > 0) answer.definition = definition;
-  return { ...answer, class_name: className, deleted: true };
+  if (version !== undefined && DDIC_READ[type] === undefined) answer.code = code;
+  if (enhancement !== undefined && version !== undefined) answer.enhancement = enhancement;
+  if (definition !== undefined && version !== undefined) answer.definition = definition;
+  return answer;
 }
 
 // ---------------------------------------------------------------------------
@@ -291,10 +292,13 @@ const lower = className.toLowerCase();
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
 const MARK = 'RVH:';
 
+/** `text` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => `'${String(text).split("'").join("''")}'`;
+
 /** The ABAP that reads one include's version with SVRS_GET_REPS_FROM_OBJECT and writes its lines. */
 function includeRead(include) {
   return [
-    `    include_name = '${include}'.`,
+    `    include_name = ${literal(include)}.`,
     '    CLEAR: repos_tab, trdir_tab, vsmodisrc, vsmodilog.',
     "    CALL FUNCTION 'SVRS_GET_REPS_FROM_OBJECT'",
     '      EXPORTING object_name = include_name object_type = reps versno = versno',
@@ -341,7 +345,7 @@ const FUGR_PARAMETERS = {
  */
 function enhancementRead() {
   return [
-    `    DATA enhancement_name TYPE enhname VALUE '${name}'.`,
+    `    DATA enhancement_name TYPE enhname VALUE ${literal(name)}.`,
     '    DATA tool TYPE REF TO if_enh_tool.',
     '    DATA enhancement_object TYPE REF TO if_enh_object.',
     '    DATA tool_type TYPE enhtooltype.',
@@ -591,10 +595,10 @@ const source = [
   '    DATA vsmodilog TYPE STANDARD TABLE OF smodilog WITH DEFAULT KEY.',
   '    DATA entry TYPE vrsd.',
   '    DATA line TYPE abaptxt255.',
-  `    DATA objname TYPE vrsd-objname VALUE '${name}'.`,
-  `    DATA objtype TYPE vrsd-objtype VALUE '${type}'.`,
+  `    DATA objname TYPE vrsd-objname VALUE ${literal(name)}.`,
+  `    DATA objtype TYPE vrsd-objtype VALUE ${literal(type)}.`,
   "    DATA reps TYPE vrsd-objtype VALUE 'REPS'.",
-  `    DATA versno TYPE vrsd-versno VALUE '${versionText}'.`,
+  `    DATA versno TYPE vrsd-versno VALUE ${literal(versionText)}.`,
   '    DATA include_name TYPE vrsd-objname.',
   "    CALL FUNCTION 'SVRS_GET_VERSION_DIRECTORY_46'",
   '      EXPORTING objname = objname objtype = objtype',
@@ -607,10 +611,6 @@ const source = [
   '    LOOP AT version_list INTO entry.',
   `      out->write( |${MARK}V{ entry-versno };{ entry-korrnum };{ entry-author };{ entry-datum };{ entry-zeit }| ).`,
   '    ENDLOOP.',
-  '    IF version_list IS INITIAL.',
-  `      out->write( |${MARK}END| ).`,
-  '      RETURN.',
-  '    ENDIF.',
   ...contentRead(),
   `    out->write( |${MARK}END| ).`,
   '  ENDMETHOD.',
@@ -952,7 +952,6 @@ if (failure !== undefined) {
   const left = deleteFailure === undefined ? (created ? `; the helper class ${className} was deleted` : '') : `; the helper class ${className} could not be deleted: ${deleteFailure?.message ?? deleteFailure}`;
   throw new Error(`${failure?.message ?? failure}${left}`);
 }
-if (deleteFailure !== undefined) {
-  throw new Error(`the helper class ${className} could not be deleted: ${deleteFailure?.message ?? deleteFailure}`);
-}
-return stored(answerOf(read.versions, read.code, read.enhancement, read.definition));
+// What was read is answered also when the class could not be deleted, with its name and why.
+const deletion = deleteFailure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(deleteFailure?.message ?? deleteFailure) };
+return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.definition), class_name: className, ...deletion });

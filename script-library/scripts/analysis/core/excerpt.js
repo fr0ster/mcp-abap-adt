@@ -7,7 +7,7 @@
  *   "description": "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read.",
  *   "properties": {
  *     "index": {"type": "string", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
- *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS <class> / method <method>`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored."},
+ *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS <class> / method <method>`); include, an include's name, with its namespace where it has one (`/NS/INC`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored."},
  *     "format": {"enum": ["json", "lines"], "description": "How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line `# <unit>` and then one line per line taken, `<INCLUDE>:<line> <text>` (`+<unit line> <text>` where no include is known), the shortest form to read or quote."}
  *   },
  *   "required": ["index", "take"]
@@ -93,11 +93,39 @@ function placeOf(segments, line) {
   return {};
 }
 
-/** Whether a segment's include is the one a take names, by name or URI, case ignored. */
+/** A text of an address decoded (`%2f` a slash), lower case; as it is where it is no encoded text. */
+function decoded(text) {
+  try {
+    return decodeURIComponent(text).toLowerCase();
+  } catch {
+    return text.toLowerCase();
+  }
+}
+
+/**
+ * An include's own name, decoded, lower case: the segment before /source/ of
+ * its address, else the last one — a class's local include's kind
+ * (…/includes/<kind>) —, a function group's main program SAPL<group>, never
+ * the group's or the class's name for an include of it. A text that is no
+ * address is the name itself.
+ */
+function ownName(address) {
+  if (!address.startsWith('/sap/bc/adt/')) return address.toLowerCase();
+  const parts = address.split('/');
+  const source = parts.lastIndexOf('source');
+  const at = source === -1 ? parts.length - 1 : source - 1;
+  const name = decoded(parts[at]);
+  if (source === -1 || parts[at - 1] !== 'groups') return name;
+  const cut = name.lastIndexOf('/') + 1;
+  return `${name.slice(0, cut)}sapl${name.slice(cut)}`;
+}
+
+/** Whether a segment's include is the one a take names, case ignored: by its whole address or by its own name. */
 function isInclude(segmentInclude, given) {
-  const held = String(segmentInclude ?? '').toLowerCase();
-  const wanted = String(given).toLowerCase();
-  return held === wanted || held.includes(`/${wanted}/`);
+  if (segmentInclude === undefined || segmentInclude === null) return false;
+  const held = String(segmentInclude);
+  const wanted = decoded(String(given));
+  return decoded(held) === wanted || ownName(held) === wanted;
 }
 
 /** Whether `text` holds `pattern`, case ignored: plain text, never a pattern language. */
@@ -159,12 +187,8 @@ for (const { take, units: read } of takes) {
   }
 }
 
-/** An include's name from the address a segment names (…/<name>/source/main), else the address as it is. */
-function includeName(address) {
-  const parts = String(address).split('/');
-  const at = parts.lastIndexOf('source');
-  return at > 0 ? decodeURIComponent(parts[at - 1]).toUpperCase() : String(address);
-}
+/** An include's name as a line shows it: its own name where its address ends in its source, else the address as it is. */
+const includeName = (address) => (String(address).split('/').includes('source') ? ownName(String(address)).toUpperCase() : String(address));
 
 /** The excerpts as plain lines: `# <unit>`, then `<INCLUDE>:<line> <text>` per line taken. */
 const asLines = () =>

@@ -17,7 +17,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { class?, found_by?, enhancements, absent?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], class_name?, deleted? }: with class, the class and how its enhancements were found (sql or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT read them, or why it was missing; the helper class, deleted (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "The result, JSON { class?, found_by?, enhancements, absent?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], class_name?, deleted?, delete_failed?, incomplete? }: with class, the class and how its enhancements were found (sql or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT read them, or why it was missing; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is; no class_name (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -31,7 +31,9 @@
  *     "absent": {"type": "array"},
  *     "note": {"type": "string"},
  *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"}
+ *     "deleted": {"type": "boolean"},
+ *     "delete_failed": {"type": "string"},
+ *     "incomplete": {"type": "array"}
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "enhancements"]
  * }
@@ -199,30 +201,48 @@ async function call(tool, input) {
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
 /**
- * Every row of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for `expected` rows and, when SAP counts
- * more, reads again for all of them.
+ * The rows of an SQL read, or `refused` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for `expected`
+ * rows and, when there are more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows
+ * takes nothing away, and a count SAP gave holds whatever a later read
+ * counts. The rows are all there are only when a read shows it; where none
+ * does, `incomplete` says so, `what` naming what was read.
  */
-async function sqlRows(sql, expected) {
+async function sqlRows(sql, expected, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
+  let best;
   for (;;) {
     const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
+    const table = tableOf(answer);
+    if (table.refused !== undefined && best === undefined) return { refused: `${what}: the read was refused: ${table.refused}` };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? `${best.length} of the ${highest} rows SAP counts were read` : `only the first ${best.length} rows were read`;
+      const refusal = table.refused === undefined ? '' : `; the read of the rest was refused: ${table.refused}`;
+      return { rows: best, incomplete: `${what}: ${of}${refusal}` };
     }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (listed.length < rows || rows >= MOST_ROWS || (typeof total === 'number' && total <= listed.length)) return listed;
-    rows = Math.min(typeof total === 'number' ? total : rows * 2, MOST_ROWS);
+    rows = all;
   }
 }
 
@@ -231,11 +251,19 @@ function cell(row, name) {
   return String(row?.[name] ?? row?.[name.toLowerCase()] ?? '').trimEnd();
 }
 
+/** What became of the helper class, as the answer says it: deleted, or left with the words of the deletion that failed. */
+function deletion(failure) {
+  return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
+}
+
+/** `text` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => `'${String(text).split("'").join("''")}'`;
+
 /** The class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH), as ABAP SQL. */
 const ENHANCEMENTS_OF = [
   'SELECT DISTINCT o~enhname FROM enhobj AS o',
   'INNER JOIN enhheader AS h ON h~enhname = o~enhname AND h~version = o~version',
-  `WHERE o~obj_type = 'CLAS' AND o~obj_name = '${enhanced ?? ''}' AND o~version = 'A'`,
+  `WHERE o~obj_type = 'CLAS' AND o~obj_name = ${literal(enhanced ?? '')} AND o~version = 'A'`,
   "AND h~enhtooltype = 'CLASENH'",
   'ORDER BY o~enhname',
 ];
@@ -243,8 +271,10 @@ const ENHANCEMENTS_OF = [
 /** With class: its class enhancements by SQL, or undefined where the server reads no SQL. */
 async function enhancementsBySql() {
   if (enhanced === undefined) return undefined;
-  const rows = await sqlRows(ENHANCEMENTS_OF.join(' '), 10);
-  return rows === undefined ? undefined : rows.map((row) => cell(row, 'ENHNAME')).filter((name) => name !== '');
+  const rows = await sqlRows(ENHANCEMENTS_OF.join(' '), 10, "the class's enhancements (ENHOBJ)");
+  if (rows.refused !== undefined) return undefined;
+  const names = rows.rows.map((row) => cell(row, 'ENHNAME')).filter((name) => name !== '');
+  return { names, short: rows.incomplete === undefined ? {} : { incomplete: [rows.incomplete] } };
 }
 
 // A name that says what it is, unlikely to meet another's: 8 hex digits.
@@ -267,8 +297,8 @@ const MARK = 'RCE:';
 function classSource(names) {
   const lookup =
     names === undefined
-      ? [`    SELECT DISTINCT o~enhname FROM enhobj AS o`, '      INNER JOIN enhheader AS h ON h~enhname = o~enhname AND h~version = o~version', `      WHERE o~obj_type = 'CLAS' AND o~obj_name = '${enhanced}' AND o~version = 'A'`, "        AND h~enhtooltype = 'CLASENH'", '      ORDER BY o~enhname INTO TABLE @enhancements.']
-      : names.map((name) => `    APPEND '${name}' TO enhancements.`);
+      ? [`    SELECT DISTINCT o~enhname FROM enhobj AS o`, '      INNER JOIN enhheader AS h ON h~enhname = o~enhname AND h~version = o~version', `      WHERE o~obj_type = 'CLAS' AND o~obj_name = ${literal(enhanced)} AND o~version = 'A'`, "        AND h~enhtooltype = 'CLASENH'", '      ORDER BY o~enhname INTO TABLE @enhancements.']
+      : names.map((name) => `    APPEND ${literal(name)} TO enhancements.`);
   return [
     `CLASS ${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.`,
     '  PUBLIC SECTION.',
@@ -350,11 +380,12 @@ function readOutput(output) {
 }
 
 const found = await enhancementsBySql();
-if (found !== undefined && found.length === 0) {
-  // SQL says the class has no class enhancement: nothing to read, no class created.
-  return stored({ class: enhanced, found_by: 'sql', enhancements: [], includes: [], note: 'the class has no active class enhancement' });
+if (found !== undefined && found.names.length === 0) {
+  // SQL served no class enhancement: nothing to read, no class created.
+  const none = found.short.incomplete === undefined ? { note: 'the class has no active class enhancement' } : found.short;
+  return stored({ class: enhanced, found_by: 'sql', enhancements: [], includes: [], ...none });
 }
-const names = given !== undefined ? [given] : found;
+const names = given !== undefined ? [given] : found?.names;
 
 let created = false;
 let failure;
@@ -412,16 +443,13 @@ if (failure !== undefined) {
   const left = deleteFailure === undefined ? (created ? `; the helper class ${className} was deleted` : '') : `; the helper class ${className} could not be deleted: ${deleteFailure?.message ?? deleteFailure}`;
   throw new Error(`${failure?.message ?? failure}${left}`);
 }
-if (deleteFailure !== undefined) {
-  throw new Error(`the helper class ${className} could not be deleted: ${deleteFailure?.message ?? deleteFailure}`);
-}
 const notFound = read.enhancements.filter((name) => !read.includes.some((include) => include.enhancement === name));
 return stored({
-  ...(enhanced === undefined ? {} : { class: enhanced, found_by: found === undefined ? 'class' : 'sql' }),
+  ...(enhanced === undefined ? {} : { class: enhanced, found_by: found === undefined ? 'class' : 'sql', ...found?.short }),
   enhancements: read.enhancements,
   ...(notFound.length > 0 ? { absent: notFound } : {}),
   ...(enhanced !== undefined && read.enhancements.length === 0 ? { note: 'the class has no active class enhancement' } : {}),
   includes: read.includes,
   class_name: className,
-  deleted: true,
+  ...deletion(deleteFailure),
 });

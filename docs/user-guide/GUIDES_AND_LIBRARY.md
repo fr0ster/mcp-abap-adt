@@ -499,14 +499,17 @@ interface, `ZCL_X=>` a class or an interface). A local class's name is no class 
 program or function of that name. The dynamic part of a call — a name held in a variable,
 `(lv_name)` — is no edge; the statement's other names are. An enhancement implementation has an edge
 `enhancement` to what it changes, and a BAdI implementation an edge `implementation` to each of
-its classes.
+its classes; where it also uses that object by name, the one edge has both kinds and the sites. A
+function group's main program (`SAPL…`, `/NS/SAPL…` in a namespace) stands for its group, and a
+function module for the group whose outline names it, read whole or not.
 
-It returns `{ graph_uri, nodes, edges }`: the URI of the graph and its counts.
+It returns `{ graph_uri, nodes, edges, gaps }`: the URI of the graph and its counts.
 
 It writes `<corpus> / dependency graph`: JSON `{ corpus, index_uri, nodes, edges,
-incomplete_units }` — `incomplete_units` the units the corpus could not read whole, read as far as
-they go. A node is
-`{ id, type, name, in_corpus }` (`id` `<TYPE> <NAME>`, or the name alone where the code does not
+incomplete_units, gaps }` — `incomplete_units` the units the corpus could not read whole, read as far
+as they go; `gaps` what it could not read, as its index lists it: an object named there is missing
+from the corpus, not outside it. A node is
+`{ id, type, name, in_corpus, unread? }` (`unread: true` an object the corpus could not read; `id` `<TYPE> <NAME>`, or the name alone where the code does not
 tell a class from an interface); an edge is `{ from, to, kinds, sites }`, each site a unit and its
 line.
 
@@ -530,18 +533,23 @@ since its class is known at run time. The dynamic part of a call — a name held
 `(lv_name)` — is no edge; the statement's other calls are. A chain member's call is at the member's
 own line.
 
-It returns `{ graph_uri, overview_uri, nodes, edges, unresolved }`: the URIs of the graph and of
+It returns `{ graph_uri, overview_uri, nodes, edges, unresolved, gaps }`: the URIs of the graph and of
 its overview, and counts. Read the overview first: each object of the corpus with its units, its
-calls and its callers counted and the URI of its slice (and `outside_uri`, the objects it calls but
-did not read, each with its slice), `<corpus> / call graph of <TYPE> <OBJECT>: its calls and
-its callers` — JSON `{ object, units, calls, called_by }`, the edges from its units and to them
-(unresolved calls marked). "Who calls X" is one read of X's slice, not of the whole graph.
+calls and its callers counted, the number of its parts not read (`gaps`) and the URI of its slice;
+`unread`, the objects it calls that the corpus could not read, each with its slice and its gaps; and
+`outside_uri`, the objects it calls outside the corpus, each with its slice. A slice is
+`<corpus> / call graph of <TYPE> <OBJECT>: its calls and its callers` — JSON
+`{ object, units, calls, called_by, unread?, gaps? }`, the edges from its units and to them
+(unresolved calls and calls of an unread target marked), `gaps` what was not read of it and of what
+it calls. "Who calls X" is one read of X's slice, not of the whole graph.
 
 It writes `<corpus> / call graph`: JSON `{ corpus, index_uri, nodes, edges, unresolved,
-incomplete_units }`. A node is a unit, `{ id, object_type, object_name, level, part, uri, in_corpus,
+incomplete_units, gaps }`, `gaps` what the corpus could not read, as its index lists it. A node is a unit, `{ id, object_type, object_name, level, part, uri, in_corpus,
 complete }`, its `id` the unit's
 description up to the colon (`CLAS ZCL_X / method RUN`); a target outside the corpus is a node with
-`in_corpus: false` and no URI. An edge is `{ from, to, kind, lines }`.
+`in_corpus: false` and no URI; one the corpus could not read, an object or a unit its `gaps` name,
+has `unread: true` too. An edge is `{ from, to, kind, sites }`, each site a call: `{ line, include, include_line }`, the line
+of the unit, the include it is in and the line there; an unresolved call carries the same.
 
 #### excerpt
 
@@ -552,7 +560,9 @@ there. Use it to quote code already read: it reads only the corpus's resources, 
 - **`take`**: a list, each `{ unit | include, from?, to?, pattern? }`:
   - `unit` — a unit's id as the corpus names it (`CLAS ZCL_X / method RUN`); `from` and `to` are
     lines of the unit;
-  - `include` — an include's name or URI; `from` and `to` are lines of the include;
+  - `include` — an include's name, with its namespace where it has one (`/NS/INC`), a class's local
+    include by its kind (`definitions`, `implementations`, `macros`, `testclasses`), or its URI; `from`
+    and `to` are lines of the include;
   - `pattern` — a text a line must hold, case ignored (plain text, never a pattern language). With
     `pattern` and neither `unit` nor `include`, every unit of the corpus is searched: the search of
     code already read.
@@ -734,7 +744,11 @@ never refused whole by the store's bound of one resource; and an index resource 
 its resource. It answers only the index in `resources` (in parts, each listing its `first` to `last`
 unit, when the store refuses it whole), `next` — read it with `ReadResource`, then the units you
 need —, `counts` (the length of each list), `stored` (the units stored), and its route and helper
-class. A unit the store refuses alone (its bound, which the server's operator sets) is named in
+class. `incomplete` is there only where an SQL read served fewer rows than SAP counts, one line for
+each such read: the result is then not all there is, and an object asked for is never said not to
+exist because of it. Where the helper class could not be deleted, what was read is answered all the
+same, with `deleted: false`, the reason in `delete_failed` and the name in `class_name`: the class is
+still there. A unit the store refuses alone (its bound, which the server's operator sets) is named in
 `refused` with the store's words, and in the index; the other units are stored. The result each
 section below describes is the units put back in their fields.
 
@@ -764,7 +778,8 @@ class was deleted, and names it when it was not. The class runs as your user.
 - **`transport`** (optional): the transport request for a package that is not local.
 - Example: `{ enhancement: 'ZMY_CLASS_ENHANCEMENT' }`, or `{ class: 'ZCL_MY_CLASS' }`.
 
-It returns `{ class?, found_by?, enhancements, absent?, note?, includes, class_name?, deleted? }`:
+It returns `{ class?, found_by?, enhancements, absent?, note?, includes, class_name?, deleted?,
+delete_failed?, incomplete? }`:
 each include as `{ enhancement, include, lines }` (its lines as `READ REPORT` read them) or
 `{ enhancement, include, missing }`, in name order; `absent` names an enhancement with no
 include; with `class`, `found_by` says whether SQL or the helper class found the enhancements, and
@@ -819,10 +834,12 @@ it when it was not. The class runs as your user. Its `main`:
 - Example: `{ name: 'ZMY_CLASS_ENHANCEMENT', type: 'ENHO', version: 1 }`, or
   `{ name: 'ZMY_DOMAIN', type: 'DOMA', version: 'active' }`.
 
-It returns `{ name, type, versions, note?, code?, enhancement?, definition?, class_name, deleted }`:
+It returns `{ name, type, versions, note?, code?, enhancement?, definition?, class_name, deleted,
+delete_failed? }`:
 
-- `versions`: each version's number, request, author, date and time. An object with no version (one
-  deleted with its history) is an empty list and a `note`, not an error.
+- `versions`: each version's number, request, author, date and time. Where the version directory lists
+  none, it is an empty list and a `note` that says so, not an error; a `version` asked for is read also
+  then, and answered with its content or why it is missing.
 - `code`: a program include's lines, a class enhancement's `E` and `EIMP` includes
   (`{ include, version, lines }`, or `missing` with the reason), or a hook implementation's
   implementations (`{ hook, spot, position, version, lines }`).
@@ -860,17 +877,23 @@ is answered `missing`.
 
 - **`documents`** (optional): each `{ id, object, language?, type? }` — `id` the document class (`DE`
   data element, `FU` function module, `CL` class, `NA` message long text, …), `object` its name as
-  SE61 keeps it, `language` a one-letter SAP language key, `type` `E` or `T`.
+  SE61 keeps it, `language` a one-letter SAP language key, `type` `E` or `T`. Without a `type` the
+  route decides: the SQL read takes the newest active version of either type (`E` before `T` in the
+  same version), the helper class reads `E`, as `DOCU_GET` does by default — a document with a `T`
+  version only is found by SQL alone, so name the type where it matters.
 - **`messages`** (optional): message long texts, each `{ class, number, language? }`; read as the
   document `NA` `<class><number>`.
 - **`language`** (optional): the one-letter SAP language key of every document that names none.
 - **`package`**, **`transport`** (optional): where the helper class is created, when one is needed.
 - Example: `{ language: 'E', documents: [{ id: 'DE', object: 'ZMY_DATA_ELEMENT' }], messages: [{ class: 'ZMY_MESSAGES', number: 1 }] }`.
 
-It returns `{ documents, route, class_name?, deleted? }`: each document as asked, in order —
-`{ id, object, language, type, version, state, lines }`, each line its paragraph format (two
-characters) and its text, or `{ id, object, language, missing }` with the reason. `route` is `sql`
-or `helper-class`.
+It returns `{ documents, route, class_name?, deleted?, delete_failed?, incomplete? }`: each document
+as asked, in order, one asked for twice once —
+`{ id, object, language, type, version, state?, lines }`, each line its paragraph format (two
+characters) and its text, or `{ id, object, language, missing }` with the reason. A document
+whose lines may not all be there says so in its own `incomplete`; so does one whose newest active
+version could not be established, as where its lines came without their header (it has no `state`
+then). `route` is `sql` or `helper-class`.
 
 #### read-job-logs
 
@@ -882,7 +905,8 @@ when no job matches), else selected by the helper class itself. Each job's log i
 once for all the jobs and deleted at the end, also when a step failed.
 
 - **`jobs`** (optional): each `{ name, count }`, as SM37 shows them.
-- **`name`** (optional): a job name, or a pattern with `*`. Give `jobs` or `name`.
+- **`name`** (optional): a job name, or a pattern with `*` (a `_` or a `%` in it is itself). Give
+  `jobs` or `name`.
 - **`from`**, **`to`** (optional): the start dates, `YYYY-MM-DD`.
 - **`user`** (optional): the user who scheduled the job.
 - **`status`** (optional): the status letters to keep: `P` scheduled, `S` released, `Y` ready, `R`
@@ -890,9 +914,10 @@ once for all the jobs and deleted at the end, also when a step failed.
 - **`package`**, **`transport`** (optional): where the helper class is created.
 - Example: `{ name: 'Z_NIGHTLY*', from: '2026-12-01', status: 'A' }`.
 
-It returns `{ jobs, route, class_name?, deleted? }`: each job `{ name, count, status, started?,
+It returns `{ jobs, route, class_name?, deleted?, delete_failed?, incomplete? }`: each job `{ name, count, status, started?,
 ended?, user, client }` with `log` — each line `{ time, type, message, text }`, the message as
-`ID/number` — or `missing` with the reason its log was not read.
+`ID/number` — or `missing` with the reason its log was not read. A job asked for in `jobs` that is not
+there is `{ name, count, missing }`.
 
 #### read-application-logs
 
@@ -907,16 +932,18 @@ message whose text the BAPI leaves empty is built from its class, number and var
 - **`lognumbers`** (optional): the log numbers (leading zeros may be left out).
 - **`object`** (optional): the log object. Give `lognumbers` or `object`.
 - **`subobject`**, **`external_id`** (optional): the subobject and the external number, each a value
-  or a pattern with `*`.
+  or a pattern with `*` (a `_` or a `%` in it is itself).
 - **`from`**, **`to`** (optional): the log dates, `YYYY-MM-DD`.
 - **`user`** (optional): the user who wrote the log.
 - **`language`** (optional): the one-letter SAP language key of the message texts.
 - **`package`**, **`transport`** (optional): where the helper class is created.
 - Example: `{ object: 'ZMY_OBJECT', from: '2026-12-14' }`.
 
-It returns `{ logs, route, class_name?, deleted? }`: each log `{ number, object, subobject,
+It returns `{ logs, route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }`: each log `{ number, object, subobject,
 external_id, time, user, transaction, program, message_count }` with its `messages` in order, each
-`{ type, message, text }`.
+`{ type, message, text }`, and `unread` when fewer came than its header counts; a log asked for in
+`lognumbers` that is not there is `{ number, missing }`. A refusal of the BAPI is in `detail_refused`,
+beside the logs that came.
 
 #### read-field-catalog
 
@@ -928,19 +955,20 @@ The field list comes from `GetDdicFields` (compact: `HandlerGet` part `fields`) 
 one read per object side by side with the helper class. The rest comes from `DDIF_FIELDINFO_GET`
 with `DO_NOT_WRITE = 'X'` (so it writes nothing), a field's fixed values from a second call for that
 field, inside a temporary class (`ZCL_TMP_RFD_<8 hex digits>`, in `$TMP` by default), deleted at the
-end, also when a step failed. An object whose list is not read gets the catalog's own facts.
+end, also when a step failed. An object whose list is not read gets the catalog's own facts, and one
+whose catalog SAP refuses keeps its list; `unread` names the half that is not there, and why.
 
 - **`objects`**: the tables, structures or database views.
 - **`language`** (optional): the one-letter SAP language key of the labels and fixed value texts.
 - **`package`**, **`transport`** (optional): where the helper class is created.
 - Example: `{ objects: ['ZMY_TABLE', 'ZMY_STRUCTURE'] }`.
 
-It returns `{ objects, class_name, deleted }`: each object `{ name, object_type?, description?,
-fields, includes? }`, a field with the list's facts (`key`, `data_element`, `type`, `length`,
+It returns `{ objects, class_name, deleted, delete_failed? }`: each object `{ name, object_type?,
+description?, unread?, fields, includes? }`, a field with the list's facts (`key`, `data_element`, `type`, `length`,
 `decimals`, `include`, `level`, `text`) and the catalog's (`position`, `offset`, `domain`,
 `check_table`, `internal_type`, `internal_length`, `output_length`, `reference`, `conversion_exit`,
-`lowercase`, `labels` short, medium, long and heading, `fixed_values` each `{ low, high?, text }`);
-or `{ name, missing }`.
+`lowercase`, `labels` short, medium, long and heading, `fixed_values` each `{ low, high?, text }`,
+or `fixed_values_unread` with the reason they were not read); or `{ name, missing, unread? }`.
 
 #### read-transport-keys
 
@@ -956,10 +984,12 @@ creates nothing. Without it, the same two SELECTs run inside a temporary class
 - **`package`**, **`transport`** (optional): where the helper class is created, when one is needed.
 - Example: `{ requests: ['<request>'] }`.
 
-It returns `{ requests, route, class_name?, deleted? }`: each request as asked, `{ request, keys }`,
+It returns `{ requests, route, class_name?, deleted?, delete_failed?, incomplete? }`: each request as
+asked, `{ request, keys, incomplete? }` (`incomplete`: not all of its keys may be
+there, or the request itself was not among the rows read),
 each key `{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }`
 (`task` names the task it sits in, `key` is the table key, `*` a generic one), or
-`{ request, missing }`.
+`{ request, missing }` where it is not in the system.
 
 #### read-sapscript-texts
 
@@ -973,12 +1003,12 @@ text named with a `*` pattern, or without its language, is first looked up in th
 helper class itself.
 
 - **`texts`**: each `{ object, name, id, language? }` — the text object (`TEXT` for a standard
-  text), the text name (a `*` pattern finds every matching one), the text ID (`ST` for a standard
+  text), the text name (a `*` pattern finds every matching one; a `_` or a `%` in it is itself), the text ID (`ST` for a standard
   text) and a one-letter SAP language key (absent: every language).
 - **`package`**, **`transport`** (optional): where the helper class is created.
 - Example: `{ texts: [{ object: 'TEXT', name: 'ZMY_TEXT*', id: 'ST', language: 'E' }] }`.
 
-It returns `{ texts, route, class_name?, deleted? }`: each text `{ object, name, id, language,
+It returns `{ texts, route, class_name?, deleted?, delete_failed?, incomplete? }`: each text `{ object, name, id, language,
 title?, changed_by?, changed_on?, lines }`, each line its paragraph format (two characters) and its
 text; or, for a text asked for by its full key, `{ …, missing }`.
 

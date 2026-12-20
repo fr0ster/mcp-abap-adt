@@ -14,18 +14,19 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, and outside_uri, the objects it calls but did not read, each with its slice (`<corpus> / call graph of <TYPE> <OBJECT>`: JSON { object, units, calls, called_by }, its calls and the calls to it, unresolved ones marked) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }, whole; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (`<corpus> / call graph of <TYPE> <OBJECT>`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "overview_uri": {"type": "string"},
  *     "nodes": {"type": "integer"},
  *     "edges": {"type": "integer"},
  *     "unresolved": {"type": "integer"},
+ *     "gaps": {"type": "integer"},
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"}
  *   },
- *   "required": ["graph_uri", "overview_uri", "nodes", "edges", "unresolved", "stored_in", "resources", "next"]
+ *   "required": ["graph_uri", "overview_uri", "nodes", "edges", "unresolved", "gaps", "stored_in", "resources", "next"]
  * }
  * @calls ReadResource
  * @calls WriteResource
@@ -346,6 +347,23 @@ const objectData = await inLanes(index.objects, async (object, key) =>
 const units = objectData.flatMap((data) => data.units);
 /** The units the corpus could not read whole: analysed as read, and listed. */
 const incompleteUnits = units.filter((unit) => !unit.complete).map((unit) => unit.unit);
+/** What the corpus could not read, as its index lists it: a target among them is no object outside. */
+const gaps = index.gaps ?? [];
+/**
+ * What the corpus could not read, by the node id of the object a gap names:
+ * one not read at all, or parts of one that was. An object the corpus
+ * looked up by name alone and did not get is in `unresolvedNames`.
+ */
+const gapsOf = new Map();
+const unresolvedNames = new Map();
+for (const gap of gaps) {
+  if (typeof gap.object_type === 'string' && typeof gap.object_name === 'string') {
+    const id = objectId(gap.object_type, gap.object_name);
+    gapsOf.set(id, [...(gapsOf.get(id) ?? []), gap]);
+  } else if (typeof gap.name === 'string') {
+    unresolvedNames.set(gap.name, gap);
+  }
+}
 
 // ---- the graph ----------------------------------------------------------------
 
@@ -387,6 +405,36 @@ for (const unit of units) {
   }
 }
 
+/** Whether the corpus wanted the object `id` and could not read it: no object outside. */
+const isUnread = (id) => !objectIds.has(id) && gapsOf.has(id);
+
+/** The gap of each node the corpus could not read, by its id. */
+const unreadNodes = new Map();
+
+/** The levels of the units of an outline, by the part of the element's type after the slash, as the corpus names them. */
+const UNIT_LEVELS = { OM: 'method', PLM: 'method', OLD: 'method', PU: 'form', FF: 'function' };
+/** The units of the corpus's objects its gaps name, by id: found by a call as the units read are, their nodes made when one is called. */
+const unreadUnits = new Map();
+index.objects.forEach((object, at) => {
+  const owner = objectId(object.object_type, object.object_name);
+  for (const gap of gapsOf.get(owner) ?? []) {
+    for (const element of objectData[at].elements ?? []) {
+      if (element.name !== gap.part) continue;
+      const level = UNIT_LEVELS[element.type.slice(element.type.indexOf('/') + 1)];
+      if (level === undefined) continue;
+      const name = element.name.toUpperCase();
+      const ownClass = (element.scope.at(-1) ?? object.object_name).toUpperCase();
+      const part = level === 'method' && ownClass !== object.object_name ? `${ownClass}=>${element.name}` : element.name;
+      const [known, key] =
+        level === 'method' ? [methods, `${owner}|${ownClass}|${name}`] : level === 'form' ? [forms, `${owner}|${name}`] : [functions, name];
+      if (known.has(key)) continue;
+      const id = `${owner} / ${level} ${part}`;
+      known.set(key, id);
+      unreadUnits.set(id, { gap, fields: { object_type: object.object_type, object_name: object.object_name, level, part } });
+    }
+  }
+});
+
 /** The objects one step outside the development: their units are not read, their names are. */
 const boundaryIds = new Set(
   index.objects.filter((object) => object.boundary).map((object) => objectId(object.object_type, object.object_name)),
@@ -420,19 +468,41 @@ function boundaryNode(owner, level, part) {
   return id;
 }
 
-/** A node outside the corpus, made once. */
+/** A node of what the corpus could not read, `gap` why, made once. */
+function unreadNode(id, fields, gap) {
+  if (!nodes.has(id)) {
+    nodes.set(id, { id, ...fields, uri: null, in_corpus: false, unread: true });
+    unreadNodes.set(id, gap);
+  }
+  return id;
+}
+
+/** The node of a unit of the object `owner`, which the corpus could not read. */
+function unreadUnit(owner, level, part) {
+  const [gap] = gapsOf.get(owner);
+  return unreadNode(`${owner} / ${level} ${part}`, { object_type: gap.object_type, object_name: gap.object_name, level, part }, gap);
+}
+
+/** A node outside the corpus, made once; unread where the corpus looked for the class or function module by its name and got no answer. */
 function outside(id, fields) {
+  const gap = fields.level === 'method' ? unresolvedNames.get(fields.object_name) : fields.level === 'function' ? unresolvedNames.get(fields.part) : undefined;
+  if (gap !== undefined) return unreadNode(id, fields, gap);
   if (!nodes.has(id)) nodes.set(id, { id, ...fields, uri: null, in_corpus: false });
   return id;
 }
 
-/** The object id a program name means: a program of the corpus, or a function group's SAPL… program. */
+/** The function group whose main program `name` is — SAPL<group>, /NS/SAPL<group> in a namespace —, or undefined for another program. */
+function groupOfProgram(name) {
+  const cut = name.lastIndexOf('/') + 1;
+  const own = name.slice(cut);
+  return own.startsWith('SAPL') && own.length > 4 ? name.slice(0, cut) + own.slice(4) : undefined;
+}
+
+/** The object id a program name means: a program of the corpus or one it could not read, or a function group's SAPL… program. */
 function programObject(name) {
-  if (objectIds.has(`PROG ${name}`)) return `PROG ${name}`;
-  if (name.startsWith('SAPL') && objectIds.has(`FUGR ${name.slice(4)}`)) {
-    return `FUGR ${name.slice(4)}`;
-  }
-  return undefined;
+  const group = groupOfProgram(name);
+  const ids = [`PROG ${name}`, ...(group === undefined ? [] : [`FUGR ${group}`])];
+  return ids.find((id) => objectIds.has(id)) ?? ids.find(isUnread);
 }
 
 /** The node `CLASS=>METHOD` reaches from the object `owner`: a local class first, then a global one. */
@@ -441,6 +511,9 @@ function staticMethod(owner, className, method) {
   if (known !== undefined) return known;
   for (const kind of ['CLAS', 'INTF']) {
     if (boundaryIds.has(`${kind} ${className}`)) return boundaryNode(`${kind} ${className}`, 'method', method);
+  }
+  for (const kind of ['CLAS', 'INTF']) {
+    if (isUnread(`${kind} ${className}`)) return unreadUnit(`${kind} ${className}`, 'method', method);
   }
   return (
     outside(`${className} / method ${method}`, {
@@ -460,10 +533,16 @@ const CONSTRUCTORS = new Set([
 const edges = new Map();
 const unresolved = [];
 
-function edge(from, to, kind, line) {
+/** An edge's call site: the line of the unit `unit`, its include and the line there. */
+const siteOf = (unit, line) => ({ line, ...placeOf(unit.segments, line) });
+
+function edge(unit, to, kind, line) {
+  const from = unit.unit;
+  const unread = unreadUnits.get(to);
+  if (unread !== undefined) unreadNode(to, unread.fields, unread.gap);
   const key = `${from}\n${to}\n${kind}`;
-  const found = edges.get(key) ?? { from, to, kind, lines: [] };
-  found.lines.push(line);
+  const found = edges.get(key) ?? { from, to, kind, sites: [] };
+  found.sites.push(siteOf(unit, line));
   edges.set(key, found);
 }
 
@@ -483,7 +562,7 @@ for (const { unit, text } of texts) {
         functions.get(name) ??
         (group === undefined ? undefined : boundaryNode(group, 'function', name)) ??
         outside(`function ${name}`, { object_type: null, object_name: null, level: 'function', part: name });
-      edge(from, to, 'function', tokens[2].line);
+      edge(unit, to, 'function', tokens[2].line);
     }
     const performs = first === 'PERFORM' && second !== undefined;
     if (performs) {
@@ -504,13 +583,14 @@ for (const { unit, text } of texts) {
         const to =
           (target === undefined ? undefined : forms.get(`${target}|${second}`)) ??
           (target !== undefined && boundaryIds.has(target) ? boundaryNode(target, 'form', second) : undefined) ??
+          (target !== undefined && isUnread(target) ? unreadUnit(target, 'form', second) : undefined) ??
           outside(`${program ?? unit.object_name} / form ${second}`, {
             object_type: null,
             object_name: program ?? unit.object_name,
             level: 'form',
             part: second,
           });
-        edge(from, to, 'perform', tokens[1].line);
+        edge(unit, to, 'perform', tokens[1].line);
       }
     }
     const explicit = first === 'CALL' && second === 'METHOD';
@@ -528,13 +608,13 @@ for (const { unit, text } of texts) {
         if (!called) continue;
         const line = tokens[at].line;
         if (arrow === '=>') {
-          edge(from, staticMethod(owner, name, method), 'method', line);
+          edge(unit, staticMethod(owner, name, method), 'method', line);
         } else if (name === 'ME' && ownClass !== undefined) {
           const to = methods.get(`${owner}|${ownClass}|${method}`);
-          if (to !== undefined) edge(from, to, 'method', line);
-          else unresolved.push({ from, call: `me->${method.toLowerCase()}`, line, reason: 'not a method of the class in the corpus' });
+          if (to !== undefined) edge(unit, to, 'method', line);
+          else unresolved.push({ from, call: `me->${method.toLowerCase()}`, ...siteOf(unit, line), reason: 'not a method of the class in the corpus' });
         } else {
-          unresolved.push({ from, call: `${name.toLowerCase()}->${method.toLowerCase()}`, line, reason: 'an instance reference: its class is known at run time' });
+          unresolved.push({ from, call: `${name.toLowerCase()}->${method.toLowerCase()}`, ...siteOf(unit, line), reason: 'an instance reference: its class is known at run time' });
         }
         at += 2;
         continue;
@@ -545,7 +625,7 @@ for (const { unit, text } of texts) {
       const bare = (explicit && at === 2) || (tokens[at + 1]?.v === '(' && tokens[at + 1].glued);
       if (!bare) continue;
       const to = methods.get(`${owner}|${ownClass}|${name}`);
-      if (to !== undefined) edge(from, to, 'method', tokens[at].line);
+      if (to !== undefined) edge(unit, to, 'method', tokens[at].line);
     }
   }
 }
@@ -566,8 +646,9 @@ for (const unit of units) {
   const to =
     forms.get(`PROG ${program}|${form}`) ??
     (boundaryIds.has(`PROG ${program}`) ? boundaryNode(`PROG ${program}`, 'form', form) : undefined) ??
+    (isUnread(`PROG ${program}`) ? unreadUnit(`PROG ${program}`, 'form', form) : undefined) ??
     outside(`${program} / form ${form}`, { object_type: null, object_name: program, level: 'form', part: form });
-  edge(unit.unit, to, 'logical-database', 1);
+  edge(unit, to, 'logical-database', 1);
 }
 
 const graph = {
@@ -578,6 +659,7 @@ const graph = {
   edges: [...edges.values()],
   unresolved,
   incomplete_units: incompleteUnits,
+  gaps,
 };
 const saved = await call(
   'WriteResource',
@@ -600,13 +682,22 @@ const sliceOf = (object) => {
   if (!slices.has(object)) slices.set(object, { object, in_corpus: false, units: 0, calls: [], called_by: [] });
   return slices.get(object);
 };
+/** The gaps a slice shows: its object's, and those of the targets its units call. */
+const sliceGaps = new Map();
+const addGap = (object, gap) => sliceGaps.set(object, (sliceGaps.get(object) ?? new Set()).add(gap));
 for (const node of graph.nodes) {
-  const slice = sliceOf(objectOfUnit(node.id));
+  const object = objectOfUnit(node.id);
+  const slice = sliceOf(object);
   slice.units += 1;
-  if (node.in_corpus !== false) slice.in_corpus = true;
+  if (node.in_corpus !== false || objectIds.has(object)) slice.in_corpus = true;
+  else if (node.unread) slice.unread = true;
+  if (node.unread) addGap(object, unreadNodes.get(node.id));
+  for (const gap of gapsOf.get(object) ?? []) addGap(object, gap);
 }
 for (const edge of graph.edges) {
-  sliceOf(objectOfUnit(edge.from)).calls.push(edge);
+  const gap = unreadNodes.get(edge.to);
+  if (gap !== undefined) addGap(objectOfUnit(edge.from), gap);
+  sliceOf(objectOfUnit(edge.from)).calls.push(gap === undefined ? edge : { ...edge, unread: true });
   sliceOf(objectOfUnit(edge.to)).called_by.push(edge);
 }
 for (const each of unresolved) sliceOf(objectOfUnit(each.from)).calls.push({ ...each, unresolved: true });
@@ -616,7 +707,12 @@ const sliceUris = await inLanes(sliceList, async (slice, key) => {
     'WriteResource',
     {
       kind: 'transfer',
-      text: JSON.stringify({ corpus: index.corpus, graph_uri: saved.uri, ...slice }),
+      text: JSON.stringify({
+        corpus: index.corpus,
+        graph_uri: saved.uri,
+        ...slice,
+        ...(sliceGaps.has(slice.object) ? { gaps: gaps.filter((gap) => sliceGaps.get(slice.object).has(gap)) } : {}),
+      }),
       description: `${index.corpus} / call graph of ${slice.object}: its calls and its callers`,
       mime_type: 'application/json',
     },
@@ -631,9 +727,15 @@ const entries = sliceList.map((slice, at) => ({
   called_by: slice.called_by.length,
   uri: sliceUris[at],
   in_corpus: slice.in_corpus,
+  unread: slice.unread === true,
 }));
-// What the corpus calls but did not read: listed apart, so the overview
-// stays the corpus's own objects.
+/** The objects the corpus could not read though its units call them: each with its callers and why. */
+const unreadEntries = entries
+  .filter((entry) => entry.unread)
+  .map(({ object, called_by, uri }) => ({ object, called_by, uri, gaps: gaps.filter((gap) => sliceGaps.get(object).has(gap)) }));
+const outsideEntries = entries.filter((entry) => !entry.in_corpus && !entry.unread);
+// What the corpus calls outside it: listed apart, so the overview stays the
+// corpus's own objects and those it could not read.
 const outsideList = await call(
   'WriteResource',
   {
@@ -641,7 +743,7 @@ const outsideList = await call(
     text: JSON.stringify({
       corpus: index.corpus,
       graph_uri: saved.uri,
-      objects: entries.filter((entry) => !entry.in_corpus).map(({ in_corpus, units, calls, ...entry }) => entry),
+      objects: outsideEntries.map(({ in_corpus, unread, units, calls, ...entry }) => entry),
     }),
     description: `${index.corpus} / call graph outside the corpus: each object called, with the URI of its callers`,
     mime_type: 'application/json',
@@ -656,7 +758,13 @@ const overview = await call(
       corpus: index.corpus,
       graph_uri: saved.uri,
       outside_uri: outsideList.uri,
-      objects: entries.filter((entry) => entry.in_corpus).map(({ in_corpus, ...entry }) => entry),
+      objects: entries
+        .filter((entry) => entry.in_corpus)
+        .map(({ in_corpus, unread, ...entry }) => ({
+          ...entry,
+          ...(gapsOf.has(entry.object) ? { gaps: gapsOf.get(entry.object).length } : {}),
+        })),
+      unread: unreadEntries,
     }),
     description: `${index.corpus} / call graph overview: each object with the URI of its calls and callers`,
     mime_type: 'application/json',
@@ -671,19 +779,20 @@ return {
   nodes: graph.nodes.length,
   edges: graph.edges.length,
   unresolved: unresolved.length,
+  gaps: gaps.length,
   stored_in: `Stored in 3 resources of this session; read ${overview.uri} first.`,
   resources: [
     {
       uri: overview.uri,
-      holds: `the call graph overview, small: the ${entries.filter((entry) => entry.in_corpus).length} objects of the corpus, each with its units, calls and callers counted and the URI of its slice — its calls and the calls to it`,
+      holds: `the call graph overview, small: the ${entries.filter((entry) => entry.in_corpus).length} objects of the corpus, each with its units, calls and callers counted and the URI of its slice — its calls and the calls to it${unreadEntries.length === 0 ? '' : `; and the ${unreadEntries.length} objects they call that the corpus could not read`}`,
     },
     {
       uri: outsideList.uri,
-      holds: `the ${entries.filter((entry) => !entry.in_corpus).length} objects the corpus calls but did not read, each with its callers counted and the URI of its slice`,
+      holds: `the ${outsideEntries.length} objects the corpus calls outside it, each with its callers counted and the URI of its slice`,
     },
     {
       uri: saved.uri,
-      holds: `the call graph, whole: ${graph.nodes.length} units, ${graph.edges.length} calls between them, ${unresolved.length} calls through an instance reference not resolved`,
+      holds: `the call graph, whole: ${graph.nodes.length} units, ${graph.edges.length} calls between them, ${unresolved.length} calls through an instance reference not resolved, and the ${gaps.length} gaps of the corpus, code it could not read`,
     },
   ],
   next: [

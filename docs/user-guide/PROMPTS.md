@@ -373,8 +373,8 @@ Read the logs no tool reads: application log messages (SLG1) and background job 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `lognumbers`: The log numbers, as SLG1 shows them (leading zeros may be left out).
 - `object`: The log object.
-- `subobject`: The log subobject, or a pattern with *.
-- `external_id`: The external number, or a pattern with *.
+- `subobject`: The log subobject, or a pattern with *; _ and % in it are themselves.
+- `external_id`: The external number, or a pattern with *; _ and % in it are themselves.
 - `from`: The earliest log date, YYYY-MM-DD.
 - `to`: The latest log date, YYYY-MM-DD.
 - `user`: The user who wrote the log.
@@ -387,7 +387,7 @@ Read the logs no tool reads: application log messages (SLG1) and background job 
 Read the long texts no tool reads: object documentation and message long texts (SE61), and SAPscript texts (SO10 and the long texts of documents), through a helper class. One run of the library script read-documentation.js.
 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
-- `documents`: The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (else any).
+- `documents`: The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (without it: where SQL is read, the newest active version of either, E before T in the same version; in the helper class E, as DOCU_GET reads by default, so a document with a T version only is found by SQL alone).
 - `messages`: Message long texts, each { class, number, language? }: the message class and the message number; read as the document NA <class><number>.
 - `language`: The one-letter SAP language key of every document that names none.
 - `package`: The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
@@ -496,7 +496,7 @@ Excerpts a corpus's stored code by unit, include, line range or text, from the s
 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `index` (required): The URI of the corpus index the corpus script answered (index_uri).
-- `take` (required): What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS <class> / method <method>`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored.
+- `take` (required): What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS <class> / method <method>`); include, an include's name, with its namespace where it has one (`/NS/INC`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored.
 - `format`: How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line `# <unit>` and then one line per line taken, `<INCLUDE>:<line> <text>` (`+<unit line> <text>` where no include is known), the shortest form to read or quote.
 
 #### `analysis-classes`

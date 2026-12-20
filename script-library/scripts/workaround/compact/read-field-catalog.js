@@ -16,7 +16,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { objects: [{ name, object_type?, description?, fields: [{ name, key?, data_element?, type?, length?, decimals?, include?, level?, text?, position, offset, domain?, check_table?, internal_type, internal_length, output_length, reference?, conversion_exit?, lowercase?, labels?, fixed_values? }], includes? } or { name, missing }], class_name, deleted }: per object its fields in order, the list's facts with the catalog's added (labels short, medium, long and heading; fixed values each { low, high?, text }); missing says why an object has no catalog. It is stored unit by unit, each object's field catalog a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { objects: [{ name, object_type?, description?, fields: [{ name, key?, data_element?, type?, length?, decimals?, include?, level?, text?, position, offset, domain?, check_table?, internal_type, internal_length, output_length, reference?, conversion_exit?, lowercase?, labels?, fixed_values?, fixed_values_unread? }], includes?, unread? } or { name, missing, unread? }], class_name, deleted, delete_failed? }: per object its fields in order, the list's facts with the catalog's added (labels short, medium, long and heading; fixed values each { low, high?, text }); missing says why an object has neither; unread names the half of an object that was not read, the field list or the catalog, with why, its fields then holding the facts of the other; fixed_values_unread says why a field that has fixed values is without them; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each object's field catalog a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -25,7 +25,8 @@
  *     "stored": {"type": "integer"},
  *     "refused": {"type": "array"},
  *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"}
+ *     "deleted": {"type": "boolean"},
+ *     "delete_failed": {"type": "string"}
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "class_name", "deleted"]
  * }
@@ -52,7 +53,7 @@ const UNITS = {
   objects: {
     list: true,
     unit: (object) => object.name,
-    holds: (object) => `the field catalog of ${object.name}: ${object.fields === undefined ? `missing, ${oneLine(object.missing ?? 'not read')}` : `${object.fields.length} fields`}`,
+    holds: (object) => `the field catalog of ${object.name}: ${object.fields === undefined ? `missing, ${oneLine(object.missing ?? 'not read')}` : `${object.fields.length} fields${object.unread === undefined ? '' : `, not read: ${oneLine(object.unread.join('; '))}`}`}`,
   },
 };
 
@@ -198,41 +199,6 @@ async function call(tool, input, key) {
   return text.startsWith('{') ? JSON.parse(text) : { output: text };
 }
 
-/** The largest row count SAP's SQL read accepts. */
-const MOST_ROWS = 2147483646;
-
-/**
- * Every row of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for `expected` rows and, when SAP counts
- * more, reads again for all of them.
- */
-async function sqlRows(sql, expected, key) {
-  let rows = Math.min(Math.max(1, expected), MOST_ROWS);
-  for (;;) {
-    const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' }, { session: key ?? 0 });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
-    }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (listed.length < rows || rows >= MOST_ROWS || (typeof total === 'number' && total <= listed.length)) return listed;
-    rows = Math.min(typeof total === 'number' ? total : rows * 2, MOST_ROWS);
-  }
-}
-
-/** A field of an SQL row, as text without its trailing blanks. */
-function cell(row, name) {
-  return String(row?.[name] ?? row?.[name.toLowerCase()] ?? '').trimEnd();
-}
-
 // ---- the helper class --------------------------------------------------------
 
 /** A helper class name that says what it is, unlikely to meet another's: 8 hex digits. */
@@ -246,8 +212,10 @@ function helperName(kind) {
  * Creates the class `className` with `source` (written under the lock it
  * takes and releases), activates and runs it, and hands its console output
  * to `read`; releases a lock still held and deletes the class at the end,
- * also when a step failed. An error says whether the class was deleted,
- * and names it when it was not.
+ * also when a step failed. It answers what `read` made of the output and
+ * the facts of the class: its name and whether it was deleted, with the
+ * words of a deletion that failed. A failed step is an error, which says
+ * whether the class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
   let created = false;
@@ -289,10 +257,12 @@ async function inHelperClass(className, source, description, read) {
     const left = deleteFailure === undefined ? (created ? `; the helper class ${className} was deleted` : '') : `; the helper class ${className} could not be deleted: ${deleteFailure?.message ?? deleteFailure}`;
     throw new Error(`${failure?.message ?? failure}${left}`);
   }
-  if (deleteFailure !== undefined) {
-    throw new Error(`the helper class ${className} could not be deleted: ${deleteFailure?.message ?? deleteFailure}`);
-  }
-  return result;
+  return { result, helper: { class_name: className, ...deletion(deleteFailure) } };
+}
+
+/** What became of the helper class, as the answer says it: deleted, or left with the words of the deletion that failed. */
+function deletion(failure) {
+  return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
 }
 
 // ---- the field lists ---------------------------------------------------------
@@ -311,9 +281,9 @@ async function fieldLists() {
       const at = next;
       next += 1;
       try {
-        lists[at] = await readFields(names[at], key);
-      } catch {
-        lists[at] = undefined;
+        lists[at] = { list: await readFields(names[at], key) };
+      } catch (error) {
+        lists[at] = { failed: String(error?.message ?? error) };
       }
     }
   };
@@ -339,6 +309,9 @@ const FACTS = ['position', 'offset', 'domname', 'checktable', 'inttype', 'intlen
 /** A field's labels, each on its own line after the field: S short, M medium, L long, H heading, T the field text. */
 const LABELS = { S: 'scrtext_s', M: 'scrtext_m', L: 'scrtext_l', H: 'reptext', T: 'fieldtext' };
 
+/** `text` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => `'${String(text).split("'").join("''")}'`;
+
 /**
  * The helper class: for each object (`O<index>`) DDIF_FIELDINFO_GET with
  * DO_NOT_WRITE (`C<subrc>`), then each field (`F<lfieldname>;<facts>`), its
@@ -349,7 +322,7 @@ function helperSource(className) {
   const lower = className.toLowerCase();
   const reads = names.flatMap((name, index) => [
     `    out->write( |${MARK}O${index}| ).`,
-    `    catalog_of( object = '${name}' out = out ).`,
+    `    catalog_of( object = ${literal(name)} out = out ).`,
   ]);
   return [
     `CLASS ${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.`,
@@ -357,7 +330,7 @@ function helperSource(className) {
     '    INTERFACES if_oo_adt_classrun.',
     '  PRIVATE SECTION.',
     '    METHODS catalog_of IMPORTING object TYPE ddobjname out TYPE REF TO if_oo_adt_classrun_out.',
-    `    DATA language TYPE sy-langu VALUE '${language}'.`,
+    `    DATA language TYPE sy-langu VALUE ${literal(language)}.`,
     'ENDCLASS.',
     '',
     `CLASS ${lower} IMPLEMENTATION.`,
@@ -395,6 +368,9 @@ function helperSource(className) {
     '          IMPORTING dfies_wa = single',
     '          TABLES fixed_values = values',
     '          EXCEPTIONS not_found = 1 internal_error = 2 OTHERS = 3.',
+    '        IF sy-subrc <> 0.',
+    `          out->write( |${MARK}N{ sy-subrc }| ).`,
+    '        ENDIF.',
     '        LOOP AT values INTO value.',
     `          out->write( |${MARK}V{ value-low };{ value-high };{ value-option };{ value-ddtext }| ).`,
     '        ENDLOOP.',
@@ -461,6 +437,8 @@ function readOutput(output) {
       }
     } else if (kind === 'T' && field !== undefined) {
       field.dfies.text = text.trimEnd();
+    } else if (kind === 'N' && field !== undefined) {
+      field.fixed_values_unread = refusalOf(text.trim());
     } else if (kind === 'V' && field !== undefined) {
       const [low, high, , ...words] = text.split(';');
       const value = { low: String(low ?? '').trimEnd() };
@@ -481,9 +459,23 @@ const REFUSALS = {
   3: 'DDIF_FIELDINFO_GET failed',
 };
 
-/** One object's answer: the list's fields with the catalog's facts added, in the list's order. */
-function objectOf(name, list, catalog) {
-  if (catalog.subrc !== undefined) return { name, missing: REFUSALS[Number(catalog.subrc)] ?? `DDIF_FIELDINFO_GET answered sy-subrc ${catalog.subrc}` };
+/** Why DDIF_FIELDINFO_GET refused, from its sy-subrc. */
+function refusalOf(subrc) {
+  return REFUSALS[Number(subrc)] ?? `DDIF_FIELDINFO_GET answered sy-subrc ${subrc}`;
+}
+
+/**
+ * One object's answer: the list's fields with the catalog's facts added, in
+ * the list's order. A half that was not read is named in `unread`, and the
+ * other kept; without both the object is missing.
+ */
+function objectOf(name, { list, failed }, catalog) {
+  const unread = failed === undefined ? [] : [`the field list: ${failed}`];
+  if (catalog.subrc !== undefined) {
+    const refusal = refusalOf(catalog.subrc);
+    if (list === undefined) return { name, missing: refusal, unread };
+    unread.push(`the catalog: ${refusal}`);
+  }
   const byName = new Map(catalog.fields.map((row) => [row.name, row]));
   const merged = [];
   const answer = { name };
@@ -513,18 +505,18 @@ function objectOf(name, list, catalog) {
     if (dfies.text !== undefined && dfies.text !== '') own.text = dfies.text;
     merged.push({ ...own, ...facts });
   }
+  if (unread.length > 0) answer.unread = unread;
   answer.fields = merged;
   if (list !== undefined && Array.isArray(list.includes) && list.includes.length > 0) answer.includes = list.includes;
   return answer;
 }
 
 const className = helperName('RFD');
-const [lists, catalogs] = await Promise.all([
+const [lists, { result: catalogs, helper }] = await Promise.all([
   fieldLists(),
   inHelperClass(className, helperSource(className), 'Temporary: reads a field catalog', readOutput),
 ]);
 return stored({
   objects: names.map((name, at) => objectOf(name, lists[at], catalogs[at])),
-  class_name: className,
-  deleted: true,
+  ...helper,
 });

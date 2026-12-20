@@ -13,7 +13,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "Resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. unread names a class that could not be read, with SAP's words. The overview is plain text; every declaration in it carries its line in the definition resource, and every unit of code the URI of its resource.",
+ *   "description": "Resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. unread names a class whose metadata, outline or main source could not be read, with SAP's words; a unit whose lines were not all read is described as incomplete code, or not written where none were, and the class's overview and the index name it in gaps. The overview is plain text; every declaration in it carries its line in the definition resource, and every unit of code the URI of its resource.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -54,9 +54,50 @@ const setName =
 const readMetadata = async (name, key) =>
   String((await call('HandlerGet', { object_type: 'CLASS', class_name: name, part: 'metadata' }, key)).metadata ?? '');
 
-/** The outline's parts view: every element with its include and lines. */
-const readParts = (type, name, key) =>
-  call('HandlerGetPartial', { object_type: type === 'CLAS' ? 'CLASS' : 'INTERFACE', object_name: name, view: 'parts' }, key);
+/**
+ * The elements of a class or an interface, from its outline's index view:
+ * their lines, no declaration text — the parts view reads the sources for
+ * those, and the script reads the sources itself. Each element { type, name,
+ * scope, include, first_line, last_line, side }; one SAP places nowhere has
+ * no lines. The index lists the two blocks of a class one after the other,
+ * its definition first; any other element is implementation where it lies in
+ * a class's implementation block.
+ */
+async function readElements(type, name, key) {
+  const index = await callJson(
+    'HandlerGetPartial',
+    { object_type: type === 'CLAS' ? 'CLASS' : 'INTERFACE', object_name: name, view: 'index' },
+    key,
+  );
+  const elements = index.elements.map((element) => ({
+    type: element.type,
+    name: element.name,
+    scope: element.scope ?? [],
+    include: index.includes[element.include],
+    first_line: element.first_line,
+    last_line: element.last_line,
+  }));
+  const defined = new Set();
+  const implementations = [];
+  for (const element of elements) {
+    if (element.first_line === undefined || (element.type !== 'CLAS/OC' && element.type !== 'CLAS/OCL')) continue;
+    const block = `${element.type} ${element.name}`;
+    if (defined.has(block)) implementations.push(element);
+    defined.add(block);
+  }
+  const implemented = (element) =>
+    implementations.some(
+      (block) =>
+        block.include === element.include &&
+        block.first_line <= element.first_line &&
+        element.last_line <= block.last_line,
+    );
+  return elements.map((element) =>
+    element.first_line === undefined
+      ? element
+      : { ...element, side: implemented(element) ? 'implementation' : 'definition' },
+  );
+}
 
 /** The source of one include of a class: `main` or a local include. */
 const INCLUDE_READS = {
@@ -90,6 +131,13 @@ async function call(tool, input, key) {
     }
     return structured.data;
   }
+  return JSON.parse(textOf(answer));
+}
+
+/** A tool's answer, its text as JSON. Throws on an error. */
+async function callJson(tool, input, key) {
+  const answer = await mcp.call(tool, input, { session: key });
+  if (answer.isError) throw new Error(`${tool}: ${textOf(answer)}`);
   return JSON.parse(textOf(answer));
 }
 
@@ -435,7 +483,7 @@ function componentsOf(elements, lines, block, owner) {
   for (const element of elements) {
     const kind = COMPONENT_KINDS[codeOf(element.type)];
     if (kind === undefined || kind === 'friend') continue;
-    if (element.address?.side === 'implementation') continue;
+    if (element.side === 'implementation') continue;
     if (typeof element.first_line !== 'number') continue;
     const statement = statementAt(lines, element.first_line);
     const declared = declarationOf(statement, element.name.includes('~') ? element.name.split('~')[1] : element.name);
@@ -488,22 +536,32 @@ function packageOf(xml) {
   return attribute(xml.slice(at), 'adtcore:name');
 }
 
+/** What was not read of a class, in the form of a corpus's gaps. */
+const gapOf = (name, part, code, message) => ({ object_type: 'CLAS/OC', object_name: name, part, code, message });
+
 const read = await inLanes(classNames, async (name, key) => {
   try {
     const metadata = await readMetadata(name, key);
-    const parts = await readParts('CLAS', name, key);
+    const elements = await readElements('CLAS', name, key);
     const texts = {};
     const gaps = [];
+    // The includes whose source was not read though the class has them.
+    const unreadIncludes = new Set();
     for (const [kind, readInclude] of Object.entries(INCLUDE_READS)) {
       try {
         texts[kind] = linesOf(await readInclude(name, key));
       } catch (error) {
-        // A class without the include: SAP answers 404, and there is nothing to read.
+        // Without its main source the class is not read: no unit of it is told complete.
+        if (kind === 'main') throw error;
         texts[kind] = [];
-        if (!isNotFound(error)) gaps.push(`${INCLUDE_LABELS[kind]}: not read (${sapWords(error)})`);
+        // A class without the local include: SAP answers 404, its outline
+        // names nothing there, and there is nothing to read.
+        if (isNotFound(error) && !elements.some((element) => includeKind(element.include) === kind)) continue;
+        unreadIncludes.add(kind);
+        gaps.push(gapOf(name, INCLUDE_LABELS[kind], 'include_not_read', sapWords(error)));
       }
     }
-    return { name, metadata, elements: parts.elements ?? [], texts, gaps };
+    return { name, metadata, elements, texts, gaps, unreadIncludes };
   } catch (error) {
     return { name, failed: sapWords(error) };
   }
@@ -524,10 +582,10 @@ const interfaceNames = [
 ];
 const interfaceList = await inLanes(interfaceNames, async (name, key) => {
   try {
-    const parts = await readParts('INTF', name, key);
+    const listed = await readElements('INTF', name, key);
     const lines = linesOf(await readInterface(name, key));
-    const elements = (parts.elements ?? []).filter((element) => element.type !== 'INTF/OI');
-    const container = (parts.elements ?? []).find((element) => element.type === 'INTF/OI');
+    const elements = listed.filter((element) => element.type !== 'INTF/OI');
+    const container = listed.find((element) => element.type === 'INTF/OI');
     const block = container === undefined ? undefined : { first: container.first_line, last: container.last_line };
     return { name, lines, components: componentsOf(elements, lines, block, `INTF ${name}`) };
   } catch (error) {
@@ -563,12 +621,44 @@ for (const each of classes) {
 function unitsOf(each) {
   const { name, elements, texts } = each;
   const units = [];
-  const unit = (level, part, include, ranges, extra = {}) => {
+  const gaps = [...each.gaps];
+  /**
+   * The lines of `ranges` (each with its include's `kind`) the sources read
+   * hold, and those they do not: a range the source ends in is in both, cut
+   * at its last line.
+   */
+  const cutAtSource = (ranges) => {
+    const held = [];
+    const missing = [];
+    for (const range of ranges) {
+      const lines = texts[range.kind];
+      // The text after the last line break is no line that came.
+      const came = lines.at(-1) === '' ? lines.length - 1 : lines.length;
+      if (each.unreadIncludes.has(range.kind)) missing.push(range);
+      else if (range.last <= came) held.push(range);
+      else if (range.first > came) missing.push(range);
+      else {
+        held.push({ ...range, last: came });
+        missing.push({ ...range, first: came + 1 });
+      }
+    }
+    return { held, missing };
+  };
+  /** Names the ranges of a unit that were not read among the class's gaps. */
+  const unreadLines = (part, ranges) => {
+    if (ranges.length === 0) return;
+    const where = ranges.map((range) => `${INCLUDE_LABELS[range.kind]} ${range.first}-${range.last}`).join(', ');
+    gaps.push(gapOf(name, part, 'lines_not_read', where));
+  };
+  const unit = (level, part, include, ranges) => {
     const lines = texts[include];
     const segments = [];
     const pieces = [];
     let unitLine = 1;
-    for (const range of ranges) {
+    const { held, missing } = cutAtSource(ranges.map((range) => ({ ...range, kind: include })));
+    unreadLines(`${level} ${part}`, missing);
+    if (held.length === 0) return;
+    for (const range of held) {
       pieces.push(slice(lines, range.first, range.last));
       segments.push({ include: range.address, first_line: range.first, last_line: range.last, unit_line: unitLine });
       unitLine += range.last - range.first + 1;
@@ -580,16 +670,16 @@ function unitsOf(each) {
       include,
       text: pieces.join('\n'),
       lines: unitLine - 1,
+      complete: missing.length === 0,
       segments,
-      ...extra,
     });
   };
-  const container = elements.find((element) => element.type === 'CLAS/OC' && element.address?.side === 'definition');
+  const container = elements.find((element) => element.type === 'CLAS/OC' && element.side === 'definition');
   if (container !== undefined) {
     unit('definition', name, 'main', [{ first: container.first_line, last: container.last_line, address: container.include }]);
   }
   for (const element of elements) {
-    if (element.type !== 'CLAS/OM' || element.address?.side !== 'implementation') continue;
+    if (element.type !== 'CLAS/OM' || element.side !== 'implementation') continue;
     unit('method', element.name.toUpperCase(), 'main', [
       { first: element.first_line, last: element.last_line, address: element.include },
     ]);
@@ -604,25 +694,30 @@ function unitsOf(each) {
     if (kind === undefined || kind === 'main' || typeof element.first_line !== 'number') continue;
     const key = element.name.toUpperCase();
     const entry = locals.get(key) ?? { name: key, type: element.type, ranges: [] };
-    entry.ranges.push({ kind, first: element.first_line, last: element.last_line, address: element.include, side: element.address?.side });
+    entry.ranges.push({ kind, first: element.first_line, last: element.last_line, address: element.include, side: element.side });
     locals.set(key, entry);
   }
   for (const local of locals.values()) {
     local.ranges.sort((a, b) => (a.side === b.side ? 0 : a.side === 'definition' ? -1 : 1));
     const definition = local.ranges.find((range) => range.side === 'definition') ?? local.ranges[0];
-    const head = statementAt(texts[definition.kind], definition.first);
+    const declared = cutAtSource([definition]).held.length > 0;
+    const head = declared ? statementAt(texts[definition.kind], definition.first) : { text: 'its definition was not read' };
     const words = wordsOf(head.text);
     const forTesting = wordAfter(words, 'FOR') === 'TESTING';
     const inTests = local.ranges.some((range) => range.kind === 'testclasses');
     local.level = local.type === 'CLAS/ON' ? 'local interface' : forTesting || inTests ? 'test class' : 'local class';
     local.head = head.text;
+    local.declared = declared;
     local.for_testing = forTesting;
     for (const range of local.ranges) covered[range.kind].push(range);
     // A unit's ranges may sit in two includes: each segment names its own.
+    const { held, missing } = cutAtSource(local.ranges);
+    unreadLines(`${local.level} ${local.name}`, missing);
+    if (held.length === 0) continue;
     const lines = [];
     const segments = [];
     let unitLine = 1;
-    for (const range of local.ranges) {
+    for (const range of held) {
       lines.push(slice(texts[range.kind], range.first, range.last));
       segments.push({ include: range.address, first_line: range.first, last_line: range.last, unit_line: unitLine });
       unitLine += range.last - range.first + 1;
@@ -634,6 +729,7 @@ function unitsOf(each) {
       include: definition.kind,
       text: lines.join('\n'),
       lines: unitLine - 1,
+      complete: missing.length === 0,
       segments,
     });
   }
@@ -656,7 +752,7 @@ function unitsOf(each) {
     const address = `/sap/bc/adt/oo/classes/${name.toLowerCase()}/includes/${kind}`;
     unit('other code', `of the ${INCLUDE_LABELS[kind]}`, kind, kept.map((range) => ({ ...range, address })));
   }
-  return { units, locals: [...locals.values()] };
+  return { units, gaps, locals: [...locals.values()] };
 }
 
 const built = classes.map((each) => ({ ...each, ...unitsOf(each) }));
@@ -698,7 +794,7 @@ for (const user of built) {
 function overviewOf(each, uris, interfaceUris) {
   const { name, metadata, elements, texts, units, locals, gaps } = each;
   const main = texts.main;
-  const container = elements.find((element) => element.type === 'CLAS/OC' && element.address?.side === 'definition');
+  const container = elements.find((element) => element.type === 'CLAS/OC' && element.side === 'definition');
   const block = container === undefined ? undefined : { first: container.first_line, last: container.last_line };
   const definitionUnit = units.find((unit) => unit.level === 'definition');
   const lineInDefinition = (line) => (block === undefined ? line : line - block.first + 1);
@@ -727,7 +823,7 @@ function overviewOf(each, uris, interfaceUris) {
   const friends = elements.filter((element) => element.type === 'CLAS/OF').map((element) => element.name.toUpperCase());
   out.push(`friends: ${friends.length === 0 ? 'none' : friends.map((friend) => `${friend}${given(friend)}`).join(', ')}`);
   if (definitionUnit !== undefined) {
-    out.push(`definition (all sections, ${definitionUnit.lines} lines; "line N" below is its line N): ${uris.get(definitionUnit.unit)}`);
+    out.push(`definition (${definitionUnit.complete ? 'all sections' : 'incomplete'}, ${definitionUnit.lines} lines; "line N" below is its line N): ${uris.get(definitionUnit.unit)}`);
   }
   const ofKind = (kind) => components.filter((component) => component.kind === kind);
   const where = (component) => `line ${lineInDefinition(component.line)}`;
@@ -781,12 +877,13 @@ function overviewOf(each, uris, interfaceUris) {
   out.push('', 'methods (each with the resource of its implementation):');
   const implementations = new Map(
     elements
-      .filter((element) => element.type === 'CLAS/OM' && element.address?.side === 'implementation')
+      .filter((element) => element.type === 'CLAS/OM' && element.side === 'implementation')
       .map((element) => [element.name.toUpperCase(), element]),
   );
   const code = (methodName) => {
     const unit = units.find((each) => each.level === 'method' && each.part === methodName);
-    return unit === undefined ? 'no implementation in the class' : `code (${unit.lines} lines): ${uris.get(unit.unit)}`;
+    if (unit === undefined && implementations.has(methodName)) return 'its code was not read (see gaps)';
+    return unit === undefined ? 'no implementation in the class' : `${unit.complete ? 'code' : 'incomplete code'} (${unit.lines} lines): ${uris.get(unit.unit)}`;
   };
   const listedMethods = new Set();
   for (const component of ofKind('method')) {
@@ -815,7 +912,8 @@ function overviewOf(each, uris, interfaceUris) {
   for (const local of locals) {
     const unit = units.find((each) => each.unit === `CLAS ${name} / ${local.level} ${local.name}`);
     const where = local.ranges.map((range) => `${INCLUDE_LABELS[range.kind]} ${range.first}-${range.last}`).join(', ');
-    out.push(`  ${local.level} ${local.name}: ${local.head} (${where}) — code (${unit.lines} lines): ${uris.get(unit.unit)}`);
+    out.push(`  ${local.level} ${local.name}: ${local.head} (${where}) — ${unit === undefined ? 'its code was not read (see gaps)' : `${unit.complete ? 'code' : 'incomplete code'} (${unit.lines} lines): ${uris.get(unit.unit)}`}`);
+    if (!local.declared) continue;
     const definition = local.ranges.find((range) => range.side === 'definition') ?? local.ranges[0];
     const localElements = elements.filter((element) => element.scope.length > 0 && element.scope.at(-1).toUpperCase() === local.name);
     const localComponents = componentsOf(
@@ -828,7 +926,7 @@ function overviewOf(each, uris, interfaceUris) {
       out.push(`    ${component.kind} ${[component.visibility, component.level].filter((w) => w !== undefined).join(' ')} ${component.declaration}`);
     }
     for (const element of localElements) {
-      if (element.type === 'CLAS/OLD' && element.address?.side === 'implementation' && element.name.includes('~')) {
+      if (element.type === 'CLAS/OLD' && element.side === 'implementation' && element.name.includes('~')) {
         const [intf, comp] = element.name.toUpperCase().split('~');
         const declared = interfaceComponent(intf, comp);
         out.push(`    method ${element.name.toUpperCase()}${declared === undefined ? '' : `: ${declared.declaration}`}`);
@@ -859,7 +957,7 @@ function overviewOf(each, uris, interfaceUris) {
       out.push(`  ${user}${found.name === name ? '' : ` through ${found.name}`}: ${found.where.join(', ')}`);
     }
   }
-  if (gaps.length > 0) out.push('', 'gaps:', ...gaps.map((gap) => `  ${gap}`));
+  if (gaps.length > 0) out.push('', 'gaps:', ...gaps.map((gap) => `  ${gap.part}: not read (${gap.message})`));
   return { text: out.join('\n'), description, components };
 }
 
@@ -874,17 +972,20 @@ const interfaceUris = new Map(
   ),
 );
 
+/** What a unit's resource holds: its full code, or incomplete code. */
+const holdsOfUnit = (unit) => (unit.complete ? 'full code' : 'incomplete code');
+
 const written = await inLanes(built, async (each, key) => {
   const uris = new Map();
   const resources = [];
   for (const unit of each.units) {
-    const description = `${unit.unit}: full code`;
+    const description = `${unit.unit}: ${holdsOfUnit(unit)}`;
     const uri = await write(unit.text, description, 'text/plain', key);
     uris.set(unit.unit, uri);
     const where = unit.segments.map((segment) => `${segment.first_line}-${segment.last_line}`).join(', ');
     resources.push({
       uri,
-      holds: `${unit.unit}: its full code, ${unit.lines} lines (${INCLUDE_LABELS[unit.include]} lines ${where})`,
+      holds: `${unit.unit}: its ${holdsOfUnit(unit)}, ${unit.lines} lines (${INCLUDE_LABELS[unit.include]} lines ${where})`,
     });
   }
   const unitsUri = await write(
@@ -893,13 +994,13 @@ const written = await inLanes(built, async (each, key) => {
       object_name: each.name,
       units: each.units.map((unit) => ({
         uri: uris.get(unit.unit),
-        description: `${unit.unit}: full code`,
+        description: `${unit.unit}: ${holdsOfUnit(unit)}`,
         unit: unit.unit,
         object_type: 'CLAS/OC',
         object_name: each.name,
         level: unit.level,
         part: unit.part,
-        complete: true,
+        complete: unit.complete,
         segments: unit.segments,
       })),
     }),
@@ -927,7 +1028,7 @@ const written = await inLanes(built, async (each, key) => {
     resources: [
       {
         uri: overviewUri,
-        holds: `CLAS ${each.name} overview${overview.description ? ` (${overview.description})` : ''}: package, superclass, interfaces, friends, ${count('attribute')} attributes, ${count('constant')} constants, ${count('type')} types, ${count('alias')} aliases, ${methods} method implementations with their declarations, ${locals} local and test classes, the uses among the given classes; each line with the URI of its code`,
+        holds: `CLAS ${each.name} overview${overview.description ? ` (${overview.description})` : ''}: package, superclass, interfaces, friends, ${count('attribute')} attributes, ${count('constant')} constants, ${count('type')} types, ${count('alias')} aliases, ${methods} method implementations with their declarations, ${locals} local and test classes, the uses among the given classes${each.gaps.length > 0 ? `, ${each.gaps.length} gaps` : ''}; each line with the URI of its code`,
       },
       ...resources,
     ],
@@ -952,6 +1053,7 @@ const indexUri = await write(
       implemented_by: implementers.get(each.name) ?? [],
     })),
     unread: notRead,
+    gaps: built.flatMap((each) => each.gaps),
   }),
   `${setName} / corpus index`,
   'application/json',

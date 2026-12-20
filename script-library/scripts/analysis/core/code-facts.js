@@ -1,15 +1,17 @@
 /**
  * @script code-facts
  * @description Extracts the facts a specification is written from out of a corpus's code — the
- * inputs (selection screen fields, parameters of function modules and public methods, files read), the
- * database tables with their access, the messages, the authorization checks, the external calls
- * (RFC, SUBMIT, transactions, update task), every call of a function module, the calls into
+ * inputs (selection screen fields with their texts, parameters of function modules and public
+ * methods, files read), the database tables with their access, the fields named of them with
+ * description, data element, type and key, the messages with their texts, the authorization checks,
+ * the external calls (RFC, SUBMIT, transactions, update task), every call of a function module, the calls into
  * enhancements (BAdIs, customer functions), the outputs (lists, ALV, files, forms, mail, IDocs),
  * the events in their order with what each calls, the conditions and the screens — and builds one
  * finished table of each: object, unit, include, line number and the statement as written. The
  * script itself collects all the data: it reads every unit of the corpus from this session's
- * resources and takes each statement apart; the index of the corpus is all it needs, and the
- * tables are ready to write from; stores them in session resources, one per table, returns their
+ * resources and takes each statement apart, and reads from SAP the text elements, the message
+ * classes and the fields of the tables the rows need, each once; the index of the corpus is all it
+ * needs, and the tables are ready to write from; stores them in session resources, one per table, returns their
  * URIs.
  * @input {
  *   "type": "object",
@@ -21,7 +23,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the tables, their counts and how far they go (evidence). overview_uri, to read first: each table with its URI, its rows and their kinds, and per object how many rows of each table it has, its database tables by access, authorization objects and message classes. Each table is a resource of its own, { corpus, table, columns, macros, rows }, one row a line, absent where it has no row: inputs, data, messages, authorizations, external_calls, function_calls, enhancement_calls, outputs, flow, conditions, screens. Every row has object, unit, include, line and code, the statement as written (of a chain, its keyword and the one part), in_development: true on a line the development modified in a standard object, then the table's own columns, which `columns` explains; dynamic: true where a name is held in a variable, the name then null; macro where the statement stands in a macro's definition, the places that call the macro under `macros`. facts_uri: the same list of tables with every macro, for a script. gaps_uri, where something is missing: what and why — code the corpus does not hold, a database write whose table the code alone cannot prove, a message without a known class, a BAdI the code does not name. counts: the rows by table. resources lists each resource with a line saying what it holds, and next the steps that read on.",
+ *   "description": "The URIs of the tables, their counts and how far they go (evidence). overview_uri, to read first: each table with its URI, its rows and their kinds, and per object how many rows of each table it has, its database tables by access, authorization objects and message classes. Each table is a resource of its own, { corpus, table, columns, macros, rows }, one row a line, absent where it has no row: inputs, data, fields, messages, authorizations, external_calls, function_calls, enhancement_calls, outputs, flow, conditions, screens. Every row has object, unit, include, line and code, the statement as written (of a chain, its keyword and the one part), in_development: true on a line the development modified in a standard object, then the table's own columns, which `columns` explains; dynamic: true where a name is held in a variable, the name then null; macro where the statement stands in a macro's definition, the places that call the macro under `macros`. A row of fields is a field of a table the code names, with what the dictionary says of it and every place that names it. facts_uri: the same list of tables with every macro, for a script. gaps_uri, where something is missing: what and why — code the corpus does not hold, a database write whose table the code alone cannot prove, a message without a known class, a BAdI the code does not name, a text, message class or table SAP did not answer, with SAP's message. counts: the rows by table. resources lists each resource with a line saying what it holds, and next the steps that read on.",
  *   "properties": {
  *     "evidence": {"type": "string", "description": "What the run established, from its own counts: what is missing first, the code read, the rows found, and where its knowledge ends."},
  *     "overview_uri": {"type": "string"},
@@ -37,6 +39,11 @@
  * }
  * @calls ReadResource
  * @calls WriteResource
+ * @calls [GetTextElements]
+ * @calls [GetMessageClass]
+ * @calls [GetDdicFields]
+ * @calls [CreateReadEnvelope]
+ * @calls [ExecuteReadEnvelope]
  * @set core
  * @group analysis
  */
@@ -88,6 +95,177 @@ async function inLanes(items, work) {
   await Promise.all(lanes);
   return results;
 }
+
+// ---- what SAP is read for: texts and the dictionary --------------------------
+
+/** A text of XML without its escapes: the five named ones and the numbered. */
+function unescaped(text) {
+  const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+  return text
+    .split('&')
+    .map((part, at) => {
+      const end = part.indexOf(';');
+      if (at === 0 || end === -1) return at === 0 ? part : `&${part}`;
+      const name = part.slice(0, end);
+      const code = name.startsWith('#x') ? Number.parseInt(name.slice(2), 16) : name.startsWith('#') ? Number.parseInt(name.slice(1), 10) : Number.NaN;
+      const sign = NAMED[name] ?? (Number.isNaN(code) ? `&${name};` : String.fromCodePoint(code));
+      return sign + part.slice(end + 1);
+    })
+    .join('');
+}
+
+/** The message in SAP's exception document `xml`, undefined where the text holds none. */
+function messageIn(xml) {
+  for (const name of ['localizedMessage', 'message']) {
+    const start = xml.indexOf(`<${name}`);
+    const open = start === -1 ? -1 : xml.indexOf('>', start);
+    const end = open === -1 ? -1 : xml.indexOf(`</${name}>`, open);
+    if (end !== -1 && xml.slice(open + 1, end).trim() !== '') return unescaped(xml.slice(open + 1, end)).trim();
+  }
+  return undefined;
+}
+
+/**
+ * Why something was not read, as a sentence: what `text` says before a tool's
+ * failure, then SAP's own message out of it, in place of the failure's JSON
+ * or SAP's exception document.
+ */
+function sapWords(text) {
+  const brace = text.indexOf('{');
+  const at = brace === -1 ? text.indexOf('<') : brace;
+  if (at === -1) return text;
+  const own = text.slice(at).split('\n')[0];
+  let failure;
+  try {
+    failure = JSON.parse(own);
+  } catch {
+    const said = messageIn(text.slice(at));
+    return said === undefined ? text : text.slice(0, at) + said;
+  }
+  const plain = (each) => (typeof each === 'string' && each !== '' ? (messageIn(each) ?? (each.startsWith('<') ? undefined : each)) : undefined);
+  const said = (failure.messages ?? []).map((each) => plain(each.text)).filter((each) => each !== undefined);
+  const words = said.length > 0 ? said.join('; ') : (messageIn(String(failure.raw_body ?? '')) ?? plain(failure.message) ?? (failure.status === undefined ? undefined : `SAP answered ${failure.status}`));
+  return words === undefined ? text : text.slice(0, at) + words;
+}
+
+/** The data of `tool`'s answer: the structured data, else its text as JSON. Throws on an error. */
+function dataOf(tool, answer) {
+  if (answer.isError) throw new Error(`${tool}: ${textOf(answer)}`);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    if (structured.kind !== 'answer') {
+      throw new Error(`${tool}: ${JSON.stringify(structured.errors ?? structured)}`);
+    }
+    return structured.data;
+  }
+  return JSON.parse(textOf(answer));
+}
+
+/**
+ * `items` in `count` groups, in order, each a run of neighbours, their sizes
+ * differing by one at most (the first ones the larger).
+ */
+function balancedGroups(items, count) {
+  const groups = [];
+  const size = Math.floor(items.length / count);
+  const larger = items.length % count;
+  let start = 0;
+  for (let group = 0; group < count; group += 1) {
+    const end = start + size + (group < larger ? 1 : 0);
+    groups.push(items.slice(start, end));
+    start = end;
+  }
+  return groups;
+}
+
+/**
+ * `answers` with the numbered answers of `sent` in the `places` (number →
+ * index) of the reads recorded: each with its structured part, which `sent`
+ * carries beside the texts — of a single answer as its own. A read with no
+ * answer has an error; one refused with the whole request it was in
+ * (`envelope_refused`), not by itself, stays undefined.
+ */
+function placed(answers, places, sent) {
+  const refusal = (error) => ({ isError: true, content: [{ type: 'text', text: typeof error === 'string' ? error : JSON.stringify(error) }] });
+  const entries = JSON.parse(textOf(sent));
+  const beside = sent.structuredContent;
+  const structured = new Map(
+    entries.length === 1
+      ? [[entries[0].number, beside]]
+      : (beside?.answers ?? []).map((each) => [each.number, each.structuredContent]),
+  );
+  for (const at of places.values()) answers[at] = refusal('no answer');
+  for (const { number, error, envelope_refused, ...answer } of entries) {
+    if (envelope_refused === true) answers[places.get(number)] = undefined;
+    else answers[places.get(number)] = error === undefined ? { ...answer, structuredContent: structured.get(number) } : refusal(error);
+  }
+  return answers;
+}
+
+/**
+ * The answers of `reads` ({ tool, input }), in order, read together on
+ * `key`: recorded into one read envelope, which is sent once. A read refused
+ * as it was recorded has its refusal; undefined where the envelope itself was
+ * refused.
+ */
+async function readTogether(reads, key) {
+  const opened = await mcp.call('CreateReadEnvelope', {}, { session: key });
+  if (opened.isError) return undefined;
+  const { envelope_handle } = JSON.parse(textOf(opened));
+  const answers = [];
+  const places = new Map();
+  for (const { tool, input } of reads) {
+    const answer = await mcp.call(tool, { ...input, envelope_handle }, { session: key });
+    if (!answer.isError) places.set(JSON.parse(textOf(answer)).number, answers.length);
+    answers.push(answer);
+  }
+  const sent = await mcp.call('ExecuteReadEnvelope', { envelope_handle }, { session: key });
+  if (places.size === 0) return answers;
+  return sent.isError ? undefined : placed(answers, places, sent);
+}
+
+/** The answers of `reads` on `key`, in order: together in one request; by themselves where there is one, and those whose request was refused whole. */
+async function readOn(reads, key) {
+  const answers = (reads.length > 1 ? await readTogether(reads, key) : undefined) ?? reads.map(() => undefined);
+  for (const [at, { tool, input }] of reads.entries()) {
+    answers[at] ??= await mcp.call(tool, input, { session: key });
+  }
+  return answers;
+}
+
+/**
+ * What each of `reads` ({ tool, input, together? }) answered, in order:
+ * { read }, its data, or { failed }, why it has none. Those that go together
+ * are divided evenly over the keys, every other one is a request of its own.
+ */
+async function readAll(reads) {
+  const shared = reads.filter((each) => each.together);
+  const groups = shared.length === 0 ? [] : balancedGroups(shared, Math.min(parallel, shared.length));
+  const tasks = [...groups, ...reads.filter((each) => !each.together).map((each) => [each])];
+  const answered = new Map();
+  await inLanes(tasks, async (task, key) => {
+    const answers = await readOn(task, key);
+    task.forEach((each, at) => answered.set(each, settled(each.tool, answers[at])));
+  });
+  return reads.map((each) => answered.get(each));
+}
+
+/** What a read of `tool` answered: { read }, its data, or { failed }, why it has none, as a sentence. */
+function settled(tool, answer) {
+  if (answer.isError) return { failed: sapWords(textOf(answer)) };
+  try {
+    return { read: dataOf(tool, answer) };
+  } catch (error) {
+    return { failed: sapWords(String(error?.message ?? error)) };
+  }
+}
+
+/** The reads of SAP's texts and dictionary; `together`: one a read envelope takes. */
+const READS = {
+  texts: (kind, name, parts) => ({ tool: 'GetTextElements', input: { object_kind: kind, object_name: name, parts } }),
+  messages: (name) => ({ tool: 'GetMessageClass', input: { message_class_name: name }, together: true }),
+  fields: (name) => ({ tool: 'GetDdicFields', input: { object_name: name }, together: true }),
+};
 
 // ---- ABAP statements, read by plain code -------------------------------
 
@@ -437,7 +615,7 @@ const ids = index.objects.map((object) => objectId(object.object_type, object.ob
 const objectAt = new Map(ids.map((id, at) => [id, at]));
 
 /** What is missing: the corpus's own gaps first, then what this script did not find in the code or cannot prove. */
-const gaps = [...(index.gaps ?? [])];
+const gaps = (index.gaps ?? []).map((gap) => (typeof gap.message === 'string' ? { ...gap, message: sapWords(gap.message) } : gap));
 
 // ---- a statement's tokens ------------------------------------------------------
 
@@ -757,6 +935,224 @@ function messageOf(tokens, at) {
     ...(placeholder ? {} : { free_text: written(own.slice(1, end)) }),
     ...((own[1].literal || symbol) && type?.dynamic !== true ? {} : { dynamic: true }),
   };
+}
+
+// ---- text symbols ------------------------------------------------------------------------
+
+/** The text symbols a statement names, each by its key: `TEXT-001`, and `'a text'(001)` with the text it has in the code. */
+function symbolsIn(tokens) {
+  return tokens.flatMap((token, at) => {
+    if (token.word && !token.open && token.v.startsWith('TEXT-') && token.v.length === 8 && !(token.glued && ['->', '=>'].includes(tokens[at - 1]?.v))) return [{ key: token.v.slice(5) }];
+    const numbered = token.literal && token.raw.startsWith("'") && sign(tokens[at + 1], '(') && tokens[at + 1].glued;
+    const key = numbered ? word(tokens, at + 2) : undefined;
+    return key?.length === 3 && tokens[at + 2].glued && sign(tokens[at + 3], ')') ? [{ key, literal: token.v }] : [];
+  });
+}
+
+/** The text a SELECTION-SCREEN statement shows out of a text symbol: a frame's title, a comment, a button; undefined for any other statement. */
+function screenTextOf(tokens) {
+  if (tokens[0].v !== 'SELECTION-SCREEN' || symbolsIn(tokens).length === 0) return undefined;
+  const depths = depthsOf(tokens);
+  const field = find(tokens, depths, ['FIELD'], 2);
+  const block = find(tokens, depths, ['BLOCK', 'SCREEN'], 2);
+  const at = field === -1 ? block : field;
+  return { kind: 'screen text', name: at === -1 ? null : (word(tokens, at + 1) ?? null), shown_as: word(tokens, 1) === 'BEGIN' ? 'frame title' : (word(tokens, 1) ?? '').toLowerCase() };
+}
+
+// ---- the fields of the tables ----------------------------------------------------------------
+
+/** The words of SQL that are no column, where a column may stand. */
+const SQL_WORDS = new Set([
+  'SELECT', 'SINGLE', 'DISTINCT', 'CASE', 'WHEN', 'THEN', 'ELSE', 'END', 'AND', 'OR', 'NOT', 'IS', 'NULL', 'INITIAL', 'IN', 'LIKE', 'BETWEEN', 'ESCAPE', 'EXISTS',
+  'ANY', 'SOME', 'ALL', 'EQ', 'NE', 'LT', 'LE', 'GT', 'GE', 'OVER', 'PARTITION', 'BY', 'ORDER', 'PRIMARY', 'KEY', 'ASCENDING', 'DESCENDING', 'NULLS', 'FIRST', 'LAST',
+  'ROWS', 'UNBOUNDED', 'PRECEDING', 'FOLLOWING', 'CURRENT', 'ROW',
+]);
+/** The words after which a condition begins. */
+const BEFORE_CONDITION = new Set(['WHERE', 'HAVING', 'ON', 'AND', 'OR', 'NOT']);
+
+/**
+ * The clause the word at `at` opens, at the depth of its statement: the name
+ * a place of the table has it by, null for a clause that names no column of
+ * the database; undefined for a word that opens none. `late`: FROM is read.
+ */
+function clauseAt(tokens, at, late) {
+  const next = word(tokens, at + 1);
+  switch (word(tokens, at)) {
+    case 'FIELDS':
+      return late ? 'SELECT' : undefined;
+    case 'FROM':
+      return 'FROM';
+    case 'WHERE':
+    case 'HAVING':
+      return tokens[at].v;
+    case 'SET':
+      return late ? 'SET' : undefined;
+    case 'GROUP':
+    case 'ORDER':
+      return next === 'BY' ? `${tokens[at].v} BY` : undefined;
+    case 'INTO':
+    case 'APPENDING':
+      return null;
+    case 'UP':
+      return next === 'TO' ? null : undefined;
+    case 'PACKAGE':
+      return next === 'SIZE' ? null : undefined;
+    case 'BYPASSING':
+      return next === 'BUFFER' ? null : undefined;
+    case 'CLIENT':
+      return next === 'SPECIFIED' ? null : undefined;
+    case 'FOR':
+      return next === 'ALL' || next === 'UPDATE' ? null : undefined;
+    case 'USING':
+    case 'CONNECTION':
+    case 'OFFSET':
+    case 'PRIVILEGED':
+    case '%_HINTS':
+      return late ? null : undefined;
+    default:
+      return undefined;
+  }
+}
+
+/** The place after the parenthesis that closes the one at `at`. */
+function closedAt(tokens, depths, at) {
+  let end = at + 1;
+  while (end < tokens.length && depths[end] > depths[at]) end += 1;
+  return end + 1;
+}
+
+/** The place after the host variable or expression an `@` at `at` begins. */
+function afterHost(tokens, depths, at) {
+  let end = at + 1;
+  if (sign(tokens[end], '(')) return closedAt(tokens, depths, end);
+  end += 1;
+  while (end < tokens.length && tokens[end].glued) {
+    if (sign(tokens[end], '->') || sign(tokens[end], '=>')) end += 2;
+    else if (sign(tokens[end], '(')) end = closedAt(tokens, depths, end);
+    else if (sign(tokens[end], '[')) {
+      while (end < tokens.length && !sign(tokens[end], ']')) end += 1;
+      end += 1;
+    } else if (sign(tokens[end], '-')) end += 2;
+    else break;
+  }
+  return end;
+}
+
+/**
+ * The columns the SQL of a statement names, as written: each { name, clause,
+ * at } with the sources it may belong to in `scopes`, the innermost first,
+ * each scope { sources: [{ table, alias }], aliases } — `table` undefined for
+ * a source that is no table by name —, `of` where a `~` names its source;
+ * `all` for `*`, `dynamic` for columns held in a variable. `written` is the
+ * table a statement writes to, undefined for a query.
+ */
+function columnsIn(tokens, depths, writes) {
+  const found = [];
+  const open = [];
+  if (writes !== undefined) open.push({ depth: 0, sources: [{ table: writes, alias: writes }], aliases: new Set(), clause: null, late: true });
+  /** In the strict syntax a variable has its `@`, so that a word without one is a column wherever it stands. */
+  const strict = tokens.some((token, at) => sign(token, '@') || (sign(token, ',') && depths[at] === 0));
+  const begins = (at) => word(tokens, at) === 'SELECT' && isKeyword(tokens, at) && (at === 0 || sign(tokens[at - 1], '(') || sign(tokens[at - 1], ')') || ['FOR', 'UNION', 'ALL', 'DISTINCT', 'INTERSECT', 'EXCEPT'].includes(tokens[at - 1].v));
+  /** The source written from `at` on: the place after it. */
+  const source = (query, from) => {
+    let at = from;
+    while (sign(tokens[at], '(') && tokens[at + 1]?.glued !== true) at += 1;
+    if (begins(at)) return at;
+    let table;
+    let end;
+    if (sign(tokens[at], '@') || sign(tokens[at], '+')) end = afterHost(tokens, depths, at);
+    else {
+      const given = named(tokens, at);
+      end = given.end;
+      table = given.name ?? undefined;
+      if (table?.startsWith('HIERARCHY')) table = undefined;
+    }
+    if (sign(tokens[end], '(')) end = closedAt(tokens, depths, end);
+    const alias = word(tokens, end) === 'AS' ? word(tokens, end + 1) : table;
+    query.sources.push({ table, alias });
+    return word(tokens, end) === 'AS' ? end + 2 : end;
+  };
+  let at = 0;
+  while (at < tokens.length) {
+    while (open.length > 0 && depths[at] < open.at(-1).depth) open.pop();
+    if (begins(at)) {
+      if (open.at(-1)?.depth === depths[at] && writes === undefined) open.pop();
+      open.push({ depth: depths[at], sources: [], aliases: new Set(), clause: 'SELECT', late: false });
+      at += 1;
+      if (word(tokens, at) === 'SINGLE') at += 1;
+      if (word(tokens, at) === 'FOR' && word(tokens, at + 1) === 'UPDATE') at += 2;
+      if (word(tokens, at) === 'DISTINCT') at += 1;
+      continue;
+    }
+    const query = open.at(-1);
+    if (query === undefined) {
+      at += 1;
+      continue;
+    }
+    const clause = depths[at] === query.depth ? clauseAt(tokens, at, query.late) : undefined;
+    if (clause !== undefined) {
+      query.clause = clause;
+      if (clause === 'FROM' && !query.late) {
+        query.late = true;
+        at = source(query, at + 1);
+      } else at += 1;
+      continue;
+    }
+    if (query.clause === null || (query.clause === 'FROM' && word(tokens, at) !== 'JOIN' && word(tokens, at) !== 'ON')) {
+      at += 1;
+      continue;
+    }
+    const token = tokens[at];
+    if (query.clause === 'FROM') {
+      at = token.v === 'JOIN' ? source(query, at + 1) : at + 1;
+      if (token.v === 'ON') query.clause = 'ON';
+      continue;
+    }
+    if (query.clause === 'ON' && ['JOIN', 'INNER', 'LEFT', 'RIGHT', 'CROSS'].includes(word(tokens, at)) && !sign(tokens[at + 1], '(')) {
+      query.clause = 'FROM';
+      continue;
+    }
+    const before = tokens[at - 1];
+    const add = (more) => found.push({ name: null, clause: query.clause, at, scopes: [...open].reverse().map(({ sources, aliases }) => ({ sources, aliases })), ...more });
+    if (sign(token, '@')) at = afterHost(tokens, depths, at);
+    else if (sign(token, '*') && query.clause === 'SELECT' && (before.v === 'FIELDS' || ['SELECT', 'SINGLE', 'DISTINCT', 'UPDATE'].includes(before.v) || sign(before, ','))) {
+      add({ all: true });
+      at += 1;
+    } else if (sign(token, '(') && tokens[at + 1]?.glued && sign(tokens[at + 2], ')') && before.v !== 'IN' && !(token.glued && before.word)) {
+      // `(name)`: the columns or the condition are held in a variable, or in a literal.
+      const inner = tokens[at + 1];
+      if (inner.literal && query.clause === 'SELECT') for (const name of inner.v.toUpperCase().split(' ')) if (name !== '') add({ name });
+      if (!inner.literal) add({ dynamic: true });
+      at += 3;
+    } else if (!token.word || token.open || sign(before, '\\') || (token.v[0] >= '0' && token.v[0] <= '9')) at += 1;
+    else if (token.v === 'AS') {
+      if (word(tokens, at + 1) !== undefined) query.aliases.add(tokens[at + 1].v);
+      at += 2;
+    } else if (token.v === 'BETWEEN' && !strict) {
+      // Its AND begins no condition.
+      at += 1;
+      const depth = depths[at];
+      while (at < tokens.length && !(depths[at] === depth && word(tokens, at) === 'AND') && depths[at] >= query.depth) at += 1;
+      at += 2;
+    } else if (token.v.includes('~')) {
+      const [of, name] = token.v.split('~');
+      if (!sign(before, '+')) {
+        if (name !== '') add({ of, name });
+        else if (sign(tokens[at + 1], '*')) add({ of, all: true });
+        else if (sign(tokens[at + 1], '(')) add({ of, dynamic: true });
+      }
+      if (name !== '') at += 1;
+      else at = sign(tokens[at + 1], '(') ? closedAt(tokens, depths, at + 1) : at + 2;
+    } else {
+      const condition = ['ON', 'WHERE', 'HAVING'].includes(query.clause);
+      const starts = BEFORE_CONDITION.has(before.v) || (sign(before, '(') && word(tokens, at - 2) !== 'IN');
+      const place = query.clause === 'SET' ? sign(tokens[at + 1], '=') || strict : condition ? strict || starts : true;
+      const called = sign(tokens[at + 1], '(') && tokens[at + 1].glued;
+      if (place && !called && !token.v.includes('-') && !SQL_WORDS.has(token.v)) add({ name: token.v });
+      at += 1;
+    }
+  }
+  return found;
 }
 
 // ---- authorizations ------------------------------------------------------------------------
@@ -1114,7 +1510,7 @@ function typedIn(tokens) {
 
 // ---- the walk over the code ---------------------------------------------------------------------
 
-const TABLES = ['inputs', 'data', 'messages', 'authorizations', 'external_calls', 'function_calls', 'enhancement_calls', 'outputs', 'flow', 'conditions', 'screens'];
+const TABLES = ['inputs', 'data', 'fields', 'messages', 'authorizations', 'external_calls', 'function_calls', 'enhancement_calls', 'outputs', 'flow', 'conditions', 'screens'];
 const rowsOf = Object.fromEntries(TABLES.map((table) => [table, []]));
 
 /** What is known of each object while its units are read, by its place in the index. */
@@ -1226,11 +1622,15 @@ const hostOf = (unit) => {
 const isVariableOf = (at, unit, name) =>
   facts[at].variables.has(name) || facts[at].local.get(unit.unit).has(name) || hostOf(unit)?.variables.has(name) === true;
 
+/** The rows with a text of the object's text elements: { made, part, key, literal? }, the selection field's name or the symbol's key. */
+const textRows = [];
+
 /** Adds a row to `table`: the place, the code, the table's own columns, and the macro its statement stands in. */
-function row(table, { where, text, macro }, columns, place = {}) {
+function row(table, { at, unit, where, text, macro, tokens = [] }, columns, place = {}) {
   const made = { ...where, code: text, ...place, ...columns, ...(macro === undefined ? {} : { macro }) };
   if (!made.object.startsWith('CLAS') && isModified(made.include, made.line)) made.in_development = true;
   rowsOf[table].push(made);
+  for (const symbol of symbolsIn(tokens)) if (!isVariableOf(at, unit, 'TEXT')) textRows.push({ made, part: 'symbols', ...symbol });
   return made;
 }
 
@@ -1453,7 +1853,12 @@ for (const statement of statements) {
   if (first === undefined) continue;
 
   const field = selectionField(tokens);
-  if (field !== undefined) row('inputs', statement, field);
+  if (field !== undefined) {
+    const made = row('inputs', statement, field);
+    if (made.name !== null) textRows.push({ made, part: 'selections', key: made.name });
+  }
+  const shown = screenTextOf(tokens);
+  if (shown !== undefined) row('inputs', statement, shown);
   if (first === 'OPEN' && word(tokens, 1) === 'DATASET' && isKeyword(tokens) && opensForInput(tokens, depths)) row('inputs', statement, { kind: 'file', name: tokens[2]?.raw ?? null });
   if (first === 'FUNCTION' && word(tokens, 1) !== undefined && isKeyword(tokens)) {
     for (const { tokens: own, ...parameter } of parametersOf(tokens)) {
@@ -1603,14 +2008,212 @@ for (const { unit, at, text } of read) {
   }
 }
 
+// ---- the texts and the fields SAP is read for ------------------------------------------------------------
+
+/** The places a text or a field is named at, as a gap lists them. */
+const placeIn = ({ object, unit, include, line }) => ({ object, unit, include, line });
+
+/** The tables and views of the `data`, whose fields the code may name. */
+const databaseTables = new Set(rowsOf.data.filter((each) => each.table !== null && !each.unproven).map((each) => each.table));
+
+/** Each column the code names, with its place; `candidates`, the tables it may belong to. */
+const mentions = [];
+for (const statement of statements) {
+  const { at, unit, tokens, depths, where, lineOf, macro } = statement;
+  if (statement.again || statement.native || statement.procedure) continue;
+  const add = (token, clause, more) => {
+    const line = lineOf(token.line) ?? where.line;
+    const modified = !where.object.startsWith('CLAS') && isModified(where.include, line);
+    const place = { ...where, line, clause, ...(modified ? { in_development: true } : {}), ...(macro === undefined ? {} : { macro }) };
+    mentions.push({ place, name: null, ...more });
+  };
+  const first = word(tokens, 0);
+  const write = first === 'UPDATE' || first === 'DELETE' ? writeOf(tokens, depths) : undefined;
+  const writes = write !== undefined && write.cluster !== true && databaseTables.has(write.table) ? write.table : undefined;
+  if (writes !== undefined || tokens.some((token) => token.word && token.v === 'SELECT')) {
+    for (const { at: place, clause, of, scopes, ...column } of columnsIn(tokens, depths, writes)) {
+      let levels = scopes;
+      if (of !== undefined) {
+        const scope = scopes.find(({ sources }) => sources.some((each) => each.alias === of || each.table === of));
+        const source = scope?.sources.find((each) => each.alias === of) ?? scope?.sources.find((each) => each.table === of);
+        levels = [{ sources: source === undefined ? [] : [source], aliases: new Set() }];
+      } else if (column.name === null) levels = scopes.slice(0, 1);
+      // A name the select list itself gives is no column.
+      else if (['ORDER BY', 'GROUP BY', 'HAVING'].includes(clause) && scopes[0].aliases.has(column.name)) continue;
+      add(tokens[place], clause, { ...column, levels: levels.map(({ sources }) => sources.map((each) => each.table)) });
+    }
+  }
+  tokens.forEach((token, place) => {
+    const cut = token.word && !token.open ? token.v.indexOf('-') : -1;
+    if (cut < 1 || token.v.includes('~') || (token.glued && ['->', '=>'].includes(tokens[place - 1]?.v))) return;
+    const table = token.v.slice(0, cut);
+    const [name] = token.v.slice(cut + 1).split('-');
+    if (name !== '' && databaseTables.has(table) && !isVariableOf(at, unit, table)) add(token, 'by name', { name, levels: [[table]] });
+  });
+}
+
+/** The kind of text elements an object has, undefined for none an ADT read serves. */
+const TEXT_KINDS = { PROG: 'program', FUGR: 'function_group', CLAS: 'class' };
+/** What the rows need of each object's text elements: { kind, name, parts }, by the object's id. */
+const textsWanted = new Map();
+for (const { made, part } of textRows) {
+  const object = index.objects[objectAt.get(made.object)];
+  const kind = TEXT_KINDS[object.object_type.slice(0, 4)];
+  if (kind === undefined) continue;
+  if (!textsWanted.has(made.object)) textsWanted.set(made.object, { kind, name: object.object_name, parts: new Set() });
+  textsWanted.get(made.object).parts.add(part);
+}
+const numbered = rowsOf.messages.filter((each) => each.class !== null && each.number !== null);
+const classesWanted = [...new Set(numbered.map((each) => each.class))];
+const tablesWanted = [...new Set(mentions.filter((each) => each.name !== null).flatMap((each) => each.levels.flat()).filter((table) => databaseTables.has(table)))];
+const reads = [
+  ...[...textsWanted].map(([of, { kind, name, parts }]) => ({ what: 'texts', of, ...READS.texts(kind, name, ['symbols', 'selections'].filter((part) => parts.has(part))) })),
+  ...classesWanted.map((of) => ({ what: 'messages', of, ...READS.messages(of) })),
+  ...tablesWanted.map((of) => ({ what: 'fields', of, ...READS.fields(of) })),
+];
+const readAnswers = await readAll(reads);
+/** What SAP answered of each text element, message class and table, by its name: { read } or { failed }. */
+const answersOf = (what) => new Map(reads.flatMap((each, at) => (each.what === what ? [[each.of, readAnswers[at]]] : [])));
+const textsOf = answersOf('texts');
+const messagesOf = answersOf('messages');
+const fieldsOf = answersOf('fields');
+
+/** The gaps of one kind, one for each thing missing, with every place that names it. */
+const lacking = new Map();
+const lacks = (code, target, name, message, place) => {
+  const key = `${code}\n${target}\n${name}`;
+  if (!lacking.has(key)) lacking.set(key, { target, ...(name === undefined ? {} : { name }), code, message, named_at: [] });
+  lacking.get(key).named_at.push(placeIn(place));
+};
+
+for (const { made, part, key, literal } of textRows) {
+  const answer = textsOf.get(made.object);
+  const target = `text elements of ${made.object}`;
+  let text = literal;
+  if (answer === undefined) lacks('texts_unread', target, undefined, 'text elements are read of a program, a function group and a class: those this code names are not known', made);
+  else if (answer.failed !== undefined) lacks('texts_unread', target, undefined, `they are not read: ${answer.failed}`, made);
+  else if (part === 'symbols') {
+    text = answer.read.symbols?.find((each) => each.key.toUpperCase() === key)?.text ?? literal;
+    if (text === undefined) lacks('text_missing', target, `TEXT-${key}`, `the object has no text symbol ${key}`, made);
+  } else {
+    const entry = answer.read.selections?.find((each) => each.name.toUpperCase() === key);
+    if (entry?.ddic_reference) made.text_from = 'dictionary';
+    if (entry !== undefined && entry.text !== '') text = entry.text;
+    else if (made.no_display !== true) lacks('text_missing', target, key, entry === undefined ? `the object has no selection text for ${key}: the screen shows the name itself` : `SAP gives no text for ${key}${entry.ddic_reference ? ', whose text is the dictionary\'s' : ''}`, made);
+  }
+  if (part === 'selections' || made.kind === 'screen text') made.text = text ?? null;
+  if (part === 'symbols') made.text_symbols = { ...made.text_symbols, [`TEXT-${key}`]: text ?? null };
+}
+
+/** The attributes of the elements `name` of `xml`, by their names without a prefix. */
+function attributesOf(xml, name) {
+  const local = (full) => full.slice(full.indexOf(':') + 1);
+  const found = [];
+  for (let at = xml.indexOf('<'); at !== -1; at = xml.indexOf('<', at + 1)) {
+    let to = at + 1;
+    const until = (ends) => {
+      const from = to;
+      while (to < xml.length && !ends.includes(xml[to])) to += 1;
+      return xml.slice(from, to);
+    };
+    if (local(until(' \t\r\n/>')) !== name || xml[at + 1] === '/') continue;
+    const attributes = {};
+    while (to < xml.length && xml[to] !== '>') {
+      if (' \t\r\n/'.includes(xml[to])) {
+        to += 1;
+        continue;
+      }
+      const attribute = local(until('=>').trim());
+      if (xml[to] !== '=') break;
+      to += 1;
+      until('"\'>');
+      const quote = xml[to];
+      to += 1;
+      attributes[attribute] = unescaped(until(quote));
+      to += 1;
+    }
+    found.push(attributes);
+  }
+  return found;
+}
+
+/** The texts of each message class read, by number. */
+const messageTexts = new Map(
+  [...messagesOf].flatMap(([of, { read }]) => (read === undefined ? [] : [[of, new Map(attributesOf(String(read.metadata ?? ''), 'messages').map((each) => [each.msgno, each.msgtext]))]])),
+);
+for (const made of numbered) {
+  const target = `message class ${made.class}`;
+  const { failed } = messagesOf.get(made.class);
+  made.text = messageTexts.get(made.class)?.get(made.number) ?? null;
+  if (failed !== undefined) lacks('texts_unread', target, undefined, `its messages are not read: ${failed}`, made);
+  else if (made.text === null) lacks('text_missing', target, made.number, `the class has no message ${made.number}`, made);
+}
+
+/** A table's field `name` as the dictionary has it: { at (its place there), … }, undefined where it has none or was not read. */
+const dictionary = new Map([...fieldsOf].map(([table, { read }]) => [table, new Map((read?.fields ?? []).map((each, at) => [each.name, { ...each, at }]))]));
+const isRead = (table) => fieldsOf.get(table)?.read !== undefined;
+
+/**
+ * The tables a column belongs to: those of the innermost query that has it;
+ * where none has, those of it that were not read. `tables` none where the
+ * code's query reads something else than tables by name, which may have it.
+ */
+function ownersOf({ name, levels }) {
+  for (const level of levels) {
+    const tables = [...new Set(level.filter((table) => table !== undefined))];
+    if (name === null) return { tables };
+    const having = tables.filter((table) => dictionary.get(table)?.has(name));
+    if (having.length > 0) return { tables: having };
+    const unread = tables.filter((table) => !isRead(table));
+    if (unread.length > 0) return { tables: unread };
+    if (level.includes(undefined) || level.length === 0) return { tables: [] };
+  }
+  const tables = [...new Set(levels[0])];
+  return { tables: tables.length === 1 ? tables : [], unknown: tables };
+}
+
+/** The rows of the fields, by table and field: { row, told }, the places it has. */
+const fieldRows = new Map();
+for (const mention of mentions) {
+  const { tables, unknown } = ownersOf(mention);
+  const { name, place } = mention;
+  const add = (table, more) => {
+    const key = `${table}\n${name}\n${mention.all === true}\n${(more.one_of ?? more.or ?? []).join()}`;
+    if (!fieldRows.has(key)) {
+      const known = dictionary.get(table)?.get(name);
+      const facts = { description: known?.text ?? null, data_element: known?.data_element ?? null, type: known?.type ?? null, length: known?.length ?? null, ...(known?.decimals === undefined ? {} : { decimals: known.decimals }), key: known === undefined ? null : known.key === true };
+      const row = { table, field: name, ...(mention.all ? { all_fields: true } : mention.dynamic ? { dynamic: true } : facts), ...more, places: [] };
+      fieldRows.set(key, { row, at: known?.at ?? -1, told: new Set() });
+    }
+    const { row, told } = fieldRows.get(key);
+    const said = JSON.stringify(place);
+    if (!told.has(said)) row.places.push(place);
+    told.add(said);
+  };
+  for (const table of tables) add(table, tables.length === 1 || name === null ? {} : { or: tables.filter((each) => each !== table) });
+  if (unknown !== undefined) {
+    if (tables.length === 0) add(null, { one_of: unknown });
+    lacks('field_unknown', unknown.join(', '), name, `the dictionary has no field ${name} in ${unknown.join(' or ')}`, place);
+  }
+  for (const table of name === null ? [] : tables) {
+    const failed = fieldsOf.get(table)?.failed;
+    if (failed !== undefined) lacks('fields_unread', table, undefined, `its fields are not read, so description, type and key of those the code names are not known: ${failed}`, place);
+  }
+}
+// Table by table, the fields in the order the dictionary has them.
+const byTable = (one, other) => (one === other ? 0 : one === null || (other !== null && one > other) ? 1 : -1);
+rowsOf.fields.push(...[...fieldRows.values()].sort((a, b) => byTable(a.row.table, b.row.table) || a.at - b.at).map((each) => each.row));
+gaps.push(...lacking.values());
+
 // ---- the tables, in order -----------------------------------------------------------------------------
 
 /** The columns of every table, and of each its own. */
 const COLUMNS = {
-  all: 'object, then unit (object + " / " + unit is the id excerpt.js takes, unit null where the corpus has none with the line), include and line there; in_development: true where the line is one the development modified in a standard object; code: the statement as written, of a chain its keyword and the one part; dynamic: true where a name is held in a variable, the name null; macro: the macro whose definition holds the statement, its calls under macros; enhancement: the enhancement whose source code plug-in holds the statement, its include and line those of the plug-in',
-  inputs: 'kind (parameter, select-option, function parameter, method parameter, file: one opened to be read); name, of a file the expression as written; type as written; obligatory, default, shown_as, no_display of a selection field; of, direction, optional, default of a parameter; visibility of the method of a parameter: public, or null where its section is not known',
+  all: 'object, then unit (object + " / " + unit is the id excerpt.js takes, unit null where the corpus has none with the line), include and line there; in_development: true where the line is one the development modified in a standard object; code: the statement as written, of a chain its keyword and the one part; dynamic: true where a name is held in a variable, the name null; macro: the macro whose definition holds the statement, its calls under macros; enhancement: the enhancement whose source code plug-in holds the statement, its include and line those of the plug-in; text_symbols: the text of each text symbol the statement names, by its name, null where it was not read or not found',
+  inputs: 'kind (parameter, select-option, function parameter, method parameter, file: one opened to be read, screen text: a frame title or a comment of the selection screen out of a text symbol, name its block or field); text: the selection text of a field, the text of a screen text, null where it was not read or not found; text_from: dictionary, where the text is the one of the dictionary; name, of a file the expression as written; type as written; obligatory, default, shown_as, no_display of a selection field; of, direction, optional, default of a parameter; visibility of the method of a parameter: public, or null where its section is not known',
   data: 'table; access (read, insert, update, modify, delete, native SQL); cluster: a data cluster in that table; unproven: the code alone does not prove the name is a table of the database',
-  messages: 'class, type, number; class_from where the statement names no class; free_text for a text given in place of a message',
+  fields: 'a row is a field, not a statement: table, field, description, data_element, type, length, decimals, key as the dictionary has them, null where it was not read or has no such field; all_fields: true for SELECT *, dynamic: true for a list or a condition held in a variable, the field then null; or: the other tables of a join the field may belong to as well; one_of: the tables of a join none of which has it; places: where the code names it, each { object, unit, include, line, clause }, clause the one of its SQL or by name for TABLE-FIELD, with in_development, macro and enhancement as in the other tables. A component of a variable that has the type of a table is not followed',
+  messages: 'class, type, number; text: the message as the class has it, its placeholders as written, null where it was not read or not found; class_from where the statement names no class; free_text for a text given in place of a message',
   authorizations: 'authorization_object; fields, each { id, field } with the value as written or { id, dummy }; for_user',
   external_calls: 'kind (RFC, asynchronous RFC, background RFC, new task, update task, submit, transaction); target; destination, or destination_from the variable that holds it',
   function_calls: 'name; destination, or destination_from the variable that holds it; mode (in update task, starting new task, in background); a call with a destination or a mode is also in external_calls',
@@ -1621,8 +2224,8 @@ const COLUMNS = {
   screens: 'kind (call screen, call selection screen, set screen, leave to screen, PBO module, PAI module); name: the number of the screen or the name of the module',
 };
 
-/** A table's rows object by object, include by include, line by line; the flow by the order of its events. */
-for (const table of TABLES) {
+/** A table's rows object by object, include by include, line by line; the flow by the order of its events. The fields are in order already. */
+for (const table of TABLES.filter((each) => each !== 'fields')) {
   const order = new Map(
     rowsOf[table].map((each) => {
       const at = objectAt.get(each.object);
@@ -1639,7 +2242,7 @@ for (const table of TABLES) {
 /** The macros of the corpus, and those a list of rows names. */
 const macros = facts.flatMap((fact) => [...fact.macros.values()]);
 const macrosIn = (rows) => {
-  const names = new Set(rows.filter((each) => each.macro !== undefined).map((each) => `${each.object}\n${each.macro}`));
+  const names = new Set(rows.flatMap((each) => each.places ?? [each]).filter((each) => each.macro !== undefined).map((each) => `${each.object}\n${each.macro}`));
   return macros.filter((each) => names.has(`${each.object}\n${each.macro}`));
 };
 
@@ -1655,7 +2258,7 @@ const refused = [];
 const uris = await inLanes(filled, async (table, key) => {
   const rows = rowsOf[table];
   const called = macrosIn(rows);
-  const head = JSON.stringify({ corpus: index.corpus, index_uri: args.index, table, columns: `${COLUMNS.all}. Of this table: ${COLUMNS[table]}`, ...(called.length === 0 ? {} : { macros: called }) });
+  const head = JSON.stringify({ corpus: index.corpus, index_uri: args.index, table, columns: table === 'fields' ? COLUMNS.fields : `${COLUMNS.all}. Of this table: ${COLUMNS[table]}`, ...(called.length === 0 ? {} : { macros: called }) });
   try {
     return await store(`${head.slice(0, -1)},"rows":[\n${rows.map((each) => JSON.stringify(each)).join(',\n')}\n]}`, `${index.corpus} / facts: ${table}`, key);
   } catch (error) {
@@ -1670,7 +2273,7 @@ gaps.push(...filled.flatMap((table) => refused.filter((each) => each.table === t
 function tally(rows, column) {
   const found = new Map();
   for (const each of rows) {
-    const value = each[column] ?? 'dynamic';
+    const value = each[column] ?? (each.one_of === undefined ? 'dynamic' : 'not known');
     found.set(value, (found.get(value) ?? 0) + 1);
   }
   return Object.fromEntries([...found].sort((a, b) => b[1] - a[1]));
@@ -1678,9 +2281,10 @@ function tally(rows, column) {
 
 /** What a table holds, in a line. */
 const HOLDS = {
-  inputs: 'the fields of the selection screens, the parameters of function modules and public methods, and the files opened to be read',
+  inputs: 'the fields of the selection screens with their texts, the parameters of function modules and public methods, and the files opened to be read',
   data: 'the tables and views of the database, each access a row',
-  messages: 'the messages with class, type and number',
+  fields: 'the fields the code names of those tables and views, with description, data element, type and key',
+  messages: 'the messages with class, type, number and text',
   authorizations: 'the authorization checks with object, fields and values',
   external_calls: 'the calls outside: RFC, SUBMIT, transactions, update task',
   function_calls: 'every call of a function module, from any unit',
@@ -1690,7 +2294,7 @@ const HOLDS = {
   conditions: 'every IF, ELSEIF, CASE and CHECK: where a business rule may be',
   screens: 'the screens called and the PBO and PAI modules',
 };
-const KIND = { data: 'access', function_calls: 'name', messages: 'class', authorizations: 'authorization_object', flow: undefined };
+const KIND = { data: 'access', fields: 'table', function_calls: 'name', messages: 'class', authorizations: 'authorization_object', flow: undefined };
 const stored = filled.map((table, at) => ({
   table,
   holds: HOLDS[table],
@@ -1716,7 +2320,7 @@ const factsUri = await store(
 );
 
 const perObject = ids.flatMap((id) => {
-  const own = Object.fromEntries(TABLES.map((table) => [table, rowsOf[table].filter((each) => each.object === id)]));
+  const own = Object.fromEntries(TABLES.map((table) => [table, rowsOf[table].filter((each) => (each.places === undefined ? each.object === id : each.places.some((place) => place.object === id)))]));
   const has = filled.filter((table) => own[table].length > 0);
   if (has.length === 0) return [];
   const accesses = {};
@@ -1766,10 +2370,17 @@ function evidenceOf() {
   if (foreign > 0) missing.push(`${some(foreign, 'statement')} in native SQL or through a business object ${foreign === 1 ? 'is' : 'are'} not taken apart`);
   const commented = coded('signature_in_comments').length;
   if (commented > 0) missing.push(`${some(commented, 'function module has its', 'function modules have their')} parameters in comments only`);
+  const unread = coded('texts_unread').length + coded('fields_unread').length;
+  if (unread > 0) missing.push(`${some(unread, 'text pool, message class or table was', 'text pools, message classes and tables were')} not read`);
+  const textless = coded('text_missing').length;
+  if (textless > 0) missing.push(`${some(textless, 'text was', 'texts were')} not found`);
+  const unplaced = coded('field_unknown').length;
+  if (unplaced > 0) missing.push(`${some(unplaced, 'name is', 'names are')} no field of the tables it may belong to`);
   if (withoutSection.size > 0) missing.push(`the section of the methods of ${some(withoutSection.size, 'class', 'classes')} is not known`);
   if (missing.length > 0) said.push(`Partial: ${missing.join('; ')}.`);
   const lines = read.reduce((sum, each) => sum + (each.text === '' ? 0 : each.text.split('\n').length), 0);
   said.push(`The code of ${some(read.length, 'unit')} of ${some(new Set(read.map((each) => each.at)).size, 'object')} was read from the corpus: ${some(lines, 'line')}, ${some(statements.length, 'statement')}.`);
+  if (reads.length > 0) said.push(`From SAP were read: ${[[textsOf, 'object\'s text elements', 'objects\' text elements'], [messagesOf, 'message class', 'message classes'], [fieldsOf, 'table in the dictionary', 'tables in the dictionary']].filter(([answers]) => answers.size > 0).map(([answers, one, many]) => some(answers.size, one, many)).join(', ')}.`);
   said.push(`The tables hold ${some(TABLES.reduce((sum, table) => sum + counts[table], 0), 'row')}: ${TABLES.map((table) => `${counts[table]} ${table}`).join(', ')}.`);
   const outlines = index.objects.filter((object) => object.boundary && object.kind === undefined).length;
   if (outlines > 0) said.push(`${some(outlines, 'object')} outside the development ${outlines === 1 ? 'is' : 'are'} in the corpus as an outline only and gave no row.`);
@@ -1799,7 +2410,7 @@ return {
   ],
   next: [
     { read: overviewUri, for: 'which facts there are and where: read it, then the tables you need; each row has the statement with its include and line, so the code is not read again' },
-    ...(gapsUri === undefined ? [] : [{ read: gapsUri, for: 'what the tables lack and why: the lines of code the corpus does not hold are read from SAP by their include' }]),
+    ...(gapsUri === undefined ? [] : [{ read: gapsUri, for: 'what the tables lack and why, texts and fields SAP did not answer among it: the lines of code the corpus does not hold are read from SAP by their include' }]),
     {
       run: `${LIBRARY}excerpt.js`,
       args: { index: args.index, take: [{ include: '<the include of a row>', from: '<a line>', to: '<a line>' }], format: 'lines' },

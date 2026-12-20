@@ -9,189 +9,23 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type {
-  JsonObject,
-  JsonValue,
-} from '../../../script-runs/src/runner/wire';
-import { shippedLibrary } from '../index';
-import { FixtureServer } from './fixtures/analysisCorpus';
-import { storedCode } from './fixtures/storedCode';
-import { runScript } from './quickjsRun';
-
-const SETS = ['core', 'compact'] as const;
-type SetName = (typeof SETS)[number];
-
-const MAIN = '/sap/bc/adt/programs/programs/zcf_main/source/main';
-const INC = '/sap/bc/adt/programs/includes/zcf_inc/source/main';
-
-interface Unit {
-  readonly level: string;
-  readonly part: string;
-  readonly text: readonly string[];
-  /** Absent: the whole text from line 1 of the main program. */
-  readonly segments?: readonly JsonObject[];
-}
-
-interface Entry {
-  readonly type: string;
-  readonly name: string;
-  readonly units: readonly Unit[];
-  readonly elements?: readonly JsonObject[];
-  readonly declarations?: readonly JsonObject[];
-  readonly index?: JsonObject;
-  /** More of the object's resource: its sources with their lines. */
-  readonly more?: JsonObject;
-}
-
-/** `corpus` in the store of `server`: the URI of its index. */
-function seeded(
-  server: FixtureServer,
-  corpus: readonly Entry[],
-  gaps: JsonValue,
-): string {
-  const put = (uri: string, text: string): string => {
-    server.resources.set(uri, {
-      uri,
-      text,
-      description: undefined,
-      mimeType: undefined,
-    });
-    return uri;
-  };
-  const objects = corpus.map((entry, at): JsonValue => {
-    const units = entry.units.map((unit, place): JsonValue => {
-      const segments = unit.segments ?? [
-        {
-          include: MAIN,
-          first_line: 1,
-          last_line: unit.text.length,
-          unit_line: 1,
-        },
-      ];
-      return {
-        uri: put(
-          `mcp-abap://resource/unit-${at}-${place}`,
-          storedCode(unit.text, segments),
-        ),
-        unit: `${entry.type.slice(0, 4)} ${entry.name} / ${unit.level} ${unit.part}`,
-        object_type: entry.type,
-        object_name: entry.name,
-        level: unit.level,
-        part: unit.part,
-        name: unit.part,
-        complete: true,
-        segments: [...segments],
-      };
-    });
-    return {
-      object_type: entry.type,
-      object_name: entry.name,
-      uri: put(
-        `mcp-abap://resource/object-${at}`,
-        JSON.stringify({
-          elements: entry.elements ?? [],
-          declarations: entry.declarations ?? [],
-          units,
-          ...entry.more,
-        }),
-      ),
-      units: units.length,
-      in_development: true,
-      boundary: false,
-      ...entry.index,
-    };
-  });
-  return put(
-    'mcp-abap://resource/index',
-    JSON.stringify({ corpus: 'DEVC ZCF', objects, gaps }),
-  );
-}
-
-type Row = { readonly [column: string]: JsonValue };
-
-interface Facts {
-  readonly answer: Row;
-  readonly rows: (table: string) => readonly Row[];
-  readonly table: (table: string) => Row;
-  readonly gaps: readonly Row[];
-  readonly overview: Row;
-  readonly server: FixtureServer;
-}
-
-function codeOf(set: SetName): string {
-  const found = shippedLibrary().scripts.find(
-    (script) =>
-      script.group === 'analysis' &&
-      script.set === set &&
-      script.name === 'code-facts',
-  );
-  assert.ok(found !== undefined, `${set}: code-facts.js ships`);
-  return found.code;
-}
-
-async function factsOf(
-  set: SetName,
-  corpus: readonly Entry[],
-  gaps: JsonValue = [],
-  server: FixtureServer = new FixtureServer(),
-): Promise<Facts> {
-  const index = seeded(server, corpus, gaps);
-  const answer = (await runScript(codeOf(set), { index }, server)) as Row;
-  const stored = (uri: JsonValue | undefined): Row => {
-    const text = server.resources.get(String(uri))?.text;
-    assert.ok(text !== undefined, `${String(uri)} is stored`);
-    return JSON.parse(text) as Row;
-  };
-  const tables = stored(answer.facts_uri).tables as {
-    readonly [name: string]: Row;
-  };
-  const table = (name: string): Row => {
-    const uri = tables[name]?.uri;
-    return uri === undefined || uri === null ? { rows: [] } : stored(uri);
-  };
-  return {
-    answer,
-    table,
-    rows: (name) => table(name).rows as readonly Row[],
-    gaps:
-      answer.gaps_uri === undefined
-        ? []
-        : (stored(answer.gaps_uri).gaps as readonly Row[]),
-    overview: stored(answer.overview_uri),
-    server,
-  };
-}
-
-/** A program whose whole code is one unit, read from line 1. */
-const program = (...text: string[]): Entry[] => [
-  {
-    type: 'PROG/P',
-    name: 'ZCF_MAIN',
-    units: [{ level: 'declarations', part: 'ZCF_MAIN', text }],
-  },
-];
-
-/** The named columns of each row; a column a row lacks is left out. */
-const pick = (rows: readonly Row[], ...columns: string[]): Row[] =>
-  rows.map((row) =>
-    Object.fromEntries(
-      columns.flatMap((column) => {
-        const value = row[column];
-        return value === undefined ? [] : [[column, value]];
-      }),
-    ),
-  );
+import {
+  type Entry,
+  factsOf,
+  INC,
+  inBoth,
+  MAIN,
+  pick,
+  program,
+  type Row,
+  SETS,
+} from './fixtures/factsCorpus';
 
 /** What an event of the flow calls. */
 const callsOf = (event: Row | undefined): readonly Row[] => {
   assert.ok(event !== undefined, 'the event has its row');
   return event.calls as readonly Row[];
 };
-
-/** A test in both families. */
-function inBoth(name: string, work: (set: SetName) => Promise<void>): void {
-  for (const set of SETS) it(`${set}: ${name}`, () => work(set));
-}
 
 describe('code-facts.js: the inputs', () => {
   inBoth(
@@ -219,6 +53,7 @@ describe('code-facts.js: the inputs', () => {
           name: 'P_A',
           type: 'TYPE i',
           obligatory: true,
+          text: null,
         },
         {
           object: 'PROG ZCF_MAIN',
@@ -231,6 +66,7 @@ describe('code-facts.js: the inputs', () => {
           type: 'LIKE sy-uname',
           default: "'X'",
           no_display: true,
+          text: null,
         },
         {
           object: 'PROG ZCF_MAIN',
@@ -242,6 +78,7 @@ describe('code-facts.js: the inputs', () => {
           name: 'P_C',
           type: null,
           shown_as: 'checkbox',
+          text: null,
         },
         {
           object: 'PROG ZCF_MAIN',
@@ -252,6 +89,7 @@ describe('code-facts.js: the inputs', () => {
           kind: 'select-option',
           name: 'S_D',
           type: 'FOR t001-bukrs',
+          text: null,
         },
         {
           object: 'PROG ZCF_MAIN',
@@ -263,6 +101,7 @@ describe('code-facts.js: the inputs', () => {
           name: 'P_E',
           type: 'TYPE abap_bool',
           shown_as: 'radio button of group g1',
+          text: null,
         },
       ]);
     },
@@ -286,6 +125,7 @@ describe('code-facts.js: the inputs', () => {
     assert.deepEqual(answer.counts, {
       inputs: 0,
       data: 0,
+      fields: 0,
       messages: 0,
       authorizations: 0,
       external_calls: 0,

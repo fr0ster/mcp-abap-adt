@@ -22,6 +22,7 @@ import {
   PACKAGE,
   TRANSPORT,
 } from './fixtures/analysisCorpus';
+import { failureText } from './fixtures/factsCorpus';
 import { type WorldObject, WorldServer } from './fixtures/sourceWorld';
 import {
   codeOf,
@@ -76,6 +77,21 @@ class RunningWorld extends WorldServer {
   }
   override async answer(name: string, args: JsonValue): Promise<McpResult> {
     return isRun(name) ? ranOn(this.set, this, args) : super.answer(name, args);
+  }
+}
+
+/** A world whose objects SAP finds and then refuses to read: its message is in the exception document alone. */
+class RefusingWorld extends RunningWorld {
+  override async answer(name: string, args: JsonValue): Promise<McpResult> {
+    const reads =
+      !isRun(name) && !name.includes('Resource') && name !== 'SearchObject';
+    const action = String(objectOf(args).action ?? '');
+    return reads && !action.includes('search')
+      ? {
+          isError: true,
+          content: [{ type: 'text', text: failureText('ZCL_RULE is gone') }],
+        }
+      : super.answer(name, args);
   }
 }
 
@@ -561,6 +577,29 @@ for (const set of SETS) {
           objects: 1,
         })),
       );
+    });
+
+    it('a root SAP refuses to read: why, in SAP’s words, the exception document in no part of the answer', async () => {
+      for (const [script, part] of [
+        ['explain-development', 'object'],
+        ['examine-change', 'change'],
+      ] as const) {
+        const facts = await factsOn(
+          set,
+          new RefusingWorld(set, [IMPLEMENTING]),
+          script,
+          { root: { type: 'CLAS', name: 'ZCL_RULE' } },
+        );
+        const told = JSON.stringify(facts);
+        assert.match(told, /ZCL_RULE is gone/, script);
+        assert.equal(told.includes('raw_body'), false, told);
+        assert.equal(told.includes('<message'), false, told);
+        const unread = listOf(objectOf(facts[part]).unread).map(String);
+        assert.ok(
+          unread.every((each) => each.endsWith('ZCL_RULE is gone')),
+          JSON.stringify(unread),
+        );
+      }
     });
 
     it('a function module to change: the users of that module', async () => {

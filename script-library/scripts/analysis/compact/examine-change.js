@@ -223,18 +223,68 @@ function groupedBy(items, keyOf) {
   return groups;
 }
 
+/** A text of XML without its escapes: the five named ones and the numbered. */
+function unescaped(text) {
+  const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+  return text
+    .split('&')
+    .map((part, at) => {
+      const end = part.indexOf(';');
+      if (at === 0 || end === -1) return at === 0 ? part : `&${part}`;
+      const name = part.slice(0, end);
+      const code = name.startsWith('#x') ? Number.parseInt(name.slice(2), 16) : name.startsWith('#') ? Number.parseInt(name.slice(1), 10) : Number.NaN;
+      const sign = NAMED[name] ?? (Number.isNaN(code) ? `&${name};` : String.fromCodePoint(code));
+      return sign + part.slice(end + 1);
+    })
+    .join('');
+}
+
+/** The message in SAP's exception document `xml`, undefined where the text holds none. */
+function messageIn(xml) {
+  for (const name of ['localizedMessage', 'message']) {
+    const start = xml.indexOf(`<${name}`);
+    const open = start === -1 ? -1 : xml.indexOf('>', start);
+    const end = open === -1 ? -1 : xml.indexOf(`</${name}>`, open);
+    if (end !== -1 && xml.slice(open + 1, end).trim() !== '') return unescaped(xml.slice(open + 1, end)).trim();
+  }
+  return undefined;
+}
+
+/**
+ * Why something was not read, as a sentence: what `text` says before a tool's
+ * failure, then SAP's own message out of it, in place of the failure's JSON
+ * or SAP's exception document.
+ */
+function sapWords(text) {
+  const brace = text.indexOf('{');
+  const at = brace === -1 ? text.indexOf('<') : brace;
+  if (at === -1) return text;
+  const own = text.slice(at).split('\n')[0];
+  let failure;
+  try {
+    failure = JSON.parse(own);
+  } catch {
+    const said = messageIn(text.slice(at));
+    return said === undefined ? text : text.slice(0, at) + said;
+  }
+  const plain = (each) => (typeof each === 'string' && each !== '' ? (messageIn(each) ?? (each.startsWith('<') ? undefined : each)) : undefined);
+  const said = (failure.messages ?? []).map((each) => plain(each.text)).filter((each) => each !== undefined);
+  const words = said.length > 0 ? said.join('; ') : (messageIn(String(failure.raw_body ?? '')) ?? plain(failure.message) ?? (failure.status === undefined ? undefined : `SAP answered ${failure.status}`));
+  return words === undefined ? text : text.slice(0, at) + words;
+}
+
 /** A gap in words: what it is of, and why. */
 function wordsOf(gap) {
   const of =
     gap.target ?? [gap.object_type, gap.object_name ?? gap.name ?? gap.package ?? gap.transport].filter((each) => each !== undefined && each !== null).join(' ');
   const part = gap.user ?? gap.part;
-  return `${of === '' ? '' : `${of}${part ? `, ${part}` : ''}: `}${gap.message}`;
+  return `${of === '' ? '' : `${of}${part ? `, ${part}` : ''}: `}${sapWords(gap.message)}`;
 }
 
 /** Why the root `asked` ({ type, name }) of the corpus `index` was not read, in words: the gaps of it, else all of them. */
 function unreadWords(index, asked) {
   const own = index.gaps.filter((gap) => (gap.object_name ?? gap.name) === asked.name);
-  return own.length > 0 ? own.map((gap) => gap.message) : [`no object was read for it; the gaps of the corpus: ${index.gaps.map(wordsOf).join('; ') || 'none'}`];
+  return own.length > 0 ? own.map((gap) => sapWords(gap.message)) : [`no object was read for it; the gaps of the corpus: ${index.gaps.map(wordsOf).join('; ') || 'none'}`];
 }
 
 /** Gaps in words: each of the object `own` tells, and one alone of its code; of several, their number and the first. */

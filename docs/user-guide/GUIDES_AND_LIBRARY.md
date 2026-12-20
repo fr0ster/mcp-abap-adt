@@ -629,10 +629,14 @@ Where the superclasses lead out of the corpus before that, the node has `impleme
 
 #### code-facts
 
-Answers: what a specification is written from — the inputs, the database tables, the messages, the
-authorization checks, the calls outside, the outputs, the events, the conditions and the screens of
-the code — as finished tables, each row with its include, its line and the statement. Use it in
-place of reading the code for these facts: it reads only the corpus's resources, never SAP again.
+Answers: what a specification is written from — the inputs, the database tables and their fields, the
+messages, the authorization checks, the calls outside, the outputs, the events, the conditions and
+the screens of the code — as finished tables, each row with its include, its line and the statement.
+Use it in place of reading the code for these facts: the code it reads from the corpus's resources.
+
+From SAP it reads the texts and the dictionary, each object once and only what the rows need: the
+text elements of the objects with a selection field or a text symbol, the message classes their
+messages name, and the fields of the tables a field is named of.
 
 - **`index`**: the URI of a corpus index.
 - Example: `{ index: '<index_uri>' }`.
@@ -649,12 +653,21 @@ outline no unit holds. A row of a line the development modified in a standard ob
 
 - `inputs` — `PARAMETERS` and `SELECT-OPTIONS`; the parameters of function modules and public methods
   (`of` the method or module, `direction`); the files opened to be read (`OPEN DATASET … FOR INPUT`,
-  kind `file`): `kind`, `name`, `type`, `obligatory`, `default`;
+  kind `file`): `kind`, `name`, `type`, `obligatory`, `default`; `text`, the selection text of a field,
+  with `text_from: dictionary` where it is the dictionary's; a frame title or a comment of the selection
+  screen out of a text symbol is a row of kind `screen text`;
 - `data` — each table or view with its `access`: `read` (after `FROM` and every `JOIN`, subqueries
   too), `insert`, `update`, `modify`, `delete`; `cluster` for a data cluster. A statement on an
   internal table is none. `unproven` marks a write whose words serve both (`MODIFY x FROM wa`) and
   whose name the code read does not declare;
-- `messages` — `class`, `type`, `number`; a message with no class takes the one of the program's
+- `fields` — a row is a field the code names of those tables, not a statement: `table`, `field`,
+  `description`, `data_element`, `type`, `length`, `decimals`, `key` as the dictionary has them, and
+  `places`, each with its object, unit, include, line and `clause` (`SELECT`, `ON`, `WHERE`, `SET`,
+  `GROUP BY`, `HAVING`, `ORDER BY`, or `by name` for `TABLE-FIELD`). `SELECT *` is a row with
+  `all_fields: true`, a list or a condition in a variable one with `dynamic: true`; neither lists the
+  fields of the table. A name without its table that two tables of a join have is a row of each, `or`
+  naming the other. A component of a variable that has the type of a table is not followed;
+- `messages` — `class`, `type`, `number`, `text` as the message class has it; a message with no class takes the one of the program's
   `MESSAGE-ID` (`class_from`); `free_text` for a text in place of a message;
 - `authorizations` — `authorization_object` and its `fields`, each `{ id, field }` or
   `{ id, dummy: true }`;
@@ -672,6 +685,8 @@ outline no unit holds. A row of a line the development modified in a standard ob
 - `conditions` — each `IF`, `ELSEIF`, `CASE` and `CHECK`: where a business rule may be;
 - `screens` — each `CALL SCREEN`, `SET SCREEN` and `LEAVE TO SCREEN`, and the PBO and PAI modules.
 
+A row whose statement names a text symbol (`TEXT-001`, `'a text'(001)`) has its text in `text_symbols`.
+
 A name held in a variable is `dynamic: true`, the name null. A fact in a macro's definition is one
 row with the `macro`'s name, and `macros` lists the places that call it. Method calls are
 `call-graph`'s.
@@ -681,7 +696,10 @@ function modules and methods as units of level `declarations`. Where a source wa
 selection screen, macros or `REPORT` statement with its `MESSAGE-ID` give no row: the gap
 `code_outside_units` names the lines and the includes that are not held. The other gaps: a write that
 is `unproven`, a message without a known class, native SQL, a class whose definition is not
-held (the parameters of its methods have `visibility: null`, those of a public method `public`), and the corpus's own.
+held (the parameters of its methods have `visibility: null`, those of a public method `public`), and the corpus's own. Where SAP refuses a read, does not serve it
+or has no such text, message or field, the row stays, its text or description null, and the gap
+(`texts_unread`, `text_missing`, `fields_unread`, `field_unknown`) has SAP's message and the places
+`named_at`; a CDS view's fields are among what is not served.
 
 It returns `{ evidence, overview_uri, facts_uri, gaps_uri?, counts, gaps }`. Read the overview first:
 each table with its URI and its rows by kind, and each object with its counts, its database tables by

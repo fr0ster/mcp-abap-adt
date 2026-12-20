@@ -838,9 +838,10 @@ for (const set of SETS) {
         ],
       );
       assert.equal(rows('messages')[0]?.class, 'ZM');
-      const gaps = listOf(resourceOf(server, built, 'gaps_uri').gaps).map(
-        objectOf,
-      );
+      // The texts this world has none of are codeFactsTexts.test.ts's.
+      const gaps = listOf(resourceOf(server, built, 'gaps_uri').gaps)
+        .map(objectOf)
+        .filter((gap) => !String(gap.code).startsWith('text'));
       assert.deepEqual(
         gaps.map((gap) => [gap.code, gap.includes_without_a_unit ?? null]),
         [

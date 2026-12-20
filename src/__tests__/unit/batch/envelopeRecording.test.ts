@@ -36,10 +36,18 @@ const sap = (inner: InnerRequest): PartAnswer => ({
   body: `source of ${inner.url}`,
 });
 
+/** The reads of a class's own includes, each with its include. */
+const LOCAL_READS = [
+  ['GetLocalDefinitions', 'definitions'],
+  ['GetLocalTypes', 'implementations'],
+  ['GetLocalMacros', 'macros'],
+  ['GetLocalTestClass', 'testclasses'],
+] as const;
+
 async function stand(options: { stateHandleArgument?: boolean } = {}) {
   const owner = new InstanceEnvelopes({ keepRawParts: false });
   const s = await batchStand({
-    tools: ['GetClass', 'GetTransport'],
+    tools: ['GetClass', 'GetTransport', ...LOCAL_READS.map(([tool]) => tool)],
     part: sap,
     envelopes: owner,
     ...options,
@@ -52,6 +60,26 @@ async function stand(options: { stateHandleArgument?: boolean } = {}) {
 }
 
 describe('recording by envelope_handle', () => {
+  it("records the reads of a class's own includes, one envelope for all, each answered as outside it", async () => {
+    const { s, create, envelopesSent, directs } = await stand();
+    const handle = await create();
+    const args = { class_name: 'CLAS_A', start_line: 1, end_line: 1 };
+    for (const [tool] of LOCAL_READS) {
+      const recorded = await s.call(tool, { ...args, envelope_handle: handle });
+      assert.equal(payloadOf(recorded).envelope_handle, handle, tool);
+    }
+    const answers = await s.call('ExecuteReadEnvelope', {
+      envelope_handle: handle,
+    });
+    assert.equal(envelopesSent(), 1);
+    assert.equal(directs(), 0);
+    const text = JSON.stringify(answers);
+    for (const [, include] of LOCAL_READS) {
+      assert.ok(text.includes(`clas_a/includes/${include}`), include);
+    }
+    assert.doesNotMatch(text, /envelope_not_recordable/);
+  });
+
   it('a read with a handle answers its number and sends nothing; executed, it answers as the read does', async () => {
     const { s, create, envelopesSent, directs } = await stand();
     const handle = await create();

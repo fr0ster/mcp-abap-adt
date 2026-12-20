@@ -5,6 +5,7 @@ import type { AdtCodes } from '../../../lib/adtProjections';
 import { isCredentialFailure } from '../../../lib/answer';
 import { createAdtClient } from '../../../lib/clients';
 import { ourUtils } from '../../../lib/strategies/resultSets';
+import { carryingFailure } from '../../../lib/strategies/step';
 
 /**
  * Enhancement types ADT does not expose. Eclipse ADT opens each in SAP GUI, and
@@ -32,9 +33,9 @@ export function isClassEnhancement(type: string): boolean {
 
 /**
  * The subtype of an enhancement object (`ENHO/XHH`, `ENHS/XS`, …), read off
- * the repository search; `undefined` when the search does not name it.
+ * the repository search; `undefined` when the search names no such object,
+ * a throw carrying SAP's failure when the search itself fails.
  *
- * Asked only after a read failed, so the read that works stays one request.
  * The search is filtered by the search name of `code`'s main type, read from
  * its entry in the tables (`ENHO`, `ENHS`; spec 3.6): a code is no filter
  * value, and the subtype is in each hit's `adtcore:type`, which the search
@@ -42,32 +43,48 @@ export function isClassEnhancement(type: string): boolean {
  * 2026-10-02). No bound of the server's on the search (#391): SAP's own
  * applies.
  */
-export async function enhancementTypeOf(
+export async function searchedEnhancementType(
   connection: IAbapConnection,
   name: string,
   code: AdtCodes<'ENHO/XHH' | 'ENHS/XSB'>,
 ): Promise<string | undefined> {
   const objectType = ADT_TYPES_ONPREM.enhancement.codes[code].main;
-  try {
-    const searched = await createAdtClient(connection)
-      .getUtils({ ...ourUtils, search: utilSearchHits })
-      .search({ query: name, objectType }, { analyse: analyseException });
-    // A search that fails says nothing about the type; the caller keeps the
-    // failure it already has.
-    if (!searched.ok) return undefined;
-    // The hits as adt-strategies reads a search answer (`utilSearchHits`,
-    // the reading passed to the search); the subtype is the code as SAP
-    // sent it, known or not.
-    const wanted = name.toUpperCase();
-    const hit = searched
-      .getResult()
-      .value.find((each) => each.name.toUpperCase() === wanted);
-    if (hit) return hit.type ?? hit.unknownType;
-  } catch (error) {
-    // A credential failure ends the call as it came. Any other search that
-    // fails says nothing about the type; the caller keeps the failure it
-    // already has.
-    if (isCredentialFailure(error)) throw error;
+  const searched = await createAdtClient(connection)
+    .getUtils({ ...ourUtils, search: utilSearchHits })
+    .search({ query: name, objectType }, { analyse: analyseException });
+  if (!searched.ok) {
+    const error = searched.getError();
+    throw carryingFailure(
+      new Error(error.message),
+      error,
+      'find the type of the enhancement',
+    );
   }
-  return undefined;
+  // The hits as adt-strategies reads a search answer (`utilSearchHits`,
+  // the reading passed to the search); the subtype is the code as SAP
+  // sent it, known or not.
+  const wanted = name.toUpperCase();
+  const hit = searched
+    .getResult()
+    .value.find((each) => each.name.toUpperCase() === wanted);
+  return hit?.type ?? hit?.unknownType;
+}
+
+/**
+ * {@link searchedEnhancementType} asked only after a read failed, so the read
+ * that works stays one request. A credential failure ends the call as it
+ * came; any other search that fails says nothing about the type
+ * (`undefined`): the caller keeps the failure it already has.
+ */
+export async function enhancementTypeOf(
+  connection: IAbapConnection,
+  name: string,
+  code: AdtCodes<'ENHO/XHH' | 'ENHS/XSB'>,
+): Promise<string | undefined> {
+  try {
+    return await searchedEnhancementType(connection, name, code);
+  } catch (error) {
+    if (isCredentialFailure(error)) throw error;
+    return undefined;
+  }
 }

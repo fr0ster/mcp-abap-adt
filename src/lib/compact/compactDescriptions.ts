@@ -255,7 +255,8 @@ function readPairs(member: ReadMember): string[] {
     case 'CDS_UNIT_TEST':
       return ["reads a CDS unit test run's result"];
     case 'ENHANCEMENT_IMPLEMENTATION':
-      return [of('source code')];
+      // A source code plug-in has both, a BAdI implementation metadata alone.
+      return [of('source code'), of('metadata')];
     case 'ENHANCEMENT_SPOT':
       return [of('metadata')];
     case 'PROGRAM_TEXT_ELEMENTS':

@@ -81,6 +81,7 @@ import {
   COMPACT_METADATA_MEMBERS,
   COMPACT_SIZE_MEMBERS,
   COMPACT_URL_MEMBERS,
+  classIncludesOf,
   isEnhancementHost,
 } from './readParts';
 import { isSourceless, isSourcelessName, SOURCELESS } from './sourceless';
@@ -668,7 +669,9 @@ const GET_PROPERTIES = {
   enhancement_name: z
     .string()
     .optional()
-    .describe('Name of the source-code plug-in implementation.'),
+    .describe(
+      'Name of the enhancement implementation: a source code plug-in (source, metadata) or a BAdI implementation (metadata).',
+    ),
   enhancement_spot: z
     .string()
     .optional()
@@ -903,7 +906,8 @@ export const COMPACT_READ_TAKES = takesOf<
   | 'background'
   | 'object_type'
   | keyof typeof GET_PROPERTIES
-  | keyof ReturnType<typeof enhancementFieldsOf>,
+  | keyof ReturnType<typeof enhancementFieldsOf>
+  | keyof ReturnType<typeof classIncludeFieldOf>,
   ReadMember
 >()({
   every: [
@@ -941,7 +945,7 @@ export const COMPACT_READ_TAKES = takesOf<
     DDL: ['ddl_name', 'version'],
     SERVICE_DEFINITION: ['service_definition_name', 'version'],
     SERVICE_BINDING: ['service_binding_name', 'response_format'],
-    CLASS: ['class_name', 'version', ...ENHANCEMENT_HOST_OPTIONS],
+    CLASS: ['class_name', 'include', 'version', ...ENHANCEMENT_HOST_OPTIONS],
     LOCAL_TEST_CLASS: ['class_name', 'version'],
     LOCAL_TYPES: ['class_name', 'version'],
     LOCAL_DEFINITIONS: ['class_name', 'version'],
@@ -978,6 +982,15 @@ export const COMPACT_READ_TAKES = takesOf<
   },
 });
 
+/** {@link COMPACT_READ_TAKES} where every include of a class is denied. */
+const WITHOUT_CLASS_INCLUDES = {
+  ...COMPACT_READ_TAKES,
+  members: {
+    ...COMPACT_READ_TAKES.members,
+    CLASS: ['class_name', 'version', ...ENHANCEMENT_HOST_OPTIONS],
+  },
+} as const;
+
 /** HandlerGet's texts that name more than one member. */
 function getTexts(left: Left) {
   const groupOf = [
@@ -1005,6 +1018,7 @@ function getParts<const M extends readonly ReadMember[]>(
     object_type: objectTypeOf(members),
     ...redescribed(GET_PROPERTIES, getTexts(left)),
     ...enhancementFieldsOf(members),
+    ...classIncludeFieldOf(members),
   } as const;
   const codeArgument =
     codes === undefined
@@ -1017,7 +1031,25 @@ function getParts<const M extends readonly ReadMember[]>(
   return {
     properties,
     codeArgument,
-    offeredProperties: offered(properties, COMPACT_READ_TAKES, members),
+    offeredProperties: offered(
+      properties,
+      classIncludesOf(members).length > 0
+        ? COMPACT_READ_TAKES
+        : WITHOUT_CLASS_INCLUDES,
+      members,
+    ),
+  };
+}
+
+/** The include of a class to read, among the ones `members` may read. */
+function classIncludeFieldOf(members: readonly ReadMember[]) {
+  return {
+    include: z
+      .enum(classIncludesOf(members))
+      .optional()
+      .describe(
+        'Include of a CLASS to read in place of its main source, with part source or size: definitions (local definitions), implementations (local types and implementations), macros, testclasses (local test classes). start_line and end_line then count in that include.',
+      ),
   };
 }
 

@@ -3860,24 +3860,32 @@
     "ended": "error answer: SAP returned no source for IMPL_A; the name may not exist."
   },
   "onprem HandlerGet ENHANCEMENT_IMPLEMENTATION part=metadata": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=metadata is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source. at part"
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=IMPL_A&objectType=ENHO",
+        "headers": {
+          "Accept": "application/xml"
+        }
+      }
+    ],
+    "ended": "error answer: IMPL_A: enhancement implementation not found by the repository search."
   },
   "onprem HandlerGet ENHANCEMENT_IMPLEMENTATION part=urls": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source, metadata. at part"
   },
   "onprem HandlerGet ENHANCEMENT_IMPLEMENTATION part=contents": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source, metadata. at part"
   },
   "onprem HandlerGet ENHANCEMENT_IMPLEMENTATION part=fields": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source, metadata. at part"
   },
   "onprem HandlerGet ENHANCEMENT_IMPLEMENTATION part=size": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source, metadata. at part"
   },
   "onprem HandlerGet ENHANCEMENT_IMPLEMENTATION part=enhancements": {
     "requests": [],
@@ -3885,15 +3893,15 @@
   },
   "onprem HandlerGet ENHANCEMENT_IMPLEMENTATION part=action_log": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=action_log is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=action_log is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source, metadata. at part"
   },
   "onprem HandlerGet ENHANCEMENT_IMPLEMENTATION part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source, metadata. at part"
   },
   "onprem HandlerGet ENHANCEMENT_IMPLEMENTATION part=draft": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source, metadata. at part"
   },
   "onprem HandlerGet ENHANCEMENT_SPOT part=source": {
     "requests": [],
@@ -8876,24 +8884,32 @@
     "ended": "error answer: SAP returned no source for IMPL_A; the name may not exist."
   },
   "cloud HandlerGet ENHANCEMENT_IMPLEMENTATION part=metadata": {
-    "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=metadata is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source. at part"
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=IMPL_A&objectType=ENHO",
+        "headers": {
+          "Accept": "application/xml"
+        }
+      }
+    ],
+    "ended": "error answer: IMPL_A: enhancement implementation not found by the repository search."
   },
   "cloud HandlerGet ENHANCEMENT_IMPLEMENTATION part=urls": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=urls is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source, metadata. at part"
   },
   "cloud HandlerGet ENHANCEMENT_IMPLEMENTATION part=contents": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=contents is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source, metadata. at part"
   },
   "cloud HandlerGet ENHANCEMENT_IMPLEMENTATION part=fields": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=fields is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source, metadata. at part"
   },
   "cloud HandlerGet ENHANCEMENT_IMPLEMENTATION part=size": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=size is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source, metadata. at part"
   },
   "cloud HandlerGet ENHANCEMENT_IMPLEMENTATION part=enhancements": {
     "requests": [],
@@ -8901,15 +8917,15 @@
   },
   "cloud HandlerGet ENHANCEMENT_IMPLEMENTATION part=action_log": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=action_log is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=action_log is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source, metadata. at part"
   },
   "cloud HandlerGet ENHANCEMENT_IMPLEMENTATION part=main_programs": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=main_programs is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source, metadata. at part"
   },
   "cloud HandlerGet ENHANCEMENT_IMPLEMENTATION part=draft": {
     "requests": [],
-    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source. at part"
+    "ended": "threw: Input validation error: Invalid arguments for tool HandlerGet: part=draft is not available for object_type=ENHANCEMENT_IMPLEMENTATION. It offers: source, metadata. at part"
   },
   "cloud HandlerGet ENHANCEMENT_SPOT part=source": {
     "requests": [],

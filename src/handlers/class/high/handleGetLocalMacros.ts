@@ -73,7 +73,7 @@ export async function handleGetLocalMacros(
         {
           address: `/sap/bc/adt/oo/classes/${sourceSegment(className)}/includes/macros`,
           version,
-          fields: { class_name: className },
+          fields: { class_name: className, include: 'macros' },
         },
         () => sized.read({ className }, version, { analyse: analyseException }),
       )
@@ -89,6 +89,7 @@ export async function handleGetLocalMacros(
     (source, cut) => ({
       success: true,
       class_name: className,
+      include: 'macros',
       version,
       part: 'source',
       source,

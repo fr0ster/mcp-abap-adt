@@ -5,6 +5,7 @@ import type {
 import {
   acceptedOf,
   byVariant,
+  CLASS_INCLUDE_MEMBERS,
   COMPACT_MAIN_PROGRAMS,
   COMPACT_OBJECT_TYPES,
   COMPACT_READ,
@@ -351,7 +352,10 @@ function enhancementArgumentRefusal(
 
   const type = args.object_type;
   if (
-    !(type === 'ENHANCEMENT_IMPLEMENTATION' && part === 'source') &&
+    !(
+      type === 'ENHANCEMENT_IMPLEMENTATION' &&
+      (part === 'source' || part === 'metadata')
+    ) &&
     !(type === 'ENHANCEMENT_SPOT' && part === 'metadata')
   )
     return undefined;
@@ -393,6 +397,30 @@ function enhancementArgumentRefusal(
     };
   }
   return undefined;
+}
+
+/**
+ * The call with `include` read as the member that reads that include of the
+ * class (`CLASS_INCLUDE_MEMBERS`); as it is when it names none, or the
+ * refusal of an `include` the read has no use for.
+ */
+function classIncludeRead(
+  args: HandlerGetArgs,
+  part: NonNullable<HandlerGetArgs['part']>,
+): { ok: true; args: HandlerGetArgs } | { ok: false; refusal: string } {
+  const { include, ...read } = args;
+  if (include === undefined) return { ok: true, args };
+  if (args.object_type !== 'CLASS' || (part !== 'source' && part !== 'size')) {
+    return {
+      ok: false,
+      refusal:
+        'include names an include of a class: give it with object_type CLASS and part source or size',
+    };
+  }
+  return {
+    ok: true,
+    args: { ...read, object_type: CLASS_INCLUDE_MEMBERS[include] },
+  };
 }
 
 /** What every `HandlerGet` call may state beside what the message reads take. */
@@ -697,6 +725,9 @@ export async function handleHandlerGet(
     enhancementArgumentRefusal(args, part) ??
     messageArgumentRefusal(args, part);
   if (refusal !== undefined) return return_error(new Error(refusal.message));
+  const included = classIncludeRead(args, part);
+  if (!included.ok) return return_error(new Error(included.refusal));
+  args = included.args;
   const result = await dispatchHandlerGet(context, args, part);
   return compactAnswer(
     result,
@@ -853,6 +884,12 @@ function handlerGetRules(variant: AbapSystemKind) {
       refuse(argument.message, argument.path);
       return;
     }
+    const included = classIncludeRead(read, part);
+    if (!included.ok) {
+      refuse(included.refusal, 'include');
+      return;
+    }
+    read = included.args;
     if (part === 'enhancements') {
       const target = enhancementReadOf(read);
       if (!target.ok) refuse(target.refusal, target.path);

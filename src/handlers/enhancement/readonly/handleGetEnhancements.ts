@@ -39,6 +39,7 @@ import {
 } from '../../../lib/batch/phases';
 import { createAdtClient } from '../../../lib/clients';
 import {
+  enhancementAnchors,
   enhancementHosts,
   purpose,
   toolDescription,
@@ -60,6 +61,7 @@ import {
   listAnswerAt,
   listingModes,
   marks,
+  omitted,
   partsOf,
   type RowSchemas,
   rows,
@@ -168,14 +170,28 @@ function spelledAs(kind: string, host: HostSpelling): boolean {
 /** The tool's arguments, as its schema parses them. */
 type GetEnhancementsArgs = z.output<typeof TOOL_DEFINITION.inputSchema>;
 
+/** Where a source code plug-in sits and how: each member only when ADT gives it. */
+export interface EnhancementAnchor {
+  id?: string;
+  /** The enhancement option's full name. */
+  full_name?: string;
+  mode?: string;
+  replacing?: boolean;
+  source_uri?: string;
+  position_uri?: string;
+}
+
 /**
- * Interface for enhancement implementation data
+ * Interface for enhancement implementation data: one entry per plug-in, so
+ * `anchors` holds that plug-in's one anchor; absent where the entry is of no
+ * source code plug-in.
  */
 export interface EnhancementImplementation {
   name: string;
   type: string;
   sourceCode?: string;
   description?: string;
+  anchors?: EnhancementAnchor[];
 }
 
 /**
@@ -213,8 +229,51 @@ type Implementation = {
   type: string | undefined;
   node: XmlNode | undefined;
   plugin: boolean;
-  sources: XmlNode[];
+  /** Each source with the plug-in it sits in, when it sits in one. */
+  sources: Array<{ source: XmlNode; plugin: XmlRead }>;
 };
+
+/** Every source code plug-in of an implementation: itself, or the ones it holds. */
+function pluginsOf({
+  node,
+  plugin,
+}: Pick<Implementation, 'node' | 'plugin'>): XmlRead[] {
+  return plugin
+    ? [node]
+    : walkStructure(node)
+        .filter((visit) => visit.name === PLUGIN)
+        .map((visit) => visit.node);
+}
+
+/** The anchor of one source code plug-in. */
+function anchorOf(node: XmlRead): EnhancementAnchor {
+  const option = child(child(node, 'enh:option'), 'enh:sourceCodePluginOption');
+  const id = attributeOf(node, 'enh:id')?.trim();
+  const fullName =
+    attributeOf(node, 'enh:full_name') ?? attributeOf(option, 'enh:full_name');
+  const mode = attributeOf(node, 'enh:mode');
+  const replacing = attributeOf(node, 'enh:replacing');
+  const sourceUri = attributeOf(node, 'enh:uri');
+  const positionUri = attributeOf(child(option, 'enh:position'), 'adtcore:uri');
+  return {
+    ...(id ? { id } : {}),
+    ...(fullName ? { full_name: fullName } : {}),
+    ...(mode ? { mode } : {}),
+    ...(replacing === 'true' || replacing === 'false'
+      ? { replacing: replacing === 'true' }
+      : {}),
+    ...(sourceUri ? { source_uri: sourceUri } : {}),
+    ...(positionUri ? { position_uri: positionUri } : {}),
+  };
+}
+
+/** The `anchors` of an entry: its plug-in's, or none when ADT says nothing of it. */
+function anchorsOf(
+  plugin: XmlRead,
+): Pick<EnhancementImplementation, 'anchors'> {
+  const anchor = anchorOf(plugin);
+  return Object.keys(anchor).length === 0 ? {} : { anchors: [anchor] };
+}
 
 function implementationName(node: XmlRead): string | undefined {
   return (
@@ -268,9 +327,10 @@ function implementationsOf(document: string): Implementation[] {
     const ownerVisit = around.find((parent) => owners.has(parent));
     const owner = ownerVisit && owners.get(ownerVisit);
     const parent = around[0]?.node;
+    const plugin = around.find(({ name }) => name === PLUGIN)?.node;
     if (owner !== undefined) {
       owner.type ??= implementationType(parent);
-      owner.sources.push(node);
+      owner.sources.push({ source: node, plugin });
       continue;
     }
 
@@ -288,28 +348,42 @@ function implementationsOf(document: string): Implementation[] {
       type: implementationType(parent),
       node: parent,
       plugin: around[0]?.name === PLUGIN,
-      sources: [node],
+      sources: [{ source: node, plugin }],
     });
   }
   return implementations;
 }
 
-/** Read each source with the name and type of its implementation. */
+/**
+ * Read each source with the name and type of its implementation and the
+ * anchor of its plug-in; a plug-in with no source is an entry too, and so is
+ * an implementation with neither.
+ */
 export function parseEnhancementsFromXml(
   xmlData: string,
 ): EnhancementImplementation[] {
-  return implementationsOf(xmlData).flatMap(({ name, type, sources }) => {
-    const implementation = { name, type: type ?? 'enhancement' };
-    if (sources.length === 0) return [implementation];
-    return sources.map((source) => {
-      const base64 = text(source);
-      return base64
-        ? {
-            ...implementation,
-            sourceCode: Buffer.from(base64, 'base64').toString('utf-8'),
-          }
-        : implementation;
-    });
+  return implementationsOf(xmlData).flatMap((found) => {
+    const implementation = {
+      name: found.name,
+      type: found.type ?? 'enhancement',
+    };
+    const sourced = new Set(found.sources.map(({ plugin }) => plugin));
+    const read = [
+      ...found.sources.map(({ source, plugin }) => {
+        const base64 = text(source);
+        return {
+          ...implementation,
+          ...(base64
+            ? { sourceCode: Buffer.from(base64, 'base64').toString('utf-8') }
+            : {}),
+          ...anchorsOf(plugin),
+        };
+      }),
+      ...pluginsOf(found)
+        .filter((plugin) => !sourced.has(plugin))
+        .map((plugin) => ({ ...implementation, ...anchorsOf(plugin) })),
+    ];
+    return read.length === 0 ? [implementation] : read;
   });
 }
 
@@ -717,45 +791,14 @@ async function readEnhancementDocument(
 }
 
 function bindingsOf(document: string) {
-  return implementationsOf(document).map(({ name, type, node, plugin }) => {
+  return implementationsOf(document).map((found) => {
+    const { name, type, node } = found;
     const switchNode = child(node, 'enh:switch');
     const switchName = attributeOf(
       child(switchNode, 'enh:ref'),
       'adtcore:name',
     );
     const state = attributeOf(switchNode, 'enh:state');
-    const plugins = plugin
-      ? [node]
-      : walkStructure(node)
-          .filter((visit) => visit.name === PLUGIN)
-          .map((visit) => visit.node);
-    const anchors = plugins.map((node) => {
-      const option = child(
-        child(node, 'enh:option'),
-        'enh:sourceCodePluginOption',
-      );
-      const id = attributeOf(node, 'enh:id')?.trim();
-      const fullName =
-        attributeOf(node, 'enh:full_name') ??
-        attributeOf(option, 'enh:full_name');
-      const mode = attributeOf(node, 'enh:mode');
-      const replacing = attributeOf(node, 'enh:replacing');
-      const sourceUri = attributeOf(node, 'enh:uri');
-      const positionUri = attributeOf(
-        child(option, 'enh:position'),
-        'adtcore:uri',
-      );
-      return {
-        ...(id ? { id } : {}),
-        ...(fullName ? { full_name: fullName } : {}),
-        ...(mode ? { mode } : {}),
-        ...(replacing === 'true' || replacing === 'false'
-          ? { replacing: replacing === 'true' }
-          : {}),
-        ...(sourceUri ? { source_uri: sourceUri } : {}),
-        ...(positionUri ? { position_uri: positionUri } : {}),
-      };
-    });
     return {
       name,
       ...(type ? { type } : {}),
@@ -767,7 +810,7 @@ function bindingsOf(document: string) {
             },
           }
         : {}),
-      anchors,
+      anchors: pluginsOf(found).map(anchorOf),
     };
   });
 }
@@ -842,9 +885,16 @@ function minimalEnhancement(enh: EnhancementImplementation) {
   };
 }
 
+/** An entry's anchors in its JSON, whole. */
+const anchorLists: JsonSchemas<EnhancementImplementation> = {
+  anchors: wholeEntries<EnhancementAnchor, 'anchors'>('anchors'),
+};
+
 /** An object's enhancements and refused probes, each entry short: written by the JSON writer. */
 const objectLists: JsonSchemas<EnhancementResponse> = {
-  enhancements: entries('enhancements', minimalEnhancement),
+  enhancements: entries('enhancements', minimalEnhancement, {
+    lists: anchorLists,
+  }),
   unreadable: entries('unreadable', (entry: FailureEntry) => entry),
 };
 
@@ -960,8 +1010,38 @@ const objectSchemas: RowSchemas<EnhancementResponse> = {
           cell: (enh: EnhancementImplementation) =>
             (enh.description ?? '').split('\n')[0] ?? '',
         },
+        {
+          name: 'full_name',
+          means: 'the full name of the enhancement option it fills',
+          cell: ({ anchors }: EnhancementImplementation) =>
+            anchors?.[0]?.full_name ?? '',
+        },
+        {
+          name: 'mode',
+          means: 'its mode',
+          cell: ({ anchors }: EnhancementImplementation) =>
+            anchors?.[0]?.mode ?? '',
+        },
+        {
+          name: 'replacing',
+          means: 'whether it replaces the code of the option',
+          cell: ({ anchors }: EnhancementImplementation) =>
+            String(anchors?.[0]?.replacing ?? ''),
+        },
+        {
+          name: 'position_uri',
+          means: 'the address of its position in the source of the object',
+          cell: ({ anchors }: EnhancementImplementation) =>
+            anchors?.[0]?.position_uri ?? '',
+        },
       ],
       header: 'when-rows',
+      lists: {
+        anchors: omitted(
+          'anchors',
+          'an entry has the one anchor of its plug-in: the columns of its row',
+        ),
+      },
     }),
   ),
   unreadable: about(
@@ -1131,7 +1211,7 @@ export const TOOL_DEFINITION = {
     purpose: purpose(
       'Reads the enhancement implementations of ABAP programs, includes, function groups or classes at their active version, and of their includes when asked.',
     ),
-    notes: [enhancementHosts],
+    notes: [enhancementAnchors, enhancementHosts],
   }),
   inputSchema: z.object({
     object_name: z
@@ -1171,7 +1251,7 @@ export const TOOL_DEFINITION = {
       .boolean()
       .optional()
       .describe(
-        '[read-only] true: every field of each enhancement, as read; false (default): each enhancement by name, type and source. Either way every object read is answered, one without enhancements with total_enhancements 0',
+        '[read-only] true: every field of each enhancement, as read; false (default): each enhancement by name, type, source and the anchor of its plug-in (option, mode, position). Either way every object read is answered, one without enhancements with total_enhancements 0',
       ),
     max_includes: z
       .number()

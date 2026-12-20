@@ -30,6 +30,7 @@ import {
   handleGetDataElement,
   handleGetDdl,
   handleGetDomain,
+  handleGetEnhancementMetadata,
   handleGetEnhancementSource,
   handleGetEnhancementSpot,
   handleGetFunctionGroup,
@@ -90,6 +91,16 @@ const implementation = defineTool(
   implementationSourceDefinition,
   handleGetEnhancementSource,
 );
+export const implementationMetadataDefinition = {
+  ...implementationSourceDefinition,
+  description:
+    'Reads the metadata of an enhancement implementation by name, of a BAdI implementation too.',
+};
+const implementationMetadata = defineTool(
+  implementationMetadataDefinition,
+  // The type is found by the name: one search, then the read.
+  (context, args) => handleGetEnhancementMetadata(context, args),
+);
 const spot = defineTool(D.GetEnhancementSpot, handleGetEnhancementSpot);
 
 export function implementationArgsOf(args: ToolArgs): ToolArgs {
@@ -101,6 +112,13 @@ export function implementationArgsOf(args: ToolArgs): ToolArgs {
 export function spotArgsOf(args: ToolArgs): ToolArgs {
   return { enhancement_spot: args.enhancement_spot ?? args.object_name };
 }
+
+/** The metadata read of an enhancement implementation, by its name alone. */
+export const implementationMetadataRoute: CompactRoute = {
+  toolDefinition: implementationMetadata.toolDefinition,
+  call: (context, args) =>
+    implementationMetadata.call(context, implementationArgsOf(args)),
+};
 
 /** Each read route: its target tool's entry, its definition and its call. */
 const route = {

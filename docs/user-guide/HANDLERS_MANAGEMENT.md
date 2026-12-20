@@ -109,6 +109,9 @@ generated pages list the tools of each set: [core](AVAILABLE_TOOLS.md), [core un
        `$metadata` and browser preview URLs and exists for a service binding
        alone; `contents` lists a package's members, one line each (`package_names`: several packages, one entry each, read together in ADT batch envelopes). A part an object type does not offer is refused by name and the
        refusal says which parts it does offer — never substituted with another.
+     - `HandlerGet` with `object_type: CLASS` also takes `include` — `definitions`,
+       `implementations`, `macros` or `testclasses` — for `part` `source` and `size`;
+       `start_line` / `end_line` count in that include
      - Lifecycle via `HandlerValidate|Activate|Lock|CheckRun|DeletionCheck` (`HandlerLock` `action: lock | unlock`)
      - Runtime/tests/service-binding/transport via dedicated compact handlers
    - Source of truth for compact route coverage:
@@ -566,7 +569,10 @@ level. An empty ADT enhancements document still reports zero enhancements.
 For a list or nested walk, look for the failed object or include in the answer.
 
 Use `object_type: "ENHANCEMENT_IMPLEMENTATION"`, `enhancement_name` and
-`part: "source"` to read a source-code plug-in by name. Use
+`part: "source"` to read a source-code plug-in by name, and `part: "metadata"`
+for the metadata of a plug-in or of a BAdI implementation: the objects it names
+and, of a BAdI implementation, its implementations with their spot, BAdI
+definition and implementing class. Use
 `object_type: "ENHANCEMENT_SPOT"`, `enhancement_spot` and `part: "metadata"`
 to read an enhancement spot and its BAdI definitions, when SAP exposes them.
 Either named read accepts `object_name` in place of the typed name. When both

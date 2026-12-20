@@ -172,6 +172,8 @@ describe('the MCP tool surface', () => {
       const MAY_RELAX_REQUIRED: Record<string, string> = {
         'high/CheckPackage': 'super_package',
         'low/CheckPackageLow': 'super_package',
+        // 26.6.0: without it the type is found by the implementation's name.
+        'readonly/GetEnhancementImpl': 'enhancement_spot',
       };
       const relaxed = MAY_RELAX_REQUIRED[tool];
       // **19.0.0, several objects per call (spec §11, owner-approved).** A
@@ -392,6 +394,8 @@ describe('the MCP tool surface', () => {
         // 19.0.0: one Get<Type> per type; a type with a source reads one
         // part per call, `part` (source | metadata, default source), optional.
         'high/GetClass': ['part', 'start_line', 'end_line'],
+        // 26.6.0: the metadata of an implementation, of either type.
+        'readonly/GetEnhancementImpl': ['part'],
         'high/GetInterface': ['part', 'start_line', 'end_line'],
         'high/GetProgram': ['part', 'start_line', 'end_line'],
         'high/GetTable': ['part', 'start_line', 'end_line'],
@@ -547,7 +551,7 @@ describe('the MCP tool surface', () => {
               : MAY_GAIN_VERSION.has(tool)
                 ? ['version']
                 : relaxed !== undefined
-                  ? []
+                  ? (EXTRA_ALLOWED_ADDITIONS[tool] ?? [])
                   : (EXTRA_ALLOWED_ADDITIONS[tool] ??
                     (tightened !== undefined ? [] : ['detail']))),
           ].sort(),

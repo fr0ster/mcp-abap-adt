@@ -73,7 +73,7 @@ export async function handleGetLocalTestClass(
         {
           address: `/sap/bc/adt/oo/classes/${sourceSegment(className)}/includes/testclasses`,
           version,
-          fields: { class_name: className },
+          fields: { class_name: className, include: 'testclasses' },
         },
         () => sized.read({ className }, version, { analyse: analyseException }),
       )
@@ -89,6 +89,7 @@ export async function handleGetLocalTestClass(
     (source, cut) => ({
       success: true,
       class_name: className,
+      include: 'testclasses',
       version,
       part: 'source',
       source,

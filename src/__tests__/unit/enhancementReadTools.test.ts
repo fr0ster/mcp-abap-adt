@@ -15,6 +15,12 @@ import { PROJECTION_VARIANTS } from '../../lib/adtProjections';
 import { compactGetSchemaFor } from '../../lib/compact/compactSchemas';
 import { schemaOn } from '../../lib/handlers';
 import { assertMatchObject } from '../helpers/assertions';
+import {
+  BADI_IMPLEMENTATION_METADATA,
+  BADI_IMPLEMENTATION_XML,
+  SOURCE_PLUGIN_METADATA,
+  SOURCE_PLUGIN_XML,
+} from '../helpers/enhancementDocuments';
 import { jsonAt, listedJson } from '../helpers/listedJson';
 
 // The process declares its system type, as every launcher requires: the ADT
@@ -313,7 +319,6 @@ describe('GetEnhancementImpl', () => {
 
   for (const [collection, label] of [
     ['enhoxh', 'class enhancement'],
-    ['ENHOXHB', 'BAdI implementation'],
     ['enhsxsb', 'BAdI enhancement spot'],
   ]) {
     it(
@@ -462,6 +467,253 @@ describe('GetEnhancementImpl', () => {
     assert.equal(JSON.parse(text(r)).status, 401);
     assert.equal(connection.calls.length, 1);
   });
+});
+
+describe('Enhancement implementation metadata', () => {
+  const schema = schemaOn(compactGet, 'onprem');
+  const search = /informationsystem\/search/;
+  const badiDocument = /enhancements\/enhoxhb\/zdemo_badi_impl\?/;
+  const pluginDocument = /enhancements\/enhoxhh\/zdemo_plugin\?/;
+  const badi = [badiDocument, { status: 200, data: BADI_IMPLEMENTATION_XML }];
+  const plugin = [pluginDocument, { status: 200, data: SOURCE_PLUGIN_XML }];
+  const found = (name: string, type: string) => [
+    search,
+    { status: 200, data: searchHit(name, type) },
+  ];
+  const answering = (...answers: unknown[]) =>
+    connectionAnswering(
+      answers as Array<[RegExp, { status: number; data: string }]>,
+    );
+  const badiAnswer = {
+    enhancement_name: 'ZDEMO_BADI_IMPL',
+    part: 'metadata',
+    metadata: BADI_IMPLEMENTATION_METADATA,
+  };
+  const pluginAnswer = {
+    enhancement_name: 'ZDEMO_PLUGIN',
+    part: 'metadata',
+    metadata: SOURCE_PLUGIN_METADATA,
+  };
+
+  it('Core reads a BAdI implementation from enhoxhb, in one request', async () => {
+    const connection = answering(badi);
+    const result = await handleGetEnhancementImpl(ctx(connection), {
+      enhancement_spot: 'ENHOXHB',
+      enhancement_name: 'ZDEMO_BADI_IMPL',
+    });
+    assert.equal(result.isError, false, text(result));
+    assert.deepEqual(json(result), badiAnswer);
+    assert.deepEqual(
+      connection.calls.map(({ url, headers }) => [url, headers?.Accept]),
+      [
+        [
+          '/sap/bc/adt/enhancements/enhoxhb/zdemo_badi_impl?version=active',
+          'application/vnd.sap.adt.enh.enhoxhb.v4+xml',
+        ],
+      ],
+    );
+  });
+
+  for (const given of [
+    {},
+    { part: 'metadata' },
+    { enhancement_spot: 'ZDEMO_SPOT' },
+  ] as const) {
+    it(`Core answers a BAdI implementation by its name: ${JSON.stringify(given)}`, async () => {
+      const connection = answering(badi, found('ZDEMO_BADI_IMPL', 'ENHO/XHB'));
+      const result = await handleGetEnhancementImpl(ctx(connection), {
+        enhancement_name: 'ZDEMO_BADI_IMPL',
+        ...given,
+      });
+      assert.equal(result.isError, false, text(result));
+      assert.deepEqual(json(result), badiAnswer);
+      assert.equal(connection.calls.length, 2);
+    });
+  }
+
+  it('Core reads a plug-in by its collection: its source, or with part metadata its metadata', async () => {
+    const source = 'ENHANCEMENT 1 ZDEMO_PLUGIN.';
+    const connection = answering(plugin, [
+      /enhoxhh\/zdemo_plugin\/source\/main/,
+      { status: 200, data: source },
+    ]);
+    const args = {
+      enhancement_spot: 'enhoxhh',
+      enhancement_name: 'ZDEMO_PLUGIN',
+    };
+    assert.deepEqual(
+      json(await handleGetEnhancementImpl(ctx(connection), args)),
+      { ...args, source_code: source },
+    );
+    assert.deepEqual(
+      json(
+        await handleGetEnhancementImpl(ctx(connection), {
+          ...args,
+          part: 'metadata',
+        }),
+      ),
+      pluginAnswer,
+    );
+    assert.equal(connection.calls.length, 2);
+  });
+
+  it('Core reads a plug-in by its name alone, its source unless metadata is asked', async () => {
+    const source = 'ENHANCEMENT 1 ZDEMO_PLUGIN.';
+    const connection = answering(plugin, found('ZDEMO_PLUGIN', 'ENHO/XHH'), [
+      /zdemo_plugin\/source\/main/,
+      { status: 200, data: source },
+    ]);
+    const read = async (part?: 'source' | 'metadata') =>
+      json(
+        await handleGetEnhancementImpl(ctx(connection), {
+          enhancement_name: 'ZDEMO_PLUGIN',
+          part,
+        }),
+      );
+    const answer = { enhancement_name: 'ZDEMO_PLUGIN', source_code: source };
+    assert.deepEqual(await read(), answer);
+    assert.deepEqual(await read('metadata'), pluginAnswer);
+    assert.deepEqual(await read('source'), answer);
+    // The source stated is the plug-in's: no search first.
+    assert.equal(connection.calls.length, 5);
+  });
+
+  it('Core refuses the source of a BAdI implementation, naming its metadata', async () => {
+    const connection = answering();
+    const result = await handleGetEnhancementImpl(ctx(connection), {
+      enhancement_spot: 'enhoxhb',
+      enhancement_name: 'ZDEMO_BADI_IMPL',
+      part: 'source',
+    });
+    assert.equal(result.isError, true);
+    assert.match(text(result), /has no source.*part metadata/);
+    assert.equal(connection.calls.length, 0);
+  });
+
+  it('a class enhancement stays refused by its name and by its collection, in every part', async () => {
+    for (const part of [undefined, 'metadata'] as const) {
+      const connection = answering(found('ZCLASS_ENH', 'ENHO/XH'));
+      const byName = await handleGetEnhancementImpl(ctx(connection), {
+        enhancement_name: 'ZCLASS_ENH',
+        part,
+      });
+      assert.equal(byName.isError, true);
+      assert.match(text(byName), /not available through ADT/);
+      assert.equal(connection.calls.length, 1);
+      const byCollection = await handleGetEnhancementImpl(ctx(connection), {
+        enhancement_spot: 'enhoxh',
+        enhancement_name: 'ZCLASS_ENH',
+        part,
+      });
+      assert.match(text(byCollection), /not available through ADT/);
+      assert.equal(connection.calls.length, 1);
+    }
+  });
+
+  it('a name the repository search has not is said to be not found', async () => {
+    const connection = answering([
+      search,
+      {
+        status: 200,
+        data: '<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core"/>',
+      },
+    ]);
+    const result = await handleGetEnhancementImpl(ctx(connection), {
+      enhancement_name: 'ZABSENT',
+    });
+    assert.equal(result.isError, true);
+    assert.match(text(result), /ZABSENT.*not found/i);
+  });
+
+  it('a search SAP refuses is the answer, with its step', async () => {
+    const connection = answering([search, { status: 500, data: '' }]);
+    const result = await handleGetEnhancementImpl(ctx(connection), {
+      enhancement_name: 'ZDEMO_PLUGIN',
+    });
+    assert.equal(result.isError, true);
+    assertMatchObject(JSON.parse(text(result)), {
+      status: 500,
+      step: 'find the type of the enhancement',
+    });
+  });
+
+  it('a plug-in asked for at enhoxhb is named with its own collection', async () => {
+    const connection = answering(
+      [/enhoxhb/, { status: 404, data: '' }],
+      found('ZDEMO_PLUGIN', 'ENHO/XHH'),
+    );
+    const result = await handleGetEnhancementImpl(ctx(connection), {
+      enhancement_spot: 'enhoxhb',
+      enhancement_name: 'ZDEMO_PLUGIN',
+    });
+    assert.equal(result.isError, true);
+    assert.match(text(result), /enhancement_spot "enhoxhh"/);
+  });
+
+  it('a 403 on the metadata goes back as SAP answered it, with no search', async () => {
+    const connection = answering([/enhoxhb/, { status: 403, data: '' }]);
+    const result = await handleGetEnhancementImpl(ctx(connection), {
+      enhancement_spot: 'enhoxhb',
+      enhancement_name: 'ZDEMO_BADI_IMPL',
+    });
+    assertMatchObject(JSON.parse(text(result)), {
+      status: 403,
+      step: 'read enhancement metadata',
+    });
+    assert.equal(connection.calls.length, 1);
+  });
+
+  for (const data of ['', '<html/>', '<enho:objectData>']) {
+    it(`an answer of another shape is refused: ${JSON.stringify(data)}`, async () => {
+      const connection = answering([/enhoxhb/, { status: 200, data }]);
+      const result = await handleGetEnhancementImpl(ctx(connection), {
+        enhancement_spot: 'enhoxhb',
+        enhancement_name: 'ZDEMO_BADI_IMPL',
+      });
+      assert.equal(result.isError, true);
+      assert.match(
+        text(result),
+        /Expected an ADT enhancement implementation document/,
+      );
+    });
+  }
+
+  it('what the document leaves out is left out of the answer', async () => {
+    const bare =
+      '<enho:objectData xmlns:enho="http://www.sap.com/adt/enhancements/enho" xmlns:adtcore="http://www.sap.com/adt/core" adtcore:name="ZDEMO_BADI_IMPL"><enho:badiImplementation enho:name="ZDEMO_IMPL_01"/></enho:objectData>';
+    const connection = answering([/enhoxhb/, { status: 200, data: bare }]);
+    const result = await handleGetEnhancementImpl(ctx(connection), {
+      enhancement_spot: 'enhoxhb',
+      enhancement_name: 'ZDEMO_BADI_IMPL',
+    });
+    assert.deepEqual(json(result).metadata, {
+      name: 'ZDEMO_BADI_IMPL',
+      objects: [],
+      badi_implementations: [{ name: 'ZDEMO_IMPL_01' }],
+    });
+  });
+
+  for (const [name, type, document, answer] of [
+    ['ZDEMO_BADI_IMPL', 'ENHO/XHB', badi, badiAnswer],
+    ['ZDEMO_PLUGIN', 'ENHO/XHH', plugin, pluginAnswer],
+  ] as const) {
+    it(`Compact answers the same metadata of ${type} under either name argument`, async () => {
+      for (const named of ['enhancement_name', 'object_name']) {
+        const connection = answering(document, found(name, type));
+        const result = await handleHandlerGet(
+          ctx(connection),
+          schema.parse({
+            object_type: 'ENHANCEMENT_IMPLEMENTATION',
+            part: 'metadata',
+            [named]: name,
+          }),
+        );
+        assert.equal(result.isError, false, text(result));
+        assert.deepEqual(json(result), answer);
+        assert.equal(connection.calls.length, 2);
+      }
+    });
+  }
 });
 
 const bindingsXml = `<enh:enhancements xmlns:enh="http://www.sap.com/adt/abapsource/enhancements" xmlns:adtcore="http://www.sap.com/adt/core">
@@ -927,6 +1179,11 @@ describe('Enhancement read arguments', () => {
       enhancement_name: 'ZA',
     },
     {
+      object_type: 'ENHANCEMENT_IMPLEMENTATION',
+      part: 'metadata',
+      enhancement_name: 'ZA',
+    },
+    {
       object_type: 'ENHANCEMENT_SPOT',
       part: 'metadata',
       enhancement_spot: 'ZA',
@@ -945,7 +1202,7 @@ describe('Enhancement read arguments', () => {
       [{ detail: 'medium' }, 'detail'],
       [{ include_nested: true }, 'include_nested'],
     ] as const) {
-      it(`refuses ${field} for ${args.object_type}`, () => {
+      it(`refuses ${JSON.stringify(extra)} for ${args.object_type} ${args.part}`, () => {
         const result = schema.safeParse({ ...args, ...extra });
         assert.equal(result.success, false);
         assert.ok(
@@ -954,10 +1211,18 @@ describe('Enhancement read arguments', () => {
       });
     }
 
-    it(`accepts the same name and active version for ${args.object_type}`, async () => {
+    it(`accepts the same name and active version for ${args.object_type} ${args.part}`, async () => {
       const connection = connectionAnswering([
-        [/enhancements\/enhoxhh/, { status: 200, data: 'ENHANCEMENT 1 ZA.' }],
+        [
+          /enhoxhh\/za\/source\/main/,
+          { status: 200, data: 'ENHANCEMENT 1 ZA.' },
+        ],
+        [/enhancements\/enhoxhh/, { status: 200, data: SOURCE_PLUGIN_XML }],
         [/enhancements\/enhsxsb/, { status: 200, data: BADI_SPOT_XML }],
+        [
+          /informationsystem\/search/,
+          { status: 200, data: searchHit('ZA', 'ENHO/XHH') },
+        ],
       ]);
       const result = await handleHandlerGet(
         ctx(connection),
@@ -969,7 +1234,7 @@ describe('Enhancement read arguments', () => {
         }),
       );
       assert.equal(result.isError, false, text(result));
-      assert.match(connection.calls[0]?.url ?? '', /version=active/);
+      assert.match(connection.calls.at(-1)?.url ?? '', /version=active/);
     });
   }
 
@@ -1006,7 +1271,10 @@ describe('Enhancement read arguments', () => {
       }),
     );
     assert.equal(result.isError, true);
-    assert.match(text(result), /BAdI implementation .*has no source/);
+    assert.match(
+      text(result),
+      /BAdI implementation .*has no source.*part metadata/,
+    );
     assert.doesNotMatch(text(result), /enhoxhh|enhancement_spot/i);
   });
 

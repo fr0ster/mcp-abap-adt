@@ -157,6 +157,7 @@ export {
   withoutMessageArguments,
 } from './messageArguments.js';
 export {
+  CLASS_INCLUDE_MEMBERS,
   type COMPACT_ACTION_LOG_MEMBERS,
   type COMPACT_CONTENTS_MEMBERS,
   type COMPACT_FIELDS_MEMBERS,

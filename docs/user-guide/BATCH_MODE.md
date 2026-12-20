@@ -681,7 +681,7 @@ one envelope cannot hold a request built from another's answer. Each is refused
 
 <!-- batch-handlers:start -->
 
-102 entries, rendered from `tools/batch-handlers.json`. A tool that is not listed is refused in batch mode. A set serves an entry when it serves the tool.
+106 entries, rendered from `tools/batch-handlers.json`. A tool that is not listed is refused in batch mode. A set serves an entry when it serves the tool.
 
 ### Compact sets (`mcp-abap-adt-compact`, `-compact-http`; with `--set ro` the reads)
 
@@ -763,6 +763,10 @@ one envelope cannot hold a request built from another's answer. Each is refused
 | `GetInactiveObjects` | every call | one request: GET /sap/bc/adt/activation/inactiveobjects |
 | `GetInclude` | every call | one request: GET the include's source, or with part metadata its metadata document, at the version asked |
 | `GetInterface` | every call | one request: GET the interface's source, or with part metadata its metadata document, at the version asked |
+| `GetLocalDefinitions` | every call | one request: GET the class's definitions include, at the version asked |
+| `GetLocalMacros` | every call | one request: GET the class's macros include, at the version asked |
+| `GetLocalTestClass` | every call | one request: GET the class's testclasses include, at the version asked |
+| `GetLocalTypes` | every call | one request: GET the class's implementations include, at the version asked |
 | `GetMainPrograms` | every call | one request: GET the include's main programs |
 | `GetMessageClass` | every call | one request: GET the message class's metadata document |
 | `GetMessageClassMessage` | every call | one request: GET the message class document, the message read from it locally |

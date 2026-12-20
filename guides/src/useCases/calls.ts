@@ -106,9 +106,15 @@ export const CORE_DUMPS: readonly UseCaseCall[] = [
     tool: 'RuntimeListFeeds',
     args: { feed_type: 'dumps', user: 'DEVELOPER' },
   },
-  { tool: 'RuntimeGetDumpById', args: { dump_id: '<dump_id from the list>' } },
+  {
+    tool: 'RuntimeGetDumpById',
+    args: { dump_id: '<dump_id from the list>', view: 'formatted' },
+  },
 ];
 export const COMPACT_DUMPS: readonly UseCaseCall[] = [
   { tool: 'HandlerDumpList', args: { feed_type: 'dumps', user: 'DEVELOPER' } },
-  { tool: 'HandlerDumpView', args: { dump_id: '<dump_id from the list>' } },
+  {
+    tool: 'HandlerDumpView',
+    args: { dump_id: '<dump_id from the list>', view: 'formatted' },
+  },
 ];

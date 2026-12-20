@@ -40,6 +40,7 @@ import {
 import { GUIDE_PIECES } from './guidePieces.js';
 import type {
   ArgumentPiece,
+  CallPiece,
   PagePiece,
   PromptPiece,
   ScriptPromptPiece,
@@ -55,6 +56,7 @@ import {
   SCRIPT_CALL,
   stepLine,
   stepsTakeable,
+  toolServed,
 } from './select.js';
 
 /** A JSON value as a step writes it: the type lib's kit reads and writes. */
@@ -417,6 +419,30 @@ function profileReached(kit: PromptKit, profile: string): boolean {
   );
 }
 
+/**
+ * Whether one of `calls` can be made with `profile` in use: by the model,
+ * or by a script where the model has the script run. Where another profile
+ * is in use, the model's tools are those after the switch; a script's are
+ * the launch's whatever the profile.
+ */
+function callReached(
+  { view, profiles }: PromptKit,
+  profile: string,
+  calls: readonly CallPiece[],
+): boolean {
+  const { inUse, serves } = profiles;
+  const byModel = (call: CallPiece): boolean =>
+    inUse === undefined || inUse === profile
+      ? toolServed(view, call, 'model')
+      : serves(profile, call.tool, call.value);
+  const scripts = byModel({ tool: runToolOf(view.setKind) });
+  return calls.some(
+    (call) =>
+      (call.inScript !== true && byModel(call)) ||
+      (scripts && toolServed(view, call, 'script')),
+  );
+}
+
 /** The arguments that say, in the user's words, what is wanted: they stand with the goal. */
 const WANTED: readonly string[] = ['purpose', 'request'];
 
@@ -425,13 +451,14 @@ function useCasePrompt(
   kit: PromptKit,
   useCase: UseCasePiece,
 ): ProvidedPrompt | undefined {
-  const { view, profiles } = kit;
-  const { name, profile, title, task, tools, onlyWith, oneOf } = useCase;
-  // A profile hides a tool from the model alone: a script's are the launch's.
-  const reached = (onlyWith ?? tools).some(
-    (tool) => view.modelTools.has(tool) || view.scriptTools.has(tool),
-  );
-  if (!reached || !profileReached(kit, profile)) return undefined;
+  const { profiles } = kit;
+  const { name, profile, title, task, calls, onlyWith, oneOf } = useCase;
+  if (
+    !profileReached(kit, profile) ||
+    !callReached(kit, profile, onlyWith ?? calls)
+  ) {
+    return undefined;
+  }
   return {
     name,
     description: `${title}.`,

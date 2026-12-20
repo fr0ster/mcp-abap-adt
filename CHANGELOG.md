@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`FindTool` finds tools by the words of a task** (2026-12-20). Where no tool's own words answer `query`, it finds the tools called for a use case that has them: `business rule` finds the source search.
 
+- **A prompt is listed by what its own profile serves** (2026-12-20). Where another profile is in use, a use case's prompt is offered by the tools `UseProfile` would leave the model, the server's restrictions applied, and no longer by those served now: `--profile tiny --allow-actions GetClass` lists no `support-analyze-dump`. A goal that goes by a script (`development-delete-objects`, `development-use-abapgit`) needs the script run, and a goal that is nothing without one kind of tool needs that: analyzing a dump its reader. On compact the value of the tool counts, not the tool alone. A host's `ToolProfileSwitch` answers it in `serves`, and a resource provider reads it from `kit.profiles.serves`.
+
+- **A server of one named profile and no switch says so** (2026-12-20). A `BaseMcpServer` given `instructionScope.profile` and no `profileSwitch` lists the prompts of that profile alone, names it in them as the one in use, and its instructions name no `UseProfile`.
+
+- **`FindTool` names the task it found a tool by** (2026-12-20): `task`, with the use case's title and, on compact, the values the task calls the tool with. A compact tool is found by a task only where one of those values is served.
+
 - **The instructions and `UseProfile` name the profile and what it is for** (2026-12-20). Under every profile but `full` the server's instructions say which tool profile its tools are and, for a shipped one, its purpose in one line; `UseProfile` answers it as `purpose`.
 
 - **`promptText` in `@mcp-abap-adt/lib/embeddable`** (2026-12-20) writes the text of a prompt in XML sections, as ours are: the goal with what the user wants, the arguments given, the profile and the guides (`PromptTextParts`). A resource provider's `prompts(kit)` reads the profile in use and the ones the switch takes from `kit.profiles`.

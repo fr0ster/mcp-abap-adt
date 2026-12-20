@@ -9,6 +9,7 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { toolFamily } from '../../../scripts/lib/toolFamilies';
 import { CLIENT_PIECES, GUIDE_PIECES } from '../guidePieces';
 import { makeClientPieces, makeGuidePieces } from '../makePieces';
 
@@ -25,7 +26,7 @@ describe('the guides’ generated pieces', () => {
     it(`are what the sources make with the ${set} names`, () => {
       assert.deepEqual(
         asWritten(GUIDE_PIECES[set]),
-        asWritten(makeGuidePieces(set)),
+        asWritten(makeGuidePieces(toolFamily(set))),
         REGENERATE,
       );
     });

@@ -23,6 +23,7 @@ import {
   parseScriptOnlyEntry,
 } from '../../../lib/access/deniedActions';
 import type { IHandlersRegistry } from '../../../lib/handlers/interfaces';
+import { NO_PROFILES } from '../../../lib/resources/providers';
 import {
   type ProviderView,
   type ProviderViewInput,
@@ -198,7 +199,7 @@ const factsWith = (facts: Partial<StartFacts> = {}): StartFacts => ({
   providers: [FIRST],
   view: viewWith(),
   stateHandle: false,
-  profiles: { inUse: undefined, switchable: [] },
+  profiles: NO_PROFILES,
   ...facts,
 });
 
@@ -213,10 +214,14 @@ const withTools = (
 const ONE_FACT: ReadonlyArray<readonly [string, Partial<StartFacts>]> = [
   ['the registry', { registry: {} }],
   ['the state handle', { stateHandle: true }],
-  ['the profile in use', { profiles: { inUse: 'analysis', switchable: [] } }],
+  ['the profile in use', { profiles: { ...NO_PROFILES, inUse: 'analysis' } }],
   [
     'the profiles a switch takes',
-    { profiles: { inUse: undefined, switchable: ['analysis'] } },
+    { profiles: { ...NO_PROFILES, switchable: ['analysis'] } },
+  ],
+  [
+    'what a switch serves',
+    { profiles: { ...NO_PROFILES, serves: () => true } },
   ],
   ['a provider more', { providers: [FIRST, SECOND] }],
   ['another provider', { providers: [SECOND] }],

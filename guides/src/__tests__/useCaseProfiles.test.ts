@@ -12,6 +12,7 @@ import { COMPACT_ACTIVATE_ROUTES } from '@mcp-abap-adt/lib/compact-shared';
 import { toolFields } from '@mcp-abap-adt/lib/embeddable';
 import { toolFamily } from '../../../scripts/lib/toolFamilies';
 import { silentLogger } from '../../../src/__tests__/helpers/lowToCompact';
+import { setSystemContext } from '../../../src/__tests__/helpers/processSystemContext';
 import { recordingConnection } from '../../../src/__tests__/helpers/recordingConnection';
 import { registryOf } from '../../../src/__tests__/helpers/tinySets';
 import { toolAccess } from '../../../src/lib/access/toolAccess';
@@ -48,6 +49,7 @@ import { compactSet, TOOL_SETS, viewOf } from './views';
 
 afterEach(() => {
   resetProcessLatchForTests();
+  setSystemContext({ responsible: undefined });
 });
 
 const SYSTEM_KINDS = ['onprem', 'cloud'] as const;
@@ -254,6 +256,57 @@ describe('the shipped use cases', () => {
         );
       });
     }
+  }
+
+  /** What its server gives a call beside the connection: the debugger, the held locks, abapGit's admission. */
+  const beside = (tool: string): boolean =>
+    tool.includes('Debug') ||
+    tool.includes('AbapGit') ||
+    tool === 'HandlerLock';
+
+  /** Whether `value` holds a placeholder, `<…>`, at any depth. */
+  const placeholder = (value: unknown): boolean =>
+    JSON.stringify(value).includes('"<');
+
+  for (const { name } of FAMILIES) {
+    it(`${name}: every call without a placeholder is sent to the system, each object by its own name`, async () => {
+      setSystemContext({ responsible: 'DEVELOPER' });
+      const set = TOOL_SETS[name];
+      assert.ok(set);
+      const entries = new Map(
+        registryOf(set, 'http', { dataTools: true })
+          .getHandlerGroups()
+          .flatMap((group) => group.getHandlers())
+          .map((entry) => [entry.toolDefinition.name, entry] as const),
+      );
+      const faults: string[] = [];
+      let sent = 0;
+      for (const useCase of SHIPPED_USE_CASES) {
+        for (const { tool, args, system } of useCase[name]) {
+          if (placeholder(args) || beside(tool)) continue;
+          const connection = recordingConnection();
+          declareSystemKind(connection, system ?? 'onprem');
+          const entry = entries.get(tool);
+          assert.ok(entry, tool);
+          await entry
+            .call({ connection, logger: silentLogger }, { ...args })
+            .catch(() => undefined);
+          const asked = connection.requests.map((request) =>
+            decodeURIComponent(
+              `${request.url} ${JSON.stringify(request.params ?? null)}`,
+            ),
+          );
+          if (asked.length === 0 || asked.some((each) => each.includes('|'))) {
+            faults.push(
+              `${useCase.name}: ${tool} ${JSON.stringify(args)}: ${asked.join('; ')}`,
+            );
+          }
+          sent += asked.length;
+        }
+      }
+      assert.deepEqual(faults, []);
+      assert.ok(sent > 100, `${sent} requests`);
+    });
   }
 
   it('state what their prompts take: each argument once, one at least, none of `oneOf` required', () => {

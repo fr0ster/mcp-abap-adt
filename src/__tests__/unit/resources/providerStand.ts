@@ -16,6 +16,7 @@ import {
 } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
 import type {
+  InstructionProfile,
   ProviderEntry,
   ResourceProvider,
 } from '../../../lib/resources/providers';
@@ -104,6 +105,8 @@ export class ProviderServer extends BaseMcpServer {
     readonly systemType?: 'onprem' | 'cloud' | 'legacy' | 'none' | undefined;
     /** Whether the operation prompts are listed (`--tool-prompts`); absent, not, as launched. */
     readonly toolPrompts?: boolean | undefined;
+    /** The tool profile the host states it serves, without a switch. */
+    readonly profile?: InstructionProfile | undefined;
     /** The start's selections a host shares among its instances; absent, the instance's own. */
     readonly startSelections?: StartSelections | undefined;
   }) {
@@ -137,6 +140,7 @@ export class ProviderServer extends BaseMcpServer {
       instructionScope: {
         scriptRuns:
           options.owner !== undefined && modelRunServed(options.registry),
+        ...(options.profile === undefined ? {} : { profile: options.profile }),
       },
     });
     const connection =

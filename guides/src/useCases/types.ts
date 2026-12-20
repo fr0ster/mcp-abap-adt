@@ -53,9 +53,10 @@ export interface UseCase {
   /** Arguments of which at least one is given. */
   readonly oneOf?: readonly string[];
   /**
-   * Tools of its calls without any of which the goal is out of reach: the
-   * prompt is offered only where the server has one of them. Absent, any tool
-   * of its calls will do.
+   * Its calls without any of which the goal is out of reach, each as a tool
+   * or, on compact, `Tool.value`; a tool alone stands for every call of it.
+   * The prompt is offered only where one of them can be made. Absent, any of
+   * its calls will do.
    */
   readonly onlyWith?: {
     readonly core: readonly string[];

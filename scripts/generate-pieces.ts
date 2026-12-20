@@ -71,6 +71,8 @@ function write(file: string, parts: readonly string[]): void {
   console.error(`pieces:generate: ${file} ${state}`);
 }
 
+const core = toolFamily('core');
+const compact = toolFamily('compact');
 const library = makeShippedPieces();
 write('script-library/src/shippedPieces.ts', [
   '/**',
@@ -105,15 +107,13 @@ write('guides/src/guidePieces.ts', [
     'GUIDE_PIECES',
     "Readonly<Record<'core' | 'compact', GuidePieces>>",
     {
-      core: makeGuidePieces('core'),
-      compact: makeGuidePieces('compact'),
+      core: makeGuidePieces(core),
+      compact: makeGuidePieces(compact),
     },
   ),
   constant('CLIENT_PIECES', 'readonly ClientPiece[]', makeClientPieces()),
 ]);
 
-const core = toolFamily('core');
-const compact = toolFamily('compact');
 write('guides/src/profilePieces.ts', [
   '/**',
   ' * The tools of each profile that has use cases, for the core names and for',

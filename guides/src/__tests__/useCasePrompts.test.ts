@@ -11,15 +11,25 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import {
+  NO_PROFILES,
   type ProvidedPrompt,
   promptKitOf,
   type ServedProfiles,
 } from '@mcp-abap-adt/lib/embeddable';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { scriptLibraryProvider } from '../../../script-library/src/provider';
+import { InMemoryScriptRuns } from '../../../script-runs/src/InMemoryScriptRuns';
+import { MemoryResourceStore } from '../../../server-runtime/src/resourceStore';
+import { registryOf } from '../../../src/__tests__/helpers/tinySets';
+import { ProviderServer } from '../../../src/__tests__/unit/resources/providerStand';
+import { fakeRunner } from '../../../src/__tests__/unit/scriptRuns/runHarness';
+import { toolProfileOf } from '../../../src/lib/access/toolProfile';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
 import { renderInstruction } from '../../../src/lib/prompts/instruction';
+import { ScriptRunOwner } from '../../../src/lib/scriptRuns/owner';
 import { GUIDE_PIECES } from '../guidePieces';
-import { guidesProvider } from '../index';
+import { guidesProvider, shippedProfiles } from '../index';
 import { USE_CASE_PROFILES } from '../profileNames';
 import { SHIPPED_USE_CASES } from '../useCases';
 import {
@@ -44,11 +54,11 @@ const FAMILIES = [
 /** Every use case's prompt name, in their order. */
 const NAMES = SHIPPED_USE_CASES.map(({ group, name }) => `${group}-${name}`);
 
-/** A start with the profile `inUse` whose model may switch. */
-const switching = (inUse: string): ServedProfiles => ({
-  inUse,
-  switchable: [...USE_CASE_PROFILES],
-});
+/** A start with the profile `inUse` whose model may switch; `serves`: what a switch leaves it. */
+const switching = (
+  inUse: string,
+  serves: ServedProfiles['serves'] = () => true,
+): ServedProfiles => ({ inUse, switchable: [...USE_CASE_PROFILES], serves });
 
 async function promptsOf(
   set: Parameters<typeof viewOf>[0],
@@ -198,16 +208,16 @@ describe('a use case’s prompt', () => {
     for (const [, set] of FAMILIES) {
       for (const profile of USE_CASE_PROFILES) {
         assert.deepEqual(
-          await namesOf(set, { inUse: profile, switchable: [] }),
+          await namesOf(set, { ...NO_PROFILES, inUse: profile }),
           group(profile),
         );
       }
       assert.deepEqual(
-        await namesOf(set, { inUse: 'own', switchable: [] }),
+        await namesOf(set, { ...NO_PROFILES, inUse: 'own' }),
         [],
       );
       assert.deepEqual(
-        await namesOf(set, { inUse: 'own', switchable: ['support'] }),
+        await namesOf(set, { ...switching('own'), switchable: ['support'] }),
         group('support'),
       );
     }
@@ -294,18 +304,182 @@ describe('a use case’s prompt', () => {
         [],
       );
     }
-    // The tools it needs are ones its own calls take.
-    for (const { core, compact, onlyWith, name } of SHIPPED_USE_CASES) {
-      for (const [calls, needed] of [
-        [core, onlyWith?.core],
-        [compact, onlyWith?.compact],
+  });
+
+  it('the tools a goal is out of reach without: one alone lists its use case, the others of it do not', async () => {
+    /** Per use case, a call it needs and one that reaches nothing without it. */
+    const cases = [
+      ['analysis-check-data', 'GetSqlQuery', 'GetDdicFields'],
+      ['analysis-check-data', 'HandlerGetData', 'HandlerGet.TABLE'],
+      ['analysis-find-business-rule', 'SearchSource', 'GetInclude'],
+      [
+        'analysis-find-business-rule',
+        'HandlerSystem.search_source',
+        'HandlerGet.INCLUDE',
+      ],
+      ['analysis-find-enhancements', 'GetEnhancements', 'GetClass'],
+      [
+        'analysis-find-enhancements',
+        'HandlerGet.ENHANCEMENT_SPOT',
+        'HandlerGet.CLASS',
+      ],
+      ['analysis-find-reusable-api', 'SearchObject', 'GetClass'],
+      [
+        'analysis-find-reusable-api',
+        'HandlerSystem.search_object',
+        'HandlerGet.INTERFACE',
+      ],
+      ['analysis-package-overview', 'GetPackageTree', 'GetProgram'],
+      [
+        'analysis-package-overview',
+        'HandlerSystem.package_tree',
+        'HandlerSystem.where_used',
+      ],
+      ['development-test-code', 'RunAbapUnit', 'GetClass'],
+      ['development-test-code', 'HandlerUnitTestRun', 'HandlerGet.CLASS'],
+      ['development-write-code', 'UpdateClass', 'GetClass'],
+      ['development-write-code', 'HandlerUpdate.CLASS', 'HandlerUpdate.DDL'],
+      ['support-analyze-dump', 'RuntimeGetDumpById', 'RuntimeListFeeds'],
+      ['support-analyze-dump', 'HandlerDumpView', 'HandlerDumpList'],
+      ['support-analyze-execution', 'DebugStartListener', 'RuntimeRunClass'],
+      [
+        'support-analyze-execution',
+        'HandlerProfileView',
+        'HandlerProfileRun.CLASS',
+      ],
+      ['support-find-message-origin', 'GetWhereUsed', 'GetMessageClassMessage'],
+      [
+        'support-find-message-origin',
+        'HandlerSystem.where_used',
+        'HandlerGet.MESSAGE_CLASS_MESSAGE',
+      ],
+    ] as const;
+    for (const [name, needed, other] of cases) {
+      const set = needed.startsWith('Handler') ? compactSet : CORE;
+      assert.ok(
+        (await namesOf(set, undefined, { allowed: [needed] })).includes(name),
+        `${name} with ${needed}`,
+      );
+      assert.ok(
+        !(await namesOf(set, undefined, { allowed: [other] })).includes(name),
+        `${name} without ${needed}`,
+      );
+    }
+  });
+
+  it('a goal a script reaches needs the script run and the call it makes', async () => {
+    for (const [set, run, remove, git] of [
+      [CORE, 'RunScript', 'DeleteClass', 'PullAbapGitRepo'],
+      [
+        compactSet,
+        'HandlerScriptRun',
+        'HandlerDelete.CLASS',
+        'HandlerAbapGit.pull',
+      ],
+    ] as const) {
+      for (const [name, call] of [
+        ['development-delete-objects', remove],
+        ['development-use-abapgit', git],
       ] as const) {
-        for (const tool of needed ?? []) {
-          assert.ok(
-            calls.some((call) => call.tool === tool),
-            `${name}: ${tool}`,
+        for (const [allowed, listed] of [
+          [[call], false],
+          [[run], false],
+          [[run, call], true],
+        ] as const) {
+          assert.equal(
+            (await namesOf(set, undefined, { allowed })).includes(name),
+            listed,
+            `${name} with ${allowed.join(', ')}`,
           );
         }
+      }
+    }
+  });
+
+  it('is offered by what its own profile serves after the switch, not by the view in use', async () => {
+    for (const [set, reader, value] of [
+      [CORE, 'RuntimeGetDumpById', undefined],
+      [compactSet, 'HandlerDumpView', undefined],
+      [compactSet, 'HandlerSystem', 'search_source'],
+    ] as const) {
+      const name =
+        value === undefined
+          ? 'support-analyze-dump'
+          : 'support-find-message-origin';
+      // The view in use serves every tool; the switch leaves one, or none.
+      const asked: string[] = [];
+      assert.ok(
+        (
+          await namesOf(
+            set,
+            switching('analysis', (profile, tool, given) => {
+              asked.push(profile);
+              return tool === reader && given === value;
+            }),
+          )
+        ).includes(name),
+        name,
+      );
+      assert.ok(asked.includes('support'));
+      assert.ok(!asked.includes('analysis'), 'the profile in use is the view');
+      assert.deepEqual(
+        await namesOf(
+          set,
+          switching('analysis', () => false),
+        ),
+        NAMES.filter((each) => each.startsWith('analysis-')),
+      );
+    }
+  });
+
+  it('a server of one named profile and no switch lists that profile’s prompts alone, in use, and names no UseProfile', async () => {
+    const library = scriptLibraryProvider();
+    for (const [, set] of FAMILIES) {
+      const grants = shippedProfiles(await viewOf(set)).get('support');
+      assert.ok(grants);
+      const server = new ProviderServer({
+        registry: registryOf(set, 'stdio', { dataTools: true }, [], undefined, {
+          profile: toolProfileOf('support', grants, 'test'),
+        }),
+        owner: new ScriptRunOwner({
+          store: new InMemoryScriptRuns(),
+          runner: fakeRunner([]),
+          resources: new MemoryResourceStore(),
+        }),
+        providers: [guidesProvider({ library }), library],
+        profile: { name: 'support', purpose: 'Find a fault.' },
+      });
+      const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+      const client = new Client({ name: 'embedded', version: '1.0.0' });
+      await Promise.all([
+        server.connect(serverSide),
+        client.connect(clientSide),
+      ]);
+      try {
+        const instructions = client.getInstructions() ?? '';
+        assert.ok(
+          instructions.includes('the tool profile "support". Find a fault.'),
+          instructions,
+        );
+        assert.ok(!instructions.includes('UseProfile'), instructions);
+        const listed = (await client.listPrompts()).prompts
+          .map(({ name }) => name)
+          .filter((name) => NAMES.includes(name));
+        assert.deepEqual(
+          listed,
+          NAMES.filter((name) => name.startsWith('support-')),
+        );
+        const { messages } = await client.getPrompt({
+          name: 'support-analyze-dump',
+          arguments: { dump: 'DUMPID' },
+        });
+        const content = messages[0]?.content;
+        assert.ok(content?.type === 'text');
+        assert.equal(sectionOf(content.text, 'profile'), 'support');
+        assert.ok(!content.text.includes('UseProfile'), content.text);
+      } finally {
+        await client.close();
+        await server.close();
       }
     }
   });

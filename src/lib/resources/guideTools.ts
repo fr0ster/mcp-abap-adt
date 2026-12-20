@@ -85,6 +85,15 @@ interface ToolRoute {
   readonly script_only?: boolean | undefined;
 }
 
+/** A task a tool is called for, as far as the tool is served for it. */
+export interface ToolTask {
+  readonly title: string;
+  /** The task in its own words. */
+  readonly words: string;
+  /** The values the task calls the tool with, those served; none where it dispatches on none. */
+  readonly values: readonly string[];
+}
+
 export interface ToolCard {
   readonly name: string;
   /** The tool hint group it is listed in first. */
@@ -93,8 +102,8 @@ export interface ToolCard {
   readonly actions: readonly string[];
   /** What it works on: class, program, table, … */
   readonly objects: readonly string[];
-  /** The tasks it is called for, each in its own words: a search no tool's own words answer finds it by one of them. */
-  readonly tasks: readonly string[];
+  /** The tasks it is called for: a search no tool's own words answer finds it by one of them. */
+  readonly tasks: readonly ToolTask[];
   /** Its purpose: the first sentence of its description. */
   readonly purpose: string;
   /** What its schema and description do not say: when another tool or a library script serves better, its pitfalls. */
@@ -172,6 +181,12 @@ const CARD_SHAPE = {
   actions: z.array(z.string()).describe('What it does.'),
   objects: z.array(z.string()).describe('What it works on.'),
   purpose: z.string().describe('What it is for.'),
+  task: z
+    .object({ title: z.string(), values: z.array(z.string()).optional() })
+    .optional()
+    .describe(
+      'Where the words are of a task: the task it serves, and the values it is called with for it.',
+    ),
   route: z
     .object({
       field: z.string(),
@@ -400,7 +415,11 @@ function findTool(cards: readonly ToolCard[]): HandlerEntry | undefined {
           (object === undefined || card.objects.includes(object)),
       );
       /** `card` as it is answered; none where `words` are not its own. */
-      const answered = (card: ToolCard, words: string | undefined) => {
+      const answered = (
+        card: ToolCard,
+        words: string | undefined,
+        task?: ToolTask,
+      ) => {
         const route = routeOf(card, action, words);
         const hints = card.hints ?? [card];
         const routeHint = hints.find((hint) => hint.group === route?.group);
@@ -434,6 +453,16 @@ function findTool(cards: readonly ToolCard[]): HandlerEntry | undefined {
             actions: [...card.actions],
             objects: [...card.objects],
             purpose: card.purpose,
+            ...(task === undefined
+              ? {}
+              : {
+                  task: {
+                    title: task.title,
+                    ...(task.values.length === 0
+                      ? {}
+                      : { values: [...task.values] }),
+                  },
+                }),
             ...(route === undefined
               ? {}
               : {
@@ -462,13 +491,12 @@ function findTool(cards: readonly ToolCard[]): HandlerEntry | undefined {
       const matches =
         own.length > 0 || query === undefined
           ? own
-          : offered
-              .filter((card) =>
-                card.tasks.some((task) =>
-                  matchesQuery({ uri: '', description: task }, query),
-                ),
-              )
-              .flatMap((card) => answered(card, undefined));
+          : offered.flatMap((card) => {
+              const task = card.tasks.find(({ words }) =>
+                matchesQuery({ uri: '', description: words }, query),
+              );
+              return task === undefined ? [] : answered(card, undefined, task);
+            });
       return jsonAnswer({ matches });
     },
   );

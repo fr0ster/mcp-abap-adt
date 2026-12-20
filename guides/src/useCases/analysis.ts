@@ -1449,6 +1449,10 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         required: false,
       },
     ],
+    onlyWith: {
+      core: ['SearchSource', 'GetWhereUsed'],
+      compact: ['HandlerSystem.search_source', 'HandlerSystem.where_used'],
+    },
     core: [
       {
         tool: 'GetSqlQuery',
@@ -1639,6 +1643,20 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         required: false,
       },
     ],
+    onlyWith: {
+      core: [
+        'GetEnhancements',
+        'GetEnhancementImpl',
+        'GetEnhancementSpot',
+        'GetWhereUsed',
+      ],
+      compact: [
+        'HandlerGet.PROGRAM',
+        'HandlerGet.ENHANCEMENT_IMPLEMENTATION',
+        'HandlerGet.ENHANCEMENT_SPOT',
+        'HandlerSystem.where_used',
+      ],
+    },
     core: [
       {
         tool: 'GetTransaction',
@@ -2054,6 +2072,10 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         required: false,
       },
     ],
+    onlyWith: {
+      core: ['SearchObject', 'GetPackageTree'],
+      compact: ['HandlerSystem.search_object', 'HandlerSystem.package_tree'],
+    },
     core: [
       {
         tool: 'SearchObject',
@@ -2223,6 +2245,10 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         required: false,
       },
     ],
+    onlyWith: {
+      core: ['GetPackageTree', 'SearchObject'],
+      compact: ['HandlerSystem.package_tree', 'HandlerSystem.search_object'],
+    },
     core: [
       {
         tool: 'GetPackageTree',

@@ -19,11 +19,12 @@ import {
 import { COMPACT_GROUP_TOOLS } from './compactGroups.js';
 import { CORE_GROUP_TOOLS } from './coreGroups.js';
 import { TOOL_GROUPS, TOOL_HINTS, type ToolGroup } from './groups.js';
-import { libraryUri, needOf, needsOf, scriptNeed, toolNeed } from './needs.js';
+import { grantOf, type ToolFamily } from './makeProfiles.js';
+import { libraryUri, needOf, needsOf, scriptNeed } from './needs.js';
 import type { Link, Page, SetText, Step } from './pages.js';
 import type {
   AdvicePiece,
-  ArgumentPiece,
+  CallPiece,
   ClientPiece,
   ExamplePiece,
   GuidePieces,
@@ -55,6 +56,7 @@ import {
   SYSTEM_ACTIONS,
 } from './toolFacets.js';
 import { SHIPPED_USE_CASES } from './useCases/index.js';
+import type { UseCase } from './useCases/types.js';
 import { WORKAROUNDS } from './workarounds.js';
 
 /** The words of `text` on `set`. */
@@ -157,22 +159,64 @@ function pagesOf(set: ProviderSetKind): ListedPage[] {
   });
 }
 
-/** The use cases in `set`'s words, with the tools of its calls. */
-function useCasePieces(set: ProviderSetKind): UseCasePiece[] {
-  return SHIPPED_USE_CASES.map((useCase) => {
-    const { group, name, title, task, also, oneOf, onlyWith } = useCase;
-    const more = also?.[set];
-    return {
-      name: `${group}-${name}`,
-      profile: group,
-      title,
-      task: more === undefined ? task : `${task} ${more}`,
-      arguments: useCase.arguments.map((each) => ({ ...each })),
-      ...(oneOf === undefined ? {} : { oneOf }),
-      tools: [...new Set(useCase[set].map((call) => call.tool))],
-      ...(onlyWith === undefined ? {} : { onlyWith: onlyWith[set] }),
-    };
+/** The calls of `useCase`, each once by what it is granted as; a script's only where the model never makes it. */
+function callPieces(
+  family: ToolFamily,
+  useCase: UseCase,
+): ReadonlyMap<string, CallPiece> {
+  const pieces = new Map<string, CallPiece>();
+  for (const call of useCase[family.name]) {
+    const grant = grantOf(family, useCase, call);
+    const { tool } = call;
+    const value = grant === tool ? {} : { value: grant.slice(tool.length + 1) };
+    if (call.inScript !== true) pieces.set(grant, { tool, ...value });
+    else if (!pieces.has(grant)) {
+      pieces.set(grant, { tool, ...value, inScript: true });
+    }
+  }
+  return pieces;
+}
+
+/** Those of `calls` that `onlyWith` names, as a tool or as `Tool.value`; fails for one that is no call of `useCase`. */
+function neededCalls(
+  useCase: UseCase,
+  calls: ReadonlyMap<string, CallPiece>,
+  onlyWith: readonly string[],
+): CallPiece[] {
+  return onlyWith.flatMap((needed) => {
+    const named = [...calls].flatMap(([grant, piece]) =>
+      grant === needed || piece.tool === needed ? [piece] : [],
+    );
+    if (named.length === 0) {
+      throw new Error(
+        `the use case ${useCase.name} is offered only with ${needed}, which is none of its calls`,
+      );
+    }
+    return named;
   });
+}
+
+/** `useCase` in the words of `family`, with its calls. */
+export function useCasePiece(
+  family: ToolFamily,
+  useCase: UseCase,
+): UseCasePiece {
+  const set = family.name;
+  const { group, name, title, task, also, oneOf, onlyWith } = useCase;
+  const more = also?.[set];
+  const calls = callPieces(family, useCase);
+  return {
+    name: `${group}-${name}`,
+    profile: group,
+    title,
+    task: more === undefined ? task : `${task} ${more}`,
+    arguments: useCase.arguments.map((each) => ({ ...each })),
+    ...(oneOf === undefined ? {} : { oneOf }),
+    calls: [...calls.values()],
+    ...(onlyWith === undefined
+      ? {}
+      : { onlyWith: neededCalls(useCase, calls, onlyWith[set]) }),
+  };
 }
 
 /** The tools `group`'s hint lists on `set`. */
@@ -364,8 +408,9 @@ function scriptPromptPieces(set: ProviderSetKind): ScriptPromptPiece[] {
       }));
 }
 
-/** Every piece of `set`. */
-export function makeGuidePieces(set: ProviderSetKind): GuidePieces {
+/** Every piece of `family`. */
+export function makeGuidePieces(family: ToolFamily): GuidePieces {
+  const set = family.name;
   const names = new Set(
     TOOL_GROUPS.flatMap((group) =>
       entriesOf(group, set).map((entry) => entry.tool),
@@ -374,7 +419,7 @@ export function makeGuidePieces(set: ProviderSetKind): GuidePieces {
   return {
     hints: TOOL_GROUPS.map((group) => hintPiece(group, set)),
     pages: pagesOf(set),
-    useCases: useCasePieces(set),
+    useCases: SHIPPED_USE_CASES.map((useCase) => useCasePiece(family, useCase)),
     tools: Object.fromEntries(
       [...names].map((name) => [name, toolPiece(name, set)]),
     ),

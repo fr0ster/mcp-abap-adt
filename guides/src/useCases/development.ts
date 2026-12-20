@@ -58,7 +58,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     name: 'write-code',
     title: 'Write or change code',
     group: 'development',
-    task: 'Write new ABAP code or change existing code, until it is active and does what is asked: a report, an ALV report too, with its includes, texts and messages; a class or an interface, with the local classes, types and macros of the class; a function module with its group and the includes of the group; the class of an existing BAdI implementation. Read what is there and who uses it, write, check the syntax, activate what belongs together, and run it; where it misbehaves, look into the short dump or stop in it with the debugger. A class that implements if_oo_adt_classrun runs, and on premise a report, without selection values; other code runs when such a class calls it. Programs and includes are created and changed on premise only. An include is checked with the program or function group it belongs to. No tool creates a screen or a GUI status. Of a BAdI, the classes that implement its interface are found; which of them an enhancement registers for it stands in the table BADI_IMPL, read on premise where table data may be read; elsewhere name the class. No tool changes that assignment.',
+    task: 'Write new ABAP code or change existing code, until it is active and does what is asked: a report, an ALV report too, with its includes, texts and messages; a class or an interface, with the local classes, types and macros of the class; a function module with its group and the includes of the group; the class of an existing BAdI implementation. Objects that belong together are activated together. Where the code misbehaves, the short dump and the debugger show why. A class that implements if_oo_adt_classrun runs, and on premise a report, without selection values; other code runs when such a class calls it. Programs and includes are created and changed on premise only. An include is checked with the program or function group it belongs to. No tool creates a screen or a GUI status. Of a BAdI, the classes that implement its interface are found; which of them an enhancement registers for it stands in the table BADI_IMPL, read on premise where table data may be read; elsewhere name the class. No tool changes that assignment.',
     also: {
       compact:
         'An existing include of a function group is changed, and none is created.',
@@ -747,7 +747,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     name: 'build-data-model',
     title: 'Build or change a data model',
     group: 'development',
-    task: 'Build a data model or change one: domains, data elements, structures, tables with their technical settings, table types, and the CDS views over them. Read what is there and who uses it, write each object, check it, and activate together what depends on each other. Where table data may be read, look whether the stored rows bear the change. No tool creates a search help, a lock object or the access control of a CDS view.',
+    task: 'Build a data model or change one: domains, data elements, structures, tables with their technical settings, table types, and the CDS views over them. Objects that depend on each other are activated together. Where table data may be read, the stored rows show whether they bear the change. No tool creates a search help, a lock object or the access control of a CDS view.',
     also: {
       compact:
         'A domain, a data element and a table type are written as a whole metadata document: it is read, changed and sent back whole.',
@@ -1145,7 +1145,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     name: 'build-service',
     title: 'Build or change a RAP application or an OData service',
     group: 'development',
-    task: 'Build a RAP application or an OData service, or change one, for a user interface or as a Web API: its tables, its CDS views and their metadata extensions, the behavior definition and the class that implements it, the service definition and the service binding, up to the published service and its URL; where a calculation belongs into the database, an AMDP method in a class, with the CDS table function over it. Read what is there, write each object, check what has a syntax check, activate together what depends on each other, then publish the binding. Try the behavior by a class that implements if_oo_adt_classrun, with the debugger where it misbehaves. No tool calls the operations of the service; only its metadata document is read, for the URL. What failed in a call is found among the short dumps and the Gateway errors. No tool creates the access control of a CDS view.',
+    task: 'Build a RAP application or an OData service, or change one, for a user interface or as a Web API: its tables, its CDS views and their metadata extensions, the behavior definition and the class that implements it, the service definition and the service binding, up to the published service and its URL; where a calculation belongs into the database, an AMDP method in a class, with the CDS table function over it. Objects that depend on each other are activated together. The behavior is tried by a class that implements if_oo_adt_classrun, with the debugger where it misbehaves. No tool calls the operations of the service; only its metadata document is read, for the URL. What failed in a call is found among the short dumps and the Gateway errors. No tool creates the access control of a CDS view.',
     arguments: wanted(
       'What the application or the service has to offer, or what has to change in it, in your own words, and whether it is for a user interface or a Web API.',
       'The view, behavior definition, service definition or service binding to change, or the name of the new one, by its type and name.',
@@ -1615,6 +1615,15 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         required: false,
       },
     ],
+    onlyWith: {
+      core: [
+        'UpdateLocalTestClass',
+        'UpdateInclude',
+        'UpdateFunctionInclude',
+        'RunAbapUnit',
+      ],
+      compact: ['HandlerUpdate', 'HandlerUpdatePartial', 'HandlerUnitTestRun'],
+    },
     core: [
       { tool: 'GetClass', args: { class_name: 'ZCL_DEMO' } },
       { tool: 'GetLocalTestClass', args: { class_name: 'ZCL_DEMO' } },
@@ -1820,7 +1829,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     name: 'fix-findings',
     title: 'Correct what a check reports',
     group: 'development',
-    task: 'Correct what a check reports: the findings of ATC, from a new run over objects or a package or from a stored result, and the errors that keep changed objects inactive. Read the place each finding names, correct its cause in the code, the view, the behavior definition or the table, check the syntax, activate together what depends on each other, and check again. No tool asks for an exemption from an ATC finding or grants one.',
+    task: 'Correct what a check reports: the findings of ATC, from a new run over objects or a package or from a stored result, and the errors that keep changed objects inactive. The cause is corrected in the code, the view, the behavior definition or the table; objects that depend on each other are activated together, and a new check shows what is left. No tool asks for an exemption from an ATC finding or grants one.',
     arguments: [
       {
         name: 'object',
@@ -2279,7 +2288,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     name: 'restore-version',
     title: 'Restore an earlier version',
     group: 'development',
-    task: "Bring an earlier version of an object back: find it in the object's history by its date, its author or its transport, compare it with the present one, write its source as a new change, check and activate it. It covers the source of a class, an interface, a program, an include, a function module, a CDS view, a metadata extension, a behavior definition, a service definition, a table or a structure; a program and an include are written on premise only.",
+    task: "Bring an earlier version of an object back, active, as a new change of it. The object's history names each version by its date, its author and its transport, and shows what differs from the present one. It covers the source of a class, an interface, a program, an include, a function module, a CDS view, a metadata extension, a behavior definition, a service definition, a table or a structure; a program and an include are written on premise only.",
     arguments: [
       {
         name: 'object',
@@ -2632,7 +2641,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     name: 'delete-objects',
     title: 'Delete objects',
     group: 'development',
-    task: 'Delete objects nobody needs any more, by a script: find who uses them, delete the users among them before what they use, and say what SAP refused to delete and why. It covers programs and includes on premise; classes, interfaces, function groups, function modules, message classes, domains, data elements, structures, tables, table types, CDS views, metadata extensions, behavior definitions and their classes, service definitions, service bindings and packages. What still has users outside the list is named and left, as far as the tools find them: a use by a name put together at run time, or kept in a table, is not found.',
+    task: 'Delete objects nobody needs any more, by a script, the users among them before what they use, and say what SAP refused to delete and why. It covers programs and includes on premise; classes, interfaces, function groups, function modules, message classes, domains, data elements, structures, tables, table types, CDS views, metadata extensions, behavior definitions and their classes, service definitions, service bindings and packages. What still has users outside the list is named and left, as far as the tools find them: a use by a name put together at run time, or kept in a table, is not found.',
     also: { core: 'The includes of function groups are deleted too.' },
     arguments: [
       {

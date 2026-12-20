@@ -38,7 +38,7 @@ export interface Links {
 /** Whether `caller` has the tool `need` asks for, its registered schema offering what the need asks of it. */
 export function toolServed(
   view: ProviderView,
-  need: ToolNeed,
+  need: Omit<ToolNeed, 'kind' | 'name'>,
   caller?: Caller,
 ): boolean {
   const { value, property, part } = need;

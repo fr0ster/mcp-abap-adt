@@ -19,6 +19,7 @@
  */
 import { TINY_PROFILE, USE_PROFILE } from '../config/profiles.js';
 import type { IHandlerGroup } from '../handlers/interfaces.js';
+import type { ServedAfterSwitch } from '../resources/providers.js';
 import type { ToolAccess } from './toolAccess.js';
 
 export { USE_PROFILE } from '../config/profiles.js';
@@ -53,6 +54,8 @@ export interface ToolProfileSwitch {
   readonly initial: string | undefined;
   /** The profile `name`; `undefined` for a name not in `names`. */
   profile(name: string): SwitchedProfile | undefined;
+  /** What the model is served after a switch to one of them; the same function for every server of the launch. */
+  readonly serves: ServedAfterSwitch;
   /** The one-line purpose of `name`; `undefined` for a profile with none (the config file's own). */
   purpose(name: string): string | undefined;
 }

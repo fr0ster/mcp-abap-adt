@@ -1004,7 +1004,9 @@ Which clients reload their tools after a switch: [Client configuration](CLIENT_C
 
 **Embedders**: `BaseMcpServer`'s `profileSwitch` option (`ToolProfileSwitch`, built with `profileSwitchOf` from
 `@mcp-abap-adt/lib/tool-set`) serves it; `useProfile(name)` switches
-programmatically, and `onListChanged(listener)` tells a host of each list a switch changed.
+programmatically, and `onListChanged(listener)` tells a host of each list a switch changed. A host that serves
+one profile and no switch states it in `instructionScope.profile`: the prompts of that profile alone are listed,
+and nothing names `UseProfile`.
 
 ## Guides
 

@@ -190,6 +190,7 @@ export {
   type GuidePage,
   READ_GUIDE,
   type ToolCard,
+  type ToolTask,
 } from '../lib/resources/guideTools.js';
 /**
  * The resource store's contract (spec §2.2, §3), keyed by the long
@@ -250,12 +251,14 @@ export {
   type InstructionProfile,
   type InstructionScope,
   matchesQuery,
+  NO_PROFILES,
   type PromptKit,
   type ProvidedPrompt,
   type ProvidedResource,
   type ProviderEntry,
   providedWhenRead,
   type ResourceProvider,
+  type ServedAfterSwitch,
   type ServedProfiles,
 } from '../lib/resources/providers.js';
 /**

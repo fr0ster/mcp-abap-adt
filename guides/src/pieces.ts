@@ -216,10 +216,18 @@ export interface UseCasePiece {
   }[];
   /** Arguments of which at least one is given. */
   readonly oneOf?: readonly string[];
-  /** The tools its calls take, each once. */
-  readonly tools: readonly string[];
-  /** Its prompt is offered only where one of them is served; absent: one of `tools`. */
-  readonly onlyWith?: readonly string[];
+  /** What its calls take, each once. */
+  readonly calls: readonly CallPiece[];
+  /** Those of `calls` without any of which the goal is out of reach; absent: all of them. */
+  readonly onlyWith?: readonly CallPiece[];
+}
+
+/** One call of a use case: its tool, on compact with the value it dispatches on. */
+export interface CallPiece {
+  readonly tool: string;
+  readonly value?: string;
+  /** Only a script makes it: the model needs the script run for it. */
+  readonly inScript?: true;
 }
 
 /** Every piece of one set. */

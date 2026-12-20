@@ -624,7 +624,8 @@ describe('the deny list of the migration guide gives the former -ro', () => {
           assert.deepEqual(now.scriptTools, was.scriptTools);
           assert.deepEqual(
             now.prompts,
-            without(was.prompts, ['choose-profile']),
+            // No test is written or run there: the goal of testing is out of reach.
+            without(was.prompts, ['choose-profile', 'development-test-code']),
           );
         });
       }
@@ -1262,6 +1263,77 @@ describe('under tiny the model’s list is fixed and the lists decide what scrip
       }
     } finally {
       await started.stop();
+    }
+  });
+
+  it('a prompt is listed by what its own profile serves after the switch, the lists applied', async () => {
+    for (const [tools, allow, listed, absent] of [
+      [
+        coreToolSets,
+        'GetClass',
+        'analysis-explain-development',
+        'support-analyze-dump',
+      ],
+      [
+        coreToolSets,
+        'RuntimeGetDumpById',
+        'support-analyze-dump',
+        'support-analyze-execution',
+      ],
+      [
+        compactToolSets,
+        'HandlerGet.CLASS',
+        'analysis-explain-development',
+        'support-analyze-dump',
+      ],
+      [
+        compactToolSets,
+        'HandlerSystem.search_object',
+        'analysis-find-reusable-api',
+        'support-find-message-origin',
+      ],
+      [
+        compactToolSets,
+        'HandlerDumpView',
+        'support-analyze-dump',
+        'support-analyze-execution',
+      ],
+    ] as const) {
+      for (const transport of ['stdio', 'http'] as const) {
+        const started = await start(transport, tools, [
+          '--system-type=onprem',
+          '--profile=tiny',
+          `--allow-actions=${allow}`,
+        ]);
+        try {
+          const names = (await served(started).listPrompts()).prompts.map(
+            ({ name }) => name,
+          );
+          assert.ok(names.includes(listed), `${allow} ${transport}: ${listed}`);
+          assert.ok(
+            !names.includes(absent),
+            `${allow} ${transport}: ${absent}`,
+          );
+        } finally {
+          await started.stop();
+        }
+      }
+    }
+    // No profile in use: the script run its goal needs is not served.
+    const full = await start('stdio', coreToolSets, [
+      '--system-type=onprem',
+      '--set=rw',
+      '--profile=full',
+      '--allow-actions=DeleteClass',
+    ]);
+    try {
+      const client = served(full);
+      const names = client.getServerCapabilities()?.prompts
+        ? (await client.listPrompts()).prompts.map(({ name }) => name)
+        : [];
+      assert.ok(!names.includes('development-delete-objects'));
+    } finally {
+      await full.stop();
     }
   });
 

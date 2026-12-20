@@ -137,7 +137,7 @@ tool.
 |---|---|---|
 | `FindGuide` | `query` (words from the task), `kind` (`tools`, `workaround`, `library`, `scripts`, `tool`, the served ones) | `{ matches: [{ uri, kind, group, title, description }] }` — the pages `ListResources` lists for the same `query`, with the same descriptions |
 | `ReadGuide` | `uri`, an enum of the served guide pages and library catalogs | `{ uri, kind, text }` — the text `ReadResource` reads |
-| `FindTool` | `action`, `object` (each an enum of the values this server serves), `query` (words matched in a tool's name, keywords, purpose, advice or registered compact modes; where no tool has them all, in the words of the tasks the tools are called for); at least one | `{ matches: [{ name, group, actions, objects, purpose, route, advice, hint_uri, call, schema_uri }] }` — `advice` the tool's advice line where its hint has one (what its description does not say: when another tool or a library script serves better) |
+| `FindTool` | `action`, `object` (each an enum of the values this server serves), `query` (words matched in a tool's name, keywords, purpose, advice or registered compact modes; where no tool has them all, in the words of the tasks the tools are called for); at least one | `{ matches: [{ name, group, actions, objects, purpose, task, route, advice, hint_uri, call, schema_uri }] }` — `task`, where the words are of a task: its title and the values the tool is called with for it; `advice` the tool's advice line where its hint has one (what its description does not say: when another tool or a library script serves better) |
 
 For a match such as `FORM_BODY` or `enable_only_types`, `route` identifies the mode
 of the tool that accepts it. The result gives that mode's hint where available.
@@ -1060,7 +1060,8 @@ and no library script for something the server does not serve:
 - **without the guides** (`--guides=off`, a plain registration, an embedder without
   `guidesProvider()`) only the operation prompts with `--tool-prompts=on`, else no prompt;
 - **on `legacy`** no scripts and no workaround prompt: no code runs there;
-- **no tool a use case's goal needs**: its prompt is not listed (`--set ro`: none that creates, changes or
+- **no tool a use case's goal needs**: its prompt is not listed; where another profile is in use, by the tools
+  `UseProfile` would leave the model, and a goal a script reaches needs the script run (`--set ro`: none that creates, changes or
   deletes; without the data tools: no `analysis-check-data`); without `UseProfile`, none of a profile not in use;
 - **a tool or a value denied** (or script-only, for a tools prompt): a step that needs it
   is left out, a page or a row that requires it is not listed, and a tools prompt with no step left

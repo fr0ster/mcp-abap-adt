@@ -42,7 +42,27 @@ export interface ServedProfiles {
   readonly inUse: string | undefined;
   /** The profiles `UseProfile` takes; none where it is not served. */
   readonly switchable: readonly string[];
+  /** What the model is served after a switch to one of them ({@link ServedAfterSwitch}). */
+  readonly serves: ServedAfterSwitch;
 }
+
+/**
+ * Whether the model is served `tool` (on compact with the dispatch value
+ * `value`, where one is given) after a switch to `profile`, the server's
+ * restrictions applied; `false` for a profile no switch takes.
+ */
+export type ServedAfterSwitch = (
+  profile: string,
+  tool: string,
+  value?: string,
+) => boolean;
+
+/** A server that names no profile and switches to none. */
+export const NO_PROFILES: ServedProfiles = Object.freeze({
+  inUse: undefined,
+  switchable: [],
+  serves: () => false,
+});
 
 /**
  * What lib hands a provider's prompts (`ResourceProvider.prompts`): the
@@ -117,8 +137,10 @@ export interface InstructionProfile {
 export interface InstructionScope {
   /** The model's run tool (`RunScript`, compact `HandlerScriptRun`) is served. */
   readonly scriptRuns: boolean;
-  /** The profile of the start, switched by `UseProfile`; absent: every tool is served. */
+  /** The profile of the start; absent: every tool is served. */
   readonly profile?: InstructionProfile | undefined;
+  /** Whether `UseProfile` is served, to switch that profile; a `BaseMcpServer` states it from its `profileSwitch`. */
+  readonly profileSwitch?: boolean | undefined;
 }
 
 /** A provider's resource as it is read: its entry and its text. */

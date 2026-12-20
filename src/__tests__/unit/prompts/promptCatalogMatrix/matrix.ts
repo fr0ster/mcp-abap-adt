@@ -35,8 +35,8 @@
  *   written-out rules);
  * - tiny's scripts reach the whole core (tiny-ro: core-ro) set, and a denied
  *   tool or value is not a script's;
- * - a use case's prompt is listed exactly where a tool its goal needs is
- *   served, legacy too, and names no tool and no page;
+ * - a use case's prompt is listed exactly where a call its goal needs can be
+ *   made, legacy too, and names no tool and no page;
  * - a tools prompt never mentions a script and shows a step to take; the
  *   four client texts of a scripts prompt differ in the launch paragraph
  *   alone.
@@ -64,10 +64,12 @@ import {
   promptName,
   WORKAROUNDS,
 } from '../../../../../guides/src/index';
+import { grantOf } from '../../../../../guides/src/makeProfiles';
 import { SCRIPT_PAGES } from '../../../../../guides/src/scriptPages';
 import { SHIPPED_USE_CASES } from '../../../../../guides/src/useCases';
 import { scriptLibraryProvider } from '../../../../../script-library/src/provider';
 import { InMemoryScriptRuns } from '../../../../../script-runs/src/InMemoryScriptRuns';
+import { toolFamily } from '../../../../../scripts/lib/toolFamilies';
 import { launcherResourceProviders } from '../../../../../server-runtime/src/resourceProviders';
 import { MemoryResourceStore } from '../../../../../server-runtime/src/resourceStore';
 import {
@@ -104,6 +106,12 @@ import {
 } from '../../../helpers/tinySets';
 import { ProviderServer } from '../../resources/providerStand';
 import { fakeRunner } from '../../scriptRuns/runHarness';
+
+/** The tools of both families, as a use case's call is granted. */
+const FAMILIES = {
+  core: toolFamily('core'),
+  compact: toolFamily('compact'),
+};
 
 const OPERATIONS = [
   'create',
@@ -788,18 +796,32 @@ const guideUrisIn = kept((line) => urisOf(line, GUIDE_PREFIX));
 const guidesWith = (library: ResourceProvider | undefined): ResourceProvider =>
   guidesProvider(library === undefined ? {} : { library });
 
-/** Whether a tool the goal of the use case's prompt `name` needs is served: any of its calls, where it names none. */
+/** Whether a call the goal of the use case's prompt `name` needs can be made: any of its calls, where it names none. A script's takes the script run. */
 function goalServed(view: ProviderView, name: string): boolean {
   const set = view.setKind === 'compact' ? 'compact' : 'core';
   const useCase = SHIPPED_USE_CASES.find(
     (each) => `${each.group}-${each.name}` === name,
   );
   assert.ok(useCase, name);
-  const needed =
-    useCase.onlyWith?.[set] ?? useCase[set].map(({ tool }) => tool);
-  return needed.some(
-    (tool) => callable(view, 'script', tool) || callable(view, 'model', tool),
-  );
+  const needed = useCase.onlyWith?.[set];
+  const family = FAMILIES[set];
+  const runs = callable(view, 'model', runToolOf(view.setKind));
+  return useCase[set].some((call) => {
+    const grant = grantOf(family, useCase, call);
+    if (
+      needed !== undefined &&
+      !needed.includes(call.tool) &&
+      !needed.includes(grant)
+    ) {
+      return false;
+    }
+    const value =
+      grant === call.tool ? undefined : grant.slice(call.tool.length + 1);
+    return (
+      (call.inScript !== true && callable(view, 'model', call.tool, value)) ||
+      (runs && callable(view, 'script', call.tool, value))
+    );
+  });
 }
 
 /** Checks a use case's prompt: its goal in its section, no tool and no page named. */

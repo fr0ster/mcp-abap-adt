@@ -6,7 +6,11 @@
  */
 import * as z from 'zod';
 import { parseJson } from '../json.js';
-import type { PromptKit, ServedProfiles } from '../resources/providers.js';
+import {
+  NO_PROFILES,
+  type PromptKit,
+  type ServedProfiles,
+} from '../resources/providers.js';
 import type { ProviderView } from '../resources/providerView.js';
 import {
   ANALYTICS_CLIENTS,
@@ -28,7 +32,7 @@ import { promptRefusal } from './refusals.js';
 export function promptKitOf(
   view: ProviderView,
   stateHandle: boolean,
-  profiles: ServedProfiles = { inUse: undefined, switchable: [] },
+  profiles: ServedProfiles = NO_PROFILES,
 ): PromptKit {
   return {
     view,

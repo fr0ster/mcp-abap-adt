@@ -84,7 +84,7 @@ import {
   registerNativeResources,
 } from '../resources/native.js';
 import { type ResourceTools, resourceTools } from '../resources/port.js';
-import type { ResourceProvider } from '../resources/providers.js';
+import { NO_PROFILES, type ResourceProvider } from '../resources/providers.js';
 import {
   type ProviderView,
   providerViewOf,
@@ -1311,7 +1311,7 @@ export class HandlerExporter {
         providers: this.resourceProviders,
         view,
         stateHandle: false,
-        profiles: { inUse: undefined, switchable: [] },
+        profiles: NO_PROFILES,
       },
       () =>
         guideToolsGroup(

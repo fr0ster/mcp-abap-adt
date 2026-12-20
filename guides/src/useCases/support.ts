@@ -90,7 +90,8 @@ const COMPACT_PROGRAM_CODE: readonly UseCaseCall[] = [
     tool: 'HandlerGetPartial',
     args: {
       object_type: 'FUNCTION_MODULE',
-      object_name: 'ZDEMO|Z_DEMO',
+      object_name: 'Z_DEMO',
+      function_group_name: 'ZDEMO',
       read: 'FUNCTION_MODULE_BODY',
     },
   },
@@ -212,7 +213,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
     name: 'analyze-dump',
     title: 'Analyze a short dump',
     group: 'support',
-    task: 'Find out why a program ended with a short dump: the runtime error or exception, the line it happened at, the calls that led there and the values that caused it, and what would prevent it. Read the dump first: it holds the error, the call stack and the source around the line. Then read the code of that line and of its callers, the objects that run inside it and what changed in them lately. Where the dump and the code do not show the cause, have the same run repeated and stop in it before the line with the debugger.',
+    task: 'Find out why a program ended with a short dump: the runtime error or exception, the line it happened at, the calls that led there and the values that caused it, and what would prevent it. The formatted view of a dump holds the error, the call stack and the source around the line; what else the cause may lie in is read in the system: the code of the line and of its callers, the enhancements inside it, the versions of these objects. What the dump and the code do not show, the debugger does when the same run is repeated.',
     arguments: [
       {
         name: 'dump',
@@ -222,6 +223,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       },
       PURPOSE,
     ],
+    onlyWith: { core: ['RuntimeGetDumpById'], compact: ['HandlerDumpView'] },
     core: [
       ...CORE_DUMPS,
       ...CORE_CODE,
@@ -261,7 +263,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
     name: 'analyze-execution',
     title: 'Analyze how a program runs',
     group: 'support',
-    task: 'Find out what a program does while it runs: why its result is wrong, where a value comes from and when it changes, why it is slow, why its memory grows, or what an AMDP method does in the database. For a value, stop in the run with the debugger: breakpoints, watchpoints, the stack, the variables, steps; where the user agrees, change a variable to try another way or end the program. Where a debugger cannot be used, or time is the question, trace the run. A trace shows what was called, in which order and how long it took, with the database accesses, and no values. A class that implements if_oo_adt_classrun is run, on premise also a report, without selection values, and either is traced when asked; of other code a trace already recorded is read, or the user starts it while the debugger listens. Memory and AMDP methods are examined by a script.',
+    task: 'Find out what a program does while it runs: why its result is wrong, where a value comes from and when it changes, why it is slow, why its memory grows, or what an AMDP method does in the database. The debugger shows the values of a run, by breakpoints, watchpoints, the stack, the variables and steps; where the user agrees, a variable is changed to try another way or the program is ended. A trace shows, where a debugger cannot be used too, what was called, in which order and how long it took, with the database accesses, and no values. A class that implements if_oo_adt_classrun is run, on premise also a report, without selection values, and either is traced when asked; of other code a trace already recorded is read, or the user starts it while the debugger listens. Memory and AMDP methods are examined by a script.',
     also: {
       compact:
         'A memory snapshot is made, and its content is read in SAP GUI or the development environment.',
@@ -280,6 +282,16 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
         required: false,
       },
     ],
+    onlyWith: {
+      core: [
+        'DebugStartListener',
+        'RuntimeAnalyzeProfilerTrace',
+        'RuntimeGetProfilerTraceData',
+        'MemorySnapshotGet',
+        'AmdpDebugStart',
+      ],
+      compact: ['HandlerDebugSession', 'HandlerProfileView'],
+    },
     core: [
       ...CORE_TRANSACTION,
       ...CORE_CODE,
@@ -569,7 +581,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
     name: 'analyze-failing-request',
     title: 'Analyze a failing OData or RAP request',
     group: 'support',
-    task: 'Find out why a request to an OData service or a RAP application fails or answers wrong: what the Gateway error log and the short dumps say about it, which entity, view, behavior or method it reaches, and the line that refuses it. Go from the service binding to its definition, its views, the behavior and the class behind it; where the log and the code do not show the cause, the user sends the request again while the debugger listens for that user. No tool sends the request; only the metadata document of the service is read, for its URL.',
+    task: 'Find out why a request to an OData service or a RAP application fails or answers wrong: what the Gateway error log and the short dumps say about it, which entity, view, behavior or method it reaches, and the line that refuses it. The service binding, its definition, its views, the behavior and the class behind it are read; what the log and the code do not show, the debugger does when the user sends the request again while it listens for that user. No tool sends the request; only the metadata document of the service is read, for its URL.',
     also: {
       compact:
         'The list of the Gateway errors is read; the detail of one error is read in SAP GUI.',
@@ -629,7 +641,10 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       },
       {
         tool: 'HandlerDumpView',
-        args: { dump_id: '<dump_id from the list of the dumps>' },
+        args: {
+          dump_id: '<dump_id from the list of the dumps>',
+          view: 'formatted',
+        },
       },
       {
         tool: 'HandlerGet',
@@ -700,6 +715,14 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       },
       PURPOSE,
     ],
+    onlyWith: {
+      core: ['SearchSource', 'GetWhereUsed', 'DebugStartListener'],
+      compact: [
+        'HandlerSystem.search_source',
+        'HandlerSystem.where_used',
+        'HandlerDebugSession.listen',
+      ],
+    },
     core: [
       {
         tool: 'GetMessageClassMessage',
@@ -771,7 +794,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
     name: 'find-missing-authorization',
     title: 'Find the authorization a user is missing',
     group: 'support',
-    task: 'Find out which authorization a user is refused for: the check in the code that fails, its authorization object, the fields and the values asked for, and what to ask the administrator for. No tool reads a recorded failed check: where the user has one (transaction SU53, an authorization trace), it is given in `message`. Without it, find the checks on the way the user took and their values; a breakpoint on the statement AUTHORITY-CHECK stops at each check while the user repeats the step; the variables show the values asked for, and after a step the return code. A CDS view filters rows by its access control and reports no failure; its access control is read as a version from its history, which may be older than the active one. Which roles hold the authorization and which the user has is read on premise where table data may be read. No role is changed.',
+    task: 'Find out which authorization a user is refused for: the check in the code that fails, its authorization object, the fields and the values asked for, and what to ask the administrator for. No tool reads a recorded failed check: where the user has one (transaction SU53, an authorization trace), it is given in `message`. Without it, the checks on the way the user took and their values are found in the code; a breakpoint on the statement AUTHORITY-CHECK stops at each check while the user repeats the step; the variables show the values asked for, and after a step the return code. A CDS view filters rows by its access control and reports no failure; its access control is read as a version from its history, which may be older than the active one. Which roles hold the authorization and which the user has is read on premise where table data may be read. No role is changed.',
     arguments: [
       {
         name: 'object',

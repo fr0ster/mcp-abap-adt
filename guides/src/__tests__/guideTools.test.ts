@@ -28,6 +28,7 @@ import {
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
 import { ScriptRunOwner } from '../../../src/lib/scriptRuns/owner';
 import { CORE_GROUP_TOOLS, guidesProvider } from '../index';
+import { SHIPPED_USE_CASES } from '../useCases';
 import { compactSet } from './views';
 
 afterEach(() => {
@@ -348,6 +349,41 @@ describe('FindGuide, ReadGuide and FindTool', () => {
         await served.close();
       }
     }
+  });
+
+  it('FindTool finds a compact tool by a task only where a value the task calls is served, and names the task', async () => {
+    const taskOf = async (allowed: readonly string[]) => {
+      const served = await connect(compactSet, { allowed });
+      try {
+        const matches = listOf(
+          (await call(served.client, 'FindTool', { query: 'business rule' }))
+            .json,
+          'matches',
+        );
+        return matches.map((match) => ({
+          name: stringOf(match, 'name'),
+          task: member(match, 'task'),
+        }));
+      } finally {
+        await served.close();
+      }
+    };
+    assert.deepEqual(
+      await taskOf(['HandlerSystem.atc_results', 'FindTool']),
+      [],
+    );
+    const title = SHIPPED_USE_CASES.find(
+      ({ name }) => name === 'find-business-rule',
+    )?.title;
+    assert.ok(title);
+    assert.deepEqual(
+      await taskOf([
+        'HandlerSystem.atc_results',
+        'HandlerSystem.where_used',
+        'FindTool',
+      ]),
+      [{ name: 'HandlerSystem', task: { title, values: ['where_used'] } }],
+    );
   });
 
   it('FindTool finds registered compact modes and selects their hints', async () => {

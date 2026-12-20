@@ -282,10 +282,11 @@ import {
   registerNativeResources,
 } from '../lib/resources/native.js';
 import { type ResourceTools, resourceTools } from '../lib/resources/port.js';
-import type {
-  InstructionScope,
-  ProvidedPrompt,
-  ResourceProvider,
+import {
+  type InstructionScope,
+  NO_PROFILES,
+  type ProvidedPrompt,
+  type ResourceProvider,
 } from '../lib/resources/providers.js';
 import {
   type ProviderSetKind,
@@ -1363,8 +1364,13 @@ export abstract class BaseMcpServer extends McpServer {
     const instructions = instructionsFor(
       setKind,
       options.resourceProviders ?? [],
-      options.instructionScope ?? {
-        scriptRuns: options.scriptRunOwner !== undefined,
+      {
+        ...(options.instructionScope ?? {
+          scriptRuns: options.scriptRunOwner !== undefined,
+        }),
+        profileSwitch:
+          options.profileSwitch !== undefined &&
+          options.profileSwitch.names.length > 0,
       },
     );
     super(serverInfo, { instructions });
@@ -1496,7 +1502,11 @@ export abstract class BaseMcpServer extends McpServer {
     this.toolPromptsServed = options.toolPrompts === true;
     this.providerPromptNames = options.providerPrompts;
     this.profileSwitch = options.profileSwitch;
-    this.currentProfile = options.profileSwitch?.initial;
+    // Without a switch the profile is the one the host states it serves.
+    this.currentProfile =
+      options.profileSwitch === undefined
+        ? options.instructionScope?.profile?.name
+        : options.profileSwitch.initial;
     this.adtHeaderPairs = options.adtHeaderPairs ?? new AdtHeaderPairs();
     // One kind per server, fixed here: the stated `systemType`, else
     // `SAP_SYSTEM_TYPE` as it is now (an embedder's fallback). Nothing
@@ -3207,6 +3217,7 @@ export abstract class BaseMcpServer extends McpServer {
       profiles: {
         inUse: this.currentProfile,
         switchable: this.profileSwitch?.names ?? [],
+        serves: this.profileSwitch?.serves ?? NO_PROFILES.serves,
       },
     };
   }

@@ -30,6 +30,7 @@ import {
   providedWhenRead,
   type ResourceProvider,
   type ToolCard,
+  type ToolTask,
   toolFields,
   type ViewTool,
 } from '@mcp-abap-adt/lib/embeddable';
@@ -52,7 +53,13 @@ import {
   firstSentence,
   scriptCall,
 } from './render.js';
-import { allServed, type Links, pageServed, pageText } from './select.js';
+import {
+  allServed,
+  type Links,
+  pageServed,
+  pageText,
+  toolServed,
+} from './select.js';
 import { actionsOf, objectsOf } from './toolFacets.js';
 import { toolPage } from './toolPage.js';
 
@@ -660,16 +667,30 @@ function once<T>(make: () => T): () => T {
   };
 }
 
+/** The use cases with a call of `name` that is served, by the model or a script, each with the values so called. */
+function tasksOf(view: ProviderView, name: string): ToolTask[] {
+  return piecesOf(view).useCases.flatMap(({ title, task, calls }) => {
+    const made = calls.filter(
+      (call) => call.tool === name && toolServed(view, call),
+    );
+    return made.length === 0
+      ? []
+      : [
+          {
+            title,
+            words: `${title}. ${task}`,
+            values: made.flatMap(({ value }) => value ?? []),
+          },
+        ];
+  });
+}
+
 /**
- * `tool` as FindTool finds it. Its facets — what it does, what it works
- * on, the tasks it is called for — are in the tool's listing; the rest is
- * looked up when a call asks for it.
+ * `tool` as FindTool finds it. Its facets — what it does and what it works
+ * on — are in the tool's listing; the rest is looked up when a call asks
+ * for it.
  */
-function cardOf(
-  links: Links,
-  tool: ViewTool,
-  tasks: readonly string[],
-): ToolCard {
+function cardOf(links: Links, tool: ViewTool): ToolCard {
   const { view, library } = links;
   const { name } = tool;
   const piece = toolPieceOf(view, name);
@@ -704,7 +725,9 @@ function cardOf(
         ? piece.actions
         : meant(view, name, 'action', piece.actionsByValue),
     objects: typed.length > 0 ? typed : piece.objects,
-    tasks,
+    get tasks() {
+      return tasksOf(view, name);
+    },
     get purpose() {
       const { description } = tool;
       return firstSentence(
@@ -753,21 +776,13 @@ function toolCardsOf(
   library: ResourceProvider | undefined,
 ): ToolCard[] {
   const links = linksOf(view, library);
-  const called = new Map<string, string[]>();
-  for (const { title, task, tools } of piecesOf(view).useCases) {
-    for (const name of tools) {
-      const tasks = called.get(name) ?? [];
-      tasks.push(`${title}. ${task}`);
-      called.set(name, tasks);
-    }
-  }
   const cards: ToolCard[] = [];
   const seen = new Set<string>();
   for (const tools of [view.modelTools, view.scriptTools]) {
     for (const [name, tool] of tools) {
       if (seen.has(name) || GUIDE_TOOL_NAMES.includes(name)) continue;
       seen.add(name);
-      cards.push(cardOf(links, tool, called.get(name) ?? []));
+      cards.push(cardOf(links, tool));
     }
   }
   return cards;

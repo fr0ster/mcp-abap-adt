@@ -147,6 +147,7 @@ import { listedTool, statedEnvironment } from './listedTool';
 import { ResourceHandlersGroup } from './resources/group';
 import { GUIDE_TOOL_NAMES } from './resources/guideTools';
 import {
+  offersValue,
   type ProviderView,
   providerViewOf,
   type ViewTool,
@@ -1231,6 +1232,9 @@ export function profileSwitchOf(
   },
 ): ToolProfileSwitch {
   const offered = new Map<string, SwitchedProfile>();
+  const systemKind = statedSystemKind(beside.systemType);
+  /** The set's tools each profile leaves the model, with their narrowed schemas. */
+  const serving = new Map<string, ReadonlyMap<string, ViewTool>>();
   for (const [name, options] of profiles) {
     const registry = registryOf(
       toolSet,
@@ -1249,9 +1253,27 @@ export function profileSwitchOf(
       restrictions,
     );
     if (tools.size === 0 && name !== start) continue;
+    const groups = registry.getHandlerGroups();
+    serving.set(
+      name,
+      new Map(
+        groups
+          .flatMap((group) => group.getHandlers())
+          .filter(({ toolDefinition }) => tools.has(toolDefinition.name))
+          .map(({ toolDefinition }) => [
+            toolDefinition.name,
+            viewToolOf(
+              toolDefinition.name,
+              toolDefinition.description,
+              schemaOn(toolDefinition, systemKind),
+              {},
+            ),
+          ]),
+      ),
+    );
     offered.set(name, {
       name,
-      groups: registry.getHandlerGroups(),
+      groups,
       filterImplicit: (implicit) =>
         registry.filterImplicitGroups?.(implicit) ?? implicit,
       may: registry.accessMay(),
@@ -1263,6 +1285,13 @@ export function profileSwitchOf(
     names: [...offered.keys()],
     initial: start,
     profile: (name) => offered.get(name),
+    serves: (profile, tool, value) => {
+      const listing = serving.get(profile)?.get(tool);
+      return (
+        listing !== undefined &&
+        (value === undefined || offersValue(listing, value))
+      );
+    },
     purpose: (name) => (offered.has(name) ? listed.purpose(name) : undefined),
   };
 }

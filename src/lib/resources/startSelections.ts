@@ -68,6 +68,7 @@ function sameStart(one: StartFacts, other: StartFacts): boolean {
     one.profiles.switchable.every(
       (name, at) => name === other.profiles.switchable[at],
     ) &&
+    one.profiles.serves === other.profiles.serves &&
     one.providers.length === other.providers.length &&
     one.providers.every((each, at) => each === other.providers[at]) &&
     a.setKind === b.setKind &&

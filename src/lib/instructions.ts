@@ -31,11 +31,11 @@ function openingLine(
 }
 
 /** The line that names the tool profile the server starts with, and what it is for. */
-function profileLines({ profile }: InstructionScope): string[] {
+function profileLines({ profile, profileSwitch }: InstructionScope): string[] {
   if (profile === undefined) return [];
   const { name, purpose } = profile;
   return [
-    `Your tools are those of the tool profile "${name}"${purpose === undefined ? '.' : `. ${purpose}`} ${USE_PROFILE} switches them to another kind of work.`,
+    `Your tools are those of the tool profile "${name}"${purpose === undefined ? '.' : `. ${purpose}`}${profileSwitch === true ? ` ${USE_PROFILE} switches them to another kind of work.` : ''}`,
   ];
 }
 

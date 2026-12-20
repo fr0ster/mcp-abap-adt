@@ -516,6 +516,15 @@ const COMPACT: BatchEntryCase[] = [
     tool: 'HandlerGet',
     args: {
       object_type: 'TRANSPORT',
+      part: 'metadata',
+      transport_number: TRANSPORT,
+    },
+    body: TRANSPORT_DOCUMENT,
+  },
+  {
+    tool: 'HandlerGet',
+    args: {
+      object_type: 'TRANSPORT',
       part: 'action_log',
       transport_number: TRANSPORT,
     },

@@ -57,6 +57,15 @@ describe('eligible', () => {
     }
   });
 
+  it('HandlerGet TRANSPORT is admitted with part metadata as without part: the same one request', () => {
+    const args = { object_type: 'TRANSPORT', transport_number: 'ZZZK900001' };
+    for (const asked of [args, { ...args, part: 'metadata' }]) {
+      assert.deepStrictEqual(eligible('HandlerGet', asked, 'http', 'compact'), {
+        ok: true,
+      });
+    }
+  });
+
   it('HandlerUpdate needs lock_handle; every type then sends its one write', () => {
     const write = { class_name: 'CLAS_A', source_code: 'x' };
     assert.deepStrictEqual(

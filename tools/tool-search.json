@@ -1885,7 +1885,7 @@
       "enhancement source",
       "enhancement code"
     ],
-    "semantic": "Read the source code of an enhancement implementation of an enhancement spot."
+    "semantic": "Read an enhancement implementation by name: the source code of a source code plug-in, or the metadata of a plug-in or BAdI implementation - the objects it changes, its implementing class, enhancement spot, BAdI definition and whether it is active."
   },
   "GetEnhancementSpot": {
     "keywords": [

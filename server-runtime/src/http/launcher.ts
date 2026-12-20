@@ -198,11 +198,12 @@ export async function launch(
     scriptRunsParallel: config.scriptRunsParallel,
     scriptNestingDepth: config.scriptNestingDepth,
   });
-  // The resource directory cannot be used: said on stderr, the start stops.
-  if (resources === 'stopped') {
-    if (deps.faults !== undefined && deps.faults.length > 0) {
-      deps.stderr(`[MCP] ${startFaultsWords(deps.faults)}`);
-    }
+  // The resource directory cannot be used: told with the configuration's
+  // faults in one message, and the start stops.
+  if ('fault' in resources) {
+    deps.stderr(
+      `[MCP] ${startFaultsWords([...(deps.faults ?? []), resources.fault])}`,
+    );
     deps.exit(1);
     return undefined;
   }

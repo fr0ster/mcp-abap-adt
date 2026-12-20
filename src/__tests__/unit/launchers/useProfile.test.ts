@@ -1630,6 +1630,34 @@ describe('UseProfile on the 2026-07-28 era (stdio)', () => {
     });
   });
 
+  it('a cancelled held answer takes the expected re-list with it: the next switch that changes nothing is answered', async () => {
+    const { raw, end } = await modernStdio();
+    try {
+      void raw.request('subscriptions/listen', {
+        ...MODERN_META,
+        notifications: { toolsListChanged: true },
+      });
+      const use = () =>
+        raw.request('tools/call', {
+          ...MODERN_META,
+          name: USE_PROFILE,
+          arguments: { name: SMALL },
+        });
+      void use();
+      await until(
+        () => methodsOf(raw, 'notifications/tools/list_changed').length > 0,
+        'list_changed',
+      );
+      await turns();
+      await raw.notify('notifications/cancelled', { requestId: 3 });
+      void use();
+      await until(() => answered(raw, 4), 'the second answer');
+      assert.equal(answered(raw, 3), false);
+    } finally {
+      await end();
+    }
+  });
+
   it('a cancelled held answer is never sent', async () => {
     const { raw, end } = await modernStdio();
     try {

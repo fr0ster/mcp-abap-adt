@@ -370,10 +370,12 @@ export class ModernEraShim implements Transport {
     // Any request but a re-list releases a held answer before it is
     // served; a re-list releases it after its own answer. A switch still
     // in flight is released too: its answer goes out as soon as it is there.
+    // The re-list is expected no more, also where the held answer was
+    // cancelled: a later switch is held only for a change of its own.
     if (request.method !== 'tools/list') {
       this.#switchCalls.clear();
+      this.#relistExpected = false;
       if (this.#held.size > 0) {
-        this.#relistExpected = false;
         void this.#release().catch(() => {
           this.#onerror?.(new Error(UNSENT_ANSWER_WORDS));
         });

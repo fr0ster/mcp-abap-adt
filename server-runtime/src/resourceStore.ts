@@ -878,15 +878,19 @@ export async function brokenResourceFiles(
     : [];
 }
 
-/** Whether a directory is configured and nothing is there yet. */
+/** Whether a directory is configured and nothing is there yet; one that cannot be looked up is not missing: the store refuses it. */
 export function resourceDirectoryMissing(
   directory: string | undefined,
 ): boolean {
-  return (
-    !!directory?.trim() &&
-    lstatSync(absoluteDirectory(directory), { throwIfNoEntry: false }) ===
+  if (!directory?.trim()) return false;
+  try {
+    return (
+      lstatSync(absoluteDirectory(directory), { throwIfNoEntry: false }) ===
       undefined
-  );
+    );
+  } catch {
+    return false;
+  }
 }
 
 /** What `standaloneResourceStore` is built from. */

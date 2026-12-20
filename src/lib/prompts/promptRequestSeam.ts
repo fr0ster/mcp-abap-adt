@@ -4,13 +4,14 @@
  * registered with the SDK. `McpServer` installs its handlers through the
  * public `server.setRequestHandler` with its first prompt; the seam takes
  * that path over once, at the instance's construction. What the SDK answers
- * stays as it is: the list gains entries after its own, and a request the
- * seam does not answer goes on to the SDK.
+ * stays as it is: the list gains entries after its own, a prompt the SDK
+ * lists is the SDK's to answer, and so is a request the seam does not answer.
  */
 import type { Server } from '@modelcontextprotocol/sdk/server/index.js';
-import type {
-  AnyObjectSchema,
-  SchemaOutput,
+import {
+  type AnyObjectSchema,
+  type SchemaOutput,
+  safeParse,
 } from '@modelcontextprotocol/sdk/server/zod-compat.js';
 import {
   CompleteRequestSchema,
@@ -29,13 +30,13 @@ import type {
 export interface PromptRequestSeam {
   /** The prompts listed after the SDK's; one of a name the SDK lists is left out. */
   listed(): Promise<readonly Prompt[]>;
-  /** The answer of `prompts/get` for `name`; `registered` is the SDK's. */
+  /** The answer of `prompts/get` for a `name` the SDK does not list; `registered` is the SDK's. */
   got(
     name: string,
     args: Readonly<Record<string, string>>,
     registered: () => Promise<ToolRequestAnswer>,
   ): Promise<GetPromptResult | ToolRequestAnswer>;
-  /** Whether `name` is one of the prompts the seam answers. */
+  /** Whether `name`, which the SDK does not list, is one of the prompts the seam answers. */
   has(name: string): Promise<boolean>;
 }
 
@@ -45,6 +46,10 @@ export function installPromptRequestSeam(
   seam: PromptRequestSeam,
 ): void {
   const install = server.setRequestHandler.bind(server);
+  // The names the SDK lists, none before it installed its list.
+  let registeredNames = async (
+    _extra: ToolRequestExtra,
+  ): Promise<ReadonlySet<string>> => new Set();
   server.setRequestHandler = <T extends AnyObjectSchema>(
     schema: T,
     handler: (
@@ -53,6 +58,14 @@ export function installPromptRequestSeam(
     ) => ToolRequestAnswer | Promise<ToolRequestAnswer>,
   ): void => {
     if (isSchema(schema, ListPromptsRequestSchema)) {
+      registeredNames = async (extra) => {
+        const asked = safeParse(schema, { method: 'prompts/list' });
+        if (!asked.success) return new Set();
+        const { prompts } = ListPromptsResultSchema.parse(
+          await handler(asked.data, extra),
+        );
+        return new Set(prompts.map(({ name }) => name));
+      };
       install(schema, async (request, extra) => {
         const answer = ListPromptsResultSchema.parse(
           await handler(request, extra),
@@ -73,7 +86,8 @@ export function installPromptRequestSeam(
       install(schema, async (request, extra) => {
         const registered = async () => handler(request, extra);
         const asked = GetPromptRequestSchema.safeParse(request);
-        return asked.success
+        return asked.success &&
+          !(await registeredNames(extra)).has(asked.data.params.name)
           ? seam.got(
               asked.data.params.name,
               asked.data.params.arguments ?? {},
@@ -88,7 +102,9 @@ export function installPromptRequestSeam(
         const asked = CompleteRequestSchema.safeParse(request);
         const ref = asked.success ? asked.data.params.ref : undefined;
         // An own prompt's arguments are free text: nothing to complete.
-        return ref?.type === 'ref/prompt' && (await seam.has(ref.name))
+        return ref?.type === 'ref/prompt' &&
+          !(await registeredNames(extra)).has(ref.name) &&
+          (await seam.has(ref.name))
           ? { completion: { values: [] } }
           : handler(request, extra);
       });

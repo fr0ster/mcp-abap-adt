@@ -8,7 +8,9 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { completable } from '@modelcontextprotocol/sdk/server/completable.js';
 import { PromptListChangedNotificationSchema } from '@modelcontextprotocol/sdk/types.js';
+import * as z from 'zod';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
 import { CompositeHandlersRegistry } from '../../../lib/handlers/registry/CompositeHandlersRegistry';
 import type { IResourceStore } from '../../../lib/resources';
@@ -50,7 +52,10 @@ class Embedded extends BaseMcpServer {
     super({ name: 'own', version: '1.0.0', logger: silent, ownPrompts });
     this.registerHandlers(new CompositeHandlersRegistry([]));
     for (const name of registered) {
-      this.registerPrompt(name, {}, () => ({
+      const argsSchema = {
+        of: completable(z.string().default(''), () => ['completed']),
+      };
+      this.registerPrompt(name, { argsSchema }, () => ({
         messages: [
           { role: 'user', content: { type: 'text', text: 'registered' } },
         ],
@@ -71,7 +76,8 @@ async function connected(server: BaseMcpServer) {
 }
 
 const textOf = async (client: Client, name: string): Promise<string> => {
-  const content = (await client.getPrompt({ name })).messages[0]?.content;
+  const content = (await client.getPrompt({ name, arguments: {} })).messages[0]
+    ?.content;
   assert.ok(content?.type === 'text');
   return content.text;
 };
@@ -120,50 +126,63 @@ describe('own prompts of an embedder', () => {
     }
   });
 
-  it('one name is listed once', async () => {
-    const { store } = storeOf(ownPrompt(['name: same']));
+  it('of one name the registered prompt is listed and got, the store readable or not', async () => {
+    const { store, state } = storeOf(
+      ownPrompt(['name: same', 'description: stored']),
+    );
     const { client } = await connected(
       new Embedded(new OwnPromptsHost({ store }), ['same']),
     );
     try {
-      assert.equal((await client.listPrompts()).prompts.length, 1);
+      for (const failing of [false, true]) {
+        state.failing = failing;
+        assert.deepEqual(
+          (await client.listPrompts()).prompts.map((each) => [
+            each.name,
+            each.description,
+          ]),
+          [['same', undefined]],
+        );
+        assert.equal(await textOf(client, 'same'), 'registered');
+        const { completion } = await client.complete({
+          ref: { type: 'ref/prompt', name: 'same' },
+          argument: { name: 'of', value: '' },
+        });
+        assert.deepEqual(completion.values, ['completed']);
+      }
     } finally {
       await client.close();
     }
   });
 
-  it('a change is told to every connected instance but the one that made it; a closed one is let go', async () => {
+  it('a change is told to every connected instance but the one that made it; nothing reaches a closed one', async () => {
     const { store } = storeOf(ownPrompt(['name: kept']));
     const host = new OwnPromptsHost({ store });
-    let following = 0;
-    const follow = host.follow.bind(host);
-    host.follow = (follower) => {
-      following += 1;
-      const end = follow(follower);
-      return () => {
-        following -= 1;
-        end();
-      };
-    };
-    const a = await connected(new Embedded(host));
-    const b = await connected(new Embedded(host));
-    let own = 0;
+    const closing = new Embedded(host);
+    const staying = new Embedded(host);
+    const reached = { closing: 0, staying: 0, maker: 0 };
+    closing.onListChanged(() => {
+      reached.closing += 1;
+    });
+    staying.onListChanged(() => {
+      reached.staying += 1;
+    });
+    const a = await connected(closing);
+    const b = await connected(staying);
     const maker = () => {
-      own += 1;
+      reached.maker += 1;
     };
-    const unfollow = host.follow(maker);
+    host.follow(maker);
     host.changed(maker);
     await a.client.ping();
     await b.client.ping();
-    assert.deepEqual([a.told(), b.told(), own], [1, 1, 0]);
-    assert.equal(following, 3);
+    assert.deepEqual([a.told(), b.told()], [1, 1]);
+    assert.deepEqual(reached, { closing: 1, staying: 1, maker: 0 });
     await a.client.close();
-    assert.equal(following, 2);
     host.changed(maker);
     await b.client.ping();
-    assert.deepEqual([a.told(), b.told()], [1, 2]);
-    unfollow();
+    assert.equal(b.told(), 2);
+    assert.deepEqual(reached, { closing: 1, staying: 2, maker: 0 });
     await b.client.close();
-    assert.equal(following, 0);
   });
 });

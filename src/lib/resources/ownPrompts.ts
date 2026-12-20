@@ -441,6 +441,10 @@ function faultsOf(
   ];
 }
 
+/** Whether one server offers both: one without `tools` is of both families. */
+const meet = (a: Reading, b: Reading): boolean =>
+  a.tools === undefined || b.tools === undefined || a.tools === b.tools;
+
 /** Whether a prompt is this server's to offer and to judge. */
 const isOfFamily = ({ tools }: Reading, { family }: ProfileRules): boolean =>
   tools === undefined || tools === family;
@@ -493,7 +497,8 @@ export async function storedPrompts(
 /**
  * Every fault of the frontmatter of the prompt `text` about to be written to
  * `store` under `key` into `scope`; empty: it can be kept. A name is taken
- * by any prompt of this server's family in reach, a faulty one included.
+ * by any prompt in reach a server of either family offers beside this one, a
+ * faulty one included: what is kept here stops no other server's start.
  * What one session keeps is named only by a prompt that goes into the same
  * scope; `scope` is `undefined` where the store alone decides it.
  */
@@ -513,7 +518,7 @@ export async function ownPromptFaults(
       ? undefined
       : reach.prompts.find(
           (placed) =>
-            placed.reading.name === name && isOfFamily(placed.reading, rules),
+            placed.reading.name === name && meet(placed.reading, reading),
         );
   return faultsOf(
     reading,

@@ -3901,9 +3901,10 @@ export abstract class BaseMcpServer extends McpServer {
   }
 
   /**
-   * `prompts/get` of `name`: a prompt of the server's through `registered`,
-   * an own one by its text, what it names and the values given. One whose
-   * frontmatter is at fault is refused with its faults.
+   * `prompts/get` of a `name` the SDK does not list: one of a prompt of the
+   * server's through `registered`, an own one by its text, what it names and
+   * the values given. One whose frontmatter is at fault is refused with its
+   * faults.
    */
   private async ownPromptGot(
     name: string,
@@ -3914,14 +3915,7 @@ export abstract class BaseMcpServer extends McpServer {
       return registered();
     }
     const kept = await this.keptOwnPrompts();
-    if ('unavailable' in kept) {
-      // A prompt of the server's needs no store.
-      try {
-        return await registered();
-      } catch {
-        throw promptRefusal(kept.unavailable);
-      }
-    }
+    if ('unavailable' in kept) throw promptRefusal(kept.unavailable);
     const prompt = kept.prompts.find(
       (each) => each.prompt.name === name,
     )?.prompt;

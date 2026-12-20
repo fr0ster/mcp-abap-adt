@@ -22,7 +22,7 @@ import { LiveSessionKeys } from '@mcp-abap-adt/lib/state';
 import { coreToolSets } from '@mcp-abap-adt/lib/tool-set';
 import { everyTool } from '../../../../src/__tests__/helpers/everyTool';
 import { main as httpMain } from '../../http/launcher';
-import { RESOURCE_DIRECTORY_REFUSED_LINE } from '../../scriptRuns';
+import { RESOURCE_DIRECTORY_FAULT } from '../../scriptRuns';
 import { readCoreConfig } from '../../stdio/config/coreParameters';
 import { launch } from '../../stdio/launcher';
 import { StdioServer } from '../../stdio/StdioServer';
@@ -145,7 +145,11 @@ for (const [name, main, program, packageName, where, field] of LISTENERS) {
         });
         assert.equal(server, undefined);
         assert.deepEqual(exits, [1]);
-        assert.ok(stderr.includes(RESOURCE_DIRECTORY_REFUSED_LINE));
+        assert.ok(
+          stderr.includes(
+            `[MCP] ${RESOURCE_DIRECTORY_FAULT}; the server did not start`,
+          ),
+        );
         assert.ok(stderr.every((line) => !line.includes(root)));
         // The start stopped before its access line.
         assert.ok(
@@ -223,7 +227,11 @@ describe('stdio: the launcher’s resource store', () => {
       });
       assert.deepEqual(started, []);
       assert.deepEqual(exits, [1]);
-      assert.ok(stderr.includes(RESOURCE_DIRECTORY_REFUSED_LINE));
+      assert.ok(
+        stderr.includes(
+          `[MCP] ${RESOURCE_DIRECTORY_FAULT}; the server did not start`,
+        ),
+      );
     } finally {
       await rm(root, { recursive: true, force: true });
     }

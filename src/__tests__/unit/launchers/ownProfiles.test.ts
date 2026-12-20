@@ -1485,6 +1485,61 @@ for (const transport of TRANSPORTS) {
       }
     });
 
+    it('a name is checked against the stored prompts a server of either family would meet it beside', async () => {
+      await kept(ownPrompt(['name: across', 'tools: compact']), 'prompt');
+      const server = await started(transport);
+      try {
+        const own = await session(transport, server);
+        const answer = await notStored(own, ownPrompt(['name: across']));
+        assert.ok(
+          answer.includes('the name "across" is taken by the stored prompt '),
+          answer,
+        );
+        // Of the other family alone: no server meets both.
+        await written(
+          own,
+          ownPrompt(['name: across', 'tools: core']),
+          'global',
+          'prompt',
+        );
+        await written(own, ownPrompt(['name: both']), 'global', 'prompt');
+        await notStored(own, ownPrompt(['name: both', 'tools: core']));
+      } finally {
+        await server.stop();
+      }
+      for (const tools of [coreToolSets, compactToolSets]) {
+        await (await started(transport, [], undefined, tools)).stop();
+      }
+    });
+
+    it('a resource directory that cannot be used is told with the other faults, also without script runs', async () => {
+      const file = path.join(root, 'a-file');
+      fs.writeFileSync(file, '');
+      const noRuns: ToolSets = {
+        ...coreToolSets,
+        rw: { ...coreToolSets.rw, scriptRuns: false },
+      };
+      for (const used of [
+        file,
+        // Windows answers a path below a file as one that is not there.
+        ...(process.platform === 'win32' ? [] : [path.join(file, 'below')]),
+      ]) {
+        process.env.MCP_RESOURCE_DIR = used;
+        for (const tools of [coreToolSets, noRuns]) {
+          const line = await refused(
+            transport,
+            [],
+            'profiles:\n  mine:\n    deny: [x]\n',
+            tools,
+          );
+          assert.ok(line.includes('Tool profile "mine": '), line);
+          assert.ok(line.includes('; MCP_RESOURCE_DIR: '), line);
+          assert.ok(line.endsWith('; the server did not start'), line);
+          assert.equal(line.includes(root), false, line);
+        }
+      }
+    });
+
     it('where UseProfile is not served, only the prompts of the profile in use are listed, and none asks for a switch', async () => {
       await kept(ownPrompt(['name: here', 'profile: support/debug']), 'prompt');
       await kept(ownPrompt(['name: there', 'profile: tiny']), 'prompt');

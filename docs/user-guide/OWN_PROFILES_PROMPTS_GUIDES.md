@@ -307,7 +307,8 @@ A guide takes no name from another: it is known by its URI.
 ## Change or remove one
 
 A stored document is never changed in place. `ReadResource` gives its text; write the changed text as a new copy, with a
-URI of its own, and remove the old one with `DiscardResource`.
+URI of its own, and remove the old one with `DiscardResource`. Name the `scope` of the old one, or the new copy
+goes where the server chooses.
 
 A name stays taken as long as the old document is stored, and a guide or a profile is not discarded while a stored prompt
 you can see needs it: the answer is `resource_in_use` and names the prompt. So the order matters.

@@ -73,6 +73,13 @@ const LISTED_PROMPTS = path.join(FIXTURES, 'listed-prompts.json');
 const USE_CASES = SHIPPED_USE_CASES.map(
   ({ group, name }) => `${group}-${name}`,
 );
+/** The prompts of the user's own work, in the order listed. */
+const OWN_WORK = [
+  'tiny-write-script',
+  'tiny-write-prompt',
+  'tiny-write-guide',
+  'tiny-write-profile',
+];
 const ABAPGIT = 'development-use-abapgit';
 
 const LISTED_TYPES: readonly DeclaredType[] = [
@@ -230,11 +237,9 @@ describe('the prompts each binary lists and answers (WRITE_LISTED_PROMPTS=1 rewr
         // tool declares legacy) and no scripts prompt, since no code runs
         // there (owner, 2026-12-15).
         if (systemType === 'legacy') {
-          assert.ok(
-            prompts.every(
-              ({ prompt: { name } }) =>
-                name === ABAPGIT || name.startsWith('tiny-'),
-            ),
+          assert.deepEqual(
+            prompts.map(({ prompt: { name } }) => name),
+            [...(bin.includes('--set rw') ? [ABAPGIT] : []), ...OWN_WORK],
             label,
           );
           continue;
@@ -260,13 +265,6 @@ describe('the prompts each binary lists and answers (WRITE_LISTED_PROMPTS=1 rewr
         }
       }
     }
-    assert.ok(
-      listings.some(
-        ({ systemType, prompts }) =>
-          systemType === 'legacy' &&
-          prompts.some(({ prompt }) => prompt.name === ABAPGIT),
-      ),
-    );
   });
 
   it('test 2: every text names tools, each listed by its binary', () => {

@@ -1030,7 +1030,9 @@ one with the user first (the `choose-profile` prompt, where served).
 - **It can be taken away.** `--deny-actions=UseProfile` or `Use*`, or the same entry in the script-only list, serves neither
   `UseProfile` nor `choose-profile`: the start's profile then stays.
 - **One notification per switch:** `notifications/tools/list_changed` once where the tool list changed, and
-  `notifications/prompts/list_changed` once where the prompts did, your own included; nothing for a switch to the profile served now.
+  `notifications/prompts/list_changed` once where the prompts did, your own included, and at every switch away from a
+  profile kept as a resource, since your own prompts of that profile may leave the list with it (the store is not asked,
+  so the list may turn out the same); nothing for a switch to the profile served now.
 - **The answer** — `{ profile, purpose, tools, if_not_offered }` — names the profile and what it is for (`purpose`,
   where it states one), lists the tools served now and says what to do where the
   client did not reload its tool list: call them inside a script with `mcp.call` (named only where the model is served

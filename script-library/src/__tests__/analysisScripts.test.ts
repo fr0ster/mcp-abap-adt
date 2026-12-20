@@ -1279,13 +1279,13 @@ for (const set of SETS) {
       });
     }
 
-    /** The where-used calls of `server` without `in_object`: one per hop. */
+    /** The where-used calls of `server` for a list, not for lines: one per group. */
     function batchCalls(server: FixtureServer): JsonObject[] {
       return server.calls
         .filter(
           (call) =>
             (call.name === 'GetWhereUsed' || call.name === 'HandlerSystem') &&
-            objectOf(call.args).in_object === undefined &&
+            objectOf(call.args).object_identifiers === undefined &&
             objectOf(call.args).action !== 'search_object',
         )
         .map((call) => objectOf(call.args));
@@ -1440,21 +1440,23 @@ for (const set of SETS) {
         ]);
     }
 
-    it('asks where-used for a hop’s targets in balanced groups of neighbours, one call per key, side by side', async () => {
+    it('asks where-used for a hop’s targets in balanced groups of neighbours, one call per key, side by side, a function module alone', async () => {
       for (const [bound, expected] of [
         [
           2,
           [
-            [['ZCL_FIX_B', 'ZCL_FIX_A', 'ZFIX_P'], 0],
-            [['ZFG|Z_FM', 'ZROOT'], 1],
+            [['ZCL_FIX_B', 'ZCL_FIX_A'], 0],
+            [['ZFIX_P', 'ZROOT'], 1],
+            [['ZFG|Z_FM'], 0],
           ],
         ],
         [
           3,
           [
             [['ZCL_FIX_B', 'ZCL_FIX_A'], 0],
-            [['ZFIX_P', 'ZFG|Z_FM'], 1],
+            [['ZFIX_P'], 1],
             [['ZROOT'], 2],
+            [['ZFG|Z_FM'], 0],
           ],
         ],
         [
@@ -1463,11 +1465,17 @@ for (const set of SETS) {
             [['ZCL_FIX_B'], 0],
             [['ZCL_FIX_A'], 1],
             [['ZFIX_P'], 2],
-            [['ZFG|Z_FM'], 3],
-            [['ZROOT'], 4],
+            [['ZROOT'], 3],
+            [['ZFG|Z_FM'], 4],
           ],
         ],
-        [1, [[['ZCL_FIX_B', 'ZCL_FIX_A', 'ZFIX_P', 'ZFG|Z_FM', 'ZROOT'], 0]]],
+        [
+          1,
+          [
+            [['ZCL_FIX_B', 'ZCL_FIX_A', 'ZFIX_P', 'ZROOT'], 0],
+            [['ZFG|Z_FM'], 0],
+          ],
+        ],
       ] as const) {
         const server = new FixtureServer();
         await runScript(codeOf(set, 'impact'), FIVE, server, bound);

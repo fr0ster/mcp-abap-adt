@@ -626,6 +626,10 @@ describe('eligible', () => {
           object_type: 'class',
           in_object: { object_type: 'CLAS/OC', object_name: 'ZCL_B' },
         }),
+        'where_used object_identifiers': system({
+          action: 'where_used',
+          object_identifiers: ['ID_A', 'ID_B'],
+        }),
       },
       {
         search_object: { ok: true },
@@ -644,6 +648,8 @@ describe('eligible', () => {
         'where_used disable_types': no,
         // Its code lines are read with the identifiers of its first answer.
         'where_used in_object': no,
+        // A usage that came without a line is asked again, alone.
+        'where_used object_identifiers': no,
       },
     );
   });

@@ -4,10 +4,11 @@
  *
  * Without `in_object` GetWhereUsed reads `usageReferences` alone: where each
  * usage is, no code line. With it, as Eclipse does for the node opened, the
- * list is kept to that object's usages and ONE `usageSnippets` POST asks
+ * list is kept to that object's usages and one `usageSnippets` POST asks
  * for exactly their `objectIdentifier`s (Eclipse's body: `optional="false"`,
  * `affectedObjects`, the grade all true); each `codeSnippetObject` is joined
- * back to its usage by that identifier. The answer the owner measured, for
+ * back to its usage by that identifier; a usage that came without a line
+ * from a request of several is asked once more, alone. The answer the owner measured, for
  * a data element used in a method:
  *
  * ```
@@ -186,7 +187,12 @@ async function whereUsed(
   snippets: { data: unknown; status?: number } = { data: SNIPPETS },
   references: string = REFERENCES,
 ) {
-  const connection = recordingConnection([{ data: references }, snippets]);
+  // The line answer for the request of several, and for each usage asked
+  // again alone: the same document.
+  const connection = recordingConnection([
+    { data: references },
+    ...Array.from({ length: 5 }, () => snippets),
+  ]);
   declareSystemKind(connection, 'onprem');
   const result = await handleGetWhereUsed(
     { connection, logger: undefined, batchAvailability: noBatch() },
@@ -520,7 +526,7 @@ describe('in_object over several usages of one class', () => {
   )}</usageReferences:codeSnippetObjects></usageReferences:usageSnippetResult>`;
   const multi = { object_type: 'CLAS/OC', object_name: 'ZCL_MULTI' };
 
-  it('one request with the four identifiers, in the order listed', async () => {
+  it('one request with the four identifiers, in the order listed, then one alone for each that came without a line', async () => {
     const { connection } = await whereUsed(
       'terse',
       multi,
@@ -528,11 +534,237 @@ describe('in_object over several usages of one class', () => {
       references,
     );
     const sent = snippetRequests(connection);
-    assert.equal(sent.length, 1);
-    assert.equal(
-      sent[0]?.data,
-      eclipseBody([idOf('M1'), idOf('M2'), idOf('M3'), idOf('M4')]),
+    assert.deepStrictEqual(
+      sent.map((request) => request.data),
+      [
+        eclipseBody([idOf('M1'), idOf('M2'), idOf('M3'), idOf('M4')]),
+        eclipseBody([idOf('M3')]),
+        eclipseBody([idOf('M4')]),
+      ],
     );
+  });
+
+  it('a usage left out of the request of several has the line it answers alone', async () => {
+    const alone = `<?xml version="1.0" encoding="utf-8"?><usageReferences:usageSnippetResult xmlns:usageReferences="http://www.sap.com/adt/ris/usageReferences"><usageReferences:codeSnippetObjects>${snippetObject(idOf('M4'), [snippet(at('M4', 9), '  DATA m4 TYPE z.')])}</usageReferences:codeSnippetObjects></usageReferences:usageSnippetResult>`;
+    const connection = recordingConnection([
+      { data: references },
+      { data: snippets },
+      { data: snippets },
+      { data: alone },
+    ]);
+    declareSystemKind(connection, 'onprem');
+    const result = await handleGetWhereUsed(
+      { connection, logger: undefined, batchAvailability: noBatch() },
+      {
+        object_name: 'ZMCP_SHR_DTEL',
+        object_type: 'DTEL/DE',
+        in_object: multi,
+      },
+    );
+    const text = result.content[0]?.text ?? '';
+    assert.ok(
+      text.includes(
+        '\t\tM4\t\tgradeElement,includeProductive\tDATA m4 TYPE z.',
+      ),
+      text,
+    );
+    assert.equal(text.includes('no_snippet_sent'), false, text);
+  });
+
+  it('a refused second request is the call’s failure, and nothing is asked after it', async () => {
+    const connection = recordingConnection([
+      { data: references },
+      { data: snippets },
+      { data: 'refused', status: 500 },
+    ]);
+    declareSystemKind(connection, 'onprem');
+    const result = await handleGetWhereUsed(
+      { connection, logger: undefined, batchAvailability: noBatch() },
+      {
+        object_name: 'ZMCP_SHR_DTEL',
+        object_type: 'DTEL/DE',
+        in_object: multi,
+      },
+    );
+    assert.equal(result.isError, true);
+    assert.equal(snippetRequests(connection).length, 2);
+  });
+
+  describe('object_identifiers: the lines of usages already listed', () => {
+    const ASKED = [idOf('M1'), idOf('M3'), idOf('M4'), idOf('M1')];
+    type Asked = Parameters<typeof handleGetWhereUsed>[1];
+    async function linesOf(args: Asked, status = 200) {
+      const connection = recordingConnection(
+        Array.from({ length: 5 }, () => ({ data: snippets, status })),
+      );
+      declareSystemKind(connection, 'onprem');
+      const result = await handleGetWhereUsed(
+        { connection, logger: undefined, batchAvailability: noBatch() },
+        args,
+      );
+      await checkedAnswer(TOOL_DEFINITION.outputSchema, result);
+      return { result, connection, text: result.content[0]?.text ?? '' };
+    }
+
+    it('reads the lines alone: no list, no scope, no metadata; each identifier once', async () => {
+      const { connection } = await linesOf({ object_identifiers: ASKED });
+      assert.deepStrictEqual(
+        connection.requests.map(({ url, data }) => [url, data]),
+        [
+          [
+            USAGE_SNIPPETS_URL,
+            eclipseBody([idOf('M1'), idOf('M3'), idOf('M4')]),
+          ],
+          [USAGE_SNIPPETS_URL, eclipseBody([idOf('M3')])],
+          [USAGE_SNIPPETS_URL, eclipseBody([idOf('M4')])],
+        ],
+      );
+    });
+
+    it('one identifier without a line is not asked twice', async () => {
+      const { connection } = await linesOf({
+        object_identifiers: [idOf('M4')],
+      });
+      assert.equal(connection.requests.length, 1);
+    });
+
+    it('full: each usage by its identifier, its lines, none, or left out', async () => {
+      const { result, text } = await linesOf({
+        object_identifiers: ASKED,
+        detail: 'full',
+      });
+      const M1 = [
+        {
+          uri: at('M1', 2),
+          content: '    DATA m1a TYPE z.',
+          matches: '10-17,accessUnknown,gradeDirect',
+        },
+        {
+          uri: at('M1', 3),
+          content: '    DATA m1b TYPE z.',
+          matches: '10-17,accessUnknown,gradeDirect',
+        },
+      ];
+      const usages = [
+        { object_identifier: idOf('M1'), snippets: M1 },
+        { object_identifier: idOf('M3'), snippets: [] },
+        { object_identifier: idOf('M4'), snippets_absent: true },
+      ];
+      assert.deepStrictEqual(JSON.parse(text), { references: usages });
+      const { answer } = await checkedAnswer(
+        TOOL_DEFINITION.outputSchema,
+        result,
+      );
+      assert.ok(answer.kind === 'answer' && answer.detail === 'full');
+      const [query] = answer.data.queries;
+      assert.deepStrictEqual(
+        query?.items.map(
+          ({ object_identifier, snippets: lines, snippets_absent }) => ({
+            object_identifier,
+            ...(lines === undefined ? {} : { snippets: lines }),
+            ...(snippets_absent === undefined ? {} : { snippets_absent }),
+          }),
+        ),
+        usages,
+      );
+      assert.equal(query?.totals.snippets_absent, 1);
+    });
+
+    it('terse: the lines under the identifier of their usage', async () => {
+      const { text } = await linesOf({ object_identifiers: ASKED });
+      // TSV escapes the backslash of an identifier.
+      const shown = (name: string) => idOf(name).replace('\\', '\\\\');
+      assert.equal(
+        text,
+        [
+          '# usages 3',
+          '# no_snippet_sent 1 usage(s): SAP sent no code line for them',
+          'uri\tcode',
+          `# usage ${shown('M1')}`,
+          `${at('M1', 2)}\tDATA m1a TYPE z.`,
+          `${at('M1', 3)}\tDATA m1b TYPE z.`,
+          `# usage ${shown('M3')}`,
+          '\t',
+          `# usage ${shown('M4')}`,
+          '\t',
+        ].join('\n'),
+      );
+    });
+
+    it('medium: the same lines as JSON', async () => {
+      const { text } = await linesOf({
+        object_identifiers: ASKED,
+        detail: 'medium',
+      });
+      assert.deepStrictEqual(JSON.parse(text), {
+        usages: 3,
+        lines: [
+          {
+            object_identifier: idOf('M1'),
+            uri: at('M1', 2),
+            code: 'DATA m1a TYPE z.',
+          },
+          {
+            object_identifier: idOf('M1'),
+            uri: at('M1', 3),
+            code: 'DATA m1b TYPE z.',
+          },
+          { object_identifier: idOf('M3') },
+          { object_identifier: idOf('M4'), snippets_absent: true },
+        ],
+      });
+    });
+
+    it('a refused read is the call’s failure with its step, not asked again', async () => {
+      const { result, connection, text } = await linesOf(
+        { object_identifiers: ASKED },
+        500,
+      );
+      assert.equal(result.isError, true);
+      assert.ok(text.includes('read where-used code lines'), text);
+      assert.equal(connection.requests.length, 1);
+    });
+
+    it('is refused beside every argument that means a list read, by the schema and by the handler; enable_all_types false is none', async () => {
+      const ids = { object_identifiers: [idOf('M1')] };
+      const schema = TOOL_DEFINITION.inputSchema;
+      assert.equal(schema.safeParse(ids).success, true);
+      assert.equal(
+        schema.safeParse({ ...ids, enable_all_types: false }).success,
+        true,
+      );
+      for (const beside of [
+        { object_name: 'ZMCP_SHR_DTEL' },
+        { object_type: 'DTEL/DE' },
+        { container: 'program' as const },
+        { objects: [{ object_name: 'Z', object_type: 'DTEL/DE' }] },
+        { in_object: multi },
+        { enable_all_types: true },
+        { enable_only_types: ['CLAS/OC'] },
+        { disable_types: ['CLAS/OC'] },
+      ]) {
+        const args = { ...ids, ...beside };
+        const name = Object.keys(beside)[0] ?? '';
+        const parsed = schema.safeParse(args);
+        assert.equal(parsed.success, false, name);
+        assert.deepStrictEqual(parsed.error?.issues[0]?.path, [name]);
+        const { result, connection, text } = await linesOf(args);
+        assert.equal(result.isError, true, name);
+        assert.ok(text.includes(name), text);
+        assert.equal(connection.requests.length, 0, name);
+      }
+      for (const blank of [[], ['']]) {
+        assert.equal(
+          schema.safeParse({ object_identifiers: blank }).success,
+          false,
+        );
+      }
+      const { result, connection } = await linesOf({
+        object_identifiers: [' '],
+      });
+      assert.equal(result.isError, true);
+      assert.equal(connection.requests.length, 0);
+    });
   });
 
   it('terse: every row joined by its identifier, the left-out one said', async () => {

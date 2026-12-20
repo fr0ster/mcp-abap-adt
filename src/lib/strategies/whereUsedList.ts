@@ -22,6 +22,7 @@ import { atStep } from './step';
 import { succeeded } from './stepResponse';
 import {
   snippetElement,
+  type UsageSnippets,
   type UsageSnippetsSource,
   type WhereUsedSnippet,
 } from './usageSnippets';
@@ -147,8 +148,9 @@ export type WhereUsedReference = {
   object_identifier?: string | undefined;
   /**
    * The source lines holding the usage (`usageSnippets`), as SAP sent them,
-   * each with its position; absent for a reference not asked for (no
-   * identifier, no usage) and for one SAP gave none (a usage not in code).
+   * each with its position; empty for a usage SAP answered with no line (one
+   * not in code), absent for a reference not asked for (no identifier, no
+   * usage).
    */
   snippets?: WhereUsedSnippet[] | undefined;
   /**
@@ -386,11 +388,82 @@ export function usageIn(
   return type === wantedType && name === wantedName;
 }
 
+/** The step a code-line read's failure arose at. */
+const LINES_STEP = 'read where-used code lines';
+
+/**
+ * The code lines of the usages named by `identifiers`, each asked once: one
+ * `usageSnippets` read over all of them. Of a request that holds several,
+ * SAP was seen to answer a usage with no line and no word of it, though asked
+ * alone it has one (measured on premise, 2026-12-20, in requests of 4 to 283
+ * identifiers). So each usage that came without a line from a request of
+ * several is asked once more, alone; what that answers holds. A read SAP
+ * refused is the answer, never asked again.
+ */
+export async function readUsageLines(
+  source: UsageSnippetsSource,
+  identifiers: readonly string[],
+): Promise<IAdtResponse<UsageSnippets, IAdtError>> {
+  const read = atStep(LINES_STEP, (asked: readonly string[]) =>
+    source.read(asked),
+  );
+  const asked = [...new Set(identifiers)];
+  const together = await read(asked);
+  if (!together.ok || asked.length < 2) return together;
+  const lines = new Map(together.getResult().value);
+  for (const identifier of asked) {
+    if ((lines.get(identifier) ?? []).length > 0) continue;
+    const alone = await read([identifier]);
+    if (!alone.ok) return alone;
+    const own = alone.getResult().value.get(identifier);
+    if (own !== undefined) lines.set(identifier, own);
+  }
+  return succeeded(lines);
+}
+
+/** One usage asked by its identifier (`object_identifiers`), with its code lines. */
+export type UsageLines = { object_identifier: string } & Pick<
+  WhereUsedReference,
+  'snippets' | 'snippets_absent'
+>;
+
+/**
+ * What the code-line answer says of one usage: its lines, none of them where
+ * SAP answered it with no line, or `snippets_absent` where SAP left it out.
+ */
+function linesOf(
+  lines: UsageSnippets,
+  identifier: string,
+): Pick<WhereUsedReference, 'snippets' | 'snippets_absent'> {
+  const own = lines.get(identifier);
+  return own === undefined ? { snippets_absent: true } : { snippets: [...own] };
+}
+
+/**
+ * The code lines of the usages a where-used answer named by `identifiers`,
+ * in their order, each once: no list is read ({@link readUsageLines}).
+ */
+export async function usagesWithLines(
+  source: UsageSnippetsSource,
+  identifiers: readonly string[],
+): Promise<IAdtResponse<UsageLines[], IAdtError>> {
+  const asked = [...new Set(identifiers)];
+  const answered = await readUsageLines(source, asked);
+  if (!answered.ok) return answered;
+  const lines = answered.getResult().value;
+  return succeeded(
+    asked.map((identifier) => ({
+      object_identifier: identifier,
+      ...linesOf(lines, identifier),
+    })),
+  );
+}
+
 /**
  * The usages of a where-used list inside one using object, with their code
- * lines: the list kept to the usages {@link usageIn} `inObject`, then ONE
- * `usageSnippets` read over exactly their identifiers, each answer joined
- * to its usage by its identifier. An object with no usage in the list
+ * lines: the list kept to the usages {@link usageIn} `inObject`, then the
+ * lines of exactly their identifiers ({@link readUsageLines}), each answer
+ * joined to its usage by its identifier. An object with no usage in the list
  * answers none, with no request. A refused or unreadable read is the
  * answer, with its step — never the usages without their lines.
  */
@@ -416,21 +489,16 @@ export async function withUsageSnippets(
   if (identifiers.length === 0) {
     return succeeded({ ...read, references: inside });
   }
-  const answered = await atStep('read where-used code lines', () =>
-    source.read(identifiers),
-  )();
+  const answered = await readUsageLines(source, identifiers);
   if (!answered.ok) return answered;
-  const snippets = answered.getResult().value;
+  const lines = answered.getResult().value;
   return succeeded({
     ...read,
-    references: inside.map((reference) => {
-      if (reference.object_identifier === undefined) return reference;
-      const lines = snippets.get(reference.object_identifier);
-      if (lines === undefined) return { ...reference, snippets_absent: true };
-      return lines.length === 0
+    references: inside.map((reference) =>
+      reference.object_identifier === undefined
         ? reference
-        : { ...reference, snippets: [...lines] };
-    }),
+        : { ...reference, ...linesOf(lines, reference.object_identifier) },
+    ),
   });
 }
 

@@ -464,6 +464,7 @@
           "enable_only_types",
           "disable_types",
           "in_object",
+          "object_identifiers",
           "detail"
         ]
       }
@@ -807,6 +808,7 @@
           "enable_only_types",
           "disable_types",
           "in_object",
+          "object_identifiers",
           "detail"
         ]
       }
@@ -2102,6 +2104,7 @@
           "enable_only_types",
           "disable_types",
           "in_object",
+          "object_identifiers",
           "detail"
         ]
       }
@@ -2431,6 +2434,7 @@
           "enable_only_types",
           "disable_types",
           "in_object",
+          "object_identifiers",
           "detail"
         ]
       }

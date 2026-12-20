@@ -119,7 +119,10 @@ export const WhereUsedRecord = z.object({
     .describe('Reference identifier used for the snippet read.'),
   code: z.string().optional(),
   snippet: Snippet.optional(),
-  snippets: z.array(Snippet).optional(),
+  snippets: z
+    .array(Snippet)
+    .optional()
+    .describe('Empty when SAP answered the reference with no line.'),
   snippets_absent: z
     .literal(true)
     .optional()

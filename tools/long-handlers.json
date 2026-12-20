@@ -3,7 +3,7 @@
     "tool": "GetWhereUsed",
     "set": "full",
     "handler": "src/handlers/system/readonly/handleGetWhereUsed.ts#handleGetWhereUsed",
-    "sends": "one object without a type filter: POST /sap/bc/adt/repository/informationsystem/usageReferences?uri=…; otherwise in ADT batch envelopes (POST /sap/bc/adt/communication/batch): with a type filter the POST …/usageReferences/scope?uri=… of every object, then the scoped POST …/usageReferences?uri=… of every object, each scope read once; objects without a filter the POST …/usageReferences?uri=… of every object in one envelope; sequential reads where the system has no communication batch"
+    "sends": "one object without a type filter: POST /sap/bc/adt/repository/informationsystem/usageReferences?uri=…; otherwise in ADT batch envelopes (POST /sap/bc/adt/communication/batch): with a type filter the POST …/usageReferences/scope?uri=… of every object, then the scoped POST …/usageReferences?uri=… of every object, each scope read once; objects without a filter the POST …/usageReferences?uri=… of every object in one envelope; sequential reads where the system has no communication batch; with object_identifiers only POST …/usageSnippets over the usages named, then one more for each that came without a line"
   },
   {
     "tool": "SearchObject",

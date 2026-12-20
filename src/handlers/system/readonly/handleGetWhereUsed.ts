@@ -115,7 +115,9 @@ import { usageSnippetsOn } from '../../../lib/strategies/usageSnippets';
 import {
   fetchWhereUsedReferences,
   presentScopeOptions,
+  type UsageLines,
   usageRows,
+  usagesWithLines,
   usingObject,
   type WhereUsedListRead,
   type WhereUsedListResult,
@@ -381,6 +383,139 @@ export const IN_OBJECT_FIELD = z
     "One object that uses it, as a where-used answer names it (type and name): the answer is then that object's usages only, each with its method or section and the source line it is on. Call once for each using object whose code lines are wanted; without it the answer is where each usage is, with no code lines.",
   );
 
+/** The arguments `object_identifiers` is not taken with: each means a list read. */
+const LIST_READ_ARGUMENTS = [
+  'object_name',
+  'object_type',
+  'container',
+  'objects',
+  'in_object',
+  'enable_only_types',
+  'disable_types',
+] as const;
+
+/**
+ * `object_identifiers`: the usages whose code lines are wanted, as a full
+ * answer names them. Their lines alone are read.
+ */
+export const OBJECT_IDENTIFIERS_FIELD = z
+  .array(z.string().min(1))
+  .min(1)
+  .optional()
+  .describe(
+    'The usages whose source lines are wanted, each by its object_identifier as an answer at detail full gives it: the answer names each by it, with its lines. Only the lines are read, no where-used list: for the lines of many using objects, read the list once at full and ask its identifiers here, a few per call (4 was fastest, measured). Taken alone: not with an object, objects, in_object or a type filter.',
+  );
+
+/**
+ * The refusal of `object_identifiers` beside an argument that means a list
+ * read: the argument and the words; `undefined` when it stands alone, or is
+ * not given.
+ */
+function identifiersRefusal(
+  args: {
+    readonly object_identifiers?: readonly string[] | undefined;
+    readonly enable_all_types?: boolean | undefined;
+  } & {
+    readonly [K in (typeof LIST_READ_ARGUMENTS)[number]]?:
+      | string
+      | object
+      | undefined;
+  },
+): { readonly argument: string; readonly words: string } | undefined {
+  if (args.object_identifiers === undefined) return undefined;
+  const beside =
+    LIST_READ_ARGUMENTS.find((name) => args[name] !== undefined) ??
+    (args.enable_all_types === true ? 'enable_all_types' : undefined);
+  if (beside !== undefined) {
+    return {
+      argument: beside,
+      words: `object_identifiers is taken alone: it reads the lines of usages already listed, and ${beside} asks for a list; nothing was sent`,
+    };
+  }
+  return args.object_identifiers.length === 0 ||
+    args.object_identifiers.some((identifier) => identifier.trim() === '')
+    ? {
+        argument: 'object_identifiers',
+        words:
+          'object_identifiers needs at least one identifier, none blank; nothing was sent',
+      }
+    : undefined;
+}
+
+/** One row of a code-line answer: a usage's line, or the usage with none. */
+export interface UsageLineRow {
+  readonly object_identifier: string;
+  readonly uri?: string | undefined;
+  readonly code?: string | undefined;
+  readonly snippets_absent?: true | undefined;
+}
+
+/** What a code-line answer lists. */
+export interface UsageLineRows {
+  readonly lines: readonly UsageLineRow[];
+}
+
+/** The rows of `usages`: one per line, one with no line for a usage that has none. */
+function usageLineRows(usages: readonly UsageLines[]): UsageLineRows {
+  return {
+    lines: usages.flatMap(
+      ({ object_identifier, snippets, snippets_absent }): UsageLineRow[] =>
+        snippets === undefined || snippets.length === 0
+          ? [{ object_identifier, snippets_absent }]
+          : snippets.map((snippet) => ({
+              object_identifier,
+              uri: snippet.uri,
+              code: snippet.content.trim(),
+            })),
+    ),
+  };
+}
+
+/** The list of an `object_identifiers` answer: each usage with its source lines. */
+export const USAGE_LINE_LISTS: RowSchemas<UsageLineRows> = {
+  lines: about(
+    'for each usage asked, its source lines',
+    rows('lines', {
+      columns: [
+        {
+          name: 'uri',
+          means: "the line's position",
+          cell: (row: UsageLineRow) => row.uri ?? '',
+        },
+        {
+          name: 'code',
+          means: 'the source line the use is on, where it is in code',
+          cell: (row: UsageLineRow) => row.code ?? '',
+        },
+      ],
+      header: 'always',
+      groups: [
+        {
+          label: 'usage',
+          means: 'the identifier of the usage the lines are of',
+          of: (row: UsageLineRow) => row.object_identifier,
+          mode: 'gathered',
+        },
+      ],
+    }),
+  ),
+};
+
+/** The heads an `object_identifiers` listing opens with. */
+export const USAGE_LINE_HEADS = [
+  headShape('usages', 'how many usages were asked for'),
+  headShape(
+    'no_snippet_sent',
+    'how many usages SAP sent no code line for, where there are any',
+  ),
+];
+
+/** An `object_identifiers` listing: its heads and each usage's source lines. */
+const USAGE_LINES_DECLARATION = {
+  heads: USAGE_LINE_HEADS,
+  lists: USAGE_LINE_LISTS,
+};
+
 /** A where-used listing: its heads and where each usage is. */
 const WHERE_USED_DECLARATION = {
   heads: WHERE_USED_HEADS,
@@ -439,6 +574,7 @@ export const TOOL_DEFINITION = {
       when: [
         { argument: 'objects', stated: false },
         { argument: 'in_object', given: false },
+        { argument: 'object_identifiers', given: false },
       ],
       declaration: WHERE_USED_DECLARATION,
     },
@@ -446,12 +582,20 @@ export const TOOL_DEFINITION = {
       when: [
         { argument: 'objects', stated: false },
         { argument: 'in_object', given: true },
+        { argument: 'object_identifiers', given: false },
       ],
       declaration: WHERE_USED_IN_OBJECT_DECLARATION,
     },
     whereUsedListCall: {
-      when: [{ argument: 'objects', stated: true }],
+      when: [
+        { argument: 'objects', stated: true },
+        { argument: 'object_identifiers', given: false },
+      ],
       declaration: WHERE_USED_LIST_CALL_DECLARATION,
+    },
+    usageLines: {
+      when: [{ argument: 'object_identifiers', given: true }],
+      declaration: USAGE_LINES_DECLARATION,
     },
   }),
   outputSchema: WhereUsedSchema,
@@ -487,7 +631,8 @@ function whereUsedSchema(variant: ProjectionVariant, rules: RuleVariant) {
 
 /**
  * One object — `object_name` and `object_type`, not blank, the type one
- * `variant` takes — or a non-empty `objects` alone.
+ * `variant` takes —, a non-empty `objects` alone, or `object_identifiers`
+ * alone.
  */
 function oneWhereUsedForm(variant: RuleVariant) {
   return (
@@ -497,11 +642,20 @@ function oneWhereUsedForm(variant: RuleVariant) {
       container?: TextElementsContainer | undefined;
       objects?: readonly object[] | undefined;
       in_object?: object | undefined;
+      object_identifiers?: readonly string[] | undefined;
+      enable_all_types?: boolean | undefined;
+      enable_only_types?: readonly string[] | undefined;
+      disable_types?: readonly string[] | undefined;
     },
     ctx: z.RefinementCtx,
   ): void => {
     const refuse = (message: string, path: string) =>
       ctx.addIssue({ code: 'custom', message, path: [path] });
+    if (args.object_identifiers !== undefined) {
+      const wrong = identifiersRefusal(args);
+      if (wrong !== undefined) refuse(wrong.words, wrong.argument);
+      return;
+    }
     if (args.objects === undefined) {
       if (!stated(args.object_name)) {
         refuse('Object name is required', 'object_name');
@@ -597,6 +751,7 @@ function whereUsedFields(variant: ProjectionVariant) {
         "Remove these ADT object types from the default scope, keeping the rest (e.g. ['CLAS/OC'] to drop class usages). Applied on top of the default scope or of enable_only_types/enable_all_types.",
       ),
     in_object: IN_OBJECT_FIELD,
+    object_identifiers: OBJECT_IDENTIFIERS_FIELD,
     ...ASSEMBLED_DETAIL_SHAPE,
   };
 }
@@ -905,6 +1060,14 @@ function whereUsedListing(
   };
 }
 
+/** The head that counts the usages SAP's line answer left out. */
+function noSnippetSent(absent: number) {
+  return {
+    head: 'no_snippet_sent' as const,
+    value: `${absent} usage(s): SAP sent no code line for them`,
+  };
+}
+
 /**
  * The usages inside one object (`in_object`) as TSV: the count SAP gave,
  * then how many are inside it — `0` said plainly, not an error —, each
@@ -927,14 +1090,7 @@ function inObjectListing(
       },
       // An identifier SAP's usageSnippets answer left out: said, never
       // read as a usage with no line.
-      ...(absent === 0
-        ? []
-        : [
-            {
-              head: 'no_snippet_sent' as const,
-              value: `${absent} usage(s): SAP sent no code line for them`,
-            },
-          ]),
+      ...(absent === 0 ? [] : [noSnippetSent(absent)]),
       ...counts,
     ],
     reading: result,
@@ -994,6 +1150,79 @@ const WHERE_USED_ANSWERS: ListAnswerTable<WhereUsedRead, string | object> = {
   full: ({ result, args }) => fullWhereUsed(result, args),
   raw: ({ result }) => result.document,
 };
+
+/**
+ * What `object_identifiers` answers at each `detail`: terse the lines under
+ * the identifier of their usage; medium the same rows as JSON; full each
+ * usage with SAP's snippets as they came.
+ */
+const USAGE_LINE_ANSWERS: ListAnswerTable<
+  readonly UsageLines[],
+  string | object
+> = {
+  terse: (usages) => {
+    const absent = usages.filter((usage) => usage.snippets_absent).length;
+    return writeListing({
+      declaration: TOOL_DEFINITION.listing[declared].usageLines,
+      heads: [
+        { head: 'usages' as const, value: String(usages.length) },
+        ...(absent === 0 ? [] : [noSnippetSent(absent)]),
+      ],
+      reading: usageLineRows(usages),
+    });
+  },
+  medium: (usages) =>
+    writeJson({ usages: usages.length }, usageLineRows(usages), {
+      lines: entries('lines', (row: UsageLineRow) => row),
+    }),
+  full: (usages) => ({ references: usages }),
+  raw: (usages) => ({ references: usages }),
+};
+
+/** The records of a code-line answer: one per usage asked, its object not read. */
+function usageLinesQuery(
+  usages: readonly UsageLines[],
+): z.infer<typeof WhereUsedQuery> {
+  const items = usages.map(
+    (usage): z.infer<typeof WhereUsedRecord> => ({
+      ...identity(),
+      parent: null,
+      role: 'result',
+      ...usage,
+    }),
+  );
+  return {
+    target: identity(),
+    items,
+    errors: [],
+    totals: {
+      ...recordTotals(items),
+      snippets_absent: usages.filter((usage) => usage.snippets_absent).length,
+    },
+  };
+}
+
+/** The code lines of the usages `identifiers` name: no where-used list is read. */
+function usageLinesOf(
+  context: HandlerContext,
+  args: WhereUsedArgs,
+  identifiers: readonly string[],
+): Promise<McpResult> {
+  const shown = listAnswerAt(USAGE_LINE_ANSWERS, levelOf(args));
+  return answerWithStructure(
+    { tool: 'GetWhereUsed', detail: detailOf(args) },
+    () =>
+      usagesWithLines(
+        usageSnippetsOn(context, context.connection),
+        identifiers,
+      ),
+    shown,
+    structureAt(levelOf(args), (usages: readonly UsageLines[], level) =>
+      whereStructure(level, [usageLinesQuery(usages)]),
+    ),
+    identity(),
+  );
+}
 
 /**
  * Returns where-used references for ABAP objects using AdtClient utilities.
@@ -1071,7 +1300,7 @@ async function whereUsedOf(
   const shown = listAnswerAt(WHERE_USED_ANSWERS, levelOf(args));
   return answerWithStructure(
     { tool: 'GetWhereUsed', detail: detailOf(args) },
-    // The usages; with `in_object`, those inside it and ONE read of their
+    // The usages; with `in_object`, those inside it and the read of their
     // code lines (`withUsageSnippets`).
     async () => {
       const listed = await fetchWhereUsedReferences(
@@ -1650,6 +1879,8 @@ const onlyAnswer = (outcome: WhereUsedOutcome): McpResult =>
  * destination has no communication batch. One object without a type filter
  * is one request, sent as itself.
  *
+ * With `object_identifiers` no list is read: the code lines alone.
+ *
  * At `raw` what ADT sent: the documents the call's reads answered, read
  * with the tool at full (`wireAnswer`, `src/lib/detail/wire.ts`).
  */
@@ -1670,6 +1901,10 @@ export async function handleGetWhereUsed(
       ),
       identity(undefined, args.object_name),
     );
+  }
+  const misplaced = identifiersRefusal(args);
+  if (misplaced !== undefined) {
+    return withStructuredFailure(return_error(misplaced.words), identity());
   }
   // Every call assembles reads — the scope with the usages, or several
   // objects: at `raw` the array of the documents, whatever the call.
@@ -1721,7 +1956,11 @@ async function answeredGetWhereUsed(
   context: HandlerContext,
   args: WhereUsedArgs,
 ) {
-  // The schema holds the rule: one object, or a non-empty `objects`.
+  // The schema holds the rule: one object, a non-empty `objects`, or the
+  // identifiers of usages alone.
+  if (args?.object_identifiers !== undefined) {
+    return usageLinesOf(context, args, args.object_identifiers);
+  }
   const listed = args?.objects;
   if (listed === undefined) {
     const grouped = await groupedTargets(context, [args]);

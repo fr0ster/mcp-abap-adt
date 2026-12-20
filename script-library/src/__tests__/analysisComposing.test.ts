@@ -300,8 +300,7 @@ for (const set of SETS) {
         resultOf(server, 'development').development_uri,
       );
       const index = stringOf(resultOf(server, 'corpus').index_uri);
-      // No transports given: none passed — the compact script reads no version
-      // history, and development defaults them itself where it does.
+      // No transports given: none passed, development defaults them itself.
       assert.deepEqual(runsAsked(set, server), [
         [`${LIBRARY}development.js`, { packages: [PACKAGE] }],
         [`${LIBRARY}corpus.js`, { development }],

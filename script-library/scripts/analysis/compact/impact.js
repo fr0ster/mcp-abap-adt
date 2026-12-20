@@ -19,7 +19,7 @@
  *     "targets": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "With targets: the objects whose users are wanted, each { type, name }: type CLAS (class), INTF (interface), PROG (program), INCL (include), FUNC (function module, its name GROUP|FM, or the group found by a search), FUGR (function group), TABL/DT (table), TABL/DS (structure), TTYP (table type), DTEL (data element), DOMA (domain), DDLS (CDS view), VIEW/DV (dictionary view), or the ADT code of any other type the where-used list takes."},
  *     "development": {"type": "string", "description": "The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace — the scope, given in its place. A user inside it is followed to the closure; a user outside it is shown with its lines, and its own users are not searched."},
  *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With a scope: the development's packages, each with its subpackages (default the first target's main package; none for a standard target)."},
- *     "transports": {"type": "array", "items": {"type": "string"}, "description": "With a scope: the development's transport requests (default those in the first target's version history in the core script; the compact script takes none by default)."},
+ *     "transports": {"type": "array", "items": {"type": "string"}, "description": "With a scope: the development's transport requests (default those in the first target's version history)."},
  *     "namespace": {"type": "string", "description": "With a scope: the development's namespace (default the first target's)."},
  *     "depth": {"type": "integer", "description": "At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed)."}
  *   },
@@ -50,6 +50,7 @@
  * @calls HandlerSystem where_used
  * @calls [HandlerBatch]
  * @calls HandlerSystem search_object
+ * @calls HandlerVersionHistory list
  * @calls HandlerGet PACKAGE
  * @calls [HandlerGet]
  * @calls HandlerGet TRANSPORT
@@ -455,7 +456,7 @@ async function transportsObjects(numbers) {
  * caller's where given (`given`: { packages, transports, namespace }):
  * the package hierarchy (the root's main package with its subpackages),
  * the namespace (the root's), and the objects of its transport requests
- * (the requests in the root's version history; none here).
+ * (the requests in the root's version history).
  */
 async function developmentOf(root, given) {
   const namespace = given?.namespace !== undefined ? String(given.namespace).toUpperCase() : namespaceOf(root.name);
@@ -507,12 +508,24 @@ const developmentEntry = (development) => ({
   requested: [...development.requested].sort(),
 });
 
-/**
- * The requests by default: none. This script does not read the root's
- * version history — give them as development.transports.
- */
-async function transportsOf() {
-  return [];
+/** The requests in the root's version history (HandlerVersionHistory list): none for a type without one. */
+async function transportsOf(root) {
+  const kinds = { 'CLAS/OC': 'class', 'INTF/OI': 'interface', 'PROG/P': 'program' };
+  const kind = kinds[root.type];
+  if (kind === undefined) return [];
+  try {
+    const read = await call('HandlerVersionHistory', { action: 'list', object_type: kind, object_name: root.name, detail: 'medium' }, 0);
+    return [
+      ...new Set(
+        (read.versions ?? [])
+          .map((version) => String(version.transportRequest ?? '').toUpperCase())
+          .filter((number) => number !== ''),
+      ),
+    ];
+  } catch (error) {
+    developmentGaps.push({ object: `${root.type} ${root.name}`, code: 'versions_unread', message: String(error?.message ?? error) });
+    return [];
+  }
 }
 
 /**

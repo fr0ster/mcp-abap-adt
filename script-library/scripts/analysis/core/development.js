@@ -9,7 +9,7 @@
  *   "properties": {
  *     "root": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"], "description": "With root: the object the development is around, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module); give this or packages."},
  *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With packages (or beside root): the development's packages, each with its subpackages (default the root's main package; none for a standard root: SAP's packages are no development)."},
- *     "transports": {"type": "array", "items": {"type": "string"}, "description": "The development's transport requests (default those in the root's version history in the core script; the compact script takes none by default)."},
+ *     "transports": {"type": "array", "items": {"type": "string"}, "description": "The development's transport requests (default those in the root's version history)."},
  *     "namespace": {"type": "string", "description": "The development's namespace (default the root's: /NS/, Z or Y; none for standard)."},
  *     "name": {"type": "string", "description": "The development's name, which starts its resource's description (default the root, else the first package)."}
  *   },

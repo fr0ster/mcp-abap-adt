@@ -14,7 +14,7 @@
  *     "root": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"], "description": "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read."},
  *     "development": {"type": "string", "description": "With development: the URI of a development (development.js's development_uri; a corpus index is refused: it does not keep the members and the request entries). It is the development as it was when development.js ran. Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in — or a scope (packages, transports, namespace) in its place. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace."},
  *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With root and a scope: the development's packages, each with its subpackages (default the root's main package; none for a standard root)."},
- *     "transports": {"type": "array", "items": {"type": "string"}, "description": "With root and a scope: the development's transport requests (default those in the root's version history in the core script; the compact script takes none by default)."},
+ *     "transports": {"type": "array", "items": {"type": "string"}, "description": "With root and a scope: the development's transport requests (default those in the root's version history)."},
  *     "namespace": {"type": "string", "description": "With root and a scope: the development's namespace (default the root's: /NS/, Z or Y; none for standard)."},
  *     "depth": {"type": "integer", "description": "With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object (for a standard root: the root, its logical database and what the root calls, and what the logical database calls as outlines)."},
  *     "subpackages": {"type": "boolean", "description": "With package: read its subpackages' objects too (default false)."},
@@ -383,11 +383,41 @@ function embeddedRanges(code, start, end) {
 }
 
 /**
+ * The word that ends the code after the statement `tokens` where that code is
+ * no ABAP: native SQL, and the body of a method written in the language of
+ * the database; undefined for any other statement.
+ */
+function foreignEnd(tokens) {
+  const is = (at, v) => tokens[at]?.word === true && tokens[at].v === v;
+  if (is(0, 'EXEC') && is(1, 'SQL')) return 'ENDEXEC';
+  return is(0, 'METHOD') && tokens.some((_token, at) => is(at, 'BY') && is(at + 1, 'DATABASE')) ? 'ENDMETHOD' : undefined;
+}
+
+/**
+ * Where the code from `at` on that is no ABAP ends: at the first line that
+ * opens with the word `closer`, or where it closes the line `at` is in; the
+ * end of `code` without one.
+ */
+function foreignUpTo(code, at, closer) {
+  const own = code.indexOf('\n', at);
+  const rest = code.slice(at, own === -1 ? code.length : own).trimEnd();
+  if (rest.toUpperCase().endsWith(`${closer}.`)) return at + rest.length - closer.length - 1;
+  for (let from = own + 1; from > 0; from = code.indexOf('\n', from) + 1) {
+    let to = from;
+    while (code[to] === ' ' || code[to] === '\t') to += 1;
+    const after = to + closer.length;
+    if (code.slice(to, after).toUpperCase() === closer && !isWordChar(code[after] ?? '')) return to;
+  }
+  return code.length;
+}
+
+/**
  * The tokens of `code`, whose first line is `firstLine`: each { v (the
  * upper-case value), raw, line, glued (no space before it), word?,
  * literal?, embedded? }; a period is a token `.`. Comments are dropped; a
  * string template is one literal, followed by the tokens of the expressions
- * it embeds, each marked embedded.
+ * it embeds, each marked embedded. Code that is no ABAP (`foreignEnd`) gives
+ * none: the statement that ends it comes next.
  */
 function tokensOf(code, firstLine) {
   const out = [];
@@ -395,6 +425,8 @@ function tokensOf(code, firstLine) {
   let line = firstLine;
   let lineStart = 0;
   let spaced = true;
+  /** Where the tokens of the statement now read begin. */
+  let opened = 0;
   const push = (token) => {
     out.push({ ...token, glued: !spaced });
     spaced = false;
@@ -459,6 +491,14 @@ function tokensOf(code, firstLine) {
     } else {
       push({ v: c, raw: c, line });
       at += 1;
+      if (c !== '.') continue;
+      const closer = foreignEnd(out.slice(opened));
+      opened = out.length;
+      if (closer === undefined) continue;
+      const to = foreignUpTo(code, at, closer);
+      line += linesIn(at, to);
+      at = to;
+      spaced = true;
     }
   }
   return out;
@@ -911,10 +951,13 @@ function referencesOf(texts, localNames) {
   return refs;
 }
 
+/** The index of the outline's element an error of it is about. */
+const elementOf = (error) => error.details?.element_index ?? error.details?.element_indices?.[0];
+
 /** The gaps of an outline: each element's declaration or address SAP, or the analysis, refused. */
 function outlineGaps(object, outline) {
   return (outline.errors ?? []).map((error) => {
-    const at = error.details?.element_index ?? error.details?.element_indices?.[0];
+    const at = elementOf(error);
     return {
       object_type: object.type,
       object_name: object.name,
@@ -1250,6 +1293,13 @@ async function readObject(object, key, follow = false, before = undefined) {
     addresses.set(name, include);
     held.set(name, [...(held.get(name) ?? []), [first_line, last_line]]);
   }
+  /** The units of the code outside the others, by their source. */
+  const restUnits = new Map();
+  /** Where the code of the `element` refused stands, in words: a unit's that is none of its own, in the one that holds its source's lines. */
+  const standsIn = (element) => {
+    const unit = element === undefined || levelOf(element.type) === undefined ? undefined : restUnits.get(sourceName(element.include));
+    return unit === undefined ? '' : `; it is no unit of its own: its code is in ${unit}`;
+  };
   /** The unit of the lines of the source `name` no other unit holds: the whole include where none holds any. */
   const restUnit = async (name, { text, address }) => {
     const rest = restOf(text, held.get(name) ?? []);
@@ -1259,6 +1309,7 @@ async function readObject(object, key, follow = false, before = undefined) {
     const segments = rest.stretches.map((stretch) => ({ include: addresses.get(name) ?? address, ...stretch }));
     const uri = await write(numberedCode(rest.text, segments), description, 'text/plain', key);
     texts.push(rest.text);
+    restUnits.set(name, unit);
     units.push({
       uri,
       description,
@@ -1284,15 +1335,17 @@ async function readObject(object, key, follow = false, before = undefined) {
     });
   }
   if (sources.get(topName)?.text !== undefined) await restUnit(topName, sources.get(topName));
-  if (outline.source_refused !== undefined) {
-    gaps.push({
-      object_type: object.type,
-      object_name: object.name,
-      part: null,
-      code: 'read_failed',
-      message: `its units are not read: ${outline.source_refused.message}`,
-    });
-  }
+  const refusedWhole =
+    outline.source_refused === undefined
+      ? undefined
+      : {
+          object_type: object.type,
+          object_name: object.name,
+          part: null,
+          code: 'read_failed',
+          message: `its units are not read: ${outline.source_refused.message}`,
+        };
+  if (refusedWhole !== undefined) gaps.push(refusedWhole);
   for (const { part, code } of codes) {
     const element = outline.elements[part.target_index];
     const level = levelOf(element.type);
@@ -1332,6 +1385,11 @@ async function readObject(object, key, follow = false, before = undefined) {
   for (const [name, source] of sources) {
     if (source.text !== undefined && name !== topName) await restUnit(name, source);
   }
+  // The outline's own gaps come first, in the order of its errors.
+  (outline.errors ?? []).forEach((error, at) => {
+    gaps[at].message += standsIn(outline.elements[elementOf(error)]);
+  });
+  if (refusedWhole !== undefined && restUnits.size > 0) refusedWhole.message += `; they are no units of their own: the code read is in ${[...restUnits.values()].join(', ')}`;
   for (const error of outline.part_errors ?? []) {
     const element = outline.elements[error.target_index];
     gaps.push({
@@ -1339,7 +1397,7 @@ async function readObject(object, key, follow = false, before = undefined) {
       object_name: object.name,
       part: element?.name ?? null,
       code: error.code,
-      message: error.message,
+      message: `${error.message}${standsIn(element)}`,
     });
   }
   const refs = [];

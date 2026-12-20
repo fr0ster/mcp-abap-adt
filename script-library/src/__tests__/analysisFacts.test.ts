@@ -178,6 +178,44 @@ const CLASS: WorldObject = {
   ],
 };
 
+const IMPLEMENTING: WorldObject = {
+  type: 'CLAS/OC',
+  name: 'ZCL_RULE',
+  sources: [
+    {
+      text: [
+        'CLASS zcl_rule DEFINITION PUBLIC.',
+        '  PUBLIC SECTION.',
+        '    INTERFACES zif_rule.',
+        '  PRIVATE SECTION.',
+        '    METHODS hidden.',
+        'ENDCLASS.',
+        'CLASS zcl_rule IMPLEMENTATION.',
+        '  METHOD zif_rule~calculate.',
+        '  ENDMETHOD.',
+        '  METHOD zif_rule~check.',
+        '  ENDMETHOD.',
+        '  METHOD hidden.',
+        '  ENDMETHOD.',
+        'ENDCLASS.',
+      ].join('\n'),
+    },
+    {
+      name: 'implementations',
+      text: [
+        'CLASS lcl_local DEFINITION.',
+        '  PUBLIC SECTION.',
+        '    INTERFACES zif_local.',
+        'ENDCLASS.',
+        'CLASS lcl_local IMPLEMENTATION.',
+        '  METHOD zif_local~run.',
+        '  ENDMETHOD.',
+        'ENDCLASS.',
+      ].join('\n'),
+    },
+  ],
+};
+
 const INTERFACE: WorldObject = {
   type: 'INTF/OI',
   name: 'ZIF_FACTS',
@@ -336,6 +374,21 @@ for (const set of SETS) {
         [other.superclass, other.interfaces, other.entry_points],
         [null, ['ZIF_ONE'], { public_methods: ['GO'] }],
       );
+    });
+
+    it('a class: the methods it implements of its interfaces are entry points, as its units name them; a local class’s are not', async () => {
+      const facts = await factsOn(
+        set,
+        new RunningWorld(set, [IMPLEMENTING]),
+        'explain-development',
+        { root: { type: 'CLAS', name: 'ZCL_RULE' } },
+      );
+      assert.deepEqual(facts.entry_points, {
+        public_methods: ['ZIF_RULE~CALCULATE', 'ZIF_RULE~CHECK'],
+      });
+      const units = objectOf(objectOf(facts.consists_of).units).method;
+      assert.ok(Array.isArray(units));
+      assert.ok(units.includes('ZIF_RULE~CALCULATE'));
     });
 
     it('a program: its own include is no use outside it; the plug-in that hooks into it is named', async () => {

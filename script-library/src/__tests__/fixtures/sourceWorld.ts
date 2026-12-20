@@ -55,6 +55,8 @@ export interface WorldObject {
   readonly sources: readonly WorldSource[];
   readonly database?: string;
   readonly plugins?: readonly WorldPlugin[];
+  /** The analyzer refuses the code of every method of the class, as of one with a database procedure. */
+  readonly methodsRefused?: boolean;
 }
 
 interface Cut {
@@ -255,6 +257,8 @@ function cutsOf(object: WorldObject): Cut[] {
 /** The outline with the units' sources beside it. */
 function outlineOf(object: WorldObject): McpResult {
   const cuts = cutsOf(object);
+  const isRefused = (cut: Cut) =>
+    object.methodsRefused === true && cut.type === 'CLAS/OM';
   const includes = object.sources.flatMap((source): JsonObject[] =>
     source.name === undefined ||
     LOCAL.has(source.name) ||
@@ -300,19 +304,32 @@ function outlineOf(object: WorldObject): McpResult {
     ],
     interfaces: methods,
     errors: [],
-    parts: cuts.map((cut, at) => {
+    parts: cuts.flatMap((cut, at): JsonObject[] => {
+      if (isRefused(cut)) return [];
       const target_index = includes.length + at;
       const [only] = cut.segments;
-      return cut.segments.length === 1 && only !== undefined
-        ? { ...only, kind: 'part', target_index }
-        : {
-            kind: 'expanded',
-            target_index,
-            complete: cut.segments.every((each) => each.kind === 'source'),
-            segments: [...cut.segments],
-          };
+      const part: JsonObject =
+        cut.segments.length === 1 && only !== undefined
+          ? { ...only, kind: 'part', target_index }
+          : {
+              kind: 'expanded',
+              target_index,
+              complete: cut.segments.every((each) => each.kind === 'source'),
+              segments: [...cut.segments],
+            };
+      return [part];
     }),
-    part_errors: [],
+    part_errors: cuts.flatMap((cut, at): JsonObject[] =>
+      isRefused(cut)
+        ? [
+            {
+              target_index: includes.length + at,
+              code: 'bad_nesting',
+              message: 'METHOD is not permitted where it stands',
+            },
+          ]
+        : [],
+    ),
   } satisfies JsonObject;
   return {
     content: [{ type: 'text', text: JSON.stringify(data) }],

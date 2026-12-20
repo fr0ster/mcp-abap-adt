@@ -84,6 +84,7 @@ export const developmentRead = (call: Call): boolean =>
   packageRead(call) ||
   transportRead(call) ||
   call.name === 'GetObjectVersions' ||
+  call.name === 'HandlerVersionHistory' ||
   call.name === 'DescribeByList' ||
   call.name === 'SearchObject' ||
   (call.name === 'HandlerSystem' && arg(call, 'action') === 'search_object');

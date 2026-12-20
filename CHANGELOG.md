@@ -280,6 +280,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`impact.js` sends a reader of a long list to its overview first** (2026-12-20, owner), in both families, where the users are in several packages or several objects have users. The whole list is named as the source for a script or a table. Each list gives its size in characters.
 - **`impact.js` asks no where-used list for a class enhancement of a corpus** (2026-12-20), in both families: SAP serves none, and the refusal took the other objects of the same call with it. One gap `where_used_unserved` names them.
 
+- **The body of a method in the language of the database, and native SQL, are read as no ABAP** (2026-12-20), in both families. `corpus.js`, `call-graph.js` and `dependency-graph.js` took the body of `METHOD … BY DATABASE …` for ABAP, so a full stop or a word in an SQL comment became a call that is none, and an apostrophe there hid the code of the methods after it, in `code-facts.js` too.
+  - `corpus.js` says in the gap of a method the analysis refused that it is no unit of its own and which unit holds its code.
+
+- **Compact `corpus.js`, `development.js` and `impact.js` take the requests of the root's version history** (2026-12-20), as the core scripts do, where `transports` does not give them. They took none.
+
+- **`explain-development.js` names the methods a class implements of its interfaces among its entry points** (2026-12-20), in both families, as its units name them (`ZIF_X~RUN`). A class with no other public method answered none. `dependency-graph.js` holds them in the class's `public_methods`.
+
 - **A plug-in and a BAdI implementation a package list names are told from a class enhancement** (2026-12-20), in both families. SAP's package list files each of them under `ENHO/XH`, so `corpus.js` and `development.js` took all for class enhancements and did not read them; now the search names the kind of each.
   - `corpus.js` with a package or a transport reads the enhancements it holds as it does with a root: a source code plug-in as a unit, a BAdI implementation with its classes; only a class enhancement is a gap. They were in `unread`.
 

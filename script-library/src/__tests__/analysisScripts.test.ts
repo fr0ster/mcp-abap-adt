@@ -753,7 +753,7 @@ function outlinesRead(server: FixtureServer): string[] {
     .sort();
 }
 
-/** The development of the root walk's tests: its request given, as the compact script reads no version history. */
+/** The development of the root walk's tests: its request given. */
 const DEVELOPMENT = { transports: [DEVELOPMENT_TRANSPORT] };
 
 /** The index entry of `name` in the corpus `answer` wrote on `server`. */
@@ -1083,28 +1083,39 @@ for (const set of SETS) {
       assert.deepEqual([uses.in_development, uses.boundary], [false, true]);
     });
 
-    it(
-      set === 'core'
-        ? 'derives the development from the root: its main package, its namespace, the requests of its version history'
-        : 'derives the development from the root: its main package and its namespace; the compact script reads no version history',
-      async () => {
-        const server = new FixtureServer();
-        const answer = await corpusOf(set, server, {
-          root: { type: 'PROG', name: 'ZROOT' },
-        });
-        const deep = entryOf(server, answer, 'ZCL_DEEP');
-        const index = resourceJson(server, stringOf(answer.index_uri));
-        const development = objectOf(index.development);
-        assert.equal(development.namespace, 'Z');
-        if (set === 'core') {
-          assert.deepEqual(development.transports, [DEVELOPMENT_TRANSPORT]);
-          assert.deepEqual([deep.in_development, deep.boundary], [true, false]);
-        } else {
-          assert.deepEqual(development.transports, []);
-          assert.deepEqual([deep.in_development, deep.boundary], [false, true]);
-        }
-      },
-    );
+    it('derives the development from the root: its main package, its namespace, the requests of its version history', async () => {
+      const server = new FixtureServer();
+      const answer = await corpusOf(set, server, {
+        root: { type: 'PROG', name: 'ZROOT' },
+      });
+      const deep = entryOf(server, answer, 'ZCL_DEEP');
+      const index = resourceJson(server, stringOf(answer.index_uri));
+      const development = objectOf(index.development);
+      assert.equal(development.namespace, 'Z');
+      assert.deepEqual(development.transports, [DEVELOPMENT_TRANSPORT]);
+      assert.deepEqual([deep.in_development, deep.boundary], [true, false]);
+      // The two other scripts that work a development out make the same one of it.
+      const others: readonly (readonly [string, JsonObject, string])[] = [
+        [
+          'development',
+          { root: { type: 'PROG', name: 'ZROOT' } },
+          'development_uri',
+        ],
+        [
+          'impact',
+          { targets: [{ type: 'PROG', name: 'ZROOT' }], depth: 1 },
+          'graph_uri',
+        ],
+      ];
+      for (const [name, args, uri] of others) {
+        const other = new FixtureServer();
+        const made = objectOf(await runScript(codeOf(set, name), args, other));
+        const held = objectOf(
+          resourceJson(other, stringOf(made[uri])).development,
+        );
+        assert.deepEqual(held, development, name);
+      }
+    });
 
     it('follows no dynamic call: they stay candidates', async () => {
       const server = new FixtureServer();

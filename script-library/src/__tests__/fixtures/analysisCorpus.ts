@@ -1120,6 +1120,11 @@ export class FixtureServer {
         return enhancementsOfEach(args, CORE_HOSTS, true);
       case 'GetPackage':
         return packageOf(text(args, 'package_name'));
+      case 'HandlerVersionHistory':
+        if (text(args, 'action') !== 'list') {
+          return refused('HandlerVersionHistory: the fixture serves list only');
+        }
+        return versionsOf(text(args, 'object_name'));
       case 'GetObjectVersions':
         return versionsOf(text(args, 'object_name'));
       case 'GetInclude':
@@ -2074,7 +2079,7 @@ function packageOf(name: string | undefined): McpResult {
 /** The request the development's root was changed in: it also holds ZCL_DEEP and, locked with it, the standard CL_STD_X. */
 export const DEVELOPMENT_TRANSPORT = 'ZFXK900003';
 
-/** The root's version history (GetObjectVersions, detail medium): its request. */
+/** The root's version history (GetObjectVersions, HandlerVersionHistory list, detail medium): its request. */
 function versionsOf(name: string | undefined): McpResult {
   if (name !== 'ZROOT') {
     return textAnswer({

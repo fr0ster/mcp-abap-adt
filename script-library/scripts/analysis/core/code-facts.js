@@ -167,11 +167,41 @@ function embeddedRanges(code, start, end) {
 }
 
 /**
+ * The word that ends the code after the statement `tokens` where that code is
+ * no ABAP: native SQL, and the body of a method written in the language of
+ * the database; undefined for any other statement.
+ */
+function foreignEnd(tokens) {
+  const is = (at, v) => tokens[at]?.word === true && tokens[at].v === v;
+  if (is(0, 'EXEC') && is(1, 'SQL')) return 'ENDEXEC';
+  return is(0, 'METHOD') && tokens.some((_token, at) => is(at, 'BY') && is(at + 1, 'DATABASE')) ? 'ENDMETHOD' : undefined;
+}
+
+/**
+ * Where the code from `at` on that is no ABAP ends: at the first line that
+ * opens with the word `closer`, or where it closes the line `at` is in; the
+ * end of `code` without one.
+ */
+function foreignUpTo(code, at, closer) {
+  const own = code.indexOf('\n', at);
+  const rest = code.slice(at, own === -1 ? code.length : own).trimEnd();
+  if (rest.toUpperCase().endsWith(`${closer}.`)) return at + rest.length - closer.length - 1;
+  for (let from = own + 1; from > 0; from = code.indexOf('\n', from) + 1) {
+    let to = from;
+    while (code[to] === ' ' || code[to] === '\t') to += 1;
+    const after = to + closer.length;
+    if (code.slice(to, after).toUpperCase() === closer && !isWordChar(code[after] ?? '')) return to;
+  }
+  return code.length;
+}
+
+/**
  * The tokens of `code`, whose first line is `firstLine`: each { v (the
  * upper-case value), raw, line, glued (no space before it), word?,
  * literal?, embedded? }; a period is a token `.`. Comments are dropped; a
  * string template is one literal, followed by the tokens of the expressions
- * it embeds, each marked embedded.
+ * it embeds, each marked embedded. Code that is no ABAP (`foreignEnd`) gives
+ * none: the statement that ends it comes next.
  */
 function tokensOf(code, firstLine) {
   const out = [];
@@ -179,6 +209,8 @@ function tokensOf(code, firstLine) {
   let line = firstLine;
   let lineStart = 0;
   let spaced = true;
+  /** Where the tokens of the statement now read begin. */
+  let opened = 0;
   const push = (token) => {
     out.push({ ...token, glued: !spaced });
     spaced = false;
@@ -243,6 +275,14 @@ function tokensOf(code, firstLine) {
     } else {
       push({ v: c, raw: c, line });
       at += 1;
+      if (c !== '.') continue;
+      const closer = foreignEnd(out.slice(opened));
+      opened = out.length;
+      if (closer === undefined) continue;
+      const to = foreignUpTo(code, at, closer);
+      line += linesIn(at, to);
+      at = to;
+      spaced = true;
     }
   }
   return out;
@@ -1093,7 +1133,6 @@ for (const { unit, at, text } of read) {
     fact.covered.set(name, [...(fact.covered.get(name) ?? []), [first_line, last_line]]);
   }
   let macro;
-  let foreign;
   /** How often the same text came on the same line of this unit, so that code read twice gives its rows once. */
   const repeated = new Map();
   for (const statement of statementsOf(text)) {
@@ -1109,14 +1148,9 @@ for (const { unit, at, text } of read) {
     };
     const lineOf = (line) => placeOf(unit.segments, line).include_line ?? null;
     const base = { at, unit, tokens, depths: depthsOf(tokens), text: statement.text, where, lineOf };
-    // Native SQL and the body of a database procedure are no ABAP.
-    if (foreign !== undefined) {
-      if (tokens.some((token) => token.word && token.v === foreign)) foreign = undefined;
-      continue;
-    }
-    const native = word(tokens, 0) === 'EXEC' && word(tokens, 1) === 'SQL';
-    const procedure = word(tokens, 0) === 'METHOD' && tokens.some((token, n) => token.word && token.v === 'BY' && word(tokens, n + 1) === 'DATABASE');
-    if (native || procedure) foreign = native ? 'ENDEXEC' : 'ENDMETHOD';
+    const closer = foreignEnd(tokens);
+    const native = closer === 'ENDEXEC';
+    const procedure = closer === 'ENDMETHOD';
     const spot = `${where.include}\n${where.line}\n${statement.text}`;
     const count = (repeated.get(spot) ?? 0) + 1;
     repeated.set(spot, count);

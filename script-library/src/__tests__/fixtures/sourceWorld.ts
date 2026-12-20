@@ -31,6 +31,8 @@ export interface WorldSource {
   readonly refused?: number;
   /** A function module's source: its include's code, read as the module. */
   readonly module?: boolean;
+  /** A function module's name where it is not its include's: the module is read and addressed by it, the include by `name`. */
+  readonly moduleName?: string;
 }
 
 /** A source code plug-in in a source of an object. */
@@ -138,8 +140,11 @@ const addressOf = (object: WorldObject, source: WorldSource): string => {
       : `/sap/bc/adt/functions/groups/${own}/source/main`;
   }
   const include = encodeURIComponent(name.toLowerCase()).toLowerCase();
+  const module = encodeURIComponent(
+    (source.moduleName ?? name).toLowerCase(),
+  ).toLowerCase();
   return source.module === true
-    ? `/sap/bc/adt/functions/groups/${own}/fmodules/${include}/source/main`
+    ? `/sap/bc/adt/functions/groups/${own}/fmodules/${module}/source/main`
     : `/sap/bc/adt/programs/includes/${include}/source/main`;
 };
 
@@ -206,7 +211,7 @@ function cutsOf(object: WorldObject): Cut[] {
     if (source.module === true) {
       cuts.push({
         type: `${main}/FF`,
-        name: source.name ?? '',
+        name: source.moduleName ?? source.name ?? '',
         scope: [],
         segments: [segment(source, 1, linesOf(source.text).length)],
       });

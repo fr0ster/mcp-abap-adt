@@ -1420,6 +1420,7 @@ async function readObject(object, key, follow = false, before = undefined) {
     const description = `${unit}: ${code.complete ? 'full code' : 'incomplete code'}`;
     const uri = await write(numberedCode(code.text, code.segments), description, 'text/plain', key);
     texts.push(code.text);
+    if (level === 'function') moduleTexts.set(unit, code.text);
     units.push({
       uri,
       description,
@@ -2321,6 +2322,35 @@ async function developmentArg(root) {
 const isHostCode = (each) => each.kind === undefined;
 
 /**
+ * The code of each function module the corpus read, by its unit: a module's
+ * own include (L<group>Unn) is read as the module, so a block marked in that
+ * include is found in it by its lines, with no read more.
+ */
+const moduleTexts = new Map();
+
+/**
+ * Where a function module of `read` holds the lines `first` to `last` of
+ * its own include `name`, `lines` their text: the module of that include's
+ * group whose code has those lines at those numbers, { unit, uri, include,
+ * first_line, last_line } in a list; undefined where no module, or more than
+ * one, has them.
+ */
+function heldInModule(read, name, first, last, lines) {
+  const found = read.filter(isHostCode).flatMap((each) =>
+    each.units.flatMap((unit) => {
+      const text = moduleTexts.get(unit.unit);
+      if (text === undefined || unit.object_type !== 'FUGR/F' || !namedAsModule({ type: unit.object_type, name: unit.object_name }, name)) return [];
+      const unitLines = linesOf(text);
+      // A module's unit is its code whole: one segment, the module's lines.
+      return unit.segments
+        .filter((segment) => lines.every((line, at) => unitLines[segment.unit_line - 1 + first + at - segment.first_line] === line))
+        .map((segment) => ({ unit: unit.unit, uri: unit.uri, include: segment.include, first_line: first, last_line: last }));
+    }),
+  );
+  return found.length === 1 ? found : undefined;
+}
+
+/**
  * Where the units of `read` hold the lines `first` to `last` of the program
  * or include `name`: { unit, uri, include, first_line, last_line } each;
  * undefined where they do not hold them all. A class of that name is none.
@@ -2361,7 +2391,9 @@ async function readModifications(read) {
     const units = [];
     const modifications = [];
     for (const block of own) {
-      const held = heldIn(read, object.name, block.first_line, block.last_line);
+      const held =
+        heldIn(read, object.name, block.first_line, block.last_line) ??
+        heldInModule(read, object.name, block.first_line, block.last_line, block.text.split('\n'));
       if (held !== undefined) {
         modifications.push({ ...blockFacts(block), held_by: held });
         continue;

@@ -419,6 +419,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A modification in a function module's own include is held once** (2026-12-21, owner), in both families. `corpus.js` reads a module's include (`L<group>Unn`) as the module, by the module's name, so a block the development marked there was not found in the module's unit and became a unit of its own: its lines were in the corpus twice. Now the block stays in the unit of the module whose code has its lines at its line numbers, compared with the code already read: no read more. Where no module of that group, or more than one, has them, the block is a unit of its own, as before.
+
 - **A graph larger than one resource no longer ends the run** (2026-12-21, owner), in both families. Where the store refused the whole graph for its bound of one resource (`resource_too_large`), `call-graph.js`, `dependency-graph.js` and `impact.js` failed, and the composing scripts with them.
   - `call-graph.js` and `dependency-graph.js` go on without it: `graph_uri` is absent and `not_stored` holds the gap `graph_not_stored` with the store's words. Any other refusal of the store still ends the run.
   - `dependency-graph.js` writes an overview and a slice per object, as `call-graph.js` does: the overview names every node with the URI of its slice, a slice the uses from it and to it, each edge with its place in the graph. It answers `overview_uri`, and `next` reads the overview first.

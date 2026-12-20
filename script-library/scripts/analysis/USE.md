@@ -154,7 +154,10 @@ SAP once and kept in resources.
     system, and the development's, as `development` checks it (a development URI's blocks
     and checks are reused, no source read again but one `development` could not read) — is a development unit, `<TYPE> <OBJECT> / modification <line>: <KIND> <request>`; the
     rest of the object stays one step outside. In a source the corpus reads whole its lines stay in
-    the units that hold them and make no second unit. `modifications`, in the index and in the
+    the units that hold them and make no second unit. A function module's own include
+    (`L<group>Unn`) is read as the module: a block marked there stays in the unit of the one
+    module of that group whose code has its lines at its line numbers, with no read more; where
+    none or several have them, the block is a unit of its own. `modifications`, in the index and in the
     resource, lists every block either way: `{ kind, request, first_line, last_line, held_by }`,
     `held_by` the units that hold it with their URIs and lines. A source marked only by another development's
     requests is listed outside as `foreign-modification`, no code read; a mark of a request not in

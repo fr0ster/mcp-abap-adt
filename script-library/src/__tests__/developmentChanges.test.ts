@@ -254,6 +254,244 @@ for (const set of SETS) {
       );
     });
 
+    it('in the include of a function module the group read whole: its lines stay in the module’s unit, read by the module’s name', async () => {
+      const group: WorldObject = {
+        type: 'FUGR/F',
+        name: 'RSTD_FG',
+        sources: [
+          { text: 'INCLUDE lrstd_fguxx.\n' },
+          { name: 'LRSTD_FGUXX', text: 'INCLUDE lrstd_fgu01.\n' },
+          {
+            name: 'LRSTD_FGU01',
+            module: true,
+            moduleName: 'RSTD_FM',
+            text: [
+              'FUNCTION rstd_fm.',
+              "  CALL FUNCTION 'STD_FM'.",
+              `*{   INSERT         ${DEVELOPMENT_TRANSPORT}         1`,
+              "  CALL FUNCTION 'Z_OWN'.",
+              '*}   INSERT',
+              'ENDFUNCTION.',
+            ].join('\n'),
+          },
+        ],
+      };
+      const server = new ChangesServer(
+        set,
+        [group, CALLER],
+        [{ pgmid: 'LIMU', type: 'REPS', name: 'LRSTD_FGU01' }],
+      );
+      const answer = await run(set, 'corpus', server, {
+        root: { type: 'FUGR', name: 'RSTD_FG' },
+        ...SCOPE,
+      });
+      const entries = listOf(
+        resourceOf(server, answer, 'index_uri').objects,
+      ).map(objectOf);
+      const entry = entries.find((each) => each.kind === 'modification');
+      assert.deepEqual(
+        [entry?.object_name, entry?.in_development, entry?.units],
+        ['LRSTD_FGU01', true, 0],
+      );
+      const [block, ...more] = listOf(entry?.modifications).map(objectOf);
+      assert.deepEqual(more, []);
+      assert.deepEqual(
+        listOf(block?.held_by).map((held) => {
+          const {
+            uri: at,
+            unit,
+            include,
+            first_line,
+            last_line,
+          } = objectOf(held);
+          assert.ok(
+            server.resources
+              .get(String(at))
+              ?.text.includes("4:   CALL FUNCTION 'Z_OWN'"),
+          );
+          return [unit, include, first_line, last_line];
+        }),
+        [
+          [
+            'FUGR RSTD_FG / function RSTD_FM',
+            '/sap/bc/adt/functions/groups/rstd_fg/fmodules/rstd_fm/source/main',
+            3,
+            5,
+          ],
+        ],
+      );
+      // The include is read once, for its marks: the module's lines are compared with no read more.
+      assert.equal(server.asked.get('include LRSTD_FGU01'), 1);
+    });
+
+    it('in the include of a function module whose lines only a module of another group has: each block is a unit of the development', async () => {
+      const block = [
+        `*{   INSERT         ${DEVELOPMENT_TRANSPORT}         1`,
+        "  CALL FUNCTION 'Z_OWN'.",
+        '*}   INSERT',
+      ];
+      const groupOf = (name: string, module: string): WorldObject => ({
+        type: 'FUGR/F',
+        name,
+        sources: [
+          { text: `INCLUDE l${name.toLowerCase()}uxx.\n` },
+          {
+            name: `L${name}UXX`,
+            text: `INCLUDE l${name.toLowerCase()}u01.\n`,
+          },
+          {
+            name: `L${name}U01`,
+            module: true,
+            moduleName: module,
+            text: [
+              `FUNCTION ${module.toLowerCase()}.`,
+              ...block,
+              'ENDFUNCTION.',
+            ].join('\n'),
+          },
+        ],
+      });
+      const server = new ChangesServer(
+        set,
+        [
+          groupOf('RSTD_FG', 'RSTD_FM'),
+          groupOf('RSTD_FH', 'RSTD_FM_TWO'),
+          CALLER,
+        ],
+        [{ pgmid: 'LIMU', type: 'REPS', name: 'LRSTD_FGU01' }],
+      );
+      const answer = await run(set, 'corpus', server, {
+        root: { type: 'FUGR', name: 'RSTD_FH' },
+        ...SCOPE,
+      });
+      const entries = listOf(
+        resourceOf(server, answer, 'index_uri').objects,
+      ).map(objectOf);
+      // The other group is read whole: its module has the same lines.
+      assert.ok(
+        entries.some(
+          (each) => each.object_name === 'RSTD_FH' && Number(each.units) > 0,
+        ),
+        JSON.stringify(entries.map((each) => [each.object_name, each.units])),
+      );
+      const entry = entries.find((each) => each.kind === 'modification');
+      assert.deepEqual([entry?.in_development, entry?.units], [true, 1]);
+      const [held] = listOf(
+        listOf(entry?.modifications).map(objectOf)[0]?.held_by,
+      ).map(objectOf);
+      assert.equal(held?.unit, 'PROG LRSTD_FGU01 / modification 2');
+    });
+
+    it('in the include of a function module whose lines two modules of the group have: each block is a unit of the development', async () => {
+      const block = [
+        `*{   INSERT         ${DEVELOPMENT_TRANSPORT}         1`,
+        "  CALL FUNCTION 'Z_OWN'.",
+        '*}   INSERT',
+      ];
+      const group: WorldObject = {
+        type: 'FUGR/F',
+        name: 'RSTD_FG',
+        sources: [
+          { text: 'INCLUDE lrstd_fguxx.\n' },
+          {
+            name: 'LRSTD_FGUXX',
+            text: 'INCLUDE lrstd_fgu01.\nINCLUDE lrstd_fgu02.\n',
+          },
+          {
+            name: 'LRSTD_FGU01',
+            module: true,
+            moduleName: 'RSTD_FM',
+            text: ['FUNCTION rstd_fm.', ...block, 'ENDFUNCTION.'].join('\n'),
+          },
+          {
+            name: 'LRSTD_FGU02',
+            module: true,
+            moduleName: 'RSTD_FM_TWO',
+            text: ['FUNCTION rstd_fm_two.', ...block, 'ENDFUNCTION.'].join(
+              '\n',
+            ),
+          },
+        ],
+      };
+      const server = new ChangesServer(
+        set,
+        [group, CALLER],
+        [{ pgmid: 'LIMU', type: 'REPS', name: 'LRSTD_FGU01' }],
+      );
+      const answer = await run(set, 'corpus', server, {
+        root: { type: 'FUGR', name: 'RSTD_FG' },
+        ...SCOPE,
+      });
+      const entry = listOf(resourceOf(server, answer, 'index_uri').objects)
+        .map(objectOf)
+        .find((each) => each.kind === 'modification');
+      assert.deepEqual([entry?.in_development, entry?.units], [true, 1]);
+    });
+
+    it('in the include of a function module whose lines differ from the module’s: each block is a unit of the development', async () => {
+      const group: WorldObject = {
+        type: 'FUGR/F',
+        name: 'RSTD_FG',
+        sources: [
+          { text: 'INCLUDE lrstd_fguxx.\n' },
+          { name: 'LRSTD_FGUXX', text: 'INCLUDE lrstd_fgu01.\n' },
+          {
+            name: 'LRSTD_FGU01',
+            module: true,
+            moduleName: 'RSTD_FM',
+            text: [
+              'FUNCTION rstd_fm.',
+              "  CALL FUNCTION 'STD_FM'.",
+              `*{   INSERT         ${DEVELOPMENT_TRANSPORT}         1`,
+              "  CALL FUNCTION 'Z_OWN'.",
+              '*}   INSERT',
+              'ENDFUNCTION.',
+            ].join('\n'),
+          },
+        ],
+      };
+      class ChangedServer extends ChangesServer {
+        override async answer(
+          name: string,
+          args: JsonValue,
+        ): Promise<McpResult> {
+          const answer = await super.answer(name, args);
+          // The include as SAP has it now: its marked line is another than the module's.
+          return memberOf(args, 'include_name') === 'LRSTD_FGU01'
+            ? json({
+                success: true,
+                source: [
+                  'FUNCTION rstd_fm.',
+                  "  CALL FUNCTION 'STD_FM'.",
+                  `*{   INSERT         ${DEVELOPMENT_TRANSPORT}         1`,
+                  "  CALL FUNCTION 'Z_OTHER'.",
+                  '*}   INSERT',
+                  'ENDFUNCTION.',
+                ].join('\n'),
+              })
+            : answer;
+        }
+      }
+      const server = new ChangedServer(
+        set,
+        [group, CALLER],
+        [{ pgmid: 'LIMU', type: 'REPS', name: 'LRSTD_FGU01' }],
+      );
+      const answer = await run(set, 'corpus', server, {
+        root: { type: 'FUGR', name: 'RSTD_FG' },
+        ...SCOPE,
+      });
+      const entry = listOf(resourceOf(server, answer, 'index_uri').objects)
+        .map(objectOf)
+        .find((each) => each.kind === 'modification');
+      assert.deepEqual([entry?.in_development, entry?.units], [true, 1]);
+      const [block] = listOf(entry?.modifications).map(objectOf);
+      assert.deepEqual(
+        listOf(block?.held_by).map((held) => objectOf(held).unit),
+        ['PROG LRSTD_FGU01 / modification 3'],
+      );
+    });
+
     it('in a source not read whole: each block is a unit of the development', async () => {
       const { server, entries } = await modifiedCorpus(set, {
         root: { type: 'PROG', name: 'ZCALLER' },

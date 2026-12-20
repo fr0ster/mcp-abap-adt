@@ -385,13 +385,14 @@ for (const set of SETS) {
         'graph_uri',
         'next',
         'nodes',
+        'overview_uri',
         'resources',
         'stored_in',
       ]);
-      // The one resource is the graph, said in one line what it holds.
+      // The overview first, then the graph, each said in one line what it holds.
       assert.deepEqual(
         listOf(answer.resources).map((each) => objectOf(each).uri),
-        [answer.graph_uri],
+        [answer.overview_uri, answer.graph_uri],
       );
     });
   });

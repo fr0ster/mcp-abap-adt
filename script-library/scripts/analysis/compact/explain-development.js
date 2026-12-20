@@ -46,7 +46,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph (dependency-graph) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.",
+ *   "description": "The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph and its overview (dependency-graph; a graph the store refused whole has no URI of its own, its overview holds it) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.",
  *   "properties": {
  *     "facts": {
  *       "type": "object",
@@ -68,6 +68,9 @@
  *       "type": "string"
  *     },
  *     "dependency_graph_uri": {
+ *       "type": "string"
+ *     },
+ *     "dependency_overview_uri": {
  *       "type": "string"
  *     },
  *     "runs": {
@@ -235,6 +238,27 @@ async function stored(uri) {
   return JSON.parse(JSON.parse(textOf(read)).text);
 }
 
+/**
+ * The dependency graph the run `graphRun` stored ({ nodes, edges }): read
+ * whole where it is stored whole; else put together from its overview and
+ * its slices, each edge from the slice of the object it starts at, in the
+ * graph's order.
+ */
+async function dependencyGraphOf(graphRun) {
+  if (graphRun.graph_uri !== undefined) return stored(graphRun.graph_uri);
+  const overview = await stored(graphRun.overview_uri);
+  const sliced = overview.objects.filter((object) => object.slice !== null);
+  const slices = [];
+  for (const object of sliced) slices.push(await stored(object.slice.uri));
+  return {
+    nodes: overview.objects.map(({ slice, ...node }) => node),
+    edges: slices
+      .flatMap((slice) => slice.uses)
+      .sort((a, b) => a.at - b.at)
+      .map(({ at, ...edge }) => edge),
+  };
+}
+
 /** `items` by the key `keyOf` gives each, in their order. */
 function groupedBy(items, keyOf) {
   const groups = new Map();
@@ -347,7 +371,9 @@ const ENTRY_LEVELS = { PROG: 'event', FUGR: 'function' };
 async function factsOf({ corpus, development, dependencyGraph }) {
   const index = await stored(corpus.index_uri);
   const held = development === undefined ? undefined : await stored(development.development_uri);
-  const graph = dependencyGraph === undefined ? undefined : await stored(dependencyGraph.graph_uri);
+  const graph = dependencyGraph === undefined ? undefined : await dependencyGraphOf(dependencyGraph);
+  /** Where the uses are read whole: the graph, else its overview. */
+  const usesUri = dependencyGraph?.graph_uri ?? dependencyGraph?.overview_uri;
   const root = args.root === undefined ? undefined : index.objects.find((object) => object.depth === 0);
   const idOf = (object) => `${object.object_type.slice(0, 4)} ${object.object_name}`;
   const rootId = root === undefined ? undefined : idOf(root);
@@ -417,7 +443,7 @@ async function factsOf({ corpus, development, dependencyGraph }) {
         programs_with_events: unitsOf('PROG').length,
         function_modules: total('FUGR'),
         public_methods: defined.reduce((sum, node) => sum + node.definition.public_methods.length, 0),
-        all: dependencyGraph.graph_uri,
+        all: usesUri,
       };
     }
   }
@@ -441,10 +467,10 @@ async function factsOf({ corpus, development, dependencyGraph }) {
         in_development: namesByType(direct.filter((edge) => !outside(edge)).map(({ node }) => node)),
         outside: namesByType(direct.filter(outside).map(({ node }) => node)),
         ...(further.length === 0 ? {} : { by_what_it_reaches: beyond(further) }),
-        all: dependencyGraph.graph_uri,
+        all: usesUri,
       };
     } else if (args.root === undefined) {
-      facts.uses_outside = { objects: beyond(reached.filter((edge) => (nodeOf.get(edge.from).in_development === true || edge.in_development === true) && outside(edge))), all: dependencyGraph.graph_uri };
+      facts.uses_outside = { objects: beyond(reached.filter((edge) => (nodeOf.get(edge.from).in_development === true || edge.in_development === true) && outside(edge))), all: usesUri };
     }
   }
 
@@ -603,7 +629,14 @@ return await answer({
     ...(corpus === undefined
       ? {}
       : { index_uri: corpus.index_uri, overview_uri: corpus.overview_uri, candidates_uri: corpus.candidates_uri }),
-    ...(callGraph === undefined ? {} : { call_graph_uri: callGraph.graph_uri, call_overview_uri: callGraph.overview_uri }),
-    ...(dependencyGraph === undefined ? {} : { dependency_graph_uri: dependencyGraph.graph_uri }),
+    ...(callGraph === undefined
+      ? {}
+      : { ...(callGraph.graph_uri === undefined ? {} : { call_graph_uri: callGraph.graph_uri }), call_overview_uri: callGraph.overview_uri }),
+    ...(dependencyGraph === undefined
+      ? {}
+      : {
+          ...(dependencyGraph.graph_uri === undefined ? {} : { dependency_graph_uri: dependencyGraph.graph_uri }),
+          dependency_overview_uri: dependencyGraph.overview_uri,
+        }),
   },
 });

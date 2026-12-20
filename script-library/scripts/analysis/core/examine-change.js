@@ -51,7 +51,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the whole record of the uses, the reverse dependency graph (graph_uri, only where impact finished) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the uses with their lines of code and the corpus overview to read, excerpt with the index filled in.",
+ *   "description": "The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the whole record of the uses, the reverse dependency graph (graph_uri, only where impact finished and the store took it whole; graph_parts, its parts in order, where the store refused it whole) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the uses with their lines of code and the corpus overview to read, excerpt with the index filled in.",
  *   "properties": {
  *     "facts": {
  *       "type": "object",
@@ -68,6 +68,9 @@
  *     },
  *     "graph_uri": {
  *       "type": "string"
+ *     },
+ *     "graph_parts": {
+ *       "type": "array"
  *     },
  *     "runs": {
  *       "type": "integer"
@@ -297,6 +300,20 @@ function gapsInWords(gaps, own) {
 }
 
 /**
+ * The reverse dependency graph the run `impact` stored: read whole where it
+ * is stored whole; else its parts in order, the record without its uses
+ * first, then the uses of each next part.
+ */
+async function reverseGraphOf(impact) {
+  if (impact.graph_uri !== undefined) return stored(impact.graph_uri);
+  const [head, ...rest] = impact.graph_parts;
+  const graph = await stored(head);
+  const edges = [];
+  for (const uri of rest) edges.push(...(await stored(uri)).edges);
+  return { ...graph, edges };
+}
+
+/**
  * The content a reader needs first, from what the runs stored: facts, no
  * judgement. The objects to change, their direct users — inside the
  * development each by name, outside it by type and package, one alone by
@@ -304,7 +321,9 @@ function gapsInWords(gaps, own) {
  */
 async function factsOf({ corpus, impact }) {
   const index = corpus === undefined ? undefined : await stored(corpus.index_uri);
-  const graph = impact === undefined ? undefined : await stored(impact.graph_uri);
+  const graph = impact === undefined ? undefined : await reverseGraphOf(impact);
+  /** Where the record is read: its URI, else its first part. */
+  const recordUri = impact?.graph_uri ?? impact?.graph_parts[0];
   const root = index?.objects.find((object) => object.depth === 0);
   const asked = index?.scope.root;
   const facts = {};
@@ -377,7 +396,7 @@ async function factsOf({ corpus, impact }) {
     };
     facts.users_further = {
       by_hop: further.map((found, at) => ({ hop: at + 2, users: found.size, in_development: [...found.keys()].filter((id) => nodeOf.get(id).in_development).length })),
-      all: impact.graph_uri,
+      all: recordUri,
     };
     const others = new Set(graph.edges.map((edge) => edge.user).filter((id) => !seen.has(id)));
     if (others.size > 0) facts.users_of_the_rest_of_the_corpus = { users: others.size, all: where };
@@ -390,7 +409,7 @@ async function factsOf({ corpus, impact }) {
     ...(corpus === undefined || corpus.candidates === 0
       ? {}
       : { dynamic_calls: `${corpus.candidates} ${corpus.candidates === 1 ? 'call in the corpus has' : 'calls in the corpus have'} a target only a run knows: it may reach the changed object, and no where-used list holds them`, dynamic_calls_uri: corpus.candidates_uri }),
-    all: impact?.gaps_uri ?? impact?.graph_uri ?? corpus.index_uri,
+    all: impact?.gaps_uri ?? recordUri ?? corpus.index_uri,
   };
   return facts;
 }
@@ -472,6 +491,9 @@ async function answer({ label, first, index, uris, facts }) {
   };
 }
 
+/** The URIs of the reverse dependency graph `impact` stored: the graph, else its parts. */
+const graphUris = (impact) => (impact.graph_uri === undefined ? { graph_parts: impact.graph_parts } : { graph_uri: impact.graph_uri });
+
 if ((args.root === undefined) === (args.targets === undefined)) {
   throw new Error('Give one of root or targets.');
 }
@@ -487,7 +509,7 @@ if (args.targets !== undefined) {
     label: `${target.type} ${target.name}${args.targets.length > 1 ? ` and ${args.targets.length - 1} more` : ''} / usages`,
     first: impact.next[0].read,
     facts: await factsOf({ impact }),
-    uris: { graph_uri: impact.graph_uri },
+    uris: graphUris(impact),
   });
 }
 
@@ -507,6 +529,6 @@ return await answer({
     index_uri: corpus.index_uri,
     overview_uri: corpus.overview_uri,
     candidates_uri: corpus.candidates_uri,
-    ...(impact === undefined ? {} : { graph_uri: impact.graph_uri }),
+    ...(impact === undefined ? {} : graphUris(impact)),
   },
 });

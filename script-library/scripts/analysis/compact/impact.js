@@ -27,7 +27,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
+ *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). graph_parts, where the store refused that record whole for its bound of one resource (not_stored: graph_not_stored with the store's words; graph_uri is then absent): the URIs of its parts in order, the first the record without its edges, each next { first, last, edges }, the edges first to last of it. The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
  *   "properties": {
  *     "evidence": {"type": "string", "description": "What the run established, from its own counts: what is missing first, where the list comes from and whether it is whole, the sources read, the lines found, and where its knowledge ends."},
  *     "cautions": {"type": "array", "items": {"type": "string"}, "description": "Only where one applies to this result: each with the number of lines it applies to."},
@@ -35,6 +35,8 @@
  *     "overview_uri": {"type": "string"},
  *     "gaps_uri": {"type": "string"},
  *     "graph_uri": {"type": "string"},
+ *     "graph_parts": {"type": "array", "items": {"type": "string"}},
+ *     "not_stored": {"type": "array"},
  *     "targets": {"type": "integer"},
  *     "users": {"type": "integer"},
  *     "edges": {"type": "integer"},
@@ -44,7 +46,7 @@
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"}
  *   },
- *   "required": ["evidence", "graph_uri", "targets", "users", "edges", "gaps", "boundary", "stored_in", "resources", "next"]
+ *   "required": ["evidence", "targets", "users", "edges", "gaps", "boundary", "stored_in", "resources", "next"]
  * }
  * @calls ReadResource
  * @calls HandlerSystem where_used
@@ -76,6 +78,41 @@ function textOf(answer) {
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
     .join('\n');
+}
+
+/**
+ * Writes `text` as a session resource described `description` on `key`:
+ * { uri }, or { refused } with the store's words where the store refuses it
+ * for its bound of one resource (`resource_too_large`, the server operator's
+ * to raise). Any other refusal is an error.
+ */
+async function storedAs(text, description, key) {
+  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const words = textOf(answer);
+  if (!answer.isError) return { uri: JSON.parse(words).uri };
+  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
+  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
+  throw new Error(`WriteResource: ${words}`);
+}
+
+/** The gap of a whole graph the store refused: `held` names the resources that hold it instead. */
+const notStoredGap = (what, refused, held) => ({
+  code: 'graph_not_stored',
+  message: `the ${what}, whole, is not stored: ${refused}; ${held} hold all of it`,
+});
+
+/**
+ * Writes the edges `edges` of the record as one part, or, where the store
+ * refuses it, its two halves the same way: the URIs in order. A single edge
+ * the store refuses is an error.
+ */
+async function edgeParts(edges, first = 0) {
+  const last = first + edges.length;
+  const written = await storedAs(JSON.stringify({ targets: label, first: first + 1, last, edges }), `${label} / reverse dependency graph, uses ${first + 1} to ${last}`, 0);
+  if (written.uri !== undefined) return [written.uri];
+  if (edges.length < 2) throw new Error(`WriteResource refused a use of the reverse dependency graph: ${written.refused}`);
+  const half = Math.ceil(edges.length / 2);
+  return [...(await edgeParts(edges.slice(0, half), first)), ...(await edgeParts(edges.slice(half), first + half))];
 }
 
 /** The data of `tool`'s answer: the structured data, else its text as JSON. Throws on an error. */
@@ -1792,7 +1829,7 @@ const usedTargets = [...usesOf].map(([key, uses]) => {
 const gapsPiece =
   graph.gaps.length === 0 ? undefined : { text: JSON.stringify({ targets: label, gaps: graph.gaps }), description: `${label} / gaps of the where-used: what is missing and why` };
 const graphPiece = { text: JSON.stringify(graph), description: `${label} / reverse dependency graph` };
-pieces.push(...(gapsPiece === undefined ? [] : [gapsPiece]), graphPiece);
+pieces.push(...(gapsPiece === undefined ? [] : [gapsPiece]));
 
 /** Writes a piece on `key` and keeps its URI in it. */
 async function write(piece, key) {
@@ -1800,6 +1837,20 @@ async function write(piece, key) {
   piece.uri = uri;
 }
 await inLanes(pieces, write);
+// The record whole, or, where the store refuses it, in parts: the record
+// without its edges first, then its edges in parts the store takes.
+const savedGraph = await storedAs(graphPiece.text, graphPiece.description, 0);
+graphPiece.uri = savedGraph.uri;
+const notStored = savedGraph.refused === undefined ? [] : [notStoredGap('reverse dependency graph', savedGraph.refused, 'its parts, read in order,')];
+let graphParts;
+if (savedGraph.refused !== undefined) {
+  const { edges: _edges, ...head } = graph;
+  const headPart = await storedAs(JSON.stringify(head), `${label} / reverse dependency graph without its uses`, 0);
+  if (headPart.uri === undefined) throw new Error(`WriteResource refused the reverse dependency graph without its uses: ${headPart.refused}`);
+  graphParts = [headPart.uri, ...(graph.edges.length === 0 ? [] : await edgeParts(graph.edges))];
+}
+/** Where the record is read: its URI, else the first of its parts. */
+const recordUri = graphPiece.uri ?? graphParts[0];
 
 const single = usedTargets.length === 1 ? usedTargets[0] : undefined;
 let overview;
@@ -1849,7 +1900,7 @@ if (single !== undefined) {
 if (gapsPiece !== undefined) {
   steps.push({ uri: gapsPiece.uri, holds: `the ${some(graph.gaps.length, 'gap')}: what is missing and why`, for: 'what is missing from the uses, and why' });
 }
-const recordHolds = `the whole record for a script, not for reading: ${some(roots.length, 'target')}, ${some(userCount, 'user')}, ${some(edges.length, 'use')} as nodes and edges${sized(graphPiece.text)}`;
+const recordHolds = `the whole record for a script, not for reading: ${some(roots.length, 'target')}, ${some(userCount, 'user')}, ${some(edges.length, 'use')} as nodes and edges${sized(graphPiece.text)}${graphParts === undefined ? '' : `, in ${graphParts.length} parts, read in order: this one without the uses, the next with the uses`}`;
 const cautions = cautionsOf();
 return {
   evidence: evidenceOf(),
@@ -1857,16 +1908,16 @@ return {
   ...(single === undefined ? {} : { uses_uri: single.whole.uri }),
   ...(overview === undefined ? {} : { overview_uri: overview.uri }),
   ...(gapsPiece === undefined ? {} : { gaps_uri: gapsPiece.uri }),
-  graph_uri: graphPiece.uri,
+  ...(graphParts === undefined ? { graph_uri: graphPiece.uri } : { graph_parts: graphParts, not_stored: notStored }),
   targets: roots.length,
   users: userCount,
   edges: edges.length,
   gaps: graph.gaps.length,
   boundary: graph.nodes.filter((node) => node.boundary).length,
-  stored_in: `Stored in ${pieces.length + (overview === undefined ? 0 : 1)} resources of this session; read ${steps[0]?.uri ?? graphPiece.uri} first.`,
-  resources: [...steps.map(({ uri, holds }) => ({ uri, holds })), { uri: graphPiece.uri, holds: recordHolds }],
+  stored_in: `Stored in ${pieces.length + (graphParts?.length ?? 1) + (overview === undefined ? 0 : 1)} resources of this session; read ${steps[0]?.uri ?? recordUri} first.`,
+  resources: [...steps.map(({ uri, holds }) => ({ uri, holds })), { uri: recordUri, holds: recordHolds }],
   next:
     steps.length === 0
-      ? [{ read: graphPiece.uri, for: 'the record of the search: the objects asked for; no use was found' }]
+      ? [{ read: recordUri, for: 'the record of the search: the objects asked for; no use was found' }]
       : steps.map((step) => ({ read: step.uri, for: step.for })),
 };

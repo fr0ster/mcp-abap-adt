@@ -419,6 +419,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A graph larger than one resource no longer ends the run** (2026-12-21, owner), in both families. Where the store refused the whole graph for its bound of one resource (`resource_too_large`), `call-graph.js`, `dependency-graph.js` and `impact.js` failed, and the composing scripts with them.
+  - `call-graph.js` and `dependency-graph.js` go on without it: `graph_uri` is absent and `not_stored` holds the gap `graph_not_stored` with the store's words. Any other refusal of the store still ends the run.
+  - `dependency-graph.js` writes an overview and a slice per object, as `call-graph.js` does: the overview names every node with the URI of its slice, a slice the uses from it and to it, each edge with its place in the graph. It answers `overview_uri`, and `next` reads the overview first.
+  - `impact.js` writes the record in parts instead (`graph_parts`): the record without its uses, then its uses in parts the store takes.
+  - `explain-development.js` and `examine-change.js` answer the same facts from the overview and slices, or from the parts. `explain-development.js` answers `dependency_overview_uri`, and `call_graph_uri` and `dependency_graph_uri` only where the graph was stored whole.
+
 - **A modification belongs to the development that made it** (2026-12-20, owner), in both families. The index of `corpus.js` said a block the development marked in a standard source was outside it, and `explain-development.js` named none.
   - `corpus.js` marks the entry and its blocks `in_development`; the standard object stays outside. `modifications` lists each block with its request and the units that hold it. In a source read whole its lines are stored once; they were in the index twice.
   - `call-graph.js`, `dependency-graph.js`, `code-facts.js` and `impact.js` mark the edges and rows of those lines `in_development: true`.

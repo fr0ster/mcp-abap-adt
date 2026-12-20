@@ -571,7 +571,12 @@ its classes; where it also uses that object by name, the one edge has both kinds
 function group's main program (`SAPL…`, `/NS/SAPL…` in a namespace) stands for its group, and a
 function module for the group whose outline names it, read whole or not.
 
-It returns `{ graph_uri, nodes, edges, gaps }`: the URI of the graph and its counts.
+It returns `{ graph_uri, overview_uri, nodes, edges, gaps }`: the URIs of the graph and of its
+overview, and counts. Read the overview first, `<corpus> / dependency graph overview`: every node with
+`slice` — the URI of its slice and its uses and users counted, `null` for a node with neither — and
+`incomplete_units`. A slice, `<corpus> / dependency graph of <TYPE> <NAME>`, holds the node, `uses`
+(the edges from it), `used_by` (the edges to it) and its `gaps`; each edge has `at`, its place among
+the graph's edges. The overview and the slices hold the whole graph, so no reader needs it whole.
 
 It writes `<corpus> / dependency graph`: JSON `{ corpus, index_uri, nodes, edges,
 incomplete_units, gaps }` — a node read whole has its `units` by kind, counted, and a class or an
@@ -582,6 +587,10 @@ from the corpus, not outside it. A node is
 tell a class from an interface); an edge is `{ from, to, kinds, sites }`, each site a unit and its
 line. A line the development modified in a standard object is the development's: its site and the edge have
 `in_development: true`, while the object's node stays outside.
+
+Where the store refuses the whole graph for its bound of one resource, the run goes on: `graph_uri`
+is absent, `not_stored` holds the gap `graph_not_stored` with the store's words, and the overview
+says the same.
 
 #### call-graph
 
@@ -604,7 +613,9 @@ since its class is known at run time. The dynamic part of a call — a name held
 own line.
 
 It returns `{ graph_uri, overview_uri, nodes, edges, unresolved, gaps }`: the URIs of the graph and of
-its overview, and counts. Read the overview first: each object of the corpus with its units, its
+its overview, and counts. Where the store refuses the whole graph for its bound of one resource,
+`graph_uri` is absent and `not_stored` holds the gap `graph_not_stored`; the overview and the slices
+are written as always. Read the overview first: each object of the corpus with its units, its
 calls and its callers counted, the number of its parts not read (`gaps`) and the URI of its slice;
 `unread`, the objects it calls that the corpus could not read, each with its slice and its gaps; and
 `outside_uri`, the objects it calls outside the corpus, each with its slice. A slice is
@@ -828,7 +839,9 @@ needed; the whole list is the source for a script, or for a table a script makes
 something is missing, lists what and why. Read the uses or the overview; the graph is for a script.
 
 It also writes the whole record, `<targets> / reverse dependency graph` (`graph_uri`), `<targets>` the
-corpus's name or the first target: JSON `{ targets, development, lines, nodes, edges, gaps, by_depth }` (`lines`: how the lines were
+corpus's name or the first target — where the store refuses it whole for its bound of one resource,
+in parts instead (`graph_parts`, in order: the record without its `edges`, then `{ first, last,
+edges }` parts, halved until the store takes each), with the gap `graph_not_stored` in `not_stored`: JSON `{ targets, development, lines, nodes, edges, gaps, by_depth }` (`lines`: how the lines were
 found, in words; `by_depth`: the targets and users of each hop). A node is `{ id, type, name, package, depth,
 in_development, boundary }`, a part of a Web Dynpro component named `<COMPONENT>|<NAME>`; an edge is
 `{ target, user, package, include, line, line_in_element?, statement, element, found_by }`, one per line a user uses
@@ -854,7 +867,9 @@ object and what it reaches. For package documentation, give `packages` and optio
 
 The script runs `call-graph` and `dependency-graph` on the corpus index. It returns the
 URIs and counts from each run, including `development_uri` for a package scope, and
-`runs_uri` for the record of inputs and answers. Read the corpus overview and graphs.
+`runs_uri` for the record of inputs and answers: `call_overview_uri` and `dependency_overview_uri`
+always, `call_graph_uri` and `dependency_graph_uri` where the store took the graph whole. Read the
+corpus overview and the graphs' overviews; the facts are the same either way.
 Use the `excerpt` run in `next` to collect evidence lines.
 
 It returns `facts`, what a reader needs first, taken from what the runs stored, with no read of SAP
@@ -902,7 +917,7 @@ known; one without a place (a use not in code, a line SAP did not give) has the 
 gaps say which lines are missing.
 
 Every answer has its counts and `runs_uri`, and the reverse graph URI (`graph_uri`) where `impact`
-finished. The root branch also returns the corpus URIs; where `impact` fails, they stand without a
+finished — its parts (`graph_parts`) where the store refused it whole; the facts are the same. The root branch also returns the corpus URIs; where `impact` fails, they stand without a
 `graph_uri`, with `failed` and `gaps` as `explain-development` has them.
 
 #### composition: explain-development, development, corpus, call-graph, dependency-graph

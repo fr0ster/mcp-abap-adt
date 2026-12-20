@@ -40,10 +40,11 @@ export const SHIPPED_SCRIPTS: readonly ShippedScript[] = [
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URIs of the graph and of its overview, and counts; not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent and the overview and the slices hold the graph, each object's part. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "overview_uri": {"type": "string"},
+ *     "not_stored": {"type": "array"},
  *     "nodes": {"type": "integer"},
  *     "edges": {"type": "integer"},
  *     "unresolved": {"type": "integer"},
@@ -52,7 +53,7 @@ export const SHIPPED_SCRIPTS: readonly ShippedScript[] = [
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"}
  *   },
- *   "required": ["graph_uri", "overview_uri", "nodes", "edges", "unresolved", "gaps", "stored_in", "resources", "next"]
+ *   "required": ["overview_uri", "nodes", "edges", "unresolved", "gaps", "stored_in", "resources", "next"]
  * }
  * @calls ReadResource
  * @calls WriteResource
@@ -90,6 +91,27 @@ async function readText(uri, key) {
 }
 
 /** Runs \`work(item, key)\` over \`items\` on keys 0..parallel-1; results in order. */
+/**
+ * Writes \`text\` as a session resource described \`description\` on \`key\`:
+ * { uri }, or { refused } with the store's words where the store refuses it
+ * for its bound of one resource (\`resource_too_large\`, the server operator's
+ * to raise). Any other refusal is an error.
+ */
+async function storedAs(text, description, key) {
+  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const words = textOf(answer);
+  if (!answer.isError) return { uri: JSON.parse(words).uri };
+  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
+  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
+  throw new Error(\`WriteResource: \${words}\`);
+}
+
+/** The gap of a whole graph the store refused: \`held\` names the resources that hold it instead. */
+const notStoredGap = (what, refused, held) => ({
+  code: 'graph_not_stored',
+  message: \`the \${what}, whole, is not stored: \${refused}; \${held} hold all of it\`,
+});
+
 async function inLanes(items, work) {
   const results = new Array(items.length);
   let next = 0;
@@ -822,16 +844,10 @@ const graph = {
   incomplete_units: incompleteUnits,
   gaps,
 };
-const saved = await call(
-  'WriteResource',
-  {
-    kind: 'transfer',
-    text: JSON.stringify(graph),
-    description: \`\${index.corpus} / call graph\`,
-    mime_type: 'application/json',
-  },
-  0,
-);
+const saved = await storedAs(JSON.stringify(graph), \`\${index.corpus} / call graph\`, 0);
+/** Where the graph is stored whole: its URI, for each resource that names it. */
+const whole = saved.uri === undefined ? {} : { graph_uri: saved.uri };
+const notStored = saved.refused === undefined ? [] : [notStoredGap('call graph', saved.refused, 'its overview and its slices, each object with its own,')];
 
 // The overview-first navigation: one small resource per object — the
 // calls from its units and the calls to them — and an overview listing
@@ -870,7 +886,7 @@ const sliceUris = await inLanes(sliceList, async (slice, key) => {
       kind: 'transfer',
       text: JSON.stringify({
         corpus: index.corpus,
-        graph_uri: saved.uri,
+        ...whole,
         ...slice,
         ...(sliceGaps.has(slice.object) ? { gaps: gaps.filter((gap) => sliceGaps.get(slice.object).has(gap)) } : {}),
       }),
@@ -903,7 +919,7 @@ const outsideList = await call(
     kind: 'transfer',
     text: JSON.stringify({
       corpus: index.corpus,
-      graph_uri: saved.uri,
+      ...whole,
       objects: outsideEntries.map(({ in_corpus, unread, units, calls, ...entry }) => entry),
     }),
     description: \`\${index.corpus} / call graph outside the corpus: each object called, with the URI of its callers\`,
@@ -917,7 +933,8 @@ const overview = await call(
     kind: 'transfer',
     text: JSON.stringify({
       corpus: index.corpus,
-      graph_uri: saved.uri,
+      ...whole,
+      ...(notStored.length === 0 ? {} : { not_stored: notStored }),
       outside_uri: outsideList.uri,
       objects: entries
         .filter((entry) => entry.in_corpus)
@@ -935,13 +952,14 @@ const overview = await call(
 
 // The answer names what is stored and how to read it (README, "What a script answers").
 return {
-  graph_uri: saved.uri,
+  ...whole,
   overview_uri: overview.uri,
+  ...(notStored.length === 0 ? {} : { not_stored: notStored }),
   nodes: graph.nodes.length,
   edges: graph.edges.length,
   unresolved: unresolved.length,
   gaps: gaps.length,
-  stored_in: \`Stored in 3 resources of this session; read \${overview.uri} first.\`,
+  stored_in: \`Stored in \${saved.uri === undefined ? 2 : 3} resources of this session; read \${overview.uri} first.\`,
   resources: [
     {
       uri: overview.uri,
@@ -951,10 +969,10 @@ return {
       uri: outsideList.uri,
       holds: \`the \${outsideEntries.length} objects the corpus calls outside it, each with its callers counted and the URI of its slice\`,
     },
-    {
+    ...(saved.uri === undefined ? [] : [{
       uri: saved.uri,
       holds: \`the call graph, whole: \${graph.nodes.length} units, \${graph.edges.length} calls between them, \${unresolved.length} calls through an instance reference not resolved, and the \${gaps.length} gaps of the corpus, code it could not read\`,
-    },
+    }]),
   ],
   next: [
     { read: overview.uri, for: 'which object calls which: read it, then the slice of the one object you need (who calls it, what it calls), not the whole graph' },
@@ -7814,9 +7832,11 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URIs of the graph and of its overview, and counts. The overview is JSON { corpus, index_uri, development?, objects, incomplete_units, gaps }: each node of the graph with slice { uri, uses, used_by }, the URI of its slice and its edges counted; a slice (\`<corpus> / dependency graph of <TYPE> <OBJECT>\`) is JSON { object, node, uses, used_by, gaps? }, the edges from it and to it, each with at, its place among the graph's edges, gaps what the corpus could not read of it. Read the overview first, then the slice of the one object you need. not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent, the overview and the slices hold it all. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
+ *     "overview_uri": {"type": "string"},
+ *     "not_stored": {"type": "array"},
  *     "nodes": {"type": "integer"},
  *     "edges": {"type": "integer"},
  *     "gaps": {"type": "integer"},
@@ -7824,7 +7844,7 @@ return {
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"}
  *   },
- *   "required": ["graph_uri", "nodes", "edges", "gaps", "stored_in", "resources", "next"]
+ *   "required": ["overview_uri", "nodes", "edges", "gaps", "stored_in", "resources", "next"]
  * }
  * @calls ReadResource
  * @calls WriteResource
@@ -7862,6 +7882,27 @@ async function readText(uri, key) {
 }
 
 /** Runs \`work(item, key)\` over \`items\` on keys 0..parallel-1; results in order. */
+/**
+ * Writes \`text\` as a session resource described \`description\` on \`key\`:
+ * { uri }, or { refused } with the store's words where the store refuses it
+ * for its bound of one resource (\`resource_too_large\`, the server operator's
+ * to raise). Any other refusal is an error.
+ */
+async function storedAs(text, description, key) {
+  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const words = textOf(answer);
+  if (!answer.isError) return { uri: JSON.parse(words).uri };
+  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
+  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
+  throw new Error(\`WriteResource: \${words}\`);
+}
+
+/** The gap of a whole graph the store refused: \`held\` names the resources that hold it instead. */
+const notStoredGap = (what, refused, held) => ({
+  code: 'graph_not_stored',
+  message: \`the \${what}, whole, is not stored: \${refused}; \${held} hold all of it\`,
+});
+
 async function inLanes(items, work) {
   const results = new Array(items.length);
   let next = 0;
@@ -8555,12 +8596,50 @@ const graph = {
   incomplete_units: incompleteUnits,
   gaps,
 };
-const saved = await call(
+const saved = await storedAs(JSON.stringify(graph), \`\${index.corpus} / dependency graph\`, 0);
+/** Where the graph is stored whole: its URI, for each resource that names it. */
+const whole = saved.uri === undefined ? {} : { graph_uri: saved.uri };
+const notStored = saved.refused === undefined ? [] : [notStoredGap('dependency graph', saved.refused, 'its overview and its slices, each object with its own,')];
+
+// The overview-first navigation: one resource per object — the edges from
+// it and to it — and an overview of every node with the URI of its slice,
+// so no reader needs the graph whole.
+const slices = new Map(graph.nodes.map((node) => [node.id, { object: node.id, node, uses: [], used_by: [] }]));
+graph.edges.forEach((edge, at) => {
+  slices.get(edge.from).uses.push({ at, ...edge });
+  slices.get(edge.to).used_by.push({ at, ...edge });
+});
+const sliceList = [...slices.values()].filter((slice) => slice.uses.length + slice.used_by.length > 0);
+const sliceUris = await inLanes(sliceList, async (slice, key) =>
+  (
+    await call(
+      'WriteResource',
+      {
+        kind: 'transfer',
+        text: JSON.stringify({ corpus: index.corpus, ...whole, ...slice, ...(gapsOf.has(slice.object) ? { gaps: gapsOf.get(slice.object) } : {}) }),
+        description: \`\${index.corpus} / dependency graph of \${slice.object}: what it uses and what uses it\`,
+        mime_type: 'application/json',
+      },
+      key,
+    )
+  ).uri,
+);
+const sliceAt = new Map(sliceList.map((slice, at) => [slice.object, { uri: sliceUris[at], uses: slice.uses.length, used_by: slice.used_by.length }]));
+const overview = await call(
   'WriteResource',
   {
     kind: 'transfer',
-    text: JSON.stringify(graph),
-    description: \`\${index.corpus} / dependency graph\`,
+    text: JSON.stringify({
+      corpus: index.corpus,
+      index_uri: args.index,
+      ...(graphDevelopment === undefined ? {} : { development: graphDevelopment }),
+      ...whole,
+      ...(notStored.length === 0 ? {} : { not_stored: notStored }),
+      objects: graph.nodes.map((node) => ({ ...node, slice: sliceAt.get(node.id) ?? null })),
+      incomplete_units: incompleteUnits,
+      gaps: gaps.length,
+    }),
+    description: \`\${index.corpus} / dependency graph overview: each object with the URI of what it uses and what uses it\`,
     mime_type: 'application/json',
   },
   0,
@@ -8568,19 +8647,29 @@ const saved = await call(
 
 // The answer names what is stored and how to read it (README, "What a script answers").
 return {
-  graph_uri: saved.uri,
+  ...whole,
+  overview_uri: overview.uri,
+  ...(notStored.length === 0 ? {} : { not_stored: notStored }),
   nodes: graph.nodes.length,
   edges: graph.edges.length,
   gaps: gaps.length,
-  stored_in: \`Stored in 1 resources of this session; read \${saved.uri} first.\`,
+  stored_in: \`Stored in \${saved.uri === undefined ? 1 : 2} resources of this session and a slice of each object; read \${overview.uri} first.\`,
   resources: [
     {
-      uri: saved.uri,
-      holds: \`the dependency graph: \${graph.nodes.length} objects, \${graph.edges.length} uses between them, each with its kinds and sites, and the \${gaps.length} gaps of the corpus, code it could not read\`,
+      uri: overview.uri,
+      holds: \`the dependency graph overview: its \${graph.nodes.length} objects, each with its uses and users counted and the URI of its slice — the uses from it and to it, with their kinds and sites\`,
     },
+    ...(saved.uri === undefined
+      ? []
+      : [
+          {
+            uri: saved.uri,
+            holds: \`the dependency graph, whole: \${graph.nodes.length} objects, \${graph.edges.length} uses between them, each with its kinds and sites, and the \${gaps.length} gaps of the corpus, code it could not read\`,
+          },
+        ]),
   ],
   next: [
-    { read: saved.uri, for: 'which object uses which, and how' },
+    { read: overview.uri, for: 'which object uses which: read it, then the slice of the one object you need (what it uses, what uses it), not the whole graph' },
     {
       run: \`\${LIBRARY}excerpt.js\`,
       args: { index: args.index, take: [{ unit: '<a unit id it names>' }] },
@@ -9796,7 +9885,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the whole record of the uses, the reverse dependency graph (graph_uri, only where impact finished) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the uses with their lines of code and the corpus overview to read, excerpt with the index filled in.",
+ *   "description": "The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the whole record of the uses, the reverse dependency graph (graph_uri, only where impact finished and the store took it whole; graph_parts, its parts in order, where the store refused it whole) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the uses with their lines of code and the corpus overview to read, excerpt with the index filled in.",
  *   "properties": {
  *     "facts": {
  *       "type": "object",
@@ -9813,6 +9902,9 @@ return {
  *     },
  *     "graph_uri": {
  *       "type": "string"
+ *     },
+ *     "graph_parts": {
+ *       "type": "array"
  *     },
  *     "runs": {
  *       "type": "integer"
@@ -10042,6 +10134,20 @@ function gapsInWords(gaps, own) {
 }
 
 /**
+ * The reverse dependency graph the run \`impact\` stored: read whole where it
+ * is stored whole; else its parts in order, the record without its uses
+ * first, then the uses of each next part.
+ */
+async function reverseGraphOf(impact) {
+  if (impact.graph_uri !== undefined) return stored(impact.graph_uri);
+  const [head, ...rest] = impact.graph_parts;
+  const graph = await stored(head);
+  const edges = [];
+  for (const uri of rest) edges.push(...(await stored(uri)).edges);
+  return { ...graph, edges };
+}
+
+/**
  * The content a reader needs first, from what the runs stored: facts, no
  * judgement. The objects to change, their direct users — inside the
  * development each by name, outside it by type and package, one alone by
@@ -10049,7 +10155,9 @@ function gapsInWords(gaps, own) {
  */
 async function factsOf({ corpus, impact }) {
   const index = corpus === undefined ? undefined : await stored(corpus.index_uri);
-  const graph = impact === undefined ? undefined : await stored(impact.graph_uri);
+  const graph = impact === undefined ? undefined : await reverseGraphOf(impact);
+  /** Where the record is read: its URI, else its first part. */
+  const recordUri = impact?.graph_uri ?? impact?.graph_parts[0];
   const root = index?.objects.find((object) => object.depth === 0);
   const asked = index?.scope.root;
   const facts = {};
@@ -10122,7 +10230,7 @@ async function factsOf({ corpus, impact }) {
     };
     facts.users_further = {
       by_hop: further.map((found, at) => ({ hop: at + 2, users: found.size, in_development: [...found.keys()].filter((id) => nodeOf.get(id).in_development).length })),
-      all: impact.graph_uri,
+      all: recordUri,
     };
     const others = new Set(graph.edges.map((edge) => edge.user).filter((id) => !seen.has(id)));
     if (others.size > 0) facts.users_of_the_rest_of_the_corpus = { users: others.size, all: where };
@@ -10135,7 +10243,7 @@ async function factsOf({ corpus, impact }) {
     ...(corpus === undefined || corpus.candidates === 0
       ? {}
       : { dynamic_calls: \`\${corpus.candidates} \${corpus.candidates === 1 ? 'call in the corpus has' : 'calls in the corpus have'} a target only a run knows: it may reach the changed object, and no where-used list holds them\`, dynamic_calls_uri: corpus.candidates_uri }),
-    all: impact?.gaps_uri ?? impact?.graph_uri ?? corpus.index_uri,
+    all: impact?.gaps_uri ?? recordUri ?? corpus.index_uri,
   };
   return facts;
 }
@@ -10217,6 +10325,9 @@ async function answer({ label, first, index, uris, facts }) {
   };
 }
 
+/** The URIs of the reverse dependency graph \`impact\` stored: the graph, else its parts. */
+const graphUris = (impact) => (impact.graph_uri === undefined ? { graph_parts: impact.graph_parts } : { graph_uri: impact.graph_uri });
+
 if ((args.root === undefined) === (args.targets === undefined)) {
   throw new Error('Give one of root or targets.');
 }
@@ -10232,7 +10343,7 @@ if (args.targets !== undefined) {
     label: \`\${target.type} \${target.name}\${args.targets.length > 1 ? \` and \${args.targets.length - 1} more\` : ''} / usages\`,
     first: impact.next[0].read,
     facts: await factsOf({ impact }),
-    uris: { graph_uri: impact.graph_uri },
+    uris: graphUris(impact),
   });
 }
 
@@ -10252,7 +10363,7 @@ return await answer({
     index_uri: corpus.index_uri,
     overview_uri: corpus.overview_uri,
     candidates_uri: corpus.candidates_uri,
-    ...(impact === undefined ? {} : { graph_uri: impact.graph_uri }),
+    ...(impact === undefined ? {} : graphUris(impact)),
   },
 });
 `,
@@ -10558,7 +10669,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph (dependency-graph) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.",
+ *   "description": "The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph and its overview (dependency-graph; a graph the store refused whole has no URI of its own, its overview holds it) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.",
  *   "properties": {
  *     "facts": {
  *       "type": "object",
@@ -10580,6 +10691,9 @@ return {
  *       "type": "string"
  *     },
  *     "dependency_graph_uri": {
+ *       "type": "string"
+ *     },
+ *     "dependency_overview_uri": {
  *       "type": "string"
  *     },
  *     "runs": {
@@ -10747,6 +10861,27 @@ async function stored(uri) {
   return JSON.parse(JSON.parse(textOf(read)).text);
 }
 
+/**
+ * The dependency graph the run \`graphRun\` stored ({ nodes, edges }): read
+ * whole where it is stored whole; else put together from its overview and
+ * its slices, each edge from the slice of the object it starts at, in the
+ * graph's order.
+ */
+async function dependencyGraphOf(graphRun) {
+  if (graphRun.graph_uri !== undefined) return stored(graphRun.graph_uri);
+  const overview = await stored(graphRun.overview_uri);
+  const sliced = overview.objects.filter((object) => object.slice !== null);
+  const slices = [];
+  for (const object of sliced) slices.push(await stored(object.slice.uri));
+  return {
+    nodes: overview.objects.map(({ slice, ...node }) => node),
+    edges: slices
+      .flatMap((slice) => slice.uses)
+      .sort((a, b) => a.at - b.at)
+      .map(({ at, ...edge }) => edge),
+  };
+}
+
 /** \`items\` by the key \`keyOf\` gives each, in their order. */
 function groupedBy(items, keyOf) {
   const groups = new Map();
@@ -10859,7 +10994,9 @@ const ENTRY_LEVELS = { PROG: 'event', FUGR: 'function' };
 async function factsOf({ corpus, development, dependencyGraph }) {
   const index = await stored(corpus.index_uri);
   const held = development === undefined ? undefined : await stored(development.development_uri);
-  const graph = dependencyGraph === undefined ? undefined : await stored(dependencyGraph.graph_uri);
+  const graph = dependencyGraph === undefined ? undefined : await dependencyGraphOf(dependencyGraph);
+  /** Where the uses are read whole: the graph, else its overview. */
+  const usesUri = dependencyGraph?.graph_uri ?? dependencyGraph?.overview_uri;
   const root = args.root === undefined ? undefined : index.objects.find((object) => object.depth === 0);
   const idOf = (object) => \`\${object.object_type.slice(0, 4)} \${object.object_name}\`;
   const rootId = root === undefined ? undefined : idOf(root);
@@ -10929,7 +11066,7 @@ async function factsOf({ corpus, development, dependencyGraph }) {
         programs_with_events: unitsOf('PROG').length,
         function_modules: total('FUGR'),
         public_methods: defined.reduce((sum, node) => sum + node.definition.public_methods.length, 0),
-        all: dependencyGraph.graph_uri,
+        all: usesUri,
       };
     }
   }
@@ -10953,10 +11090,10 @@ async function factsOf({ corpus, development, dependencyGraph }) {
         in_development: namesByType(direct.filter((edge) => !outside(edge)).map(({ node }) => node)),
         outside: namesByType(direct.filter(outside).map(({ node }) => node)),
         ...(further.length === 0 ? {} : { by_what_it_reaches: beyond(further) }),
-        all: dependencyGraph.graph_uri,
+        all: usesUri,
       };
     } else if (args.root === undefined) {
-      facts.uses_outside = { objects: beyond(reached.filter((edge) => (nodeOf.get(edge.from).in_development === true || edge.in_development === true) && outside(edge))), all: dependencyGraph.graph_uri };
+      facts.uses_outside = { objects: beyond(reached.filter((edge) => (nodeOf.get(edge.from).in_development === true || edge.in_development === true) && outside(edge))), all: usesUri };
     }
   }
 
@@ -11115,8 +11252,15 @@ return await answer({
     ...(corpus === undefined
       ? {}
       : { index_uri: corpus.index_uri, overview_uri: corpus.overview_uri, candidates_uri: corpus.candidates_uri }),
-    ...(callGraph === undefined ? {} : { call_graph_uri: callGraph.graph_uri, call_overview_uri: callGraph.overview_uri }),
-    ...(dependencyGraph === undefined ? {} : { dependency_graph_uri: dependencyGraph.graph_uri }),
+    ...(callGraph === undefined
+      ? {}
+      : { ...(callGraph.graph_uri === undefined ? {} : { call_graph_uri: callGraph.graph_uri }), call_overview_uri: callGraph.overview_uri }),
+    ...(dependencyGraph === undefined
+      ? {}
+      : {
+          ...(dependencyGraph.graph_uri === undefined ? {} : { dependency_graph_uri: dependencyGraph.graph_uri }),
+          dependency_overview_uri: dependencyGraph.overview_uri,
+        }),
   },
 });
 `,
@@ -11154,7 +11298,7 @@ return await answer({
  * }
  * @output {
  *   "type": "object",
- *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
+ *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). graph_parts, where the store refused that record whole for its bound of one resource (not_stored: graph_not_stored with the store's words; graph_uri is then absent): the URIs of its parts in order, the first the record without its edges, each next { first, last, edges }, the edges first to last of it. The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
  *   "properties": {
  *     "evidence": {"type": "string", "description": "What the run established, from its own counts: what is missing first, where the list comes from and whether it is whole, the sources read, the lines found, and where its knowledge ends."},
  *     "cautions": {"type": "array", "items": {"type": "string"}, "description": "Only where one applies to this result: each with the number of lines it applies to."},
@@ -11162,6 +11306,8 @@ return await answer({
  *     "overview_uri": {"type": "string"},
  *     "gaps_uri": {"type": "string"},
  *     "graph_uri": {"type": "string"},
+ *     "graph_parts": {"type": "array", "items": {"type": "string"}},
+ *     "not_stored": {"type": "array"},
  *     "targets": {"type": "integer"},
  *     "users": {"type": "integer"},
  *     "edges": {"type": "integer"},
@@ -11171,7 +11317,7 @@ return await answer({
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"}
  *   },
- *   "required": ["evidence", "graph_uri", "targets", "users", "edges", "gaps", "boundary", "stored_in", "resources", "next"]
+ *   "required": ["evidence", "targets", "users", "edges", "gaps", "boundary", "stored_in", "resources", "next"]
  * }
  * @calls ReadResource
  * @calls GetWhereUsed
@@ -11219,6 +11365,41 @@ function textOf(answer) {
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
     .join('\\n');
+}
+
+/**
+ * Writes \`text\` as a session resource described \`description\` on \`key\`:
+ * { uri }, or { refused } with the store's words where the store refuses it
+ * for its bound of one resource (\`resource_too_large\`, the server operator's
+ * to raise). Any other refusal is an error.
+ */
+async function storedAs(text, description, key) {
+  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const words = textOf(answer);
+  if (!answer.isError) return { uri: JSON.parse(words).uri };
+  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
+  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
+  throw new Error(\`WriteResource: \${words}\`);
+}
+
+/** The gap of a whole graph the store refused: \`held\` names the resources that hold it instead. */
+const notStoredGap = (what, refused, held) => ({
+  code: 'graph_not_stored',
+  message: \`the \${what}, whole, is not stored: \${refused}; \${held} hold all of it\`,
+});
+
+/**
+ * Writes the edges \`edges\` of the record as one part, or, where the store
+ * refuses it, its two halves the same way: the URIs in order. A single edge
+ * the store refuses is an error.
+ */
+async function edgeParts(edges, first = 0) {
+  const last = first + edges.length;
+  const written = await storedAs(JSON.stringify({ targets: label, first: first + 1, last, edges }), \`\${label} / reverse dependency graph, uses \${first + 1} to \${last}\`, 0);
+  if (written.uri !== undefined) return [written.uri];
+  if (edges.length < 2) throw new Error(\`WriteResource refused a use of the reverse dependency graph: \${written.refused}\`);
+  const half = Math.ceil(edges.length / 2);
+  return [...(await edgeParts(edges.slice(0, half), first)), ...(await edgeParts(edges.slice(half), first + half))];
 }
 
 /** The data of \`tool\`'s answer: the structured data, else its text as JSON. Throws on an error. */
@@ -12930,7 +13111,7 @@ const usedTargets = [...usesOf].map(([key, uses]) => {
 const gapsPiece =
   graph.gaps.length === 0 ? undefined : { text: JSON.stringify({ targets: label, gaps: graph.gaps }), description: \`\${label} / gaps of the where-used: what is missing and why\` };
 const graphPiece = { text: JSON.stringify(graph), description: \`\${label} / reverse dependency graph\` };
-pieces.push(...(gapsPiece === undefined ? [] : [gapsPiece]), graphPiece);
+pieces.push(...(gapsPiece === undefined ? [] : [gapsPiece]));
 
 /** Writes a piece on \`key\` and keeps its URI in it. */
 async function write(piece, key) {
@@ -12938,6 +13119,20 @@ async function write(piece, key) {
   piece.uri = uri;
 }
 await inLanes(pieces, write);
+// The record whole, or, where the store refuses it, in parts: the record
+// without its edges first, then its edges in parts the store takes.
+const savedGraph = await storedAs(graphPiece.text, graphPiece.description, 0);
+graphPiece.uri = savedGraph.uri;
+const notStored = savedGraph.refused === undefined ? [] : [notStoredGap('reverse dependency graph', savedGraph.refused, 'its parts, read in order,')];
+let graphParts;
+if (savedGraph.refused !== undefined) {
+  const { edges: _edges, ...head } = graph;
+  const headPart = await storedAs(JSON.stringify(head), \`\${label} / reverse dependency graph without its uses\`, 0);
+  if (headPart.uri === undefined) throw new Error(\`WriteResource refused the reverse dependency graph without its uses: \${headPart.refused}\`);
+  graphParts = [headPart.uri, ...(graph.edges.length === 0 ? [] : await edgeParts(graph.edges))];
+}
+/** Where the record is read: its URI, else the first of its parts. */
+const recordUri = graphPiece.uri ?? graphParts[0];
 
 const single = usedTargets.length === 1 ? usedTargets[0] : undefined;
 let overview;
@@ -12987,7 +13182,7 @@ if (single !== undefined) {
 if (gapsPiece !== undefined) {
   steps.push({ uri: gapsPiece.uri, holds: \`the \${some(graph.gaps.length, 'gap')}: what is missing and why\`, for: 'what is missing from the uses, and why' });
 }
-const recordHolds = \`the whole record for a script, not for reading: \${some(roots.length, 'target')}, \${some(userCount, 'user')}, \${some(edges.length, 'use')} as nodes and edges\${sized(graphPiece.text)}\`;
+const recordHolds = \`the whole record for a script, not for reading: \${some(roots.length, 'target')}, \${some(userCount, 'user')}, \${some(edges.length, 'use')} as nodes and edges\${sized(graphPiece.text)}\${graphParts === undefined ? '' : \`, in \${graphParts.length} parts, read in order: this one without the uses, the next with the uses\`}\`;
 const cautions = cautionsOf();
 return {
   evidence: evidenceOf(),
@@ -12995,17 +13190,17 @@ return {
   ...(single === undefined ? {} : { uses_uri: single.whole.uri }),
   ...(overview === undefined ? {} : { overview_uri: overview.uri }),
   ...(gapsPiece === undefined ? {} : { gaps_uri: gapsPiece.uri }),
-  graph_uri: graphPiece.uri,
+  ...(graphParts === undefined ? { graph_uri: graphPiece.uri } : { graph_parts: graphParts, not_stored: notStored }),
   targets: roots.length,
   users: userCount,
   edges: edges.length,
   gaps: graph.gaps.length,
   boundary: graph.nodes.filter((node) => node.boundary).length,
-  stored_in: \`Stored in \${pieces.length + (overview === undefined ? 0 : 1)} resources of this session; read \${steps[0]?.uri ?? graphPiece.uri} first.\`,
-  resources: [...steps.map(({ uri, holds }) => ({ uri, holds })), { uri: graphPiece.uri, holds: recordHolds }],
+  stored_in: \`Stored in \${pieces.length + (graphParts?.length ?? 1) + (overview === undefined ? 0 : 1)} resources of this session; read \${steps[0]?.uri ?? recordUri} first.\`,
+  resources: [...steps.map(({ uri, holds }) => ({ uri, holds })), { uri: recordUri, holds: recordHolds }],
   next:
     steps.length === 0
-      ? [{ read: graphPiece.uri, for: 'the record of the search: the objects asked for; no use was found' }]
+      ? [{ read: recordUri, for: 'the record of the search: the objects asked for; no use was found' }]
       : steps.map((step) => ({ read: step.uri, for: step.for })),
 };
 `,
@@ -13030,10 +13225,11 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URIs of the graph and of its overview, and counts; not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent and the overview and the slices hold the graph, each object's part. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "overview_uri": {"type": "string"},
+ *     "not_stored": {"type": "array"},
  *     "nodes": {"type": "integer"},
  *     "edges": {"type": "integer"},
  *     "unresolved": {"type": "integer"},
@@ -13042,7 +13238,7 @@ return {
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"}
  *   },
- *   "required": ["graph_uri", "overview_uri", "nodes", "edges", "unresolved", "gaps", "stored_in", "resources", "next"]
+ *   "required": ["overview_uri", "nodes", "edges", "unresolved", "gaps", "stored_in", "resources", "next"]
  * }
  * @calls ReadResource
  * @calls WriteResource
@@ -13080,6 +13276,27 @@ async function readText(uri, key) {
 }
 
 /** Runs \`work(item, key)\` over \`items\` on keys 0..parallel-1; results in order. */
+/**
+ * Writes \`text\` as a session resource described \`description\` on \`key\`:
+ * { uri }, or { refused } with the store's words where the store refuses it
+ * for its bound of one resource (\`resource_too_large\`, the server operator's
+ * to raise). Any other refusal is an error.
+ */
+async function storedAs(text, description, key) {
+  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const words = textOf(answer);
+  if (!answer.isError) return { uri: JSON.parse(words).uri };
+  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
+  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
+  throw new Error(\`WriteResource: \${words}\`);
+}
+
+/** The gap of a whole graph the store refused: \`held\` names the resources that hold it instead. */
+const notStoredGap = (what, refused, held) => ({
+  code: 'graph_not_stored',
+  message: \`the \${what}, whole, is not stored: \${refused}; \${held} hold all of it\`,
+});
+
 async function inLanes(items, work) {
   const results = new Array(items.length);
   let next = 0;
@@ -13812,16 +14029,10 @@ const graph = {
   incomplete_units: incompleteUnits,
   gaps,
 };
-const saved = await call(
-  'WriteResource',
-  {
-    kind: 'transfer',
-    text: JSON.stringify(graph),
-    description: \`\${index.corpus} / call graph\`,
-    mime_type: 'application/json',
-  },
-  0,
-);
+const saved = await storedAs(JSON.stringify(graph), \`\${index.corpus} / call graph\`, 0);
+/** Where the graph is stored whole: its URI, for each resource that names it. */
+const whole = saved.uri === undefined ? {} : { graph_uri: saved.uri };
+const notStored = saved.refused === undefined ? [] : [notStoredGap('call graph', saved.refused, 'its overview and its slices, each object with its own,')];
 
 // The overview-first navigation: one small resource per object — the
 // calls from its units and the calls to them — and an overview listing
@@ -13860,7 +14071,7 @@ const sliceUris = await inLanes(sliceList, async (slice, key) => {
       kind: 'transfer',
       text: JSON.stringify({
         corpus: index.corpus,
-        graph_uri: saved.uri,
+        ...whole,
         ...slice,
         ...(sliceGaps.has(slice.object) ? { gaps: gaps.filter((gap) => sliceGaps.get(slice.object).has(gap)) } : {}),
       }),
@@ -13893,7 +14104,7 @@ const outsideList = await call(
     kind: 'transfer',
     text: JSON.stringify({
       corpus: index.corpus,
-      graph_uri: saved.uri,
+      ...whole,
       objects: outsideEntries.map(({ in_corpus, unread, units, calls, ...entry }) => entry),
     }),
     description: \`\${index.corpus} / call graph outside the corpus: each object called, with the URI of its callers\`,
@@ -13907,7 +14118,8 @@ const overview = await call(
     kind: 'transfer',
     text: JSON.stringify({
       corpus: index.corpus,
-      graph_uri: saved.uri,
+      ...whole,
+      ...(notStored.length === 0 ? {} : { not_stored: notStored }),
       outside_uri: outsideList.uri,
       objects: entries
         .filter((entry) => entry.in_corpus)
@@ -13925,13 +14137,14 @@ const overview = await call(
 
 // The answer names what is stored and how to read it (README, "What a script answers").
 return {
-  graph_uri: saved.uri,
+  ...whole,
   overview_uri: overview.uri,
+  ...(notStored.length === 0 ? {} : { not_stored: notStored }),
   nodes: graph.nodes.length,
   edges: graph.edges.length,
   unresolved: unresolved.length,
   gaps: gaps.length,
-  stored_in: \`Stored in 3 resources of this session; read \${overview.uri} first.\`,
+  stored_in: \`Stored in \${saved.uri === undefined ? 2 : 3} resources of this session; read \${overview.uri} first.\`,
   resources: [
     {
       uri: overview.uri,
@@ -13941,10 +14154,10 @@ return {
       uri: outsideList.uri,
       holds: \`the \${outsideEntries.length} objects the corpus calls outside it, each with its callers counted and the URI of its slice\`,
     },
-    {
+    ...(saved.uri === undefined ? [] : [{
       uri: saved.uri,
       holds: \`the call graph, whole: \${graph.nodes.length} units, \${graph.edges.length} calls between them, \${unresolved.length} calls through an instance reference not resolved, and the \${gaps.length} gaps of the corpus, code it could not read\`,
-    },
+    }]),
   ],
   next: [
     { read: overview.uri, for: 'which object calls which: read it, then the slice of the one object you need (who calls it, what it calls), not the whole graph' },
@@ -20796,9 +21009,11 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URIs of the graph and of its overview, and counts. The overview is JSON { corpus, index_uri, development?, objects, incomplete_units, gaps }: each node of the graph with slice { uri, uses, used_by }, the URI of its slice and its edges counted; a slice (\`<corpus> / dependency graph of <TYPE> <OBJECT>\`) is JSON { object, node, uses, used_by, gaps? }, the edges from it and to it, each with at, its place among the graph's edges, gaps what the corpus could not read of it. Read the overview first, then the slice of the one object you need. not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent, the overview and the slices hold it all. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
+ *     "overview_uri": {"type": "string"},
+ *     "not_stored": {"type": "array"},
  *     "nodes": {"type": "integer"},
  *     "edges": {"type": "integer"},
  *     "gaps": {"type": "integer"},
@@ -20806,7 +21021,7 @@ return {
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"}
  *   },
- *   "required": ["graph_uri", "nodes", "edges", "gaps", "stored_in", "resources", "next"]
+ *   "required": ["overview_uri", "nodes", "edges", "gaps", "stored_in", "resources", "next"]
  * }
  * @calls ReadResource
  * @calls WriteResource
@@ -20844,6 +21059,27 @@ async function readText(uri, key) {
 }
 
 /** Runs \`work(item, key)\` over \`items\` on keys 0..parallel-1; results in order. */
+/**
+ * Writes \`text\` as a session resource described \`description\` on \`key\`:
+ * { uri }, or { refused } with the store's words where the store refuses it
+ * for its bound of one resource (\`resource_too_large\`, the server operator's
+ * to raise). Any other refusal is an error.
+ */
+async function storedAs(text, description, key) {
+  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const words = textOf(answer);
+  if (!answer.isError) return { uri: JSON.parse(words).uri };
+  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
+  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
+  throw new Error(\`WriteResource: \${words}\`);
+}
+
+/** The gap of a whole graph the store refused: \`held\` names the resources that hold it instead. */
+const notStoredGap = (what, refused, held) => ({
+  code: 'graph_not_stored',
+  message: \`the \${what}, whole, is not stored: \${refused}; \${held} hold all of it\`,
+});
+
 async function inLanes(items, work) {
   const results = new Array(items.length);
   let next = 0;
@@ -21537,12 +21773,50 @@ const graph = {
   incomplete_units: incompleteUnits,
   gaps,
 };
-const saved = await call(
+const saved = await storedAs(JSON.stringify(graph), \`\${index.corpus} / dependency graph\`, 0);
+/** Where the graph is stored whole: its URI, for each resource that names it. */
+const whole = saved.uri === undefined ? {} : { graph_uri: saved.uri };
+const notStored = saved.refused === undefined ? [] : [notStoredGap('dependency graph', saved.refused, 'its overview and its slices, each object with its own,')];
+
+// The overview-first navigation: one resource per object — the edges from
+// it and to it — and an overview of every node with the URI of its slice,
+// so no reader needs the graph whole.
+const slices = new Map(graph.nodes.map((node) => [node.id, { object: node.id, node, uses: [], used_by: [] }]));
+graph.edges.forEach((edge, at) => {
+  slices.get(edge.from).uses.push({ at, ...edge });
+  slices.get(edge.to).used_by.push({ at, ...edge });
+});
+const sliceList = [...slices.values()].filter((slice) => slice.uses.length + slice.used_by.length > 0);
+const sliceUris = await inLanes(sliceList, async (slice, key) =>
+  (
+    await call(
+      'WriteResource',
+      {
+        kind: 'transfer',
+        text: JSON.stringify({ corpus: index.corpus, ...whole, ...slice, ...(gapsOf.has(slice.object) ? { gaps: gapsOf.get(slice.object) } : {}) }),
+        description: \`\${index.corpus} / dependency graph of \${slice.object}: what it uses and what uses it\`,
+        mime_type: 'application/json',
+      },
+      key,
+    )
+  ).uri,
+);
+const sliceAt = new Map(sliceList.map((slice, at) => [slice.object, { uri: sliceUris[at], uses: slice.uses.length, used_by: slice.used_by.length }]));
+const overview = await call(
   'WriteResource',
   {
     kind: 'transfer',
-    text: JSON.stringify(graph),
-    description: \`\${index.corpus} / dependency graph\`,
+    text: JSON.stringify({
+      corpus: index.corpus,
+      index_uri: args.index,
+      ...(graphDevelopment === undefined ? {} : { development: graphDevelopment }),
+      ...whole,
+      ...(notStored.length === 0 ? {} : { not_stored: notStored }),
+      objects: graph.nodes.map((node) => ({ ...node, slice: sliceAt.get(node.id) ?? null })),
+      incomplete_units: incompleteUnits,
+      gaps: gaps.length,
+    }),
+    description: \`\${index.corpus} / dependency graph overview: each object with the URI of what it uses and what uses it\`,
     mime_type: 'application/json',
   },
   0,
@@ -21550,19 +21824,29 @@ const saved = await call(
 
 // The answer names what is stored and how to read it (README, "What a script answers").
 return {
-  graph_uri: saved.uri,
+  ...whole,
+  overview_uri: overview.uri,
+  ...(notStored.length === 0 ? {} : { not_stored: notStored }),
   nodes: graph.nodes.length,
   edges: graph.edges.length,
   gaps: gaps.length,
-  stored_in: \`Stored in 1 resources of this session; read \${saved.uri} first.\`,
+  stored_in: \`Stored in \${saved.uri === undefined ? 1 : 2} resources of this session and a slice of each object; read \${overview.uri} first.\`,
   resources: [
     {
-      uri: saved.uri,
-      holds: \`the dependency graph: \${graph.nodes.length} objects, \${graph.edges.length} uses between them, each with its kinds and sites, and the \${gaps.length} gaps of the corpus, code it could not read\`,
+      uri: overview.uri,
+      holds: \`the dependency graph overview: its \${graph.nodes.length} objects, each with its uses and users counted and the URI of its slice — the uses from it and to it, with their kinds and sites\`,
     },
+    ...(saved.uri === undefined
+      ? []
+      : [
+          {
+            uri: saved.uri,
+            holds: \`the dependency graph, whole: \${graph.nodes.length} objects, \${graph.edges.length} uses between them, each with its kinds and sites, and the \${gaps.length} gaps of the corpus, code it could not read\`,
+          },
+        ]),
   ],
   next: [
-    { read: saved.uri, for: 'which object uses which, and how' },
+    { read: overview.uri, for: 'which object uses which: read it, then the slice of the one object you need (what it uses, what uses it), not the whole graph' },
     {
       run: \`\${LIBRARY}excerpt.js\`,
       args: { index: args.index, take: [{ unit: '<a unit id it names>' }] },
@@ -22750,7 +23034,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the whole record of the uses, the reverse dependency graph (graph_uri, only where impact finished) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the uses with their lines of code and the corpus overview to read, excerpt with the index filled in.",
+ *   "description": "The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the whole record of the uses, the reverse dependency graph (graph_uri, only where impact finished and the store took it whole; graph_parts, its parts in order, where the store refused it whole) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the uses with their lines of code and the corpus overview to read, excerpt with the index filled in.",
  *   "properties": {
  *     "facts": {
  *       "type": "object",
@@ -22767,6 +23051,9 @@ return {
  *     },
  *     "graph_uri": {
  *       "type": "string"
+ *     },
+ *     "graph_parts": {
+ *       "type": "array"
  *     },
  *     "runs": {
  *       "type": "integer"
@@ -22996,6 +23283,20 @@ function gapsInWords(gaps, own) {
 }
 
 /**
+ * The reverse dependency graph the run \`impact\` stored: read whole where it
+ * is stored whole; else its parts in order, the record without its uses
+ * first, then the uses of each next part.
+ */
+async function reverseGraphOf(impact) {
+  if (impact.graph_uri !== undefined) return stored(impact.graph_uri);
+  const [head, ...rest] = impact.graph_parts;
+  const graph = await stored(head);
+  const edges = [];
+  for (const uri of rest) edges.push(...(await stored(uri)).edges);
+  return { ...graph, edges };
+}
+
+/**
  * The content a reader needs first, from what the runs stored: facts, no
  * judgement. The objects to change, their direct users — inside the
  * development each by name, outside it by type and package, one alone by
@@ -23003,7 +23304,9 @@ function gapsInWords(gaps, own) {
  */
 async function factsOf({ corpus, impact }) {
   const index = corpus === undefined ? undefined : await stored(corpus.index_uri);
-  const graph = impact === undefined ? undefined : await stored(impact.graph_uri);
+  const graph = impact === undefined ? undefined : await reverseGraphOf(impact);
+  /** Where the record is read: its URI, else its first part. */
+  const recordUri = impact?.graph_uri ?? impact?.graph_parts[0];
   const root = index?.objects.find((object) => object.depth === 0);
   const asked = index?.scope.root;
   const facts = {};
@@ -23076,7 +23379,7 @@ async function factsOf({ corpus, impact }) {
     };
     facts.users_further = {
       by_hop: further.map((found, at) => ({ hop: at + 2, users: found.size, in_development: [...found.keys()].filter((id) => nodeOf.get(id).in_development).length })),
-      all: impact.graph_uri,
+      all: recordUri,
     };
     const others = new Set(graph.edges.map((edge) => edge.user).filter((id) => !seen.has(id)));
     if (others.size > 0) facts.users_of_the_rest_of_the_corpus = { users: others.size, all: where };
@@ -23089,7 +23392,7 @@ async function factsOf({ corpus, impact }) {
     ...(corpus === undefined || corpus.candidates === 0
       ? {}
       : { dynamic_calls: \`\${corpus.candidates} \${corpus.candidates === 1 ? 'call in the corpus has' : 'calls in the corpus have'} a target only a run knows: it may reach the changed object, and no where-used list holds them\`, dynamic_calls_uri: corpus.candidates_uri }),
-    all: impact?.gaps_uri ?? impact?.graph_uri ?? corpus.index_uri,
+    all: impact?.gaps_uri ?? recordUri ?? corpus.index_uri,
   };
   return facts;
 }
@@ -23171,6 +23474,9 @@ async function answer({ label, first, index, uris, facts }) {
   };
 }
 
+/** The URIs of the reverse dependency graph \`impact\` stored: the graph, else its parts. */
+const graphUris = (impact) => (impact.graph_uri === undefined ? { graph_parts: impact.graph_parts } : { graph_uri: impact.graph_uri });
+
 if ((args.root === undefined) === (args.targets === undefined)) {
   throw new Error('Give one of root or targets.');
 }
@@ -23186,7 +23492,7 @@ if (args.targets !== undefined) {
     label: \`\${target.type} \${target.name}\${args.targets.length > 1 ? \` and \${args.targets.length - 1} more\` : ''} / usages\`,
     first: impact.next[0].read,
     facts: await factsOf({ impact }),
-    uris: { graph_uri: impact.graph_uri },
+    uris: graphUris(impact),
   });
 }
 
@@ -23206,7 +23512,7 @@ return await answer({
     index_uri: corpus.index_uri,
     overview_uri: corpus.overview_uri,
     candidates_uri: corpus.candidates_uri,
-    ...(impact === undefined ? {} : { graph_uri: impact.graph_uri }),
+    ...(impact === undefined ? {} : graphUris(impact)),
   },
 });
 `,
@@ -23512,7 +23818,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph (dependency-graph) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.",
+ *   "description": "The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph and its overview (dependency-graph; a graph the store refused whole has no URI of its own, its overview holds it) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.",
  *   "properties": {
  *     "facts": {
  *       "type": "object",
@@ -23534,6 +23840,9 @@ return {
  *       "type": "string"
  *     },
  *     "dependency_graph_uri": {
+ *       "type": "string"
+ *     },
+ *     "dependency_overview_uri": {
  *       "type": "string"
  *     },
  *     "runs": {
@@ -23701,6 +24010,27 @@ async function stored(uri) {
   return JSON.parse(JSON.parse(textOf(read)).text);
 }
 
+/**
+ * The dependency graph the run \`graphRun\` stored ({ nodes, edges }): read
+ * whole where it is stored whole; else put together from its overview and
+ * its slices, each edge from the slice of the object it starts at, in the
+ * graph's order.
+ */
+async function dependencyGraphOf(graphRun) {
+  if (graphRun.graph_uri !== undefined) return stored(graphRun.graph_uri);
+  const overview = await stored(graphRun.overview_uri);
+  const sliced = overview.objects.filter((object) => object.slice !== null);
+  const slices = [];
+  for (const object of sliced) slices.push(await stored(object.slice.uri));
+  return {
+    nodes: overview.objects.map(({ slice, ...node }) => node),
+    edges: slices
+      .flatMap((slice) => slice.uses)
+      .sort((a, b) => a.at - b.at)
+      .map(({ at, ...edge }) => edge),
+  };
+}
+
 /** \`items\` by the key \`keyOf\` gives each, in their order. */
 function groupedBy(items, keyOf) {
   const groups = new Map();
@@ -23813,7 +24143,9 @@ const ENTRY_LEVELS = { PROG: 'event', FUGR: 'function' };
 async function factsOf({ corpus, development, dependencyGraph }) {
   const index = await stored(corpus.index_uri);
   const held = development === undefined ? undefined : await stored(development.development_uri);
-  const graph = dependencyGraph === undefined ? undefined : await stored(dependencyGraph.graph_uri);
+  const graph = dependencyGraph === undefined ? undefined : await dependencyGraphOf(dependencyGraph);
+  /** Where the uses are read whole: the graph, else its overview. */
+  const usesUri = dependencyGraph?.graph_uri ?? dependencyGraph?.overview_uri;
   const root = args.root === undefined ? undefined : index.objects.find((object) => object.depth === 0);
   const idOf = (object) => \`\${object.object_type.slice(0, 4)} \${object.object_name}\`;
   const rootId = root === undefined ? undefined : idOf(root);
@@ -23883,7 +24215,7 @@ async function factsOf({ corpus, development, dependencyGraph }) {
         programs_with_events: unitsOf('PROG').length,
         function_modules: total('FUGR'),
         public_methods: defined.reduce((sum, node) => sum + node.definition.public_methods.length, 0),
-        all: dependencyGraph.graph_uri,
+        all: usesUri,
       };
     }
   }
@@ -23907,10 +24239,10 @@ async function factsOf({ corpus, development, dependencyGraph }) {
         in_development: namesByType(direct.filter((edge) => !outside(edge)).map(({ node }) => node)),
         outside: namesByType(direct.filter(outside).map(({ node }) => node)),
         ...(further.length === 0 ? {} : { by_what_it_reaches: beyond(further) }),
-        all: dependencyGraph.graph_uri,
+        all: usesUri,
       };
     } else if (args.root === undefined) {
-      facts.uses_outside = { objects: beyond(reached.filter((edge) => (nodeOf.get(edge.from).in_development === true || edge.in_development === true) && outside(edge))), all: dependencyGraph.graph_uri };
+      facts.uses_outside = { objects: beyond(reached.filter((edge) => (nodeOf.get(edge.from).in_development === true || edge.in_development === true) && outside(edge))), all: usesUri };
     }
   }
 
@@ -24069,8 +24401,15 @@ return await answer({
     ...(corpus === undefined
       ? {}
       : { index_uri: corpus.index_uri, overview_uri: corpus.overview_uri, candidates_uri: corpus.candidates_uri }),
-    ...(callGraph === undefined ? {} : { call_graph_uri: callGraph.graph_uri, call_overview_uri: callGraph.overview_uri }),
-    ...(dependencyGraph === undefined ? {} : { dependency_graph_uri: dependencyGraph.graph_uri }),
+    ...(callGraph === undefined
+      ? {}
+      : { ...(callGraph.graph_uri === undefined ? {} : { call_graph_uri: callGraph.graph_uri }), call_overview_uri: callGraph.overview_uri }),
+    ...(dependencyGraph === undefined
+      ? {}
+      : {
+          ...(dependencyGraph.graph_uri === undefined ? {} : { dependency_graph_uri: dependencyGraph.graph_uri }),
+          dependency_overview_uri: dependencyGraph.overview_uri,
+        }),
   },
 });
 `,
@@ -24108,7 +24447,7 @@ return await answer({
  * }
  * @output {
  *   "type": "object",
- *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
+ *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). graph_parts, where the store refused that record whole for its bound of one resource (not_stored: graph_not_stored with the store's words; graph_uri is then absent): the URIs of its parts in order, the first the record without its edges, each next { first, last, edges }, the edges first to last of it. The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
  *   "properties": {
  *     "evidence": {"type": "string", "description": "What the run established, from its own counts: what is missing first, where the list comes from and whether it is whole, the sources read, the lines found, and where its knowledge ends."},
  *     "cautions": {"type": "array", "items": {"type": "string"}, "description": "Only where one applies to this result: each with the number of lines it applies to."},
@@ -24116,6 +24455,8 @@ return await answer({
  *     "overview_uri": {"type": "string"},
  *     "gaps_uri": {"type": "string"},
  *     "graph_uri": {"type": "string"},
+ *     "graph_parts": {"type": "array", "items": {"type": "string"}},
+ *     "not_stored": {"type": "array"},
  *     "targets": {"type": "integer"},
  *     "users": {"type": "integer"},
  *     "edges": {"type": "integer"},
@@ -24125,7 +24466,7 @@ return await answer({
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"}
  *   },
- *   "required": ["evidence", "graph_uri", "targets", "users", "edges", "gaps", "boundary", "stored_in", "resources", "next"]
+ *   "required": ["evidence", "targets", "users", "edges", "gaps", "boundary", "stored_in", "resources", "next"]
  * }
  * @calls ReadResource
  * @calls HandlerSystem where_used
@@ -24157,6 +24498,41 @@ function textOf(answer) {
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
     .join('\\n');
+}
+
+/**
+ * Writes \`text\` as a session resource described \`description\` on \`key\`:
+ * { uri }, or { refused } with the store's words where the store refuses it
+ * for its bound of one resource (\`resource_too_large\`, the server operator's
+ * to raise). Any other refusal is an error.
+ */
+async function storedAs(text, description, key) {
+  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const words = textOf(answer);
+  if (!answer.isError) return { uri: JSON.parse(words).uri };
+  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
+  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
+  throw new Error(\`WriteResource: \${words}\`);
+}
+
+/** The gap of a whole graph the store refused: \`held\` names the resources that hold it instead. */
+const notStoredGap = (what, refused, held) => ({
+  code: 'graph_not_stored',
+  message: \`the \${what}, whole, is not stored: \${refused}; \${held} hold all of it\`,
+});
+
+/**
+ * Writes the edges \`edges\` of the record as one part, or, where the store
+ * refuses it, its two halves the same way: the URIs in order. A single edge
+ * the store refuses is an error.
+ */
+async function edgeParts(edges, first = 0) {
+  const last = first + edges.length;
+  const written = await storedAs(JSON.stringify({ targets: label, first: first + 1, last, edges }), \`\${label} / reverse dependency graph, uses \${first + 1} to \${last}\`, 0);
+  if (written.uri !== undefined) return [written.uri];
+  if (edges.length < 2) throw new Error(\`WriteResource refused a use of the reverse dependency graph: \${written.refused}\`);
+  const half = Math.ceil(edges.length / 2);
+  return [...(await edgeParts(edges.slice(0, half), first)), ...(await edgeParts(edges.slice(half), first + half))];
 }
 
 /** The data of \`tool\`'s answer: the structured data, else its text as JSON. Throws on an error. */
@@ -25873,7 +26249,7 @@ const usedTargets = [...usesOf].map(([key, uses]) => {
 const gapsPiece =
   graph.gaps.length === 0 ? undefined : { text: JSON.stringify({ targets: label, gaps: graph.gaps }), description: \`\${label} / gaps of the where-used: what is missing and why\` };
 const graphPiece = { text: JSON.stringify(graph), description: \`\${label} / reverse dependency graph\` };
-pieces.push(...(gapsPiece === undefined ? [] : [gapsPiece]), graphPiece);
+pieces.push(...(gapsPiece === undefined ? [] : [gapsPiece]));
 
 /** Writes a piece on \`key\` and keeps its URI in it. */
 async function write(piece, key) {
@@ -25881,6 +26257,20 @@ async function write(piece, key) {
   piece.uri = uri;
 }
 await inLanes(pieces, write);
+// The record whole, or, where the store refuses it, in parts: the record
+// without its edges first, then its edges in parts the store takes.
+const savedGraph = await storedAs(graphPiece.text, graphPiece.description, 0);
+graphPiece.uri = savedGraph.uri;
+const notStored = savedGraph.refused === undefined ? [] : [notStoredGap('reverse dependency graph', savedGraph.refused, 'its parts, read in order,')];
+let graphParts;
+if (savedGraph.refused !== undefined) {
+  const { edges: _edges, ...head } = graph;
+  const headPart = await storedAs(JSON.stringify(head), \`\${label} / reverse dependency graph without its uses\`, 0);
+  if (headPart.uri === undefined) throw new Error(\`WriteResource refused the reverse dependency graph without its uses: \${headPart.refused}\`);
+  graphParts = [headPart.uri, ...(graph.edges.length === 0 ? [] : await edgeParts(graph.edges))];
+}
+/** Where the record is read: its URI, else the first of its parts. */
+const recordUri = graphPiece.uri ?? graphParts[0];
 
 const single = usedTargets.length === 1 ? usedTargets[0] : undefined;
 let overview;
@@ -25930,7 +26320,7 @@ if (single !== undefined) {
 if (gapsPiece !== undefined) {
   steps.push({ uri: gapsPiece.uri, holds: \`the \${some(graph.gaps.length, 'gap')}: what is missing and why\`, for: 'what is missing from the uses, and why' });
 }
-const recordHolds = \`the whole record for a script, not for reading: \${some(roots.length, 'target')}, \${some(userCount, 'user')}, \${some(edges.length, 'use')} as nodes and edges\${sized(graphPiece.text)}\`;
+const recordHolds = \`the whole record for a script, not for reading: \${some(roots.length, 'target')}, \${some(userCount, 'user')}, \${some(edges.length, 'use')} as nodes and edges\${sized(graphPiece.text)}\${graphParts === undefined ? '' : \`, in \${graphParts.length} parts, read in order: this one without the uses, the next with the uses\`}\`;
 const cautions = cautionsOf();
 return {
   evidence: evidenceOf(),
@@ -25938,17 +26328,17 @@ return {
   ...(single === undefined ? {} : { uses_uri: single.whole.uri }),
   ...(overview === undefined ? {} : { overview_uri: overview.uri }),
   ...(gapsPiece === undefined ? {} : { gaps_uri: gapsPiece.uri }),
-  graph_uri: graphPiece.uri,
+  ...(graphParts === undefined ? { graph_uri: graphPiece.uri } : { graph_parts: graphParts, not_stored: notStored }),
   targets: roots.length,
   users: userCount,
   edges: edges.length,
   gaps: graph.gaps.length,
   boundary: graph.nodes.filter((node) => node.boundary).length,
-  stored_in: \`Stored in \${pieces.length + (overview === undefined ? 0 : 1)} resources of this session; read \${steps[0]?.uri ?? graphPiece.uri} first.\`,
-  resources: [...steps.map(({ uri, holds }) => ({ uri, holds })), { uri: graphPiece.uri, holds: recordHolds }],
+  stored_in: \`Stored in \${pieces.length + (graphParts?.length ?? 1) + (overview === undefined ? 0 : 1)} resources of this session; read \${steps[0]?.uri ?? recordUri} first.\`,
+  resources: [...steps.map(({ uri, holds }) => ({ uri, holds })), { uri: recordUri, holds: recordHolds }],
   next:
     steps.length === 0
-      ? [{ read: graphPiece.uri, for: 'the record of the search: the objects asked for; no use was found' }]
+      ? [{ read: recordUri, for: 'the record of the search: the objects asked for; no use was found' }]
       : steps.map((step) => ({ read: step.uri, for: step.for })),
 };
 `,
@@ -35397,7 +35787,12 @@ its classes; where it also uses that object by name, the one edge has both kinds
 function group's main program (\`SAPL…\`, \`/NS/SAPL…\` in a namespace) stands for its group, and a
 function module for the group whose outline names it, read whole or not.
 
-It returns \`{ graph_uri, nodes, edges, gaps }\`: the URI of the graph and its counts.
+It returns \`{ graph_uri, overview_uri, nodes, edges, gaps }\`: the URIs of the graph and of its
+overview, and counts. Read the overview first, \`<corpus> / dependency graph overview\`: every node with
+\`slice\` — the URI of its slice and its uses and users counted, \`null\` for a node with neither — and
+\`incomplete_units\`. A slice, \`<corpus> / dependency graph of <TYPE> <NAME>\`, holds the node, \`uses\`
+(the edges from it), \`used_by\` (the edges to it) and its \`gaps\`; each edge has \`at\`, its place among
+the graph's edges. The overview and the slices hold the whole graph, so no reader needs it whole.
 
 It writes \`<corpus> / dependency graph\`: JSON \`{ corpus, index_uri, nodes, edges,
 incomplete_units, gaps }\` — a node read whole has its \`units\` by kind, counted, and a class or an
@@ -35408,6 +35803,10 @@ from the corpus, not outside it. A node is
 tell a class from an interface); an edge is \`{ from, to, kinds, sites }\`, each site a unit and its
 line. A line the development modified in a standard object is the development's: its site and the edge have
 \`in_development: true\`, while the object's node stays outside.
+
+Where the store refuses the whole graph for its bound of one resource, the run goes on: \`graph_uri\`
+is absent, \`not_stored\` holds the gap \`graph_not_stored\` with the store's words, and the overview
+says the same.
 
 ## call-graph
 
@@ -35430,7 +35829,9 @@ since its class is known at run time. The dynamic part of a call — a name held
 own line.
 
 It returns \`{ graph_uri, overview_uri, nodes, edges, unresolved, gaps }\`: the URIs of the graph and of
-its overview, and counts. Read the overview first: each object of the corpus with its units, its
+its overview, and counts. Where the store refuses the whole graph for its bound of one resource,
+\`graph_uri\` is absent and \`not_stored\` holds the gap \`graph_not_stored\`; the overview and the slices
+are written as always. Read the overview first: each object of the corpus with its units, its
 calls and its callers counted, the number of its parts not read (\`gaps\`) and the URI of its slice;
 \`unread\`, the objects it calls that the corpus could not read, each with its slice and its gaps; and
 \`outside_uri\`, the objects it calls outside the corpus, each with its slice. A slice is
@@ -35644,7 +36045,9 @@ needed; the whole list is the source for a script, or for a table a script makes
 something is missing, lists what and why. Read the uses or the overview; the graph is for a script.
 
 It also writes the whole record, \`<targets> / reverse dependency graph\` (\`graph_uri\`), \`<targets>\` the
-corpus's name or the first target: JSON \`{ targets, development, lines, nodes, edges, gaps, by_depth }\` (\`lines\`: how the lines were
+corpus's name or the first target — where the store refuses it whole for its bound of one resource,
+in parts instead (\`graph_parts\`, in order: the record without its \`edges\`, then \`{ first, last,
+edges }\` parts, halved until the store takes each), with the gap \`graph_not_stored\` in \`not_stored\`: JSON \`{ targets, development, lines, nodes, edges, gaps, by_depth }\` (\`lines\`: how the lines were
 found, in words; \`by_depth\`: the targets and users of each hop). A node is \`{ id, type, name, package, depth,
 in_development, boundary }\`, a part of a Web Dynpro component named \`<COMPONENT>|<NAME>\`; an edge is
 \`{ target, user, package, include, line, line_in_element?, statement, element, found_by }\`, one per line a user uses
@@ -35721,7 +36124,9 @@ object and what it reaches. For package documentation, give \`packages\` and opt
 
 The script runs \`call-graph\` and \`dependency-graph\` on the corpus index. It returns the
 URIs and counts from each run, including \`development_uri\` for a package scope, and
-\`runs_uri\` for the record of inputs and answers. Read the corpus overview and graphs.
+\`runs_uri\` for the record of inputs and answers: \`call_overview_uri\` and \`dependency_overview_uri\`
+always, \`call_graph_uri\` and \`dependency_graph_uri\` where the store took the graph whole. Read the
+corpus overview and the graphs' overviews; the facts are the same either way.
 Use the \`excerpt\` run in \`next\` to collect evidence lines.
 
 It returns \`facts\`, what a reader needs first, taken from what the runs stored, with no read of SAP
@@ -35769,7 +36174,7 @@ known; one without a place (a use not in code, a line SAP did not give) has the 
 gaps say which lines are missing.
 
 Every answer has its counts and \`runs_uri\`, and the reverse graph URI (\`graph_uri\`) where \`impact\`
-finished. The root branch also returns the corpus URIs; where \`impact\` fails, they stand without a
+finished — its parts (\`graph_parts\`) where the store refused it whole; the facts are the same. The root branch also returns the corpus URIs; where \`impact\` fails, they stand without a
 \`graph_uri\`, with \`failed\` and \`gaps\` as \`explain-development\` has them.
 
 ## composition: explain-development, development, corpus, call-graph, dependency-graph

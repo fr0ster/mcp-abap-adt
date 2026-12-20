@@ -6,7 +6,7 @@
  *   "type": "object",
  *   "description": "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which no tool reads: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",
  *   "properties": {
- *     "documents": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "object": {"type": "string"}, "language": {"type": "string"}, "type": {"enum": ["E", "T"]}}, "required": ["id", "object"]}, "description": "The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (else any)."},
+ *     "documents": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "object": {"type": "string"}, "language": {"type": "string"}, "type": {"enum": ["E", "T"]}}, "required": ["id", "object"]}, "description": "The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (without it: where SQL is read, the newest active version of either, E before T in the same version; in the helper class E, as DOCU_GET reads by default, so a document with a T version only is found by SQL alone)."},
  *     "messages": {"type": "array", "items": {"type": "object", "properties": {"class": {"type": "string"}, "number": {"type": ["integer", "string"]}, "language": {"type": "string"}}, "required": ["class", "number"]}, "description": "Message long texts, each { class, number, language? }: the message class and the message number; read as the document NA <class><number>."},
  *     "language": {"type": "string", "description": "The one-letter SAP language key of every document that names none."},
  *     "package": {"type": "string", "description": "The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package)."},
@@ -229,38 +229,46 @@ async function call(tool, input, key) {
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
 /**
- * The rows of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for `expected` rows and, when SAP counts
- * more than came, reads once more for all of them. A count SAP gave holds
- * over the second read, whatever that one counts: the rows are all there are
- * only when they reach the highest count given. Where they do not,
- * `incomplete` says so, `what` naming what was read.
+ * The rows of an SQL read, or `refused` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for `expected`
+ * rows and, when there are more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows
+ * takes nothing away, and a count SAP gave holds whatever a later read
+ * counts. The rows are all there are only when a read shows it; where none
+ * does, `incomplete` says so, `what` naming what was read.
  */
 async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
   let highest;
+  let best;
   for (;;) {
     const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' }, { session: key ?? 0 });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
-    }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (typeof total === 'number') highest = Math.max(total, highest ?? 0);
-    if (highest === undefined ? listed.length < rows : highest <= listed.length) return { rows: listed };
+    const table = tableOf(answer);
+    if (table.refused !== undefined && best === undefined) return { refused: `${what}: the read was refused: ${table.refused}` };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
     const all = Math.min(highest ?? rows * 2, MOST_ROWS);
-    if (all <= rows) {
-      const of = highest !== undefined ? `${listed.length} of the ${highest} rows SAP counts were read` : `only the first ${listed.length} rows were read`;
-      return { rows: listed, incomplete: `${what}: ${of}` };
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? `${best.length} of the ${highest} rows SAP counts were read` : `only the first ${best.length} rows were read`;
+      const refusal = table.refused === undefined ? '' : `; the read of the rest was refused: ${table.refused}`;
+      return { rows: best, incomplete: `${what}: ${of}${refusal}` };
     }
     rows = all;
   }
@@ -352,11 +360,11 @@ function rowOf(document, row) {
   );
 }
 
-/** The documents by SQL: undefined where the server reads no SQL. */
+/** The documents by SQL: undefined where the server reads no SQL, or refused the headers and no line came. A refused read of the headers loses no line that came: it is a short one, its words said. */
 async function bySql() {
   const headers = asked.map((document) => conditionOf(document, '')).join(' OR ');
   const lines = asked.map((document) => conditionOf(document, 'h~')).join(' OR ');
-  const [versions, texts] = await Promise.all([
+  const [found, texts] = await Promise.all([
     sqlRows(`SELECT id, object, langu, typ, dokversion, dokstate FROM dokhl WHERE ${headers}`, asked.length, 0, 'the documents (DOKHL)'),
     sqlRows(
       `SELECT h~id, h~object, h~langu, h~typ, h~dokversion, l~line, l~dokformat, l~doktext FROM dokhl AS h INNER JOIN doktl AS l ON l~id = h~id AND l~object = h~object AND l~langu = h~langu AND l~typ = h~typ AND l~dokversion = h~dokversion WHERE ( ${lines} ) AND h~dokstate IN ( 'A', 'O' )`,
@@ -365,7 +373,8 @@ async function bySql() {
       'the text lines (DOKTL)',
     ),
   ]);
-  if (versions === undefined || texts === undefined) return undefined;
+  if (texts.refused !== undefined || (found.refused !== undefined && texts.rows.length === 0)) return undefined;
+  const versions = found.refused === undefined ? found : { rows: [], incomplete: found.refused };
   const incomplete = [versions.incomplete, texts.incomplete].filter((each) => each !== undefined);
   const documents = asked.map((document) => {
     const mine = versions.rows.filter((row) => rowOf(document, row));

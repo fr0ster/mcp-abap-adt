@@ -26,6 +26,8 @@ const MAIN = '/sap/bc/adt/programs/programs/zg_main/source/main';
 const INC = '/sap/bc/adt/programs/includes/%2fabc%2finc/source/main';
 const GROUP_FORMS =
   '/sap/bc/adt/functions/groups/%2fabc%2ffoo/includes/%2fabc%2flfoof01/source/main';
+const GROUP_MAIN = '/sap/bc/adt/functions/groups/%2fabc%2ffoo/source/main';
+const NAMED_AS_GROUP = '/sap/bc/adt/programs/includes/%2fabc%2ffoo/source/main';
 const LOCAL = '/sap/bc/adt/oo/classes/zcl_l/includes/definitions';
 
 /** What the corpus could not read, in the form its index lists it. */
@@ -139,7 +141,11 @@ const CORPUS: readonly Entry[] = [
 ];
 
 /** The corpus above in the store of `server`: the URI of its index. */
-function seeded(server: FixtureServer, gaps: JsonValue = GAPS): string {
+function seeded(
+  server: FixtureServer,
+  gaps: JsonValue = GAPS,
+  corpus: readonly Entry[] = CORPUS,
+): string {
   const put = (uri: string, text: string): string => {
     server.resources.set(uri, {
       uri,
@@ -149,7 +155,7 @@ function seeded(server: FixtureServer, gaps: JsonValue = GAPS): string {
     });
     return uri;
   };
-  const objects = CORPUS.map((entry, at): JsonValue => {
+  const objects = corpus.map((entry, at): JsonValue => {
     const units = entry.units.map((unit, place): JsonValue => {
       const id = `${entry.type.slice(0, 4)} ${entry.name} / ${unit.level} ${unit.part}`;
       return {
@@ -165,6 +171,7 @@ function seeded(server: FixtureServer, gaps: JsonValue = GAPS): string {
         part: unit.part,
         name: unit.part,
         complete: true,
+        ...(unit.level === 'method' ? { class: entry.name } : {}),
         segments: [...unit.segments],
       };
     });
@@ -227,14 +234,64 @@ function held(server: FixtureServer, uri: JsonValue | undefined): JsonObject {
 async function graphOf(
   set: SetName,
   name: string,
-): Promise<{ graph: JsonObject; answer: JsonObject }> {
+  gaps: JsonValue = GAPS,
+  corpus: readonly Entry[] = CORPUS,
+): Promise<{ graph: JsonObject; answer: JsonObject; server: FixtureServer }> {
   const server = new FixtureServer();
-  const index = seeded(server);
+  const index = seeded(server, gaps, corpus);
   const answer = objectOf(
     await runScript(codeOf(set, name), { index }, server),
   );
-  return { graph: held(server, answer.graph_uri), answer };
+  return { graph: held(server, answer.graph_uri), answer, server };
 }
+
+/** A class that calls what the corpus could not read, and what lies outside it. */
+const CALLER: readonly Entry[] = [
+  {
+    type: 'CLAS/OC',
+    name: 'ZCL_C',
+    elements: [
+      { type: 'CLAS/OM', name: 'LOST', scope: [] },
+      { type: 'CLAS/OLD', name: 'LOST_TOO', scope: ['LCL'] },
+    ],
+    units: [
+      {
+        level: 'method',
+        part: 'RUN',
+        text: [
+          'METHOD run.',
+          '  zcl_gone=>run( ).',
+          '  PERFORM f IN PROGRAM zprog_gone.',
+          '  PERFORM f IN PROGRAM /abc/saplgone.',
+          "  CALL FUNCTION 'Z_UNFOUND'.",
+          '  zcl_unfound=>run( ).',
+          '  zcl_c=>lost( ).',
+          '  me->lost( ).',
+          '  lost( ).',
+          '  lcl=>lost_too( ).',
+          '  zcl_elsewhere=>run( ).',
+          'ENDMETHOD.',
+        ],
+        segments: whole('/sap/bc/adt/oo/classes/zcl_c/source/main', 12),
+      },
+    ],
+  },
+];
+const failed = (type: string, name: string): JsonObject => ({
+  object_type: type,
+  object_name: name,
+  code: 'read_failed',
+  message: 'no authorization',
+});
+const CALLER_GAPS: JsonObject[] = [
+  failed('CLAS/OC', 'ZCL_GONE'),
+  failed('PROG/P', 'ZPROG_GONE'),
+  failed('FUGR/F', '/ABC/GONE'),
+  { name: 'Z_UNFOUND', code: 'search_failed', message: 'timeout' },
+  { name: 'ZCL_UNFOUND', code: 'search_failed', message: 'timeout' },
+  { ...failed('CLAS/OC', 'ZCL_C'), part: 'LOST', code: 'not_read' },
+  { ...failed('CLAS/OC', 'ZCL_C'), part: 'LOST_TOO', code: 'not_read' },
+];
 
 const edgeTo = (graph: JsonObject, from: string, to: string) =>
   listOf(graph.edges).find((edge) => edge.from === from && edge.to === to);
@@ -253,6 +310,117 @@ for (const set of SETS) {
         );
       });
     }
+
+    it('call-graph marks a target the corpus could not read unread, not outside: its node, the overview, the slices', async () => {
+      const { graph, answer, server } = await graphOf(
+        set,
+        'call-graph',
+        CALLER_GAPS,
+        CALLER,
+      );
+      const targets = listOf(graph.nodes).filter(
+        (node) => node.in_corpus === false,
+      );
+      assert.deepEqual(
+        targets.map((node) => [node.id, node.unread ?? false]),
+        [
+          ['CLAS ZCL_GONE / method RUN', true],
+          ['PROG ZPROG_GONE / form F', true],
+          ['FUGR /ABC/GONE / form F', true],
+          ['function Z_UNFOUND', true],
+          ['ZCL_UNFOUND / method RUN', true],
+          ['CLAS ZCL_C / method LOST', true],
+          ['CLAS ZCL_C / method LCL=>LOST_TOO', true],
+          ['ZCL_ELSEWHERE / method RUN', false],
+        ],
+      );
+      assert.deepEqual(
+        listOf(
+          edgeTo(graph, 'CLAS ZCL_C / method RUN', 'CLAS ZCL_C / method LOST')
+            ?.sites,
+        ).map((site) => site.line),
+        [7, 8, 9],
+      );
+      assert.deepEqual(graph.unresolved, []);
+      const overview = held(server, answer.overview_uri);
+      assert.deepEqual(
+        listOf(overview.objects).map((each) => [each.object, each.gaps]),
+        [['CLAS ZCL_C', 2]],
+      );
+      assert.deepEqual(
+        listOf(overview.unread).map((each) => [
+          each.object,
+          each.called_by,
+          listOf(each.gaps).map((gap) => gap.message),
+        ]),
+        [
+          ['CLAS ZCL_GONE', 1, ['no authorization']],
+          ['PROG ZPROG_GONE', 1, ['no authorization']],
+          ['FUGR /ABC/GONE', 1, ['no authorization']],
+          ['function Z_UNFOUND', 1, ['timeout']],
+          ['ZCL_UNFOUND', 1, ['timeout']],
+        ],
+      );
+      assert.deepEqual(
+        listOf(held(server, overview.outside_uri).objects).map(
+          (each) => each.object,
+        ),
+        ['ZCL_ELSEWHERE'],
+      );
+      // The slice of the unread object, and the caller's.
+      const gone = held(server, listOf(overview.unread)[0]?.uri);
+      assert.equal(gone.unread, true);
+      assert.deepEqual(gone.gaps, [CALLER_GAPS[0] ?? null]);
+      const caller = held(server, listOf(overview.objects)[0]?.uri);
+      assert.equal(caller.unread, undefined);
+      assert.deepEqual(caller.gaps, CALLER_GAPS);
+      assert.deepEqual(
+        listOf(caller.calls).map((each) => each.unread ?? false),
+        [true, true, true, true, true, true, true, false],
+      );
+    });
+
+    it('dependency-graph marks a target the corpus could not read unread, not outside', async () => {
+      const { graph } = await graphOf(
+        set,
+        'dependency-graph',
+        CALLER_GAPS,
+        CALLER,
+      );
+      assert.deepEqual(
+        listOf(graph.nodes)
+          .filter((node) => node.in_corpus === false)
+          .map((node) => [node.id, node.type, node.unread ?? false]),
+        [
+          ['CLAS ZCL_GONE', 'CLAS', true],
+          ['PROG ZPROG_GONE', 'PROG', true],
+          ['FUGR /ABC/GONE', 'FUGR', true],
+          ['FUNC Z_UNFOUND', 'FUNC', true],
+          ['ZCL_UNFOUND', null, true],
+          ['ZCL_ELSEWHERE', null, false],
+        ],
+      );
+    });
+
+    it('dependency-graph marks what an enhancement changes or is implemented by unread where it was not read', async () => {
+      const { graph } = await graphOf(
+        set,
+        'dependency-graph',
+        [failed('PROG/P', 'ZG_MAIN'), failed('CLAS/OC', 'ZCL_L')],
+        CORPUS.filter((entry) => entry.name === 'ZENH').map((entry) => ({
+          ...entry,
+          units: [],
+        })),
+      );
+      assert.deepEqual(
+        listOf(graph.nodes).map((node) => [node.id, node.unread ?? false]),
+        [
+          ['ENHO ZENH', false],
+          ['PROG ZG_MAIN', true],
+          ['CLAS ZCL_L', true],
+        ],
+      );
+    });
 
     it('call-graph gives each call its line, its include and the line there, an unresolved one too', async () => {
       const { graph } = await graphOf(set, 'call-graph');
@@ -339,6 +507,52 @@ for (const set of SETS) {
         );
       });
     }
+
+    it('an include is named by its own name, never by its group’s or class’s', async () => {
+      const server = new FixtureServer();
+      const unit = (part: string, include: string): Unit => ({
+        level: 'form',
+        part,
+        text: [`FORM ${part}.`, 'ENDFORM.'],
+        segments: whole(include, 2),
+      });
+      const index = seeded(
+        server,
+        [],
+        [
+          {
+            type: 'FUGR/F',
+            name: '/ABC/FOO',
+            units: [
+              unit('IN_INCLUDE', GROUP_FORMS),
+              unit('IN_MAIN', GROUP_MAIN),
+              unit('IN_PROGRAM', NAMED_AS_GROUP),
+              unit('IN_CLASS', LOCAL),
+              unit('IN_BARE', '/ABC/BARE'),
+            ],
+          },
+        ],
+      );
+      const found = async (include: string) => {
+        const answer = objectOf(
+          await runScript(
+            codeOf(set, 'excerpt'),
+            { index, take: [{ include }] },
+            server,
+          ),
+        );
+        return listOf(held(server, answer.excerpts_uri).excerpts).map((each) =>
+          String(each.unit).split(' ').at(-1),
+        );
+      };
+      assert.deepEqual(await found('/ABC/FOO'), ['IN_PROGRAM']);
+      assert.deepEqual(await found('/ABC/SAPLFOO'), ['IN_MAIN']);
+      assert.deepEqual(await found(GROUP_MAIN), ['IN_MAIN']);
+      assert.deepEqual(await found('ZCL_L'), []);
+      assert.deepEqual(await found('definitions'), ['IN_CLASS']);
+      assert.deepEqual(await found('/abc/bare'), ['IN_BARE']);
+      assert.deepEqual(await found('bare'), []);
+    });
 
     it('no include is named by a word every address holds', async () => {
       const server = new FixtureServer();

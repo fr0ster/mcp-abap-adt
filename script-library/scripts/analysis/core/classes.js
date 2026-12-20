@@ -617,8 +617,28 @@ function unitsOf(each) {
   const { name, elements, texts } = each;
   const units = [];
   const gaps = [...each.gaps];
-  /** Whether the lines of `range` are in the source read of include `kind`. */
-  const isRead = (kind, range) => !each.unreadIncludes.has(kind) && range.last <= texts[kind].length;
+  /**
+   * The lines of `ranges` (each with its include's `kind`) the sources read
+   * hold, and those they do not: a range the source ends in is in both, cut
+   * at its last line.
+   */
+  const cutAtSource = (ranges) => {
+    const held = [];
+    const missing = [];
+    for (const range of ranges) {
+      const lines = texts[range.kind];
+      // The text after the last line break is no line that came.
+      const came = lines.at(-1) === '' ? lines.length - 1 : lines.length;
+      if (each.unreadIncludes.has(range.kind)) missing.push(range);
+      else if (range.last <= came) held.push(range);
+      else if (range.first > came) missing.push(range);
+      else {
+        held.push({ ...range, last: came });
+        missing.push({ ...range, first: came + 1 });
+      }
+    }
+    return { held, missing };
+  };
   /** Names the ranges of a unit that were not read among the class's gaps. */
   const unreadLines = (part, ranges) => {
     if (ranges.length === 0) return;
@@ -630,8 +650,8 @@ function unitsOf(each) {
     const segments = [];
     const pieces = [];
     let unitLine = 1;
-    unreadLines(`${level} ${part}`, ranges.filter((range) => !isRead(include, range)).map((range) => ({ ...range, kind: include })));
-    const held = ranges.filter((range) => isRead(include, range));
+    const { held, missing } = cutAtSource(ranges.map((range) => ({ ...range, kind: include })));
+    unreadLines(`${level} ${part}`, missing);
     if (held.length === 0) return;
     for (const range of held) {
       pieces.push(slice(lines, range.first, range.last));
@@ -645,7 +665,7 @@ function unitsOf(each) {
       include,
       text: pieces.join('\n'),
       lines: unitLine - 1,
-      complete: held.length === ranges.length,
+      complete: missing.length === 0,
       segments,
     });
   };
@@ -675,7 +695,7 @@ function unitsOf(each) {
   for (const local of locals.values()) {
     local.ranges.sort((a, b) => (a.side === b.side ? 0 : a.side === 'definition' ? -1 : 1));
     const definition = local.ranges.find((range) => range.side === 'definition') ?? local.ranges[0];
-    const declared = isRead(definition.kind, definition);
+    const declared = cutAtSource([definition]).held.length > 0;
     const head = declared ? statementAt(texts[definition.kind], definition.first) : { text: 'its definition was not read' };
     const words = wordsOf(head.text);
     const forTesting = wordAfter(words, 'FOR') === 'TESTING';
@@ -686,8 +706,8 @@ function unitsOf(each) {
     local.for_testing = forTesting;
     for (const range of local.ranges) covered[range.kind].push(range);
     // A unit's ranges may sit in two includes: each segment names its own.
-    unreadLines(`${local.level} ${local.name}`, local.ranges.filter((range) => !isRead(range.kind, range)));
-    const held = local.ranges.filter((range) => isRead(range.kind, range));
+    const { held, missing } = cutAtSource(local.ranges);
+    unreadLines(`${local.level} ${local.name}`, missing);
     if (held.length === 0) continue;
     const lines = [];
     const segments = [];
@@ -704,7 +724,7 @@ function unitsOf(each) {
       include: definition.kind,
       text: lines.join('\n'),
       lines: unitLine - 1,
-      complete: held.length === local.ranges.length,
+      complete: missing.length === 0,
       segments,
     });
   }
@@ -798,7 +818,7 @@ function overviewOf(each, uris, interfaceUris) {
   const friends = elements.filter((element) => element.type === 'CLAS/OF').map((element) => element.name.toUpperCase());
   out.push(`friends: ${friends.length === 0 ? 'none' : friends.map((friend) => `${friend}${given(friend)}`).join(', ')}`);
   if (definitionUnit !== undefined) {
-    out.push(`definition (all sections, ${definitionUnit.lines} lines; "line N" below is its line N): ${uris.get(definitionUnit.unit)}`);
+    out.push(`definition (${definitionUnit.complete ? 'all sections' : 'incomplete'}, ${definitionUnit.lines} lines; "line N" below is its line N): ${uris.get(definitionUnit.unit)}`);
   }
   const ofKind = (kind) => components.filter((component) => component.kind === kind);
   const where = (component) => `line ${lineInDefinition(component.line)}`;
@@ -858,7 +878,7 @@ function overviewOf(each, uris, interfaceUris) {
   const code = (methodName) => {
     const unit = units.find((each) => each.level === 'method' && each.part === methodName);
     if (unit === undefined && implementations.has(methodName)) return 'its code was not read (see gaps)';
-    return unit === undefined ? 'no implementation in the class' : `code (${unit.lines} lines): ${uris.get(unit.unit)}`;
+    return unit === undefined ? 'no implementation in the class' : `${unit.complete ? 'code' : 'incomplete code'} (${unit.lines} lines): ${uris.get(unit.unit)}`;
   };
   const listedMethods = new Set();
   for (const component of ofKind('method')) {

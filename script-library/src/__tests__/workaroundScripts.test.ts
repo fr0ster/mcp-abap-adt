@@ -1270,6 +1270,25 @@ class WorkaroundServer extends ClassRunServer {
   }
 }
 
+/** An SQL read answered by `reply`, from its statement and how often it was asked before. */
+class ReplyingServer extends WorkaroundServer {
+  constructor(
+    set: SetName,
+    output: string,
+    private readonly reply: (statement: string, before: number) => McpResult,
+  ) {
+    super(set, undefined, output, () => []);
+  }
+
+  override async answer(name: string, args: JsonValue): Promise<McpResult> {
+    if (name !== SQL_TOOL[this.setName]) return super.answer(name, args);
+    const statement = field(args, 'sql_query') ?? '';
+    const before = this.statements.filter((each) => each === statement).length;
+    this.statements.push(statement);
+    return this.reply(statement, before);
+  }
+}
+
 /** An SQL read whose first answer counts 5000 rows and serves none, and whose next answers `second`. */
 class ForgetfulServer extends WorkaroundServer {
   constructor(
@@ -3517,6 +3536,202 @@ for (const set of SETS) {
           ['ZMSG001', false],
         ],
       );
+    });
+
+    it('rows a first read brought are kept where the second is refused or shorter, in every script that reads SQL', async () => {
+      const key = { ID: 'DE', OBJECT: 'ZX', LANGU: 'E', TYP: 'E' };
+      const cases: ReadonlyArray<
+        readonly [
+          string,
+          JsonObject,
+          JsonObject,
+          string,
+          (answer: JsonObject) => boolean,
+        ]
+      > = [
+        [
+          'read-application-logs',
+          { lognumbers: ['7'] },
+          { LOGNUMBER: '00000000000000000007' },
+          'RAL:END',
+          (answer) => objectsOf(answer.logs)[0]?.missing === undefined,
+        ],
+        [
+          'read-class-enhancement',
+          { class: 'ZCL_X' },
+          { ENHNAME: 'ZENH_X' },
+          OUTPUT,
+          (answer) => objectsOf(answer.includes).length === 3,
+        ],
+        [
+          'read-documentation',
+          { language: 'E', documents: [{ id: 'DE', object: 'ZX' }] },
+          {
+            ...key,
+            DOKVERSION: '0001',
+            DOKSTATE: 'A',
+            LINE: '1',
+            DOKFORMAT: '*',
+            DOKTEXT: 'text',
+          },
+          '',
+          (answer) =>
+            listOf(objectsOf(answer.documents)[0] ?? {}, 'lines').length > 0,
+        ],
+        [
+          'read-job-logs',
+          { jobs: [{ name: 'Z_JOB', count: '12345678' }] },
+          { JOBNAME: 'Z_JOB', JOBCOUNT: '12345678', STATUS: 'F' },
+          'RJL:J0;0\nRJL:END',
+          (answer) => objectsOf(answer.jobs)[0]?.status !== undefined,
+        ],
+        [
+          'read-sapscript-texts',
+          { texts: [{ object: 'TEXT', name: 'Z*', id: 'ST' }] },
+          { TDOBJECT: 'TEXT', TDNAME: 'ZT', TDID: 'ST', TDSPRAS: 'E' },
+          'RST:X0;TEXT;ST;E;;;ZT\nRST:END',
+          (answer) => objectsOf(answer.texts)[0]?.name === 'ZT',
+        ],
+        [
+          'read-transport-keys',
+          { requests: ['K900001'] },
+          { TRKORR: 'K900001', STRKORR: '', AS4POS: '1', TABKEY: '100' },
+          '',
+          (answer) => objectsOf(objectsOf(answer.requests)[0]?.keys).length > 0,
+        ],
+      ];
+      for (const [script, args, row, output, kept] of cases) {
+        for (const counted of [true, false]) {
+          for (const second of [
+            refused('no more'),
+            ok({ rows: [] }),
+            ok({ rows: [], total_rows: 0 }),
+          ]) {
+            // As many rows as were asked for, so a second read follows.
+            const server = new ReplyingServer(set, output, (_, before) =>
+              before > 0
+                ? second
+                : ok({
+                    rows: Array.from({ length: 20 }, () => row),
+                    ...(counted ? { total_rows: 5000 } : {}),
+                  }),
+            );
+            const answer = objectOf(
+              await runStored(codeOf(set, script), args, server),
+            );
+            const label = `${script}, counted ${counted}, ${JSON.stringify(second)}`;
+            assert.ok(kept(answer), `${label}: ${JSON.stringify(answer)}`);
+            const said = JSON.stringify(answer.incomplete) ?? '';
+            assert.ok(
+              said.includes(
+                counted
+                  ? '20 of the 5000 rows SAP counts were read'
+                  : 'only the first 20 rows were read',
+              ),
+              `${label}: ${said}`,
+            );
+            assert.equal(said.includes('no more'), second.isError === true);
+          }
+        }
+      }
+    });
+
+    it('read-transport-keys: keys that came are answered where the read of the requests was refused, which is said', async () => {
+      const server = new ReplyingServer(set, 'RTK:END', (statement) =>
+        statement.startsWith('SELECT trkorr')
+          ? refused('no authorization for E070')
+          : ok({
+              rows: [
+                {
+                  TRKORR: 'K900001',
+                  STRKORR: '',
+                  AS4POS: '1',
+                  TABKEY: '100',
+                },
+              ],
+              total_rows: 1,
+            }),
+      );
+      const answer = objectOf(
+        await runStored(
+          codeOf(set, 'read-transport-keys'),
+          { requests: ['K900001'] },
+          server,
+        ),
+      );
+      assert.equal(answer.route, 'sql');
+      assert.equal(server.sources.length, 0);
+      const said =
+        'the requests (E070): the read was refused: no authorization for E070';
+      assert.deepEqual(answer.incomplete, [said]);
+      const request = objectsOf(answer.requests)[0];
+      assert.equal(objectsOf(request?.keys)[0]?.key, '100');
+      assert.equal(
+        request?.incomplete,
+        `the request itself was not among the rows read; ${said}`,
+      );
+    });
+
+    it('read-documentation: text that came is answered where the read of the headers was refused, which is said', async () => {
+      const server = new ReplyingServer(set, 'RDO:END', (statement) =>
+        statement.startsWith('SELECT h~id')
+          ? ok({
+              rows: [
+                {
+                  ID: 'DE',
+                  OBJECT: 'ZX',
+                  LANGU: 'E',
+                  TYP: 'E',
+                  DOKVERSION: '0002',
+                  LINE: '1',
+                  DOKFORMAT: '*',
+                  DOKTEXT: 'text',
+                },
+              ],
+              total_rows: 1,
+            })
+          : refused('no authorization for DOKHL'),
+      );
+      const answer = objectOf(
+        await runStored(
+          codeOf(set, 'read-documentation'),
+          { language: 'E', documents: [{ id: 'DE', object: 'ZX' }] },
+          server,
+        ),
+      );
+      assert.equal(answer.route, 'sql');
+      const said =
+        'the documents (DOKHL): the read was refused: no authorization for DOKHL';
+      assert.deepEqual(answer.incomplete, [said]);
+      const document = objectsOf(answer.documents)[0];
+      assert.deepEqual(document?.lines, ['*  text']);
+      assert.equal(
+        document?.incomplete,
+        `the newest active version could not be established; ${said}`,
+      );
+    });
+
+    it('where the read of the headers was refused and nothing else came, the helper class reads', async () => {
+      const cases: ReadonlyArray<readonly [string, JsonObject, string]> = [
+        ['read-transport-keys', { requests: ['K900001'] }, 'RTK:END'],
+        [
+          'read-documentation',
+          { language: 'E', documents: [{ id: 'DE', object: 'ZX' }] },
+          'RDO:D0;4;;00000;\nRDO:END',
+        ],
+      ];
+      for (const [script, args, output] of cases) {
+        const server = new ReplyingServer(set, output, (statement) =>
+          statement.startsWith('SELECT trkorr') ||
+          statement.startsWith('SELECT id')
+            ? refused('no')
+            : ok({ rows: [], total_rows: 0 }),
+        );
+        const answer = objectOf(
+          await runStored(codeOf(set, script), args, server),
+        );
+        assert.equal(answer.route, 'helper-class', script);
+      }
     });
   });
 }

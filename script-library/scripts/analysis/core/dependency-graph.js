@@ -13,7 +13,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, gaps what the corpus could not read, as its index lists it; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "nodes": {"type": "integer"},
@@ -346,6 +346,21 @@ const units = objectData.flatMap((data) => data.units);
 const incompleteUnits = units.filter((unit) => !unit.complete).map((unit) => unit.unit);
 /** What the corpus could not read, as its index lists it: a target among them is no object outside. */
 const gaps = index.gaps ?? [];
+/**
+ * What the corpus could not read, by the node id of the object a gap names:
+ * one not read at all, or parts of one that was. An object the corpus
+ * looked up by name alone and did not get is in `unresolvedNames`.
+ */
+const gapsOf = new Map();
+const unresolvedNames = new Map();
+for (const gap of gaps) {
+  if (typeof gap.object_type === 'string' && typeof gap.object_name === 'string') {
+    const id = objectId(gap.object_type, gap.object_name);
+    gapsOf.set(id, [...(gapsOf.get(id) ?? []), gap]);
+  } else if (typeof gap.name === 'string') {
+    unresolvedNames.set(gap.name, gap);
+  }
+}
 
 // ---- what a statement uses ------------------------------------------------
 
@@ -464,6 +479,15 @@ function groupOfProgram(name) {
   return own.startsWith('SAPL') && own.length > 4 ? name.slice(0, cut) + own.slice(4) : undefined;
 }
 
+/** Whether the corpus wanted the object `id` and could not read it: no object outside. */
+const isUnread = (id) => nodes.get(id)?.in_corpus !== true && gapsOf.has(id);
+
+/** The node `id` of an object not in the corpus, made once; `unread` where the corpus could not read it. */
+function notInCorpus(id, fields, unread) {
+  if (!nodes.has(id)) nodes.set(id, { id, ...fields, in_corpus: false, ...(unread ? { unread: true } : {}) });
+  return nodes.get(id);
+}
+
 /** The node a use of `name` by `kind` reaches: an object of a type the use permits. */
 function target(kind, name) {
   if (kind === 'function') {
@@ -479,10 +503,15 @@ function target(kind, name) {
     const found = nodes.get(`${type} ${name}`);
     if (found?.in_corpus) return found;
   }
+  for (const type of types) {
+    if (isUnread(`${type} ${name}`)) return notInCorpus(`${type} ${name}`, { type, name }, true);
+  }
+  const group = kind === 'perform' ? groupOfProgram(name) : undefined;
+  if (group !== undefined && isUnread(`FUGR ${group}`)) return notInCorpus(`FUGR ${group}`, { type: 'FUGR', name: group }, true);
   const type = KIND_TYPES[kind]?.[0] ?? null;
-  const id = type === null ? name : `${type} ${name}`;
-  if (!nodes.has(id)) nodes.set(id, { id, type, name, in_corpus: false });
-  return nodes.get(id);
+  // A class, an interface and a function module the corpus looked for by name.
+  const looked = types !== KIND_TYPES.submit && types !== KIND_TYPES.perform && types !== KIND_TYPES.include;
+  return notInCorpus(type === null ? name : `${type} ${name}`, { type, name }, looked && unresolvedNames.has(name));
 }
 
 const edges = new Map();
@@ -535,9 +564,7 @@ for (const object of index.objects) {
   const type = object.changes.slice(0, cut);
   const name = object.changes.slice(cut + 1);
   const to = objectId(type, name);
-  if (!nodes.has(to)) {
-    nodes.set(to, { id: to, type: type.slice(0, 4), name, in_corpus: false, in_development: false, boundary: true });
-  }
+  notInCorpus(to, { type: type.slice(0, 4), name, in_development: false, boundary: true }, isUnread(to));
   const from = objectId(object.object_type, object.object_name);
   edgeOf(from, to, 'enhancement');
 }
@@ -548,9 +575,7 @@ for (const object of index.objects) {
   for (const implementation of object.implementation) {
     const cut = implementation.indexOf(' ');
     const to = objectId(implementation.slice(0, cut), implementation.slice(cut + 1));
-    if (!nodes.has(to)) {
-      nodes.set(to, { id: to, type: to.slice(0, 4), name: implementation.slice(cut + 1), in_corpus: false, in_development: true, boundary: false });
-    }
+    notInCorpus(to, { type: to.slice(0, 4), name: implementation.slice(cut + 1), in_development: true, boundary: false }, isUnread(to));
     edgeOf(from, to, 'implementation');
   }
 }

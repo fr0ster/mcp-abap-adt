@@ -385,7 +385,7 @@ Read the logs no tool reads: application log messages (SLG1) and background job 
 Read the long texts no tool reads: object documentation and message long texts (SE61), and SAPscript texts (SO10 and the long texts of documents), through a helper class. One run of the library script read-documentation.js.
 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
-- `documents`: The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (else any).
+- `documents`: The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (without it: where SQL is read, the newest active version of either, E before T in the same version; in the helper class E, as DOCU_GET reads by default, so a document with a T version only is found by SQL alone).
 - `messages`: Message long texts, each { class, number, language? }: the message class and the message number; read as the document NA <class><number>.
 - `language`: The one-letter SAP language key of every document that names none.
 - `package`: The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).

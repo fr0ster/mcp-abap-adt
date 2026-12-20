@@ -548,6 +548,92 @@ for (const set of SETS) {
       );
     });
 
+    it('a unit the source read ends in keeps the lines that came, at their places; the rest is the gap', async () => {
+      // Cut in NEXT_ID (47-49), then in a local class of the test include.
+      for (const ending of [[], ['']]) {
+        const server = new ClassesServer({
+          ZCL_FIX_ORDER: { main: [...ORDER_MAIN.slice(0, 48), ...ending] },
+        });
+        await classesOf(set, server);
+        assert.equal(
+          described(
+            server,
+            'CLAS ZCL_FIX_ORDER / method NEXT_ID: incomplete code',
+          ),
+          lines(ORDER_MAIN, 47, 48),
+        );
+        const unit = listOf(
+          objectOf(
+            JSON.parse(
+              described(
+                server,
+                'CLAS ZCL_FIX_ORDER / object ZCL_FIX_ORDER: units',
+              ),
+            ),
+          ).units,
+        )
+          .map(objectOf)
+          .find((each) => each.part === 'NEXT_ID');
+        assert.equal(unit?.complete, false);
+        assert.deepEqual(
+          listOf(unit?.segments)
+            .map(objectOf)
+            .map((each) => [each.first_line, each.last_line, each.unit_line]),
+          [[47, 48, 1]],
+        );
+        const overview = described(
+          server,
+          'CLAS ZCL_FIX_ORDER / overview: declarations and code, each line with the URI of its resource',
+        );
+        assert.deepEqual(sectionOf(overview, 'gaps:'), [
+          '  method NEXT_ID: not read (main 49-49)',
+        ]);
+        assert.ok(
+          lineOf(overview, 'private static next_id').includes(
+            '— incomplete code (2 lines): ',
+          ),
+          overview,
+        );
+      }
+    });
+
+    it('a local class and a definition cut in the middle keep what came', async () => {
+      const server = new ClassesServer({
+        ZCL_FIX_ORDER: {
+          main: ORDER_MAIN.slice(0, 10),
+          implementations: ORDER_IMPLEMENTATIONS.slice(0, 3),
+        },
+      });
+      await classesOf(set, server);
+      assert.equal(
+        described(
+          server,
+          'CLAS ZCL_FIX_ORDER / local class LCL_COUNTER: incomplete code',
+        ),
+        `${lines(ORDER_DEFINITIONS, 2, 5)}\n${lines(ORDER_IMPLEMENTATIONS, 1, 3)}`,
+      );
+      assert.ok(
+        described(
+          server,
+          'CLAS ZCL_FIX_ORDER / definition ZCL_FIX_ORDER: incomplete code',
+        ).endsWith(ORDER_MAIN[9] ?? '-'),
+      );
+      const overview = described(
+        server,
+        'CLAS ZCL_FIX_ORDER / overview: declarations and code, each line with the URI of its resource',
+      );
+      assert.ok(
+        lineOf(overview, 'definition (').startsWith('definition (incomplete, '),
+        overview,
+      );
+      assert.ok(
+        sectionOf(overview, 'gaps:').includes(
+          '  local class LCL_COUNTER: not read (local implementations 4-5)',
+        ),
+        overview,
+      );
+    });
+
     it('reads no source twice over the served outline: one read per include, each side of each block its own', async () => {
       const connection = world();
       const server = new ServedClass(connection);

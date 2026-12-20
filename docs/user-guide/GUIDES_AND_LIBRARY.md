@@ -508,7 +508,7 @@ It writes `<corpus> / dependency graph`: JSON `{ corpus, index_uri, nodes, edges
 incomplete_units, gaps }` — `incomplete_units` the units the corpus could not read whole, read as far
 as they go; `gaps` what it could not read, as its index lists it: an object named there is missing
 from the corpus, not outside it. A node is
-`{ id, type, name, in_corpus }` (`id` `<TYPE> <NAME>`, or the name alone where the code does not
+`{ id, type, name, in_corpus, unread? }` (`unread: true` an object the corpus could not read; `id` `<TYPE> <NAME>`, or the name alone where the code does not
 tell a class from an interface); an edge is `{ from, to, kinds, sites }`, each site a unit and its
 line.
 
@@ -534,16 +534,20 @@ own line.
 
 It returns `{ graph_uri, overview_uri, nodes, edges, unresolved, gaps }`: the URIs of the graph and of
 its overview, and counts. Read the overview first: each object of the corpus with its units, its
-calls and its callers counted and the URI of its slice (and `outside_uri`, the objects it calls but
-did not read, each with its slice), `<corpus> / call graph of <TYPE> <OBJECT>: its calls and
-its callers` — JSON `{ object, units, calls, called_by }`, the edges from its units and to them
-(unresolved calls marked). "Who calls X" is one read of X's slice, not of the whole graph.
+calls and its callers counted, the number of its parts not read (`gaps`) and the URI of its slice;
+`unread`, the objects it calls that the corpus could not read, each with its slice and its gaps; and
+`outside_uri`, the objects it calls outside the corpus, each with its slice. A slice is
+`<corpus> / call graph of <TYPE> <OBJECT>: its calls and its callers` — JSON
+`{ object, units, calls, called_by, unread?, gaps? }`, the edges from its units and to them
+(unresolved calls and calls of an unread target marked), `gaps` what was not read of it and of what
+it calls. "Who calls X" is one read of X's slice, not of the whole graph.
 
 It writes `<corpus> / call graph`: JSON `{ corpus, index_uri, nodes, edges, unresolved,
 incomplete_units, gaps }`, `gaps` what the corpus could not read, as its index lists it. A node is a unit, `{ id, object_type, object_name, level, part, uri, in_corpus,
 complete }`, its `id` the unit's
 description up to the colon (`CLAS ZCL_X / method RUN`); a target outside the corpus is a node with
-`in_corpus: false` and no URI. An edge is `{ from, to, kind, sites }`, each site a call: `{ line, include, include_line }`, the line
+`in_corpus: false` and no URI; one the corpus could not read, an object or a unit its `gaps` name,
+has `unread: true` too. An edge is `{ from, to, kind, sites }`, each site a call: `{ line, include, include_line }`, the line
 of the unit, the include it is in and the line there; an unresolved call carries the same.
 
 #### excerpt
@@ -872,7 +876,10 @@ is answered `missing`.
 
 - **`documents`** (optional): each `{ id, object, language?, type? }` — `id` the document class (`DE`
   data element, `FU` function module, `CL` class, `NA` message long text, …), `object` its name as
-  SE61 keeps it, `language` a one-letter SAP language key, `type` `E` or `T`.
+  SE61 keeps it, `language` a one-letter SAP language key, `type` `E` or `T`. Without a `type` the
+  route decides: the SQL read takes the newest active version of either type (`E` before `T` in the
+  same version), the helper class reads `E`, as `DOCU_GET` does by default — a document with a `T`
+  version only is found by SQL alone, so name the type where it matters.
 - **`messages`** (optional): message long texts, each `{ class, number, language? }`; read as the
   document `NA` `<class><number>`.
 - **`language`** (optional): the one-letter SAP language key of every document that names none.

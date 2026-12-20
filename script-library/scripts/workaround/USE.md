@@ -145,7 +145,10 @@ is answered `missing`.
 
 - **`documents`** (optional): each `{ id, object, language?, type? }` — `id` the document class (`DE`
   data element, `FU` function module, `CL` class, `NA` message long text, …), `object` its name as
-  SE61 keeps it, `language` a one-letter SAP language key, `type` `E` or `T`.
+  SE61 keeps it, `language` a one-letter SAP language key, `type` `E` or `T`. Without a `type` the
+  route decides: the SQL read takes the newest active version of either type (`E` before `T` in the
+  same version), the helper class reads `E`, as `DOCU_GET` does by default — a document with a `T`
+  version only is found by SQL alone, so name the type where it matters.
 - **`messages`** (optional): message long texts, each `{ class, number, language? }`; read as the
   document `NA` `<class><number>`.
 - **`language`** (optional): the one-letter SAP language key of every document that names none.

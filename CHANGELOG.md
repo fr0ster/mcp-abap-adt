@@ -341,6 +341,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The analysis and workaround scripts lose nothing a read brought, and call unread what was not read** (2026-12-20), in both families.
+  - The workaround scripts keep the rows a first SQL read brought where the second is refused or brings fewer, and say the result is incomplete, with the words of a refusal. Before, such rows were dropped, and what they held could be reported missing.
+  - `read-transport-keys` and `read-documentation` answer the keys and the text that came where the read of the requests or of the document headers was refused, and say so; only where nothing came does the helper class read.
+  - `call-graph` and `dependency-graph` mark a target the corpus could not read, a whole object or a unit its gaps name, `unread: true`; before, it looked like one outside the corpus, and a call of an unread method of the own class was no edge. The overview of `call-graph` lists those objects in `unread` with their gaps, no longer in `outside_uri`, and a slice has the gaps of its object and of what it calls.
+  - `classes` keeps the lines of a unit that the source read ends in, as `incomplete code` at their places; the gap names the rest only.
+  - `excerpt` matches an include by its own name or its whole URI, no longer by the name of its function group or class; a group's main program is `SAPL<group>`, in the lines format too.
+  - The header of `read-documentation` and the guide say what a document without a `type` is read as on each route.
+
 - **The workaround scripts keep what came of a short read, and write any name SAP gives** (2026-12-20), in both families.
   - A row count SAP once gave holds over the second SQL read: the result is whole only when the rows reach the highest count given. Before, a second answer without a count made a short result pass as whole.
   - Every value written into the temporary class as a literal has its quotes doubled, also a name that an SQL read found. Before, one text or job with a quote in its name stopped the whole read.

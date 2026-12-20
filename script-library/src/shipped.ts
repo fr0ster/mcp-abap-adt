@@ -40,7 +40,7 @@ export const SHIPPED_SCRIPTS: readonly ShippedScript[] = [
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, and outside_uri, the objects it calls but did not read, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by }, its calls and the calls to it, unresolved ones marked) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, and gaps what the corpus could not read, as its index lists it; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "overview_uri": {"type": "string"},
@@ -375,6 +375,21 @@ const units = objectData.flatMap((data) => data.units);
 const incompleteUnits = units.filter((unit) => !unit.complete).map((unit) => unit.unit);
 /** What the corpus could not read, as its index lists it: a target among them is no object outside. */
 const gaps = index.gaps ?? [];
+/**
+ * What the corpus could not read, by the node id of the object a gap names:
+ * one not read at all, or parts of one that was. An object the corpus
+ * looked up by name alone and did not get is in \`unresolvedNames\`.
+ */
+const gapsOf = new Map();
+const unresolvedNames = new Map();
+for (const gap of gaps) {
+  if (typeof gap.object_type === 'string' && typeof gap.object_name === 'string') {
+    const id = objectId(gap.object_type, gap.object_name);
+    gapsOf.set(id, [...(gapsOf.get(id) ?? []), gap]);
+  } else if (typeof gap.name === 'string') {
+    unresolvedNames.set(gap.name, gap);
+  }
+}
 
 // ---- the graph ----------------------------------------------------------------
 
@@ -416,6 +431,36 @@ for (const unit of units) {
   }
 }
 
+/** Whether the corpus wanted the object \`id\` and could not read it: no object outside. */
+const isUnread = (id) => !objectIds.has(id) && gapsOf.has(id);
+
+/** The gap of each node the corpus could not read, by its id. */
+const unreadNodes = new Map();
+
+/** The levels of the units of an outline, by the part of the element's type after the slash, as the corpus names them. */
+const UNIT_LEVELS = { OM: 'method', PLM: 'method', OLD: 'method', PU: 'form', FF: 'function' };
+/** The units of the corpus's objects its gaps name, by id: found by a call as the units read are, their nodes made when one is called. */
+const unreadUnits = new Map();
+index.objects.forEach((object, at) => {
+  const owner = objectId(object.object_type, object.object_name);
+  for (const gap of gapsOf.get(owner) ?? []) {
+    for (const element of objectData[at].elements ?? []) {
+      if (element.name !== gap.part) continue;
+      const level = UNIT_LEVELS[element.type.slice(element.type.indexOf('/') + 1)];
+      if (level === undefined) continue;
+      const name = element.name.toUpperCase();
+      const ownClass = (element.scope.at(-1) ?? object.object_name).toUpperCase();
+      const part = level === 'method' && ownClass !== object.object_name ? \`\${ownClass}=>\${element.name}\` : element.name;
+      const [known, key] =
+        level === 'method' ? [methods, \`\${owner}|\${ownClass}|\${name}\`] : level === 'form' ? [forms, \`\${owner}|\${name}\`] : [functions, name];
+      if (known.has(key)) continue;
+      const id = \`\${owner} / \${level} \${part}\`;
+      known.set(key, id);
+      unreadUnits.set(id, { gap, fields: { object_type: object.object_type, object_name: object.object_name, level, part } });
+    }
+  }
+});
+
 /** The objects one step outside the development: their units are not read, their names are. */
 const boundaryIds = new Set(
   index.objects.filter((object) => object.boundary).map((object) => objectId(object.object_type, object.object_name)),
@@ -449,8 +494,25 @@ function boundaryNode(owner, level, part) {
   return id;
 }
 
-/** A node outside the corpus, made once. */
+/** A node of what the corpus could not read, \`gap\` why, made once. */
+function unreadNode(id, fields, gap) {
+  if (!nodes.has(id)) {
+    nodes.set(id, { id, ...fields, uri: null, in_corpus: false, unread: true });
+    unreadNodes.set(id, gap);
+  }
+  return id;
+}
+
+/** The node of a unit of the object \`owner\`, which the corpus could not read. */
+function unreadUnit(owner, level, part) {
+  const [gap] = gapsOf.get(owner);
+  return unreadNode(\`\${owner} / \${level} \${part}\`, { object_type: gap.object_type, object_name: gap.object_name, level, part }, gap);
+}
+
+/** A node outside the corpus, made once; unread where the corpus looked for the class or function module by its name and got no answer. */
 function outside(id, fields) {
+  const gap = fields.level === 'method' ? unresolvedNames.get(fields.object_name) : fields.level === 'function' ? unresolvedNames.get(fields.part) : undefined;
+  if (gap !== undefined) return unreadNode(id, fields, gap);
   if (!nodes.has(id)) nodes.set(id, { id, ...fields, uri: null, in_corpus: false });
   return id;
 }
@@ -462,11 +524,11 @@ function groupOfProgram(name) {
   return own.startsWith('SAPL') && own.length > 4 ? name.slice(0, cut) + own.slice(4) : undefined;
 }
 
-/** The object id a program name means: a program of the corpus, or a function group's SAPL… program. */
+/** The object id a program name means: a program of the corpus or one it could not read, or a function group's SAPL… program. */
 function programObject(name) {
-  if (objectIds.has(\`PROG \${name}\`)) return \`PROG \${name}\`;
   const group = groupOfProgram(name);
-  return group !== undefined && objectIds.has(\`FUGR \${group}\`) ? \`FUGR \${group}\` : undefined;
+  const ids = [\`PROG \${name}\`, ...(group === undefined ? [] : [\`FUGR \${group}\`])];
+  return ids.find((id) => objectIds.has(id)) ?? ids.find(isUnread);
 }
 
 /** The node \`CLASS=>METHOD\` reaches from the object \`owner\`: a local class first, then a global one. */
@@ -475,6 +537,9 @@ function staticMethod(owner, className, method) {
   if (known !== undefined) return known;
   for (const kind of ['CLAS', 'INTF']) {
     if (boundaryIds.has(\`\${kind} \${className}\`)) return boundaryNode(\`\${kind} \${className}\`, 'method', method);
+  }
+  for (const kind of ['CLAS', 'INTF']) {
+    if (isUnread(\`\${kind} \${className}\`)) return unreadUnit(\`\${kind} \${className}\`, 'method', method);
   }
   return (
     outside(\`\${className} / method \${method}\`, {
@@ -499,6 +564,8 @@ const siteOf = (unit, line) => ({ line, ...placeOf(unit.segments, line) });
 
 function edge(unit, to, kind, line) {
   const from = unit.unit;
+  const unread = unreadUnits.get(to);
+  if (unread !== undefined) unreadNode(to, unread.fields, unread.gap);
   const key = \`\${from}\\n\${to}\\n\${kind}\`;
   const found = edges.get(key) ?? { from, to, kind, sites: [] };
   found.sites.push(siteOf(unit, line));
@@ -542,6 +609,7 @@ for (const { unit, text } of texts) {
         const to =
           (target === undefined ? undefined : forms.get(\`\${target}|\${second}\`)) ??
           (target !== undefined && boundaryIds.has(target) ? boundaryNode(target, 'form', second) : undefined) ??
+          (target !== undefined && isUnread(target) ? unreadUnit(target, 'form', second) : undefined) ??
           outside(\`\${program ?? unit.object_name} / form \${second}\`, {
             object_type: null,
             object_name: program ?? unit.object_name,
@@ -604,6 +672,7 @@ for (const unit of units) {
   const to =
     forms.get(\`PROG \${program}|\${form}\`) ??
     (boundaryIds.has(\`PROG \${program}\`) ? boundaryNode(\`PROG \${program}\`, 'form', form) : undefined) ??
+    (isUnread(\`PROG \${program}\`) ? unreadUnit(\`PROG \${program}\`, 'form', form) : undefined) ??
     outside(\`\${program} / form \${form}\`, { object_type: null, object_name: program, level: 'form', part: form });
   edge(unit, to, 'logical-database', 1);
 }
@@ -639,13 +708,22 @@ const sliceOf = (object) => {
   if (!slices.has(object)) slices.set(object, { object, in_corpus: false, units: 0, calls: [], called_by: [] });
   return slices.get(object);
 };
+/** The gaps a slice shows: its object's, and those of the targets its units call. */
+const sliceGaps = new Map();
+const addGap = (object, gap) => sliceGaps.set(object, (sliceGaps.get(object) ?? new Set()).add(gap));
 for (const node of graph.nodes) {
-  const slice = sliceOf(objectOfUnit(node.id));
+  const object = objectOfUnit(node.id);
+  const slice = sliceOf(object);
   slice.units += 1;
-  if (node.in_corpus !== false) slice.in_corpus = true;
+  if (node.in_corpus !== false || objectIds.has(object)) slice.in_corpus = true;
+  else if (node.unread) slice.unread = true;
+  if (node.unread) addGap(object, unreadNodes.get(node.id));
+  for (const gap of gapsOf.get(object) ?? []) addGap(object, gap);
 }
 for (const edge of graph.edges) {
-  sliceOf(objectOfUnit(edge.from)).calls.push(edge);
+  const gap = unreadNodes.get(edge.to);
+  if (gap !== undefined) addGap(objectOfUnit(edge.from), gap);
+  sliceOf(objectOfUnit(edge.from)).calls.push(gap === undefined ? edge : { ...edge, unread: true });
   sliceOf(objectOfUnit(edge.to)).called_by.push(edge);
 }
 for (const each of unresolved) sliceOf(objectOfUnit(each.from)).calls.push({ ...each, unresolved: true });
@@ -655,7 +733,12 @@ const sliceUris = await inLanes(sliceList, async (slice, key) => {
     'WriteResource',
     {
       kind: 'transfer',
-      text: JSON.stringify({ corpus: index.corpus, graph_uri: saved.uri, ...slice }),
+      text: JSON.stringify({
+        corpus: index.corpus,
+        graph_uri: saved.uri,
+        ...slice,
+        ...(sliceGaps.has(slice.object) ? { gaps: gaps.filter((gap) => sliceGaps.get(slice.object).has(gap)) } : {}),
+      }),
       description: \`\${index.corpus} / call graph of \${slice.object}: its calls and its callers\`,
       mime_type: 'application/json',
     },
@@ -670,9 +753,15 @@ const entries = sliceList.map((slice, at) => ({
   called_by: slice.called_by.length,
   uri: sliceUris[at],
   in_corpus: slice.in_corpus,
+  unread: slice.unread === true,
 }));
-// What the corpus calls but did not read: listed apart, so the overview
-// stays the corpus's own objects.
+/** The objects the corpus could not read though its units call them: each with its callers and why. */
+const unreadEntries = entries
+  .filter((entry) => entry.unread)
+  .map(({ object, called_by, uri }) => ({ object, called_by, uri, gaps: gaps.filter((gap) => sliceGaps.get(object).has(gap)) }));
+const outsideEntries = entries.filter((entry) => !entry.in_corpus && !entry.unread);
+// What the corpus calls outside it: listed apart, so the overview stays the
+// corpus's own objects and those it could not read.
 const outsideList = await call(
   'WriteResource',
   {
@@ -680,7 +769,7 @@ const outsideList = await call(
     text: JSON.stringify({
       corpus: index.corpus,
       graph_uri: saved.uri,
-      objects: entries.filter((entry) => !entry.in_corpus).map(({ in_corpus, units, calls, ...entry }) => entry),
+      objects: outsideEntries.map(({ in_corpus, unread, units, calls, ...entry }) => entry),
     }),
     description: \`\${index.corpus} / call graph outside the corpus: each object called, with the URI of its callers\`,
     mime_type: 'application/json',
@@ -695,7 +784,13 @@ const overview = await call(
       corpus: index.corpus,
       graph_uri: saved.uri,
       outside_uri: outsideList.uri,
-      objects: entries.filter((entry) => entry.in_corpus).map(({ in_corpus, ...entry }) => entry),
+      objects: entries
+        .filter((entry) => entry.in_corpus)
+        .map(({ in_corpus, unread, ...entry }) => ({
+          ...entry,
+          ...(gapsOf.has(entry.object) ? { gaps: gapsOf.get(entry.object).length } : {}),
+        })),
+      unread: unreadEntries,
     }),
     description: \`\${index.corpus} / call graph overview: each object with the URI of its calls and callers\`,
     mime_type: 'application/json',
@@ -715,11 +810,11 @@ return {
   resources: [
     {
       uri: overview.uri,
-      holds: \`the call graph overview, small: the \${entries.filter((entry) => entry.in_corpus).length} objects of the corpus, each with its units, calls and callers counted and the URI of its slice — its calls and the calls to it\`,
+      holds: \`the call graph overview, small: the \${entries.filter((entry) => entry.in_corpus).length} objects of the corpus, each with its units, calls and callers counted and the URI of its slice — its calls and the calls to it\${unreadEntries.length === 0 ? '' : \`; and the \${unreadEntries.length} objects they call that the corpus could not read\`}\`,
     },
     {
       uri: outsideList.uri,
-      holds: \`the \${entries.filter((entry) => !entry.in_corpus).length} objects the corpus calls but did not read, each with its callers counted and the URI of its slice\`,
+      holds: \`the \${outsideEntries.length} objects the corpus calls outside it, each with its callers counted and the URI of its slice\`,
     },
     {
       uri: saved.uri,
@@ -1360,8 +1455,28 @@ function unitsOf(each) {
   const { name, elements, texts } = each;
   const units = [];
   const gaps = [...each.gaps];
-  /** Whether the lines of \`range\` are in the source read of include \`kind\`. */
-  const isRead = (kind, range) => !each.unreadIncludes.has(kind) && range.last <= texts[kind].length;
+  /**
+   * The lines of \`ranges\` (each with its include's \`kind\`) the sources read
+   * hold, and those they do not: a range the source ends in is in both, cut
+   * at its last line.
+   */
+  const cutAtSource = (ranges) => {
+    const held = [];
+    const missing = [];
+    for (const range of ranges) {
+      const lines = texts[range.kind];
+      // The text after the last line break is no line that came.
+      const came = lines.at(-1) === '' ? lines.length - 1 : lines.length;
+      if (each.unreadIncludes.has(range.kind)) missing.push(range);
+      else if (range.last <= came) held.push(range);
+      else if (range.first > came) missing.push(range);
+      else {
+        held.push({ ...range, last: came });
+        missing.push({ ...range, first: came + 1 });
+      }
+    }
+    return { held, missing };
+  };
   /** Names the ranges of a unit that were not read among the class's gaps. */
   const unreadLines = (part, ranges) => {
     if (ranges.length === 0) return;
@@ -1373,8 +1488,8 @@ function unitsOf(each) {
     const segments = [];
     const pieces = [];
     let unitLine = 1;
-    unreadLines(\`\${level} \${part}\`, ranges.filter((range) => !isRead(include, range)).map((range) => ({ ...range, kind: include })));
-    const held = ranges.filter((range) => isRead(include, range));
+    const { held, missing } = cutAtSource(ranges.map((range) => ({ ...range, kind: include })));
+    unreadLines(\`\${level} \${part}\`, missing);
     if (held.length === 0) return;
     for (const range of held) {
       pieces.push(slice(lines, range.first, range.last));
@@ -1388,7 +1503,7 @@ function unitsOf(each) {
       include,
       text: pieces.join('\\n'),
       lines: unitLine - 1,
-      complete: held.length === ranges.length,
+      complete: missing.length === 0,
       segments,
     });
   };
@@ -1418,7 +1533,7 @@ function unitsOf(each) {
   for (const local of locals.values()) {
     local.ranges.sort((a, b) => (a.side === b.side ? 0 : a.side === 'definition' ? -1 : 1));
     const definition = local.ranges.find((range) => range.side === 'definition') ?? local.ranges[0];
-    const declared = isRead(definition.kind, definition);
+    const declared = cutAtSource([definition]).held.length > 0;
     const head = declared ? statementAt(texts[definition.kind], definition.first) : { text: 'its definition was not read' };
     const words = wordsOf(head.text);
     const forTesting = wordAfter(words, 'FOR') === 'TESTING';
@@ -1429,8 +1544,8 @@ function unitsOf(each) {
     local.for_testing = forTesting;
     for (const range of local.ranges) covered[range.kind].push(range);
     // A unit's ranges may sit in two includes: each segment names its own.
-    unreadLines(\`\${local.level} \${local.name}\`, local.ranges.filter((range) => !isRead(range.kind, range)));
-    const held = local.ranges.filter((range) => isRead(range.kind, range));
+    const { held, missing } = cutAtSource(local.ranges);
+    unreadLines(\`\${local.level} \${local.name}\`, missing);
     if (held.length === 0) continue;
     const lines = [];
     const segments = [];
@@ -1447,7 +1562,7 @@ function unitsOf(each) {
       include: definition.kind,
       text: lines.join('\\n'),
       lines: unitLine - 1,
-      complete: held.length === local.ranges.length,
+      complete: missing.length === 0,
       segments,
     });
   }
@@ -1541,7 +1656,7 @@ function overviewOf(each, uris, interfaceUris) {
   const friends = elements.filter((element) => element.type === 'CLAS/OF').map((element) => element.name.toUpperCase());
   out.push(\`friends: \${friends.length === 0 ? 'none' : friends.map((friend) => \`\${friend}\${given(friend)}\`).join(', ')}\`);
   if (definitionUnit !== undefined) {
-    out.push(\`definition (all sections, \${definitionUnit.lines} lines; "line N" below is its line N): \${uris.get(definitionUnit.unit)}\`);
+    out.push(\`definition (\${definitionUnit.complete ? 'all sections' : 'incomplete'}, \${definitionUnit.lines} lines; "line N" below is its line N): \${uris.get(definitionUnit.unit)}\`);
   }
   const ofKind = (kind) => components.filter((component) => component.kind === kind);
   const where = (component) => \`line \${lineInDefinition(component.line)}\`;
@@ -1601,7 +1716,7 @@ function overviewOf(each, uris, interfaceUris) {
   const code = (methodName) => {
     const unit = units.find((each) => each.level === 'method' && each.part === methodName);
     if (unit === undefined && implementations.has(methodName)) return 'its code was not read (see gaps)';
-    return unit === undefined ? 'no implementation in the class' : \`code (\${unit.lines} lines): \${uris.get(unit.unit)}\`;
+    return unit === undefined ? 'no implementation in the class' : \`\${unit.complete ? 'code' : 'incomplete code'} (\${unit.lines} lines): \${uris.get(unit.unit)}\`;
   };
   const listedMethods = new Set();
   for (const component of ofKind('method')) {
@@ -4118,7 +4233,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, gaps what the corpus could not read, as its index lists it; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "nodes": {"type": "integer"},
@@ -4451,6 +4566,21 @@ const units = objectData.flatMap((data) => data.units);
 const incompleteUnits = units.filter((unit) => !unit.complete).map((unit) => unit.unit);
 /** What the corpus could not read, as its index lists it: a target among them is no object outside. */
 const gaps = index.gaps ?? [];
+/**
+ * What the corpus could not read, by the node id of the object a gap names:
+ * one not read at all, or parts of one that was. An object the corpus
+ * looked up by name alone and did not get is in \`unresolvedNames\`.
+ */
+const gapsOf = new Map();
+const unresolvedNames = new Map();
+for (const gap of gaps) {
+  if (typeof gap.object_type === 'string' && typeof gap.object_name === 'string') {
+    const id = objectId(gap.object_type, gap.object_name);
+    gapsOf.set(id, [...(gapsOf.get(id) ?? []), gap]);
+  } else if (typeof gap.name === 'string') {
+    unresolvedNames.set(gap.name, gap);
+  }
+}
 
 // ---- what a statement uses ------------------------------------------------
 
@@ -4569,6 +4699,15 @@ function groupOfProgram(name) {
   return own.startsWith('SAPL') && own.length > 4 ? name.slice(0, cut) + own.slice(4) : undefined;
 }
 
+/** Whether the corpus wanted the object \`id\` and could not read it: no object outside. */
+const isUnread = (id) => nodes.get(id)?.in_corpus !== true && gapsOf.has(id);
+
+/** The node \`id\` of an object not in the corpus, made once; \`unread\` where the corpus could not read it. */
+function notInCorpus(id, fields, unread) {
+  if (!nodes.has(id)) nodes.set(id, { id, ...fields, in_corpus: false, ...(unread ? { unread: true } : {}) });
+  return nodes.get(id);
+}
+
 /** The node a use of \`name\` by \`kind\` reaches: an object of a type the use permits. */
 function target(kind, name) {
   if (kind === 'function') {
@@ -4584,10 +4723,15 @@ function target(kind, name) {
     const found = nodes.get(\`\${type} \${name}\`);
     if (found?.in_corpus) return found;
   }
+  for (const type of types) {
+    if (isUnread(\`\${type} \${name}\`)) return notInCorpus(\`\${type} \${name}\`, { type, name }, true);
+  }
+  const group = kind === 'perform' ? groupOfProgram(name) : undefined;
+  if (group !== undefined && isUnread(\`FUGR \${group}\`)) return notInCorpus(\`FUGR \${group}\`, { type: 'FUGR', name: group }, true);
   const type = KIND_TYPES[kind]?.[0] ?? null;
-  const id = type === null ? name : \`\${type} \${name}\`;
-  if (!nodes.has(id)) nodes.set(id, { id, type, name, in_corpus: false });
-  return nodes.get(id);
+  // A class, an interface and a function module the corpus looked for by name.
+  const looked = types !== KIND_TYPES.submit && types !== KIND_TYPES.perform && types !== KIND_TYPES.include;
+  return notInCorpus(type === null ? name : \`\${type} \${name}\`, { type, name }, looked && unresolvedNames.has(name));
 }
 
 const edges = new Map();
@@ -4640,9 +4784,7 @@ for (const object of index.objects) {
   const type = object.changes.slice(0, cut);
   const name = object.changes.slice(cut + 1);
   const to = objectId(type, name);
-  if (!nodes.has(to)) {
-    nodes.set(to, { id: to, type: type.slice(0, 4), name, in_corpus: false, in_development: false, boundary: true });
-  }
+  notInCorpus(to, { type: type.slice(0, 4), name, in_development: false, boundary: true }, isUnread(to));
   const from = objectId(object.object_type, object.object_name);
   edgeOf(from, to, 'enhancement');
 }
@@ -4653,9 +4795,7 @@ for (const object of index.objects) {
   for (const implementation of object.implementation) {
     const cut = implementation.indexOf(' ');
     const to = objectId(implementation.slice(0, cut), implementation.slice(cut + 1));
-    if (!nodes.has(to)) {
-      nodes.set(to, { id: to, type: to.slice(0, 4), name: implementation.slice(cut + 1), in_corpus: false, in_development: true, boundary: false });
-    }
+    notInCorpus(to, { type: to.slice(0, 4), name: implementation.slice(cut + 1), in_development: true, boundary: false }, isUnread(to));
     edgeOf(from, to, 'implementation');
   }
 }
@@ -6024,18 +6164,29 @@ function decoded(text) {
 }
 
 /**
- * Whether a segment's include is the one a take names, case ignored: by its
- * URI, or by a name in it — decoded, as SAP encodes the slashes of a
- * namespace —, a class's local include by its kind (…/includes/<kind>).
+ * An include's own name, decoded, lower case: the segment before /source/ of
+ * its address, else the last one — a class's local include's kind
+ * (…/includes/<kind>) —, a function group's main program SAPL<group>, never
+ * the group's or the class's name for an include of it. A text that is no
+ * address is the name itself.
  */
+function ownName(address) {
+  if (!address.startsWith('/sap/bc/adt/')) return address.toLowerCase();
+  const parts = address.split('/');
+  const source = parts.lastIndexOf('source');
+  const at = source === -1 ? parts.length - 1 : source - 1;
+  const name = decoded(parts[at]);
+  if (source === -1 || parts[at - 1] !== 'groups') return name;
+  const cut = name.lastIndexOf('/') + 1;
+  return \`\${name.slice(0, cut)}sapl\${name.slice(cut)}\`;
+}
+
+/** Whether a segment's include is the one a take names, case ignored: by its whole address or by its own name. */
 function isInclude(segmentInclude, given) {
   if (segmentInclude === undefined || segmentInclude === null) return false;
   const held = String(segmentInclude);
   const wanted = decoded(String(given));
-  if (decoded(held) === wanted) return true;
-  const parts = held.split('/');
-  const source = parts.lastIndexOf('source');
-  return parts.slice(0, source === -1 ? parts.length : source).some((part) => part !== '' && decoded(part) === wanted);
+  return decoded(held) === wanted || ownName(held) === wanted;
 }
 
 /** Whether \`text\` holds \`pattern\`, case ignored: plain text, never a pattern language. */
@@ -6097,12 +6248,8 @@ for (const { take, units: read } of takes) {
   }
 }
 
-/** An include's name from the address a segment names (…/<name>/source/main), else the address as it is. */
-function includeName(address) {
-  const parts = String(address).split('/');
-  const at = parts.lastIndexOf('source');
-  return at > 0 ? decodeURIComponent(parts[at - 1]).toUpperCase() : String(address);
-}
+/** An include's name as a line shows it: its own name where its address ends in its source, else the address as it is. */
+const includeName = (address) => (String(address).split('/').includes('source') ? ownName(String(address)).toUpperCase() : String(address));
 
 /** The excerpts as plain lines: \`# <unit>\`, then \`<INCLUDE>:<line> <text>\` per line taken. */
 const asLines = () =>
@@ -7329,7 +7476,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, and outside_uri, the objects it calls but did not read, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by }, its calls and the calls to it, unresolved ones marked) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, and gaps what the corpus could not read, as its index lists it; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "overview_uri": {"type": "string"},
@@ -7664,6 +7811,21 @@ const units = objectData.flatMap((data) => data.units);
 const incompleteUnits = units.filter((unit) => !unit.complete).map((unit) => unit.unit);
 /** What the corpus could not read, as its index lists it: a target among them is no object outside. */
 const gaps = index.gaps ?? [];
+/**
+ * What the corpus could not read, by the node id of the object a gap names:
+ * one not read at all, or parts of one that was. An object the corpus
+ * looked up by name alone and did not get is in \`unresolvedNames\`.
+ */
+const gapsOf = new Map();
+const unresolvedNames = new Map();
+for (const gap of gaps) {
+  if (typeof gap.object_type === 'string' && typeof gap.object_name === 'string') {
+    const id = objectId(gap.object_type, gap.object_name);
+    gapsOf.set(id, [...(gapsOf.get(id) ?? []), gap]);
+  } else if (typeof gap.name === 'string') {
+    unresolvedNames.set(gap.name, gap);
+  }
+}
 
 // ---- the graph ----------------------------------------------------------------
 
@@ -7705,6 +7867,36 @@ for (const unit of units) {
   }
 }
 
+/** Whether the corpus wanted the object \`id\` and could not read it: no object outside. */
+const isUnread = (id) => !objectIds.has(id) && gapsOf.has(id);
+
+/** The gap of each node the corpus could not read, by its id. */
+const unreadNodes = new Map();
+
+/** The levels of the units of an outline, by the part of the element's type after the slash, as the corpus names them. */
+const UNIT_LEVELS = { OM: 'method', PLM: 'method', OLD: 'method', PU: 'form', FF: 'function' };
+/** The units of the corpus's objects its gaps name, by id: found by a call as the units read are, their nodes made when one is called. */
+const unreadUnits = new Map();
+index.objects.forEach((object, at) => {
+  const owner = objectId(object.object_type, object.object_name);
+  for (const gap of gapsOf.get(owner) ?? []) {
+    for (const element of objectData[at].elements ?? []) {
+      if (element.name !== gap.part) continue;
+      const level = UNIT_LEVELS[element.type.slice(element.type.indexOf('/') + 1)];
+      if (level === undefined) continue;
+      const name = element.name.toUpperCase();
+      const ownClass = (element.scope.at(-1) ?? object.object_name).toUpperCase();
+      const part = level === 'method' && ownClass !== object.object_name ? \`\${ownClass}=>\${element.name}\` : element.name;
+      const [known, key] =
+        level === 'method' ? [methods, \`\${owner}|\${ownClass}|\${name}\`] : level === 'form' ? [forms, \`\${owner}|\${name}\`] : [functions, name];
+      if (known.has(key)) continue;
+      const id = \`\${owner} / \${level} \${part}\`;
+      known.set(key, id);
+      unreadUnits.set(id, { gap, fields: { object_type: object.object_type, object_name: object.object_name, level, part } });
+    }
+  }
+});
+
 /** The objects one step outside the development: their units are not read, their names are. */
 const boundaryIds = new Set(
   index.objects.filter((object) => object.boundary).map((object) => objectId(object.object_type, object.object_name)),
@@ -7738,8 +7930,25 @@ function boundaryNode(owner, level, part) {
   return id;
 }
 
-/** A node outside the corpus, made once. */
+/** A node of what the corpus could not read, \`gap\` why, made once. */
+function unreadNode(id, fields, gap) {
+  if (!nodes.has(id)) {
+    nodes.set(id, { id, ...fields, uri: null, in_corpus: false, unread: true });
+    unreadNodes.set(id, gap);
+  }
+  return id;
+}
+
+/** The node of a unit of the object \`owner\`, which the corpus could not read. */
+function unreadUnit(owner, level, part) {
+  const [gap] = gapsOf.get(owner);
+  return unreadNode(\`\${owner} / \${level} \${part}\`, { object_type: gap.object_type, object_name: gap.object_name, level, part }, gap);
+}
+
+/** A node outside the corpus, made once; unread where the corpus looked for the class or function module by its name and got no answer. */
 function outside(id, fields) {
+  const gap = fields.level === 'method' ? unresolvedNames.get(fields.object_name) : fields.level === 'function' ? unresolvedNames.get(fields.part) : undefined;
+  if (gap !== undefined) return unreadNode(id, fields, gap);
   if (!nodes.has(id)) nodes.set(id, { id, ...fields, uri: null, in_corpus: false });
   return id;
 }
@@ -7751,11 +7960,11 @@ function groupOfProgram(name) {
   return own.startsWith('SAPL') && own.length > 4 ? name.slice(0, cut) + own.slice(4) : undefined;
 }
 
-/** The object id a program name means: a program of the corpus, or a function group's SAPL… program. */
+/** The object id a program name means: a program of the corpus or one it could not read, or a function group's SAPL… program. */
 function programObject(name) {
-  if (objectIds.has(\`PROG \${name}\`)) return \`PROG \${name}\`;
   const group = groupOfProgram(name);
-  return group !== undefined && objectIds.has(\`FUGR \${group}\`) ? \`FUGR \${group}\` : undefined;
+  const ids = [\`PROG \${name}\`, ...(group === undefined ? [] : [\`FUGR \${group}\`])];
+  return ids.find((id) => objectIds.has(id)) ?? ids.find(isUnread);
 }
 
 /** The node \`CLASS=>METHOD\` reaches from the object \`owner\`: a local class first, then a global one. */
@@ -7764,6 +7973,9 @@ function staticMethod(owner, className, method) {
   if (known !== undefined) return known;
   for (const kind of ['CLAS', 'INTF']) {
     if (boundaryIds.has(\`\${kind} \${className}\`)) return boundaryNode(\`\${kind} \${className}\`, 'method', method);
+  }
+  for (const kind of ['CLAS', 'INTF']) {
+    if (isUnread(\`\${kind} \${className}\`)) return unreadUnit(\`\${kind} \${className}\`, 'method', method);
   }
   return (
     outside(\`\${className} / method \${method}\`, {
@@ -7788,6 +8000,8 @@ const siteOf = (unit, line) => ({ line, ...placeOf(unit.segments, line) });
 
 function edge(unit, to, kind, line) {
   const from = unit.unit;
+  const unread = unreadUnits.get(to);
+  if (unread !== undefined) unreadNode(to, unread.fields, unread.gap);
   const key = \`\${from}\\n\${to}\\n\${kind}\`;
   const found = edges.get(key) ?? { from, to, kind, sites: [] };
   found.sites.push(siteOf(unit, line));
@@ -7831,6 +8045,7 @@ for (const { unit, text } of texts) {
         const to =
           (target === undefined ? undefined : forms.get(\`\${target}|\${second}\`)) ??
           (target !== undefined && boundaryIds.has(target) ? boundaryNode(target, 'form', second) : undefined) ??
+          (target !== undefined && isUnread(target) ? unreadUnit(target, 'form', second) : undefined) ??
           outside(\`\${program ?? unit.object_name} / form \${second}\`, {
             object_type: null,
             object_name: program ?? unit.object_name,
@@ -7893,6 +8108,7 @@ for (const unit of units) {
   const to =
     forms.get(\`PROG \${program}|\${form}\`) ??
     (boundaryIds.has(\`PROG \${program}\`) ? boundaryNode(\`PROG \${program}\`, 'form', form) : undefined) ??
+    (isUnread(\`PROG \${program}\`) ? unreadUnit(\`PROG \${program}\`, 'form', form) : undefined) ??
     outside(\`\${program} / form \${form}\`, { object_type: null, object_name: program, level: 'form', part: form });
   edge(unit, to, 'logical-database', 1);
 }
@@ -7928,13 +8144,22 @@ const sliceOf = (object) => {
   if (!slices.has(object)) slices.set(object, { object, in_corpus: false, units: 0, calls: [], called_by: [] });
   return slices.get(object);
 };
+/** The gaps a slice shows: its object's, and those of the targets its units call. */
+const sliceGaps = new Map();
+const addGap = (object, gap) => sliceGaps.set(object, (sliceGaps.get(object) ?? new Set()).add(gap));
 for (const node of graph.nodes) {
-  const slice = sliceOf(objectOfUnit(node.id));
+  const object = objectOfUnit(node.id);
+  const slice = sliceOf(object);
   slice.units += 1;
-  if (node.in_corpus !== false) slice.in_corpus = true;
+  if (node.in_corpus !== false || objectIds.has(object)) slice.in_corpus = true;
+  else if (node.unread) slice.unread = true;
+  if (node.unread) addGap(object, unreadNodes.get(node.id));
+  for (const gap of gapsOf.get(object) ?? []) addGap(object, gap);
 }
 for (const edge of graph.edges) {
-  sliceOf(objectOfUnit(edge.from)).calls.push(edge);
+  const gap = unreadNodes.get(edge.to);
+  if (gap !== undefined) addGap(objectOfUnit(edge.from), gap);
+  sliceOf(objectOfUnit(edge.from)).calls.push(gap === undefined ? edge : { ...edge, unread: true });
   sliceOf(objectOfUnit(edge.to)).called_by.push(edge);
 }
 for (const each of unresolved) sliceOf(objectOfUnit(each.from)).calls.push({ ...each, unresolved: true });
@@ -7944,7 +8169,12 @@ const sliceUris = await inLanes(sliceList, async (slice, key) => {
     'WriteResource',
     {
       kind: 'transfer',
-      text: JSON.stringify({ corpus: index.corpus, graph_uri: saved.uri, ...slice }),
+      text: JSON.stringify({
+        corpus: index.corpus,
+        graph_uri: saved.uri,
+        ...slice,
+        ...(sliceGaps.has(slice.object) ? { gaps: gaps.filter((gap) => sliceGaps.get(slice.object).has(gap)) } : {}),
+      }),
       description: \`\${index.corpus} / call graph of \${slice.object}: its calls and its callers\`,
       mime_type: 'application/json',
     },
@@ -7959,9 +8189,15 @@ const entries = sliceList.map((slice, at) => ({
   called_by: slice.called_by.length,
   uri: sliceUris[at],
   in_corpus: slice.in_corpus,
+  unread: slice.unread === true,
 }));
-// What the corpus calls but did not read: listed apart, so the overview
-// stays the corpus's own objects.
+/** The objects the corpus could not read though its units call them: each with its callers and why. */
+const unreadEntries = entries
+  .filter((entry) => entry.unread)
+  .map(({ object, called_by, uri }) => ({ object, called_by, uri, gaps: gaps.filter((gap) => sliceGaps.get(object).has(gap)) }));
+const outsideEntries = entries.filter((entry) => !entry.in_corpus && !entry.unread);
+// What the corpus calls outside it: listed apart, so the overview stays the
+// corpus's own objects and those it could not read.
 const outsideList = await call(
   'WriteResource',
   {
@@ -7969,7 +8205,7 @@ const outsideList = await call(
     text: JSON.stringify({
       corpus: index.corpus,
       graph_uri: saved.uri,
-      objects: entries.filter((entry) => !entry.in_corpus).map(({ in_corpus, units, calls, ...entry }) => entry),
+      objects: outsideEntries.map(({ in_corpus, unread, units, calls, ...entry }) => entry),
     }),
     description: \`\${index.corpus} / call graph outside the corpus: each object called, with the URI of its callers\`,
     mime_type: 'application/json',
@@ -7984,7 +8220,13 @@ const overview = await call(
       corpus: index.corpus,
       graph_uri: saved.uri,
       outside_uri: outsideList.uri,
-      objects: entries.filter((entry) => entry.in_corpus).map(({ in_corpus, ...entry }) => entry),
+      objects: entries
+        .filter((entry) => entry.in_corpus)
+        .map(({ in_corpus, unread, ...entry }) => ({
+          ...entry,
+          ...(gapsOf.has(entry.object) ? { gaps: gapsOf.get(entry.object).length } : {}),
+        })),
+      unread: unreadEntries,
     }),
     description: \`\${index.corpus} / call graph overview: each object with the URI of its calls and callers\`,
     mime_type: 'application/json',
@@ -8004,11 +8246,11 @@ return {
   resources: [
     {
       uri: overview.uri,
-      holds: \`the call graph overview, small: the \${entries.filter((entry) => entry.in_corpus).length} objects of the corpus, each with its units, calls and callers counted and the URI of its slice — its calls and the calls to it\`,
+      holds: \`the call graph overview, small: the \${entries.filter((entry) => entry.in_corpus).length} objects of the corpus, each with its units, calls and callers counted and the URI of its slice — its calls and the calls to it\${unreadEntries.length === 0 ? '' : \`; and the \${unreadEntries.length} objects they call that the corpus could not read\`}\`,
     },
     {
       uri: outsideList.uri,
-      holds: \`the \${entries.filter((entry) => !entry.in_corpus).length} objects the corpus calls but did not read, each with its callers counted and the URI of its slice\`,
+      holds: \`the \${outsideEntries.length} objects the corpus calls outside it, each with its callers counted and the URI of its slice\`,
     },
     {
       uri: saved.uri,
@@ -8654,8 +8896,28 @@ function unitsOf(each) {
   const { name, elements, texts } = each;
   const units = [];
   const gaps = [...each.gaps];
-  /** Whether the lines of \`range\` are in the source read of include \`kind\`. */
-  const isRead = (kind, range) => !each.unreadIncludes.has(kind) && range.last <= texts[kind].length;
+  /**
+   * The lines of \`ranges\` (each with its include's \`kind\`) the sources read
+   * hold, and those they do not: a range the source ends in is in both, cut
+   * at its last line.
+   */
+  const cutAtSource = (ranges) => {
+    const held = [];
+    const missing = [];
+    for (const range of ranges) {
+      const lines = texts[range.kind];
+      // The text after the last line break is no line that came.
+      const came = lines.at(-1) === '' ? lines.length - 1 : lines.length;
+      if (each.unreadIncludes.has(range.kind)) missing.push(range);
+      else if (range.last <= came) held.push(range);
+      else if (range.first > came) missing.push(range);
+      else {
+        held.push({ ...range, last: came });
+        missing.push({ ...range, first: came + 1 });
+      }
+    }
+    return { held, missing };
+  };
   /** Names the ranges of a unit that were not read among the class's gaps. */
   const unreadLines = (part, ranges) => {
     if (ranges.length === 0) return;
@@ -8667,8 +8929,8 @@ function unitsOf(each) {
     const segments = [];
     const pieces = [];
     let unitLine = 1;
-    unreadLines(\`\${level} \${part}\`, ranges.filter((range) => !isRead(include, range)).map((range) => ({ ...range, kind: include })));
-    const held = ranges.filter((range) => isRead(include, range));
+    const { held, missing } = cutAtSource(ranges.map((range) => ({ ...range, kind: include })));
+    unreadLines(\`\${level} \${part}\`, missing);
     if (held.length === 0) return;
     for (const range of held) {
       pieces.push(slice(lines, range.first, range.last));
@@ -8682,7 +8944,7 @@ function unitsOf(each) {
       include,
       text: pieces.join('\\n'),
       lines: unitLine - 1,
-      complete: held.length === ranges.length,
+      complete: missing.length === 0,
       segments,
     });
   };
@@ -8712,7 +8974,7 @@ function unitsOf(each) {
   for (const local of locals.values()) {
     local.ranges.sort((a, b) => (a.side === b.side ? 0 : a.side === 'definition' ? -1 : 1));
     const definition = local.ranges.find((range) => range.side === 'definition') ?? local.ranges[0];
-    const declared = isRead(definition.kind, definition);
+    const declared = cutAtSource([definition]).held.length > 0;
     const head = declared ? statementAt(texts[definition.kind], definition.first) : { text: 'its definition was not read' };
     const words = wordsOf(head.text);
     const forTesting = wordAfter(words, 'FOR') === 'TESTING';
@@ -8723,8 +8985,8 @@ function unitsOf(each) {
     local.for_testing = forTesting;
     for (const range of local.ranges) covered[range.kind].push(range);
     // A unit's ranges may sit in two includes: each segment names its own.
-    unreadLines(\`\${local.level} \${local.name}\`, local.ranges.filter((range) => !isRead(range.kind, range)));
-    const held = local.ranges.filter((range) => isRead(range.kind, range));
+    const { held, missing } = cutAtSource(local.ranges);
+    unreadLines(\`\${local.level} \${local.name}\`, missing);
     if (held.length === 0) continue;
     const lines = [];
     const segments = [];
@@ -8741,7 +9003,7 @@ function unitsOf(each) {
       include: definition.kind,
       text: lines.join('\\n'),
       lines: unitLine - 1,
-      complete: held.length === local.ranges.length,
+      complete: missing.length === 0,
       segments,
     });
   }
@@ -8835,7 +9097,7 @@ function overviewOf(each, uris, interfaceUris) {
   const friends = elements.filter((element) => element.type === 'CLAS/OF').map((element) => element.name.toUpperCase());
   out.push(\`friends: \${friends.length === 0 ? 'none' : friends.map((friend) => \`\${friend}\${given(friend)}\`).join(', ')}\`);
   if (definitionUnit !== undefined) {
-    out.push(\`definition (all sections, \${definitionUnit.lines} lines; "line N" below is its line N): \${uris.get(definitionUnit.unit)}\`);
+    out.push(\`definition (\${definitionUnit.complete ? 'all sections' : 'incomplete'}, \${definitionUnit.lines} lines; "line N" below is its line N): \${uris.get(definitionUnit.unit)}\`);
   }
   const ofKind = (kind) => components.filter((component) => component.kind === kind);
   const where = (component) => \`line \${lineInDefinition(component.line)}\`;
@@ -8895,7 +9157,7 @@ function overviewOf(each, uris, interfaceUris) {
   const code = (methodName) => {
     const unit = units.find((each) => each.level === 'method' && each.part === methodName);
     if (unit === undefined && implementations.has(methodName)) return 'its code was not read (see gaps)';
-    return unit === undefined ? 'no implementation in the class' : \`code (\${unit.lines} lines): \${uris.get(unit.unit)}\`;
+    return unit === undefined ? 'no implementation in the class' : \`\${unit.complete ? 'code' : 'incomplete code'} (\${unit.lines} lines): \${uris.get(unit.unit)}\`;
   };
   const listedMethods = new Set();
   for (const component of ofKind('method')) {
@@ -11383,7 +11645,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, gaps what the corpus could not read, as its index lists it; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "nodes": {"type": "integer"},
@@ -11716,6 +11978,21 @@ const units = objectData.flatMap((data) => data.units);
 const incompleteUnits = units.filter((unit) => !unit.complete).map((unit) => unit.unit);
 /** What the corpus could not read, as its index lists it: a target among them is no object outside. */
 const gaps = index.gaps ?? [];
+/**
+ * What the corpus could not read, by the node id of the object a gap names:
+ * one not read at all, or parts of one that was. An object the corpus
+ * looked up by name alone and did not get is in \`unresolvedNames\`.
+ */
+const gapsOf = new Map();
+const unresolvedNames = new Map();
+for (const gap of gaps) {
+  if (typeof gap.object_type === 'string' && typeof gap.object_name === 'string') {
+    const id = objectId(gap.object_type, gap.object_name);
+    gapsOf.set(id, [...(gapsOf.get(id) ?? []), gap]);
+  } else if (typeof gap.name === 'string') {
+    unresolvedNames.set(gap.name, gap);
+  }
+}
 
 // ---- what a statement uses ------------------------------------------------
 
@@ -11834,6 +12111,15 @@ function groupOfProgram(name) {
   return own.startsWith('SAPL') && own.length > 4 ? name.slice(0, cut) + own.slice(4) : undefined;
 }
 
+/** Whether the corpus wanted the object \`id\` and could not read it: no object outside. */
+const isUnread = (id) => nodes.get(id)?.in_corpus !== true && gapsOf.has(id);
+
+/** The node \`id\` of an object not in the corpus, made once; \`unread\` where the corpus could not read it. */
+function notInCorpus(id, fields, unread) {
+  if (!nodes.has(id)) nodes.set(id, { id, ...fields, in_corpus: false, ...(unread ? { unread: true } : {}) });
+  return nodes.get(id);
+}
+
 /** The node a use of \`name\` by \`kind\` reaches: an object of a type the use permits. */
 function target(kind, name) {
   if (kind === 'function') {
@@ -11849,10 +12135,15 @@ function target(kind, name) {
     const found = nodes.get(\`\${type} \${name}\`);
     if (found?.in_corpus) return found;
   }
+  for (const type of types) {
+    if (isUnread(\`\${type} \${name}\`)) return notInCorpus(\`\${type} \${name}\`, { type, name }, true);
+  }
+  const group = kind === 'perform' ? groupOfProgram(name) : undefined;
+  if (group !== undefined && isUnread(\`FUGR \${group}\`)) return notInCorpus(\`FUGR \${group}\`, { type: 'FUGR', name: group }, true);
   const type = KIND_TYPES[kind]?.[0] ?? null;
-  const id = type === null ? name : \`\${type} \${name}\`;
-  if (!nodes.has(id)) nodes.set(id, { id, type, name, in_corpus: false });
-  return nodes.get(id);
+  // A class, an interface and a function module the corpus looked for by name.
+  const looked = types !== KIND_TYPES.submit && types !== KIND_TYPES.perform && types !== KIND_TYPES.include;
+  return notInCorpus(type === null ? name : \`\${type} \${name}\`, { type, name }, looked && unresolvedNames.has(name));
 }
 
 const edges = new Map();
@@ -11905,9 +12196,7 @@ for (const object of index.objects) {
   const type = object.changes.slice(0, cut);
   const name = object.changes.slice(cut + 1);
   const to = objectId(type, name);
-  if (!nodes.has(to)) {
-    nodes.set(to, { id: to, type: type.slice(0, 4), name, in_corpus: false, in_development: false, boundary: true });
-  }
+  notInCorpus(to, { type: type.slice(0, 4), name, in_development: false, boundary: true }, isUnread(to));
   const from = objectId(object.object_type, object.object_name);
   edgeOf(from, to, 'enhancement');
 }
@@ -11918,9 +12207,7 @@ for (const object of index.objects) {
   for (const implementation of object.implementation) {
     const cut = implementation.indexOf(' ');
     const to = objectId(implementation.slice(0, cut), implementation.slice(cut + 1));
-    if (!nodes.has(to)) {
-      nodes.set(to, { id: to, type: to.slice(0, 4), name: implementation.slice(cut + 1), in_corpus: false, in_development: true, boundary: false });
-    }
+    notInCorpus(to, { type: to.slice(0, 4), name: implementation.slice(cut + 1), in_development: true, boundary: false }, isUnread(to));
     edgeOf(from, to, 'implementation');
   }
 }
@@ -13247,18 +13534,29 @@ function decoded(text) {
 }
 
 /**
- * Whether a segment's include is the one a take names, case ignored: by its
- * URI, or by a name in it — decoded, as SAP encodes the slashes of a
- * namespace —, a class's local include by its kind (…/includes/<kind>).
+ * An include's own name, decoded, lower case: the segment before /source/ of
+ * its address, else the last one — a class's local include's kind
+ * (…/includes/<kind>) —, a function group's main program SAPL<group>, never
+ * the group's or the class's name for an include of it. A text that is no
+ * address is the name itself.
  */
+function ownName(address) {
+  if (!address.startsWith('/sap/bc/adt/')) return address.toLowerCase();
+  const parts = address.split('/');
+  const source = parts.lastIndexOf('source');
+  const at = source === -1 ? parts.length - 1 : source - 1;
+  const name = decoded(parts[at]);
+  if (source === -1 || parts[at - 1] !== 'groups') return name;
+  const cut = name.lastIndexOf('/') + 1;
+  return \`\${name.slice(0, cut)}sapl\${name.slice(cut)}\`;
+}
+
+/** Whether a segment's include is the one a take names, case ignored: by its whole address or by its own name. */
 function isInclude(segmentInclude, given) {
   if (segmentInclude === undefined || segmentInclude === null) return false;
   const held = String(segmentInclude);
   const wanted = decoded(String(given));
-  if (decoded(held) === wanted) return true;
-  const parts = held.split('/');
-  const source = parts.lastIndexOf('source');
-  return parts.slice(0, source === -1 ? parts.length : source).some((part) => part !== '' && decoded(part) === wanted);
+  return decoded(held) === wanted || ownName(held) === wanted;
 }
 
 /** Whether \`text\` holds \`pattern\`, case ignored: plain text, never a pattern language. */
@@ -13320,12 +13618,8 @@ for (const { take, units: read } of takes) {
   }
 }
 
-/** An include's name from the address a segment names (…/<name>/source/main), else the address as it is. */
-function includeName(address) {
-  const parts = String(address).split('/');
-  const at = parts.lastIndexOf('source');
-  return at > 0 ? decodeURIComponent(parts[at - 1]).toUpperCase() : String(address);
-}
+/** An include's name as a line shows it: its own name where its address ends in its source, else the address as it is. */
+const includeName = (address) => (String(address).split('/').includes('source') ? ownName(String(address)).toUpperCase() : String(address));
 
 /** The excerpts as plain lines: \`# <unit>\`, then \`<INCLUDE>:<line> <text>\` per line taken. */
 const asLines = () =>
@@ -14727,38 +15021,46 @@ async function call(tool, input, key) {
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
 /**
- * The rows of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more than came, reads once more for all of them. A count SAP gave holds
- * over the second read, whatever that one counts: the rows are all there are
- * only when they reach the highest count given. Where they do not,
- * \`incomplete\` says so, \`what\` naming what was read.
+ * The rows of an SQL read, or \`refused\` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for \`expected\`
+ * rows and, when there are more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows
+ * takes nothing away, and a count SAP gave holds whatever a later read
+ * counts. The rows are all there are only when a read shows it; where none
+ * does, \`incomplete\` says so, \`what\` naming what was read.
  */
 async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
   let highest;
+  let best;
   for (;;) {
     const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' }, { session: key ?? 0 });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
-    }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (typeof total === 'number') highest = Math.max(total, highest ?? 0);
-    if (highest === undefined ? listed.length < rows : highest <= listed.length) return { rows: listed };
+    const table = tableOf(answer);
+    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
     const all = Math.min(highest ?? rows * 2, MOST_ROWS);
-    if (all <= rows) {
-      const of = highest !== undefined ? \`\${listed.length} of the \${highest} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
-      return { rows: listed, incomplete: \`\${what}: \${of}\` };
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
+      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
+      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
     }
     rows = all;
   }
@@ -15050,7 +15352,7 @@ function answered(logs, refused, helper, route, incomplete) {
 
 const read = await sqlRows(\`SELECT \${COLUMNS} FROM balhdr WHERE \${conditionParts().join(' ')}\`, Math.max(numbers.length, 1), 0, 'the log headers (BALHDR)');
 const className = helperName('RAL');
-if (read === undefined) {
+if (read.refused !== undefined) {
   const { result, helper } = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads application logs', (output) => readOutput(output, undefined));
   return answered(result.logs.filter(wanted), result.refused, helper, 'helper-class');
 }
@@ -15268,38 +15570,46 @@ async function call(tool, input) {
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
 /**
- * The rows of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more than came, reads once more for all of them. A count SAP gave holds
- * over the second read, whatever that one counts: the rows are all there are
- * only when they reach the highest count given. Where they do not,
- * \`incomplete\` says so, \`what\` naming what was read.
+ * The rows of an SQL read, or \`refused\` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for \`expected\`
+ * rows and, when there are more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows
+ * takes nothing away, and a count SAP gave holds whatever a later read
+ * counts. The rows are all there are only when a read shows it; where none
+ * does, \`incomplete\` says so, \`what\` naming what was read.
  */
 async function sqlRows(sql, expected, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
   let highest;
+  let best;
   for (;;) {
     const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
-    }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (typeof total === 'number') highest = Math.max(total, highest ?? 0);
-    if (highest === undefined ? listed.length < rows : highest <= listed.length) return { rows: listed };
+    const table = tableOf(answer);
+    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
     const all = Math.min(highest ?? rows * 2, MOST_ROWS);
-    if (all <= rows) {
-      const of = highest !== undefined ? \`\${listed.length} of the \${highest} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
-      return { rows: listed, incomplete: \`\${what}: \${of}\` };
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
+      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
+      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
     }
     rows = all;
   }
@@ -15331,7 +15641,7 @@ const ENHANCEMENTS_OF = [
 async function enhancementsBySql() {
   if (enhanced === undefined) return undefined;
   const rows = await sqlRows(ENHANCEMENTS_OF.join(' '), 10, "the class's enhancements (ENHOBJ)");
-  if (rows === undefined) return undefined;
+  if (rows.refused !== undefined) return undefined;
   const names = rows.rows.map((row) => cell(row, 'ENHNAME')).filter((name) => name !== '');
   return { names, short: rows.incomplete === undefined ? {} : { incomplete: [rows.incomplete] } };
 }
@@ -15506,7 +15816,7 @@ return stored({
  *   "type": "object",
  *   "description": "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which no tool reads: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",
  *   "properties": {
- *     "documents": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "object": {"type": "string"}, "language": {"type": "string"}, "type": {"enum": ["E", "T"]}}, "required": ["id", "object"]}, "description": "The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (else any)."},
+ *     "documents": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "object": {"type": "string"}, "language": {"type": "string"}, "type": {"enum": ["E", "T"]}}, "required": ["id", "object"]}, "description": "The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (without it: where SQL is read, the newest active version of either, E before T in the same version; in the helper class E, as DOCU_GET reads by default, so a document with a T version only is found by SQL alone)."},
  *     "messages": {"type": "array", "items": {"type": "object", "properties": {"class": {"type": "string"}, "number": {"type": ["integer", "string"]}, "language": {"type": "string"}}, "required": ["class", "number"]}, "description": "Message long texts, each { class, number, language? }: the message class and the message number; read as the document NA <class><number>."},
  *     "language": {"type": "string", "description": "The one-letter SAP language key of every document that names none."},
  *     "package": {"type": "string", "description": "The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package)."},
@@ -15729,38 +16039,46 @@ async function call(tool, input, key) {
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
 /**
- * The rows of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more than came, reads once more for all of them. A count SAP gave holds
- * over the second read, whatever that one counts: the rows are all there are
- * only when they reach the highest count given. Where they do not,
- * \`incomplete\` says so, \`what\` naming what was read.
+ * The rows of an SQL read, or \`refused\` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for \`expected\`
+ * rows and, when there are more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows
+ * takes nothing away, and a count SAP gave holds whatever a later read
+ * counts. The rows are all there are only when a read shows it; where none
+ * does, \`incomplete\` says so, \`what\` naming what was read.
  */
 async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
   let highest;
+  let best;
   for (;;) {
     const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' }, { session: key ?? 0 });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
-    }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (typeof total === 'number') highest = Math.max(total, highest ?? 0);
-    if (highest === undefined ? listed.length < rows : highest <= listed.length) return { rows: listed };
+    const table = tableOf(answer);
+    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
     const all = Math.min(highest ?? rows * 2, MOST_ROWS);
-    if (all <= rows) {
-      const of = highest !== undefined ? \`\${listed.length} of the \${highest} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
-      return { rows: listed, incomplete: \`\${what}: \${of}\` };
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
+      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
+      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
     }
     rows = all;
   }
@@ -15852,11 +16170,11 @@ function rowOf(document, row) {
   );
 }
 
-/** The documents by SQL: undefined where the server reads no SQL. */
+/** The documents by SQL: undefined where the server reads no SQL, or refused the headers and no line came. A refused read of the headers loses no line that came: it is a short one, its words said. */
 async function bySql() {
   const headers = asked.map((document) => conditionOf(document, '')).join(' OR ');
   const lines = asked.map((document) => conditionOf(document, 'h~')).join(' OR ');
-  const [versions, texts] = await Promise.all([
+  const [found, texts] = await Promise.all([
     sqlRows(\`SELECT id, object, langu, typ, dokversion, dokstate FROM dokhl WHERE \${headers}\`, asked.length, 0, 'the documents (DOKHL)'),
     sqlRows(
       \`SELECT h~id, h~object, h~langu, h~typ, h~dokversion, l~line, l~dokformat, l~doktext FROM dokhl AS h INNER JOIN doktl AS l ON l~id = h~id AND l~object = h~object AND l~langu = h~langu AND l~typ = h~typ AND l~dokversion = h~dokversion WHERE ( \${lines} ) AND h~dokstate IN ( 'A', 'O' )\`,
@@ -15865,7 +16183,8 @@ async function bySql() {
       'the text lines (DOKTL)',
     ),
   ]);
-  if (versions === undefined || texts === undefined) return undefined;
+  if (texts.refused !== undefined || (found.refused !== undefined && texts.rows.length === 0)) return undefined;
+  const versions = found.refused === undefined ? found : { rows: [], incomplete: found.refused };
   const incomplete = [versions.incomplete, texts.incomplete].filter((each) => each !== undefined);
   const documents = asked.map((document) => {
     const mine = versions.rows.filter((row) => rowOf(document, row));
@@ -16740,38 +17059,46 @@ async function call(tool, input, key) {
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
 /**
- * The rows of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more than came, reads once more for all of them. A count SAP gave holds
- * over the second read, whatever that one counts: the rows are all there are
- * only when they reach the highest count given. Where they do not,
- * \`incomplete\` says so, \`what\` naming what was read.
+ * The rows of an SQL read, or \`refused\` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for \`expected\`
+ * rows and, when there are more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows
+ * takes nothing away, and a count SAP gave holds whatever a later read
+ * counts. The rows are all there are only when a read shows it; where none
+ * does, \`incomplete\` says so, \`what\` naming what was read.
  */
 async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
   let highest;
+  let best;
   for (;;) {
     const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' }, { session: key ?? 0 });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
-    }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (typeof total === 'number') highest = Math.max(total, highest ?? 0);
-    if (highest === undefined ? listed.length < rows : highest <= listed.length) return { rows: listed };
+    const table = tableOf(answer);
+    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
     const all = Math.min(highest ?? rows * 2, MOST_ROWS);
-    if (all <= rows) {
-      const of = highest !== undefined ? \`\${listed.length} of the \${highest} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
-      return { rows: listed, incomplete: \`\${what}: \${of}\` };
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
+      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
+      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
     }
     rows = all;
   }
@@ -17035,7 +17362,7 @@ function withMissing(jobs, incomplete) {
 
 const read = await sqlRows(\`SELECT \${COLUMNS} FROM tbtco WHERE \${conditionParts().join(' ')}\`, Math.max(named.length, 1), 0, 'the jobs (TBTCO)');
 const className = helperName('RJL');
-if (read === undefined) {
+if (read.refused !== undefined) {
   const { result: jobs, helper } = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads job logs', (output) => readOutput(output, undefined));
   return stored({ jobs: withMissing(jobs.filter(wanted)), route: 'helper-class', ...helper });
 }
@@ -17263,38 +17590,46 @@ async function call(tool, input, key) {
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
 /**
- * The rows of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more than came, reads once more for all of them. A count SAP gave holds
- * over the second read, whatever that one counts: the rows are all there are
- * only when they reach the highest count given. Where they do not,
- * \`incomplete\` says so, \`what\` naming what was read.
+ * The rows of an SQL read, or \`refused\` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for \`expected\`
+ * rows and, when there are more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows
+ * takes nothing away, and a count SAP gave holds whatever a later read
+ * counts. The rows are all there are only when a read shows it; where none
+ * does, \`incomplete\` says so, \`what\` naming what was read.
  */
 async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
   let highest;
+  let best;
   for (;;) {
     const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' }, { session: key ?? 0 });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
-    }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (typeof total === 'number') highest = Math.max(total, highest ?? 0);
-    if (highest === undefined ? listed.length < rows : highest <= listed.length) return { rows: listed };
+    const table = tableOf(answer);
+    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
     const all = Math.min(highest ?? rows * 2, MOST_ROWS);
-    if (all <= rows) {
-      const of = highest !== undefined ? \`\${listed.length} of the \${highest} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
-      return { rows: listed, incomplete: \`\${what}: \${of}\` };
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
+      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
+      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
     }
     rows = all;
   }
@@ -17534,7 +17869,7 @@ if (exact) {
 }
 const read = await sqlRows(\`SELECT tdobject, tdname, tdid, tdspras FROM stxh WHERE \${conditionParts().join(' ')}\`, keys.length, 0, 'the text headers (STXH)');
 const className = helperName('RST');
-if (read === undefined) {
+if (read.refused !== undefined) {
   const { result: texts, helper } = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads SAPscript texts', readOutput);
   return stored({ texts: withMissing(texts.filter(wanted)), route: 'helper-class', ...helper });
 }
@@ -17747,38 +18082,46 @@ async function call(tool, input, key) {
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
 /**
- * The rows of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more than came, reads once more for all of them. A count SAP gave holds
- * over the second read, whatever that one counts: the rows are all there are
- * only when they reach the highest count given. Where they do not,
- * \`incomplete\` says so, \`what\` naming what was read.
+ * The rows of an SQL read, or \`refused\` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for \`expected\`
+ * rows and, when there are more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows
+ * takes nothing away, and a count SAP gave holds whatever a later read
+ * counts. The rows are all there are only when a read shows it; where none
+ * does, \`incomplete\` says so, \`what\` naming what was read.
  */
 async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
   let highest;
+  let best;
   for (;;) {
     const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' }, { session: key ?? 0 });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
-    }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (typeof total === 'number') highest = Math.max(total, highest ?? 0);
-    if (highest === undefined ? listed.length < rows : highest <= listed.length) return { rows: listed };
+    const table = tableOf(answer);
+    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
     const all = Math.min(highest ?? rows * 2, MOST_ROWS);
-    if (all <= rows) {
-      const of = highest !== undefined ? \`\${listed.length} of the \${highest} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
-      return { rows: listed, incomplete: \`\${what}: \${of}\` };
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
+      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
+      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
     }
     rows = all;
   }
@@ -17902,14 +18245,15 @@ const HEADERS = 'SELECT trkorr, strkorr FROM e070';
 const KEYS =
   'SELECT k~trkorr, h~strkorr, k~as4pos, k~pgmid, k~object, k~objname, k~mastertype, k~mastername, k~viewname, k~objfunc, k~lang, k~tabkey FROM e071k AS k INNER JOIN e070 AS h ON h~trkorr = k~trkorr';
 
-/** The keys by SQL: undefined where the server reads no SQL. */
+/** The keys by SQL: undefined where the server reads no SQL, or refused the requests and no key came. A refused read of the requests loses no key that came: it is a short one, its words said. */
 async function bySql() {
   const list = listParts().join(' ');
-  const [headers, keys] = await Promise.all([
+  const [found, keys] = await Promise.all([
     sqlRows(\`\${HEADERS} WHERE trkorr IN ( \${list} )\`, requests.length, 0, 'the requests (E070)'),
     sqlRows(\`\${KEYS} WHERE k~trkorr IN ( \${list} ) OR h~strkorr IN ( \${list} )\`, requests.length * 20, 1 % parallel, 'the keys (E071K)'),
   ]);
-  if (headers === undefined || keys === undefined) return undefined;
+  if (keys.refused !== undefined || (found.refused !== undefined && keys.rows.length === 0)) return undefined;
+  const headers = found.refused === undefined ? found : { rows: [], incomplete: found.refused };
   const incomplete = [headers.incomplete, keys.incomplete].filter((each) => each !== undefined);
   return { requests: answersOf(headers, keys), route: 'sql', ...(incomplete.length === 0 ? {} : { incomplete }) };
 }
@@ -19177,38 +19521,46 @@ async function call(tool, input, key) {
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
 /**
- * The rows of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more than came, reads once more for all of them. A count SAP gave holds
- * over the second read, whatever that one counts: the rows are all there are
- * only when they reach the highest count given. Where they do not,
- * \`incomplete\` says so, \`what\` naming what was read.
+ * The rows of an SQL read, or \`refused\` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for \`expected\`
+ * rows and, when there are more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows
+ * takes nothing away, and a count SAP gave holds whatever a later read
+ * counts. The rows are all there are only when a read shows it; where none
+ * does, \`incomplete\` says so, \`what\` naming what was read.
  */
 async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
   let highest;
+  let best;
   for (;;) {
     const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' }, { session: key ?? 0 });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
-    }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (typeof total === 'number') highest = Math.max(total, highest ?? 0);
-    if (highest === undefined ? listed.length < rows : highest <= listed.length) return { rows: listed };
+    const table = tableOf(answer);
+    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
     const all = Math.min(highest ?? rows * 2, MOST_ROWS);
-    if (all <= rows) {
-      const of = highest !== undefined ? \`\${listed.length} of the \${highest} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
-      return { rows: listed, incomplete: \`\${what}: \${of}\` };
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
+      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
+      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
     }
     rows = all;
   }
@@ -19514,7 +19866,7 @@ function answered(logs, refused, helper, route, incomplete) {
 
 const read = await sqlRows(\`SELECT \${COLUMNS} FROM balhdr WHERE \${conditionParts().join(' ')}\`, Math.max(numbers.length, 1), 0, 'the log headers (BALHDR)');
 const className = helperName('RAL');
-if (read === undefined) {
+if (read.refused !== undefined) {
   const { result, helper } = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads application logs', (output) => readOutput(output, undefined));
   return answered(result.logs.filter(wanted), result.refused, helper, 'helper-class');
 }
@@ -19733,38 +20085,46 @@ async function call(tool, input) {
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
 /**
- * The rows of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more than came, reads once more for all of them. A count SAP gave holds
- * over the second read, whatever that one counts: the rows are all there are
- * only when they reach the highest count given. Where they do not,
- * \`incomplete\` says so, \`what\` naming what was read.
+ * The rows of an SQL read, or \`refused\` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for \`expected\`
+ * rows and, when there are more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows
+ * takes nothing away, and a count SAP gave holds whatever a later read
+ * counts. The rows are all there are only when a read shows it; where none
+ * does, \`incomplete\` says so, \`what\` naming what was read.
  */
 async function sqlRows(sql, expected, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
   let highest;
+  let best;
   for (;;) {
     const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
-    }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (typeof total === 'number') highest = Math.max(total, highest ?? 0);
-    if (highest === undefined ? listed.length < rows : highest <= listed.length) return { rows: listed };
+    const table = tableOf(answer);
+    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
     const all = Math.min(highest ?? rows * 2, MOST_ROWS);
-    if (all <= rows) {
-      const of = highest !== undefined ? \`\${listed.length} of the \${highest} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
-      return { rows: listed, incomplete: \`\${what}: \${of}\` };
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
+      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
+      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
     }
     rows = all;
   }
@@ -19796,7 +20156,7 @@ const ENHANCEMENTS_OF = [
 async function enhancementsBySql() {
   if (enhanced === undefined) return undefined;
   const rows = await sqlRows(ENHANCEMENTS_OF.join(' '), 10, "the class's enhancements (ENHOBJ)");
-  if (rows === undefined) return undefined;
+  if (rows.refused !== undefined) return undefined;
   const names = rows.rows.map((row) => cell(row, 'ENHNAME')).filter((name) => name !== '');
   return { names, short: rows.incomplete === undefined ? {} : { incomplete: [rows.incomplete] } };
 }
@@ -19991,7 +20351,7 @@ return stored({
  *   "type": "object",
  *   "description": "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which no tool reads: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",
  *   "properties": {
- *     "documents": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "object": {"type": "string"}, "language": {"type": "string"}, "type": {"enum": ["E", "T"]}}, "required": ["id", "object"]}, "description": "The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (else any)."},
+ *     "documents": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "object": {"type": "string"}, "language": {"type": "string"}, "type": {"enum": ["E", "T"]}}, "required": ["id", "object"]}, "description": "The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (without it: where SQL is read, the newest active version of either, E before T in the same version; in the helper class E, as DOCU_GET reads by default, so a document with a T version only is found by SQL alone)."},
  *     "messages": {"type": "array", "items": {"type": "object", "properties": {"class": {"type": "string"}, "number": {"type": ["integer", "string"]}, "language": {"type": "string"}}, "required": ["class", "number"]}, "description": "Message long texts, each { class, number, language? }: the message class and the message number; read as the document NA <class><number>."},
  *     "language": {"type": "string", "description": "The one-letter SAP language key of every document that names none."},
  *     "package": {"type": "string", "description": "The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package)."},
@@ -20215,38 +20575,46 @@ async function call(tool, input, key) {
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
 /**
- * The rows of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more than came, reads once more for all of them. A count SAP gave holds
- * over the second read, whatever that one counts: the rows are all there are
- * only when they reach the highest count given. Where they do not,
- * \`incomplete\` says so, \`what\` naming what was read.
+ * The rows of an SQL read, or \`refused\` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for \`expected\`
+ * rows and, when there are more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows
+ * takes nothing away, and a count SAP gave holds whatever a later read
+ * counts. The rows are all there are only when a read shows it; where none
+ * does, \`incomplete\` says so, \`what\` naming what was read.
  */
 async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
   let highest;
+  let best;
   for (;;) {
     const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' }, { session: key ?? 0 });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
-    }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (typeof total === 'number') highest = Math.max(total, highest ?? 0);
-    if (highest === undefined ? listed.length < rows : highest <= listed.length) return { rows: listed };
+    const table = tableOf(answer);
+    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
     const all = Math.min(highest ?? rows * 2, MOST_ROWS);
-    if (all <= rows) {
-      const of = highest !== undefined ? \`\${listed.length} of the \${highest} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
-      return { rows: listed, incomplete: \`\${what}: \${of}\` };
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
+      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
+      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
     }
     rows = all;
   }
@@ -20352,11 +20720,11 @@ function rowOf(document, row) {
   );
 }
 
-/** The documents by SQL: undefined where the server reads no SQL. */
+/** The documents by SQL: undefined where the server reads no SQL, or refused the headers and no line came. A refused read of the headers loses no line that came: it is a short one, its words said. */
 async function bySql() {
   const headers = asked.map((document) => conditionOf(document, '')).join(' OR ');
   const lines = asked.map((document) => conditionOf(document, 'h~')).join(' OR ');
-  const [versions, texts] = await Promise.all([
+  const [found, texts] = await Promise.all([
     sqlRows(\`SELECT id, object, langu, typ, dokversion, dokstate FROM dokhl WHERE \${headers}\`, asked.length, 0, 'the documents (DOKHL)'),
     sqlRows(
       \`SELECT h~id, h~object, h~langu, h~typ, h~dokversion, l~line, l~dokformat, l~doktext FROM dokhl AS h INNER JOIN doktl AS l ON l~id = h~id AND l~object = h~object AND l~langu = h~langu AND l~typ = h~typ AND l~dokversion = h~dokversion WHERE ( \${lines} ) AND h~dokstate IN ( 'A', 'O' )\`,
@@ -20365,7 +20733,8 @@ async function bySql() {
       'the text lines (DOKTL)',
     ),
   ]);
-  if (versions === undefined || texts === undefined) return undefined;
+  if (texts.refused !== undefined || (found.refused !== undefined && texts.rows.length === 0)) return undefined;
+  const versions = found.refused === undefined ? found : { rows: [], incomplete: found.refused };
   const incomplete = [versions.incomplete, texts.incomplete].filter((each) => each !== undefined);
   const documents = asked.map((document) => {
     const mine = versions.rows.filter((row) => rowOf(document, row));
@@ -21256,38 +21625,46 @@ async function call(tool, input, key) {
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
 /**
- * The rows of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more than came, reads once more for all of them. A count SAP gave holds
- * over the second read, whatever that one counts: the rows are all there are
- * only when they reach the highest count given. Where they do not,
- * \`incomplete\` says so, \`what\` naming what was read.
+ * The rows of an SQL read, or \`refused\` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for \`expected\`
+ * rows and, when there are more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows
+ * takes nothing away, and a count SAP gave holds whatever a later read
+ * counts. The rows are all there are only when a read shows it; where none
+ * does, \`incomplete\` says so, \`what\` naming what was read.
  */
 async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
   let highest;
+  let best;
   for (;;) {
     const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' }, { session: key ?? 0 });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
-    }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (typeof total === 'number') highest = Math.max(total, highest ?? 0);
-    if (highest === undefined ? listed.length < rows : highest <= listed.length) return { rows: listed };
+    const table = tableOf(answer);
+    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
     const all = Math.min(highest ?? rows * 2, MOST_ROWS);
-    if (all <= rows) {
-      const of = highest !== undefined ? \`\${listed.length} of the \${highest} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
-      return { rows: listed, incomplete: \`\${what}: \${of}\` };
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
+      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
+      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
     }
     rows = all;
   }
@@ -21565,7 +21942,7 @@ function withMissing(jobs, incomplete) {
 
 const read = await sqlRows(\`SELECT \${COLUMNS} FROM tbtco WHERE \${conditionParts().join(' ')}\`, Math.max(named.length, 1), 0, 'the jobs (TBTCO)');
 const className = helperName('RJL');
-if (read === undefined) {
+if (read.refused !== undefined) {
   const { result: jobs, helper } = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads job logs', (output) => readOutput(output, undefined));
   return stored({ jobs: withMissing(jobs.filter(wanted)), route: 'helper-class', ...helper });
 }
@@ -21794,38 +22171,46 @@ async function call(tool, input, key) {
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
 /**
- * The rows of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more than came, reads once more for all of them. A count SAP gave holds
- * over the second read, whatever that one counts: the rows are all there are
- * only when they reach the highest count given. Where they do not,
- * \`incomplete\` says so, \`what\` naming what was read.
+ * The rows of an SQL read, or \`refused\` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for \`expected\`
+ * rows and, when there are more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows
+ * takes nothing away, and a count SAP gave holds whatever a later read
+ * counts. The rows are all there are only when a read shows it; where none
+ * does, \`incomplete\` says so, \`what\` naming what was read.
  */
 async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
   let highest;
+  let best;
   for (;;) {
     const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' }, { session: key ?? 0 });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
-    }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (typeof total === 'number') highest = Math.max(total, highest ?? 0);
-    if (highest === undefined ? listed.length < rows : highest <= listed.length) return { rows: listed };
+    const table = tableOf(answer);
+    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
     const all = Math.min(highest ?? rows * 2, MOST_ROWS);
-    if (all <= rows) {
-      const of = highest !== undefined ? \`\${listed.length} of the \${highest} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
-      return { rows: listed, incomplete: \`\${what}: \${of}\` };
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
+      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
+      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
     }
     rows = all;
   }
@@ -22079,7 +22464,7 @@ if (exact) {
 }
 const read = await sqlRows(\`SELECT tdobject, tdname, tdid, tdspras FROM stxh WHERE \${conditionParts().join(' ')}\`, keys.length, 0, 'the text headers (STXH)');
 const className = helperName('RST');
-if (read === undefined) {
+if (read.refused !== undefined) {
   const { result: texts, helper } = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads SAPscript texts', readOutput);
   return stored({ texts: withMissing(texts.filter(wanted)), route: 'helper-class', ...helper });
 }
@@ -22293,38 +22678,46 @@ async function call(tool, input, key) {
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
 /**
- * The rows of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more than came, reads once more for all of them. A count SAP gave holds
- * over the second read, whatever that one counts: the rows are all there are
- * only when they reach the highest count given. Where they do not,
- * \`incomplete\` says so, \`what\` naming what was read.
+ * The rows of an SQL read, or \`refused\` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for \`expected\`
+ * rows and, when there are more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows
+ * takes nothing away, and a count SAP gave holds whatever a later read
+ * counts. The rows are all there are only when a read shows it; where none
+ * does, \`incomplete\` says so, \`what\` naming what was read.
  */
 async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
   let highest;
+  let best;
   for (;;) {
     const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' }, { session: key ?? 0 });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
-    }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (typeof total === 'number') highest = Math.max(total, highest ?? 0);
-    if (highest === undefined ? listed.length < rows : highest <= listed.length) return { rows: listed };
+    const table = tableOf(answer);
+    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
     const all = Math.min(highest ?? rows * 2, MOST_ROWS);
-    if (all <= rows) {
-      const of = highest !== undefined ? \`\${listed.length} of the \${highest} rows SAP counts were read\` : \`only the first \${listed.length} rows were read\`;
-      return { rows: listed, incomplete: \`\${what}: \${of}\` };
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
+      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
+      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
     }
     rows = all;
   }
@@ -22462,14 +22855,15 @@ const HEADERS = 'SELECT trkorr, strkorr FROM e070';
 const KEYS =
   'SELECT k~trkorr, h~strkorr, k~as4pos, k~pgmid, k~object, k~objname, k~mastertype, k~mastername, k~viewname, k~objfunc, k~lang, k~tabkey FROM e071k AS k INNER JOIN e070 AS h ON h~trkorr = k~trkorr';
 
-/** The keys by SQL: undefined where the server reads no SQL. */
+/** The keys by SQL: undefined where the server reads no SQL, or refused the requests and no key came. A refused read of the requests loses no key that came: it is a short one, its words said. */
 async function bySql() {
   const list = listParts().join(' ');
-  const [headers, keys] = await Promise.all([
+  const [found, keys] = await Promise.all([
     sqlRows(\`\${HEADERS} WHERE trkorr IN ( \${list} )\`, requests.length, 0, 'the requests (E070)'),
     sqlRows(\`\${KEYS} WHERE k~trkorr IN ( \${list} ) OR h~strkorr IN ( \${list} )\`, requests.length * 20, 1 % parallel, 'the keys (E071K)'),
   ]);
-  if (headers === undefined || keys === undefined) return undefined;
+  if (keys.refused !== undefined || (found.refused !== undefined && keys.rows.length === 0)) return undefined;
+  const headers = found.refused === undefined ? found : { rows: [], incomplete: found.refused };
   const incomplete = [headers.incomplete, keys.incomplete].filter((each) => each !== undefined);
   return { requests: answersOf(headers, keys), route: 'sql', ...(incomplete.length === 0 ? {} : { incomplete }) };
 }
@@ -23768,7 +24162,7 @@ It writes \`<corpus> / dependency graph\`: JSON \`{ corpus, index_uri, nodes, ed
 incomplete_units, gaps }\` — \`incomplete_units\` the units the corpus could not read whole, read as far
 as they go; \`gaps\` what it could not read, as its index lists it: an object named there is missing
 from the corpus, not outside it. A node is
-\`{ id, type, name, in_corpus }\` (\`id\` \`<TYPE> <NAME>\`, or the name alone where the code does not
+\`{ id, type, name, in_corpus, unread? }\` (\`unread: true\` an object the corpus could not read; \`id\` \`<TYPE> <NAME>\`, or the name alone where the code does not
 tell a class from an interface); an edge is \`{ from, to, kinds, sites }\`, each site a unit and its
 line.
 
@@ -23794,16 +24188,20 @@ own line.
 
 It returns \`{ graph_uri, overview_uri, nodes, edges, unresolved, gaps }\`: the URIs of the graph and of
 its overview, and counts. Read the overview first: each object of the corpus with its units, its
-calls and its callers counted and the URI of its slice (and \`outside_uri\`, the objects it calls but
-did not read, each with its slice), \`<corpus> / call graph of <TYPE> <OBJECT>: its calls and
-its callers\` — JSON \`{ object, units, calls, called_by }\`, the edges from its units and to them
-(unresolved calls marked). "Who calls X" is one read of X's slice, not of the whole graph.
+calls and its callers counted, the number of its parts not read (\`gaps\`) and the URI of its slice;
+\`unread\`, the objects it calls that the corpus could not read, each with its slice and its gaps; and
+\`outside_uri\`, the objects it calls outside the corpus, each with its slice. A slice is
+\`<corpus> / call graph of <TYPE> <OBJECT>: its calls and its callers\` — JSON
+\`{ object, units, calls, called_by, unread?, gaps? }\`, the edges from its units and to them
+(unresolved calls and calls of an unread target marked), \`gaps\` what was not read of it and of what
+it calls. "Who calls X" is one read of X's slice, not of the whole graph.
 
 It writes \`<corpus> / call graph\`: JSON \`{ corpus, index_uri, nodes, edges, unresolved,
 incomplete_units, gaps }\`, \`gaps\` what the corpus could not read, as its index lists it. A node is a unit, \`{ id, object_type, object_name, level, part, uri, in_corpus,
 complete }\`, its \`id\` the unit's
 description up to the colon (\`CLAS ZCL_X / method RUN\`); a target outside the corpus is a node with
-\`in_corpus: false\` and no URI. An edge is \`{ from, to, kind, sites }\`, each site a call: \`{ line, include, include_line }\`, the line
+\`in_corpus: false\` and no URI; one the corpus could not read, an object or a unit its \`gaps\` name,
+has \`unread: true\` too. An edge is \`{ from, to, kind, sites }\`, each site a call: \`{ line, include, include_line }\`, the line
 of the unit, the include it is in and the line there; an unresolved call carries the same.
 
 ## excerpt
@@ -23928,8 +24326,8 @@ Its declarations are cut by plain code from the statement SAP's outline places e
 chain's member, a structure from its \`BEGIN OF\` to its \`END OF\`. A class whose metadata, outline or
 main source SAP does not answer is named in \`unread\` with SAP's words. A local include a class lacks
 (SAP's 404, and its outline names nothing there) is no gap; any other that was not read is one, and so
-are the lines of a unit the source read does not hold: such a unit is described as \`incomplete code\`
-(\`complete: false\`), or not written where none of it was read. The overview and the index list the
+are the lines of a unit the source read does not hold: such a unit holds the lines that came, at their
+places, and is described as \`incomplete code\` (\`complete: false\`), or is not written where none came. The overview and the index list the
 gaps.
 
 It returns \`{ resources, next, unread? }\`: every resource it wrote with a line saying what it
@@ -24182,7 +24580,10 @@ is answered \`missing\`.
 
 - **\`documents\`** (optional): each \`{ id, object, language?, type? }\` — \`id\` the document class (\`DE\`
   data element, \`FU\` function module, \`CL\` class, \`NA\` message long text, …), \`object\` its name as
-  SE61 keeps it, \`language\` a one-letter SAP language key, \`type\` \`E\` or \`T\`.
+  SE61 keeps it, \`language\` a one-letter SAP language key, \`type\` \`E\` or \`T\`. Without a \`type\` the
+  route decides: the SQL read takes the newest active version of either type (\`E\` before \`T\` in the
+  same version), the helper class reads \`E\`, as \`DOCU_GET\` does by default — a document with a \`T\`
+  version only is found by SQL alone, so name the type where it matters.
 - **\`messages\`** (optional): message long texts, each \`{ class, number, language? }\`; read as the
   document \`NA\` \`<class><number>\`.
 - **\`language\`** (optional): the one-letter SAP language key of every document that names none.

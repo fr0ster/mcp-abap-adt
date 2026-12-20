@@ -176,6 +176,32 @@ async function write(text, description, mimeType, key) {
   return saved.uri;
 }
 
+/**
+ * Writes `items` ({ text, description, mimeType } each) over `keys`, one at a
+ * time on each: their URIs, in order. A refused write ends it, no write
+ * begun after it.
+ */
+async function writeAll(items, keys) {
+  const uris = new Array(items.length);
+  let next = 0;
+  let failure;
+  const lane = async (key) => {
+    while (next < items.length && failure === undefined) {
+      const at = next;
+      next += 1;
+      const { text, description, mimeType } = items[at];
+      try {
+        uris[at] = await write(text, description, mimeType, key);
+      } catch (error) {
+        failure ??= { error };
+      }
+    }
+  };
+  await Promise.all(keys.slice(0, Math.max(1, Math.min(keys.length, items.length))).map(lane));
+  if (failure !== undefined) throw failure.error;
+  return uris;
+}
+
 /** Runs `work(item, key)` over `items` on keys 0..parallel-1; results in order. */
 async function inLanes(items, work) {
   const results = new Array(items.length);
@@ -1163,7 +1189,7 @@ function readsOfAll(objects, before) {
 const keysFor = (count) => Math.min(parallel, Math.max(1, Math.floor(count / parallel)));
 
 /**
- * The results of `work(object, key, before)` for each of `objects`, in
+ * The results of `work(object, key, before, keys)` for each of `objects`, in
  * order. `before`: the outline read here of an object that `whole` says is
  * read whole ({ read } or { failed }), its sources and metadata in `asked`
  * where they were read here too; undefined for the others.
@@ -1173,7 +1199,9 @@ const keysFor = (count) => Math.min(parallel, Math.max(1, Math.floor(count / par
  * every key. Otherwise each object has a key, and is read on it alone; only
  * one whose sources are worth several keys (`keysFor`) waits until the others
  * are done and every key is free, and the sources of all such objects are
- * read together over the keys.
+ * read together over the keys. `keys`: those an object writes its units on —
+ * its own `key`, or, for such objects no more than the keys, the keys shared
+ * out among them.
  */
 async function readEach(objects, whole, work) {
   const before = new Map();
@@ -1194,11 +1222,15 @@ async function readEach(objects, whole, work) {
         return undefined;
       }
     }
-    return work(object, key, before.get(objectKey(object)));
+    return work(object, key, before.get(objectKey(object)), [key]);
   });
   if (large.length === 0) return results;
   await readShared(readsOfAll(large, before), keysFor);
-  const waited = await inLanes(large, (object, key) => work(object, key, before.get(objectKey(object))));
+  const shared = (at) => Array.from({ length: parallel }, (_each, key) => key).filter((key) => key % large.length === at);
+  const waited =
+    large.length <= parallel
+      ? await Promise.all(large.map((object, at) => work(object, shared(at)[0], before.get(objectKey(object)), shared(at))))
+      : await inLanes(large, (object, key) => work(object, key, before.get(objectKey(object)), [key]));
   large.forEach((object, at) => {
     results[objects.indexOf(object)] = waited[at];
   });
@@ -1296,9 +1328,10 @@ function restOf(text, held) {
  * Reads one object: its outline, its units, their candidates; with
  * `follow`, also the static references its code makes (and a program's
  * logical database, from its metadata), for the walk from a root. `before`:
- * the outline `readEach` read of it.
+ * the outline `readEach` read of it. `keys`: those its units' code is
+ * written on, in their order.
  */
-async function readObject(object, key, follow = false, before = undefined) {
+async function readObject(object, key, follow = false, before = undefined, keys = [key]) {
   const main = object.type.slice(0, 4);
   if (before?.failed !== undefined) throw new Error(before.failed);
   const outline = before?.read ?? (await outlineOf(object, key, true));
@@ -1355,18 +1388,19 @@ async function readObject(object, key, follow = false, before = undefined) {
     const unit = element === undefined || levelOf(element.type) === undefined ? undefined : restUnits.get(sourceName(element.include));
     return unit === undefined ? '' : `; it is no unit of its own: its code is in ${unit}`;
   };
+  /** The units' code to write, in order, each { entry, text, description }: the unit's URI is set once it is written. */
+  const unwritten = [];
   /** The unit of the lines of the source `name` no other unit holds: the whole include where none holds any. */
-  const restUnit = async (name, { text, address }) => {
+  const restUnit = (name, { text, address }) => {
     const rest = restOf(text, held.get(name) ?? []);
     if (rest === undefined) return;
     const unit = `${main} ${object.name} / declarations ${name}`;
     const description = `${unit}: ${held.has(name) ? 'the code outside the other units' : 'full code'}`;
     const segments = rest.stretches.map((stretch) => ({ include: addresses.get(name) ?? address, ...stretch }));
-    const uri = await write(numberedCode(rest.text, segments), description, 'text/plain', key);
     texts.push(rest.text);
     restUnits.set(name, unit);
-    units.push({
-      uri,
+    const entry = {
+      uri: undefined,
       description,
       unit,
       object_type: object.type,
@@ -1376,7 +1410,9 @@ async function readObject(object, key, follow = false, before = undefined) {
       name,
       complete: true,
       segments,
-    });
+    };
+    units.push(entry);
+    unwritten.push({ entry, text: numberedCode(rest.text, segments), description });
     candidates.push(...candidatesOf(unit, rest.text, segments));
   };
   for (const [name, { failed }] of sources) {
@@ -1389,7 +1425,7 @@ async function readObject(object, key, follow = false, before = undefined) {
       message: `${name === topName ? 'its declarations are' : 'its code outside the units is'} not read: ${failed}`,
     });
   }
-  if (sources.get(topName)?.text !== undefined) await restUnit(topName, sources.get(topName));
+  if (sources.get(topName)?.text !== undefined) restUnit(topName, sources.get(topName));
   const refusedWhole =
     outline.source_refused === undefined
       ? undefined
@@ -1407,11 +1443,10 @@ async function readObject(object, key, follow = false, before = undefined) {
     const name = partOf(object, element, level);
     const unit = `${main} ${object.name} / ${level} ${name}`;
     const description = `${unit}: ${code.complete ? 'full code' : 'incomplete code'}`;
-    const uri = await write(numberedCode(code.text, code.segments), description, 'text/plain', key);
     texts.push(code.text);
     if (level === 'function') moduleTexts.set(unit, code.text);
-    units.push({
-      uri,
+    const entry = {
+      uri: undefined,
       description,
       unit,
       object_type: object.type,
@@ -1423,7 +1458,9 @@ async function readObject(object, key, follow = false, before = undefined) {
       complete: code.complete,
       segments: code.segments,
       ...(code.gaps.length === 0 ? {} : { gaps: code.gaps }),
-    });
+    };
+    units.push(entry);
+    unwritten.push({ entry, text: numberedCode(code.text, code.segments), description });
     for (const gap of code.gaps) {
       gaps.push({
         object_type: object.type,
@@ -1439,8 +1476,16 @@ async function readObject(object, key, follow = false, before = undefined) {
   }
   // The code no unit above holds: of each source, one unit of its lines.
   for (const [name, source] of sources) {
-    if (source.text !== undefined && name !== topName) await restUnit(name, source);
+    if (source.text !== undefined && name !== topName) restUnit(name, source);
   }
+  // The units' code, over the keys the object has; their order is kept.
+  const uris = await writeAll(
+    unwritten.map(({ text, description }) => ({ text, description, mimeType: 'text/plain' })),
+    keys,
+  );
+  unwritten.forEach(({ entry }, at) => {
+    entry.uri = uris[at];
+  });
   // The outline's own gaps come first, in the order of its errors.
   (outline.errors ?? []).forEach((error, at) => {
     gaps[at].message += standsIn(outline.elements[elementOf(error)]);
@@ -2908,9 +2953,9 @@ let development;
 
 /** Reads `objects`, each whole: the read ones; one that fails is a gap, and the others are read. */
 async function readWhole(objects) {
-  const read = await readEach(objects, () => true, async (object, key, before) => {
+  const read = await readEach(objects, () => true, async (object, key, before, keys) => {
     try {
-      return { item: object, depth: 0, ...(await readObject(object, key, false, before)) };
+      return { item: object, depth: 0, ...(await readObject(object, key, false, before, keys)) };
     } catch (error) {
       return { item: object, failed: String(error?.message ?? error) };
     }
@@ -3005,7 +3050,7 @@ if (args.root !== undefined) {
     const follow = depthLimit === undefined || depth < depthLimit;
     const developedAt = (object) => depth === 0 || inside(development, object);
     const whole = (object) => developedAt(object) || ownOfRoot(object);
-    const read = await readEach(level, whole, async (object, key, before) => {
+    const read = await readEach(level, whole, async (object, key, before, keys) => {
       const developed = developedAt(object);
       // The root's logical database outside the development (and, for a
       // standard root, what the root calls) is read whole with the root, and
@@ -3013,7 +3058,7 @@ if (args.root !== undefined) {
       const own = !developed && ownOfRoot(object);
       try {
         return developed || own
-          ? { item: object, depth, boundary: false, ...(own ? { own } : {}), ...(await readObject(object, key, follow && (!own || followed(object)), before)) }
+          ? { item: object, depth, boundary: false, ...(own ? { own } : {}), ...(await readObject(object, key, follow && (!own || followed(object)), before, keys)) }
           : { item: object, depth, boundary: true, ...(await readBoundary(object, key)) };
       } catch (error) {
         return { item: object, depth, failed: String(error?.message ?? error) };

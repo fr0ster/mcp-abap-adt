@@ -9,7 +9,10 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { JsonObject } from '../../../script-runs/src/runner/wire';
+import type {
+  JsonObject,
+  JsonValue,
+} from '../../../script-runs/src/runner/wire';
 import { FixtureServer, type RecordedCall } from './fixtures/analysisCorpus';
 import { largePrograms } from './fixtures/largeProgram';
 import {
@@ -27,9 +30,45 @@ type Programs = Parameters<typeof largePrograms>[0];
 
 const KEYS = 16;
 
-async function corpusOf(set: SetName, programs: Programs, bound = KEYS) {
+/** A store that refuses the write of the code of the include `refused` names. */
+class RefusingServer extends FixtureServer {
+  constructor(
+    connection: ConstructorParameters<typeof FixtureServer>[0],
+    private readonly refused: string,
+  ) {
+    super(connection);
+  }
+
+  override async served(
+    name: string,
+    args: JsonValue,
+    session: number,
+  ): ReturnType<FixtureServer['served']> {
+    const description = (args as JsonObject).description;
+    if (
+      name === 'WriteResource' &&
+      typeof description === 'string' &&
+      description.includes(`/ declarations ${this.refused}:`)
+    )
+      return {
+        isError: true,
+        content: [{ type: 'text', text: 'the store refused it' }],
+      };
+    return super.served(name, args, session);
+  }
+}
+
+async function corpusOf(
+  set: SetName,
+  programs: Programs,
+  bound = KEYS,
+  refused?: string,
+) {
   const { connection, includes } = largePrograms(programs);
-  const server = new FixtureServer(connection);
+  const server =
+    refused === undefined
+      ? new FixtureServer(connection)
+      : new RefusingServer(connection, refused);
   const args: JsonObject = {
     objects: programs.map(({ name }) => ({ type: 'PROG', name })),
   };
@@ -205,6 +244,95 @@ for (const set of SETS) {
         ...[...of('ZSMALA'), ...of('ZSMALB')].map((call) => call.end),
       );
       assert.ok(Math.min(...pooled.map((call) => call.start)) > done);
+    });
+
+    it('the units of a large one read alone are written over every key, each once, the object after them', async () => {
+      const { server } = await corpusOf(set, [
+        { name: 'ZLARGE', includes: 300, forms: 2 },
+      ]);
+      const writes = server.calls.filter(
+        (call) => call.name === 'WriteResource',
+      );
+      const units = writes.filter((call) =>
+        String(arg(call, 'description')).includes(' / declarations '),
+      );
+      assert.equal(units.length, 301);
+      assert.equal(new Set(units.map((call) => call.session)).size, KEYS);
+      const object = writes.find((call) =>
+        String(arg(call, 'description')).includes(' / object '),
+      );
+      assert.ok(object !== undefined);
+      assert.ok(
+        Math.max(...units.map((call) => call.end)) <= object.start,
+        'the object is written after its units',
+      );
+    });
+
+    it('a refused write of a unit fails the object, and no write begins after it', async () => {
+      const { server, answer } = await corpusOf(
+        set,
+        [{ name: 'ZLARGE', includes: 300 }],
+        KEYS,
+        'ZLARGEF0040',
+      );
+      const index = JSON.stringify(resourceOf(server, answer, 'index_uri'));
+      assert.ok(index.includes('the store refused it'), index);
+      assert.equal(objectOf(answer).objects, 0);
+      const units = server.calls.filter(
+        (call) =>
+          call.name === 'WriteResource' &&
+          String(arg(call, 'description')).includes(' / declarations '),
+      );
+      // Those begun before it, those on the other keys as it was refused.
+      assert.ok(units.length <= 41 + KEYS, `${units.length}`);
+    });
+
+    it('several large ones read alone: each writes its units over keys of its own', async () => {
+      const { server } = await corpusOf(set, [
+        { name: 'ZLARGA', includes: 150 },
+        { name: 'ZLARGB', includes: 150 },
+      ]);
+      const keysOf = (program: string) =>
+        new Set(
+          server.calls
+            .filter(
+              (call) =>
+                call.name === 'WriteResource' &&
+                String(arg(call, 'description')).startsWith(
+                  `PROG ${program} / declarations `,
+                ),
+            )
+            .map((call) => call.session),
+        );
+      const [a, b] = [keysOf('ZLARGA'), keysOf('ZLARGB')];
+      assert.equal(a.size, KEYS / 2);
+      assert.equal(b.size, KEYS / 2);
+      assert.deepEqual(
+        [...a].filter((key) => b.has(key)),
+        [],
+      );
+    });
+
+    it('two large ones store what one key stores', async () => {
+      const programs = [
+        { name: 'ZLARGA', includes: 70, forms: 2 },
+        { name: 'ZSMALL', includes: 3 },
+        { name: 'ZLARGB', includes: 90, forms: 1 },
+      ];
+      const [wide, narrow] = [
+        await corpusOf(set, programs),
+        await corpusOf(set, programs, 1),
+      ];
+      assert.deepEqual(
+        {
+          answer: canonical(wide.server.resources, wide.answer),
+          resources: canonicalResources(wide.server.resources),
+        },
+        {
+          answer: canonical(narrow.server.resources, narrow.answer),
+          resources: canonicalResources(narrow.server.resources),
+        },
+      );
     });
 
     it('several large ones: their sources together over the keys', async () => {

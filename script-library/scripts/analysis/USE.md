@@ -229,7 +229,8 @@ objects than parallel calls, their sources and metadata; on compact also the req
 and the searches. With fewer objects each is read on a parallel call of its own, its sources in one
 request; an object of many sources — at least twice as many as the run has parallel calls — is read
 after the others, its sources then divided over as many parallel calls as get that many reads each,
-the sources of all such objects together. Where such a request is refused whole, its reads go one by one; a read SAP
+the sources of all such objects together; such an object writes the code of its units over the
+parallel calls too, each of them its share when there are several, in the same order. Where such a request is refused whole, its reads go one by one; a read SAP
 refused by itself is not asked again. The
 enhancements of all the hooked objects are one call; on compact their places are one read for each
 host that has some.

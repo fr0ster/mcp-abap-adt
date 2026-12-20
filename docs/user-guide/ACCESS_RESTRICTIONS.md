@@ -983,7 +983,9 @@ one with the user first (the `choose-profile` prompt, where served).
   limited by a profile, the start's `--profile` included — and never `UseProfile`: a tool a profile hides
   from the model is still called from a script (`FindTool` shows its call).
 - **One notification per switch:** `notifications/tools/list_changed` once where the tool list changed, and
-  `notifications/prompts/list_changed` once where the prompts did; nothing for a switch to the profile served now.
+  `notifications/prompts/list_changed` once where the prompts did, and at every switch away from a profile kept as a
+  resource, since your own prompts of that profile may leave the list with it (the store is not asked, so the list may
+  turn out the same); nothing for a switch to the profile served now.
 - **The answer** — `{ profile, purpose, tools, if_not_offered }` — names the profile and what it is for (`purpose`,
   none for a config-file profile), lists the tools served now and says what to do where the
   client did not reload its tool list: call them inside a script with `mcp.call` (named only where the model is served

@@ -11,7 +11,7 @@ import type { ToolGroup } from './groups.js';
 import type { UseCaseGroup } from './profileNames.js';
 import type { PromptGroup, PromptSet, PromptSubgroup } from './promptRows.js';
 import type { DispatchField } from './render.js';
-import type { OwnDocument } from './useCases/types.js';
+import type { OwnDocument, OwnExample } from './useCases/types.js';
 
 /** A tool a piece needs, with what its registered schema must offer. */
 export interface ToolNeed {
@@ -226,8 +226,14 @@ export interface UseCasePiece {
   readonly onlyWith?: readonly CallPiece[];
   /** The document of the user's own it has written. */
   readonly own?: OwnDocument & {
-    /** One of it in the family's tools, line by line. */
-    readonly example: readonly string[];
+    /** How a stored one is changed; said where the tools it names are there. */
+    readonly change: string;
+    /** Some of it in the family's tools, the first whose `uses` are served shown. */
+    readonly examples: readonly {
+      /** Its text, line by line. */
+      readonly lines: readonly string[];
+      readonly uses: OwnExample['uses'];
+    }[];
   };
 }
 

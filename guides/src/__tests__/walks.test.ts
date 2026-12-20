@@ -18,7 +18,12 @@
  */
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import type { ProviderView } from '@mcp-abap-adt/lib/embeddable';
+import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  type ProvidedPrompt,
+  type ProviderView,
+  promptKitOf,
+} from '@mcp-abap-adt/lib/embeddable';
 import type { ToolSet } from '@mcp-abap-adt/lib/tool-set';
 import { FixtureServer } from '../../../script-library/src/__tests__/fixtures/analysisCorpus';
 import { runScript } from '../../../script-library/src/__tests__/quickjsRun';
@@ -29,13 +34,18 @@ import {
   type McpResult,
   readParentMessage,
 } from '../../../script-runs/src/runner/wire';
+import { toolFamily } from '../../../scripts/lib/toolFamilies';
 import { MemoryResourceStore } from '../../../server-runtime/src/resourceStore';
+import { corpusBody } from '../../../src/__tests__/helpers/adtCorpus';
 import { clientOf } from '../../../src/__tests__/unit/backgroundRuns/harness';
 import { ProviderServer } from '../../../src/__tests__/unit/resources/providerStand';
 import {
+  type FakeConnection,
   fakeRunner,
+  sapConnection,
   until,
 } from '../../../src/__tests__/unit/scriptRuns/runHarness';
+import { parseDeniedEntry } from '../../../src/lib/access/deniedActions';
 import { toolProfileOf } from '../../../src/lib/access/toolProfile';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
 import { BaseHandlerGroup } from '../../../src/lib/handlers/base/BaseHandlerGroup';
@@ -44,8 +54,11 @@ import {
   defineTool,
   type HandlerEntry,
 } from '../../../src/lib/handlers/interfaces';
+import { registerFreshConnectionFactory } from '../../../src/lib/packageSessions';
+import { renderInstruction } from '../../../src/lib/prompts/instruction';
 import { ScriptRunOwner } from '../../../src/lib/scriptRuns/owner';
 import { registryOf, tinyProfileOptions } from '../../../src/lib/toolSet';
+import { guidesProvider } from '../index';
 import { shippedProfiles } from '../profiles';
 import { SHIPPED_USE_CASES } from '../useCases';
 import type { JsonObject as Example, UseCase } from '../useCases/types';
@@ -56,7 +69,7 @@ afterEach(() => {
 });
 
 type Family = 'core' | 'compact';
-type SystemKind = 'onprem' | 'cloud';
+type SystemKind = 'onprem' | 'cloud' | 'legacy';
 
 const VERSIONS = '/sap/bc/adt/oo/classes/zcl_demo/includes/main/versions';
 const LOCK = 'A1B2C3D4E5F60718293A4B5C6D7E8F9012345678';
@@ -141,6 +154,12 @@ const WRITTEN: readonly string[] = [
   '<uri of the stored one>',
 ];
 
+const WHERE_USED =
+  'read-where-used-list-structure--01-informationsystem-usagereferences';
+
+/** The user the recorded answer holds. */
+const USERS = [{ object_type: 'BDEF/BDO', object_name: 'ZMCP_SHR_I_ROOT' }];
+
 const isPlaceholder = (text: string): boolean =>
   text.startsWith('<') && text.endsWith('>');
 
@@ -161,7 +180,9 @@ const filled = (args: Example, uri: string | undefined): JsonObject =>
 
 /**
  * A group with a stand-in for every handler that works on SAP: it answers at
- * once. The tools of the server alone — the store, the script runs — stay.
+ * once. The tools of the server alone — the store, the script runs — stay,
+ * and so does where-used, which the script of an example reads: it answers
+ * from a recorded body ({@link recorded}).
  * The set's access reaches a `BaseHandlerGroup` alone, so it is one.
  */
 class StandInGroup extends BaseHandlerGroup {
@@ -173,18 +194,39 @@ class StandInGroup extends BaseHandlerGroup {
   }
 
   getHandlers(): HandlerEntry[] {
-    return this.group.getHandlers().map((entry) =>
-      entry.connectionless === true
-        ? entry
-        : {
-            ...entry,
-            call: defineTool(entry.toolDefinition, async () => ({
-              isError: false,
-              content: [{ type: 'text' as const, text: '{}' }],
-            })).call,
-          },
-    );
+    return this.group.getHandlers().map((entry) => {
+      if (entry.connectionless === true) return entry;
+      const { call } = defineTool(entry.toolDefinition, async () => ({
+        isError: false,
+        content: [{ type: 'text' as const, text: '{}' }],
+      }));
+      const { name } = entry.toolDefinition;
+      return {
+        ...entry,
+        call: (context, args) =>
+          name === 'GetWhereUsed' || args.action === 'where_used'
+            ? entry.call(context, args)
+            : call(context, args),
+      };
+    });
   }
+}
+
+/** A connection on which SAP answers every where-used with a recorded body. */
+function recorded(): FakeConnection {
+  const connection = sapConnection('starting', 'EMBEDDED_SAP');
+  const answer = connection.makeAdtRequest.bind(connection);
+  return Object.assign(connection, {
+    makeAdtRequest: (async (options) =>
+      options.url.includes('/usageReferences')
+        ? {
+            data: corpusBody(WHERE_USED),
+            status: 200,
+            statusText: 'OK',
+            headers: {},
+          }
+        : answer(options)) as IAbapConnection['makeAdtRequest'],
+  });
 }
 
 /** `set` with its handlers standing in. */
@@ -250,7 +292,11 @@ interface Launch {
 }
 
 /** A server of `launch` started with `profile`, its client and the runner of its scripts. */
-async function started(launch: Launch, profile: string) {
+async function started(
+  launch: Launch,
+  profile: string,
+  denied: readonly string[] = [],
+) {
   const { family, transport, systemType } = launch;
   const set = TOOL_SETS[launch.set === 'ro' ? `${family}-ro` : family];
   assert.ok(set);
@@ -265,13 +311,14 @@ async function started(launch: Launch, profile: string) {
     standingIn(set),
     transport,
     { dataTools: true },
-    [],
+    denied.map((entry) => parseDeniedEntry(entry, 'test')),
     undefined,
     grants === undefined
       ? tinyProfileOptions(transport)
       : { profile: toolProfileOf(profile, grants, 'test') },
   );
   const runner = fakeRunner([]);
+  const connection = recorded();
   const server = new WalkServer({
     registry,
     owner: new ScriptRunOwner({
@@ -280,7 +327,9 @@ async function started(launch: Launch, profile: string) {
       resources: new MemoryResourceStore(),
     }),
     systemType,
+    connection,
   });
+  registerFreshConnectionFactory(connection, async () => recorded());
   server.holdLock();
   const client = await clientOf(server);
   const forScripts = new Map(
@@ -402,7 +451,9 @@ async function faultsOf(
         fault('no script is served it');
         continue;
       }
-      const refusal = argumentsRefusalOf(definition, given, launch.systemType);
+      const { systemType } = launch;
+      if (systemType === 'legacy') assert.fail('no script is walked there');
+      const refusal = argumentsRefusalOf(definition, given, systemType);
       if (refusal !== undefined) fault(refusal.message);
       continue;
     }
@@ -481,5 +532,97 @@ describe('every use case, walked on a server of the profile it names', () => {
         });
       }
     }
+  }
+});
+
+const textOf = (prompt: ProvidedPrompt): string =>
+  renderInstruction(prompt.instruction({ request: 'R' }));
+
+describe('the example of each prompt that has own work written', () => {
+  const KINDS = ['script', 'prompt', 'guide', 'profile'] as const;
+
+  /** The example of the prompt for `kind` on the server `on`. */
+  function exampleOf({ view }: Started, kind: string): string {
+    const prompt = (
+      guidesProvider({}).prompts?.(promptKitOf(view, false)) ?? []
+    ).find(({ name }) => name === `tiny-write-${kind}`);
+    assert.ok(prompt, kind);
+    const [, example = ''] = textOf(prompt).split('<example>\n');
+    return `${example.split('\n</example>')[0]}\n`;
+  }
+
+  /** Stores each example on a server of `launch`, runs the script: what it answered. */
+  async function tried(
+    launch: Launch,
+    input: JsonObject,
+    denied: readonly string[] = [],
+  ) {
+    const on = await started(launch, 'tiny', denied);
+    try {
+      const known = new Set(
+        (['core', 'compact'] as const).flatMap((family) => [
+          ...toolFamily(family).tools.keys(),
+        ]),
+      );
+      let result: unknown;
+      for (const kind of KINDS) {
+        const text = exampleOf(on, kind);
+        const named = text.split(/[^A-Za-z]/).filter((word) => known.has(word));
+        assert.ok(named.length > 0, text);
+        for (const tool of named) {
+          assert.ok(on.view.scriptTools.has(tool), `${kind}: ${tool}`);
+        }
+        const stored = await (kind === 'script'
+          ? on.client.call('WriteScript', { script: text })
+          : on.client.call('WriteResource', { kind, text }));
+        assert.equal(stored.isError, false, JSON.stringify(stored));
+        if (kind !== 'script') continue;
+        const { uri } = stored.payload;
+        const { answer } = await ran(on, () =>
+          on.client.call(
+            launch.family === 'core' ? 'RunScript' : 'HandlerScriptRun',
+            { script_uri: uri, args: input },
+          ),
+        );
+        assert.equal(answer.payload.state, 'finished', JSON.stringify(answer));
+        result = answer.payload.result;
+        // The text it wrote is found under the URI it got.
+        if ('words' in input) {
+          assert.deepEqual(result, { found: { 'stored-texts': [uri] } });
+        }
+      }
+      return result;
+    } finally {
+      await on.stop();
+    }
+  }
+
+  for (const family of ['core', 'compact'] as const) {
+    const at = (systemType: SystemKind): Launch => ({
+      family,
+      set: 'rw',
+      transport: 'stdio',
+      systemType,
+    });
+    it(`${family}: is stored as it stands, and the script answers who uses the class`, async () => {
+      for (const systemType of ['onprem', 'cloud'] as const) {
+        assert.deepEqual(
+          await tried(at(systemType), { classes: ['ZCL_DEMO'] }),
+          {
+            users: {
+              ZCL_DEMO: USERS,
+            },
+          },
+        );
+      }
+    });
+
+    it(`${family}: calls what is served, on legacy and where its own calls are denied`, async () => {
+      const input = { words: ['stored-texts'] };
+      await tried(at('legacy'), input);
+      await tried(at('onprem'), input, [
+        family === 'core' ? 'GetWhereUsed' : 'HandlerSystem.where_used',
+      ]);
+    });
   }
 });

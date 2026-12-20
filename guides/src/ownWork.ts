@@ -65,24 +65,27 @@ function kindKept(view: ProviderView, useCase: OwnWork): boolean {
 }
 
 /**
- * The example of `useCase`, with the profile a prompt is done in named after
- * its `tools`: `profile` where a stored prompt may name it, the shipped ones
- * and those a switch takes.
+ * The example of `useCase`: the first whose every call this server serves to
+ * scripts — `undefined` where there is none —, with the profile a prompt is
+ * done in named after its `tools`: `profile` where a stored prompt may name
+ * it, the shipped ones and those a switch takes.
  */
 function exampleIn(
-  { profiles: { switchable } }: PromptKit,
+  { view, profiles: { switchable } }: PromptKit,
   { own, profile: tiny }: OwnWork,
   profile: string | undefined,
-): readonly string[] {
+): readonly string[] | undefined {
   const named =
     own.kind === 'prompt' &&
     profile !== undefined &&
     [tiny, ...USE_CASE_PROFILES, ...switchable].includes(profile);
-  return own.example.flatMap((line) =>
-    named && line.startsWith('tools: ')
-      ? [line, `profile: ${JSON.stringify(profile)}`]
-      : [line],
-  );
+  return own.examples
+    .find(({ uses }) => uses.every((call) => toolServed(view, call, 'script')))
+    ?.lines.flatMap((line) =>
+      named && line.startsWith('tools: ')
+        ? [line, `profile: ${JSON.stringify(profile)}`]
+        : [line],
+    );
 }
 
 /** How the document is written, where it is kept and, for a script, how it is tried. */
@@ -93,11 +96,11 @@ function writeLines(
 ): readonly string[] {
   const { tool, argument } = writingOf(useCase);
   const { kind } = useCase.own;
-  const scopeOf = (name: string): string | undefined =>
-    descriptionOf(listedTool(view, name)?.inputSchema, 'scope');
-  const scope = scopeOf(tool);
-  // One scope for a script is no argument of its tool.
-  const kept = scope ?? scopeOf('WriteResource');
+  const schema = listedTool(view, tool)?.inputSchema;
+  const scope = descriptionOf(schema, 'scope');
+  // Without `scope`, the argument a script goes into says where one is kept.
+  const place = scope === undefined && kind === 'script' ? argument : 'scope';
+  const kept = descriptionOf(schema, place);
   const run = runToolOf(view.setKind);
   return [
     kind === 'script'
@@ -105,13 +108,23 @@ function writeLines(
       : `Write it with \`${tool}\`, \`kind\` \`${kind}\` and the document in \`${argument}\`. The answer gives its URI.`,
     ...(kept === undefined
       ? []
-      : [`${scope === undefined ? 'Where it is kept' : '`scope`'}: ${kept}.`]),
+      : [`\`${place}\`: ${kept}${kept.endsWith('.') ? '' : '.'}`]),
     ...(kind === 'script' && has(run)
       ? [
           `Then try it: run it with \`${run}\` by its URI (\`script_uri\`) on a small input, and correct it until its answer is right.`,
         ]
       : []),
   ];
+}
+
+/** Where the copy of a changed text goes, where the store has more than one place for it. */
+function placeLines(view: ProviderView, useCase: OwnWork): readonly string[] {
+  const tool = listedTool(view, writingOf(useCase).tool);
+  return tool !== undefined && toolFields(tool).values('scope').length > 1
+    ? [
+        'Write each new copy in the `scope` of the one it replaces, which `ReadResource` answers.',
+      ]
+    : [];
 }
 
 /** What the prompt of `useCase` offers on the server of `kit`; `undefined` where the document cannot be written. */
@@ -133,16 +146,21 @@ export function ownWork(
     return undefined;
   }
   const changes = has('ReadResource') && has('DiscardResource');
+  const example = exampleIn(kit, useCase, profile);
   return {
     goal: [
       task,
       own.format,
       ...writeLines(view, useCase, has),
-      ...(changes ? [own.change] : []),
-      'One as it is written, for another task:',
-      '<example>',
-      ...exampleIn(kit, useCase, profile),
-      '</example>',
+      ...(changes ? [own.change, ...placeLines(view, useCase)] : []),
+      ...(example === undefined
+        ? []
+        : [
+            'One as it is written, for another task:',
+            '<example>',
+            ...example,
+            '</example>',
+          ]),
     ].join('\n'),
     profile,
     changes,

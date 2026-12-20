@@ -33,6 +33,7 @@ import { guidesProvider } from '../index';
 import { useCasePiece } from '../makePieces';
 import { checkOwnWork } from '../makeProfiles';
 import { PROFILE_PIECES } from '../profilePieces';
+import { descriptionOf } from '../render';
 import { SHIPPED_USE_CASES } from '../useCases';
 import { compactSet, type Served, TOOL_SETS, viewOf } from './views';
 
@@ -173,13 +174,13 @@ describe('the prompts of the user’s own work', () => {
       const text = textOf(prompt);
       for (const words of [
         'write the changed text as a new copy',
-        'discard the old one with `DiscardResource`',
+        'with `DiscardResource`',
       ]) {
         assert.ok(text.includes(words), `${name}: ${words}`);
       }
       // A name is free again only when the old one is gone.
       assert.equal(
-        text.includes('to keep the name, discard the old one'),
+        text.includes('to keep the name, keep its text, discard it'),
         name === 'tiny-write-prompt' || name === 'tiny-write-profile',
         name,
       );
@@ -188,6 +189,25 @@ describe('the prompts of the user’s own work', () => {
         name === 'tiny-write-guide' || name === 'tiny-write-profile',
         name,
       );
+    }
+  });
+
+  it('nothing this server cannot write again is discarded: what the other family’s `tools` names stays, and the user is told', async () => {
+    for (const [family, set] of FAMILIES) {
+      const other = family === 'core' ? 'compact' : 'core';
+      for (const [name, prompt] of await promptsOf(set)) {
+        const text = textOf(prompt);
+        const at = text.indexOf(`\`tools\` is \`${other}\``);
+        assert.equal(at >= 0, name !== 'tiny-write-script', name);
+        assert.equal(text.includes(`\`tools\` is \`${family}\``), false, name);
+        if (at < 0) continue;
+        const left = text.slice(at, text.indexOf('\n', at));
+        assert.ok(left.includes('tell the user'), name);
+        // Said before the discard it is the condition of, and the text is taken first.
+        const keeps = left.indexOf('keep its text');
+        assert.ok(keeps >= 0, name);
+        assert.ok(left.indexOf('discard it') > keeps, left);
+      }
     }
   });
 
@@ -262,6 +282,25 @@ describe('the prompts of the user’s own work', () => {
         'example',
       );
       assert.equal(example?.includes('profile:'), false);
+    }
+  });
+
+  it('where no example’s calls are served, none is shown', async () => {
+    for (const [family, set] of FAMILIES) {
+      const calls = family === 'core' ? 'GetWhereUsed' : 'HandlerSystem';
+      for (const [denied, shown] of [
+        [[calls], true],
+        [[calls, 'ListResources'], false],
+      ] as const) {
+        for (const [name, prompt] of await promptsOf(set, undefined, {
+          denied,
+        })) {
+          const text = textOf(prompt);
+          const example = sectionOf(text, 'example');
+          assert.equal(example?.includes('ListResources'), shown || undefined);
+          assert.equal(text.includes('One as it is written'), shown, name);
+        }
+      }
     }
   });
 
@@ -373,6 +412,47 @@ describe('the prompts of the user’s own work', () => {
     );
   });
 
+  it('a changed text goes where the old one is kept, said where the store has more than one scope for it', async () => {
+    const view = await viewOf(CORE);
+    const told = (scopes: readonly string[], on: readonly string[]) => {
+      const modelTools = new Map(
+        [...view.modelTools].map(([name, tool]) => [
+          name,
+          on.includes(name)
+            ? {
+                ...tool,
+                inputSchema: {
+                  type: 'object',
+                  properties: {
+                    kind: { enum: ['script', 'guide', 'profile', 'prompt'] },
+                    scope: { enum: scopes, description: 'HERE' },
+                  },
+                },
+              }
+            : tool,
+        ]),
+      );
+      return (
+        guidesProvider({}).prompts?.(
+          promptKitOf({ ...view, modelTools }, false),
+        ) ?? []
+      )
+        .filter(({ name }) => NAMES.includes(name))
+        .filter((prompt) =>
+          textOf(prompt).includes('in the `scope` of the one it replaces'),
+        )
+        .map(({ name }) => name);
+    };
+    const both = ['WriteResource', 'WriteScript'];
+    assert.deepEqual(told(['session', 'global'], both), NAMES);
+    // A script the store takes in one scope alone has nowhere else to go.
+    assert.deepEqual(
+      told(['session', 'global'], ['WriteResource']),
+      NAMES.slice(1),
+    );
+    assert.deepEqual(told(['session'], both), []);
+  });
+
   it('the scopes of the store are stated in the words of its tools', async () => {
     const view = await viewOf(CORE);
     const withScope = (names: readonly string[]) =>
@@ -404,9 +484,15 @@ describe('the prompts of the user’s own work', () => {
     for (const goal of goals(withScope(['WriteResource', 'WriteScript']))) {
       assert.ok(goal.includes('`scope`: HERE: kept here.'), goal);
     }
-    // One scope is no argument of WriteScript, and is still said.
+    // One scope is no argument of WriteScript, whose `script` says it: never the scopes of other kinds.
     const [script = '', ...others] = goals(withScope(['WriteResource']));
-    assert.ok(script.includes('Where it is kept: HERE: kept here.'), script);
+    assert.equal(script.includes('HERE'), false, script);
+    const kept = descriptionOf(
+      view.modelTools.get('WriteScript')?.inputSchema,
+      'script',
+    );
+    assert.ok(kept?.includes('kept'), kept);
+    assert.ok(script.includes(`\`script\`: ${kept}`), script);
     for (const goal of others) assert.ok(goal.includes('`scope`: HERE'), goal);
     for (const goal of goals(view.modelTools)) {
       assert.equal(goal.includes('scope`'), false, goal);
@@ -483,7 +569,12 @@ describe('what the build holds of the user’s own work', () => {
         pieces.map(({ name }) => name),
         NAMES,
       );
-      for (const piece of pieces) assert.ok(piece.own?.example.length);
+      for (const piece of pieces) {
+        assert.equal(piece.own?.examples.length, 2, piece.name);
+        for (const { uses } of piece.own?.examples ?? []) {
+          assert.ok(uses.length > 0, piece.name);
+        }
+      }
     }
     const [useCase] = SHIPPED_USE_CASES.filter(({ group }) => group === 'tiny');
     assert.ok(useCase);
@@ -496,7 +587,7 @@ describe('what the build holds of the user’s own work', () => {
         }),
       {
         message:
-          'the first call of the use case write-script writes no document',
+          'the first call of the use case write-script does not write its first example',
       },
     );
   });

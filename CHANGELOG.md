@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The prompts that have a document of your own written: the example works, and nothing is lost by a change** (2026-12-20).
+  - The script of `tiny-write-script` reads where-used at `detail: 'full'`, as data, and answers the objects that use each class; before, it parsed the default short text as JSON and failed on its first answer.
+  - The example names only calls that the server serves to scripts. Where where-used is not served, on `legacy` or by a denial, it works on the stored texts with `ListResources` and `ReadResource`; where these are denied too, no example is shown.
+  - A change keeps the old text's `scope`, where the store has more than one, and discards a prompt or a profile only where this server can write it again: one whose `tools` is the other family's stays, and the user is told.
+  - `tiny-write-script` says where a script is kept in the words of `WriteScript`, never with a scope that takes no script.
+
+- **A switch away from a stored profile always tells of the prompts** (2026-12-20). `UseProfile` sends `notifications/prompts/list_changed` without asking the resource store, so a store that is slow or cannot be read neither holds the switch nor hides the change; the list may turn out the same.
+
 - **The names of the shipped prompts and profiles are taken in an embedder's server too** (2026-12-20). Where the host gives a `BaseMcpServer` or a `HandlerExporter` no `profileRules`, an own prompt named `support-analyze-dump` or an own profile named `support` is refused when it is written, on core and compact, as a launcher's server refuses it, with the guides served or not; before, it was stored, and a launcher that read the same store did not start. An own prompt may name a shipped profile there as well. `profileRulesOf` of `@mcp-abap-adt/lib/tool-set` takes, beside the tool sets, what the host adds: `configured`, its profiles by name, and `isShippedGuide`.
 
 - **A switch that changes the list of own prompts tells of it** (2026-12-20). `UseProfile` sends `notifications/prompts/list_changed` also where only the user's own prompts differ after it, as when the profile left behind has no tool this launch serves; before, only the server's prompts were compared.

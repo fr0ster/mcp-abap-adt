@@ -829,8 +829,8 @@ function goalServed(view: ProviderView, name: string): boolean {
 /**
  * Checks a use case's prompt: its goal in its section, no tool and no page
  * named. One of the user's own work names the tools that write it, each the
- * model's here, and the scripts guide where it is served; what its example
- * holds is the document's, not a call.
+ * model's here, and the scripts guide where it is served; its example names
+ * calls a script is served, and is there where one is for which it holds.
  */
 function checkGoal(name: string, reader: Reader, prompt: ProvidedPrompt): void {
   const instruction = prompt.instruction(argumentsFor(prompt, undefined));
@@ -841,10 +841,28 @@ function checkGoal(name: string, reader: Reader, prompt: ProvidedPrompt): void {
   assert.ok(text.includes('\n<goal>\n'), `${name}\n${text}`);
   const own = prompt.name.startsWith('tiny-');
   const from = text.indexOf('<example>');
-  assert.equal(from >= 0, own, name);
-  const said = own
-    ? text.slice(0, from) + text.slice(text.indexOf('</example>'))
-    : text;
+  const to = text.indexOf('</example>');
+  const examples = SHIPPED_USE_CASES.find(
+    (each) => `${each.group}-${each.name}` === prompt.name,
+  )?.own?.examples[reader.view.setKind === 'compact' ? 'compact' : 'core'];
+  assert.equal(
+    from >= 0,
+    (examples ?? []).some(({ uses }) =>
+      uses.every(({ tool, value }) =>
+        callable(reader.view, 'script', tool, value),
+      ),
+    ),
+    name,
+  );
+  for (const line of from < 0 ? [] : text.slice(from, to).split('\n')) {
+    for (const { name: tool } of toolsNamed(line)) {
+      assert.ok(
+        callable(reader.view, 'script', tool),
+        `${name}: ${tool} in the example\n${line}`,
+      );
+    }
+  }
+  const said = from < 0 ? text : text.slice(0, from) + text.slice(to);
   for (const line of [prompt.description, ...said.split('\n')]) {
     for (const { name: tool } of toolsNamed(line)) {
       assert.ok(

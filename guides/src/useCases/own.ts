@@ -5,16 +5,24 @@
  * every profile holds (`checkOwnWork`), so they are listed under each.
  *
  * The text of each writing call is the example its prompt shows, in the
- * tools of its family. The words on a format are lib's, those a refused
- * write is answered with. A `profile` is in no example here: the prompt adds
- * the one in use, which only a server knows.
+ * tools of its family; a second example calls the resource tools alone, for
+ * a server that serves no script the calls of the first (`legacy`). The words
+ * on a format are lib's, those a refused write is answered with. A `profile`
+ * is in no example here: the prompt adds the one in use, which only a server
+ * knows.
  */
 import {
   GUIDE_FORMAT_WORDS,
   PROFILE_FORMAT_WORDS,
   PROMPT_FORMAT_WORDS,
 } from '@mcp-abap-adt/lib/embeddable';
-import type { DescribedArgument, UseCase, UseCaseCall } from './types.js';
+import type {
+  ByFamily,
+  DescribedArgument,
+  OwnExample,
+  UseCase,
+  UseCaseCall,
+} from './types.js';
 
 /** What is asked for, and the stored one where it is a change. */
 function argumentsOf(
@@ -37,36 +45,115 @@ const CHANGE: readonly UseCaseCall[] = [
   { tool: 'DiscardResource', args: { uri: '<uri of the stored one>' } },
 ];
 
-const KEEP_NAME =
-  'Its name stays taken as long as the old one is stored: to keep the name, discard the old one with `DiscardResource` first, and keep its text until the new one is written.';
+type Family = 'core' | 'compact';
 
-const CORE_SCRIPT = `/**
+/** `of` for each family of tools. */
+const each = <T>(of: (family: Family) => T): ByFamily<T> => ({
+  core: of('core'),
+  compact: of('compact'),
+});
+
+const otherOf = (family: Family): Family =>
+  family === 'core' ? 'compact' : 'core';
+
+/** What is left alone where the name must be free first: a discarded one could not be written again. */
+const keepName = (family: Family): string =>
+  `Its name stays taken as long as the old one is stored. One whose \`tools\` is \`${otherOf(family)}\` this server cannot write: leave it as it is and tell the user. For any other, to keep the name, keep its text, discard it with \`DiscardResource\` and write the new one.`;
+
+/** What becomes of the prompt that names the changed `what`; `by`: what it names it by. */
+const namedBy = (family: Family, what: string, by: string): string =>
+  `Where a stored prompt names the ${what}, the discard is refused and says which. Read that prompt first. One whose \`tools\` is \`${otherOf(family)}\` this server cannot write again: leave it and the old ${what} stored, and tell the user. For any other, keep its text, discard it, as it keeps its name taken, write it again with ${by}, and discard the old ${what} last.`;
+
+const neverInPlace = (what: string): string =>
+  `A stored ${what} is never updated in place. To change the one at \`uri\`, read it with \`ReadResource\``;
+
+const SCRIPT_OF_USERS = `/**
  * @script class-users
  * @description Who uses each of the classes given.
  * @input {"type": "object", "properties": {"classes": {"type": "array", "items": {"type": "string"}, "description": "The names of the classes."}}, "required": ["classes"]}
- * @output {"type": "object", "description": "users: the answer for each class."}
+ * @output {"type": "object", "description": "users: the objects that use each class."}
  */
 const users = {};
 for (const name of args.classes) {
+  // At detail full the answer is data; by default it is a short text.
   const answer = await mcp.call('GetWhereUsed', {
     object_type: 'class',
     object_name: name,
+    detail: 'full',
   });
-  users[name] = JSON.parse(answer.content[0].text);
+  if (answer.isError) throw new Error(answer.content[0].text);
+  const [query] = answer.structuredContent.answer.data.queries;
+  users[name] = query.items
+    .filter(({ role }) => role === 'result')
+    .map(({ object_type, object_name }) => ({ object_type, object_name }));
 }
 return { users };
 `;
-const COMPACT_SCRIPT = CORE_SCRIPT.replace(
-  "mcp.call('GetWhereUsed', {",
-  "mcp.call('HandlerSystem', {\n    action: 'where_used',",
-);
 
-/** The example of a prompt in the tools of one family. */
-const promptOf = (
-  family: 'core' | 'compact',
-  users: string,
-  source: string,
-): string => `---
+/** The script of a server whose scripts reach no where-used: it calls the store alone, alike in both families. */
+const SCRIPT_OF_TEXTS = `/**
+ * @script stored-texts
+ * @description Which stored texts are about each of the words given.
+ * @input {"type": "object", "properties": {"words": {"type": "array", "items": {"type": "string"}, "description": "The words to look for."}}, "required": ["words"]}
+ * @output {"type": "object", "description": "found: the URIs of the texts for each word."}
+ */
+const found = {};
+for (const word of args.words) {
+  const answer = await mcp.call('ListResources', { query: word });
+  if (answer.isError) throw new Error(answer.content[0].text);
+  const { resources } = JSON.parse(answer.content[0].text);
+  found[word] = resources.map(({ uri }) => uri);
+}
+return { found };
+`;
+
+/** The tools of one family an example calls, as its text names them. */
+interface Names {
+  readonly users: string;
+  readonly source: string;
+  readonly uses: OwnExample['uses'];
+}
+
+const CHANGE_CALLS: ByFamily<Names> = {
+  core: {
+    users: 'GetWhereUsed',
+    source: 'GetClass',
+    uses: [{ tool: 'GetWhereUsed' }, { tool: 'GetClass' }],
+  },
+  compact: {
+    users: 'HandlerSystem (where_used)',
+    source: 'HandlerGet',
+    uses: [
+      { tool: 'HandlerSystem', value: 'where_used' },
+      { tool: 'HandlerGet', value: 'CLASS' },
+    ],
+  },
+};
+
+const STORE_CALLS: OwnExample['uses'] = [
+  { tool: 'ListResources' },
+  { tool: 'ReadResource' },
+];
+
+const SCRIPTS: ByFamily<readonly OwnExample[]> = each((family) => [
+  {
+    text:
+      family === 'core'
+        ? SCRIPT_OF_USERS
+        : SCRIPT_OF_USERS.replace(
+            "mcp.call('GetWhereUsed', {",
+            "mcp.call('HandlerSystem', {\n    action: 'where_used',",
+          ),
+    uses: CHANGE_CALLS[family].uses.slice(0, 1),
+  },
+  { text: SCRIPT_OF_TEXTS, uses: STORE_CALLS.slice(0, 1) },
+]);
+
+const PROMPTS: ByFamily<readonly OwnExample[]> = each((family) => {
+  const { users, source, uses } = CHANGE_CALLS[family];
+  return [
+    {
+      text: `---
 name: class-change
 description: Who is affected by a change of a class.
 tools: ${family}
@@ -76,30 +163,113 @@ arguments:
     required: true
 ---
 Find the users of the class with ${users} and read the code of each with ${source}; where you are not shown these tools, let a script call them. Say which of them the change breaks, and why.
-`;
+`,
+      uses,
+    },
+    {
+      text: `---
+name: what-is-known
+description: What the stored texts say of a subject.
+tools: ${family}
+arguments:
+  - name: subject
+    description: What is asked about.
+    required: true
+---
+Find the stored texts on the subject with ListResources and read each with ReadResource. Say what is known, where it stands, and what no text says.
+`,
+      uses: STORE_CALLS,
+    },
+  ];
+});
 
-const guideOf = (users: string, source: string): string => `---
+const GUIDES: ByFamily<readonly OwnExample[]> = each((family) => {
+  const { users, source, uses } = CHANGE_CALLS[family];
+  return [
+    {
+      text: `---
 name: class-change
 description: How a change of a class is examined here. Read it before a public method is changed.
 ---
 1. Find the users of the class with ${users}.
 2. Read the code of each with ${source}, and look for the parameters that change.
 3. Name the users the change breaks, the ones outside the package first.
-`;
+`,
+      uses,
+    },
+    {
+      text: `---
+name: what-is-known
+description: How stored texts are used here. Read it before something is examined anew.
+---
+1. Find the texts on the subject with ListResources, by one word at a time.
+2. Read each that fits with ReadResource, and note from when it is.
+3. Examine only what no text answers, and store what was found.
+`,
+      uses: STORE_CALLS,
+    },
+  ];
+});
 
+/** A profile that shows `allow`, each entry a tool or `Tool.value`. */
 const profileOf = (
-  family: 'core' | 'compact',
+  family: Family,
+  [name, purpose]: readonly [string, string],
   allow: readonly string[],
-): string => `name: class-review
-purpose: Find who uses a class and read the code that does.
+): OwnExample => ({
+  text: `name: ${name}
+purpose: ${purpose}
 tools: ${family}
 allow-actions:
-${allow.map((entry) => `  - ${entry}\n`).join('')}`;
+${allow.map((entry) => `  - ${entry}\n`).join('')}`,
+  uses: allow.map((entry) => {
+    const [tool = entry, value] = entry.split('.');
+    return value === undefined ? { tool } : { tool, value };
+  }),
+});
 
+const REVIEW = [
+  'class-review',
+  'Find who uses a class and read the code that does.',
+] as const;
+
+const PROFILES: ByFamily<readonly OwnExample[]> = each((family) => [
+  profileOf(
+    family,
+    REVIEW,
+    family === 'core'
+      ? [
+          'SearchObject',
+          'GetWhereUsed',
+          'GetClass',
+          'ReadResource',
+          'RunScript',
+        ]
+      : [
+          'HandlerSystem.search_object',
+          'HandlerSystem.where_used',
+          'HandlerGet.CLASS',
+          'ReadResource',
+          'HandlerScriptRun',
+        ],
+  ),
+  profileOf(
+    family,
+    ['stored-texts', 'Find and read what is stored on this server.'],
+    ['ListResources', 'ReadResource'],
+  ),
+]);
+
+/** The call that writes the first of `examples`, with the argument its text goes into. */
 const writing = (
-  kind: 'prompt' | 'guide' | 'profile',
-  text: string,
-): UseCaseCall => ({ tool: 'WriteResource', args: { kind, text } });
+  kind: 'prompt' | 'guide' | 'profile' | 'script',
+  [example]: readonly OwnExample[],
+): UseCaseCall => {
+  const text = example?.text ?? '';
+  return kind === 'script'
+    ? { tool: 'WriteScript', args: { script: text } }
+    : { tool: 'WriteResource', args: { kind, text } };
+};
 
 const ONLY_WRITE_RESOURCE = {
   core: ['WriteResource'],
@@ -120,12 +290,15 @@ export const OWN_USE_CASES: readonly UseCase[] = [
       kind: 'script',
       format:
         'A script is the body of an async JavaScript function: it calls the tools with `mcp.call(tool, args)`, takes its input from `args` and returns its answer. A comment at its top states its interface, which the list of resources shows: @script, @description, and @input and @output as JSON schemas.',
-      change:
-        'A stored script is never updated in place. To change the one at `uri`, read it with `ReadResource`, write the changed text as a new copy, then discard the old one with `DiscardResource`; the new copy has a URI of its own.',
+      change: each(
+        () =>
+          `${neverInPlace('script')}, write the changed text as a new copy, then discard the old one with \`DiscardResource\`; the new copy has a URI of its own.`,
+      ),
+      examples: SCRIPTS,
     },
     onlyWith: { core: ['WriteScript'], compact: ['WriteScript'] },
     core: [
-      { tool: 'WriteScript', args: { script: CORE_SCRIPT } },
+      writing('script', SCRIPTS.core),
       {
         tool: 'RunScript',
         args: {
@@ -136,7 +309,7 @@ export const OWN_USE_CASES: readonly UseCase[] = [
       ...CHANGE,
     ],
     compact: [
-      { tool: 'WriteScript', args: { script: COMPACT_SCRIPT } },
+      writing('script', SCRIPTS.compact),
       {
         tool: 'HandlerScriptRun',
         args: {
@@ -159,20 +332,15 @@ export const OWN_USE_CASES: readonly UseCase[] = [
     own: {
       kind: 'prompt',
       format: `${PROMPT_FORMAT_WORDS} The text states the goal, and what a good answer says. A guide or a profile it names is stored before it, in the same scope.`,
-      change: `A stored prompt is never updated in place. To change the one at \`uri\`, read it with \`ReadResource\` and write the changed text as a new copy. ${KEEP_NAME}`,
+      change: each(
+        (family) =>
+          `${neverInPlace('prompt')} and write the changed text as a new copy. ${keepName(family)}`,
+      ),
+      examples: PROMPTS,
     },
     onlyWith: ONLY_WRITE_RESOURCE,
-    core: [
-      writing('prompt', promptOf('core', 'GetWhereUsed', 'GetClass')),
-      ...CHANGE,
-    ],
-    compact: [
-      writing(
-        'prompt',
-        promptOf('compact', 'HandlerSystem (where_used)', 'HandlerGet'),
-      ),
-      ...CHANGE,
-    ],
+    core: [writing('prompt', PROMPTS.core), ...CHANGE],
+    compact: [writing('prompt', PROMPTS.compact), ...CHANGE],
   },
   {
     name: 'write-guide',
@@ -186,15 +354,15 @@ export const OWN_USE_CASES: readonly UseCase[] = [
     own: {
       kind: 'guide',
       format: `${GUIDE_FORMAT_WORDS} The description says what the guide covers and when to read it: by these words it is found.`,
-      change:
-        'A stored guide is never updated in place. To change the one at `uri`, read it with `ReadResource`, write the changed text as a new copy, then discard the old one with `DiscardResource`; the new copy has a URI of its own. Where a stored prompt names the guide, the discard is refused: first write that prompt again with the new URI (discard the stored prompt, as it keeps its name taken, and write it anew), then discard the old guide.',
+      change: each(
+        (family) =>
+          `${neverInPlace('guide')}, write the changed text as a new copy, then discard the old one with \`DiscardResource\`; the new copy has a URI of its own. ${namedBy(family, 'guide', 'the new URI')}`,
+      ),
+      examples: GUIDES,
     },
     onlyWith: ONLY_WRITE_RESOURCE,
-    core: [writing('guide', guideOf('GetWhereUsed', 'GetClass')), ...CHANGE],
-    compact: [
-      writing('guide', guideOf('HandlerSystem (where_used)', 'HandlerGet')),
-      ...CHANGE,
-    ],
+    core: [writing('guide', GUIDES.core), ...CHANGE],
+    compact: [writing('guide', GUIDES.compact), ...CHANGE],
   },
   {
     name: 'write-profile',
@@ -208,34 +376,14 @@ export const OWN_USE_CASES: readonly UseCase[] = [
     own: {
       kind: 'profile',
       format: PROFILE_FORMAT_WORDS,
-      change: `A stored profile is never updated in place. To change the one at \`uri\`, read it with \`ReadResource\` and write the changed text as a new copy. ${KEEP_NAME} Where a stored prompt names the profile, the discard is refused: write the new profile under a new name, then that prompt again with this name (discard the stored prompt, as it keeps its name taken, and write it anew), and discard the old profile last.`,
+      change: each(
+        (family) =>
+          `${neverInPlace('profile')} and write the changed text as a new copy. ${keepName(family)} ${namedBy(family, 'profile', 'the name of the new one, which is another then')}`,
+      ),
+      examples: PROFILES,
     },
     onlyWith: ONLY_WRITE_RESOURCE,
-    core: [
-      writing(
-        'profile',
-        profileOf('core', [
-          'SearchObject',
-          'GetWhereUsed',
-          'GetClass',
-          'ReadResource',
-          'RunScript',
-        ]),
-      ),
-      ...CHANGE,
-    ],
-    compact: [
-      writing(
-        'profile',
-        profileOf('compact', [
-          'HandlerSystem.search_object',
-          'HandlerSystem.where_used',
-          'HandlerGet.CLASS',
-          'ReadResource',
-          'HandlerScriptRun',
-        ]),
-      ),
-      ...CHANGE,
-    ],
+    core: [writing('profile', PROFILES.core), ...CHANGE],
+    compact: [writing('profile', PROFILES.compact), ...CHANGE],
   },
 ];

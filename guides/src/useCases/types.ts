@@ -36,13 +36,24 @@ export type DescribedArgument = UseCaseArgument & {
   readonly description: string;
 };
 
+/** One of something for each family of tools. */
+export interface ByFamily<T> {
+  readonly core: T;
+  readonly compact: T;
+}
+
 /** A document of the user's own, as the prompt that has it written describes it. */
 export interface OwnDocument {
   readonly kind: 'script' | 'prompt' | 'guide' | 'profile';
   /** What such a document is made of. */
   readonly format: string;
-  /** How a stored one is changed; said where the tools it names are there. */
-  readonly change: string;
+}
+
+/** One such document, shown where a script is served every call it names. */
+export interface OwnExample {
+  readonly text: string;
+  /** The tools its text names, on compact with the value they dispatch on. */
+  readonly uses: readonly { readonly tool: string; readonly value?: string }[];
 }
 
 /** One goal. */
@@ -54,8 +65,13 @@ export interface UseCase {
   readonly task: string;
   /** What else the task says where a family's tools do it differently. */
   readonly also?: { readonly core?: string; readonly compact?: string };
-  /** What its prompt says beside the task of a document that is stored; the first call writes the example. */
-  readonly own?: OwnDocument;
+  /** What its prompt says beside the task of a document that is stored. */
+  readonly own?: OwnDocument & {
+    /** How a stored one is changed; said where the tools it names are there. */
+    readonly change: ByFamily<string>;
+    /** The examples, the first whose calls are served shown; the first call writes the first. */
+    readonly examples: ByFamily<readonly OwnExample[]>;
+  };
   /** What its prompt takes. */
   readonly arguments: readonly DescribedArgument[];
   /** Arguments of which at least one is given. */

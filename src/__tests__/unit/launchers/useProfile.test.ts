@@ -90,6 +90,7 @@ import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { ServerRefusal } from '../../../lib/auth/serverRefusal';
 import type { YamlConfig } from '../../../lib/config/yamlConfig';
 import { RequestAbortedError } from '../../../lib/requestSignal';
+import { OwnPromptsHost } from '../../../lib/resources/ownPromptsHost';
 import { STATE_UNAVAILABLE_WORDS } from '../../../lib/state/InstanceState';
 import {
   LiveSessionKeys,
@@ -106,6 +107,7 @@ import {
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 import { fixedProfiles } from '../../helpers/fixedProfiles';
 import { ownProfile, ownPrompt } from '../../helpers/ownDocuments';
+import { settledWithin } from '../scriptRuns/runHarness';
 
 /** The prompts of a start under `profile`, which serves no data tool: `analysis-check-data` needs one. */
 const promptNamesOf = (profile: string): string[] =>
@@ -976,7 +978,10 @@ describe('what fails while a switch is asked or done', () => {
   const SECRET = '/private/catalog.json';
 
   /** A stdio server whose switch is `change`d, and a client of it. */
-  async function served(change: Partial<ReturnType<typeof coreSwitch>> = {}) {
+  async function served(
+    change: Partial<ReturnType<typeof coreSwitch>> = {},
+    ownPrompts?: OwnPromptsHost,
+  ) {
     resetProcessLatchForTests();
     const server = new StdioServer(
       registryOf(fullToolSet, 'stdio', { dataTools: false }),
@@ -985,6 +990,7 @@ describe('what fails while a switch is asked or done', () => {
         systemType: 'onprem',
         protocol: 'legacy',
         profileSwitch: { ...coreSwitch(), ...change },
+        ownPrompts,
       },
     );
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
@@ -1021,6 +1027,42 @@ describe('what fails while a switch is asked or done', () => {
           !error.message.includes('resource storage') &&
           error.message.includes('internal error'),
       );
+    } finally {
+      await server.close();
+    }
+  });
+
+  it('the store of the own prompts is not asked: held or failing, a switch away from a stored profile is done, and tells', async () => {
+    const reads: string[] = [];
+    const held = (what: string) => () => {
+      reads.push(what);
+      return new Promise<never>(() => undefined);
+    };
+    const { server, use } = await served(
+      { fixed: [] },
+      new OwnPromptsHost({
+        store: {
+          scopes: [{ name: 'global', description: 'all', kinds: ['prompt'] }],
+          list: held('list'),
+          read: held('read'),
+          write: held('write'),
+          discard: held('discard'),
+          endSession: async () => undefined,
+        },
+      }),
+    );
+    try {
+      const told: string[] = [];
+      // To and from profiles none of which is fixed at the start.
+      await server.useProfile(SMALL);
+      const atStart = reads.length;
+      server.onListChanged((list) => told.push(list));
+      const answer = await settledWithin(use(BIG));
+      assert.notEqual(answer.isError, true, textOf(answer));
+      assert.equal(reads.length, atStart);
+      assert.deepEqual(told, ['tools', 'prompts']);
+      await settledWithin(use(BIG));
+      assert.deepEqual(told, ['tools', 'prompts']);
     } finally {
       await server.close();
     }

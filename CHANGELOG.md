@@ -341,6 +341,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The workaround scripts read what is asked for twice once** (2026-12-20), in both families: a text of `read-sapscript-texts`, a document of `read-documentation` (also one named as a document and as a message), a job of `read-job-logs`, a number of `read-application-logs`. `read-transport-keys` looks up only the requested numbers among the requests, no longer their tasks too; the keys of the tasks are read as before.
+
 - **The workaround scripts say what they did not read, and lose nothing they read** (2026-12-20), in both families.
   - Where an SQL read serves fewer rows than SAP counts, the answer says so in `incomplete`, and an object asked for is no longer said not to exist because of it. Before, a short result passed as whole.
   - Where the temporary class cannot be deleted, the result is answered with `deleted: false`, `delete_failed` and the class's name. Before, the run failed and the result was lost. A failed step is an error as before.

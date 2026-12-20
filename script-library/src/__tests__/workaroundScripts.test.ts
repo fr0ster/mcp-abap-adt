@@ -2947,6 +2947,122 @@ for (const set of SETS) {
       rowsOf: (statement: string) => JsonObject[],
     ) => new WorkaroundServer(set, undefined, output, rowsOf, {}, 2);
 
+    it('read-job-logs and read-application-logs: what is asked for twice is selected once', async () => {
+      const jobs = new WorkaroundServer(set, undefined, '', () => []);
+      const job = { name: 'Z_JOB', count: '12345678' };
+      const gone = objectOf(
+        await runStored(
+          codeOf(set, 'read-job-logs'),
+          { jobs: [job, { ...job }] },
+          jobs,
+        ),
+      );
+      assert.equal(objectsOf(gone.jobs).length, 1);
+      assert.equal(
+        (jobs.statements[0] ?? '').split("jobname = 'Z_JOB'").length - 1,
+        1,
+      );
+      const logs = new WorkaroundServer(set, undefined, '', () => []);
+      const missing = objectOf(
+        await runStored(
+          codeOf(set, 'read-application-logs'),
+          { lognumbers: ['42', '0042'] },
+          logs,
+        ),
+      );
+      assert.equal(objectsOf(missing.logs).length, 1);
+      assert.ok(
+        logs.statements[0]?.includes("lognumber IN ( '00000000000000000042' )"),
+        logs.statements[0],
+      );
+    });
+
+    it('read-sapscript-texts: the escape character in a pattern is itself too', async () => {
+      const server = new WorkaroundServer(set, undefined, '', () => []);
+      await runStored(
+        codeOf(set, 'read-sapscript-texts'),
+        { texts: [{ object: 'TEXT', name: 'A#_*', id: 'ST' }] },
+        server,
+      );
+      assert.ok(
+        server.statements[0]?.includes("tdname LIKE 'A###_%' ESCAPE '#'"),
+        server.statements[0],
+      );
+    });
+
+    it('read-sapscript-texts: a text asked for twice is read once, another language of it on its own', async () => {
+      const server = new WorkaroundServer(set, undefined, 'RST:END', undefined);
+      const text = { object: 'TEXT', name: 'ZT', id: 'ST', language: 'E' };
+      await runStored(
+        codeOf(set, 'read-sapscript-texts'),
+        {
+          texts: [
+            text,
+            { ...text, object: 'text', language: 'e' },
+            { ...text, language: 'D' },
+          ],
+        },
+        server,
+      );
+      const source = server.sources[0] ?? '';
+      assert.equal(source.split(' ) TO texts.').length - 1, 2, source);
+    });
+
+    it('read-documentation: a document asked for twice, by its name or as a message, is read once', async () => {
+      const server = new WorkaroundServer(
+        set,
+        undefined,
+        'RDO:D0;4;;00000;\nRDO:D1;4;;00000;\nRDO:END',
+        undefined,
+      );
+      const answer = objectOf(
+        await runStored(
+          codeOf(set, 'read-documentation'),
+          {
+            language: 'E',
+            documents: [
+              { id: 'NA', object: 'SY002' },
+              { id: 'na', object: 'sy002', language: 'e' },
+              { id: 'NA', object: 'SY002', language: 'D' },
+            ],
+            messages: [{ class: 'SY', number: 2 }],
+          },
+          server,
+        ),
+      );
+      assert.deepEqual(
+        objectsOf(answer.documents).map((document) => document.language),
+        ['E', 'D'],
+      );
+      const source = server.sources[0] ?? '';
+      assert.equal(source.split("CALL FUNCTION 'DOCU_GET'").length - 1, 2);
+    });
+
+    it('read-transport-keys: the header read asks for the requested numbers alone, in SQL and in the helper class', async () => {
+      const args = { requests: ['K900001', 'K900002', 'k900001'] };
+      const sql = new WorkaroundServer(set, undefined, '', () => []);
+      await runStored(codeOf(set, 'read-transport-keys'), args, sql);
+      assert.ok(
+        sql.statements.includes(
+          "SELECT trkorr, strkorr FROM e070 WHERE trkorr IN ( 'K900001', 'K900002' )",
+        ),
+        JSON.stringify(sql.statements),
+      );
+      const classRun = new WorkaroundServer(
+        set,
+        undefined,
+        'RTK:END',
+        undefined,
+      );
+      await runStored(codeOf(set, 'read-transport-keys'), args, classRun);
+      const source = classRun.sources[0] ?? '';
+      const header = source.slice(0, source.indexOf('LOOP AT headers'));
+      assert.ok(header.includes('WHERE trkorr IN ('), header);
+      assert.equal(header.includes('strkorr IN ('), false, header);
+      // The keys are still read with those of the requests' tasks.
+      assert.ok(source.includes(') OR h~strkorr IN ('), source);
+    });
+
     it('read-documentation: lines fewer than SAP counts are said as incomplete, in the answer and in the document', async () => {
       const key = { ID: 'DE', OBJECT: 'ZX', LANGU: 'E', TYP: 'E' };
       const server = short('', (statement) =>

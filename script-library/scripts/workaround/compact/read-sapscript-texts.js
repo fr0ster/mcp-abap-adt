@@ -172,7 +172,8 @@ for (const [at, each] of (args.texts ?? []).entries()) {
     language = String(each.language).trim().toUpperCase();
     if (language.length !== 1 || !literalText(language, 1)) throw new Error(`${where}: language must be a one-letter SAP language key (E, D, …)`);
   }
-  keys.push({ object, name, id, language });
+  // A text asked for twice is read once.
+  if (!keys.some((key) => key.object === object && key.name === name && key.id === id && key.language === language)) keys.push({ object, name, id, language });
 }
 if (keys.length === 0) throw new Error('texts must name a text, at least one');
 /** Whether every text is named by its full key: then no header is looked up. */

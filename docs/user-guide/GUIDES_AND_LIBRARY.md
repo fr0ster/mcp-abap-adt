@@ -874,7 +874,7 @@ is answered `missing`.
 - Example: `{ language: 'E', documents: [{ id: 'DE', object: 'ZMY_DATA_ELEMENT' }], messages: [{ class: 'ZMY_MESSAGES', number: 1 }] }`.
 
 It returns `{ documents, route, class_name?, deleted?, delete_failed?, incomplete? }`: each document
-as asked, in order —
+as asked, in order, one asked for twice once —
 `{ id, object, language, type, version, state, lines }`, each line its paragraph format (two
 characters) and its text, or `{ id, object, language, missing }` with the reason. A document
 whose lines may not all be there says so in its own `incomplete`. `route` is `sql` or `helper-class`.

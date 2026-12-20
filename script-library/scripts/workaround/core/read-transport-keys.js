@@ -338,7 +338,7 @@ const KEYS =
 async function bySql() {
   const list = listParts().join(' ');
   const [headers, keys] = await Promise.all([
-    sqlRows(`${HEADERS} WHERE trkorr IN ( ${list} ) OR strkorr IN ( ${list} )`, requests.length * 2, 0, 'the requests (E070)'),
+    sqlRows(`${HEADERS} WHERE trkorr IN ( ${list} )`, requests.length, 0, 'the requests (E070)'),
     sqlRows(`${KEYS} WHERE k~trkorr IN ( ${list} ) OR h~strkorr IN ( ${list} )`, requests.length * 20, 1 % parallel, 'the keys (E071K)'),
   ]);
   if (headers === undefined || keys === undefined) return undefined;
@@ -371,8 +371,6 @@ function helperSource(className) {
     '  METHOD if_oo_adt_classrun~main.',
     `    ${HEADERS}`,
     '      WHERE trkorr IN (',
-    ...list,
-    '      ) OR strkorr IN (',
     ...list,
     '      ) INTO TABLE @DATA(headers).',
     '    LOOP AT headers INTO DATA(header).',

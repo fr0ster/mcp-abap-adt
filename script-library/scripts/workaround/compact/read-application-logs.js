@@ -193,7 +193,8 @@ for (const [at, each] of (args.lognumbers ?? []).entries()) {
   if (text === '' || text.length > 20 || ![...text].every((character) => character >= '0' && character <= '9')) {
     throw new Error(`lognumbers[${at}] must be a log number: digits, at most 20`);
   }
-  numbers.push(text.padStart(20, '0'));
+  const number = text.padStart(20, '0');
+  if (!numbers.includes(number)) numbers.push(number);
 }
 const object = textArg('object', 20, true);
 const subobject = textArg('subobject', 20, true);

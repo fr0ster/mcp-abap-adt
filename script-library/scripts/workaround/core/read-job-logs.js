@@ -180,7 +180,7 @@ for (const [at, each] of (args.jobs ?? []).entries()) {
   if (count.length !== 8 || ![...count].every((character) => character >= '0' && character <= '9')) {
     throw new Error(`jobs[${at}]: count must be the job count, 8 digits`);
   }
-  named.push({ name, count });
+  if (!named.some((job) => job.name === name && job.count === count)) named.push({ name, count });
 }
 const pattern = args.name === undefined ? undefined : String(args.name);
 if (pattern !== undefined && !literalText(pattern, 32)) throw new Error('name must be a job name or a pattern with *, at most 32 characters, no quote');

@@ -16,7 +16,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { documents: [{ id, object, language, type, version, state, lines, incomplete? } or { id, object, language, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each document as asked, in order; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state, or none among the rows served); incomplete says that not all of its lines may be there; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { documents: [{ id, object, language, type, version, state, lines, incomplete? } or { id, object, language, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each document as asked, in order, one asked for twice once; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state, or none among the rows served); incomplete says that not all of its lines may be there; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -174,6 +174,10 @@ function languageOf(value, where) {
 }
 
 const asked = [];
+/** Takes a document, once: one asked for twice, or as a document and as a message, is read once. */
+function ask(id, object, language, type) {
+  if (!asked.some((document) => document.id === id && document.object === object && document.language === language && document.type === type)) asked.push({ id, object, language, type });
+}
 for (const [at, each] of (args.documents ?? []).entries()) {
   const where = `documents[${at}]`;
   const id = String(each?.id ?? '').trim().toUpperCase();
@@ -182,7 +186,7 @@ for (const [at, each] of (args.documents ?? []).entries()) {
   if (!literalText(object, 60)) throw new Error(`${where}: object must be the document's name, at most 60 characters, no quote`);
   const type = each?.type === undefined ? undefined : String(each.type).trim().toUpperCase();
   if (type !== undefined && type !== 'E' && type !== 'T') throw new Error(`${where}: type must be E or T`);
-  asked.push({ id, object, language: languageOf(each?.language ?? args.language, where), type });
+  ask(id, object, languageOf(each?.language ?? args.language, where), type);
 }
 for (const [at, each] of (args.messages ?? []).entries()) {
   const where = `messages[${at}]`;
@@ -192,7 +196,7 @@ for (const [at, each] of (args.messages ?? []).entries()) {
   if (number === '' || number.length > 3 || ![...number].every((character) => character >= '0' && character <= '9')) {
     throw new Error(`${where}: number must be a message number, 0 … 999`);
   }
-  asked.push({ id: 'NA', object: `${messageClass}${number.padStart(3, '0')}`, language: languageOf(each?.language ?? args.language, where), type: undefined });
+  ask('NA', `${messageClass}${number.padStart(3, '0')}`, languageOf(each?.language ?? args.language, where), undefined);
 }
 if (asked.length === 0) throw new Error('give documents or messages, at least one');
 

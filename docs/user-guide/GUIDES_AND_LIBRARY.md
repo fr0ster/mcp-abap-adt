@@ -445,7 +445,8 @@ SAP once and kept in resources.
   `{ package: 'ZMY_PACKAGE' }`, or
   `{ objects: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }, { type: 'PROG', name: 'ZMY_REPORT' }] }`.
 
-It reads each object's outline, then all its units of code in one read: every method
+It reads each object's outline and all its units of code in one call — an include, the outline and
+the place of a unit are asked once, an object's includes together: every method
 implementation (a local class's too), event block, FORM, dialog module and function module, whole.
 Readable elements of other kinds (a class's definition and sections, a macro) are no units: their
 declarations are in the object's resource where the outline answers them, and `not_units` counts

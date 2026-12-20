@@ -160,6 +160,7 @@ per request.
 - `element_types` — Index or parts view: keep these ADT element types.
 - `element_name` — Index or parts view: exact element name or a * mask, case ignored.
 - `parent` — Index or parts view: keep children of this enclosing element name, case ignored.
+- `source_of` — Parts view: ADT element types whose source comes with the elements.
 - `view` — Outline view. Without a filter or page size, defaults to kinds (counts by type and include). With a filter or page size, defaults to index (element names and source addresses or refs where available). Parts includes element interfaces.
 - `limit` — Maximum number of elements in an index page.
 - `offset` — Zero-based index offset. Requires limit. Use next_offset from the previous page with the same filters.

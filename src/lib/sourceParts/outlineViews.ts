@@ -18,18 +18,25 @@ import type { McpResult } from '../answer';
 import { cutSource, withLfLineEnds } from '../handlers/sourceRange';
 import type { AnswerObject, JsonObject } from '../json';
 import {
+  type ExpandedSourcePart,
+  type FullAddressSchema,
+  type ItemError,
   identity,
+  type LocatedSourcePart,
+  locatedError,
   outlineElements,
   outlineStructure,
   sourceObjectRecord,
   structuredLocatedFailure,
 } from '../structuredAnswers';
 import { addressFields, failedEntry, refusalAnswer } from './answers';
+import type { OnceAnalyzer } from './codeAnalyzer';
 import { shortRefsOf } from './shortRefs';
 import type {
   CodeAnalyzer,
   ElementInterface,
   InterfaceAnswer,
+  Located,
   OutlineElement,
   SourceObject,
   SourceOutline,
@@ -55,6 +62,12 @@ export const OUTLINE_VIEW_SHAPE = {
     .string()
     .optional()
     .describe('Innermost enclosing element name, case ignored.'),
+  source_of: z
+    .array(z.string())
+    .optional()
+    .describe(
+      'Parts view: ADT element types whose source comes with the elements.',
+    ),
 };
 
 /** The view and filters a call gave. */
@@ -63,6 +76,7 @@ export interface OutlineViewArgs {
   readonly element_types?: readonly string[] | undefined;
   readonly element_name?: string | undefined;
   readonly parent?: string | undefined;
+  readonly source_of?: readonly string[] | undefined;
 }
 
 /** The filters a call gave, by name: what `filter_without_parts` names. */
@@ -71,6 +85,7 @@ function filtersGiven(args: OutlineViewArgs): string[] {
     ...(args.element_types === undefined ? [] : ['element_types']),
     ...(args.element_name === undefined ? [] : ['element_name']),
     ...(args.parent === undefined ? [] : ['parent']),
+    ...(args.source_of === undefined ? [] : ['source_of']),
   ];
 }
 
@@ -80,7 +95,7 @@ export function filterRefusal(args: OutlineViewArgs): McpResult | undefined {
   if (filters.length === 0 || args.view === 'parts') return undefined;
   return refusalAnswer({
     code: 'filter_without_parts',
-    message: `${filters.join(', ')} narrow the parts view: give view "parts" with them`,
+    message: `${filters.join(', ')} ${args.source_of === undefined ? 'narrow' : 'shape'} the parts view: give view "parts" with them`,
     filters,
   });
 }
@@ -360,18 +375,119 @@ export function partsView(
   };
 }
 
+/** The element kinds whose interface is read from their own include: a program's parts by their statement, the rest by their definition. */
+const DECLARED_KINDS: ReadonlySet<string> = new Set([
+  'PU',
+  'PM',
+  'PL',
+  'PN',
+  'OM',
+  'IO',
+  'OCL',
+  'OLD',
+]);
+
+/**
+ * The includes the kept elements' interfaces and the sources of the types
+ * `wanted` are read from, as far as the outline tells them; a local method's
+ * is known only after its navigation.
+ */
+function includesRead(
+  kept: readonly OutlineElement[],
+  wanted: ReadonlySet<string>,
+): string[] {
+  return kept.flatMap(({ type, address }) => {
+    if (address === undefined) return [];
+    const kind = type.slice(type.indexOf('/') + 1);
+    const statement = kind === 'PU' || kind === 'PM';
+    const declared =
+      DECLARED_KINDS.has(kind) && (statement || address.side === 'definition');
+    return declared || wanted.has(type.toUpperCase()) ? [address.include] : [];
+  });
+}
+
+/** An element whose source is asked, by its index in the view. */
+interface WantedElement {
+  readonly index: number;
+  readonly target:
+    | { address: z.infer<typeof FullAddressSchema> }
+    | { ref: string };
+}
+
+/** Reads the sources of the elements asked, each under its index in the view. */
+export type ElementSources = (
+  analyzer: CodeAnalyzer,
+  object: SourceObject,
+  wanted: readonly WantedElement[],
+  version: AdtReadVersion,
+  outline: SourceOutline,
+) => Promise<
+  Located<{
+    parts: (
+      | z.infer<typeof LocatedSourcePart>
+      | z.infer<typeof ExpandedSourcePart>
+    )[];
+    errors: ItemError[];
+  }>
+>;
+
+/**
+ * The source of every readable element of `source_of`'s types, beside the
+ * view: `parts` and `part_errors`, or `source_refused` where none could be
+ * read. A definition side is left out: its interface holds its text.
+ */
+async function elementSources(
+  once: OnceAnalyzer,
+  object: SourceObject,
+  elements: ReturnType<typeof outlineElements>['elements'],
+  wanted: ReadonlySet<string>,
+  version: AdtReadVersion,
+  outline: SourceOutline,
+  read: ElementSources,
+) {
+  const targets = elements.flatMap(
+    ({ type, readable, address, ref }, index): WantedElement[] => {
+      if (!readable || ref === undefined || !wanted.has(type.toUpperCase()))
+        return [];
+      if (address === undefined) return [{ index, target: { ref } }];
+      return address.side === 'definition'
+        ? []
+        : [{ index, target: { address } }];
+    },
+  );
+  if (targets.length === 0) return { parts: [], part_errors: [] };
+  await once.together(
+    targets.flatMap(({ target }) =>
+      'address' in target ? [target.address.include] : [],
+    ),
+    version,
+  );
+  const sources = await read(once.analyzer, object, targets, version, outline);
+  return sources.kind === 'ok'
+    ? { parts: sources.value.parts, part_errors: sources.value.errors }
+    : {
+        source_refused: locatedError(
+          sources,
+          identity(object.type, object.name),
+        ),
+      };
+}
+
 /**
  * The view asked, answered from the outline the analyzer read: `kinds` from
  * it alone; `parts` with each kept element's interface, by one `interfaces`
- * call (which sends nothing when no kept element has one).
+ * call (which sends nothing when no kept element has one), the includes it
+ * reads read together before it; with `source_of`, the sources of those
+ * types by `read`, over the same includes and navigations.
  */
 export async function outlineViewAnswer(
-  analyzer: CodeAnalyzer,
+  once: OnceAnalyzer,
   object: SourceObject,
   outline: SourceOutline,
   args: OutlineViewArgs & { readonly view: 'kinds' | 'parts' },
   version: AdtReadVersion,
   head: AnswerObject,
+  read: ElementSources,
 ): Promise<McpResult> {
   if (args.view === 'kinds') {
     const kinds = kindsView(outline);
@@ -388,7 +504,11 @@ export async function outlineViewAnswer(
   const kept = keptElements(outline.elements, args);
   // An element with no interface (an event, a function module, most
   // informational ones) adds no request: the analyzer's interfaces sequence.
-  const interfaces = await analyzer.interfaces(object, kept, {
+  const wanted = new Set(
+    (args.source_of ?? []).map((type) => type.toUpperCase()),
+  );
+  await once.together(includesRead(kept, wanted), version);
+  const interfaces = await once.analyzer.interfaces(object, kept, {
     version,
     outline,
   });
@@ -398,11 +518,24 @@ export async function outlineViewAnswer(
       identity(object.type, object.name),
     );
   const projected = outlineElements(object, outline, kept, interfaces.value);
+  const sources =
+    args.source_of === undefined
+      ? {}
+      : await elementSources(
+          once,
+          object,
+          projected.elements,
+          wanted,
+          version,
+          outline,
+          read,
+        );
   const structured = outlineStructure({
     object: sourceObjectRecord(object),
     version,
     view: 'parts',
     ...projected,
+    ...sources,
     totals: { ...projected.totals, elements: kept.length },
   });
   return answered(
@@ -410,6 +543,7 @@ export async function outlineViewAnswer(
       ...head,
       view: 'parts',
       ...partsView(outline, kept, interfaces.value),
+      ...sources,
     },
     structured,
   );

@@ -30,6 +30,7 @@ import {
 } from '@mcp-abap-adt/adt-strategies';
 import type {
   AdtOutlineCode,
+  AdtReadVersion,
   IAdtAnalyseOptions,
   IAdtObjectOutlineOptions,
   IAdtObjectOutlineReadable,
@@ -38,8 +39,16 @@ import type {
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import type { HandlerContext } from '../../handlers/interfaces';
+import { failureOf } from '../auth/failures';
+import { runPhaseOutcome, withSequentialFallback } from '../batch/phases';
 import { type ServerVariant, variantOf } from '../clients';
 import { isRfcConnection } from '../connectionKind';
+import {
+  heldReads,
+  type IncludeRead,
+  includeReadOf,
+  readingOnce,
+} from './heldReads';
 import { bufferedMembers, type ReadBufferScope } from './readBuffer';
 import type { CodeAnalyzer, CodeAnalyzerFactory } from './types';
 
@@ -304,6 +313,71 @@ export function codeAnalyzerOf(
     ),
     context.connection,
   );
+}
+
+/** The analyzer of one tool call that runs several analyzer calls, and its includes' joint read. */
+export interface OnceAnalyzer {
+  /** The call's analyzer: a source or a navigation one of its calls read is not asked again. */
+  readonly analyzer: CodeAnalyzer;
+  /**
+   * Reads those of `includes` not read yet in one ADT batch, for the
+   * analyzer's calls that follow: it reads the includes it needs one after
+   * another. What is not answered here — the one include left, a read refused
+   * with its whole envelope, a destination with no batch, the includes of a
+   * call with a read buffer (it revalidates each on its own) — the analyzer
+   * reads itself.
+   */
+  together(includes: Iterable<string>, version: AdtReadVersion): Promise<void>;
+}
+
+/** The analyzer of one call as `codeAnalyzerOf` gives it, each source and navigation read once over the analyzer's calls. */
+export function onceAnalyzerOf(context: HandlerContext): OnceAnalyzer {
+  const { connection, logger, readBuffer } = context;
+  const members = callMembersOn(
+    variantOf(connection),
+    connection,
+    logger,
+    readBuffer,
+  );
+  const held = heldReads();
+  const factory = context.codeAnalyzer ?? shippedCodeAnalyzer;
+  return {
+    analyzer: factory((over) => readingOnce(members(over), held), connection),
+    async together(includes, version) {
+      if (readBuffer !== undefined && !isRfcConnection(connection)) return;
+      const reads = new Map<string, IncludeRead>();
+      for (const include of includes) {
+        const read = includeReadOf(include, version);
+        if (read !== undefined && !held.sources.has(read.key))
+          reads.set(read.key, read);
+      }
+      if (reads.size < 2) return;
+      const asked = [...reads.values()];
+      await withSequentialFallback(
+        context,
+        async () => {
+          const { results, envelope, unsent } = await runPhaseOutcome(
+            context,
+            asked,
+            (read, batch) => read.read(members(batch).sources),
+          );
+          // A credential refusal is the call's end, as of any phase.
+          if (envelope.failed && failureOf(envelope.error) !== undefined)
+            throw envelope.error;
+          for (const [at, result] of results.entries()) {
+            const read = asked[at];
+            if (read === undefined || !result.ok) continue;
+            // Refused by itself, a read is answered; refused with its
+            // envelope, or not sent, it is not.
+            const own = !envelope.failed && unsent?.has(at) !== true;
+            if (result.value.ok || own)
+              held.sources.set(read.key, result.value);
+          }
+        },
+        async () => {},
+      );
+    },
+  };
 }
 
 /**

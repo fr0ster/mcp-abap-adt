@@ -505,11 +505,14 @@ describe('the MCP tool surface', () => {
           'element_name',
           'parent',
         ],
+        // 26.6.0: `source_of`, the elements' sources beside the parts view,
+        // optional.
         'system/GetObjectOutline': [
           'view',
           'element_types',
           'element_name',
           'parent',
+          'source_of',
         ],
         // 24.0.0 (D2): each lost one argument (`REMOVED`) and gained none.
         'high/CreateClass': [],

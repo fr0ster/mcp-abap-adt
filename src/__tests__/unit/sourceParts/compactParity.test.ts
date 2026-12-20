@@ -89,6 +89,55 @@ describe('compact HandlerGet: parity with the full tools', () => {
     assert.deepStrictEqual(ran.compact, ran.full);
   });
 
+  it('HandlerGetPartial with source_of: the parts view with the same sources, by the same requests', async () => {
+    const source_of = ['PROG/PU', 'PROG/PLM'];
+    const ran = await both(
+      [
+        'GetObjectOutline',
+        {
+          object_type: 'PROG/P',
+          object_name: 'zprog',
+          view: 'parts',
+          source_of,
+        },
+      ],
+      {
+        object_type: 'PROGRAM',
+        object_name: 'zprog',
+        view: 'parts',
+        source_of,
+      },
+      'HandlerGetPartial',
+    );
+    assert.equal(ran.full.isError, false);
+    assert.ok(ran.full.text.includes('"parts":[{"kind":"part"'));
+    assert.deepStrictEqual(ran.compact, ran.full);
+  });
+
+  for (const [name, given] of [
+    ['no view', {}],
+    ['view index', { view: 'index' }],
+    ['targets', { targets: [{ address: { type: 'PROG/PU', name: 'CALC' } }] }],
+    ['read', { read: 'FORM_BODY', name: 'CALC' }],
+  ] as const) {
+    it(`HandlerGetPartial with source_of and ${name}: refused, nothing sent`, async () => {
+      const connection = world();
+      await assert.rejects(
+        run(
+          'HandlerGetPartial',
+          {
+            object_type: 'PROGRAM',
+            object_name: 'zprog',
+            source_of: ['PROG/PU'],
+            ...given,
+          },
+          connection,
+        ),
+      );
+      assert.deepStrictEqual(connection.lines(), []);
+    });
+  }
+
   it('HandlerGetPartial with targets answers as GetSourcePart', async () => {
     const targets = [
       { address: { type: 'PROG/PU', name: 'CALC' } },

@@ -121,6 +121,8 @@
  * The read envelopes opened to scripts (2026-12-20): under `tiny` their four
  * tool pages joined, and the tool search and the scripts-and-resources hint
  * list them; no other page changed, checked.
+ * GetObjectOutline's tool page re-recorded when `source_of` joined
+ * (2026-12-20): it differs by that argument's line alone, checked.
  */
 export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core library mcp-abap://guide/index':
@@ -634,7 +636,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny library mcp-abap://guide/tool/GetObjectStructure':
     'd0d72582af65d8be9495ee594a62ea9ea03faafbc872189637e29b7fefcff23e',
   'tiny library mcp-abap://guide/tool/GetObjectOutline':
-    'dd0d689afee0f16ae2732636d387401d178fd6711bd53cca0d300d713200c3fd',
+    'aa8e47c173510d92b2b2349d6f17b91a55277e40aa9d9187b6c741c20c145702',
   'tiny library mcp-abap://guide/tool/GetSourcePart':
     'a561dfd814d865f97bef2762c0e072e11ff2fd50a05cae5ca19dc3bbd876e790',
   'tiny library mcp-abap://guide/tool/GetClassDefinition':
@@ -1284,7 +1286,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny alone mcp-abap://guide/tool/GetObjectStructure':
     'd0d72582af65d8be9495ee594a62ea9ea03faafbc872189637e29b7fefcff23e',
   'tiny alone mcp-abap://guide/tool/GetObjectOutline':
-    'dd0d689afee0f16ae2732636d387401d178fd6711bd53cca0d300d713200c3fd',
+    'aa8e47c173510d92b2b2349d6f17b91a55277e40aa9d9187b6c741c20c145702',
   'tiny alone mcp-abap://guide/tool/GetSourcePart':
     'a561dfd814d865f97bef2762c0e072e11ff2fd50a05cae5ca19dc3bbd876e790',
   'tiny alone mcp-abap://guide/tool/GetClassDefinition':
@@ -2060,7 +2062,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro library mcp-abap://guide/tool/GetObjectStructure':
     'd0d72582af65d8be9495ee594a62ea9ea03faafbc872189637e29b7fefcff23e',
   'tiny-ro library mcp-abap://guide/tool/GetObjectOutline':
-    'dd0d689afee0f16ae2732636d387401d178fd6711bd53cca0d300d713200c3fd',
+    'aa8e47c173510d92b2b2349d6f17b91a55277e40aa9d9187b6c741c20c145702',
   'tiny-ro library mcp-abap://guide/tool/GetSourcePart':
     'a561dfd814d865f97bef2762c0e072e11ff2fd50a05cae5ca19dc3bbd876e790',
   'tiny-ro library mcp-abap://guide/tool/GetClassDefinition':
@@ -2460,7 +2462,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-ro alone mcp-abap://guide/tool/GetObjectStructure':
     'd0d72582af65d8be9495ee594a62ea9ea03faafbc872189637e29b7fefcff23e',
   'tiny-ro alone mcp-abap://guide/tool/GetObjectOutline':
-    'dd0d689afee0f16ae2732636d387401d178fd6711bd53cca0d300d713200c3fd',
+    'aa8e47c173510d92b2b2349d6f17b91a55277e40aa9d9187b6c741c20c145702',
   'tiny-ro alone mcp-abap://guide/tool/GetSourcePart':
     'a561dfd814d865f97bef2762c0e072e11ff2fd50a05cae5ca19dc3bbd876e790',
   'tiny-ro alone mcp-abap://guide/tool/GetClassDefinition':
@@ -2734,7 +2736,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http library mcp-abap://guide/tool/GetObjectStructure':
     'd0d72582af65d8be9495ee594a62ea9ea03faafbc872189637e29b7fefcff23e',
   'tiny-http library mcp-abap://guide/tool/GetObjectOutline':
-    'dd0d689afee0f16ae2732636d387401d178fd6711bd53cca0d300d713200c3fd',
+    'aa8e47c173510d92b2b2349d6f17b91a55277e40aa9d9187b6c741c20c145702',
   'tiny-http library mcp-abap://guide/tool/GetSourcePart':
     'a561dfd814d865f97bef2762c0e072e11ff2fd50a05cae5ca19dc3bbd876e790',
   'tiny-http library mcp-abap://guide/tool/GetClassDefinition':
@@ -3384,7 +3386,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http alone mcp-abap://guide/tool/GetObjectStructure':
     'd0d72582af65d8be9495ee594a62ea9ea03faafbc872189637e29b7fefcff23e',
   'tiny-http alone mcp-abap://guide/tool/GetObjectOutline':
-    'dd0d689afee0f16ae2732636d387401d178fd6711bd53cca0d300d713200c3fd',
+    'aa8e47c173510d92b2b2349d6f17b91a55277e40aa9d9187b6c741c20c145702',
   'tiny-http alone mcp-abap://guide/tool/GetSourcePart':
     'a561dfd814d865f97bef2762c0e072e11ff2fd50a05cae5ca19dc3bbd876e790',
   'tiny-http alone mcp-abap://guide/tool/GetClassDefinition':
@@ -4160,7 +4162,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro library mcp-abap://guide/tool/GetObjectStructure':
     'd0d72582af65d8be9495ee594a62ea9ea03faafbc872189637e29b7fefcff23e',
   'tiny-http-ro library mcp-abap://guide/tool/GetObjectOutline':
-    'dd0d689afee0f16ae2732636d387401d178fd6711bd53cca0d300d713200c3fd',
+    'aa8e47c173510d92b2b2349d6f17b91a55277e40aa9d9187b6c741c20c145702',
   'tiny-http-ro library mcp-abap://guide/tool/GetSourcePart':
     'a561dfd814d865f97bef2762c0e072e11ff2fd50a05cae5ca19dc3bbd876e790',
   'tiny-http-ro library mcp-abap://guide/tool/GetClassDefinition':
@@ -4560,7 +4562,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http-ro alone mcp-abap://guide/tool/GetObjectStructure':
     'd0d72582af65d8be9495ee594a62ea9ea03faafbc872189637e29b7fefcff23e',
   'tiny-http-ro alone mcp-abap://guide/tool/GetObjectOutline':
-    'dd0d689afee0f16ae2732636d387401d178fd6711bd53cca0d300d713200c3fd',
+    'aa8e47c173510d92b2b2349d6f17b91a55277e40aa9d9187b6c741c20c145702',
   'tiny-http-ro alone mcp-abap://guide/tool/GetSourcePart':
     'a561dfd814d865f97bef2762c0e072e11ff2fd50a05cae5ca19dc3bbd876e790',
   'tiny-http-ro alone mcp-abap://guide/tool/GetClassDefinition':

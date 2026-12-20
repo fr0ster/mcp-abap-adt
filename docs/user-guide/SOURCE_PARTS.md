@@ -29,7 +29,16 @@ anything is sent (`not_served_on_legacy`).
    `ref`, and the interface of each piece: a method's declaration, a form's or
    a module's opening statement, a local class's or local interface's
    definition. `element_types`, `element_name` (exact or a `*` mask) and
-   `parent` narrow the parts view.
+   `parent` narrow the parts view. The includes it reads go in one ADT batch
+   where there are two or more.
+   `source_of` — a list of element types — adds the source of every readable
+   element of these types, whole: `parts`, as `GetSourcePart` answers them at
+   `detail: full`, with `target_index` the element's index in `elements`, and
+   `part_errors` for the elements refused. A definition is left out: its text
+   is its interface. Where no source could be read, `source_refused` says why
+   and the view is kept. One call with `source_of` reads the outline, each
+   include and each position once; a view and a `GetSourcePart` after it read
+   them twice.
 3. **Part.** `GetSourcePart` takes `targets`, each an `address` the parts view
    answered or its `ref`, and answers each element's whole lines as SAP holds
    them — at the default `detail: terse` under one head line (its include,
@@ -121,7 +130,7 @@ and `object_name` in both steps.
   with the same filters. Supply a limit on each page and omit the offset
   for the first page.
 - Request `view: "parts"` for the same outline and element interfaces as
-  Core's `GetObjectOutline`. Pass `targets` to retrieve code with the
+  Core's `GetObjectOutline`, with `source_of` for the sources beside them. Pass `targets` to retrieve code with the
   same result as Core's `GetSourcePart`. A target accepts an address or
   ref, and a single target can take a line range.
 
@@ -213,7 +222,7 @@ payloads are listed in the design. The usual ones:
 
 `targets_empty` (no target), `range_needs_one_target` (a range with several
 targets), `range_with_size` (a range with `part: "size"`) and
-`filter_without_parts` (a filter without `view: "parts"`) are refused before
+`filter_without_parts` (a filter or `source_of` without `view: "parts"`) are refused before
 anything is sent; `range_outside` names the element's line count.
 
 ## Changing a part

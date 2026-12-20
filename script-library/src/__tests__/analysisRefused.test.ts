@@ -73,11 +73,6 @@ const searchFor =
     arg(call, 'action') === 'search_object' &&
     arg(call, 'object_name') === name;
 
-const bodiesOf =
-  (name: string) =>
-  (call: Call): boolean =>
-    arg(call, 'targets') !== undefined && arg(call, 'object_name') === name;
-
 async function run(
   set: SetName,
   name: string,
@@ -293,8 +288,7 @@ for (const set of SETS) {
 
     it('an object whose units are refused keeps its outline, its declarations and its TOP include; the refusal is a gap', async () => {
       const server = new RefusingServer();
-      server.instead = (call) =>
-        bodiesOf('ZFG')(call) ? refused('no body') : undefined;
+      server.sources_refused = 'ZFG';
       const fresh = new RefusingServer();
       const of = async (on: RefusingServer) =>
         resourceOf(

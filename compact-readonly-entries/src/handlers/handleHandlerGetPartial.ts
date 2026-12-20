@@ -188,6 +188,11 @@ export async function handleHandlerGetPartial(
           offset: args.offset,
         },
       )
-    : handleGetObjectOutline(context, { ...outline, view, detail: 'terse' }));
+    : handleGetObjectOutline(context, {
+        ...outline,
+        source_of: args.source_of,
+        view,
+        detail: 'terse',
+      }));
   return compactAnswer(result, view, true);
 }

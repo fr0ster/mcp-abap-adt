@@ -726,7 +726,15 @@ function expanded(
   };
 }
 
-function outline(object: FixtureObject): McpResult {
+/**
+ * The parts view; with `sourceOf`, the sources of the readable elements of
+ * those types beside it, as `GetObjectOutline` answers `source_of`.
+ */
+function outline(
+  object: FixtureObject,
+  sourceOf: JsonValue | undefined,
+  refusedWhole: boolean,
+): McpResult {
   const includes: JsonValue[] = (object.includes ?? []).map((include) => ({
     type: `${object.type.slice(0, 4)}/I`,
     name: include.name,
@@ -753,6 +761,12 @@ function outline(object: FixtureObject): McpResult {
     ref: unit.ref,
   }));
   const elements = [...includes, ...units];
+  const wanted = Array.isArray(sourceOf) ? sourceOf : [];
+  const sources = object.units.flatMap((unit, index) =>
+    wanted.includes(unit.type) && unit.side !== 'definition'
+      ? [sourceOfUnit(object, unit, includes.length + index)]
+      : [],
+  );
   return answered({
     object: { object_type: object.type, object_name: object.name },
     version: 'active',
@@ -768,7 +782,46 @@ function outline(object: FixtureObject): McpResult {
       text: declaration,
     })),
     errors: [],
+    ...(sourceOf === undefined
+      ? {}
+      : refusedWhole
+        ? {
+            source_refused: {
+              object_type: object.type,
+              object_name: object.name,
+              message: 'no body',
+            },
+          }
+        : { parts: sources, part_errors: [] }),
   });
+}
+
+/** The source of a unit, whole, as `handleGetSourcePart` records it. */
+function sourceOfUnit(
+  object: FixtureObject,
+  unit: FixtureUnit,
+  index: number,
+): JsonValue {
+  if (unit.segments !== undefined)
+    return expanded(object, unit, unit.segments, index);
+  return {
+    kind: 'part',
+    target_index: index,
+    include: object.include,
+    first_line: unit.firstLine,
+    last_line: unit.firstLine + unit.text.split('\n').length - 1,
+    line_count: unit.text.split('\n').length,
+    source_hash: null,
+    shares: 'none',
+    text: unit.text,
+    address: {
+      type: unit.type,
+      name: unit.name,
+      include: object.include,
+      scope: [...unit.scope],
+      side: unit.side ?? 'implementation',
+    },
+  };
 }
 
 function sourceParts(object: FixtureObject, targets: JsonValue): McpResult {
@@ -788,28 +841,7 @@ function sourceParts(object: FixtureObject, targets: JsonValue): McpResult {
           member(address, 'occurrence') === each.occurrence,
     );
     if (unit === undefined) return;
-    if (unit.segments !== undefined) {
-      parts.push(expanded(object, unit, unit.segments, index));
-      return;
-    }
-    parts.push({
-      kind: 'part',
-      target_index: index,
-      include: object.include,
-      first_line: unit.firstLine,
-      last_line: unit.firstLine + unit.text.split('\n').length - 1,
-      line_count: unit.text.split('\n').length,
-      source_hash: null,
-      shares: 'none',
-      text: unit.text,
-      address: {
-        type: unit.type,
-        name: unit.name,
-        include: object.include,
-        scope: [...unit.scope],
-        side: unit.side ?? 'implementation',
-      },
-    });
+    parts.push(sourceOfUnit(object, unit, index));
   });
   return answered({
     object: { object_type: object.type, object_name: object.name },
@@ -859,6 +891,8 @@ export class FixtureServer {
 
   /** Why each read sent together is refused: its request was refused whole. */
   together_refused: string | undefined;
+  /** The object whose units' sources are refused as a whole beside its outline. */
+  sources_refused: string | undefined;
 
   /** The reads recorded into each open envelope (core), and in each key's open batch (compact). */
   private readonly envelopes = new Map<string, Recorded[]>();
@@ -1078,7 +1112,11 @@ export class FixtureServer {
         }
         if (name === 'GetSourcePart') return refused('targets required');
         return text(args, 'view') === 'parts'
-          ? outline(object)
+          ? outline(
+              object,
+              member(args, 'source_of'),
+              this.sources_refused === object.name,
+            )
           : refused('the fixture serves the parts view only');
       }
       case 'WriteResource': {

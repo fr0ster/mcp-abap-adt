@@ -216,7 +216,7 @@ export class InstanceReadBuffer {
  * The key of an entry: the reader, the object's names upper-cased, the
  * version — `active`, `inactive`, `workingArea`, or absent (`-`), four keys.
  */
-function keyOf(
+export function keyOf(
   reader: string,
   names: readonly string[],
   version: AdtReadVersion | undefined,
@@ -254,7 +254,7 @@ function outlineEntry(response: IAdtSuccess<string>, etag: string): Entry {
   return { kind: 'outline', kept: { response, etag, textBytes } };
 }
 
-type ReadOptions = {
+export type ReadOptions = {
   withLongPolling?: boolean;
   ifNoneMatch?: string | undefined;
 } & IAdtOperationOptions;

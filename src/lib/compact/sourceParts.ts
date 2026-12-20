@@ -146,6 +146,7 @@ const partialOutlineFields = {
   parent: OUTLINE_VIEW_SHAPE.parent.describe(
     'Index or parts view: keep children of this enclosing element name, case ignored.',
   ),
+  source_of: OUTLINE_VIEW_SHAPE.source_of,
   view: z
     .enum(['index', 'kinds', 'parts'])
     .optional()
@@ -401,6 +402,7 @@ export function handlerGetPartialDefinitionFor(
           args.targets !== undefined ||
           args.view !== undefined ||
           hasFilters(args) ||
+          args.source_of !== undefined ||
           args.limit !== undefined ||
           args.offset !== undefined
         )
@@ -414,6 +416,7 @@ export function handlerGetPartialDefinitionFor(
         if (
           args.view !== undefined ||
           hasFilters(args) ||
+          args.source_of !== undefined ||
           args.limit !== undefined ||
           args.offset !== undefined
         ) {
@@ -439,6 +442,9 @@ export function handlerGetPartialDefinitionFor(
       const view = partialOutlineViewOf(args);
       if (view === 'kinds' && hasFilters(args)) {
         refuse('filters apply to the index or parts view', 'view');
+      }
+      if (args.source_of !== undefined && view !== 'parts') {
+        refuse('source_of applies to the parts view', 'view');
       }
       if (
         (args.limit !== undefined || args.offset !== undefined) &&

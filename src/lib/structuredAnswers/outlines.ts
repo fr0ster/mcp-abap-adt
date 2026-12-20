@@ -27,7 +27,9 @@ import {
   Totals,
 } from './schemas';
 import {
+  ExpandedSourcePart,
   FullAddressSchema,
+  LocatedSourcePart,
   locatedError,
   SharesSchema,
   Version,
@@ -136,6 +138,19 @@ export const GetObjectOutlineSchema = answerEnvelope(
         view: z.literal('parts'),
         elements: z.array(OutlinePartElement),
         interfaces: z.array(Interface),
+        parts: z
+          .array(
+            z.discriminatedUnion('kind', [
+              LocatedSourcePart,
+              ExpandedSourcePart,
+            ]),
+          )
+          .optional()
+          .describe('With source_of: target_index is the index in elements.'),
+        part_errors: z.array(ItemError).optional(),
+        source_refused: ItemError.optional().describe(
+          'With source_of, in place of parts: why no source was read.',
+        ),
       }),
     ),
     answerArm(

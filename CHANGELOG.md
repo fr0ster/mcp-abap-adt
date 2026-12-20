@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`GetObjectOutline` gives the sources with the parts view (`source_of`)** (2026-12-20), and compact `HandlerGetPartial` with it. `source_of` names element types; with `view: "parts"` the answer carries the whole source of each readable element of them as `parts`, as `GetSourcePart` answers it at `detail: full`, `target_index` being the index in `elements`; a refused element is in `part_errors`, and `source_refused` says why where none could be read. The call reads the outline, each include and each position once.
+
 - **A script may send many reads in one request** (2026-12-20, owner). `CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope` and `ListReadEnvelopes` are callable from a script, and the reads take `envelope_handle` there; in compact `HandlerBatch` is. The rules, the refusals and the limit of open envelopes are those the model has. An envelope belongs to the run: recording opens no session, and it is sent on the session key of its execute call, several side by side on different keys. In compact batch mode is the state of one session key. Nothing of it is shared with the model's session, another run or a sub-run, and what is open when the run ends is let go with nothing sent. The debugger batch stays closed to scripts.
 
 - **`GetWhereUsed` reads the source lines of usages already listed (`object_identifiers`)** (2026-12-20), and `HandlerSystem` `where_used` with it. The argument takes the `object_identifier` of each usage, as an answer at `detail: full` gives it, and only the lines are read: no list, no scope, no metadata. The answer names each usage by its identifier with its lines. It is taken alone: with an object, `objects`, `in_object` or a type filter it is refused before anything is sent.
@@ -348,6 +350,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`corpus.js` keeps each different code of a plug-in, reads dialog modules and says which kinds are no units** (2026-12-20), in both families. A source code plug-in with different code at several places kept the first code alone; now each is a part of its own (`enhancement <NAME> (2)`) with its place, and equal code is kept once. A dialog module is a unit of the level `module`. `not_units` on an object's resource counts the readable elements of other kinds. A TOP include several programs share is read once.
 
 - **`corpus.js` refuses a corpus index given as `development`** (2026-12-20), and says to give the URI `development.js` answers. An index keeps neither the members nor the entries of the requests, so the corpus came out smaller without a word. A saved development is the development as it was when the script ran.
+
+- **`corpus.js` reads each object's outline and code in one call, each include and position once** (2026-12-20), in both families. It took the outline and then the units by address: the server read the outline, the includes and the positions again for the second call, and the includes one after another, so a large function group held a hop long after the other objects were read. What the corpus stores is the same.
+
+- **`GetObjectOutline` with `view: "parts"` reads the includes of the elements in one ADT batch** (2026-12-20), and compact `HandlerGetPartial` with it. They were read one after another. Where the batch is refused or the system has none, they still are.
 
 - **`GetWhereUsed` keeps the lines it read when SAP refuses one usage** (2026-12-20), and `HandlerSystem` `where_used` with it. A usage that came without a line is asked again alone; where SAP refused that, the whole call failed. Now that usage carries `snippets_refused`, SAP's error (`# snippet_refused` at terse), and `impact.js` makes it a gap `lines_failed` of that usage alone.
 

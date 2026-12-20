@@ -770,6 +770,7 @@ include. A part edit (§7.4) numbers its hunks the same way, from the part's fir
 | `element_types` | with `view: "parts"`: only elements of these kinds |
 | `element_name` | with `view: "parts"`: only elements of this name, exact or a mask with `*` (plain string matching) |
 | `parent` | with `view: "parts"`: only the children of this element (one local class's methods, say) |
+| `source_of` | with `view: "parts"` (26.6.0): the whole source of each readable element of these kinds beside the view, as `GetSourcePart` records it at `detail: full` |
 
 The filters without `view: "parts"` are refused before any request. `view: "parts"` lists every
 element with `readable`; a readable element carries its whole address (§5.0), exactly what
@@ -816,6 +817,17 @@ called, without reading any of them:
   nothing. A local method's first navigation sets its include (the include SAP names becomes its
   canonical address); for every other element, and for a local method already canonical, an
   answer in another include than the element's is that element's refusal.
+- **Each read once, the includes together (26.6.0).** The analyzer reads the includes a call of it
+  needs one after another, and each call of it keeps its reads to itself. The parts view runs
+  several: the interfaces and, with `source_of`, the units' parts and the handlers that cross an
+  `INCLUDE`. So the server gives the analyzer members that answer a source or a navigation already
+  read in this tool call (`heldReads.ts`), and reads the includes the outline names for the kept
+  elements in one ADT batch first (`onceAnalyzerOf`, `codeAnalyzer.ts`). What the batch did not
+  answer — a single include, a batch refused as a whole, a system without one, a call with a read
+  buffer, which revalidates each include on its own — the analyzer reads itself. An include known
+  only during the analysis is read then: the one a local class's methods turn out to be in (those
+  found with the interfaces go together), the one an `INCLUDE` inside an event handler names. The
+  answers are held for the one tool call; the next reads the system again.
 - **Cloud.** Served as on premise for programs, includes and function groups (§2).
 
 ## 7. Partial update

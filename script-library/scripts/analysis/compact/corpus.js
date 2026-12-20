@@ -117,6 +117,8 @@ const LEVELS = {
   FF: 'function',
 };
 const levelOf = (type) => LEVELS[type.slice(type.indexOf('/') + 1)];
+/** The element types of an object's units, as its outline names them. */
+const unitTypesOf = (object) => Object.keys(LEVELS).map((kind) => `${object.type.slice(0, 4)}/${kind}`);
 
 // ---- calls and resources -------------------------------------------------
 
@@ -838,9 +840,22 @@ function outlineGaps(object, outline) {
   });
 }
 
-/** The outline of `object` by its parts. Throws where it cannot be read. */
-const outlineOf = (object, key) =>
-  call('HandlerGetPartial', { object_type: PARTIAL_TYPES[object.type], object_name: object.name, view: 'parts' }, key);
+/**
+ * The outline of `object` by its parts; with `units`, the code of its units
+ * beside it, in the same call: the server reads an include, the outline and
+ * a unit's position once for both. Throws where the outline cannot be read.
+ */
+const outlineOf = (object, key, units = false) =>
+  call(
+    'HandlerGetPartial',
+    {
+      object_type: PARTIAL_TYPES[object.type],
+      object_name: object.name,
+      view: 'parts',
+      ...(units ? { source_of: unitTypesOf(object) } : {}),
+    },
+    key,
+  );
 
 /** The read of the include `name`, and of the metadata of the program `name`. */
 const includeRead = (name) => ({ tool: 'HandlerGet', input: { object_type: 'INCLUDE', include_name: name } });
@@ -873,7 +888,7 @@ function topRead(tool, input, key) {
 /**
  * What the programs and function groups among `objects` are read from
  * besides their units, read together where they are more than the run has
- * keys: by `TYPE NAME`, the outline ({ read } or { failed }), then the
+ * keys: by `TYPE NAME`, the outline with the units ({ read } or { failed }), then the
  * answer of a program's metadata; the declarations includes into `topReads`.
  * Fewer are not here: each has a key, and `readObject` reads it all on that
  * key.
@@ -884,7 +899,7 @@ async function readBefore(objects) {
   if (coded.length <= parallel) return before;
   const outlines = await inLanes(coded, async (object, key) => {
     try {
-      return { read: await outlineOf(object, key) };
+      return { read: await outlineOf(object, key, true) };
     } catch (error) {
       return { failed: String(error?.message ?? error) };
     }
@@ -919,7 +934,7 @@ async function readBefore(objects) {
 async function readObject(object, key, follow = false, before = undefined) {
   const main = object.type.slice(0, 4);
   if (before?.outline.failed !== undefined) throw new Error(before.outline.failed);
-  const outline = before?.outline.read ?? (await outlineOf(object, key));
+  const outline = before?.outline.read ?? (await outlineOf(object, key, true));
   const objectResource = {
       object_type: object.type,
       object_name: object.name,
@@ -941,11 +956,6 @@ async function readObject(object, key, follow = false, before = undefined) {
           text: declaration.text,
         })),
   };
-  const elements = outline.elements.filter((element) => {
-    const level = levelOf(element.type);
-    if (level === undefined || !element.readable || !element.ref) return false;
-    return level !== 'method' || element.address?.side !== 'definition';
-  });
   // What the outline lists as readable and no unit holds, by kind.
   const notUnits = {};
   for (const { type, readable } of outline.elements) {
@@ -992,34 +1002,17 @@ async function readObject(object, key, follow = false, before = undefined) {
       segments: [{ include: top.include ?? top.name, first_line: 1, last_line: lines, unit_line: 1 }],
     });
   }
-  let read = { parts: [], errors: [] };
-  if (elements.length > 0) {
-    try {
-      read = await call(
-        'HandlerGetPartial',
-        {
-          object_type: PARTIAL_TYPES[object.type],
-          object_name: object.name,
-          // By address where the outline gave one: a short ref reads the outline
-          // again (one more request, a whole read on RFC).
-          targets: elements.map((element) => (element.address ? { address: element.address } : { ref: element.ref })),
-          // The typed record of each part (its include, lines and segments).
-          detail: 'full',
-        },
-        key,
-      );
-    } catch (error) {
-      gaps.push({
-        object_type: object.type,
-        object_name: object.name,
-        part: null,
-        code: 'read_failed',
-        message: `its units are not read: ${String(error?.message ?? error)}`,
-      });
-    }
+  if (outline.source_refused !== undefined) {
+    gaps.push({
+      object_type: object.type,
+      object_name: object.name,
+      part: null,
+      code: 'read_failed',
+      message: `its units are not read: ${outline.source_refused.message}`,
+    });
   }
-  for (const part of read.parts) {
-    const element = elements[part.target_index];
+  for (const part of outline.parts ?? []) {
+    const element = outline.elements[part.target_index];
     const level = levelOf(element.type);
     const name = partOf(object, element, level);
     const unit = `${main} ${object.name} / ${level} ${name}`;
@@ -1064,8 +1057,8 @@ async function readObject(object, key, follow = false, before = undefined) {
       });
     }
   }
-  for (const error of read.errors) {
-    const element = elements[error.target_index];
+  for (const error of outline.part_errors ?? []) {
+    const element = outline.elements[error.target_index];
     gaps.push({
       object_type: object.type,
       object_name: object.name,

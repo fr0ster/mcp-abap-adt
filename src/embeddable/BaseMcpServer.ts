@@ -542,12 +542,22 @@ function servedNames(groups: readonly IHandlerGroup[]): Set<string> {
   );
 }
 
-/** Whether `groups` hold a read envelopes' tool. */
+/** Whether `groups` serve the pair that opens a read envelope and sends it: without one of them nothing recorded is ever answered. */
 function servesEnvelopesIn(groups: readonly IHandlerGroup[]): boolean {
+  const served = servedNames(groups);
+  return served.has('CreateReadEnvelope') && served.has('ExecuteReadEnvelope');
+}
+
+/** Whether `groups` serve the communication batch with both actions that begin it and send it. */
+function servesBatchIn(groups: readonly IHandlerGroup[]): boolean {
   return groups.some((group) =>
-    group
-      .getHandlers()
-      .some((entry: HandlerEntry) => isEnvelopeTool(entry.toolDefinition.name)),
+    group.getHandlers().some((entry: HandlerEntry) => {
+      if (entry.communicationBatch !== true) return false;
+      const actions = schemaFields(
+        schemaOn(entry.toolDefinition, undefined),
+      ).values('action');
+      return actions.includes('begin') && actions.includes('end');
+    }),
   );
 }
 
@@ -4183,19 +4193,15 @@ export abstract class BaseMcpServer extends McpServer {
       this.scriptViewTools = new Map(this.modelViewTools);
     }
     // Where the instance has a batch owner and its set serves the
-    // communication batch, every tool's description but a batch tool's
+    // communication batch, begun and sent, every tool's description but a batch tool's
     // ends with its batch sentence (spec §3); a set without batch mode
     // describes none.
     if (!beside) {
-      this.servesCommunicationBatch = groups.some((group) =>
-        group
-          .getHandlers()
-          .some((entry: HandlerEntry) => entry.communicationBatch === true),
-      );
+      this.servesCommunicationBatch = servesBatchIn(groups);
     }
     const sentenced = this.batch !== undefined && this.servesCommunicationBatch;
-    // A set with the read envelopes' tools (the core sets): its reads are
-    // recorded by `envelope_handle` (spec §5).
+    // A set that opens and sends read envelopes (the core sets): its reads
+    // are recorded by `envelope_handle` (spec §5).
     const servesEnvelopes = servesEnvelopesIn(groups);
     // A listed long tool offers `background` only where its run can be
     // read: this instance holds a strategy and serves the tool that reads

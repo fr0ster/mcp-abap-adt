@@ -14,7 +14,9 @@ Two forms serve it, on stdio and Streamable HTTP:
 | `mcp-abap-adt`, `-http` | `CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope`, `ListReadEnvelopes` — read envelopes, [Envelopes in the core binaries](#envelopes-in-the-core-binaries) |
 
 `number` / `numbers` go with `HandlerBatch` `answers` alone. The core binaries' tools carry no
-batch-mode sentence; the reads an envelope admits carry the envelope sentence instead.
+batch-mode sentence; the reads an envelope admits carry the envelope sentence instead. Either is there
+only where a batch can be opened and sent: both `begin` and `end`, or both `CreateReadEnvelope` and
+`ExecuteReadEnvelope`, are served.
 
 The tools of both forms are listed under the profiles `analysis`, `development`, `support` and
 `full`, not under `tiny`.
@@ -726,7 +728,7 @@ one envelope cannot hold a request built from another's answer. Each is refused
 | `HandlerUpdate` | when lock_handle is given and object_type is PACKAGE and the connection is HTTP | PUT /sap/bc/adt/packages/{name}?lockHandle=…[&corrNr=…], the metadata document as given; over RFC the package lock is held in an ABAP session of its own, outside the batch |
 | `HandlerValidate` | every call | POST the type's validation endpoint (…/validation?objname=…, /cts/transportchecks for a service binding) |
 | `HandlerVersionHistory` | when action is list and object_type is any value but function_module, enhancement | one request: GET the object's version feed; function modules and enhancements can need dependent requests |
-| `HandlerVersionHistory` | when action is one of source, diff and object_type is any value but domain, data_element | one request for source or two independent requests for diff: GET each content URI given |
+| `HandlerVersionHistory` | when action is one of source, diff and object_type is any value but domain, data_element, table_type | one request for source or two independent requests for diff: GET each content URI given |
 
 ### Core sets (`mcp-abap-adt`, `-http`): envelopes
 

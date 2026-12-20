@@ -469,6 +469,115 @@ for (const transport of ['stdio', 'http'] as const) {
   }
 }
 
+/** What a server of `family` started with `argv` lists: each tool's description and schema, and its prompts. */
+async function listedWith(family: Family, argv: readonly string[]) {
+  resetProcessLatchForTests();
+  const { client, stop } = await overStdio(FAMILIES[family], [
+    '--system-type=onprem',
+    '--set=rw',
+    '--profile=full',
+    ...argv,
+  ]);
+  try {
+    const { tools } = await client.listTools();
+    const { prompts } = client.getServerCapabilities()?.prompts
+      ? await client.listPrompts()
+      : { prompts: [] };
+    return {
+      tools: new Map(tools.map((tool) => [tool.name, tool])),
+      prompts: prompts.map(({ name }) => name),
+    };
+  } finally {
+    await stop();
+  }
+}
+const allowing = (...names: readonly string[]): readonly string[] => [
+  '--default-action=deny',
+  `--allow-actions=${names.join(',')}`,
+];
+
+describe('a read offers recording only where a batch can be opened and sent', () => {
+  for (const denied of ['CreateReadEnvelope', 'ExecuteReadEnvelope']) {
+    it(`core without ${denied}: neither the sentence nor envelope_handle`, async () => {
+      const { tools } = await listedWith('core', [`--deny-actions=${denied}`]);
+      const read = tools.get('GetClass');
+      assert.ok(read);
+      assert.ok(!read.description?.includes('envelope_handle'));
+      assert.ok(!('envelope_handle' in (read.inputSchema.properties ?? {})));
+    });
+  }
+  for (const denied of ['HandlerBatch.begin', 'HandlerBatch.end']) {
+    it(`compact without ${denied}: no batch sentence`, async () => {
+      const { tools } = await listedWith('compact', [
+        `--deny-actions=${denied}`,
+      ]);
+      for (const name of ['HandlerGet', 'HandlerProfileList']) {
+        const { description } = tools.get(name) ?? {};
+        assert.ok(description, name);
+        assert.ok(!description.includes('in batch mode'), description);
+      }
+    });
+  }
+});
+
+describe('a restriction leaves no form in the batch sentence that cannot be recorded', () => {
+  for (const [allowed, tool, expected] of [
+    ['HandlerCheckRun.FUNCTION_MODULE', 'HandlerCheckRun', 'Runs outside'],
+    [
+      'HandlerActivate.PACKAGE',
+      'HandlerActivate',
+      'When objects is absent and object_type is PACKAGE, recordable',
+    ],
+    ['HandlerActivate.FUNCTION_MODULE', 'HandlerActivate', 'Runs outside'],
+    [
+      'HandlerVersionHistory.table_type',
+      'HandlerVersionHistory',
+      'When action is list, recordable',
+    ],
+  ] as const) {
+    it(allowed, async () => {
+      const { tools } = await listedWith(
+        'compact',
+        allowing(allowed, 'HandlerBatch'),
+      );
+      const description = tools.get(tool)?.description ?? '';
+      assert.ok(description.includes(expected), description);
+      assert.ok(!description.includes('any value but'), description);
+    });
+  }
+});
+
+describe('a goal is offered where a call of its own reaches it', () => {
+  for (const [family, helpers, changes] of [
+    [
+      'core',
+      ['GetAbapKeywordDocumentation', 'DescribeByList'],
+      ['GetPackage', 'CreatePackage', 'CheckPackage'],
+    ],
+    [
+      'compact',
+      ['HandlerSystem.keyword_documentation', 'HandlerRepository.describe'],
+      ['HandlerGet.PACKAGE', 'HandlerCreate.PACKAGE'],
+    ],
+  ] as const) {
+    it(`${family}: the keyword documentation and a list of names alone offer none`, async () => {
+      const { prompts } = await listedWith(family, allowing(...helpers));
+      assert.deepEqual(
+        prompts.filter((name) =>
+          ['analysis-', 'development-', 'support-'].some((group) =>
+            name.startsWith(group),
+          ),
+        ),
+        [],
+      );
+    });
+    it(`${family}: creating a package offers writing code`, async () => {
+      const { prompts } = await listedWith(family, allowing(...changes));
+      assert.ok(prompts.includes('development-write-code'), prompts.join(', '));
+    });
+  }
+});
+
 for (const family of ['core', 'compact'] as const) {
   describe(`${family}: the batch sentence names what is served`, () => {
     const denied = family === 'core' ? 'GetTable' : 'HandlerGet.TABLE';

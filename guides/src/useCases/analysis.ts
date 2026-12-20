@@ -12,8 +12,10 @@ import {
 import {
   COMPACT_BATCH_READ,
   COMPACT_DESCRIBE,
+  COMPACT_KEYWORD,
   CORE_BATCH_READ,
   CORE_DESCRIBE,
+  CORE_KEYWORD,
   compactVersions,
 } from './calls.js';
 import type { UseCase } from './types.js';
@@ -110,12 +112,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           type_group_name: 'ZDEMO',
         },
       },
-      {
-        tool: 'GetAbapKeywordDocumentation',
-        args: {
-          query: 'READ TABLE',
-        },
-      },
+      CORE_KEYWORD,
       {
         tool: 'GetTextElements',
         args: {
@@ -357,18 +354,26 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           type_group_name: 'ZDEMO',
         },
       },
-      {
-        tool: 'HandlerSystem',
-        args: {
-          action: 'keyword_documentation',
-          query: 'READ TABLE',
-        },
-      },
+      COMPACT_KEYWORD,
       {
         tool: 'HandlerGet',
         args: {
           object_type: 'PROGRAM_TEXT_ELEMENTS',
           object_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'CLASS_TEXT_ELEMENTS',
+          class_name: 'ZCL_DEMO',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'FUNCTION_GROUP_TEXT_ELEMENTS',
+          function_group_name: 'ZDEMO',
         },
       },
       {
@@ -583,6 +588,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     ],
     oneOf: ['object', 'transport'],
     core: [
+      { tool: 'GetInactiveObjects', args: {} },
       {
         tool: 'GetObjectDraft',
         args: {
@@ -844,6 +850,12 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
       ...CORE_BATCH_READ,
     ],
     compact: [
+      {
+        tool: 'HandlerRepository',
+        args: {
+          action: 'inactive_objects',
+        },
+      },
       {
         tool: 'HandlerGet',
         args: {
@@ -1315,6 +1327,20 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         args: {
           object_type: 'PROGRAM_TEXT_ELEMENTS',
           object_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'CLASS_TEXT_ELEMENTS',
+          class_name: 'ZCL_DEMO',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'FUNCTION_GROUP_TEXT_ELEMENTS',
+          function_group_name: 'ZDEMO',
         },
       },
       {
@@ -1914,6 +1940,12 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         },
       },
       {
+        tool: 'GetStructuresList',
+        args: {
+          structure_name: 'ZDEMO_S',
+        },
+      },
+      {
         tool: 'GetDataElement',
         args: {
           data_element_name: 'ZDEMO_DTEL',
@@ -1968,6 +2000,13 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
       ...CORE_BATCH_READ,
     ],
     compact: [
+      {
+        tool: 'HandlerRepository',
+        args: {
+          action: 'structures',
+          structure_name: 'ZDEMO_S',
+        },
+      },
       {
         tool: 'HandlerGet',
         args: {

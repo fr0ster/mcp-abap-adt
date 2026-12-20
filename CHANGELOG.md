@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **What a task needs to its end is in the profiles** (2026-12-20, owner).
+  - `support` reads what a developer reads while following a failure: local definitions, macros and test classes, interfaces, function groups, the includes of a program and the main programs of an include, tables, structures, table types, data elements, domains, type groups, text elements, message classes, the keyword documentation and the objects of a package.
+  - `analysis`: `GetInactiveObjects` and `GetStructuresList`; on compact `HandlerRepository` `inactive_objects` and `structures`, and `HandlerGet` `CLASS_TEXT_ELEMENTS` and `FUNCTION_GROUP_TEXT_ELEMENTS`.
+  - `development`: the descriptions of a function group, a message class and an include (`UpdateFunctionGroup`, `UpdateMessageClass`, on premise `UpdateIncludeMetadata`; on compact `FUNCTION_GROUP` and `MESSAGE_CLASS` in `HandlerUpdate`), `SortAndCompressTransportTask` (`HandlerTransport` `sort_and_compress`), `GetStructuresList` (`HandlerRepository` `structures`), and on core the details of a Gateway error, `RuntimeGetGatewayErrorLog`.
+  - The debugger of `development` and `support`: `DebugListBreakpoints`, `DebugStepToLine` and `DebugSetSettings`; on compact `HandlerDebugStep` `stepRunToLine` and `HandlerDebugSession` `terminateDebugger`.
+  - On ABAP cloud `analysis` no longer lists `GetEnhancementImpl` (`HandlerGet` `ENHANCEMENT_IMPLEMENTATION`): the system refuses that source. Under `full` it is served as before.
+
+- **Recording is offered only where a batch can be opened and sent** (2026-12-20). With one of `CreateReadEnvelope` and `ExecuteReadEnvelope` not served, or one of `HandlerBatch` `begin` and `end`, no description speaks of recording and no read takes `envelope_handle`. The sentence also leaves out a form every value of which is restricted away, such as a list of objects for `HandlerActivate` where no type of it is allowed.
+
+- **`HandlerVersionHistory` records no `source` or `diff` of a table type** (2026-12-20): SAP serves the list of its versions only, as for a domain and a data element.
+
+- **Prompts: where they are offered, and what they say** (2026-12-20). `development-write-code` is offered also where of its changes only creating or changing a package is allowed. The keyword documentation and the description of a list of names alone offer no prompt. `development-test-code` says how the tests of a CDS view run, and no longer that compact cannot create their class. `support-find-message-origin` follows the number of a message, not only its class.
+
 - **More reads in the profiles** (2026-12-20, owner).
   - Core `analysis` and `development`: `GetMainPrograms`, the programs an include is checked with, `GetAbapKeywordDocumentation` and `GetTypeGroup`; `development` also `GetPackageTree`.
   - Core `development` and `support`: `DebugTakeOverListener`, for when another debugger listens for the same user. Compact's `listen` has `take_over`.

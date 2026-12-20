@@ -117,12 +117,12 @@ const promptNamesOf = (profile: string): string[] =>
 
 const USER = 'SWITCH_USER';
 const PASSWORD = 'switch-password';
-/** A big profile. */
+/** A profile with a tool the other has not. */
 const BIG = 'analysis';
-/** A small profile. */
+/** The other profile. */
 const SMALL = 'support';
-/** A tool of the big profile and not of the small one. */
-const ONLY_BIG = 'GetTable';
+/** A tool of the first profile and not of the other. */
+const ONLY_BIG = 'GetMetadataExtension';
 const SUBSCRIPTION_ID = 'io.modelcontextprotocol/subscriptionId';
 const MODERN_META = {
   _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28' },
@@ -461,7 +461,7 @@ describe('UseProfile on stdio (core)', () => {
       await server.client.ping();
       assert.equal(server.toolChanges(), 1);
       assert.ok(!small.tools.includes(ONLY_BIG));
-      assert.ok(small.tools.length < whole.length);
+      assert.notDeepEqual([...small.tools].sort(), [...whole].sort());
       const refused = await server.client.callTool({
         name: ONLY_BIG,
         arguments: { program_name: 'ZANY' },

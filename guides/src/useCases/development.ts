@@ -14,11 +14,14 @@ import {
   COMPACT_DEBUG,
   COMPACT_DESCRIBE,
   COMPACT_DUMPS,
+  COMPACT_KEYWORD,
   CORE_BATCH_READ,
   CORE_DEBUG,
   CORE_DESCRIBE,
   CORE_DUMPS,
+  CORE_KEYWORD,
   compactVersions,
+  VIEW_MAIN,
 } from './calls.js';
 import type { DescribedArgument, UseCase, UseCaseCall } from './types.js';
 
@@ -84,8 +87,14 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         'UpdateFunctionModule',
         'UpdateFunctionInclude',
         'UpdateSourcePart',
+        'CreatePackage',
+        'UpdatePackage',
       ],
-      compact: ['HandlerUpdate', 'HandlerUpdatePartial'],
+      compact: [
+        'HandlerUpdate',
+        'HandlerUpdatePartial',
+        'HandlerCreate.PACKAGE',
+      ],
     },
     core: [
       { tool: 'SearchObject', args: { object_name: 'ZDEMO*' } },
@@ -112,10 +121,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         tool: 'SearchSource',
         args: { query: 'cl_salv_table', packages: ['ZDEMO'] },
       },
-      {
-        tool: 'GetAbapKeywordDocumentation',
-        args: { query: 'READ TABLE' },
-      },
+      CORE_KEYWORD,
       {
         tool: 'GetWhereUsed',
         args: { object_name: 'ZCL_DEMO', object_type: 'class' },
@@ -191,6 +197,15 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       {
+        tool: 'UpdateIncludeMetadata',
+        args: {
+          include_name: 'ZDEMO_F01',
+          metadata: '<the whole metadata document>',
+        },
+        when: 'the description of an include changes',
+        system: 'onprem',
+      },
+      {
         tool: 'GetTextElements',
         args: { object_kind: 'class', object_name: 'ZCL_DEMO' },
       },
@@ -215,6 +230,11 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
           description: 'Demo messages',
           package_name: 'ZDEMO',
         },
+      },
+      {
+        tool: 'UpdateMessageClass',
+        args: { message_class_name: 'ZDEMO', description: 'Demo texts' },
+        when: 'the description of a message class changes',
       },
       {
         tool: 'UpdateMessageClassMessage',
@@ -306,6 +326,11 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
           description: 'Demo functions',
           package_name: 'ZDEMO',
         },
+      },
+      {
+        tool: 'UpdateFunctionGroup',
+        args: { function_group_name: 'ZDEMO', description: 'Demo interface' },
+        when: 'the description of a function group changes',
       },
       {
         tool: 'GetFunctionModule',
@@ -414,10 +439,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
           packages: ['ZDEMO'],
         },
       },
-      {
-        tool: 'HandlerSystem',
-        args: { action: 'keyword_documentation', query: 'READ TABLE' },
-      },
+      COMPACT_KEYWORD,
       {
         tool: 'HandlerSystem',
         args: {
@@ -568,6 +590,25 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
           message_class_name: 'ZDEMO',
           msgno: '001',
         },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'MESSAGE_CLASS',
+          message_class_name: 'ZDEMO',
+          description: 'Demo texts',
+        },
+        when: 'the description of a message class changes',
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'FUNCTION_GROUP',
+          function_group_name: 'ZDEMO',
+          source_code: '<the whole metadata document>',
+          lock_handle: '<lock_handle>',
+        },
+        when: 'the description of a function group changes',
       },
       {
         tool: 'HandlerCreate',
@@ -900,6 +941,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       { tool: 'GetStructure', args: { structure_name: 'ZDEMO_S' } },
+      { tool: 'GetStructuresList', args: { structure_name: 'ZDEMO_S' } },
       {
         tool: 'CreateStructure',
         args: {
@@ -998,6 +1040,10 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       ...CORE_BATCH_READ,
     ],
     compact: [
+      {
+        tool: 'HandlerRepository',
+        args: { action: 'structures', structure_name: 'ZDEMO_S' },
+      },
       {
         tool: 'HandlerSystem',
         args: {
@@ -1415,6 +1461,10 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       },
       { tool: 'RuntimeRunClass', args: { class_name: 'ZCL_DEMO' } },
       ...CORE_DUMPS,
+      {
+        tool: 'RuntimeGetGatewayErrorLog',
+        args: { user: 'DEVELOPER', max_results: 20 },
+      },
       ...CORE_DEBUG,
       ...CORE_TRANSPORT,
       ...CORE_BATCH_READ,
@@ -1667,11 +1717,11 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     name: 'test-code',
     title: 'Write and run tests',
     group: 'development',
-    task: 'Write ABAP Unit tests for a class, a report, a function module or a CDS view, or change the ones there are; run them, of one object or of a whole package, and find out with the debugger why one fails. The tests of a class stand in its local test classes; those of a function module belong to its whole group and run with it.',
+    task: 'Write ABAP Unit tests for a class, a report, a function module or a CDS view, or change the ones there are; run them, of one object or of a whole package, and find out with the debugger why one fails. The tests of a class stand in its local test classes; those of a function module belong to its whole group and run with it; those of a CDS view stand in a class of their own, linked to the view, and run with the view when its foreign tests are asked for.',
     also: {
       core: 'The test include of a report or of a function group, and the test class of a CDS view, are created by a script; that of a report only on premise.',
       compact:
-        'No tool creates the test include of a function group or the test class of a CDS view, but the ones there are can be changed; on premise an include is created for a report, which then has to be changed to name it.',
+        'No tool creates the test include of a function group, but an existing one can be changed; on premise an include is created for a report, which then has to be changed to name it.',
     },
     arguments: [
       {
@@ -1773,7 +1823,8 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       {
         tool: 'RunAbapUnit',
         args: {
-          target: { kind: 'object', name: 'ZCL_DEMO', type: CLASS_MAIN },
+          target: { kind: 'object', name: 'ZI_DEMO', type: VIEW_MAIN },
+          scope: { foreign_tests: true },
         },
       },
       { tool: 'GetUnitTestResult', args: { run_id: '<run_id>' } },
@@ -1781,6 +1832,16 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       ...CORE_TRANSPORT,
     ],
     compact: [
+      {
+        tool: 'HandlerCreate',
+        args: {
+          object_type: 'CLASS',
+          class_name: 'ZCL_DEMO_TEST',
+          description: 'Tests of the view',
+          package_name: 'ZDEMO',
+        },
+        when: 'the test class of a CDS view',
+      },
       {
         tool: 'HandlerGet',
         args: { object_type: 'CLASS', class_name: 'ZCL_DEMO' },
@@ -1898,7 +1959,8 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       {
         tool: 'HandlerUnitTestRun',
         args: {
-          target: { kind: 'object', name: 'ZCL_DEMO', type: CLASS_MAIN },
+          target: { kind: 'object', name: 'ZI_DEMO', type: VIEW_MAIN },
+          scope: { foreign_tests: true },
         },
       },
       { tool: 'HandlerUnitTestStatus', args: { run_id: '<run_id>' } },
@@ -2190,7 +2252,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     name: 'prepare-transport',
     title: 'Prepare a transport',
     group: 'development',
-    task: 'Prepare a transport for its release: create the request, workbench or customizing, and the tasks of those who work on it; add the objects that belong to it, take out or move to another task what does not; and say what is missing: an object the change uses that no transport carries, an object not yet activated, a task still open. The log of the request says who added or took out what. No tool releases a request. The transport tools do not show the table keys a customizing entry records; they are rows of the table E071K, read on premise where table data may be read.',
+    task: 'Prepare a transport for its release: create the request, workbench or customizing, and the tasks of those who work on it; add the objects that belong to it, take out or move to another task what does not; sort a task and merge its duplicates; and say what is missing: an object the change uses that no transport carries, an object not yet activated, a task still open. The log of the request says who added or took out what. No tool releases a request. The transport tools do not show the table keys a customizing entry records; they are rows of the table E071K, read on premise where table data may be read.',
     arguments: [
       {
         name: 'transport',
@@ -2270,6 +2332,10 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
+        tool: 'SortAndCompressTransportTask',
+        args: { transport_number: '<task number>' },
+      },
+      {
         tool: 'GetSqlQuery',
         args: {
           sql_query:
@@ -2345,6 +2411,13 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
               position: '<position from the object list>',
             },
           ],
+        },
+      },
+      {
+        tool: 'HandlerTransport',
+        args: {
+          action: 'sort_and_compress',
+          transport_number: '<task number>',
         },
       },
       {

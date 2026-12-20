@@ -127,6 +127,55 @@ describe('the sentence names only what the served schema offers', () => {
     assert.equal(activate(['CLAS/OC']), 'When objects is given');
   });
 
+  it('a form that excludes every value offered goes', () => {
+    assert.equal(
+      batchSentence(
+        'HandlerCheckRun',
+        fields({ object_type: z.enum(['FUNCTION_MODULE']) }),
+      ),
+      OUTSIDE_BATCH_SENTENCE,
+    );
+  });
+
+  it('an argument that takes no value is not given, and a list whose entries need one is no form', () => {
+    assert.equal(
+      tail(
+        batchSentence(
+          'HandlerActivate',
+          fields({
+            object_type: z.enum(['PACKAGE']).optional(),
+            object_adt_type: z.never().optional(),
+            objects: z
+              .array(z.object({ name: z.string(), type: z.never() }))
+              .optional(),
+          }),
+        ),
+      ),
+      'When objects is absent and object_type is PACKAGE',
+    );
+  });
+
+  it("a version's content is offered of no kind whose list alone SAP serves", () => {
+    const history = (kinds: [string, ...string[]]) =>
+      tail(
+        batchSentence(
+          'HandlerVersionHistory',
+          fields({
+            action: z.enum(['list', 'source', 'diff']),
+            object_type: z.enum(kinds),
+          }),
+        ),
+      );
+    assert.equal(
+      history(['table_type', 'domain', 'data_element']),
+      'When action is list',
+    );
+    assert.equal(
+      history(['class', 'table_type']),
+      'When action is list; or action is one of source, diff and object_type is any value but table_type',
+    );
+  });
+
   it('a free text is no list of values: the words stay as the table has them', () => {
     assert.equal(
       batchSentence('HandlerCheckRun', fields({ object_type: z.string() })),

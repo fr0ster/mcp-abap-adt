@@ -509,6 +509,143 @@ describe('what a profile holds on one family it holds on the other', () => {
     }
   });
 
+  it('a failure is followed where it leads, a text to its element, a structure to its appends, a run to a line', () => {
+    const DEBUG = {
+      core: ['DebugListBreakpoints', 'DebugStepToLine', 'DebugSetSettings'],
+      compact: [
+        'HandlerDebugStep.stepRunToLine',
+        'HandlerDebugSession.setDebuggerSettings',
+        'HandlerDebugSession.terminateDebugger',
+      ],
+    };
+    const EXPECTED = {
+      support: {
+        core: [
+          'GetLocalDefinitions',
+          'GetLocalMacros',
+          'GetLocalTestClass',
+          'GetInterface',
+          'GetFunctionGroup',
+          'GetIncludesList',
+          'GetMainPrograms',
+          'GetTable',
+          'GetStructure',
+          'GetTableType',
+          'GetDataElement',
+          'GetDomain',
+          'GetTypeGroup',
+          'GetAbapKeywordDocumentation',
+          'GetPackageTree',
+          'GetTextElements',
+          'GetMessageClass',
+          ...DEBUG.core,
+        ],
+        compact: [
+          'HandlerGet.LOCAL_DEFINITIONS',
+          'HandlerGet.LOCAL_MACROS',
+          'HandlerGet.LOCAL_TEST_CLASS',
+          'HandlerGet.INTERFACE',
+          'HandlerGet.FUNCTION_GROUP',
+          'HandlerGetPartial.FUNCTION_GROUP',
+          'HandlerRepository.include_tree',
+          'HandlerGet.TABLE',
+          'HandlerGet.STRUCTURE',
+          'HandlerGet.TABLE_TYPE',
+          'HandlerGet.DATA_ELEMENT',
+          'HandlerGet.DOMAIN',
+          'HandlerGet.TYPE_GROUP',
+          'HandlerSystem.keyword_documentation',
+          'HandlerSystem.package_tree',
+          'HandlerGet.PROGRAM_TEXT_ELEMENTS',
+          'HandlerGet.CLASS_TEXT_ELEMENTS',
+          'HandlerGet.FUNCTION_GROUP_TEXT_ELEMENTS',
+          'HandlerGet.MESSAGE_CLASS',
+          ...DEBUG.compact,
+        ],
+      },
+      analysis: {
+        core: ['GetTextElements', 'GetInactiveObjects', 'GetStructuresList'],
+        compact: [
+          'HandlerGet.CLASS_TEXT_ELEMENTS',
+          'HandlerGet.FUNCTION_GROUP_TEXT_ELEMENTS',
+          'HandlerRepository.inactive_objects',
+          'HandlerRepository.structures',
+        ],
+      },
+      development: {
+        core: [
+          'RuntimeGetGatewayErrorLog',
+          'UpdateFunctionGroup',
+          'UpdateMessageClass',
+          'UpdateIncludeMetadata',
+          'SortAndCompressTransportTask',
+          'GetStructuresList',
+          ...DEBUG.core,
+        ],
+        compact: [
+          'HandlerLock.FUNCTION_GROUP',
+          'HandlerUpdate.FUNCTION_GROUP',
+          'HandlerUpdate.MESSAGE_CLASS',
+          'HandlerTransport.sort_and_compress',
+          'HandlerRepository.structures',
+          ...DEBUG.compact,
+        ],
+      },
+    } as const;
+    for (const group of ['analysis', 'development', 'support'] as const) {
+      for (const family of ['core', 'compact'] as const) {
+        const made = grantsOf(family, group);
+        assert.deepEqual(
+          EXPECTED[group][family].filter((grant) => !made.includes(grant)),
+          [],
+          `${family}: ${group}`,
+        );
+      }
+    }
+  });
+
+  it('a run of the tests of a CDS view executes the ones assigned to it', () => {
+    const useCase = SHIPPED_USE_CASES.find(({ name }) => name === 'test-code');
+    assert.ok(useCase);
+    for (const [family, tool] of [
+      ['core', 'RunAbapUnit'],
+      ['compact', 'HandlerUnitTestRun'],
+    ] as const) {
+      const run: UseCaseCall | undefined = useCase[family].find(
+        (call) => call.tool === tool,
+      );
+      assert.deepEqual(
+        run?.args,
+        {
+          target: { kind: 'object', name: 'ZI_DEMO', type: 'DDLS' },
+          scope: { foreign_tests: true },
+        },
+        family,
+      );
+    }
+  });
+
+  it('the source of an enhancement is read on premise alone: cloud leaves it out of every profile', async () => {
+    for (const [name, grant] of [
+      ['core', 'GetEnhancementImpl'],
+      ['compact', 'HandlerGet.ENHANCEMENT_IMPLEMENTATION'],
+    ] as const) {
+      assert.ok(grantsOf(name, 'analysis').includes(grant));
+      const set = TOOL_SETS[name];
+      assert.ok(set);
+      for (const systemType of SYSTEM_KINDS) {
+        const allow = shippedProfiles(await viewOf(set, { systemType })).get(
+          'analysis',
+        )?.allow;
+        assert.equal(
+          allow?.includes(grant),
+          systemType === 'onprem',
+          `${name}: ${systemType}`,
+        );
+      }
+    }
+  });
+
   it('leftover sessions stay out', () => {
     for (const family of ['core', 'compact'] as const) {
       for (const group of ['analysis', 'development', 'support'] as const) {
@@ -619,6 +756,8 @@ describe('the use cases of development', () => {
         if (grant === 'HandlerUpdate.CDS_UNIT_TEST') {
           return ['HandlerGet.LOCAL_TEST_CLASS'];
         }
+        // The metadata of an include is a part of its read.
+        if (grant === 'UpdateIncludeMetadata') return ['GetInclude'];
         if (grant.startsWith('HandlerUpdate.')) {
           return [grant.replace('HandlerUpdate', 'HandlerGet')];
         }

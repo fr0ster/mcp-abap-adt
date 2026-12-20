@@ -53,6 +53,16 @@ const GRANTED_CODES: ReadonlyMap<string, readonly string[]> = new Map([
   ['HandlerActivate', [GROUP_INCLUDE]],
 ]);
 
+/**
+ * The grants a profile leaves out on ABAP cloud: the source of an enhancement
+ * implementation is refused there with a 403, so every use case reads it on
+ * premise alone. The whole set serves the tool there.
+ */
+const REFUSED_ON_CLOUD: ReadonlySet<string> = new Set([
+  'GetEnhancementImpl',
+  'HandlerGet.ENHANCEMENT_IMPLEMENTATION',
+]);
+
 /** The codes a grant of `tool` may name beside its values. */
 export function grantedCodes(tool: string): readonly string[] {
   return GRANTED_CODES.get(tool) ?? [];
@@ -66,6 +76,14 @@ export function servesGrant(view: ProviderView, grant: string): boolean {
   if (grant === name) return true;
   const value = grant.slice(name.length + 1);
   return offersValue(tool, value) || grantedCodes(name).includes(value);
+}
+
+/** Whether a profile holds `grant` in `view`: `view` serves it, and the system does not refuse it. */
+export function grantsIn(view: ProviderView, grant: string): boolean {
+  return (
+    servesGrant(view, grant) &&
+    !(view.systemKind === 'cloud' && REFUSED_ON_CLOUD.has(grant))
+  );
 }
 
 /** The tool of a grant: `HandlerGet` of `HandlerGet.CLASS`. */

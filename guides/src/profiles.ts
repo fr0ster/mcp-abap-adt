@@ -8,9 +8,9 @@
 import type { ProviderView } from '@mcp-abap-adt/lib/embeddable';
 import { GUIDE_PIECES } from './guidePieces.js';
 import {
+  grantsIn,
   type ProfileGrants,
   profileGrants,
-  servesGrant,
 } from './profileGrants.js';
 import {
   OWN_WORK,
@@ -35,12 +35,12 @@ function shippedProfile(name: string): UseCaseProfile | undefined {
   return USE_CASE_PROFILES.find((each) => each === name);
 }
 
-/** The ones of a profile's finished `tools` that `view` serves. */
+/** The ones of a profile's finished `tools` that it holds in `view`. */
 export function servedTools(
   view: ProviderView,
   tools: readonly string[],
 ): readonly string[] {
-  return tools.filter((grant) => servesGrant(view, grant));
+  return tools.filter((grant) => grantsIn(view, grant));
 }
 
 /** The shipped profiles on this set's view before restrictions and profiles; one the view serves nothing of is left out. */

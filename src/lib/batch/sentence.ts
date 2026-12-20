@@ -65,8 +65,9 @@ function offeredOf<T extends string>(
 /**
  * `entry` with the values the served schema offers: `undefined` where a rule
  * asks for a value it offers none of, or for an argument it does not take, so
- * no call the caller can make is admitted; a rule that only excludes what it
- * does not offer falls away.
+ * no call the caller can make is admitted, and where a rule excludes every
+ * value it offers (the table excludes values of arguments a call of its form
+ * always gives); a rule that only excludes what it does not offer falls away.
  */
 function servedEntry(
   entry: BatchEntry,
@@ -79,12 +80,24 @@ function servedEntry(
       if (equals !== undefined || rule.present === true) return undefined;
       continue;
     }
+    // A list whose entries cannot be named is never given.
+    if (rule.field !== undefined && !fields.has(rule.argument, rule.field)) {
+      return undefined;
+    }
     const among = (values: readonly string[]) => [
       ...offeredOf(values, rule.argument, rule.field, fields),
     ];
     const asked = equals === undefined ? undefined : among(equals);
     if (asked?.length === 0) return undefined;
     const excluded = notEquals === undefined ? [] : among(notEquals);
+    const out = new Set(excluded.map((value) => value.toUpperCase()));
+    const offered = fields.values(rule.argument, rule.field);
+    if (
+      offered.length > 0 &&
+      offered.every((value) => out.has(value.toUpperCase()))
+    ) {
+      return undefined;
+    }
     if (
       asked === undefined &&
       excluded.length === 0 &&

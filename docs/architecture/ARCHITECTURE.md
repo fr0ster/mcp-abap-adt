@@ -472,7 +472,7 @@ where the host gave one, the instance's batch owner (`batch`, an `InstanceBatch`
 its read-envelope owner (`envelopes`, an `InstanceEnvelopes`) with the call's session key (`envelopeKey`).
 
 **Read envelopes.** In the core sets a read the eligibility table admits for the `core` set declares
-`envelope_handle` (`src/lib/batch/envelopeSurface.ts`, shared by the registration and the tool-docs
+`envelope_handle`, where both `CreateReadEnvelope` and `ExecuteReadEnvelope` are served (`src/lib/batch/envelopeSurface.ts`, shared by the registration and the tool-docs
 generator; every other core tool's schema is loose so a stray `envelope_handle` reaches the dispatch and
 is refused). Called with it, the dispatch finds the envelope for the call's session before taking a
 connection, then records the read on a recorder over the envelope (`envelopeTarget`,
@@ -488,10 +488,10 @@ let go and answered the failure itself. See [Batch Mode](../user-guide/BATCH_MOD
 compact sets' (`HandlerBatch`, `CompactBatchHandlersGroup`); the full sets serve none. Its end takes the
 instance's connection in its turn, holds it for the whole `execute()`, and every recorded handler then
 builds its answer from what SAP answered; batch mode ends whatever fails. Where the instance has a
-batch owner and its set serves `HandlerBatch` (an entry marked `communicationBatch`), every tool's description, as registered, ends with one sentence (`src/lib/batch/sentence.ts`)
+batch owner and serves `HandlerBatch` (an entry marked `communicationBatch`) with both `begin` and `end`, every tool's description, as registered, ends with one sentence (`src/lib/batch/sentence.ts`)
 saying how a call of it behaves in batch mode: "Recordable: …", "When <arguments>, recordable: …"
 (the arguments in words, from the table's `when` and `connection`) or "Runs outside batch mode.". It names only the values
-the tool's own served schema offers (`src/lib/schemaFields.ts`), so it follows the variant, the profile and the
+the tool's own served schema offers (`src/lib/schemaFields.ts`), and no form that has none left, so it follows the variant, the profile and the
 restrictions without reading them; the envelope sentence of the core sets is built the same way. See [Batch Mode](../user-guide/BATCH_MODE.md).
 
 #### Transport Servers

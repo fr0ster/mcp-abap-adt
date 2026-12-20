@@ -816,7 +816,7 @@
       },
       {
         "argument": "object_type",
-        "notEquals": ["domain", "data_element"]
+        "notEquals": ["domain", "data_element", "table_type"]
       }
     ]
   },

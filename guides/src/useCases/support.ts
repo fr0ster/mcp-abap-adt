@@ -12,10 +12,12 @@ import {
   COMPACT_DEBUG,
   COMPACT_DESCRIBE,
   COMPACT_DUMPS,
+  COMPACT_KEYWORD,
   CORE_BATCH_READ,
   CORE_DEBUG,
   CORE_DESCRIBE,
   CORE_DUMPS,
+  CORE_KEYWORD,
   compactVersions,
 } from './calls.js';
 import type { DescribedArgument, UseCase, UseCaseCall } from './types.js';
@@ -44,7 +46,13 @@ const CORE_CODE: readonly UseCaseCall[] = [
     },
   },
   { tool: 'GetClass', args: { class_name: 'ZCL_DEMO' } },
+  { tool: 'GetLocalDefinitions', args: { class_name: 'ZCL_DEMO' } },
   { tool: 'GetLocalTypes', args: { class_name: 'ZCL_DEMO' } },
+  { tool: 'GetLocalMacros', args: { class_name: 'ZCL_DEMO' } },
+  { tool: 'GetLocalTestClass', args: { class_name: 'ZCL_DEMO' } },
+  { tool: 'GetInterface', args: { interface_name: 'ZIF_DEMO' } },
+  { tool: 'GetPackageTree', args: { package_name: 'ZDEMO' } },
+  CORE_KEYWORD,
   CORE_DESCRIBE,
   ...CORE_BATCH_READ,
 ];
@@ -63,8 +71,33 @@ const COMPACT_CODE: readonly UseCaseCall[] = [
   },
   {
     tool: 'HandlerGet',
+    args: { object_type: 'LOCAL_DEFINITIONS', class_name: 'ZCL_DEMO' },
+  },
+  {
+    tool: 'HandlerGet',
     args: { object_type: 'LOCAL_TYPES', class_name: 'ZCL_DEMO' },
   },
+  {
+    tool: 'HandlerGet',
+    args: { object_type: 'LOCAL_MACROS', class_name: 'ZCL_DEMO' },
+  },
+  {
+    tool: 'HandlerGet',
+    args: { object_type: 'LOCAL_TEST_CLASS', class_name: 'ZCL_DEMO' },
+  },
+  {
+    tool: 'HandlerGet',
+    args: { object_type: 'CLASS_TEXT_ELEMENTS', class_name: 'ZCL_DEMO' },
+  },
+  {
+    tool: 'HandlerGet',
+    args: { object_type: 'INTERFACE', interface_name: 'ZIF_DEMO' },
+  },
+  {
+    tool: 'HandlerSystem',
+    args: { action: 'package_tree', package_name: 'ZDEMO' },
+  },
+  COMPACT_KEYWORD,
   COMPACT_DESCRIBE,
   ...COMPACT_BATCH_READ,
 ];
@@ -72,7 +105,17 @@ const COMPACT_CODE: readonly UseCaseCall[] = [
 /** The same for a report and a function module. */
 const CORE_PROGRAM_CODE: readonly UseCaseCall[] = [
   { tool: 'GetProgram', args: { program_name: 'ZDEMO' } },
+  {
+    tool: 'GetIncludesList',
+    args: { object_type: ADT_CODES.PROGRAM, object_name: 'ZDEMO' },
+  },
   { tool: 'GetInclude', args: { include_name: 'ZDEMO_F01' } },
+  { tool: 'GetMainPrograms', args: { include_name: 'ZDEMO_F01' } },
+  {
+    tool: 'GetTextElements',
+    args: { object_kind: 'program', object_name: 'ZDEMO' },
+  },
+  { tool: 'GetFunctionGroup', args: { function_group_name: 'ZDEMO' } },
   {
     tool: 'GetFunctionModule',
     args: { function_module_name: 'Z_DEMO' },
@@ -92,8 +135,39 @@ const COMPACT_PROGRAM_CODE: readonly UseCaseCall[] = [
     args: { object_type: 'PROGRAM', program_name: 'ZDEMO' },
   },
   {
+    tool: 'HandlerRepository',
+    args: {
+      action: 'include_tree',
+      object_type: ADT_CODES.PROGRAM,
+      object_name: 'ZDEMO',
+    },
+  },
+  {
     tool: 'HandlerGet',
     args: { object_type: 'INCLUDE', include_name: 'ZDEMO_F01' },
+  },
+  {
+    tool: 'HandlerGet',
+    args: { object_type: 'PROGRAM_TEXT_ELEMENTS', program_name: 'ZDEMO' },
+  },
+  {
+    tool: 'HandlerGet',
+    args: { object_type: 'FUNCTION_GROUP', function_group_name: 'ZDEMO' },
+  },
+  {
+    tool: 'HandlerGet',
+    args: {
+      object_type: 'FUNCTION_GROUP_TEXT_ELEMENTS',
+      function_group_name: 'ZDEMO',
+    },
+  },
+  {
+    tool: 'HandlerGetPartial',
+    args: {
+      object_type: 'FUNCTION_GROUP',
+      object_name: 'ZDEMO',
+      view: 'index',
+    },
   },
   {
     tool: 'HandlerGetPartial',
@@ -110,6 +184,38 @@ const COMPACT_PROGRAM_CODE: readonly UseCaseCall[] = [
       object_type: 'FUNCTION_MODULE',
       function_module_name: 'ZDEMO|Z_DEMO',
     },
+  },
+];
+
+/** The dictionary types a value or a parameter in that code has. */
+const CORE_TYPES: readonly UseCaseCall[] = [
+  { tool: 'GetTable', args: { table_name: 'ZDEMO_TAB' } },
+  { tool: 'GetStructure', args: { structure_name: 'ZDEMO_S' } },
+  { tool: 'GetTableType', args: { table_type_name: 'ZDEMO_TT' } },
+  { tool: 'GetDataElement', args: { data_element_name: 'ZDEMO_DTEL' } },
+  { tool: 'GetDomain', args: { domain_name: 'ZDEMO_DOM' } },
+  { tool: 'GetTypeGroup', args: { type_group_name: 'ZDEMO' } },
+];
+const COMPACT_TYPES: readonly UseCaseCall[] = [
+  {
+    tool: 'HandlerGet',
+    args: { object_type: 'STRUCTURE', structure_name: 'ZDEMO_S' },
+  },
+  {
+    tool: 'HandlerGet',
+    args: { object_type: 'TABLE_TYPE', table_type_name: 'ZDEMO_TT' },
+  },
+  {
+    tool: 'HandlerGet',
+    args: { object_type: 'DATA_ELEMENT', data_element_name: 'ZDEMO_DTEL' },
+  },
+  {
+    tool: 'HandlerGet',
+    args: { object_type: 'DOMAIN', domain_name: 'ZDEMO_DOM' },
+  },
+  {
+    tool: 'HandlerGet',
+    args: { object_type: 'TYPE_GROUP', type_group_name: 'ZDEMO' },
   },
 ];
 
@@ -219,6 +325,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       ...CORE_PROGRAM_CODE,
       CORE_ENHANCEMENTS,
       { tool: 'GetDdicFields', args: { object_name: 'ZDEMO_TAB' } },
+      ...CORE_TYPES,
       {
         tool: 'GetWhereUsed',
         args: { object_name: 'ZCL_DEMO', object_type: 'class' },
@@ -235,6 +342,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
         tool: 'HandlerGet',
         args: { object_type: 'TABLE', table_name: 'ZDEMO_TAB', part: 'fields' },
       },
+      ...COMPACT_TYPES,
       {
         tool: 'HandlerSystem',
         args: {
@@ -291,6 +399,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       },
       CORE_ENHANCEMENTS,
       { tool: 'GetDdicFields', args: { object_name: 'ZDEMO_TAB' } },
+      ...CORE_TYPES,
       {
         tool: 'RuntimeRunClass',
         args: { class_name: 'ZCL_DEMO', profile: true },
@@ -439,6 +548,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
         tool: 'HandlerGet',
         args: { object_type: 'TABLE', table_name: 'ZDEMO_TAB', part: 'fields' },
       },
+      ...COMPACT_TYPES,
       {
         tool: 'HandlerProfileSchedule',
         args: { description: 'Demo trace', sql_trace: true },
@@ -676,7 +786,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
     name: 'find-message-origin',
     title: 'Find where an error message comes from',
     group: 'support',
-    task: 'Find the code that sends a message a user sees, and the condition under which it does: the text in its message class, the places that use its number, the check in front of each, and which of them is on the way the user took. A number put together at run time is not found in the source; a breakpoint on the message stops where it is sent, while the user repeats the step. A text with no class and number is searched in the source as it is written.',
+    task: 'Find the code that sends a message a user sees, and the condition under which it does: the text in its message class, the places that use its number, found in the source by the number on one line with its class, or by the number alone in a program that names the class in its first statement (the usages of the class are those of every message in it), the check in front of each, and which of them is on the way the user took. A number put together at run time is not found in the source; a breakpoint on the message stops where it is sent, while the user repeats the step. A text with no class and number is searched in the source as it is written.',
     arguments: [
       {
         name: 'message',
@@ -705,13 +815,14 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
         tool: 'GetMessageClassMessage',
         args: { message_class_name: 'ZDEMO', msgno: '001' },
       },
+      { tool: 'GetMessageClass', args: { message_class_name: 'ZDEMO' } },
       {
         tool: 'GetWhereUsed',
         args: { object_name: 'ZDEMO', object_type: 'MSAG/N' },
       },
       {
         tool: 'SearchSource',
-        args: { query: 'e001(zdemo)', packages: ['ZDEMO'] },
+        args: { query: '001', query2: 'zdemo', packages: ['ZDEMO'] },
       },
       ...CORE_TRANSACTION,
       ...CORE_CODE,
@@ -737,6 +848,10 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
+        tool: 'HandlerGet',
+        args: { object_type: 'MESSAGE_CLASS', message_class_name: 'ZDEMO' },
+      },
+      {
         tool: 'HandlerSystem',
         args: {
           action: 'where_used',
@@ -748,7 +863,8 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
         tool: 'HandlerSystem',
         args: {
           action: 'search_source',
-          query: 'e001(zdemo)',
+          query: '001',
+          query2: 'zdemo',
           packages: ['ZDEMO'],
         },
       },

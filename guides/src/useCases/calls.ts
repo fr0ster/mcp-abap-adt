@@ -11,6 +11,8 @@ import type { UseCaseCall } from './types.js';
 
 /** A class's main type, as a breakpoint, a test run and a transport entry name it. */
 export const CLASS_MAIN: TableMainOf<'CLAS/OC'> = 'CLAS';
+/** A CDS view's, as a test run names it. */
+export const VIEW_MAIN: TableMainOf<'DDLS/DF'> = 'DDLS';
 
 /** The debugger beside a run of what was written: a stop, the stack, the values, a step, several of these in one request, the end. */
 export const CORE_DEBUG: readonly UseCaseCall[] = [
@@ -40,6 +42,25 @@ export const CORE_DEBUG: readonly UseCaseCall[] = [
   {
     tool: 'DebugStep',
     args: { state_handle: '<state_handle>', action: 'over' },
+  },
+  {
+    tool: 'DebugStepToLine',
+    args: {
+      state_handle: '<state_handle>',
+      mode: 'run',
+      object_type: CLASS_MAIN,
+      object_name: 'ZCL_DEMO',
+      line: 40,
+    },
+  },
+  {
+    tool: 'DebugListBreakpoints',
+    args: { state_handle: '<state_handle>' },
+  },
+  {
+    tool: 'DebugSetSettings',
+    args: { state_handle: '<state_handle>', update_debugging: true },
+    when: 'the code to stop in runs in an update task or is a system program',
   },
   { tool: 'DebugBatchBegin', args: {}, beside: true },
   { tool: 'DebugBatchEnd', args: {}, beside: true },
@@ -111,6 +132,17 @@ export const COMPACT_DEBUG: readonly UseCaseCall[] = [
     },
   },
   {
+    tool: 'HandlerDebugStep',
+    args: {
+      state_handle: '<state_handle>',
+      kind: 'abap',
+      operation: 'stepRunToLine',
+      object_type: CLASS_MAIN,
+      object_name: 'ZCL_DEMO',
+      line: 40,
+    },
+  },
+  {
     tool: 'HandlerDebugBatch',
     args: { action: 'begin' },
     beside: true,
@@ -124,6 +156,15 @@ export const COMPACT_DEBUG: readonly UseCaseCall[] = [
     tool: 'HandlerDebugBatch',
     args: { action: 'answers', numbers: [1, 2] },
     beside: true,
+  },
+  {
+    tool: 'HandlerDebugSession',
+    args: {
+      state_handle: '<state_handle>',
+      kind: 'abap',
+      operation: 'terminateDebugger',
+    },
+    when: 'the debugger is given up while the program is stopped',
   },
   {
     tool: 'HandlerDebugSession',
@@ -169,10 +210,11 @@ export const COMPACT_BATCH_READ: readonly UseCaseCall[] = [
   },
 ];
 
-/** The objects of a list of names, each described. */
+/** The objects of a list of names, each described: it helps where one looks, and is no goal alone. */
 export const CORE_DESCRIBE: UseCaseCall = {
   tool: 'DescribeByList',
   args: { objects: [{ name: 'ZCL_DEMO', type: 'class' }, { name: 'ZDEMO' }] },
+  beside: true,
 };
 export const COMPACT_DESCRIBE: UseCaseCall = {
   tool: 'HandlerRepository',
@@ -180,6 +222,19 @@ export const COMPACT_DESCRIBE: UseCaseCall = {
     action: 'describe',
     objects: [{ name: 'ZCL_DEMO', type: 'class' }, { name: 'ZDEMO' }],
   },
+  beside: true,
+};
+
+/** What a statement or an addition means; like a list of names, no goal alone. */
+export const CORE_KEYWORD: UseCaseCall = {
+  tool: 'GetAbapKeywordDocumentation',
+  args: { query: 'READ TABLE' },
+  beside: true,
+};
+export const COMPACT_KEYWORD: UseCaseCall = {
+  tool: 'HandlerSystem',
+  args: { action: 'keyword_documentation', query: 'READ TABLE' },
+  beside: true,
 };
 
 /** A kind of object that keeps versions, as compact names it. */

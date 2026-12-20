@@ -168,6 +168,7 @@ import {
   isScriptRunTool,
   startsScriptRun,
 } from './scriptRuns/tools.js';
+import { SHIPPED_PROFILE_NAMES, SHIPPED_PROMPT_NAMES } from './shippedNames';
 import type { SessionKey } from './state/sessionKeys';
 import {
   STATE_HANDLE_ARGUMENT_WORDS,
@@ -1042,25 +1043,30 @@ export function familyNames(tools: ToolSets): FamilyNames {
   };
 }
 
+/** The names shipped profiles have, on both families: no other profile may take one. */
+export const SHIPPED_PROFILES: readonly string[] = [
+  TINY_PROFILE,
+  FULL_PROFILE,
+  ...SHIPPED_PROFILE_NAMES,
+];
+
+/** What a host adds to what its servers judge own documents by; each is none when not given. */
+export interface HostRules {
+  /** The profiles the host configured itself, by name. */
+  readonly configured?: readonly string[] | undefined;
+  /** Whether a URI is a page of the shipped guides ({@link PromptRules}). */
+  readonly isShippedGuide?: PromptRules['isShippedGuide'] | undefined;
+}
+
 /**
- * What a server of the family `tools` is judges an own profile by. The
- * family's names are gathered at the first judgement. `taken`: the names no
- * own profile may take, each with whose it is; not given, `tiny` and `full`.
- * `prompts`: what an own prompt is judged by beside them; not given, what
- * lib itself ships: the operation prompts and `choose-profile`, the profile
- * `tiny` and no guide.
+ * What a server of the family `tools` is judges an own profile and an own
+ * prompt by. The family's names are gathered at the first judgement. The
+ * names of the shipped profiles and prompts of both families are taken
+ * whatever the host serves: a server of either family may read the store.
  */
 export function profileRulesOf(
   tools: ToolSets,
-  taken: ReadonlyMap<string, string> = new Map(
-    [TINY_PROFILE, FULL_PROFILE].map((name) => [name, 'a shipped profile']),
-  ),
-  prompts: PromptRules = {
-    takenBy: (name) => shippedPromptWords(name),
-    shipped: new Set([TINY_PROFILE]),
-    configured: new Set(),
-    isShippedGuide: () => false,
-  },
+  { configured = [], isShippedGuide = () => false }: HostRules = {},
 ): ProfileRules {
   let names: FamilyNames | undefined;
   return {
@@ -1069,21 +1075,24 @@ export function profileRulesOf(
       names ??= familyNames(tools);
       return names.unmatched(list);
     },
-    taken,
-    prompts,
+    taken: new Map([
+      ...configured.map(
+        (name) => [name, 'a profile of the config file'] as const,
+      ),
+      ...SHIPPED_PROFILES.map((name) => [name, 'a shipped profile'] as const),
+    ]),
+    prompts: {
+      takenBy: (name) =>
+        name === CHOOSE_PROFILE ||
+        OPERATION_PROMPT_NAMES.includes(name) ||
+        SHIPPED_PROMPT_NAMES.includes(name)
+          ? 'a prompt of the server'
+          : undefined,
+      shipped: new Set([TINY_PROFILE, ...SHIPPED_PROFILE_NAMES]),
+      configured: new Set(configured),
+      isShippedGuide,
+    },
   };
-}
-
-/** Whose the prompt name `name` is, where lib ships a prompt of it or the host does (`more`). */
-export function shippedPromptWords(
-  name: string,
-  more: readonly string[] = [],
-): string | undefined {
-  return name === CHOOSE_PROFILE ||
-    OPERATION_PROMPT_NAMES.includes(name) ||
-    more.includes(name)
-    ? 'a prompt of the server'
-    : undefined;
 }
 
 /** The rules of a server whose host gives none: its family's own. */

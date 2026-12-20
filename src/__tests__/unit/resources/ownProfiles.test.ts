@@ -13,6 +13,14 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
+import { compactToolSets } from '../../../../compact/src/launcher';
+import {
+  makeGuidePieces,
+  promptNamesOf,
+} from '../../../../guides/src/makePieces';
+import { USE_CASE_PROFILES } from '../../../../guides/src/profileNames';
+import { toolFamily } from '../../../../scripts/lib/toolFamilies';
+import { launcherProfileRules } from '../../../../server-runtime/src/profiles';
 import { standaloneResourceStore } from '../../../../server-runtime/src/resourceStore';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { noopLogger } from '../../../lib/handlerLogger';
@@ -28,6 +36,10 @@ import {
   storedOwn,
 } from '../../../lib/resources/ownProfiles';
 import {
+  SHIPPED_PROFILE_NAMES,
+  SHIPPED_PROMPT_NAMES,
+} from '../../../lib/shippedNames';
+import {
   LiveSessionKeys,
   type SessionKey,
 } from '../../../lib/state/sessionKeys';
@@ -35,10 +47,12 @@ import {
   coreToolSets,
   defaultProfileRules,
   fullToolSet,
+  type ProfileRules,
   profileRulesOf,
   registryOf,
+  type ToolSet,
 } from '../../../lib/toolSet';
-import { OWN_GUIDE, ownProfile } from '../../helpers/ownDocuments';
+import { OWN_GUIDE, ownProfile, ownPrompt } from '../../helpers/ownDocuments';
 import { recordingConnection } from '../../helpers/recordingConnection';
 import { TestMcpServer } from '../../helpers/TestMcpServer';
 import { clientOf } from '../backgroundRuns/harness';
@@ -53,13 +67,7 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-const RULES = profileRulesOf(
-  coreToolSets,
-  new Map([
-    ['tiny', 'a shipped profile'],
-    ['team', 'a profile of the config file'],
-  ]),
-);
+const RULES = profileRulesOf(coreToolSets, { configured: ['team'] });
 
 /** A document with a fault of every kind a document can have at once. */
 const ALL_WRONG = `name: tiny
@@ -324,11 +332,56 @@ describe('storedOwn', () => {
   });
 });
 
+describe('the names shipped prompts and profiles have', () => {
+  it('are those the guides make of both families', () => {
+    const regenerate =
+      'src/lib/shippedNames.ts differs from its sources: run `npm run pieces:generate` and commit the result';
+    const made = [toolFamily('core'), toolFamily('compact')].map(
+      makeGuidePieces,
+    );
+    assert.deepEqual(SHIPPED_PROMPT_NAMES, promptNamesOf(made), regenerate);
+    assert.deepEqual(SHIPPED_PROFILE_NAMES, USE_CASE_PROFILES, regenerate);
+    for (const name of [
+      'support-analyze-dump',
+      'tiny-write-guide',
+      'workaround-logs',
+      'analysis-corpus',
+    ]) {
+      assert.ok(SHIPPED_PROMPT_NAMES.includes(name), name);
+    }
+  });
+
+  it('are taken alike by the rules of a launcher and by those of a host that gives none', () => {
+    for (const tools of [coreToolSets, compactToolSets]) {
+      const launcher = launcherProfileRules(tools, undefined);
+      const embedder = defaultProfileRules(launcher.family);
+      assert.deepEqual([...embedder.taken], [...launcher.taken]);
+      assert.deepEqual(embedder.prompts.shipped, launcher.prompts.shipped);
+      for (const name of [...SHIPPED_PROMPT_NAMES, 'create', 'mine']) {
+        assert.equal(
+          embedder.prompts.takenBy(name),
+          launcher.prompts.takenBy(name),
+        );
+        assert.equal(
+          embedder.prompts.takenBy(name),
+          name === 'mine' ? undefined : 'a prompt of the server',
+        );
+      }
+    }
+  });
+});
+
 describe('the rules a host gives none of', () => {
   it('judge by the family alone, compact without its packages', () => {
     const compact = defaultProfileRules('compact');
     assert.equal(compact.family, 'compact');
-    assert.deepEqual([...compact.taken.keys()], ['tiny', 'full']);
+    assert.deepEqual(
+      [...compact.taken],
+      ['tiny', 'full', 'analysis', 'development', 'support'].map((name) => [
+        name,
+        'a shipped profile',
+      ]),
+    );
     const entry = (tool: string, value?: string) => ({
       text: value === undefined ? tool : `${tool}.${value}`,
       tool,
@@ -355,18 +408,22 @@ describe('the rules a host gives none of', () => {
 });
 
 describe('a write of a faulty document is refused, nothing stored', () => {
-  async function served(store: IResourceStore) {
+  async function served(
+    store: IResourceStore,
+    toolSet: ToolSet = fullToolSet,
+    rules: { readonly profileRules?: ProfileRules } = { profileRules: RULES },
+  ) {
     const server = new TestMcpServer({
       connection: recordingConnection(),
       systemType: 'onprem',
       scriptRunPrincipal: 'ALICE',
-      handlersRegistry: registryOf(fullToolSet, 'stdio', { dataTools: false }),
+      handlersRegistry: registryOf(toolSet, 'stdio', { dataTools: false }),
       scriptRuns: {
         owner: Object.assign(stand().owner, { resources: store }),
         tools: 'full',
         scope: 'all',
       },
-      profileRules: RULES,
+      ...rules,
       liveSessionKeys: new LiveSessionKeys({ stores: [store] }),
     });
     const client = await clientOf(server);
@@ -484,6 +541,40 @@ describe('a write of a faulty document is refused, nothing stored', () => {
       }
     } finally {
       await s.close();
+    }
+  });
+
+  it('where the host gives no rules the names shipped prompts and profiles have are taken, on each family', async () => {
+    for (const toolSet of [coreToolSets.rw, compactToolSets.rw]) {
+      const store = standaloneResourceStore({
+        directory: join(root, toolSet.kind),
+      });
+      const s = await served(store, toolSet, {});
+      try {
+        const refusalOf = async (kind: string, text: string) => {
+          const { isError, payload } = await s.write({ kind, text });
+          assert.equal(isError, true, text);
+          return String(payload.message);
+        };
+        // Those of the other family too: its launcher reads the same store.
+        for (const name of ['support-analyze-dump', 'tiny-write-script']) {
+          assert.ok(
+            (await refusalOf('prompt', ownPrompt([`name: ${name}`]))).includes(
+              `the name "${name}" is taken by a prompt of the server`,
+            ),
+          );
+        }
+        for (const name of ['support', 'tiny', 'full']) {
+          assert.ok(
+            (await refusalOf('profile', ownProfile({ name }))).includes(
+              `the name "${name}" is taken by a shipped profile`,
+            ),
+          );
+        }
+        assert.deepEqual(await store.list(undefined), []);
+      } finally {
+        await s.close();
+      }
     }
   });
 

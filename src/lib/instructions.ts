@@ -35,7 +35,7 @@ function profileLines({ profile, profileSwitch }: InstructionScope): string[] {
   if (profile === undefined) return [];
   const { name, purpose } = profile;
   return [
-    `Your tools are those of the tool profile "${name}"${purpose === undefined ? '.' : `. ${purpose}`}${profileSwitch === true ? ` ${USE_PROFILE} switches them to another kind of work.` : ''}`,
+    `The server starts with the tool profile "${name}"${purpose === undefined ? '.' : `. ${purpose}`}${profileSwitch === true ? ` ${USE_PROFILE} switches the tools to another kind of work, and its answer names the profile that holds from then on.` : ''}`,
   ];
 }
 
@@ -63,7 +63,7 @@ export function serverDescriptionFor(
  * starts with, then each provider's
  * `instructionLines(setKind, scope)` in the providers' order, one per
  * line. `scope` says what may be named: no run where the model is served
- * none, and the profile in use (default: a script run is served). A
+ * none, and the profile of the start (default: a script run is served). A
  * `BaseMcpServer` sends it itself; an embedder with its own `McpServer`
  * passes it as `instructions` to that server's constructor.
  */

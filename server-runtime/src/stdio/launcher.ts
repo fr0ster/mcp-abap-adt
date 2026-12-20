@@ -33,7 +33,6 @@ import {
   LeftoverSessions,
   OwnPromptsHost,
   runtimeDirectory,
-  type ScriptRunOwner,
   sapAnswerOf,
   shippedCodeAnalyzer,
   skipSapAnswers,

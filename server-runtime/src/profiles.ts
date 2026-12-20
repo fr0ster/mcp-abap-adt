@@ -23,7 +23,6 @@ import {
   profilePromptNames,
   profilePurpose,
   SHIPPED_PROFILE_NAMES,
-  SHIPPED_PROMPT_NAMES,
   shippedProfiles,
 } from '@mcp-abap-adt/guides';
 import {
@@ -61,9 +60,9 @@ import {
   type ServedTools,
   type ServedTransport,
   type SetViewHost,
+  SHIPPED_PROFILES,
   type StoredProfiles,
   setProviderView,
-  shippedPromptWords,
   storedProfileOptions,
   type ToolAccessOptions,
   type ToolProfile,
@@ -118,37 +117,21 @@ function refused(name: string, reason: string): { readonly refusal: string } {
   };
 }
 
-/** The names no custom profile may take. */
-const SHIPPED_NAMES: readonly string[] = [
-  TINY_PROFILE,
-  FULL_PROFILE,
-  ...SHIPPED_PROFILE_NAMES,
-];
-
 /**
- * What a launcher's server judges an own profile by: the family `tools` is,
- * and as taken names the shipped profiles and the config file's `custom`;
- * and an own prompt, by what both families ship.
+ * What a launcher's server judges an own profile and an own prompt by: the
+ * family `tools` is, the config file's `custom` profiles and the pages of
+ * the shipped guides and library, beside the shipped names every server
+ * goes by.
  */
 export function launcherProfileRules(
   tools: ToolSets,
   custom: ReadonlyMap<string, ToolProfile> | undefined,
 ): ProfileRules {
-  const names = [...(custom?.keys() ?? [])];
-  return profileRulesOf(
-    tools,
-    new Map([
-      ...names.map((name) => [name, 'a profile of the config file'] as const),
-      ...SHIPPED_NAMES.map((name) => [name, 'a shipped profile'] as const),
-    ]),
-    {
-      takenBy: (name) => shippedPromptWords(name, SHIPPED_PROMPT_NAMES),
-      shipped: new Set([TINY_PROFILE, ...SHIPPED_PROFILE_NAMES]),
-      configured: new Set(names),
-      isShippedGuide: (uri, family) =>
-        isGuidePage(uri, family) || isLibraryCatalog(uri),
-    },
-  );
+  return profileRulesOf(tools, {
+    configured: [...(custom?.keys() ?? [])],
+    isShippedGuide: (uri, family) =>
+      isGuidePage(uri, family) || isLibraryCatalog(uri),
+  });
 }
 
 /**
@@ -201,7 +184,7 @@ export function refuseActionFaults(
     ...own.profiles.flatMap(({ profile, faults, listsNothing }) => {
       const allowForm = profileListForm(profile.name);
       const found = [
-        ...(SHIPPED_NAMES.includes(profile.name)
+        ...(SHIPPED_PROFILES.includes(profile.name)
           ? [
               'the config file’s profiles name a shipped profile; give yours another name',
             ]

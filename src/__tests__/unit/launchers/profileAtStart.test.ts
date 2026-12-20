@@ -1569,11 +1569,11 @@ for (const [label, start] of [
       assert.ok(served.instructions.includes('mcp-abap://library/analysis'));
     });
 
-    it('instructions: the profile in use and what it is for; none under full, no purpose of a custom one', async () => {
+    it('instructions: the profile of the start and what it is for; none under full, no purpose of a custom one', async () => {
       const profiled = surface(await start(CORE, [`--profile=${ANALYSIS}`]));
       assert.ok(
         profiled.instructions.includes(
-          `Your tools are those of the tool profile "${ANALYSIS}". ${profilePurpose(ANALYSIS)} UseProfile switches them`,
+          `The server starts with the tool profile "${ANALYSIS}". ${profilePurpose(ANALYSIS)} UseProfile switches the tools`,
         ),
         profiled.instructions,
       );
@@ -1589,7 +1589,7 @@ for (const [label, start] of [
       );
       assert.ok(
         own.instructions.includes(
-          'Your tools are those of the tool profile "reads". UseProfile switches',
+          'The server starts with the tool profile "reads". UseProfile switches',
         ),
         own.instructions,
       );

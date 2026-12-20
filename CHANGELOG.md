@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The names of the shipped prompts and profiles are taken in an embedder's server too** (2026-12-20). Where the host gives a `BaseMcpServer` or a `HandlerExporter` no `profileRules`, an own prompt named `support-analyze-dump` or an own profile named `support` is refused when it is written, on core and compact, as a launcher's server refuses it, with the guides served or not; before, it was stored, and a launcher that read the same store did not start. An own prompt may name a shipped profile there as well. `profileRulesOf` of `@mcp-abap-adt/lib/tool-set` takes, beside the tool sets, what the host adds: `configured`, its profiles by name, and `isShippedGuide`.
+
+- **A switch that changes the list of own prompts tells of it** (2026-12-20). `UseProfile` sends `notifications/prompts/list_changed` also where only the user's own prompts differ after it, as when the profile left behind has no tool this launch serves; before, only the server's prompts were compared.
+
+- **The instructions name the profile as the one the server starts with** (2026-12-20), since a client gets them once; they say that the answer of `UseProfile` names the one that holds after a switch.
+
 - **Four prompts that have a document of the user's own written** (2026-12-20, owner). `tiny-write-script`, `tiny-write-prompt`, `tiny-write-guide` and `tiny-write-profile`, on core and compact, under every profile: `request` says what the document is for, `uri` names a stored one to change. Each states the format in the words a refused write is answered with, the call that writes it, the scopes this server keeps it in, how a stored one is changed (a new copy, the old one discarded; a guide or a profile that a stored prompt names is let go by that prompt first) and an example in the family's own tools. The switch to `tiny` is asked for only where the profile in use lacks a tool the prompt calls. The four names are taken: no own prompt may have one of them. The build ends with an error where `tiny` or a shipped profile lacks a tool they call.
 
 - **`WriteScript` takes `scope`** (2026-12-20), with the values and the words of `WriteResource`, where the server's store takes a script in more than one; not given, the store decides as before. Both tools say where this server keeps what is written, that the answer gives its URI, and that a change is written as a new copy.

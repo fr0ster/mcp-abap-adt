@@ -508,3 +508,16 @@ export function makeClientPieces(): ClientPiece[] {
     };
   });
 }
+
+/** The name of every prompt `pieces` hold, of any family, whatever a server lists. */
+export function promptNamesOf(
+  pieces: readonly GuidePieces[],
+): readonly string[] {
+  return [
+    ...new Set(
+      pieces.flatMap(({ useCases, prompts, scriptPrompts }) =>
+        [...useCases, ...prompts, ...scriptPrompts].map(({ name }) => name),
+      ),
+    ),
+  ];
+}

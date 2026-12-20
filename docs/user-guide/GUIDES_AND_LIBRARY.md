@@ -107,7 +107,7 @@ values the tool's registered schema still offers (its `enum`, or its `const` whe
 workaround leaves out whole a step whose tool, value, hint or workaround is not served
 and links only to what is, a page whose purpose is not served is not listed, and a guide with
 nothing left is neither listed nor read ([Access restrictions](ACCESS_RESTRICTIONS.md#guides)). The server's
-instructions name the profile in use and what it is for, then add the guides' lines: know an object's
+instructions name the profile the server starts with and what it is for, then add the guides' lines: know an object's
 structure before reading it; for an analysis, where the library is served, the analysis catalog first;
 where the index is, with its layers; and that the `scripts`
 guide names the way to work. The library adds the analysis chain where it holds its scripts:

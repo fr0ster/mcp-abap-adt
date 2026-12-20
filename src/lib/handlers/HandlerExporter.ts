@@ -691,8 +691,8 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
   resourceProviders?: readonly ResourceProvider[] | undefined;
   /**
    * What a tool profile written as a resource is judged by
-   * (`profileRulesOf`). Absent: the core tools, and the names `tiny` and
-   * `full`. A server given `createRegistry()` goes by its own option.
+   * (`profileRulesOf`). Absent: the core tools, and the names the
+   * shipped profiles and prompts have. A server given `createRegistry()` goes by its own option.
    */
   profileRules?: ProfileRules | undefined;
 }

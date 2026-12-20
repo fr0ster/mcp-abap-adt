@@ -38,13 +38,13 @@ import {
   ToolListChangedNotificationSchema,
 } from '@modelcontextprotocol/sdk/types.js';
 import * as z from 'zod';
-import { SHIPPED_PROMPT_NAMES } from '../../../../guides/src';
 import { SHIPPED_USE_CASES } from '../../../../guides/src/useCases';
 import { main as mainHttp } from '../../../../server-runtime/src/http/launcher';
 import { standaloneResourceStore } from '../../../../server-runtime/src/resourceStore';
 import { main as mainStdio } from '../../../../server-runtime/src/stdio/launcher';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { OWN_GUIDES_UNREAD_WORDS } from '../../../lib/resources/guideTools';
+import { SHIPPED_PROMPT_NAMES } from '../../../lib/shippedNames';
 import { LiveSessionKeys } from '../../../lib/state/sessionKeys';
 import {
   compactToolSetsOf,
@@ -1810,6 +1810,44 @@ describe('whose own prompts are seen', () => {
       } finally {
         await hers.close();
       }
+    } finally {
+      await server.stop();
+    }
+  });
+
+  it('a switch that takes an own prompt off the list tells of it, one that changes none does not', async () => {
+    const { file } = await kept(ownProfile({ allow: ['GetClass'] }));
+    await kept(
+      ownPrompt(['name: of-own', 'tools: core', 'profile: my-reads']),
+      'prompt',
+    );
+    // Without the guides no prompt of the server's changes with a switch.
+    const server = await started('stdio', [
+      '--profile=my-reads',
+      '--guides=off',
+    ]);
+    try {
+      let told = 0;
+      server.client.setNotificationHandler(
+        PromptListChangedNotificationSchema,
+        () => {
+          told += 1;
+        },
+      );
+      const own = await session('stdio', server);
+      const listed = async () =>
+        (await promptNames(server.client)).includes('of-own');
+      await switched(own, 'analysis');
+      assert.equal(await listed(), true);
+      await switched(own, 'my-reads');
+      assert.equal(told, 0);
+      // Its profile, in use as it was, has no tool this launch serves now.
+      fs.rmSync(file);
+      await kept(ownProfile({ allow: ['GetSqlQuery'] }));
+      assert.equal(await listed(), true);
+      await switched(own, 'analysis');
+      assert.equal(await listed(), false);
+      assert.equal(told, 1);
     } finally {
       await server.stop();
     }

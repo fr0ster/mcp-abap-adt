@@ -951,7 +951,8 @@ has a tool it needs on this launch, the four that have a document of your own wr
 `tiny-write-prompt`, `tiny-write-guide`, `tiny-write-profile`), and the prompts that run a library script of the profile's own work
 (`analysis`: `analysis-explain-development-script`, `analysis-examine-change-script`). A prompt of another profile
 asks the model to switch to it with `UseProfile` first; getting a prompt changes nothing. The operation prompts still
-follow `--tool-prompts`. The server's instructions name the profile in use and what it is for.
+follow `--tool-prompts`. The server's instructions name the profile it starts with and what that is for; after a
+switch `UseProfile`'s answer names the one in use.
 
 **Refused at start** (`[MCP] Tool profile "<name>": <reason>; the server did not start`, exit `1`), with no fallback:
 an unknown name; a profile that leaves the model no tool; any of the mistakes in a

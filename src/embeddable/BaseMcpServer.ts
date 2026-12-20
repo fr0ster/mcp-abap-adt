@@ -569,6 +569,17 @@ function abapGitSchemaOf(
  * Base MCP Server class that extends SDK McpServer
  * Manages connection context and provides connection injection for handlers
  */
+/** The own `prompts` listed by the profile in use and those a switch takes, as the server's are (`profileReached`). */
+function reachedPrompts(
+  prompts: readonly PlacedPrompt[],
+  profiles: Pick<ServedProfiles, 'inUse' | 'switchable'>,
+): readonly PlacedPrompt[] {
+  return prompts.filter(
+    ({ prompt: { profile } }) =>
+      profile === undefined || profileReached(profiles, profile),
+  );
+}
+
 /**
  * Which script-run tools a host adds beside a registry that carries none:
  * the full or the compact names, and the scope (`reads`: the run tagged
@@ -1351,7 +1362,7 @@ export abstract class BaseMcpServer extends McpServer {
      * What a tool profile written as a resource is judged by
      * (`profileRulesOf`): the family's tools and the names already taken.
      * Absent: the tools of the instance's family (`toolSetKind`), and the
-     * names `tiny` and `full`.
+     * names the shipped profiles and prompts have.
      */
     profileRules?: ProfileRules | undefined;
     /**
@@ -3561,15 +3572,18 @@ export abstract class BaseMcpServer extends McpServer {
       return { refusal: unknownProfileWords(name, []) };
     }
     const key = this.callSessionKey();
-    const asked = this.askSwitch(
-      key,
-      async () =>
-        (await profiles.target(key, name)) ?? {
-          names: (await profiles.offered(key)).map((each) => each.name),
-        },
-    );
+    const asked = Promise.all([
+      this.askSwitch(
+        key,
+        async () =>
+          (await profiles.target(key, name)) ?? {
+            names: (await profiles.offered(key)).map((each) => each.name),
+          },
+      ),
+      this.ownPromptListing(profiles),
+    ]);
     // A cancelled switch does not wait for the store: the next may run.
-    const target = await (signal === undefined
+    const [target, ownListing] = await (signal === undefined
       ? asked
       : raceRequestSignal(asked, signal));
     if (target === undefined) return { refusal: switchFailedWords(name) };
@@ -3590,7 +3604,7 @@ export abstract class BaseMcpServer extends McpServer {
       shows !== this.currentProfile.shows
     ) {
       const toolsBefore = this.modelListing();
-      const promptsBefore = this.promptListing();
+      const promptsBefore = this.promptListing(ownListing);
       const served = this.servedRecipe;
       const inForce = this.currentProfile;
       let refusal: string | undefined;
@@ -3630,7 +3644,7 @@ export abstract class BaseMcpServer extends McpServer {
       if (this.modelListing() !== toolsBefore) {
         announced = this.announceListChange('tools');
       }
-      if (this.promptListing() !== promptsBefore) {
+      if (this.promptListing(ownListing) !== promptsBefore) {
         announced = this.announceListChange('prompts') && announced;
       }
       if (refusal !== undefined) return { refusal };
@@ -3804,15 +3818,42 @@ export abstract class BaseMcpServer extends McpServer {
     );
   }
 
-  /** What prompts/list shows of the operation and provider prompts, as one string. */
-  private promptListing(): string {
-    return JSON.stringify(
-      [...this.listedPrompts, ...this.providedPrompts].map((prompt) => [
+  /** What prompts/list shows now, as one string: `own` names the user's own under a profile. */
+  private promptListing(
+    own: (inUse: string | undefined) => readonly string[],
+  ): string {
+    return JSON.stringify([
+      ...[...this.listedPrompts, ...this.providedPrompts].map((prompt) => [
         prompt.name,
         prompt.description,
         Object.keys(prompt.argsSchema),
       ]),
-    );
+      ...own(this.profileInUse()),
+    ]);
+  }
+
+  /**
+   * The own prompts listed under each profile in use, from the store as it
+   * is now: what a switch compares, whose change itself waits for nothing.
+   * None where the store cannot be read, as `prompts/list` shows then; and
+   * none, the store not asked, where the profile left is a fixed one: a
+   * switch takes it at any time, so its prompts stay listed, and a switch
+   * between fixed profiles waits for no store.
+   */
+  private async ownPromptListing({
+    fixed,
+  }: ToolProfileSwitch): Promise<
+    (inUse: string | undefined) => readonly string[]
+  > {
+    const left = this.currentProfile?.name;
+    if (left === undefined || fixed.includes(left)) return () => [];
+    const read = await this.readOwnPrompts([]);
+    return (inUse) =>
+      'prompts' in read
+        ? reachedPrompts(read.prompts, { ...read, inUse }).map(
+            ({ prompt: { name } }) => name,
+          )
+        : [];
   }
 
   /**
@@ -3868,22 +3909,35 @@ export abstract class BaseMcpServer extends McpServer {
   private async keptOwnPrompts(): Promise<
     Awaited<ReturnType<typeof storedPrompts>> | { readonly unavailable: string }
   > {
+    const inUse = this.profileInUse();
+    const read = await this.readOwnPrompts(inUse === undefined ? [] : [inUse]);
+    return 'prompts' in read
+      ? {
+          prompts: reachedPrompts(read.prompts, { ...read, inUse }),
+          faulty: read.faulty,
+        }
+      : read;
+  }
+
+  /**
+   * The own prompts a request reaches, whatever the profile in use, with the
+   * profiles a switch takes now (`switchableFor`, with `known`).
+   */
+  private async readOwnPrompts(
+    known: readonly string[],
+  ): Promise<
+    | (Awaited<ReturnType<typeof storedPrompts>> &
+        Pick<ServedProfiles, 'switchable'>)
+    | { readonly unavailable: string }
+  > {
     const host = this.ownPrompts;
-    if (host === undefined) return { prompts: [], faulty: [] };
+    if (host === undefined) return { prompts: [], faulty: [], switchable: [] };
     const key = this.callSessionKey();
     const ask = async () => {
-      const { prompts, faulty } = await storedPrompts(
-        host.store,
-        key,
-        this.profileRules,
-      );
-      const reached = await this.reachedProfiles(prompts, key);
+      const kept = await storedPrompts(host.store, key, this.profileRules);
       return {
-        prompts: prompts.filter(
-          ({ prompt: { profile } }) =>
-            profile === undefined || profileReached(reached, profile),
-        ),
-        faulty,
+        ...kept,
+        switchable: await this.switchableFor(kept.prompts, known, key),
       };
     };
     try {
@@ -3907,27 +3961,25 @@ export abstract class BaseMcpServer extends McpServer {
   }
 
   /**
-   * The profiles the own `prompts` are listed by, as the server's are
-   * (`profileReached`): the one in use and those a switch takes now. The
-   * stored ones are asked for only where a prompt names one.
+   * The profiles a switch takes now, by which the own `prompts` are listed.
+   * The stored ones are asked for only where a prompt names one that is
+   * neither fixed nor among `known`.
    */
-  private async reachedProfiles(
+  private async switchableFor(
     prompts: readonly PlacedPrompt[],
+    known: readonly string[],
     key: SessionKey | undefined,
-  ): Promise<Pick<ServedProfiles, 'inUse' | 'switchable'>> {
-    const inUse = this.profileInUse();
+  ): Promise<readonly string[]> {
     const profiles = this.profileSwitchServed ? this.profileSwitch : undefined;
-    if (profiles === undefined) return { inUse, switchable: [] };
-    const fixed = { inUse, switchable: profiles.fixed };
+    if (profiles === undefined) return [];
     return prompts.every(
       ({ prompt: { profile } }) =>
-        profile === undefined || profileReached(fixed, profile),
+        profile === undefined ||
+        profiles.fixed.includes(profile) ||
+        known.includes(profile),
     )
-      ? fixed
-      : {
-          inUse,
-          switchable: (await profiles.offered(key)).map(({ name }) => name),
-        };
+      ? profiles.fixed
+      : (await profiles.offered(key)).map(({ name }) => name);
   }
 
   private async listedOwnPrompts(): Promise<readonly Prompt[]> {

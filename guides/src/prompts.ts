@@ -586,13 +586,3 @@ export function providedPrompts(
       .flatMap((row) => perScriptPrompt(offer, row) ?? []),
   ];
 }
-
-/** The name of every prompt of the catalog, of either family, whatever a server lists. */
-export const SHIPPED_PROMPT_NAMES: readonly string[] = [
-  ...new Set(
-    [GUIDE_PIECES.core, GUIDE_PIECES.compact].flatMap(
-      ({ useCases, prompts, scriptPrompts }) =>
-        [...useCases, ...prompts, ...scriptPrompts].map(({ name }) => name),
-    ),
-  ),
-];

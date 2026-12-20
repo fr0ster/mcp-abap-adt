@@ -242,7 +242,7 @@ const CHANGED_LINES: ReadonlyArray<readonly [string, readonly string[]]> = [
 ];
 /** The line after the opening one under the profile `tiny`. */
 const TINY_LINE =
-  'Your tools are those of the tool profile "tiny". Scripts, guides and resources: the model works through scripts, which reach the tools of this server its access lists leave them. UseProfile switches them to another kind of work.';
+  'The server starts with the tool profile "tiny". Scripts, guides and resources: the model works through scripts, which reach the tools of this server its access lists leave them. UseProfile switches the tools to another kind of work, and its answer names the profile that holds from then on.';
 
 /** The recorded instructions `text` of a binary of `kind` as they read now. */
 function instructionsNow(kind: string, text: string): string {

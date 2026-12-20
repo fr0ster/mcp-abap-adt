@@ -44,6 +44,6 @@ export {
   promptName,
   SCRIPT_PROMPTS,
 } from './promptRows.js';
-export { providedPrompts, SHIPPED_PROMPT_NAMES } from './prompts.js';
+export { providedPrompts } from './prompts.js';
 export { type GuidesOptions, guidesProvider, isGuidePage } from './provider.js';
 export { WORKAROUNDS } from './workarounds.js';

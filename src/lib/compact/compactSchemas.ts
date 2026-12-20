@@ -7,6 +7,7 @@ import {
   HEADINGS,
   SELECTIONS,
   SYMBOLS,
+  PARTS as TEXT_ELEMENTS_PARTS,
 } from '../../handlers/text_elements/textElementsShared';
 import { RUN_TARGET_OPTIONAL } from '../../handlers/unit_test/shared/runTarget';
 import {
@@ -629,6 +630,13 @@ const GET_PROPERTIES = {
   message_class_name: MESSAGE_CLASS_NAME,
   msgno: MESSAGE_NUMBER,
   part: readPartSchema,
+  parts: z
+    .array(z.enum(TEXT_ELEMENTS_PARTS))
+    .min(1)
+    .optional()
+    .describe(
+      'The text elements parts to read (PROGRAM_TEXT_ELEMENTS, FUNCTION_GROUP_TEXT_ELEMENTS, CLASS_TEXT_ELEMENTS): symbols, selections, headings; a class has symbols only. Default: every part of the object.',
+    ),
   // The level of a read a changed full tool answers (compact parity): a
   // package's contents, an include's main programs, a transport's entries
   // and its own document, an object's structure. Leave omissions visible
@@ -974,9 +982,9 @@ export const COMPACT_READ_TAKES = takesOf<
     TABLE_SETTINGS: ['table_name', 'version'],
     MESSAGE_CLASS: ['message_class_name'],
     MESSAGE_CLASS_MESSAGE: ['message_class_name', 'msgno'],
-    PROGRAM_TEXT_ELEMENTS: ['program_name', 'version'],
-    FUNCTION_GROUP_TEXT_ELEMENTS: ['function_group_name', 'version'],
-    CLASS_TEXT_ELEMENTS: ['class_name', 'version'],
+    PROGRAM_TEXT_ELEMENTS: ['program_name', 'version', 'parts'],
+    FUNCTION_GROUP_TEXT_ELEMENTS: ['function_group_name', 'version', 'parts'],
+    CLASS_TEXT_ELEMENTS: ['class_name', 'version', 'parts'],
     ENHANCEMENT_IMPLEMENTATION: ['enhancement_name', 'version'],
     ENHANCEMENT_SPOT: ['enhancement_spot', 'version'],
   },
@@ -1000,7 +1008,13 @@ function getTexts(left: Left) {
       : []),
   ];
   const runs = left.of<ReadMember>(['UNIT_TEST', 'CDS_UNIT_TEST']);
+  const texts = left.of<ReadMember>([
+    'PROGRAM_TEXT_ELEMENTS',
+    'FUNCTION_GROUP_TEXT_ELEMENTS',
+    'CLASS_TEXT_ELEMENTS',
+  ]);
   return {
+    parts: `The text elements parts to read (${texts.join(', ')}): symbols, selections, headings${texts.includes('CLASS_TEXT_ELEMENTS') ? '; a class has symbols only' : ''}. Default: every part of the object.`,
     function_group_name: `Function group name (${groupOf.join('; ')}).`,
     run_id: `Run id: ${runs.length > 0 ? `a unit test run (${runs.join(', ')}) or ` : ''}an activation run (parts activation_status, activation_results).`,
   };

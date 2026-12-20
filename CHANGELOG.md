@@ -269,6 +269,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Compact `HandlerGet` reads the text elements parts given (`parts`)** (2026-12-21, owner). With `object_type` `PROGRAM_TEXT_ELEMENTS`, `FUNCTION_GROUP_TEXT_ELEMENTS` or `CLASS_TEXT_ELEMENTS`, `parts` names `symbols`, `selections` or `headings`, as core `GetTextElements` takes it; without it every part is read, as before. A part the object does not have is refused before anything is sent. `code-facts.js` in compact reads the parts its rows need in that one call, as in core.
+
 - **`corpus.js` reads a program or a function group of many includes over every parallel call** (2026-12-21, owner), in both families. Its sources went to SAP in one request on one parallel call after the outline; now an object of at least twice as many sources as the run has parallel calls is read after the others, its sources divided evenly over as many parallel calls as get that many each, the sources of several such objects together. A smaller object is read as before. Each source is still read once, and what is stored is the same.
   - The scripts that read ABAP statements (`corpus.js`, `call-graph.js`, `dependency-graph.js`, `code-facts.js`) read them faster, and `corpus.js` writes the text of a statement only where it may be a dynamic call.
 

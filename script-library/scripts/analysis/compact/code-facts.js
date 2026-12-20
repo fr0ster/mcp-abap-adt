@@ -267,9 +267,9 @@ const TEXT_ELEMENTS = {
 };
 /** The reads of SAP's texts and dictionary; `together`: one a batch takes. */
 const READS = {
-  texts: (kind, name) => {
+  texts: (kind, name, parts) => {
     const [object_type, argument] = TEXT_ELEMENTS[kind];
-    return { tool: 'HandlerGet', input: { object_type, [argument]: name, part: 'source' }, together: kind === 'class' };
+    return { tool: 'HandlerGet', input: { object_type, [argument]: name, part: 'source', parts }, together: kind === 'class' };
   },
   messages: (name) => ({ tool: 'HandlerGet', input: { object_type: 'MESSAGE_CLASS', message_class_name: name, part: 'metadata' }, together: true }),
   fields: (name) => ({ tool: 'HandlerGet', input: { object_type: 'TABLE', table_name: name, part: 'fields' } }),

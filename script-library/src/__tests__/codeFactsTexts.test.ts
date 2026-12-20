@@ -509,21 +509,69 @@ describe('code-facts.js: the texts of the messages', () => {
       for (let at = 0; at < 40; at += 1) text.push(`MESSAGE e001(z${at}).`);
       text.push('SELECT a FROM t1.', 'SELECT b FROM t2.');
       await factsOf(set, program(...text), [], server);
+      // A compact read is in a batch between that key's begin and end.
+      const open = new Set<number>();
       return server.calls
         .filter((call) => {
           const input = call.args as JsonObject;
-          return set === 'core'
-            ? input.envelope_handle !== undefined
-            : call.name === 'HandlerGet';
+          if (set === 'core') return input.envelope_handle !== undefined;
+          if (call.name === 'HandlerBatch') {
+            if (input.action === 'begin') open.add(call.session);
+            if (input.action === 'end') open.delete(call.session);
+            return false;
+          }
+          return open.has(call.session);
         })
-        .map((call) => call.name);
+        .map((call) => {
+          const input = call.args as JsonObject;
+          return set === 'core'
+            ? call.name
+            : `${call.name} ${String(input.object_type)}`;
+        });
     };
     const core = await together('core');
     assert.equal(core.filter((name) => name === 'GetMessageClass').length, 40);
     assert.equal(core.filter((name) => name === 'GetDdicFields').length, 2);
     assert.equal(core.includes('GetTextElements'), false);
-    assert.equal((await together('compact')).length, 43);
+    const compact = await together('compact');
+    assert.equal(
+      compact.filter((name) => name === 'HandlerGet MESSAGE_CLASS').length,
+      40,
+    );
+    assert.equal(compact.includes('HandlerGet TABLE'), false);
+    assert.equal(compact.includes('HandlerGet PROGRAM_TEXT_ELEMENTS'), false);
   });
+
+  inBoth(
+    'the text elements are read in one call, the parts the rows need alone',
+    async (set) => {
+      const server = new SapServer({
+        texts: { [OF]: { symbols: [], selections: [] } },
+      });
+      await factsOf(
+        set,
+        program(
+          'REPORT zcf_main.',
+          'PARAMETERS p_a TYPE i.',
+          'WRITE text-001.',
+        ),
+        [],
+        server,
+      );
+      const reads = server.calls.filter(
+        (call) =>
+          call.name === 'GetTextElements' ||
+          (call.name === 'HandlerGet' &&
+            String((call.args as JsonObject).object_type).endsWith(
+              '_TEXT_ELEMENTS',
+            )),
+      );
+      assert.deepEqual(
+        reads.map((call) => (call.args as JsonObject).parts),
+        [['symbols', 'selections']],
+      );
+    },
+  );
 });
 
 describe('code-facts.js: the fields of the tables', () => {

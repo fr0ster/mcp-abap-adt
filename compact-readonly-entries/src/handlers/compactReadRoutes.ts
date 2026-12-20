@@ -76,6 +76,7 @@ export function textElementsArgsOf(
     object_kind: kind,
     object_name: name,
     ...(args.version === undefined ? {} : { version: args.version }),
+    ...(args.parts === undefined ? {} : { parts: args.parts }),
   };
 }
 

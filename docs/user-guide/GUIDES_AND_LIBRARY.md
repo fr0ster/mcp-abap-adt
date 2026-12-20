@@ -649,8 +649,9 @@ the screens of the code — as finished tables, each row with its include, its l
 Use it in place of reading the code for these facts: the code it reads from the corpus's resources.
 
 From SAP it reads the texts and the dictionary, each object once and only what the rows need: the
-text elements of the objects with a selection field or a text symbol, the message classes their
-messages name, and the fields of the tables a field is named of.
+text elements of the objects with a selection field or a text symbol, in one call each with the
+parts the rows need, the message classes their messages name, and the fields of the tables a field
+is named of.
 
 - **`index`**: the URI of a corpus index.
 - Example: `{ index: '<index_uri>' }`.

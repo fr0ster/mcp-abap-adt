@@ -15645,9 +15645,9 @@ const TEXT_ELEMENTS = {
 };
 /** The reads of SAP's texts and dictionary; \`together\`: one a batch takes. */
 const READS = {
-  texts: (kind, name) => {
+  texts: (kind, name, parts) => {
     const [object_type, argument] = TEXT_ELEMENTS[kind];
-    return { tool: 'HandlerGet', input: { object_type, [argument]: name, part: 'source' }, together: kind === 'class' };
+    return { tool: 'HandlerGet', input: { object_type, [argument]: name, part: 'source', parts }, together: kind === 'class' };
   },
   messages: (name) => ({ tool: 'HandlerGet', input: { object_type: 'MESSAGE_CLASS', message_class_name: name, part: 'metadata' }, together: true }),
   fields: (name) => ({ tool: 'HandlerGet', input: { object_type: 'TABLE', table_name: name, part: 'fields' } }),
@@ -35981,8 +35981,9 @@ the screens of the code — as finished tables, each row with its include, its l
 Use it in place of reading the code for these facts: the code it reads from the corpus's resources.
 
 From SAP it reads the texts and the dictionary, each object once and only what the rows need: the
-text elements of the objects with a selection field or a text symbol, the message classes their
-messages name, and the fields of the tables a field is named of.
+text elements of the objects with a selection field or a text symbol, in one call each with the
+parts the rows need, the message classes their messages name, and the fields of the tables a field
+is named of.
 
 - **\`index\`**: the URI of a corpus index.
 - Example: \`{ index: '<index_uri>' }\`.

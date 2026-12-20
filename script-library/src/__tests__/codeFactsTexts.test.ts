@@ -318,6 +318,72 @@ describe('code-facts.js: the texts', () => {
   );
 
   inBoth(
+    'a component named text of a structure leaves the text symbols read',
+    async (set) => {
+      const server = new SapServer({
+        texts: {
+          [OF]: {
+            symbols: [{ key: '001', text: 'Selection', max_length: 20 }],
+            selections: [],
+          },
+        },
+      });
+      const { rows } = await factsOf(
+        set,
+        program(
+          'REPORT zcf_main.',
+          'DATA: BEGIN OF line,',
+          '        text(15),',
+          '        BEGIN OF inner,',
+          '          text(5),',
+          '        END OF inner,',
+          '      END OF line.',
+          'DATA BEGIN OF row.',
+          'DATA text(10).',
+          'DATA END OF row.',
+          'SELECTION-SCREEN COMMENT 1(20) TEXT-001 FOR FIELD p_y.',
+        ),
+        [],
+        server,
+      );
+      assert.deepEqual(pick(rows('inputs'), 'kind', 'text', 'text_symbols'), [
+        {
+          kind: 'screen text',
+          text: 'Selection',
+          text_symbols: { 'TEXT-001': 'Selection' },
+        },
+      ]);
+    },
+  );
+
+  inBoth(
+    'a variable named text makes TEXT-001 its component, not a text symbol',
+    async (set) => {
+      const server = new SapServer({
+        texts: {
+          [OF]: {
+            symbols: [{ key: '001', text: 'Selection' }],
+            selections: [],
+          },
+        },
+      });
+      const { rows } = await factsOf(
+        set,
+        program(
+          'REPORT zcf_main.',
+          'DATA: BEGIN OF text,',
+          '        001(5),',
+          '      END OF text.',
+          'WRITE / text-001.',
+        ),
+        [],
+        server,
+      );
+      assert.deepEqual(pick(rows('outputs'), 'text_symbols'), [{}]);
+    },
+  );
+
+  inBoth(
     'the symbols of a function group and a class are read by their kind; an interface’s are a gap',
     async (set) => {
       const server = new SapServer({

@@ -3707,6 +3707,8 @@ for (const { unit, at, text } of read) {
 }
 
 // First what the whole object says: its message class, its variables, the calls of its macros.
+/** How deep each unit is inside BEGIN OF … END OF: a name declared there is a component, not a variable. */
+const structureDepth = new Map();
 for (const { at, unit, tokens, depths, where, again, macro } of statements) {
   const fact = facts[at];
   const first = word(tokens, 0);
@@ -3720,7 +3722,13 @@ for (const { at, unit, tokens, depths, where, again, macro } of statements) {
   const global = unit.level === 'declarations' || unit.level === 'event' || unit.level === 'module';
   const own = fact.local.get(unit.unit) ?? new Set();
   fact.local.set(unit.unit, own);
-  for (const name of declared) (global ? fact.variables : own).add(name);
+  const nesting = \`\${at}\\n\${unit.unit}\`;
+  const depth = structureDepth.get(nesting) ?? 0;
+  const opens = DECLARING.has(first) && isKeyword(tokens) && word(tokens, 1) === 'BEGIN' && word(tokens, 2) === 'OF';
+  const closes = DECLARING.has(first) && isKeyword(tokens) && word(tokens, 1) === 'END' && word(tokens, 2) === 'OF';
+  if (depth === 0) for (const name of declared) (global ? fact.variables : own).add(name);
+  if (opens) structureDepth.set(nesting, depth + 1);
+  if (closes) structureDepth.set(nesting, Math.max(0, depth - 1));
   for (const name of used) fact.used.push({ name, unit: unit.unit });
   if (first === 'TABLES' && word(tokens, 1) !== undefined) fact.workAreas.add(word(tokens, 1));
   if (!again && fact.macros.has(first) && isKeyword(tokens)) {
@@ -16677,6 +16685,8 @@ for (const { unit, at, text } of read) {
 }
 
 // First what the whole object says: its message class, its variables, the calls of its macros.
+/** How deep each unit is inside BEGIN OF … END OF: a name declared there is a component, not a variable. */
+const structureDepth = new Map();
 for (const { at, unit, tokens, depths, where, again, macro } of statements) {
   const fact = facts[at];
   const first = word(tokens, 0);
@@ -16690,7 +16700,13 @@ for (const { at, unit, tokens, depths, where, again, macro } of statements) {
   const global = unit.level === 'declarations' || unit.level === 'event' || unit.level === 'module';
   const own = fact.local.get(unit.unit) ?? new Set();
   fact.local.set(unit.unit, own);
-  for (const name of declared) (global ? fact.variables : own).add(name);
+  const nesting = \`\${at}\\n\${unit.unit}\`;
+  const depth = structureDepth.get(nesting) ?? 0;
+  const opens = DECLARING.has(first) && isKeyword(tokens) && word(tokens, 1) === 'BEGIN' && word(tokens, 2) === 'OF';
+  const closes = DECLARING.has(first) && isKeyword(tokens) && word(tokens, 1) === 'END' && word(tokens, 2) === 'OF';
+  if (depth === 0) for (const name of declared) (global ? fact.variables : own).add(name);
+  if (opens) structureDepth.set(nesting, depth + 1);
+  if (closes) structureDepth.set(nesting, Math.max(0, depth - 1));
   for (const name of used) fact.used.push({ name, unit: unit.unit });
   if (first === 'TABLES' && word(tokens, 1) !== undefined) fact.workAreas.add(word(tokens, 1));
   if (!again && fact.macros.has(first) && isKeyword(tokens)) {

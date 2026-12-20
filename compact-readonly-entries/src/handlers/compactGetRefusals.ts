@@ -22,6 +22,7 @@ import type * as z from 'zod';
 import { draftArgsOf, fieldsArgsOf } from './compactPartRoutes';
 import {
   implementationArgsOf,
+  implementationMetadataDefinition,
   implementationSourceDefinition,
   spotArgsOf,
   textElementsArgsOf,
@@ -153,6 +154,12 @@ export const METADATA_REFUSALS: Partial<
   TYPE_GROUP: typeGroupPart('metadata'),
   INTERFACE: of(D.GetInterface),
   FUNCTION_GROUP: of(D.GetFunctionGroup),
+  ENHANCEMENT_IMPLEMENTATION: (args, variant, ctx) =>
+    of(implementationMetadataDefinition)(
+      implementationArgsOf(args),
+      variant,
+      ctx,
+    ),
   ENHANCEMENT_SPOT: (args, variant, ctx) =>
     of(D.GetEnhancementSpot)(spotArgsOf(args), variant, ctx),
   FUNCTION_MODULE: of(D.GetFunctionModule),

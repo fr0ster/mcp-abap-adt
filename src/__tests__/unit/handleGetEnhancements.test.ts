@@ -328,6 +328,14 @@ describe('parseEnhancementsFromXml', () => {
   });
 
   const parse = parseEnhancementsFromXml;
+  /** What `impl` states of its plug-in. */
+  const ANCHOR = {
+    id: '1',
+    full_name: 'PR:PEX:P_01EI',
+    mode: 'static',
+    source_uri: '/x',
+    position_uri: '/p#start=1,0',
+  };
   const FIRST = 'ENHANCEMENT 1 z_first.\nENDENHANCEMENT.';
   const root = (body: string) =>
     '<enh:enhancements xmlns:enh="http://www.sap.com/adt/abapsource/enhancements" xmlns:adtcore="http://www.sap.com/adt/core">' +
@@ -336,8 +344,53 @@ describe('parseEnhancementsFromXml', () => {
 
   it('reads each source: its implementation, its type, its decoded source', () => {
     assert.deepStrictEqual(parse(root(impl('Z_FIRST', FIRST))), [
-      { name: 'Z_FIRST', type: 'ENHO/XHH', sourceCode: FIRST },
+      {
+        name: 'Z_FIRST',
+        type: 'ENHO/XHH',
+        sourceCode: FIRST,
+        anchors: [ANCHOR],
+      },
     ]);
+  });
+
+  it('gives each source the anchor of the plug-in it sits in', () => {
+    const plugin = (option: string, replacing: boolean, source: string) =>
+      `<enh:sourceCodePlugin enh:full_name="${option}" enh:mode="dynamic" enh:replacing="${replacing}">${source}</enh:sourceCodePlugin>`;
+    const source = `<enh:source>${b64(FIRST)}</enh:source>`;
+    const entry = { name: 'Z_TWO', type: 'ENHO/XHH' };
+    assert.deepStrictEqual(
+      parse(
+        root(
+          '<enh:enhancementImplementations adtcore:name="Z_TWO" adtcore:type="ENHO/XHH"><enh:elements>' +
+            plugin('OPTION_A', false, source) +
+            plugin('OPTION_B', true, source) +
+            plugin('OPTION_C', true, '') +
+            '</enh:elements></enh:enhancementImplementations>',
+        ),
+      ),
+      [
+        {
+          ...entry,
+          sourceCode: FIRST,
+          anchors: [
+            { full_name: 'OPTION_A', mode: 'dynamic', replacing: false },
+          ],
+        },
+        {
+          ...entry,
+          sourceCode: FIRST,
+          anchors: [
+            { full_name: 'OPTION_B', mode: 'dynamic', replacing: true },
+          ],
+        },
+        {
+          ...entry,
+          anchors: [
+            { full_name: 'OPTION_C', mode: 'dynamic', replacing: true },
+          ],
+        },
+      ],
+    );
   });
 
   it('names a source outside any implementation by the element it sits in', () => {
@@ -358,7 +411,12 @@ describe('parseEnhancementsFromXml', () => {
       .replace('adtcore:name="Z_FIRST"', "adtcore:name='Z_FIRST'")
       .replace('adtcore:type="ENHO/XHH"', "adtcore:type='ENHO/XHH'");
     assert.deepStrictEqual(parse(root(quoted)), [
-      { name: 'Z_FIRST', type: 'ENHO/XHH', sourceCode: FIRST },
+      {
+        name: 'Z_FIRST',
+        type: 'ENHO/XHH',
+        sourceCode: FIRST,
+        anchors: [ANCHOR],
+      },
     ]);
   });
 
@@ -368,7 +426,12 @@ describe('parseEnhancementsFromXml', () => {
       `<enh:source><![CDATA[${b64(FIRST)}]]></enh:source>`,
     );
     assert.deepStrictEqual(parse(root(cdata)), [
-      { name: 'Z_FIRST', type: 'ENHO/XHH', sourceCode: FIRST },
+      {
+        name: 'Z_FIRST',
+        type: 'ENHO/XHH',
+        sourceCode: FIRST,
+        anchors: [ANCHOR],
+      },
     ]);
   });
 
@@ -383,7 +446,7 @@ describe('GetEnhancements terse, by default', () => {
   const document =
     '<enh:enhancements xmlns:enh="http://www.sap.com/adt/abapsource/enhancements" xmlns:adtcore="http://www.sap.com/adt/core">' +
     '<enh:enhancementImplementations adtcore:name="Z_FIRST" adtcore:type="ENHO/XHH" adtcore:version="active">' +
-    `<enh:elements><enh:sourceCodePlugin enh:uri="/x"><enh:source>${b64('ENHANCEMENT 1 z_first.\nSECRET_SOURCE_LINE.\nENDENHANCEMENT.')}</enh:source></enh:sourceCodePlugin></enh:elements>` +
+    `<enh:elements><enh:sourceCodePlugin enh:uri="/x" enh:full_name="OPTION_A" enh:mode="dynamic" enh:replacing="false"><enh:option><enh:sourceCodePluginOption><enh:position adtcore:uri="/p#start=1,0"/></enh:sourceCodePluginOption></enh:option><enh:source>${b64('ENHANCEMENT 1 z_first.\nSECRET_SOURCE_LINE.\nENDENHANCEMENT.')}</enh:source></enh:sourceCodePlugin></enh:elements>` +
     '</enh:enhancementImplementations></enh:enhancements>';
 
   it('answers the object, its count and a name/type row per enhancement, no source', async () => {
@@ -409,8 +472,8 @@ describe('GetEnhancements terse, by default', () => {
     const text: string = result.content[0].text;
     assert.equal(result.isError, false, text);
     assert.deepStrictEqual(text.split('\n').slice(-2), [
-      'name\ttype\tdescription',
-      'Z_FIRST\tENHO/XHH\t',
+      'name\ttype\tdescription\tfull_name\tmode\treplacing\tposition_uri',
+      'Z_FIRST\tENHO/XHH\t\tOPTION_A\tdynamic\tfalse\t/p#start=1,0',
     ]);
     assert.equal(text.split('\n')[0]?.startsWith('# object '), true);
     assert.equal(text.includes('# count 1'), true);

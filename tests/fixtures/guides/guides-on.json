@@ -30,8 +30,8 @@
       },
       {
         "name": "GetEnhancements",
-        "description": "[read-only] Reads the enhancement implementations (ENHO) of ABAP programs (PROG), includes (PROG), function groups (FUGR) or classes (CLAS) at their active version, and of their includes when asked. A program or function group lists those of its main source; an include and a function module have their own. The include of a module is named L, the name of the group, U and the number of the module.",
-        "schema": "1cd53323d97c6a6c775c633a7e87f76a4d054ddb916264bae0aa058cf866e0f6"
+        "description": "[read-only] Reads the enhancement implementations (ENHO) of ABAP programs (PROG), includes (PROG), function groups (FUGR) or classes (CLAS) at their active version, and of their includes when asked. A source code plug-in comes with its enhancement option, its mode and its position. A program or function group lists those of its main source; an include and a function module have their own. The include of a module is named L, the name of the group, U and the number of the module.",
+        "schema": "33ade8c5bf132aae12b29ce87cbd5b84b3f64e6c0249d473a8b36b1be17e3eb7"
       },
       {
         "name": "GetEnhancementSpot",
@@ -40,8 +40,8 @@
       },
       {
         "name": "GetEnhancementImpl",
-        "description": "[read-only] Reads the active source code of an ABAP enhancement implementation (ENHO), by its name and enhancement spot (ENHS).",
-        "schema": "6e02bda564fec4bdb7a3f5effd5c79729573b5b578956f56ecfe49b38c762b85"
+        "description": "[read-only] Reads the active source code of an ABAP source code plug-in, or the metadata of it or of a BAdI implementation, by the enhancement implementation (ENHO) name. The metadata names the objects the implementation uses or enhances, each with its usage, and each implementation of a BAdI with its BAdI definition, its implementing class and whether it is active.",
+        "schema": "e020ee7132dfeefef6648221f3d3482f7a885e223f100b59feb3b825e79f2e74"
       },
       {
         "name": "GetTransport",
@@ -790,8 +790,8 @@
       },
       {
         "name": "GetLocalTestClass",
-        "description": "[read-only] Reads the local test classes of an ABAP class (CLAS).",
-        "schema": "01c0417cad3116c7a27166c6e92aa2e359b47a613f8cfc9410eeb64885ea3762"
+        "description": "[read-only] Reads the local test classes of an ABAP class (CLAS). With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "55dc022d5e6b087225e48be52d9d5af3824d84f2e939842eff136e61a6f2f926"
       },
       {
         "name": "UpdateLocalTestClass",
@@ -805,8 +805,8 @@
       },
       {
         "name": "GetLocalTypes",
-        "description": "[read-only] Reads the local types and implementations of an ABAP class (CLAS).",
-        "schema": "01c0417cad3116c7a27166c6e92aa2e359b47a613f8cfc9410eeb64885ea3762"
+        "description": "[read-only] Reads the local types and implementations of an ABAP class (CLAS). With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "55dc022d5e6b087225e48be52d9d5af3824d84f2e939842eff136e61a6f2f926"
       },
       {
         "name": "UpdateLocalTypes",
@@ -820,8 +820,8 @@
       },
       {
         "name": "GetLocalDefinitions",
-        "description": "[read-only] Reads the local definitions of an ABAP class (CLAS).",
-        "schema": "01c0417cad3116c7a27166c6e92aa2e359b47a613f8cfc9410eeb64885ea3762"
+        "description": "[read-only] Reads the local definitions of an ABAP class (CLAS). With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "55dc022d5e6b087225e48be52d9d5af3824d84f2e939842eff136e61a6f2f926"
       },
       {
         "name": "UpdateLocalDefinitions",
@@ -835,8 +835,8 @@
       },
       {
         "name": "GetLocalMacros",
-        "description": "[read-only] Reads the local macros of an ABAP class (CLAS).",
-        "schema": "01c0417cad3116c7a27166c6e92aa2e359b47a613f8cfc9410eeb64885ea3762"
+        "description": "[read-only] Reads the local macros of an ABAP class (CLAS). With envelope_handle, records the call under the next number for later execution; its result comes back with the others.",
+        "schema": "55dc022d5e6b087225e48be52d9d5af3824d84f2e939842eff136e61a6f2f926"
       },
       {
         "name": "UpdateLocalMacros",
@@ -1825,8 +1825,8 @@
     "tools": [
       {
         "name": "HandlerGet",
-        "description": "[read-only] Reads the metadata of a package (DEVC), reads the contents of a package (DEVC), reads the metadata of a domain (DOMA), reads the metadata of a data element (DTEL), reads the source code of a table (TABL), reads the metadata of a table (TABL), reads the components of a table (TABL), reads the source code of a structure (TABL), reads the metadata of a structure (TABL), reads the components of a structure (TABL), reads the metadata of a table type (TTYP), reads the source code of a CDS view (DDLS), reads the metadata of a CDS view (DDLS), reads the source code of a service definition (SRVD), reads the metadata of a service definition (SRVD), reads the binding definition of a service binding (SRVB), reads the metadata of a service binding (SRVB), reads the URLs of a service binding (SRVB), reads the source code of a class (CLAS), reads the metadata of a class (CLAS), reads the local test classes of a class (CLAS), reads the local types of a class (CLAS), reads the local definitions of a class (CLAS), reads the local macros of a class (CLAS), reads the source code of a program (PROG), reads the metadata of a program (PROG), reads the source code of an include (PROG), reads the metadata of an include (PROG), reads the source code of a type group, reads the metadata of a type group, reads the source code of an interface (INTF), reads the metadata of an interface (INTF), reads the metadata of a function group (FUGR), reads the source code of a function module (FUGR), reads the metadata of a function module (FUGR), reads the source code of a behavior definition (BDEF), reads the metadata of a behavior definition (BDEF), reads the source code of a behavior implementation (CLAS), reads the metadata of a behavior implementation (CLAS), reads the source code of a metadata extension (DDLX), reads the metadata of a metadata extension (DDLX), reads an ABAP Unit run's result, reads a CDS unit test run's result, reads the objects of a transport, reads the header of a transport, reads the technical settings of a table (TABL), reads the text elements of a program (PROG) in its original language, reads the text elements of a function group (FUGR), reads the text elements of a class (CLAS), reads the source code of an enhancement implementation (ENHO), reads the metadata of an enhancement spot (ENHS), reads the metadata of a message class (MSAG), reads the metadata of a message of a message class (MSAG), reads the active enhancement bindings of a class (CLAS), reads the active enhancement bindings of a program (PROG), reads the active enhancement bindings of an include (PROG), reads the active enhancement bindings of a function group (FUGR), reads the main programs (PROG) of an include (PROG), reads whether a repository object holds an unactivated change, and whose, reads a repository object's structure, reads a repository browser node, reads virtual folders, reads an activation run's status, reads an activation run's results. Runs on an ABAP session of its own and answers its result in the call.",
-        "schema": "9b5547e6064ccdecef6482e5588b84f67ba60f87561357a9dd7824a0fbc6d6b6"
+        "description": "[read-only] Reads the metadata of a package (DEVC), reads the contents of a package (DEVC), reads the metadata of a domain (DOMA), reads the metadata of a data element (DTEL), reads the source code of a table (TABL), reads the metadata of a table (TABL), reads the components of a table (TABL), reads the source code of a structure (TABL), reads the metadata of a structure (TABL), reads the components of a structure (TABL), reads the metadata of a table type (TTYP), reads the source code of a CDS view (DDLS), reads the metadata of a CDS view (DDLS), reads the source code of a service definition (SRVD), reads the metadata of a service definition (SRVD), reads the binding definition of a service binding (SRVB), reads the metadata of a service binding (SRVB), reads the URLs of a service binding (SRVB), reads the source code of a class (CLAS), reads the metadata of a class (CLAS), reads the local test classes of a class (CLAS), reads the local types of a class (CLAS), reads the local definitions of a class (CLAS), reads the local macros of a class (CLAS), reads the source code of a program (PROG), reads the metadata of a program (PROG), reads the source code of an include (PROG), reads the metadata of an include (PROG), reads the source code of a type group, reads the metadata of a type group, reads the source code of an interface (INTF), reads the metadata of an interface (INTF), reads the metadata of a function group (FUGR), reads the source code of a function module (FUGR), reads the metadata of a function module (FUGR), reads the source code of a behavior definition (BDEF), reads the metadata of a behavior definition (BDEF), reads the source code of a behavior implementation (CLAS), reads the metadata of a behavior implementation (CLAS), reads the source code of a metadata extension (DDLX), reads the metadata of a metadata extension (DDLX), reads an ABAP Unit run's result, reads a CDS unit test run's result, reads the objects of a transport, reads the header of a transport, reads the technical settings of a table (TABL), reads the text elements of a program (PROG) in its original language, reads the text elements of a function group (FUGR), reads the text elements of a class (CLAS), reads the source code of an enhancement implementation (ENHO), reads the metadata of an enhancement implementation (ENHO), reads the metadata of an enhancement spot (ENHS), reads the metadata of a message class (MSAG), reads the metadata of a message of a message class (MSAG), reads the active enhancement bindings of a class (CLAS), reads the active enhancement bindings of a program (PROG), reads the active enhancement bindings of an include (PROG), reads the active enhancement bindings of a function group (FUGR), reads the main programs (PROG) of an include (PROG), reads whether a repository object holds an unactivated change, and whose, reads a repository object's structure, reads a repository browser node, reads virtual folders, reads an activation run's status, reads an activation run's results. Runs on an ABAP session of its own and answers its result in the call.",
+        "schema": "0727e33a4acf0bc1272f64c9272c76e87322c99e99cf27cb0aea8c926f9675dc"
       },
       {
         "name": "HandlerGetPartial",

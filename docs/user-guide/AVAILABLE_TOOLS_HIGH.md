@@ -780,7 +780,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getlocaldefinitions-high-level-class"></a>
 #### GetLocalDefinitions (High-Level / Class)
-**Description:** [read-only] Reads the local definitions of an ABAP class (CLAS).
+**Description:** [read-only] Reads the local definitions of an ABAP class (CLAS). With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
 
 **Source:** `src/handlers/class/high/handleGetLocalDefinitions.ts`
 
@@ -789,6 +789,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Parameters:**
 - `class_name` (string, required) - Parent class name.
 - `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `envelope_handle` (string, optional) - Open read envelope handle.
 - `part` (string, optional (default: source), one of: `source`, `size`) - What to read: "source" (default) the source code, "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
 - `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
@@ -797,7 +798,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getlocalmacros-high-level-class"></a>
 #### GetLocalMacros (High-Level / Class)
-**Description:** [read-only] Reads the local macros of an ABAP class (CLAS).
+**Description:** [read-only] Reads the local macros of an ABAP class (CLAS). With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
 
 **Source:** `src/handlers/class/high/handleGetLocalMacros.ts`
 
@@ -806,6 +807,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Parameters:**
 - `class_name` (string, required) - Parent class name.
 - `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `envelope_handle` (string, optional) - Open read envelope handle.
 - `part` (string, optional (default: source), one of: `source`, `size`) - What to read: "source" (default) the source code, "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
 - `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
@@ -814,7 +816,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getlocaltestclass-high-level-class"></a>
 #### GetLocalTestClass (High-Level / Class)
-**Description:** [read-only] Reads the local test classes of an ABAP class (CLAS).
+**Description:** [read-only] Reads the local test classes of an ABAP class (CLAS). With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
 
 **Source:** `src/handlers/class/high/handleGetLocalTestClass.ts`
 
@@ -823,6 +825,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Parameters:**
 - `class_name` (string, required) - Parent class name.
 - `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `envelope_handle` (string, optional) - Open read envelope handle.
 - `part` (string, optional (default: source), one of: `source`, `size`) - What to read: "source" (default) the source code, "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
 - `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
@@ -831,7 +834,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getlocaltypes-high-level-class"></a>
 #### GetLocalTypes (High-Level / Class)
-**Description:** [read-only] Reads the local types and implementations of an ABAP class (CLAS).
+**Description:** [read-only] Reads the local types and implementations of an ABAP class (CLAS). With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
 
 **Source:** `src/handlers/class/high/handleGetLocalTypes.ts`
 
@@ -840,6 +843,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Parameters:**
 - `class_name` (string, required) - Parent class name.
 - `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `envelope_handle` (string, optional) - Open read envelope handle.
 - `part` (string, optional (default: source), one of: `source`, `size`) - What to read: "source" (default) the source code, "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
 - `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.

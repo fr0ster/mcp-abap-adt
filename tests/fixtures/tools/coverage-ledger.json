@@ -470,7 +470,14 @@
       "cloud": "src/__tests__/integration/coverage/versions.live.test.ts"
     }
   },
-  "GetEnhancementImpl": {
+  "GetEnhancementImpl#metadata": {
+    "unit": "src/__tests__/unit/pins/enhancements.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/enhancements.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/enhancements.live.test.ts"
+    }
+  },
+  "GetEnhancementImpl#source": {
     "unit": "src/__tests__/unit/pins/enhancements.pins.test.ts",
     "live": {
       "onprem": "src/__tests__/integration/coverage/enhancements.live.test.ts",
@@ -1698,6 +1705,13 @@
     "live": {
       "onprem": "src/__tests__/integration/high/draft/ObjectDraft.test.ts",
       "cloud": "src/__tests__/integration/high/draft/ObjectDraft.test.ts"
+    }
+  },
+  "HandlerGet#ENHANCEMENT_IMPLEMENTATION#metadata": {
+    "unit": "src/__tests__/unit/pins/enhancements.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/enhancements.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/enhancements.live.test.ts"
     }
   },
   "HandlerGet#ENHANCEMENT_IMPLEMENTATION#source": {

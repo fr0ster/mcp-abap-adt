@@ -48,6 +48,7 @@ import { return_error } from '@mcp-abap-adt/lib/utils';
 import {
   compactReadRouterMap,
   compactSourceEntries,
+  implementationMetadataRoute,
   includePartRoute,
   mainProgramsRoute,
   tableTypeRoute,
@@ -80,6 +81,7 @@ export const compactMetadataRoutes: Partial<
   TYPE_GROUP: typeGroupPartRoute('metadata'),
   INTERFACE: route.INTERFACE,
   FUNCTION_GROUP: route.FUNCTION_GROUP,
+  ENHANCEMENT_IMPLEMENTATION: implementationMetadataRoute,
   ENHANCEMENT_SPOT: route.ENHANCEMENT_SPOT,
   FUNCTION_MODULE: route.FUNCTION_MODULE,
   BEHAVIOR_DEFINITION: route.BEHAVIOR_DEFINITION,

@@ -193,6 +193,8 @@ const ALSO_SHARED: Record<string, string> = {
 const EXCLUDED: Record<string, string> = {
   'behavior_implementation/high/handleGetBehaviorImplementation.ts':
     "the behavior pool's class metadata; the walks list it as its class",
+  'enhancement/readonly/handleGetEnhancementImpl.ts':
+    "an enhancement implementation's metadata, the shared read; the package walk does not read implementations' metadata, so the batch has no read of the type",
   'enhancement/readonly/handleGetEnhancements.ts':
     "a probe of an include's metadata to tell an include from a program",
   'include/readonly/handleGetInclude.ts':

@@ -1,7 +1,7 @@
 /** The handwritten text of a compact tool hint: what is particular to its group. */
 export const classInterfaceText = `Object types: \`CLASS\`, \`INTERFACE\`, and a class's parts as types of their own: \`LOCAL_DEFINITIONS\`,
 \`LOCAL_TYPES\`, \`LOCAL_MACROS\`, \`LOCAL_TEST_CLASS\`, its unit tests \`UNIT_TEST\` and its text
-symbols \`CLASS_TEXT_ELEMENTS\`.
+symbols \`CLASS_TEXT_ELEMENTS\`. A read of \`CLASS\` by lines takes the include its lines count in as \`include\`.
 
 A class keeps its definition, its method implementations and its local parts apart. Know which part
 holds what you need before you read; read whole what you must understand, one method where the

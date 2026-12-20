@@ -75,7 +75,7 @@ export async function handleGetLocalTypes(
         {
           address: `/sap/bc/adt/oo/classes/${sourceSegment(className)}/includes/implementations`,
           version,
-          fields: { class_name: className },
+          fields: { class_name: className, include: 'implementations' },
         },
         () => sized.read({ className }, version, { analyse: analyseException }),
       )
@@ -91,6 +91,7 @@ export async function handleGetLocalTypes(
     (source, cut) => ({
       success: true,
       class_name: className,
+      include: 'implementations',
       version,
       part: 'source',
       source,

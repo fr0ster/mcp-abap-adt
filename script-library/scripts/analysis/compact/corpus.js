@@ -274,11 +274,11 @@ async function readOn(reads, key) {
 
 /**
  * The answers of `reads` ({ tool, input }), in order. They are divided evenly
- * over the keys 0..parallel-1, each key's read as `readOn` does.
- * Called only where no other work of the run holds a key.
+ * over the keys 0..keys-1 (every key without it), each key's read as `readOn`
+ * does. Called only where no other work of the run holds a key.
  */
-async function readMany(reads) {
-  const groups = balancedGroups(reads, Math.min(parallel, reads.length));
+async function readMany(reads, keys = parallel) {
+  const groups = balancedGroups(reads, Math.min(keys, reads.length));
   return (await inLanes(groups, readOn)).flat();
 }
 
@@ -312,18 +312,8 @@ function dynamicKind(text) {
 
 // ---- ABAP statements, read by plain code -------------------------------
 
-function isWordChar(c) {
-  return (
-    (c >= 'a' && c <= 'z') ||
-    (c >= 'A' && c <= 'Z') ||
-    (c >= '0' && c <= '9') ||
-    c === '_' ||
-    c === '$' ||
-    c === '%' ||
-    c === '~' ||
-    c === '!'
-  );
-}
+const WORD_CHARS = new Set('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$%~!');
+const isWordChar = (c) => WORD_CHARS.has(c);
 
 /** The end of the string template opened at `start` (`|…|`, with `{ }` inside). */
 function templateEnd(code, start) {
@@ -433,7 +423,8 @@ function tokensOf(code, firstLine) {
   /** Where the tokens of the statement now read begin. */
   let opened = 0;
   const push = (token) => {
-    out.push({ ...token, glued: !spaced });
+    token.glued = !spaced;
+    out.push(token);
     spaced = false;
   };
   const linesIn = (from, to) => {
@@ -452,7 +443,8 @@ function tokensOf(code, firstLine) {
       at += 1;
       spaced = true;
     } else if (c === '"' || (c === '*' && at === lineStart)) {
-      while (at < code.length && code[at] !== '\n') at += 1;
+      const end = code.indexOf('\n', at);
+      at = end === -1 ? code.length : end;
       spaced = true;
     } else if (c === "'" || c === '`') {
       let to = at + 1;
@@ -510,15 +502,18 @@ function tokensOf(code, firstLine) {
 }
 
 /**
- * A statement of `tokens`: its tokens, the line of its first token and its
- * text as written — a template's expressions once, inside the template.
+ * A statement of `tokens`: its tokens and the line of its first token.
  */
 function statementOf(tokens) {
-  const text = tokens
+  return { tokens, line: tokens[0].line };
+}
+
+/** The text of the statement `tokens` as written: a template's expressions once, inside the template. */
+function writtenAs(tokens) {
+  return tokens
     .filter((token) => !token.embedded)
     .map((token, i) => (i === 0 || token.glued ? '' : ' ') + token.raw)
     .join('');
-  return { tokens, line: tokens[0].line, text };
 }
 
 /**
@@ -927,11 +922,16 @@ function placeOf(segments, line) {
   return {};
 }
 
-/** The dynamic calls of a unit's code, each with its place. */
+/** The words a statement that makes a dynamic call opens with (`DYNAMIC`). */
+const DYNAMIC_OPENERS = new Set(['CALL', 'PERFORM', 'SUBMIT', 'CREATE']);
+
+/** The dynamic calls of a unit's code, each with its place: the text of a statement only where its first word may open one. */
 function candidatesOf(unit, text, segments) {
-  return statementsOf(text).flatMap((statement) => {
-    const kind = dynamicKind(statement.text);
-    return kind === undefined ? [] : [{ unit, line: statement.line, ...placeOf(segments, statement.line), kind, statement: statement.text }];
+  return statementsOf(text).flatMap(({ tokens, line }) => {
+    if (!DYNAMIC_OPENERS.has(word(tokens, 0))) return [];
+    const statement = writtenAs(tokens);
+    const kind = dynamicKind(statement);
+    return kind === undefined ? [] : [{ unit, line, ...placeOf(segments, line), kind, statement }];
   });
 }
 
@@ -1056,10 +1056,14 @@ function readOnce(reads, key) {
   return Promise.all(reads.map(({ id }) => asked.get(id)));
 }
 
-/** The answers of `reads`, each with its `id`, as `readOnce` gives them, over every key: called where `readMany` may be. */
-async function readShared(reads) {
+/**
+ * The answers of `reads`, each with its `id`, as `readOnce` gives them, over
+ * the keys `keysOf` gives for the number not asked before (every key without
+ * it): called where `readMany` may be.
+ */
+async function readShared(reads, keysOf = () => parallel) {
   const fresh = reads.filter(({ id }) => !asked.has(id));
-  (await readMany(fresh)).forEach((answer, at) => asked.set(fresh[at].id, Promise.resolve(answer)));
+  (await readMany(fresh, keysOf(fresh.length))).forEach((answer, at) => asked.set(fresh[at].id, Promise.resolve(answer)));
   return Promise.all(reads.map(({ id }) => asked.get(id)));
 }
 
@@ -1138,32 +1142,78 @@ const refusedIn = (outline) =>
     (part.segments ?? []).filter((segment) => segment.kind === 'gap' && segment.error !== undefined).map((segment) => segment.name.toUpperCase()),
   );
 
-/**
- * What `objects` are read from besides their units, read together where they
- * are more than the run has keys: by `TYPE NAME`, the outline with the units ({ read } or { failed });
- * the sources it names and a program's metadata into `asked`.
- * Fewer are not here: each has a key, and `readObject` reads it all on that
- * key.
- */
-async function readBefore(objects) {
-  const before = new Map();
-  if (objects.length <= parallel) return before;
-  const outlines = await inLanes(objects, async (object, key) => {
-    try {
-      return { read: await outlineOf(object, key, true) };
-    } catch (error) {
-      return { failed: String(error?.message ?? error) };
-    }
-  });
+/** The outline of `object` with its units: { read }, or { failed }, why it has none. */
+async function outlineRead(object, key) {
+  try {
+    return { read: await outlineOf(object, key, true) };
+  } catch (error) {
+    return { failed: String(error?.message ?? error) };
+  }
+}
+
+/** What `object` is read from besides its units: the sources `outline` names, and a program's metadata. */
+const readsOf = (object, outline) => [...sourcesOf(object, outline), ...(object.type === 'PROG/P' ? [metadataOf(object)] : [])];
+
+/** The reads of `objects`, each with its outline in `before`, each once; none of an object whose outline was refused. */
+function readsOfAll(objects, before) {
   const reads = new Map();
-  objects.forEach((object, at) => {
-    const outline = outlines[at];
-    before.set(objectKey(object), outline);
-    if (outline.read === undefined) return;
-    for (const each of [...sourcesOf(object, outline.read), ...(object.type === 'PROG/P' ? [metadataOf(object)] : [])]) reads.set(each.id, each);
+  for (const object of objects) {
+    const outline = before.get(objectKey(object)).read;
+    if (outline === undefined) continue;
+    for (const each of readsOf(object, outline)) reads.set(each.id, each);
+  }
+  return [...reads.values()];
+}
+
+/**
+ * The keys `count` reads of one object, or of a few, are divided over: as
+ * many as get at least as many reads each as the run has keys, at least one.
+ * Reads that go in one request cost little more together than one does, so
+ * only an object of many sources is worth more requests than one.
+ */
+const keysFor = (count) => Math.min(parallel, Math.max(1, Math.floor(count / parallel)));
+
+/**
+ * The results of `work(object, key, before)` for each of `objects`, in
+ * order. `before`: the outline read here of an object that `whole` says is
+ * read whole ({ read } or { failed }), its sources and metadata in `asked`
+ * where they were read here too; undefined for the others.
+ *
+ * Where the objects read whole are more than the run has keys, their
+ * outlines are read first, then the sources of all of them together, over
+ * every key. Otherwise each object has a key, and is read on it alone; only
+ * one whose sources are worth several keys (`keysFor`) waits until the others
+ * are done and every key is free, and the sources of all such objects are
+ * read together over the keys.
+ */
+async function readEach(objects, whole, work) {
+  const before = new Map();
+  const wholes = objects.filter(whole);
+  const many = wholes.length > parallel;
+  if (many) {
+    const outlines = await inLanes(wholes, outlineRead);
+    wholes.forEach((object, at) => before.set(objectKey(object), outlines[at]));
+    await readShared(readsOfAll(wholes, before));
+  }
+  const large = [];
+  const results = await inLanes(objects, async (object, key) => {
+    if (!many && whole(object)) {
+      const outline = await outlineRead(object, key);
+      before.set(objectKey(object), outline);
+      if (outline.read !== undefined && keysFor(readsOf(object, outline.read).length) > 1) {
+        large.push(object);
+        return undefined;
+      }
+    }
+    return work(object, key, before.get(objectKey(object)));
   });
-  await readShared([...reads.values()]);
-  return before;
+  if (large.length === 0) return results;
+  await readShared(readsOfAll(large, before), keysFor);
+  const waited = await inLanes(large, (object, key) => work(object, key, before.get(objectKey(object))));
+  large.forEach((object, at) => {
+    results[objects.indexOf(object)] = waited[at];
+  });
+  return results;
 }
 
 /** The includes the code `text` names, each { name, optional }: `optional` under IF FOUND. A macro's placeholder names none. */
@@ -1257,7 +1307,7 @@ function restOf(text, held) {
  * Reads one object: its outline, its units, their candidates; with
  * `follow`, also the static references its code makes (and a program's
  * logical database, from its metadata), for the walk from a root. `before`:
- * the outline `readBefore` read of it.
+ * the outline `readEach` read of it.
  */
 async function readObject(object, key, follow = false, before = undefined) {
   const main = object.type.slice(0, 4);
@@ -2805,10 +2855,9 @@ let development;
 
 /** Reads `objects`, each whole: the read ones; one that fails is a gap, and the others are read. */
 async function readWhole(objects) {
-  const before = await readBefore(objects);
-  const read = await inLanes(objects, async (object, key) => {
+  const read = await readEach(objects, () => true, async (object, key, before) => {
     try {
-      return { item: object, depth: 0, ...(await readObject(object, key, false, before.get(objectKey(object)))) };
+      return { item: object, depth: 0, ...(await readObject(object, key, false, before)) };
     } catch (error) {
       return { item: object, failed: String(error?.message ?? error) };
     }
@@ -2902,8 +2951,8 @@ if (args.root !== undefined) {
     }
     const follow = depthLimit === undefined || depth < depthLimit;
     const developedAt = (object) => depth === 0 || inside(development, object);
-    const before = await readBefore(level.filter((object) => developedAt(object) || ownOfRoot(object)));
-    const read = await inLanes(level, async (object, key) => {
+    const whole = (object) => developedAt(object) || ownOfRoot(object);
+    const read = await readEach(level, whole, async (object, key, before) => {
       const developed = developedAt(object);
       // The root's logical database outside the development (and, for a
       // standard root, what the root calls) is read whole with the root, and
@@ -2911,7 +2960,7 @@ if (args.root !== undefined) {
       const own = !developed && ownOfRoot(object);
       try {
         return developed || own
-          ? { item: object, depth, boundary: false, ...(own ? { own } : {}), ...(await readObject(object, key, follow && (!own || followed(object)), before.get(objectKey(object)))) }
+          ? { item: object, depth, boundary: false, ...(own ? { own } : {}), ...(await readObject(object, key, follow && (!own || followed(object)), before)) }
           : { item: object, depth, boundary: true, ...(await readBoundary(object, key)) };
       } catch (error) {
         return { item: object, depth, failed: String(error?.message ?? error) };

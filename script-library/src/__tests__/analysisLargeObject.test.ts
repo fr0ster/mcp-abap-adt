@@ -123,14 +123,23 @@ for (const set of SETS) {
     it('the requests one after another do not grow with the includes', async () => {
       const runs = [await corpusOf(set, 2, 2), await corpusOf(set, 60, 20)];
       // The includes the script reads itself are played one by one and go to
-      // SAP in one request.
+      // SAP in one request on each key it reads them on; the keys send theirs
+      // side by side, so one key's are the requests one after another.
       const [few, many] = runs.map(({ group, server }) => {
-        const opened = server.calls.filter(
-          (call) =>
-            call.name === 'CreateReadEnvelope' ||
-            (call.name === 'HandlerBatch' &&
-              objectOf(call.args).action === 'begin'),
-        ).length;
+        const keys = server.calls
+          .filter(
+            (call) =>
+              call.name === 'CreateReadEnvelope' ||
+              (call.name === 'HandlerBatch' &&
+                objectOf(call.args).action === 'begin'),
+          )
+          .map((call) => call.session);
+        const opened = Math.max(
+          0,
+          ...[...new Set(keys)].map(
+            (key) => keys.filter((each) => each === key).length,
+          ),
+        );
         const byItself = group.connection.trace.filter((each) =>
           each.url.startsWith('/sap/bc/adt/programs/includes/lzbig')
             ? each.url.includes('/source/main')

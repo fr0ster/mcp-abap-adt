@@ -269,6 +269,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`corpus.js` reads a program or a function group of many includes over every parallel call** (2026-12-21, owner), in both families. Its sources went to SAP in one request on one parallel call after the outline; now an object of at least twice as many sources as the run has parallel calls is read after the others, its sources divided evenly over as many parallel calls as get that many each, the sources of several such objects together. A smaller object is read as before. Each source is still read once, and what is stored is the same.
+  - The scripts that read ABAP statements (`corpus.js`, `call-graph.js`, `dependency-graph.js`, `code-facts.js`) read them faster, and `corpus.js` writes the text of a statement only where it may be a dynamic call.
+
 - **`corpus.js` and `development.js` read no table** (2026-12-20, owner), in both families: they answer the same with the data tools on or off, and declare none. Each request a mark names is read as a request (`GetTransport`, compact `HandlerGet` with `part: 'metadata'`), which names the request a task is on. The kind of an enhancement implementation is its ADT type, from its package or the search; what it changes and the classes of its BAdIs are its metadata's (`GetEnhancementImpl`, compact `HandlerGet` `ENHANCEMENT_IMPLEMENTATION`, with `part: 'metadata'`), one read each.
   - So without the data tools a task of the development is its own, and the class of each BAdI implementation of the development is read with it; only the SQL reads told these before.
   - `markers` has no `checked_by` any more. A member's `tool` is `HOOK_IMPL`, `BADI_IMPL` or `null`; before, the tool ENHHEADER named. Types are ADT's (`PROG/P`, `ENHS/XSB`) in `objects` and `changes`. An enhancement whose metadata SAP refused is a gap `enhancement_objects_unread` that names it (before, one `enhancement_kinds_unread` for all).

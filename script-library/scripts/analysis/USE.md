@@ -223,7 +223,10 @@ object and the rest of it is kept, its outline and declarations above all; an ob
 What one request can carry goes to SAP together (a read envelope; on compact a batch), divided
 evenly over the run's parallel calls: the modified sources and, where there are more
 objects than parallel calls, their sources and metadata; on compact also the requests
-and the searches. Where such a request is refused whole, its reads go one by one; a read SAP
+and the searches. With fewer objects each is read on a parallel call of its own, its sources in one
+request; an object of many sources — at least twice as many as the run has parallel calls — is read
+after the others, its sources then divided over as many parallel calls as get that many reads each,
+the sources of all such objects together. Where such a request is refused whole, its reads go one by one; a read SAP
 refused by itself is not asked again. The
 enhancements of all the hooked objects are one call; on compact their places are one read for each
 host that has some.

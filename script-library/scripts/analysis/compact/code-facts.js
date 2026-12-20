@@ -277,18 +277,8 @@ const READS = {
 
 // ---- ABAP statements, read by plain code -------------------------------
 
-function isWordChar(c) {
-  return (
-    (c >= 'a' && c <= 'z') ||
-    (c >= 'A' && c <= 'Z') ||
-    (c >= '0' && c <= '9') ||
-    c === '_' ||
-    c === '$' ||
-    c === '%' ||
-    c === '~' ||
-    c === '!'
-  );
-}
+const WORD_CHARS = new Set('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$%~!');
+const isWordChar = (c) => WORD_CHARS.has(c);
 
 /** The end of the string template opened at `start` (`|…|`, with `{ }` inside). */
 function templateEnd(code, start) {
@@ -398,7 +388,8 @@ function tokensOf(code, firstLine) {
   /** Where the tokens of the statement now read begin. */
   let opened = 0;
   const push = (token) => {
-    out.push({ ...token, glued: !spaced });
+    token.glued = !spaced;
+    out.push(token);
     spaced = false;
   };
   const linesIn = (from, to) => {
@@ -417,7 +408,8 @@ function tokensOf(code, firstLine) {
       at += 1;
       spaced = true;
     } else if (c === '"' || (c === '*' && at === lineStart)) {
-      while (at < code.length && code[at] !== '\n') at += 1;
+      const end = code.indexOf('\n', at);
+      at = end === -1 ? code.length : end;
       spaced = true;
     } else if (c === "'" || c === '`') {
       let to = at + 1;

@@ -23,15 +23,18 @@ import type { AccessVerdict } from '../../../lib/access/accessChecks';
 import { refusalOf } from '../../../lib/access/listedAccessChecks';
 import { adtSystemKey } from '../../../lib/adtHeaders/systemKey';
 import { ServerRefusal } from '../../../lib/auth/serverRefusal';
+import { compactBatchEntries } from '../../../lib/compact/batch/group';
 import { createAbapConnection } from '../../../lib/connectionFactory';
 import { credentialFromDestination } from '../../../lib/credentialSources';
 import { noopLogger } from '../../../lib/handlerLogger';
+import { EnvelopeHandlersGroup } from '../../../lib/handlers/groups/EnvelopeHandlersGroup';
 import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
 import {
   defineTool,
   type HandlerEntry,
   type SapEnvironment,
 } from '../../../lib/handlers/interfaces';
+import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
 import { isOwnedBy } from '../../../lib/ownedConnections';
 import { registerFreshConnectionFactory } from '../../../lib/packageSessions';
 import { runWithRequestSignal } from '../../../lib/requestSignal';
@@ -506,6 +509,35 @@ describe("the exporter's run context: answers", () => {
     );
     assert.notEqual(words, DISPATCH_FAILED_WORDS);
     assert.equal(s.seen.length, 0);
+  });
+
+  it('the read envelopes and the batch have no owner on this path: refused as for the model, nothing taken', async () => {
+    const s = stand();
+    const r = exporterRun(s, {
+      entries: [
+        ...new EnvelopeHandlersGroup(noConnectionContext()).getHandlers(),
+        ...compactBatchEntries(),
+      ],
+    });
+    const { child } = await r.start();
+    const made = r.made.length;
+    for (const [at, [tool, args, error]] of (
+      [
+        ['CreateReadEnvelope', {}, 'envelopes_unavailable'],
+        ['HandlerBatch', { action: 'begin' }, 'batch_mode_unavailable'],
+        ['HandlerBatch', { action: 'end' }, 'batch_mode_unavailable'],
+      ] as const
+    ).entries()) {
+      // Another key than the main connection's: taking one would open it.
+      child.call(at + 1, tool, args, [], 1);
+      const answer = await answerTo(child, at + 1);
+      assert.equal(answer.isError, true, tool);
+      assert.ok(
+        (answer.content[0]?.text ?? '').includes(error),
+        answer.content[0]?.text,
+      );
+    }
+    assert.equal(r.made.length, made);
   });
 
   it('arguments that are no object are refused by the schema, in its words, nothing taken', async () => {

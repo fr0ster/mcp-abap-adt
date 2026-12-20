@@ -611,8 +611,8 @@ export class ClassesServer extends FixtureServer {
 
 /** The fake over a served class: its outline from the handlers, each source a read of the connection. */
 export class ServedClass extends FixtureServer {
-  constructor(private readonly served: IAbapConnection) {
-    super(served);
+  constructor(private readonly servedClass: IAbapConnection) {
+    super(servedClass);
   }
 
   override async answer(name: string, args: JsonValue): Promise<McpResult> {
@@ -628,7 +628,7 @@ export class ServedClass extends FixtureServer {
     if (kind === 'macros' || kind === 'testclasses') {
       return sapRefused(404, 'Resource does not exist.');
     }
-    const read = await this.served.makeAdtRequest({
+    const read = await this.servedClass.makeAdtRequest({
       method: 'GET',
       url: classAddress(className, kind),
       timeout: 0,

@@ -46,7 +46,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph (dependency-graph) —, runs (how many it made), counts (each run's counts by script) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.",
+ *   "description": "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph (dependency-graph) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.",
  *   "properties": {
  *     "index_uri": {
  *       "type": "string"
@@ -68,6 +68,14 @@
  *     },
  *     "runs": {
  *       "type": "integer"
+ *     },
+ *     "failed": {
+ *       "type": "array",
+ *       "description": "Only where a run failed: each { script, args, state, stopped_by, error }; the URIs of that run are absent, the other runs' stand."
+ *     },
+ *     "gaps": {
+ *       "type": "object",
+ *       "description": "How many gaps each run states, by script: what it could not read; the gaps themselves are in its resource."
  *     },
  *     "counts": {
  *       "type": "object"
@@ -93,14 +101,9 @@
  *     }
  *   },
  *   "required": [
- *     "index_uri",
- *     "overview_uri",
- *     "candidates_uri",
- *     "call_graph_uri",
- *     "call_overview_uri",
- *     "dependency_graph_uri",
  *     "runs",
  *     "counts",
+ *     "gaps",
  *     "runs_uri",
  *     "stored_in",
  *     "resources",
@@ -132,6 +135,8 @@ function textOf(answer) {
 
 /** The runs made, in order: each script's URI, its args and its answer. */
 const made = [];
+/** The runs that failed: each script's URI, its args, how it ended and its error. */
+const failed = [];
 /** The SAP system the runs reached, where one named it. */
 let system;
 
@@ -140,38 +145,54 @@ const parallel = mcp.parallelCalls;
 
 /**
  * Runs the library script `name` with `input`, one level down, on session
- * key `key`, and answers { script, args, ran } once it ended. A run refused
- * or not finished ends this one with its error, naming the script: the
- * message is JSON { script, state, stopped_by?, error }.
+ * key `key`, and answers { script, args, ran } once it ended; a run refused
+ * or not finished, { script, args, failure }: { state, stopped_by?, error }.
  */
 async function started(name, input, key) {
   const script = `${LIBRARY}${name}.js`;
   const answer = await mcp.call(RUN_TOOL, { script_uri: script, args: input }, { session: key });
   if (answer.isError) {
-    throw new Error(JSON.stringify({ script, state: 'refused', error: { message: textOf(answer) } }));
+    return { script, args: input, failure: { state: 'refused', error: { message: textOf(answer) } } };
   }
   const ran = JSON.parse(textOf(answer));
   if (ran.state !== 'finished') {
-    throw new Error(
-      JSON.stringify({
-        script,
+    return {
+      script,
+      args: input,
+      failure: {
         state: ran.state,
         ...(ran.stopped_by === undefined ? {} : { stopped_by: ran.stopped_by }),
         error: ran.error ?? null,
-      }),
-    );
+      },
+    };
   }
   return { script, args: input, ran };
 }
 
-/** Records a finished run in `made` and answers its result. */
-function recorded({ script, args: input, ran }) {
+/** Records a run in `made` and answers its result; one that failed goes to `failed`, and has none. */
+function recorded({ script, args: input, ran, failure }) {
+  if (failure !== undefined) {
+    failed.push({ script, args: input, ...failure });
+    return undefined;
+  }
   if (system === undefined && typeof ran.system === 'string') system = ran.system;
   made.push({ script, args: input, answer: ran.result });
   return ran.result;
 }
 
-/** Runs the library script `name` with `input` on key 0 and answers its result. */
+/**
+ * Ends this run with the error of the stage that failed where no run has
+ * finished: there is no result to answer. The message is JSON
+ * { script, state, stopped_by?, error }.
+ */
+function endWithNothing() {
+  const [first] = failed;
+  if (made.length > 0 || first === undefined) return;
+  const { args: _given, ...error } = first;
+  throw new Error(JSON.stringify(error));
+}
+
+/** Runs the library script `name` with `input` on key 0 and answers its result; undefined where it failed. */
 async function run(name, input) {
   return recorded(await started(name, input, 0));
 }
@@ -180,22 +201,13 @@ async function run(name, input) {
  * Runs the scripts `runs` ([name, input] each) side by side, each on its
  * own session key — a run holds its key until it ends, so two at once need
  * two keys; with one key they run one after the other —, and answers their
- * results in the order given. They are recorded in that order, whatever
- * order they end in; when one fails, this run ends with the error of the
- * first that failed in that order, once all have ended.
+ * results in the order given, undefined for one that failed: it does not
+ * take the others' results with it. They are recorded in that order,
+ * whatever order they end in.
  */
 async function runTogether(runs) {
-  const ended = await Promise.all(
-    runs.map(([name, input], at) =>
-      started(name, input, Math.min(at, parallel - 1)).then(
-        (each) => ({ each }),
-        (error) => ({ error }),
-      ),
-    ),
-  );
-  const failed = ended.find((one) => 'error' in one);
-  if (failed !== undefined) throw failed.error;
-  return ended.map(({ each }) => recorded(each));
+  const ended = await Promise.all(runs.map(([name, input], at) => started(name, input, Math.min(at, parallel - 1))));
+  return ended.map(recorded);
 }
 
 /** An answer's counts: its numbers, and its objects of numbers (members by kind). */
@@ -215,13 +227,13 @@ function countsOf(result) {
 /**
  * The answer: the record of the runs written to one resource, the URIs the
  * runs answered (`uris`), the counts of each run, every resource the runs
- * wrote and the record, and the steps that read on — each run's reads, then
- * excerpt on `index` where a corpus was read. `first`: the resource to read first.
+ * wrote and the record, and the steps that read on — each run's reads, each
+ * failed run to make again, then excerpt on `index` where a corpus was read. `first`: the resource to read first.
  */
 async function answer({ label, first, index, uris }) {
   const written = await mcp.call('WriteResource', {
     kind: 'transfer',
-    text: JSON.stringify({ use_case: 'explain-development', runs: made }),
+    text: JSON.stringify({ use_case: 'explain-development', runs: made, ...(failed.length > 0 ? { failed } : {}) }),
     description: label,
     mime_type: 'application/json',
   });
@@ -239,7 +251,7 @@ async function answer({ label, first, index, uris }) {
   }
   resources.push({
     uri: record,
-    holds: `the record of the ${made.length} runs: each script with its args and its answer`,
+    holds: `the record of the ${made.length} runs: each script with its args and its answer${failed.length > 0 ? `, and of the ${failed.length} that failed, with the error` : ''}`,
   });
   const readSeen = new Set();
   for (const each of made) {
@@ -251,19 +263,29 @@ async function answer({ label, first, index, uris }) {
   }
   reads.sort((a, b) => (a.read === first ? -1 : b.read === first ? 1 : 0));
   const counts = {};
+  const gaps = {};
   for (const each of made) {
-    counts[each.script.slice(LIBRARY.length, -'.js'.length)] = countsOf(each.answer);
+    const name = each.script.slice(LIBRARY.length, -'.js'.length);
+    counts[name] = countsOf(each.answer);
+    if (counts[name].gaps > 0) gaps[name] = counts[name].gaps;
   }
   return {
     ...uris,
     runs: made.length,
+    ...(failed.length > 0 ? { failed } : {}),
     counts,
+    gaps,
     runs_uri: record,
     ...(system === undefined ? {} : { system }),
     stored_in: `Stored in ${resources.length} resources of this session; read ${first} first.`,
     resources,
     next: [
       ...reads,
+      ...failed.map(({ script, args: input, state }) => ({
+        run: script,
+        args: input,
+        for: `the part this answer lacks: its run ended ${state}`,
+      })),
       ...(index === undefined
         ? []
         : [
@@ -295,6 +317,7 @@ if (args.packages !== undefined) {
     packages: args.packages,
     ...(args.transports === undefined ? {} : { transports: args.transports }),
   });
+  endWithNothing();
   corpusArgs = { development: development.development_uri };
   label = `DEVC ${args.packages[0]} / development documentation`;
 } else if (args.transport !== undefined) {
@@ -305,23 +328,26 @@ if (args.packages !== undefined) {
   label = `${args.root.type} ${args.root.name} / object explanation`;
 }
 const corpus = await run('corpus', corpusArgs);
+endWithNothing();
 // The two graphs read the corpus alone, not each other: they run side by side.
-const [callGraph, dependencyGraph] = await runTogether([
-  ['call-graph', { index: corpus.index_uri }],
-  ['dependency-graph', { index: corpus.index_uri }],
-]);
+const [callGraph, dependencyGraph] =
+  corpus === undefined
+    ? []
+    : await runTogether([
+        ['call-graph', { index: corpus.index_uri }],
+        ['dependency-graph', { index: corpus.index_uri }],
+      ]);
 
 return await answer({
   label,
-  first: corpus.overview_uri,
-  index: corpus.index_uri,
+  first: corpus?.overview_uri ?? development.development_uri,
+  index: corpus?.index_uri,
   uris: {
     ...(development === undefined ? {} : { development_uri: development.development_uri }),
-    index_uri: corpus.index_uri,
-    overview_uri: corpus.overview_uri,
-    candidates_uri: corpus.candidates_uri,
-    call_graph_uri: callGraph.graph_uri,
-    call_overview_uri: callGraph.overview_uri,
-    dependency_graph_uri: dependencyGraph.graph_uri,
+    ...(corpus === undefined
+      ? {}
+      : { index_uri: corpus.index_uri, overview_uri: corpus.overview_uri, candidates_uri: corpus.candidates_uri }),
+    ...(callGraph === undefined ? {} : { call_graph_uri: callGraph.graph_uri, call_overview_uri: callGraph.overview_uri }),
+    ...(dependencyGraph === undefined ? {} : { dependency_graph_uri: dependencyGraph.graph_uri }),
   },
 });

@@ -924,7 +924,7 @@ describe('the descriptions (spec §8)', () => {
       "the session's MCP tools",
       'resource tools when available',
       'mcp.call(name, args)',
-      'the session-bound ones (long and leftover sessions, batch mode, recorded reads, the debugger batch)',
+      'the session-bound ones (long and leftover sessions, the debugger batch)',
       'the background-run tools and the script tools, except that the program may start a script and wait for it',
     ]) {
       assert.ok(text.includes(words), words);

@@ -137,6 +137,12 @@ export interface HandlerEntry<R extends ToolResultLike = ToolResultLike> {
    */
   readonly scriptDebugger?: true;
   /**
+   * A tool of the read envelopes or of the communication batch: in a script
+   * run the envelopes and the batch it works on are the run's own, let go
+   * with nothing sent when the run ends.
+   */
+  readonly scriptBatch?: true;
+  /**
    * The lock handle the call would be sent under, read from its arguments
    * as the SDK parsed them; `undefined` when it is sent under none. The
    * server refuses a handle its instance does not hold before it takes a
@@ -158,12 +164,13 @@ export interface HandlerEntry<R extends ToolResultLike = ToolResultLike> {
   readonly communicationBatch?: true;
   /**
    * Why a script run's dispatcher never calls the tool (spec §6.2): it is
-   * bound to the MCP session, to a batch or an envelope, to the debugger's
+   * bound to the MCP session, to the debugger's
    * batch (the debugger's other tools are a script's: `scriptDebugger`),
    * to the background runs, or is the model's script-run tool. Absent: the tool is
    * callable from a script (a `connectionless` entry is excluded
-   * whatever this says, unless it is a resource tool, `scriptResource`, or
-   * starts a script's sub-runs, `scriptRunStart`). **A new entry decides its script eligibility** — a
+   * whatever this says, unless it is a resource tool, `scriptResource`,
+   * starts a script's sub-runs, `scriptRunStart`, or works on the run's own
+   * envelopes or batch, `scriptBatch`). **A new entry decides its script eligibility** — a
    * tool of the sets with no decision in `eligibility.test.ts`'s
    * table fails it. See `scriptEligible`.
    */
@@ -264,8 +271,6 @@ export function stateCreatingCalls<
 /** The reasons a tool is not callable from a script run. */
 export type ScriptExclusion =
   | 'session'
-  | 'batch'
-  | 'envelope'
   | 'debugger'
   | 'background_runs'
   | 'script';

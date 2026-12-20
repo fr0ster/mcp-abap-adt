@@ -34,6 +34,7 @@ import {
   ServerRefusal,
 } from '../auth/serverRefusal';
 import type { ToolArgs } from '../handlers/interfaces';
+import { currentRequestSignal, RequestAbortedError } from '../requestSignal';
 import type { SessionKey } from '../state/sessionKeys';
 import { return_error } from '../utils';
 import { batchAnswersAnswer } from './answers';
@@ -328,6 +329,9 @@ export async function executeEnvelope(
   for (const part of record.parts) {
     void part.first.then((settled) => firsts.set(part, settled));
   }
+  // What every run not sent answers.
+  let ending: McpResult | undefined;
+  const signal = currentRequestSignal();
   const sent = await sendPlanned<never>(
     context,
     envelope,
@@ -335,10 +339,16 @@ export async function executeEnvelope(
     planned,
     {
       correction: false,
-      endsOn: ({ sent: run }) =>
-        run.failed !== undefined
-          ? { error: run.failed.error }
-          : (run.end ?? undefined),
+      endsOn: ({ sent: run }) => {
+        if (run.failed !== undefined) return { error: run.failed.error };
+        if (run.end !== undefined) return run.end;
+        // The call ended while a run was out (a stopped script, a closed
+        // session): no further run of the claimed envelope is sent.
+        if (signal?.aborted !== true) return undefined;
+        const error = new RequestAbortedError();
+        ending = failureAnswer(error);
+        return { error };
+      },
     },
   );
   // Every part settled: let the settlements land.
@@ -348,7 +358,6 @@ export async function executeEnvelope(
     | { readonly answered: true }
     | { readonly answered: false; readonly answer: McpResult };
   const byItem = new Map<number, RunAnswer>();
-  let ending: McpResult | undefined;
   for (const run of sent.runs) {
     const runParts = record.parts.filter((part) => run.run.includes(part.item));
     const settled = runParts.map(

@@ -45,6 +45,7 @@ export {
   scriptSavedRun,
   scriptTaskNoRead,
   scriptTaskRoute,
+  sessionKeyHeld,
   sourcePartTargets,
   sourcePartUpdate,
   stateHandleAnswered,

@@ -53,6 +53,7 @@
  * @calls ReadResource
  * @calls WriteResource
  * @calls [HandlerGetData]
+ * @calls [HandlerBatch]
  * @set compact
  * @group analysis
  */
@@ -124,9 +125,8 @@ function textOf(answer) {
     .join('\n');
 }
 
-/** A tool's answer: its structured data, else its text as JSON. Throws on an error. */
-async function call(tool, input, key) {
-  const answer = await mcp.call(tool, input, { session: key });
+/** The data of `tool`'s answer: the structured data, else its text as JSON. Throws on an error. */
+function dataOf(tool, answer) {
   if (answer.isError) throw new Error(`${tool}: ${textOf(answer)}`);
   const structured = answer.structuredContent?.answer;
   if (structured !== undefined && structured.kind !== 'unstructured') {
@@ -138,12 +138,14 @@ async function call(tool, input, key) {
   return JSON.parse(textOf(answer));
 }
 
+/** The data of one call of `tool` on session key `key`. Throws on an error. */
+const call = async (tool, input, key) => dataOf(tool, await mcp.call(tool, input, { session: key }));
+
 /**
  * A source read's text: the structured part's, the JSON text's `source`, or
  * the answer's text itself — a terse source read answers the code alone.
  */
-async function callSource(tool, input, key) {
-  const answer = await mcp.call(tool, input, { session: key });
+function sourceIn(tool, answer) {
   if (answer.isError) throw new Error(`${tool}: ${textOf(answer)}`);
   const structured = answer.structuredContent?.answer;
   if (structured?.kind === 'answer') {
@@ -185,6 +187,96 @@ async function inLanes(items, work) {
   }
   await Promise.all(lanes);
   return results;
+}
+
+/**
+ * `items` in `count` groups, in order, each a run of neighbours, their sizes
+ * differing by one at most (the first ones the larger).
+ */
+function balancedGroups(items, count) {
+  const groups = [];
+  const size = Math.floor(items.length / count);
+  const larger = items.length % count;
+  let start = 0;
+  for (let group = 0; group < count; group += 1) {
+    const end = start + size + (group < larger ? 1 : 0);
+    groups.push(items.slice(start, end));
+    start = end;
+  }
+  return groups;
+}
+
+/**
+ * `answers` with the numbered answers of `sent` in the `places` (number →
+ * index) of the reads recorded: each with its structured part, which `sent`
+ * carries beside the texts — of a single answer as its own. A read with no
+ * answer has an error.
+ */
+function placed(answers, places, sent) {
+  const refusal = (error) => ({ isError: true, content: [{ type: 'text', text: typeof error === 'string' ? error : JSON.stringify(error) }] });
+  const entries = JSON.parse(textOf(sent));
+  const beside = sent.structuredContent;
+  const structured = new Map(
+    entries.length === 1
+      ? [[entries[0].number, beside]]
+      : (beside?.answers ?? []).map((each) => [each.number, each.structuredContent]),
+  );
+  for (const at of places.values()) answers[at] = refusal('no answer');
+  for (const { number, error, ...answer } of entries) {
+    answers[places.get(number)] = error === undefined ? { ...answer, structuredContent: structured.get(number) } : refusal(error);
+  }
+  return answers;
+}
+
+/**
+ * The answers of `reads` ({ tool, input }), in order, read together on
+ * `key`: recorded in that key's batch, which is sent once. A read refused as
+ * it was recorded has its refusal; undefined where the batch itself was
+ * refused.
+ */
+async function readTogether(reads, key) {
+  const batch = (input) => mcp.call('HandlerBatch', input, { session: key });
+  if ((await batch({ action: 'begin' })).isError) return undefined;
+  const answers = [];
+  const places = new Map();
+  for (const { tool, input } of reads) {
+    const answer = await mcp.call(tool, input, { session: key });
+    // A recorded call is numbered in its order, from 1; a refused one is not recorded.
+    if (!answer.isError) places.set(places.size + 1, answers.length);
+    answers.push(answer);
+  }
+  const ended = await batch({ action: 'end' });
+  if (places.size === 0) return answers;
+  if (ended.isError) return undefined;
+  const sent = await batch({ action: 'answers', numbers: [...places.keys()] });
+  return sent.isError ? undefined : placed(answers, places, sent);
+}
+
+/**
+ * The answers of `reads` ({ tool, input }), in order. They are divided evenly
+ * over the keys 0..parallel-1, each key's read together in one request; by
+ * themselves where a key has one, or where such a request is refused whole.
+ * Called only where no other work of the run holds a key.
+ */
+async function readMany(reads) {
+  const groups = balancedGroups(reads, Math.min(parallel, reads.length));
+  const answered = await inLanes(groups, async (group, key) => {
+    const together = group.length > 1 ? await readTogether(group, key) : undefined;
+    if (together !== undefined) return together;
+    const answers = [];
+    for (const { tool, input } of group) answers.push(await mcp.call(tool, input, { session: key }));
+    return answers;
+  });
+  return answered.flat();
+}
+
+/** What a read of `tool` answered: { read }, its data, or { failed }, why it has none. */
+function settled(tool, answer, dataIn = dataOf) {
+  try {
+    return { read: dataIn(tool, answer) };
+  } catch (error) {
+    return { failed: String(error?.message ?? error) };
+  }
 }
 
 // ---- the dynamic calls -------------------------------------------------------
@@ -486,7 +578,44 @@ const CLASS_KINDS = new Set(['static', 'new', 'cast', 'type-ref', 'create-object
 
 const objects = [];
 const notRead = [];
+/** What the scope itself lacks: a package or a transport not listed whole. */
+const scopeGaps = [];
 let corpus;
+
+/**
+ * The objects a package listing names, each with the package it is listed
+ * under (`listed_in`). A package SAP refused, and a node it listed without
+ * loading it, are gaps in `gaps`: what they hold is not in the listing.
+ */
+function contentsOf(contents, gaps) {
+  const items = [];
+  for (const listing of contents.packages ?? []) {
+    for (const error of listing.errors ?? []) {
+      gaps.push({ package: listing.package_name, code: 'contents_unread', message: error.message });
+    }
+    for (const item of listing.items ?? []) {
+      if (item.not_loaded === true) {
+        gaps.push({
+          package: item.package ?? listing.package_name,
+          code: 'not_loaded',
+          message: `SAP listed this without loading it: ${item.tech_name ?? item.uri ?? item.object_type ?? 'an unnamed node'}`,
+        });
+      } else {
+        items.push({ ...item, listed_in: listing.package_name });
+      }
+    }
+  }
+  return items;
+}
+
+/** The gaps of a transport's answer `read`: each object SAP lists without a name or a type. */
+function incompleteOf(read, number) {
+  return (read.incomplete_objects ?? []).map((entry) => ({
+    transport: number,
+    code: 'incomplete_object',
+    message: `SAP lists an object without its name or its type: ${JSON.stringify(entry)}`,
+  }));
+}
 
 if (args.root !== undefined) {
   const type = String(args.root.type).toUpperCase();
@@ -499,6 +628,7 @@ if (args.root !== undefined) {
     { object_type: 'TRANSPORT', transport_number: transport, detail: 'medium' },
     0,
   );
+  scopeGaps.push(...incompleteOf(read, transport));
   const seen = new Set();
   const add = (type, name) => {
     const key = `${type} ${name}`;
@@ -543,28 +673,26 @@ if (args.root !== undefined) {
     0,
   );
   const seen = new Set();
-  for (const listing of contents.packages) {
-    for (const item of listing.items) {
-      if (item.is_package || item.role !== 'result') continue;
-      const key = `${item.object_type} ${item.object_name}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      if (READ_CODES.has(item.object_type)) {
-        objects.push({
-          type: item.object_type,
-          name: item.object_name,
-          ...(typeof item.package === 'string' ? { package: item.package } : {}),
-        });
-      } else {
-        notRead.push({
-          type: item.object_type,
-          name: item.object_name,
-          reason:
-            item.object_type === 'PROG/I'
-              ? 'an include: its units are read with its main program'
-              : 'no units of code read for this type',
-        });
-      }
+  for (const item of contentsOf(contents, scopeGaps)) {
+    if (item.is_package || item.role !== 'result') continue;
+    const key = `${item.object_type} ${item.object_name}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (READ_CODES.has(item.object_type)) {
+      objects.push({
+        type: item.object_type,
+        name: item.object_name,
+        ...(typeof item.package === 'string' ? { package: item.package } : {}),
+      });
+    } else {
+      notRead.push({
+        type: item.object_type,
+        name: item.object_name,
+        reason:
+          item.object_type === 'PROG/I'
+            ? 'an include: its units are read with its main program'
+            : 'no units of code read for this type',
+      });
     }
   }
 } else {
@@ -574,7 +702,9 @@ if (args.root !== undefined) {
     if (!READ_CODES.has(code)) {
       throw new Error(`${given.name}: type ${given.type} is not one the corpus reads (CLAS, INTF, PROG, FUGR)`);
     }
-    objects.push({ type: code, name: String(given.name).toUpperCase() });
+    const name = String(given.name).toUpperCase();
+    // The same object given twice, by its type or by its code, is one.
+    if (!objects.some((object) => object.type === code && object.name === name)) objects.push({ type: code, name });
   }
   const [first] = objects;
   corpus =
@@ -690,18 +820,84 @@ function referencesOf(texts, localNames) {
   return refs;
 }
 
+/** The gaps of an outline: each element's declaration or address SAP, or the analysis, refused. */
+function outlineGaps(object, outline) {
+  return (outline.errors ?? []).map((error) => {
+    const at = error.details?.element_index ?? error.details?.element_indices?.[0];
+    return {
+      object_type: object.type,
+      object_name: object.name,
+      part: outline.elements[at]?.name ?? null,
+      code: error.code,
+      message: error.message,
+    };
+  });
+}
+
+/** The outline of `object` by its parts. Throws where it cannot be read. */
+const outlineOf = (object, key) =>
+  call('HandlerGetPartial', { object_type: PARTIAL_TYPES[object.type], object_name: object.name, view: 'parts' }, key);
+
+/** The read of the include `name`, and of the metadata of the program `name`. */
+const includeRead = (name) => ({ tool: 'HandlerGet', input: { object_type: 'INCLUDE', include_name: name } });
+const metadataRead = (name) => ({ tool: 'HandlerGet', input: { object_type: 'PROGRAM', program_name: name, part: 'metadata' } });
+
+/**
+ * The object's declarations include in its outline: a function group's
+ * L<group>TOP, a program's include whose name ends TOP; undefined for none.
+ */
+function topIn(object, outline) {
+  const topName = object.type === 'FUGR/F' ? topOfGroup(object.name) : undefined;
+  return outline.elements.find(
+    (element) =>
+      element.type.endsWith('/I') &&
+      (topName === undefined ? element.name.toUpperCase().endsWith('TOP') : element.name.toUpperCase() === topName),
+  );
+}
+
+/**
+ * What the programs and function groups among `objects` are read from
+ * besides their units, read together where they are more than the run has
+ * keys: by `TYPE NAME`, the outline ({ read } or { failed }), then the
+ * answers of the declarations include and of a program's metadata. Fewer are
+ * not here: each has a key, and `readObject` reads it all on that key.
+ */
+async function readBefore(objects) {
+  const before = new Map();
+  const coded = objects.filter((object) => object.type === 'PROG/P' || object.type === 'FUGR/F');
+  if (coded.length <= parallel) return before;
+  const outlines = await inLanes(coded, async (object, key) => {
+    try {
+      return { read: await outlineOf(object, key) };
+    } catch (error) {
+      return { failed: String(error?.message ?? error) };
+    }
+  });
+  const reads = [];
+  coded.forEach((object, at) => {
+    const each = { outline: outlines[at] };
+    before.set(objectKey(object), each);
+    if (each.outline.read === undefined) return;
+    const top = topIn(object, each.outline.read);
+    if (top !== undefined) reads.push({ each, as: 'top', ...includeRead(top.name) });
+    if (object.type === 'PROG/P') reads.push({ each, as: 'metadata', ...metadataRead(object.name) });
+  });
+  (await readMany(reads)).forEach((answer, at) => {
+    reads[at].each[reads[at].as] = answer;
+  });
+  return before;
+}
+
 /**
  * Reads one object: its outline, its units, their candidates; with
  * `follow`, also the static references its code makes (and a program's
- * logical database, from its metadata), for the walk from a root.
+ * logical database, from its metadata), for the walk from a root. `before`:
+ * what `readBefore` read of it.
  */
-async function readObject(object, key, follow = false) {
+async function readObject(object, key, follow = false, before = undefined) {
   const main = object.type.slice(0, 4);
-  const outline = await call(
-    'HandlerGetPartial',
-    { object_type: PARTIAL_TYPES[object.type], object_name: object.name, view: 'parts' },
-    key,
-  );
+  if (before?.outline.failed !== undefined) throw new Error(before.outline.failed);
+  const outline = before?.outline.read ?? (await outlineOf(object, key));
   const objectResource = {
       object_type: object.type,
       object_name: object.name,
@@ -729,25 +925,28 @@ async function readObject(object, key, follow = false) {
     return level !== 'method' || element.address?.side !== 'definition';
   });
   const units = [];
-  const gaps = [];
+  const gaps = outlineGaps(object, outline);
   const candidates = [];
   const texts = outline.interfaces
     .filter((declaration) => typeof declaration.text === 'string')
     .map((declaration) => declaration.text);
-  // The object's declarations include: a function group's L<group>TOP, a
-  // program's include whose name ends TOP, as the outline lists them.
-  const topName = object.type === 'FUGR/F' ? topOfGroup(object.name) : undefined;
-  const top = outline.elements.find(
-    (element) =>
-      element.type.endsWith('/I') &&
-      (topName === undefined ? element.name.toUpperCase().endsWith('TOP') : element.name.toUpperCase() === topName),
-  );
+  const top = topIn(object, outline);
+  let text;
   if (top !== undefined) {
-    const text = await callSource(
-      'HandlerGet',
-      { object_type: 'INCLUDE', include_name: top.name },
-      key,
-    );
+    const { tool, input } = includeRead(top.name);
+    try {
+      text = sourceIn(tool, before?.top ?? (await mcp.call(tool, input, { session: key })));
+    } catch (error) {
+      gaps.push({
+        object_type: object.type,
+        object_name: object.name,
+        part: top.name.toUpperCase(),
+        code: 'read_failed',
+        message: `its declarations are not read: ${String(error?.message ?? error)}`,
+      });
+    }
+  }
+  if (text !== undefined) {
     const lines = text === '' ? 0 : text.split('\n').length;
     const unit = `${main} ${object.name} / declarations ${top.name.toUpperCase()}`;
     const description = `${unit}: full code`;
@@ -842,12 +1041,19 @@ async function readObject(object, key, follow = false) {
   // graph (GET <node> → PUT_<node>) and, from a root, a reference followed.
   let database;
   if (object.type === 'PROG/P') {
-    const metadata = await call(
-        'HandlerGet',
-        { object_type: 'PROGRAM', program_name: object.name, part: 'metadata' },
-      key,
-    );
-    database = logicalDatabaseOf(String(metadata.metadata ?? ''));
+    const { tool, input } = metadataRead(object.name);
+    try {
+      const metadata = dataOf(tool, before?.metadata ?? (await mcp.call(tool, input, { session: key })));
+      database = logicalDatabaseOf(String(metadata.metadata ?? ''));
+    } catch (error) {
+      gaps.push({
+        object_type: object.type,
+        object_name: object.name,
+        part: null,
+        code: 'metadata_unread',
+        message: `its logical database is not known: ${String(error?.message ?? error)}`,
+      });
+    }
   }
   if (follow) {
     const localNames = new Set();
@@ -891,11 +1097,7 @@ async function readObject(object, key, follow = false) {
  */
 async function readBoundary(object, key) {
   const main = object.type.slice(0, 4);
-  const outline = await call(
-    'HandlerGetPartial',
-    { object_type: PARTIAL_TYPES[object.type], object_name: object.name, view: 'parts' },
-    key,
-  );
+  const outline = await outlineOf(object, key);
   const description = `${main} ${object.name} / object ${object.name}: outline, outside the development`;
   const uri = await write(
     JSON.stringify({
@@ -928,7 +1130,7 @@ async function readBoundary(object, key) {
   return {
     object: { object_type: object.type, object_name: object.name, uri, description, units: 0 },
     units: [],
-    gaps: [],
+    gaps: outlineGaps(object, outline),
     candidates: [],
     refs: [],
   };
@@ -1013,45 +1215,46 @@ function typeOfSearch(search) {
   return undefined;
 }
 
+/** The packages asked for, by `TYPE NAME`: the package, or undefined where none was found. */
+const packagesAsked = new Map();
+
 /**
  * The packages of `objects` (each { type, name }) not yet known, found by
- * the set's search (core: one DescribeByList): a map `TYPE NAME` → package.
+ * the set's search, each object asked for once in the run: a map `TYPE
+ * NAME` → package.
  */
 async function packagesOf(objects) {
-  const found = new Map();
-  const answers = await resolveAll(objects.map((object) => ({ how: 'object', type: object.type, name: object.name })));
-  for (const answer of answers) {
-    if (answer.target?.package !== undefined) {
-      found.set(`${answer.wanted.type} ${answer.wanted.name}`, answer.target.package);
-    }
+  const named = new Map(objects.map((object) => [`${object.type} ${object.name}`, object]));
+  const asked = [...named].filter(([id]) => !packagesAsked.has(id)).map(([, object]) => object);
+  for (const answer of await resolveAll(asked.map(({ type, name }) => ({ how: 'object', type, name })))) {
+    packagesAsked.set(`${answer.wanted.type} ${answer.wanted.name}`, answer.target?.package);
   }
-  return found;
+  return new Map([...named.keys()].filter((id) => packagesAsked.get(id) !== undefined).map((id) => [id, packagesAsked.get(id)]));
 }
 
 /**
- * Each wanted name's object, one search per name on keys 0..parallel-1
- * (the compact set has no batch form of a search): `{ wanted, target }`,
+ * Each wanted name's object, one search per name, read together
+ * (`readMany`): `{ wanted, target }`,
  * target undefined where nothing of that name was found; `{ wanted,
  * failed }` where its search failed.
  */
 async function resolveAll(searches) {
-  return inLanes(searches, async (search, key) => {
-    try {
-      const found = await call(
-        'HandlerSystem',
-        {
-          action: 'search_object',
-          object_name: search.name,
-          ...(typeOfSearch(search) === undefined ? {} : { object_type: typeOfSearch(search) }),
-          detail: 'full',
-        },
-        key,
-      );
-      const hits = found.items.filter((item) => String(item.object_name ?? '').toUpperCase() === search.name);
-      return { wanted: search, target: targetOfHit(search, hits) };
-    } catch (error) {
-      return { wanted: search, failed: String(error?.message ?? error) };
-    }
+  const answers = await readMany(
+    searches.map((search) => ({
+      tool: 'HandlerSystem',
+      input: {
+        action: 'search_object',
+        object_name: search.name,
+        ...(typeOfSearch(search) === undefined ? {} : { object_type: typeOfSearch(search) }),
+        detail: 'full',
+      },
+    })),
+  );
+  return searches.map((search, at) => {
+    const { read, failed } = settled('HandlerSystem', answers[at]);
+    if (read === undefined) return { wanted: search, failed };
+    const hits = read.items.filter((item) => String(item.object_name ?? '').toUpperCase() === search.name);
+    return { wanted: search, target: targetOfHit(search, hits) };
   });
 }
 
@@ -1118,7 +1321,7 @@ async function mainPackageOf(name) {
 /** `roots` with all their subpackages, each package read once, the reads of one level in parallel. */
 async function hierarchyOf(roots) {
   const all = new Set();
-  let level = roots.filter((name) => !all.has(name));
+  let level = [...new Set(roots)];
   for (const name of level) all.add(name);
   while (level.length > 0) {
     const facts = await inLanes(level, (name, key) => packageOf(name, key));
@@ -1147,36 +1350,65 @@ function namespaceOf(name) {
   return undefined;
 }
 
-/** Every entry of the development's requests, as they list it: { pgmid, type, name, request }. */
+/** Every entry of the development's requests, as they list it: { pgmid, type, name, request, task? }. */
 const requestEntries = [];
 
 /**
- * The objects of a transport, as the corpus reads them: { objects, entries },
- * each object { type, name }, a function module's group found by a search;
- * `entries` the request's entries as it lists them.
+ * The objects of the transports `numbers`, as the corpus reads them: for
+ * each, in order, { objects, entries, gaps } — each object { type, name }, a
+ * function module's group found by a search, one for the modules of all;
+ * `entries` the request's entries as it lists them; `gaps` what it lists
+ * nameless, each function module whose group was not found, or why the
+ * request itself was not read.
  */
-async function transportObjects(number, key) {
-  const read = await call(
-    'HandlerGet',
-    { object_type: 'TRANSPORT', transport_number: number, detail: 'medium' },
-    key,
+async function transportsObjects(numbers) {
+  const answers = (
+    await readMany(
+      numbers.map((number) => ({
+        tool: 'HandlerGet',
+        input: { object_type: 'TRANSPORT', transport_number: number, detail: 'medium' },
+      })),
+    )
+  ).map((answer) => settled('HandlerGet', answer));
+  const transports = answers.map(({ read, failed }, at) => {
+    const number = numbers[at];
+    if (read === undefined) {
+      return { objects: [], functions: [], entries: [], gaps: [{ transport: number, code: 'transport_unread', message: failed }] };
+    }
+    const objects = [];
+    const functions = [];
+    const entries = [];
+    for (const entry of read.objects ?? []) {
+      const pgmid = String(entry.pgmid ?? 'R3TR').toUpperCase();
+      const type = String(entry.type ?? '').toUpperCase();
+      const name = String(entry.name ?? '').toUpperCase();
+      entries.push({ pgmid, type, name, request: number, ...(entry.task ? { task: String(entry.task).toUpperCase() } : {}) });
+      if (pgmid === 'R3TR' && READ_TYPES[type] !== undefined) objects.push({ type: READ_TYPES[type], name });
+      else if (pgmid === 'LIMU' && CLASS_PARTS.has(type)) objects.push({ type: 'CLAS/OC', name: name.slice(0, 30).trim() });
+      else if (pgmid === 'LIMU' && type === 'FUNC') functions.push(name);
+    }
+    return { objects, functions, entries, gaps: incompleteOf(read, number) };
+  });
+  const names = [...new Set(transports.flatMap((each) => each.functions))];
+  const groups = new Map(
+    (await resolveAll(names.map((name) => ({ how: 'function', name })))).map((answer) => [answer.wanted.name, answer]),
   );
-  const objects = [];
-  const entries = [];
-  for (const entry of read.objects ?? []) {
-    const pgmid = String(entry.pgmid ?? 'R3TR').toUpperCase();
-    const type = String(entry.type ?? '').toUpperCase();
-    const name = String(entry.name ?? '').toUpperCase();
-    entries.push({ pgmid, type, name, request: number });
-    if (pgmid === 'R3TR' && READ_TYPES[type] !== undefined) objects.push({ type: READ_TYPES[type], name });
-    else if (pgmid === 'LIMU' && CLASS_PARTS.has(type)) objects.push({ type: 'CLAS/OC', name: name.slice(0, 30).trim() });
-    else if (pgmid === 'LIMU' && type === 'FUNC') objects.push({ type: 'FUNC', name });
-  }
-  const functions = objects.filter((object) => object.type === 'FUNC');
-  for (const answer of await resolveAll(functions.map((object) => ({ how: 'function', name: object.name })))) {
-    if (answer.target !== undefined) objects.push({ type: answer.target.type, name: answer.target.name });
-  }
-  return { objects: objects.filter((object) => object.type !== 'FUNC'), entries };
+  return transports.map(({ objects, functions, entries, gaps }, at) => {
+    for (const name of functions) {
+      const { target, failed } = groups.get(name);
+      if (target !== undefined) objects.push({ type: target.type, name: target.name });
+      else {
+        gaps.push({
+          transport: numbers[at],
+          object_type: 'LIMU FUNC',
+          object_name: name,
+          code: 'function_group_unread',
+          message: failed ?? 'its function group was not found',
+        });
+      }
+    }
+    return { objects, entries, gaps };
+  });
 }
 
 /**
@@ -1199,20 +1431,14 @@ async function developmentOf(root, given) {
     packages = new Set();
   }
   const transports = Array.isArray(given?.transports)
-    ? given.transports.map((number) => String(number).toUpperCase())
+    ? [...new Set(given.transports.map((number) => String(number).toUpperCase()))]
     : await transportsOf(root);
   const requested = new Set();
-  const read = await inLanes(transports, async (number, key) => {
-    try {
-      return await transportObjects(number, key);
-    } catch (error) {
-      return { objects: [], entries: [], gap: { transport: number, code: 'transport_unread', message: String(error?.message ?? error) } };
-    }
-  });
+  const read = await transportsObjects(transports);
   // The entries and the gaps in the requests' order, not the order their reads end in.
   for (const each of read) {
     requestEntries.push(...each.entries);
-    if (each.gap !== undefined) developmentGaps.push(each.gap);
+    developmentGaps.push(...each.gaps);
   }
   const lists = read.map((each) => each.objects);
   for (const list of lists) {
@@ -1252,8 +1478,11 @@ async function transportsOf() {
 
 // ---- the requests a mark names: in the system, and the development's ---------
 
+/** What modifications and enhancements could not be read. */
+const modificationGaps = [];
+
 /** What the marks of the development's sources counted: found, counted, and dropped by rule. */
-const markers = { found: 0, counted: 0, dropped_not_in_system: 0, dropped_foreign: 0, checked_by: null };
+const markers = { found: 0, counted: 0, dropped_not_in_system: 0, dropped_foreign: 0, dropped_unread: 0, checked_by: null };
 
 /** Whether `text` holds only upper-case letters, digits and `extra`'s characters, and is not empty. */
 function plainName(text, extra) {
@@ -1305,32 +1534,37 @@ async function requestsBySql(numbers) {
   return found;
 }
 
-/** The same without SQL: one read of each request over the session keys; a read that fails is a request not in the system. */
+/**
+ * The same without SQL, one read of each request: { found, unread }. A
+ * request SAP answers with 404 is not in the system; one refused in any other
+ * way is `unread`, with why: it may well be there.
+ */
 async function requestsOneByOne(numbers) {
-  const read = await inLanes(numbers, async (number, key) => {
-    try {
-      await call(
-    'HandlerGet',
-    { object_type: 'TRANSPORT', transport_number: number, detail: 'medium' },
-        key,
-      );
-      return true;
-    } catch {
-      return false;
-    }
-  });
+  const answers = (
+    await readMany(
+      numbers.map((number) => ({
+        tool: 'HandlerGet',
+        input: { object_type: 'TRANSPORT', transport_number: number, detail: 'medium' },
+      })),
+    )
+  ).map((answer) => settled('HandlerGet', answer));
   const found = new Map();
-  numbers.forEach((number, at) => {
-    if (read[at]) found.set(number, '');
+  const unread = new Map();
+  answers.forEach(({ failed }, at) => {
+    if (failed === undefined) found.set(numbers[at], '');
+    else if (!failed.includes('"status":404')) unread.set(numbers[at], failed);
   });
-  return found;
+  return { found, unread };
 }
 
 /**
  * Checks the requests `numbers` the marks name, each once, into
  * `development.verdicts`: `own` (in the system, and one of the
  * development's requests or a task of one), `foreign` (in the system,
- * another's) or `missing` (not in the system: a trace of a patch).
+ * another's), `missing` (not in the system: a trace of a patch) or `unread`
+ * (SAP refused to say: a gap). Without SQL a task is the development's where
+ * its request lists an object under it; a request of the development is not
+ * read again.
  */
 async function checkRequests(development, numbers) {
   const wanted = [...new Set(numbers)].filter((number) => !development.verdicts.has(number));
@@ -1342,9 +1576,17 @@ async function checkRequests(development, numbers) {
   const owned = new Set(development.transports);
   const asked = [...new Set([...shaped, ...development.transports.filter((number) => plainName(number, ''))])];
   let found = await requestsBySql(asked);
+  let unread = new Map();
   if (found === undefined) {
     markers.checked_by = 'reads';
-    found = await requestsOneByOne(shaped);
+    for (const entry of requestEntries) {
+      if (entry.task !== undefined && owned.has(entry.request)) owned.add(entry.task);
+    }
+    ({ found, unread } = await requestsOneByOne(shaped.filter((number) => !owned.has(number))));
+    for (const number of owned) found.set(number, '');
+    for (const [number, message] of unread) {
+      modificationGaps.push({ transport: number, code: 'transport_unread', message: `marks name this request, and it could not be read: ${message}` });
+    }
   } else {
     markers.checked_by = 'sql';
     for (const number of development.transports) {
@@ -1356,7 +1598,7 @@ async function checkRequests(development, numbers) {
     const parent = found.get(number);
     development.verdicts.set(
       number,
-      parent === undefined ? 'missing' : owned.has(number) || (parent !== '' && owned.has(parent)) ? 'own' : 'foreign',
+      unread.has(number) ? 'unread' : parent === undefined ? 'missing' : owned.has(number) || (parent !== '' && owned.has(parent)) ? 'own' : 'foreign',
     );
   }
 }
@@ -1484,10 +1726,17 @@ const droppedRequests = [];
  * `no_marks` (a source with no marked block), `patch_marks` (only marks of
  * requests not in the system), `foreign_marks` (only another
  * development's; it is also listed outside as a foreign modification),
+ * `unread_marks` (marks of requests that could not be read),
  * `marks_not_read` (any entry but an include or a program: its marks are
  * not read), `read_failed`.
  */
 async function modifiedSources() {
+  if (development.modified !== undefined) {
+    // The development read them: its blocks, what they counted and what was dropped.
+    Object.assign(markers, development.modified.markers);
+    droppedRequests.push(...development.modified.dropped);
+    return development.modified.sources;
+  }
   /** Per request: its standard entries, each by `TYPE NAME`. */
   const byRequest = new Map();
   const seen = new Set();
@@ -1510,39 +1759,44 @@ async function modifiedSources() {
       why.set(key, 'marks_not_read');
     }
   }
-  const read = await inLanes(wanted, async (object, key) => {
-    try {
-      const text = await callSource(
-        'HandlerGet',
+  const reads = wanted.map((object) =>
+    ({
+      tool: 'HandlerGet',
+      input:
         object.type === 'PROG/I'
           ? { object_type: 'INCLUDE', include_name: object.name }
           : { object_type: 'PROGRAM', program_name: object.name },
-        key,
-      );
-      return { object, text, blocks: markedBlocks(text) };
-    } catch {
-      why.set(object.key, 'read_failed');
-      return undefined;
-    }
+    }),
+  );
+  const answers = await readMany(reads);
+  const sources = wanted.flatMap((object, at) => {
+    const { read: text } = settled(reads[at].tool, answers[at], sourceIn);
+    if (text !== undefined) return [{ object, blocks: markedBlocks(text) }];
+    why.set(object.key, 'read_failed');
+    return [];
   });
-  const sources = read.filter((each) => each !== undefined);
   await checkRequests(
     development,
     sources.flatMap((each) => each.blocks.map((block) => block.request)),
   );
   const found = [];
-  for (const { object, text, blocks } of sources) {
+  for (const { object, blocks } of sources) {
     markers.found += blocks.length;
     const own = blocks.filter((block) => development.verdicts.get(block.request) === 'own');
     const foreign = blocks.filter((block) => development.verdicts.get(block.request) === 'foreign');
     markers.counted += own.length;
     markers.dropped_foreign += foreign.length;
-    markers.dropped_not_in_system += blocks.length - own.length - foreign.length;
+    const unread = blocks.filter((block) => development.verdicts.get(block.request) === 'unread').length;
+    markers.dropped_unread += unread;
+    markers.dropped_not_in_system += blocks.length - own.length - foreign.length - unread;
     if (own.length === 0) {
-      why.set(object.key, blocks.length === 0 ? 'no_marks' : foreign.length === 0 ? 'patch_marks' : 'foreign_marks');
+      why.set(
+        object.key,
+        blocks.length === 0 ? 'no_marks' : foreign.length > 0 ? 'foreign_marks' : unread > 0 ? 'unread_marks' : 'patch_marks',
+      );
     }
     if (own.length === 0 && foreign.length === 0) continue;
-    found.push({ object: { type: object.type, name: object.name }, text, own, foreign });
+    found.push({ object: { type: object.type, name: object.name }, own, foreign });
   }
   for (const [request, keys] of byRequest) {
     const reasons = {};
@@ -1561,27 +1815,27 @@ async function modifiedSources() {
 /** A block as a development lists it: its kind, lines and request, no code. */
 const blockFacts = (block) => ({ kind: block.kind, first_line: block.first_line, last_line: block.last_line, request: block.request });
 
-/** What modifications and enhancements could not be read. */
-const modificationGaps = [];
-
-
 /**
  * The development a URI names: the `development` of a development
  * resource (development.js) or of a corpus index, with the requests its
  * marks were checked against and the entries of its requests, where it
- * keeps them.
+ * keeps them; its gaps are this one's too.
  */
 async function developmentFrom(uri) {
   const read = JSON.parse((await call('ReadResource', { uri }, 0)).text);
   const entry = read.development;
   if (entry === undefined || entry === null) throw new Error(`${uri}: this resource names no development`);
   for (const each of read.request_entries ?? []) requestEntries.push(each);
+  developmentGaps.push(...(read.gaps ?? []));
   return {
     packages: new Set(entry.packages),
     namespace: entry.namespace ?? undefined,
     transports: entry.transports,
     requested: new Set(entry.requested),
     verdicts: new Map(Object.entries(read.requests_checked ?? {})),
+    ...(read.modified_sources === undefined
+      ? {}
+      : { modified: { sources: read.modified_sources, markers: read.markers, dropped: read.dropped_requests } }),
     name: read.name,
     members: read.members ?? [],
   };
@@ -1772,14 +2026,12 @@ async function listEnhancements(readNames, known) {
         { object_type: 'PACKAGE', part: 'contents', package_names: [...development.packages], detail: 'full' },
           0,
         );
-        for (const listing of contents.packages ?? []) {
-          for (const item of listing.items ?? []) {
-            const type = String(item.object_type ?? '');
-            if (!type.startsWith('ENHO')) continue;
-            const name = String(item.object_name).toUpperCase();
-            types.set(name, type);
-            packages.set(name, typeof item.package === 'string' ? item.package : listing.package_name);
-          }
+        for (const item of contentsOf(contents, modificationGaps)) {
+          const type = String(item.object_type ?? '');
+          if (!type.startsWith('ENHO')) continue;
+          const name = String(item.object_name).toUpperCase();
+          types.set(name, type);
+          packages.set(name, typeof item.package === 'string' ? item.package : item.listed_in);
         }
       } catch (error) {
         modificationGaps.push({ code: 'contents_unread', message: String(error?.message ?? error) });
@@ -1852,7 +2104,7 @@ async function listEnhancements(readNames, known) {
 /**
  * The enhancement implementations the development holds: those that hook
  * the standard objects the walk reached one step outside it (HandlerGet
- * part enhancements per object), kept when they are in the development's
+ * part enhancements, one call), kept when they are in the development's
  * requests, or in its package hierarchy (their packages in one batch). Each
  * is a development unit, its source the bindings' or, where they carry none,
  * the read's by its name; with neither it is listed unread, a gap. The
@@ -1861,36 +2113,58 @@ async function listEnhancements(readNames, known) {
 async function readEnhancements(boundaries) {
   const kinds = { 'PROG/P': 'PROGRAM', 'CLAS/OC': 'CLASS', 'FUGR/F': 'FUNCTION_GROUP' };
   const hooked = boundaries.filter((object) => kinds[object.type] !== undefined);
-  const read = await inLanes(hooked, async (object, key) => {
-    try {
-      const answer = await call('HandlerGet', { object_type: kinds[object.type], object_name: object.name, part: 'enhancements', detail: 'medium' }, key);
-      return { found: (answer.enhancements ?? []).map((enhancement) => ({ object, enhancement })) };
-    } catch (error) {
-      return {
-        found: [],
-        gap: { object_type: object.type, object_name: object.name, code: 'enhancements_unread', message: String(error?.message ?? error) },
-      };
-    }
-  });
-  // The gaps in the objects' order, not the order their reads end in.
-  for (const each of read) {
-    if (each.gap !== undefined) modificationGaps.push(each.gap);
+  let listed = [];
+  if (hooked.length > 0) {
+    // One entry per object, in the order asked, an object SAP refused with its error.
+    const answer = await mcp.call(
+      'HandlerGet',
+      {
+        part: 'enhancements',
+        objects: hooked.map((object) => ({ object_type: kinds[object.type], object_name: object.name })),
+        detail: 'medium',
+      },
+      { session: 0 },
+    );
+    const entries = answer.isError ? undefined : JSON.parse(textOf(answer));
+    listed = hooked.map((object, at) => {
+      const entry = entries?.[at] ?? { error: `HandlerGet: ${answer.isError ? textOf(answer) : 'no answer'}` };
+      return { object, enhancements: entry.enhancements ?? [], error: entry.error };
+    });
+  }
+  for (const { object, error } of listed) {
+    if (error === undefined) continue;
+    modificationGaps.push({
+      object_type: object.type,
+      object_name: object.name,
+      code: 'enhancements_unread',
+      message: typeof error === 'string' ? error : JSON.stringify(error),
+    });
   }
   const requested = new Set(
     requestEntries.filter((entry) => entry.type === 'ENHO').map((entry) => entry.name),
   );
-  const all = read
-    .flatMap((each) => each.found)
-    .map((each) => ({ ...each, name: String(each.enhancement.name ?? '').toUpperCase() }));
+  // A plugin once, with every object it hooks and the source one of them gave.
+  const byName = new Map();
+  for (const { object, enhancements } of listed) {
+    for (const enhancement of enhancements) {
+      const name = String(enhancement.name ?? '').toUpperCase();
+      if (!byName.has(name)) byName.set(name, { name, hooks: [], source: undefined });
+      const each = byName.get(name);
+      const hooks = `${object.type} ${object.name}`;
+      if (!each.hooks.includes(hooks)) each.hooks.push(hooks);
+      if (!each.source) each.source = enhancement.sourceCode;
+    }
+  }
+  const all = [...byName.values()];
   const unknown = all.filter((each) => !requested.has(each.name));
   const packages = unknown.length === 0 ? new Map() : await packagesOf(unknown.map((each) => ({ type: 'ENHO', name: each.name })));
   const kept = all.filter(
     (each) => requested.has(each.name) || development.packages.has(String(packages.get(`ENHO ${each.name}`) ?? '').toUpperCase()),
   );
-  const answered = await inLanes(kept, async ({ object, enhancement, name }, key) => {
-    const changes = `${object.type} ${object.name}`;
+  const answered = await inLanes(kept, async ({ name, hooks, source }, key) => {
+    const [changes, ...others] = hooks;
     const pkg = packages.get(`ENHO ${name}`);
-    let text = enhancement.sourceCode;
+    let text = source;
     let why = 'the bindings of the object it hooks and the read by its name answered no source';
     if (!text) {
       try {
@@ -1899,18 +2173,35 @@ async function readEnhancements(boundaries) {
         why = `its source could not be read: ${String(error?.message ?? error)}`;
       }
     }
-    return text
-      ? { entry: await enhancementEntry(name, text, changes, pkg, key) }
-      : {
-          gap: { object_type: 'ENHO', object_name: name, code: 'enhancement_unread', message: why },
-          entry: await enhancementListed(name, 'ENHO/XHH', changes, pkg, [], key),
-        };
+    const entries = [
+      text
+        ? await enhancementEntry(name, text, changes, pkg, key)
+        : await enhancementListed(name, 'ENHO/XHH', changes, pkg, [], key),
+    ];
+    // Each further object it hooks is an entry of the index without code: the code is the first one's.
+    for (const other of others) entries.push(await enhancementAlso(name, other, entries[0], key));
+    return {
+      entries,
+      ...(text ? {} : { gap: { object_type: 'ENHO', object_name: name, code: 'enhancement_unread', message: why } }),
+    };
   });
   // The gaps in the plugins' order, not the order their reads end in.
   for (const each of answered) {
     if (each.gap !== undefined) modificationGaps.push(each.gap);
   }
-  return answered.map((each) => each.entry);
+  return answered.flatMap((each) => each.entries);
+}
+
+/** The entry of an enhancement for a further object it hooks, `changes`: `first` with the link to it and no unit. */
+async function enhancementAlso(name, changes, first, key) {
+  const description = `ENHO ${name} / object ${name}: enhancement of ${changes.slice(0, 4)} ${changes.slice(changes.indexOf(' ') + 1)} too`;
+  const uri = await write(
+    JSON.stringify({ object_type: 'ENHO/XHH', object_name: name, changes, code_uri: first.object.uri, elements: [], declarations: [], units: [] }),
+    description,
+    'application/json',
+    key,
+  );
+  return { ...first, changes, object: { ...first.object, uri, description, units: 0 }, units: [] };
 }
 
 /** A source code plugin's code, read by its name alone (HandlerGet ENHANCEMENT_IMPLEMENTATION). */
@@ -1922,6 +2213,24 @@ async function readHook(name, key) {
 
 const results = [];
 let development;
+
+/** Reads `objects`, each whole: the read ones; one that fails is a gap, and the others are read. */
+async function readWhole(objects) {
+  const before = await readBefore(objects);
+  const read = await inLanes(objects, async (object, key) => {
+    try {
+      return { item: object, depth: 0, ...(await readObject(object, key, false, before.get(objectKey(object)))) };
+    } catch (error) {
+      return { item: object, failed: String(error?.message ?? error) };
+    }
+  });
+  for (const { item, failed } of read) {
+    if (failed === undefined) continue;
+    walkGaps.push({ object_type: item.type, object_name: item.name, code: 'read_failed', message: failed });
+  }
+  return read.filter((each) => each.failed === undefined);
+}
+
 const byDepth = [];
 const unresolved = [];
 const walkGaps = [];
@@ -1978,15 +2287,17 @@ if (args.root !== undefined) {
       );
     }
     const follow = depthLimit === undefined || depth < depthLimit;
+    const developedAt = (object) => depth === 0 || inside(development, object);
+    const before = await readBefore(level.filter((object) => developedAt(object) || ownOfRoot(object)));
     const read = await inLanes(level, async (object, key) => {
-      const developed = depth === 0 || inside(development, object);
+      const developed = developedAt(object);
       // The root's logical database outside the development (and, for a
       // standard root, what the root calls) is read whole with the root, and
       // stays outside it (`own`).
       const own = !developed && ownOfRoot(object);
       try {
         return developed || own
-          ? { item: object, depth, boundary: false, ...(own ? { own } : {}), ...(await readObject(object, key, follow && (!own || followed(object)))) }
+          ? { item: object, depth, boundary: false, ...(own ? { own } : {}), ...(await readObject(object, key, follow && (!own || followed(object)), before.get(objectKey(object)))) }
           : { item: object, depth, boundary: true, ...(await readBoundary(object, key)) };
       } catch (error) {
         return { item: object, depth, failed: String(error?.message ?? error) };
@@ -2074,22 +2385,11 @@ if (args.root !== undefined) {
       notRead.push({ type: member.object_type, name: member.object_name, reason: 'no units of code read for this type' });
     }
   }
-  results.push(
-    ...(await inLanes(objects, async (object, key) => {
-      try {
-        return { item: object, depth: 0, ...(await readObject(object, key)) };
-      } catch (error) {
-        walkGaps.push({ object_type: object.type, object_name: object.name, code: 'read_failed', message: String(error?.message ?? error) });
-        return undefined;
-      }
-    })).filter((each) => each !== undefined),
-  );
+  results.push(...(await readWhole(objects)));
   results.push(...(await readModifications()));
   results.push(...(await listEnhancements(new Set(), new Set(results.map((each) => objectKey(each.item))))));
 } else {
-  results.push(
-    ...(await inLanes(objects, async (object, key) => ({ item: object, depth: 0, ...(await readObject(object, key)) }))),
-  );
+  results.push(...(await readWhole(objects)));
 }
 
 // Every object's package: the package listing's, a search hit's, else one
@@ -2098,7 +2398,9 @@ const missing = results.filter((each) => each.item.package === undefined).map((e
 const looked = missing.length === 0 ? new Map() : await packagesOf(missing);
 
 const units = results.flatMap((each) => each.units);
-const gaps = [...results.flatMap((each) => each.gaps), ...walkGaps, ...developmentGaps, ...modificationGaps];
+/** `gaps`, each once: a gap carried on from a resource may be found again here. */
+const distinctGaps = (gaps) => [...new Map(gaps.map((gap) => [JSON.stringify(gap), gap])).values()];
+const gaps = distinctGaps([...scopeGaps, ...results.flatMap((each) => each.gaps), ...walkGaps, ...developmentGaps, ...modificationGaps]);
 const candidates = results.flatMap((each) => each.candidates);
 
 const candidatesUri = await write(
@@ -2161,11 +2463,18 @@ function roleOf(each) {
   if (each.boundary !== true) return 'own';
   return `${ROLES_BY_TYPE[each.item.type] ?? 'object'} outside`;
 }
-/** An include's name from the address a segment names (…/<name>/source/main), else the address as it is. */
+/**
+ * An include's name from the address a segment names (…/<name>/source/main),
+ * a function group's main program SAPL<group>; else the address as it is.
+ */
 function includeName(address) {
   const parts = String(address).split('/');
   const at = parts.lastIndexOf('source');
-  return at > 0 ? decodeURIComponent(parts[at - 1]).toUpperCase() : String(address);
+  if (at < 1) return String(address);
+  const name = decodeURIComponent(parts[at - 1]).toUpperCase();
+  if (parts[at - 2] !== 'groups') return name;
+  const cut = name.lastIndexOf('/') + 1;
+  return `${name.slice(0, cut)}SAPL${name.slice(cut)}`;
 }
 /** The includes an object's units are read from, by name, in their order. */
 const includesOf = (each) => [

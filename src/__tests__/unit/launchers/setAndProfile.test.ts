@@ -146,6 +146,19 @@ const scriptNameNow = (text: string): string =>
 const ADDED_READS = ['HandlerRepository', 'HandlerVersionHistory'];
 
 /**
+ * The tools opened to scripts on purpose since the record (owner,
+ * 2026-12-20): the read envelopes and compact's batch, which a run holds as
+ * its own. The comparison expects the envelopes wherever a script reaches
+ * core's reads, the batch wherever the binary served it.
+ */
+const ENVELOPE_TOOLS = [
+  'CreateReadEnvelope',
+  'DiscardReadEnvelope',
+  'ExecuteReadEnvelope',
+  'ListReadEnvelopes',
+];
+
+/**
  * The prompts of the task pages that went on purpose since the record (owner,
  * 2026-12-20): each use case has its own prompt instead.
  */
@@ -270,7 +283,11 @@ function former(kind: string, transport: Transport, system: System): Names {
   assert.ok(instructions !== undefined);
   return {
     tools: list(launch.tools),
-    scriptTools: list(launch.scriptTools),
+    scriptTools: joined(
+      list(launch.scriptTools),
+      list(launch.scriptTools).includes('GetClass') ? ENVELOPE_TOOLS : [],
+      list(launch.tools).filter((name) => name === 'HandlerBatch'),
+    ),
     prompts: joined(
       without(list(launch.prompts), GONE_PROMPTS).map(scriptNameNow),
       useCasePrompts(kind, system),

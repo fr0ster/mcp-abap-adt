@@ -75,7 +75,6 @@ import {
   AdtHeaderPairs,
   type AdtHeaderPort,
 } from '../lib/adtHeaders/AdtHeaderPairs.js';
-import { asRecordedCall } from '../lib/adtHeaders/scope.js';
 import {
   adtSystemKey,
   withoutTrailingSlashes,
@@ -89,10 +88,7 @@ import {
   readGuarded,
 } from '../lib/auth/failures.js';
 import {
-  batchNotRecordableWords,
   batchNotServedWords,
-  batchWholeChainWords,
-  envelopeNotRecordableWords,
   RESOURCE_STORE_UNAVAILABLE_WORDS,
   ServerRefusal,
   serverRefusalOf,
@@ -124,38 +120,20 @@ import {
   createBatchAvailability,
 } from '../lib/batch/availability.js';
 import { isEnvelopeTool, runsBesideBatch } from '../lib/batch/batchTools.js';
-import { batchEntries, eligible, whenHolds } from '../lib/batch/eligibility.js';
+import { batchEntries, whenHolds } from '../lib/batch/eligibility.js';
 import {
   envelopedDescription,
   envelopeSurfaceOf,
 } from '../lib/batch/envelopeSurface.js';
-import {
-  type EnvelopeCall,
-  envelopeTarget,
-  recordOf,
-} from '../lib/batch/envelopeTools.js';
-import type {
-  BatchAnswer,
-  InstanceBatch,
-  OpenBatch,
-} from '../lib/batch/InstanceBatch.js';
-import type {
-  Envelope,
-  InstanceEnvelopes,
-} from '../lib/batch/InstanceEnvelopes.js';
+import type { InstanceBatch } from '../lib/batch/InstanceBatch.js';
+import type { InstanceEnvelopes } from '../lib/batch/InstanceEnvelopes.js';
 import { partsPerEnvelopeOf } from '../lib/batch/phases.js';
-import {
-  batchTarget,
-  createRecorder,
-  untilSent,
-} from '../lib/batch/recorder.js';
 import {
   envelopeSentence,
   OUTSIDE_BATCH_SENTENCE,
   withBatchSentence,
 } from '../lib/batch/sentence.js';
 import { CompactBackgroundRunHandlersGroup } from '../lib/compact/backgroundRuns/group.js';
-import { isMessageClassType } from '../lib/compact/compactObjectTypes.js';
 import { CompactScriptRunHandlersGroup } from '../lib/compact/scriptRuns/group.js';
 import {
   readOnlyHintAnnotations,
@@ -168,23 +146,21 @@ import {
   admitOnKind,
   createAbapConnection,
   systemKindOf,
-  withSystemKindOf,
 } from '../lib/connectionFactory.js';
-import { isRfcConnection, requestsInFlightOf } from '../lib/connectionKind.js';
+import { requestsInFlightOf } from '../lib/connectionKind.js';
 import { heldCredential } from '../lib/credentialSources.js';
 import {
   createDebuggerInstance,
   type DebuggerInstance,
 } from '../lib/debugger/DebuggerInstance.js';
 import type { BreakpointConflict } from '../lib/debugger/ids.js';
-import {
-  isDebuggerOwnConnectionTool,
-  recordableInDebugBatch,
-} from '../lib/debugger/ownConnectionTools.js';
+import { recordableInDebugBatch } from '../lib/debugger/ownConnectionTools.js';
 import {
   batchable,
   librarySection,
   partsOfDescription,
+  sessionKeyHeld,
+  stateHandleAnswered,
   toolDescription,
   withParallelCallsNote,
   withScriptRunsParallelNote,
@@ -437,6 +413,7 @@ import {
   rawRefusal,
   type SiteTool,
 } from './admission/admitAndExecute.js';
+import { RecordedCalls } from './admission/recordedCalls.js';
 import type {
   ConnectionContext,
   ResolvedConnection,
@@ -895,6 +872,8 @@ export abstract class BaseMcpServer extends McpServer {
    * envelope tools answer `envelopes_unavailable`.
    */
   protected readonly envelopes: InstanceEnvelopes | undefined;
+  /** The recording into this instance's open batch and envelopes. */
+  private readonly recordedCalls: RecordedCalls;
   /**
    * Whether the groups registered last serve the communication batch
    * (an entry marked `communicationBatch`): a set without it has no batch
@@ -1525,6 +1504,19 @@ export abstract class BaseMcpServer extends McpServer {
     if (this.envelopes !== undefined) this.state.attach(this.envelopes);
     this.heldLocks = options.heldLocks ?? new HeldLocks();
     this.state.attach(this.heldLocks);
+    this.recordedCalls = new RecordedCalls({
+      batch: () => this.batch,
+      envelopes: () => this.envelopes,
+      heldLocks: () => this.heldLocks,
+      sessionKey: () => this.callSessionKey(),
+      searchStrategies: () => this.searchStrategies(),
+      inHeldFlow: (holds, connection, fn) =>
+        this.inHeldFlow(holds, connection, fn),
+      statedContextOf: (connection) => this.statedContextOf(connection),
+      refusalAnswer: (error) => this.refusalAnswer(error),
+      structured: (tool) =>
+        this.siteTools.get(tool)?.outputSchema !== undefined,
+    });
     this.longSession = options.longSession;
     if (this.longSession !== undefined) this.state.attach(this.longSession);
     // Its own registry ends the session state of the stores it knows: the
@@ -4385,6 +4377,8 @@ export abstract class BaseMcpServer extends McpServer {
     if (scriptGroups !== undefined) {
       // The script's map: the same site tools, registered with nothing —
       // tools/list, the prompts and a direct call see the model's alone.
+      const recordsInBatch =
+        this.batch !== undefined && servesBatchIn(scriptGroups);
       const flags = {
         servesEnvelopes: servesEnvelopesIn(scriptGroups),
         served: servedNames(scriptGroups),
@@ -4401,7 +4395,7 @@ export abstract class BaseMcpServer extends McpServer {
             name,
             viewToolOf(
               name,
-              tool.listed.description,
+              this.modelDescriptionOf(tool, recordsInBatch),
               tool.site.inputSchema,
               tool.listed.search,
               tool.listed.outputSchema,
@@ -4419,7 +4413,7 @@ export abstract class BaseMcpServer extends McpServer {
   }
 
   /**
-   * The description the model's registration lists `tool` with: the
+   * The description a view lists `tool` with, the model's and the script's: the
    * variant's, with its batch sentence where `sentenced` and the tool does
    * not run beside the batch, and its envelope sentence where it stands
    * beside the read envelopes.
@@ -4718,28 +4712,6 @@ export abstract class BaseMcpServer extends McpServer {
     ];
   }
 
-  /**
-   * Whether a call of `tool` meets an open batch: a batch is open and `tool`
-   * is neither a batch tool nor a long-session tool — those run beside it,
-   * at once, never recorded (`runsBesideBatch`).
-   */
-  private batchOpenFor(tool: string): boolean {
-    return (
-      this.batch !== undefined &&
-      this.batch.mode() !== 'off' &&
-      !runsBesideBatch(tool)
-    );
-  }
-
-  /** Whether a call of `tool` meets the open debugger batch as a debugger tool. */
-  private inDebuggerBatch(tool: string): boolean {
-    return (
-      this.batch !== undefined &&
-      this.batch.mode() === 'debugger' &&
-      isDebuggerOwnConnectionTool(tool)
-    );
-  }
-
   /** A failure answered as a tool's: through the failure reader, else `return_error`. */
   private refusalAnswer(error: unknown): {
     content: { type: 'text'; text: string }[];
@@ -4750,397 +4722,6 @@ export abstract class BaseMcpServer extends McpServer {
       return answerRead(read);
     }
     return return_error(error);
-  }
-
-  /**
-   * A call in its turn while a batch is open (spec §4.1). Refused — thrown
-   * as the server's refusal, answered by the caller — unless the open
-   * batch is a communication batch that admits it: a tool that works on a
-   * connection of its own (a debugger tool, a background run) or a call
-   * that holds no turn is not served; a listed long read given
-   * `background: true` is refused `batch_no_background` (without it, it is
-   * recorded); a call no entry of the eligibility table
-   * admits — read on the arguments the handler receives, over the kind of
-   * the instance's connection — is refused `batch_not_recordable`. A refusal
-   * takes no number.
-   *
-   * Admitted, the handler runs on a recorder over the batch connection, in
-   * the call's scopes but under the batch's signal, and the call waits until
-   * it has recorded everything it sends before an answer, or settled. It
-   * answers nothing (`{ content: [] }`) once it recorded; the handler goes on
-   * and builds its answer when the batch end settles its parts — the answer of
-   * its number. A handler that settled without recording answers its own
-   * answer, with no number — or, when its request was of another session
-   * kind than the batch holds, the refusal `batch_other_kind` (every batch
-   * end sends one envelope). The late-bound target points at the call's
-   * connection for its turn.
-   */
-  private async recordCall(call: {
-    tool: string;
-    call: HandlerEntry['call'];
-    context: HandlerContext;
-    args: ToolArgs;
-    /** A listed long read whose call stated `background: true`. */
-    askedBackground: boolean;
-    holdsFlow: boolean;
-    runsInBackground: boolean;
-    system: ResolvedSystemContext | undefined;
-    signal: AbortSignal;
-  }): Promise<CallAnswer> {
-    const owner = this.batch;
-    const open = owner?.opened();
-    const notServed = () =>
-      new ServerRefusal('batch_not_recordable', batchNotServedWords(call.tool));
-    if (owner === undefined || open === undefined) throw notServed();
-    // The debugger batch records the operations of spec §7's table alone,
-    // each at the stop it was opened on — the ABAP stop or the AMDP break;
-    // every other call is refused.
-    if (owner.mode() === 'debugger') {
-      if (
-        !recordableInDebugBatch(call.tool, call.args, open.debuggee ?? 'abap')
-      )
-        throw notServed();
-      throwIfRequestAborted(call.signal);
-      return this.runRecorded(call, owner, open);
-    }
-    if (owner.mode() !== 'communication') throw notServed();
-    if (
-      !call.holdsFlow ||
-      call.runsInBackground ||
-      isDebuggerOwnConnectionTool(call.tool)
-    ) {
-      throw notServed();
-    }
-    if (call.askedBackground) {
-      throw new ServerRefusal('batch_no_background');
-    }
-    const connection = call.context.connection;
-    const kind = isRfcConnection(connection) ? 'rfc' : 'http';
-    if (!eligible(call.tool, call.args, kind, 'compact').ok) {
-      const objectType = call.args.object_type;
-      throw new ServerRefusal(
-        'batch_not_recordable',
-        typeof objectType === 'string' && isMessageClassType(objectType)
-          ? batchWholeChainWords(call.tool, objectType)
-          : batchNotRecordableWords(call.tool),
-      );
-    }
-    throwIfRequestAborted(call.signal);
-    return this.runRecorded(call, owner, open);
-  }
-
-  /**
-   * An admitted call recorded: its handler runs on a per-call recorder over
-   * `open`'s batch connection, in the call's scopes but under the batch's
-   * signal, and the call waits until it has recorded everything it sends
-   * before an answer, or settled (`recordCall`). A communication batch's
-   * late-bound target points at the call's connection for its turn.
-   */
-  private async runRecorded(
-    call: {
-      tool: string;
-      call: HandlerEntry['call'];
-      context: HandlerContext;
-      args: ToolArgs;
-      holdsFlow: boolean;
-      system: ResolvedSystemContext | undefined;
-    },
-    owner: InstanceBatch,
-    open: OpenBatch,
-  ): Promise<CallAnswer> {
-    const connection = call.context.connection;
-    // The handler's promise, known only once it is started; its number is
-    // taken at its first request, possibly before. Boxed: a promise resolved
-    // with the handler's promise would adopt it, and a handler that throws
-    // would then reject the answer instead of reaching `recordedAnswer`.
-    let started: (started: { handler: Promise<ToolResultLike> }) => void =
-      () => {};
-    const handlerStarted = new Promise<{ handler: Promise<ToolResultLike> }>(
-      (resolve) => {
-        started = resolve;
-      },
-    );
-    const recorder = createRecorder(
-      batchTarget(open.connection, owner),
-      (number) => {
-        open.recorded.push({
-          number,
-          parts: () => recorder.parts(),
-          // Read by its number: the handler, waiting at its first request,
-          // meets its parts now and builds the number's answer.
-          resume: () =>
-            handlerStarted.then(({ handler }) => {
-              recorder.release();
-              return this.recordedAnswer(
-                number,
-                handler,
-                owner,
-                () => recorder.rawParts(),
-                () => recorder.otherKind(),
-              );
-            }),
-        });
-      },
-      call.tool,
-    );
-    const recordedContext: HandlerContext = {
-      // An envelope reads whole: a 304 inside a multipart answer is not
-      // measured (docs/architecture/ARCHITECTURE.md, "Transport Servers").
-      ...withoutReadBuffer(call.context),
-      // The server's own, whatever the recorded call's context carried.
-      ...this.searchStrategies(),
-      // The call's connection's kind, as the server declared it for it.
-      connection: withSystemKindOf(recorder, connection),
-      // The debug sessions are bound to the call's own context, whose
-      // connection outlives the batch (`requireDebugger`).
-      ...(owner.mode() === 'debugger' ? { recordedFrom: call.context } : {}),
-      // Its number is read later: a lock it answers is held only while the
-      // SAP session its envelope went out on is still the instance's.
-      heldLocks: this.heldLocks.heldIn(() => open.lockSession),
-    };
-    open.target?.point(connection);
-    try {
-      let handler: Promise<ToolResultLike>;
-      try {
-        handler = Promise.resolve(
-          this.inHeldFlow(call.holdsFlow, connection, () =>
-            runWithRequestSignal(owner.signal(), () =>
-              withDestinationSystemContext(
-                this.statedContextOf(connection),
-                () =>
-                  withKnownSystemContext(call.system, () =>
-                    asRecordedCall(() =>
-                      callHandler(call.call, recordedContext, call.args),
-                    ),
-                  ),
-              ),
-            ),
-          ),
-        );
-      } catch (error) {
-        handler = Promise.reject(error);
-      }
-      // It never rejects unhandled: its answer is read by its number, or
-      // below when it recorded nothing.
-      handler.catch(() => undefined);
-      started({ handler });
-      await untilSent(handler, recorder);
-      // A request of another session kind than the batch holds: refused
-      // before it was recorded, whatever the handler made of it. With no
-      // part recorded the call has no number; with an earlier part recorded
-      // the words name its number, and that number answers the refusal too.
-      const otherKind = recorder.otherKind();
-      if (otherKind !== undefined) throw otherKind;
-      if (recorder.number() !== undefined)
-        return {
-          content: [],
-          ...(this.siteTools.get(call.tool)?.outputSchema === undefined
-            ? {}
-            : {
-                structuredContent: {
-                  answer: { kind: 'batch_recorded', data: {} },
-                },
-              }),
-        };
-      // Settled without recording: nothing went into an envelope.
-      const result = await handler;
-      return plainToolAnswer({ result });
-    } finally {
-      open.target?.point(undefined);
-    }
-  }
-
-  /**
-   * A call recorded into its envelope (spec §5.2, §5.3), in its turn. The
-   * tool is admitted for the core set with these arguments over this
-   * connection kind, the call holds the flow, runs in no background and is
-   * no debugger tool — else `envelope_not_recordable`, nothing recorded. Its
-   * handler runs on a recorder over the envelope, its waits racing the
-   * call's own signal; the call answers `{ envelope_handle, number }` once
-   * it recorded, its own answer when it settled without recording, the
-   * refusal when the envelope refused a part (another session kind, a
-   * second node structure).
-   */
-  private async recordIntoEnvelope(call: {
-    tool: string;
-    call: HandlerEntry['call'];
-    context: HandlerContext;
-    args: ToolArgs;
-    holdsFlow: boolean;
-    runsInBackground: boolean;
-    system: ResolvedSystemContext | undefined;
-    handle: string;
-  }): Promise<CallAnswer> {
-    const owner = this.envelopes;
-    if (owner === undefined) {
-      throw new ServerRefusal('envelopes_unavailable');
-    }
-    const envelope = owner.find(call.handle, this.callSessionKey());
-    const connection = call.context.connection;
-    const kind = isRfcConnection(connection) ? 'rfc' : 'http';
-    if (
-      !call.holdsFlow ||
-      call.runsInBackground ||
-      isDebuggerOwnConnectionTool(call.tool) ||
-      !eligible(call.tool, call.args, kind, 'core').ok
-    ) {
-      throw new ServerRefusal(
-        'envelope_not_recordable',
-        envelopeNotRecordableWords(call.tool),
-      );
-    }
-    const controller = envelope.callSignal();
-    let started: (started: { handler: Promise<ToolResultLike> }) => void =
-      () => {};
-    const handlerStarted = new Promise<{ handler: Promise<ToolResultLike> }>(
-      (resolve) => {
-        started = resolve;
-      },
-    );
-    const recorder = createRecorder(
-      envelopeTarget(envelope, controller.signal, owner.keepRawParts),
-      (number) => {
-        const recorded: EnvelopeCall = {
-          number,
-          resume: () =>
-            handlerStarted.then(({ handler }) => {
-              recorder.release();
-              return this.recordedAnswer(
-                number,
-                handler,
-                owner,
-                () => recorder.rawParts(),
-                () => recorder.otherKind(),
-              );
-            }),
-          letGo: () => controller.abort(),
-          refusal: () => recorder.otherKind(),
-        };
-        recordOf(envelope).calls.push(recorded);
-      },
-      call.tool,
-    );
-    const recordedContext: HandlerContext = {
-      // An envelope reads whole (docs/architecture/ARCHITECTURE.md, "Transport Servers").
-      ...withoutReadBuffer(call.context),
-      ...this.searchStrategies(),
-      connection: withSystemKindOf(recorder, connection),
-    };
-    let handler: Promise<ToolResultLike>;
-    try {
-      handler = Promise.resolve(
-        this.inHeldFlow(call.holdsFlow, connection, () =>
-          runWithRequestSignal(controller.signal, () =>
-            withDestinationSystemContext(this.statedContextOf(connection), () =>
-              withKnownSystemContext(call.system, () =>
-                asRecordedCall(() =>
-                  callHandler(call.call, recordedContext, call.args),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    } catch (error) {
-      handler = Promise.reject(error);
-    }
-    handler.catch(() => undefined);
-    started({ handler });
-    await untilSent(handler, recorder);
-    const refused = recorder.otherKind();
-    if (refused !== undefined) throw refused;
-    const number = recorder.number();
-    if (number !== undefined) {
-      const data: EnvelopeRecordedArm['data'] = {
-        envelope_handle: call.handle,
-        number,
-      };
-      return {
-        ...(this.siteTools.get(call.tool)?.outputSchema === undefined
-          ? {}
-          : {
-              structuredContent: {
-                answer: { kind: 'envelope_recorded', data },
-              },
-            }),
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify(data),
-          },
-        ],
-      };
-    }
-    // Settled without recording: nothing went into the envelope.
-    const result = await handler;
-    return plainToolAnswer({ result });
-  }
-
-  /**
-   * A recorded call's answer under its number, built when the number is
-   * first read: the tool's answer its handler, resumed then, built from all
-   * its parts, as this wrapper answers a tool — its
-   * content, `isError` when it failed; a throw read by the failure reader,
-   * else `return_error`. A call a part of which was refused for its session
-   * kind (`otherKind`) answers that refusal, whatever its handler built.
-   * Never rejects.
-   */
-  private async recordedAnswer(
-    number: number,
-    handler: Promise<ToolResultLike>,
-    owner: { readonly keepRawParts: boolean },
-    rawParts: () => BatchAnswer['raw'],
-    otherKind: () => ServerRefusal | undefined,
-  ): Promise<BatchAnswer> {
-    let answer: Pick<BatchAnswer, 'content' | 'isError' | 'structuredContent'>;
-    try {
-      const result = await handler;
-      const refused = otherKind();
-      if (refused !== undefined) throw refused;
-      answer = plainToolAnswer({ result });
-    } catch (error) {
-      answer = this.refusalAnswer(otherKind() ?? error);
-    }
-    return {
-      number,
-      ...answer,
-      ...(owner.keepRawParts ? { raw: rawParts() } : {}),
-    };
-  }
-
-  /** An arriving execute's envelope, reserved for it; or its refusal (spec §6.1 step 1). */
-  private reserveEnvelope(
-    handle: unknown,
-  ): { envelope: Envelope } | { refused: unknown } {
-    const owner = this.envelopes;
-    if (owner === undefined) {
-      return { refused: new ServerRefusal('envelopes_unavailable') };
-    }
-    try {
-      return {
-        envelope: owner.reserve(
-          typeof handle === 'string' ? handle : '',
-          this.callSessionKey(),
-        ),
-      };
-    } catch (error) {
-      return { refused: error };
-    }
-  }
-
-  /**
-   * The read envelopes of a call's context: the owner, and the key of the
-   * long session the call runs in (spec §6) — the session alone, whatever
-   * credential headers the request carries; `undefined` outside a long
-   * session. Nothing without an owner.
-   */
-  private envelopeContext(): Pick<HandlerContext, 'envelopes' | 'envelopeKey'> {
-    const owner = this.envelopes;
-    if (owner === undefined) return {};
-    return {
-      envelopes: owner,
-      envelopeKey: () => this.callSessionKey(),
-    };
   }
 
   /**
@@ -5165,7 +4746,7 @@ export abstract class BaseMcpServer extends McpServer {
         state: this.state,
         debugger: () => this.takeDebugger(),
         ...(this.batch !== undefined ? { batch: this.batch } : {}),
-        ...this.envelopeContext(),
+        ...this.recordedCalls.envelopeContext(),
         ...this.searchStrategies(),
         heldLocks: this.heldLocks,
         ...this.readBufferContext(),
@@ -5306,7 +4887,12 @@ export abstract class BaseMcpServer extends McpServer {
       for (const [name, site] of scriptSites) {
         const tool = scriptViews.get(name);
         if (tool !== undefined && scriptEligible(site.entry)) {
-          script.push(tool);
+          const description = scriptDescription(tool.description);
+          script.push(
+            description === tool.description
+              ? tool
+              : redescribed(tool, description),
+          );
         }
       }
     }
@@ -5380,7 +4966,11 @@ export abstract class BaseMcpServer extends McpServer {
     // runs in the call; an explicit `true` there was refused before
     // (`long_session_required`), never converted.
     if (!this.callInLongSession()) return false;
-    if (this.batchOpenFor(tool) && !this.inDebuggerBatch(tool)) return false;
+    if (
+      this.recordedCalls.batchOpenFor(tool) &&
+      !this.recordedCalls.inDebuggerBatch(tool)
+    )
+      return false;
     return background;
   }
 
@@ -5587,6 +5177,17 @@ export abstract class BaseMcpServer extends McpServer {
         requestContext,
         adtHeaders: this.adtHeadersOf(connection),
         batchAvailability: this.batchAvailabilityOf(connection),
+        ...(this.batch === undefined
+          ? {}
+          : { batch: { keepRawParts: this.batch.keepRawParts } }),
+        ...(this.envelopes === undefined
+          ? {}
+          : {
+              envelopes: {
+                keepRawParts: this.envelopes.keepRawParts,
+                openEnvelopes: this.envelopes.openEnvelopes,
+              },
+            }),
         readFailure: this.failureReader(),
         openConnection: async (born) => {
           // Each session's a new object of its own: the host's
@@ -5841,18 +5442,7 @@ export abstract class BaseMcpServer extends McpServer {
         servedOn: (connection) => this.abapGitServedOn(connection),
         endpoints: () => this.abapGitEndpointsOfCall(),
       },
-      envelopes: {
-        context: () => this.envelopeContext(),
-        reserve: (handle) => this.reserveEnvelope(handle),
-        release: (envelope) => this.envelopes?.release(envelope),
-        record: (call) => this.recordIntoEnvelope(call),
-      },
-      batch: {
-        owner: this.batch,
-        openFor: (tool) => this.batchOpenFor(tool),
-        inDebuggerBatch: (tool) => this.inDebuggerBatch(tool),
-        record: (call) => this.recordCall(call),
-      },
+      ...this.recordedCalls.sites(),
       background: {
         requested: (args) => this.backgroundRequested(args),
         longReadInBackground: (tool, args) =>
@@ -6011,7 +5601,7 @@ export abstract class BaseMcpServer extends McpServer {
             leaveFlow = await this.enterMainFlow(signal);
             // A registry's own tool is not served while a batch is open: it
             // is no batch tool, and nothing proves it records.
-            if (this.batchOpenFor(name)) {
+            if (this.recordedCalls.batchOpenFor(name)) {
               throw new ServerRefusal(
                 'batch_not_recordable',
                 batchNotServedWords(name),
@@ -6379,14 +5969,19 @@ export function servedDescription(
       });
 }
 
-export { envelopedDescription };
-
 /**
- * `context` without its read buffer: a recorded call's connection is an
- * envelope (a batch view), and an envelope reads whole
- * (docs/architecture/ARCHITECTURE.md, "Transport Servers").
+ * `description` as a script reads it: a state the model's calls carry on by
+ * a `state_handle` is, in a run, its session key's.
  */
-function withoutReadBuffer(context: HandlerContext): HandlerContext {
-  const { readBuffer: _envelopeReadsWhole, ...rest } = context;
-  return rest;
+export function scriptDescription(description: string): string {
+  const parts = partsOfDescription(description);
+  if (parts?.notes?.includes(stateHandleAnswered) !== true) return description;
+  return toolDescription({
+    ...parts,
+    notes: parts.notes.map((note) =>
+      note === stateHandleAnswered ? sessionKeyHeld : note,
+    ),
+  });
 }
+
+export { envelopedDescription };

@@ -4,7 +4,7 @@
  * with call sites; stores it in a session resource, returns its URI.
  * @input {
  *   "type": "object",
- *   "description": "The reverse dependency graph — the impact of a development: what uses the objects of a corpus, or of a list of targets, and what uses those, up to the full closure; each use with its using object, its package, and the include, line and statement it is on.",
+ *   "description": "The reverse dependency graph — the impact of a development: what uses the objects of a corpus, or of a list of targets, and what uses those, up to the full closure; each use with its using object, its package, and the include, line and statement it is on. The users are SAP's where-used list; a line is found by the target's name in the user's source, so an indirect use, through a variable of the target's type, is not listed beside it. Where the source does not name the target the lines are SAP's.",
  *   "properties": {
  *     "index": {"type": "string", "description": "With index: the URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets."},
  *     "targets": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search)."},
@@ -18,7 +18,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URI of the graph resource and its counts. The graph is JSON { targets, development, nodes, edges, gaps, by_depth } (by_depth: the targets and users of each hop), each edge { target, user, package, include, line, statement }; read it with ReadResource. The judgement of the impact is the reader's. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URI of the graph resource and its counts. The graph is JSON { targets, development, lines, nodes, edges, gaps, by_depth } (lines: how the lines were found; by_depth: the targets and users of each hop), each edge { target, user, package, include, line, statement, element, found_by }: found_by 'name' (the line names the target), 'sap' (SAP's own line; with an element, a method, its number may count from there) or null (a use not in code, or a gap); read it with ReadResource. The judgement of the impact is the reader's. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "targets": {"type": "integer"},
@@ -34,6 +34,24 @@
  * }
  * @calls ReadResource
  * @calls GetWhereUsed
+ * @calls [CreateReadEnvelope]
+ * @calls [ExecuteReadEnvelope]
+ * @calls [GetClass]
+ * @calls [GetInterface]
+ * @calls [GetProgram]
+ * @calls [GetInclude]
+ * @calls [GetFunctionGroup]
+ * @calls [GetFunctionInclude]
+ * @calls [GetFunctionModule]
+ * @calls [GetLocalDefinitions]
+ * @calls [GetLocalTypes]
+ * @calls [GetLocalMacros]
+ * @calls [GetLocalTestClass]
+ * @calls [GetTypeGroup]
+ * @calls [GetDdl]
+ * @calls [GetBehaviorDefinition]
+ * @calls [GetMetadataExtension]
+ * @calls [GetServiceDefinition]
  * @calls DescribeByList
  * @calls GetPackage
  * @calls ReadTransportObjects
@@ -62,9 +80,8 @@ function textOf(answer) {
     .join('\n');
 }
 
-/** A tool's answer: its structured data, else its text as JSON. Throws on an error. */
-async function call(tool, input, key) {
-  const answer = await mcp.call(tool, input, { session: key });
+/** The data of `tool`'s answer: the structured data, else its text as JSON. Throws on an error. */
+function dataOf(tool, answer) {
   if (answer.isError) throw new Error(`${tool}: ${textOf(answer)}`);
   const structured = answer.structuredContent?.answer;
   if (structured !== undefined && structured.kind !== 'unstructured') {
@@ -75,6 +92,9 @@ async function call(tool, input, key) {
   }
   return JSON.parse(textOf(answer));
 }
+
+/** The data of one call of `tool` on session key `key`. Throws on an error. */
+const call = async (tool, input, key) => dataOf(tool, await mcp.call(tool, input, { session: key }));
 
 /** Runs `work(item, key)` over `items` on keys 0..parallel-1; results in order. */
 async function inLanes(items, work) {
@@ -279,7 +299,7 @@ async function mainPackageOf(name) {
 /** `roots` with all their subpackages, each package read once, the reads of one level in parallel. */
 async function hierarchyOf(roots) {
   const all = new Set();
-  let level = roots.filter((name) => !all.has(name));
+  let level = [...new Set(roots)];
   for (const name of level) all.add(name);
   while (level.length > 0) {
     const facts = await inLanes(level, (name, key) => packageOf(name, key));
@@ -308,36 +328,72 @@ function namespaceOf(name) {
   return undefined;
 }
 
-/** Every entry of the development's requests, as they list it: { pgmid, type, name, request }. */
+/** Every entry of the development's requests, as they list it: { pgmid, type, name, request, task? }. */
 const requestEntries = [];
 
+/** The gaps of a transport's answer `read`: each object SAP lists without a name or a type. */
+function incompleteOf(read, number) {
+  return (read.incomplete_objects ?? []).map((entry) => ({
+    transport: number,
+    code: 'incomplete_object',
+    message: `SAP lists an object without its name or its type: ${JSON.stringify(entry)}`,
+  }));
+}
+
 /**
- * The objects of a transport, as the corpus reads them: { objects, entries },
- * each object { type, name }, a function module's group found by a search;
- * `entries` the request's entries as it lists them.
+ * The objects of the transports `numbers`, as the corpus reads them: for
+ * each, in order, { objects, entries, gaps } — each object { type, name }, a
+ * function module's group found by a search, one for the modules of all;
+ * `entries` the request's entries as it lists them; `gaps` what it lists
+ * nameless, each function module whose group was not found, or why the
+ * request itself was not read.
  */
-async function transportObjects(number, key) {
-  const read = await call(
-    'ReadTransportObjects',
-    { transport_number: number, detail: 'medium' },
-    key,
+async function transportsObjects(numbers) {
+  const answers = await inLanes(numbers, async (number, key) =>
+    settled(
+      'ReadTransportObjects',
+      await mcp.call('ReadTransportObjects', { transport_number: number, detail: 'medium' }, { session: key }),
+    ),
   );
-  const objects = [];
-  const entries = [];
-  for (const entry of read.objects ?? []) {
-    const pgmid = String(entry.pgmid ?? 'R3TR').toUpperCase();
-    const type = String(entry.type ?? '').toUpperCase();
-    const name = String(entry.name ?? '').toUpperCase();
-    entries.push({ pgmid, type, name, request: number });
-    if (pgmid === 'R3TR' && READ_TYPES[type] !== undefined) objects.push({ type: READ_TYPES[type], name });
-    else if (pgmid === 'LIMU' && CLASS_PARTS.has(type)) objects.push({ type: 'CLAS/OC', name: name.slice(0, 30).trim() });
-    else if (pgmid === 'LIMU' && type === 'FUNC') objects.push({ type: 'FUNC', name });
-  }
-  const functions = objects.filter((object) => object.type === 'FUNC');
-  for (const answer of await resolveAll(functions.map((object) => ({ how: 'function', name: object.name })))) {
-    if (answer.target !== undefined) objects.push({ type: answer.target.type, name: answer.target.name });
-  }
-  return { objects: objects.filter((object) => object.type !== 'FUNC'), entries };
+  const transports = answers.map(({ read, failed }, at) => {
+    const number = numbers[at];
+    if (read === undefined) {
+      return { objects: [], functions: [], entries: [], gaps: [{ transport: number, code: 'transport_unread', message: failed }] };
+    }
+    const objects = [];
+    const functions = [];
+    const entries = [];
+    for (const entry of read.objects ?? []) {
+      const pgmid = String(entry.pgmid ?? 'R3TR').toUpperCase();
+      const type = String(entry.type ?? '').toUpperCase();
+      const name = String(entry.name ?? '').toUpperCase();
+      entries.push({ pgmid, type, name, request: number, ...(entry.task ? { task: String(entry.task).toUpperCase() } : {}) });
+      if (pgmid === 'R3TR' && READ_TYPES[type] !== undefined) objects.push({ type: READ_TYPES[type], name });
+      else if (pgmid === 'LIMU' && CLASS_PARTS.has(type)) objects.push({ type: 'CLAS/OC', name: name.slice(0, 30).trim() });
+      else if (pgmid === 'LIMU' && type === 'FUNC') functions.push(name);
+    }
+    return { objects, functions, entries, gaps: incompleteOf(read, number) };
+  });
+  const names = [...new Set(transports.flatMap((each) => each.functions))];
+  const groups = new Map(
+    (await resolveAll(names.map((name) => ({ how: 'function', name })))).map((answer) => [answer.wanted.name, answer]),
+  );
+  return transports.map(({ objects, functions, entries, gaps }, at) => {
+    for (const name of functions) {
+      const { target, failed } = groups.get(name);
+      if (target !== undefined) objects.push({ type: target.type, name: target.name });
+      else {
+        gaps.push({
+          transport: numbers[at],
+          object_type: 'LIMU FUNC',
+          object_name: name,
+          code: 'function_group_unread',
+          message: failed ?? 'its function group was not found',
+        });
+      }
+    }
+    return { objects, entries, gaps };
+  });
 }
 
 /**
@@ -360,20 +416,14 @@ async function developmentOf(root, given) {
     packages = new Set();
   }
   const transports = Array.isArray(given?.transports)
-    ? given.transports.map((number) => String(number).toUpperCase())
+    ? [...new Set(given.transports.map((number) => String(number).toUpperCase()))]
     : await transportsOf(root);
   const requested = new Set();
-  const read = await inLanes(transports, async (number, key) => {
-    try {
-      return await transportObjects(number, key);
-    } catch (error) {
-      return { objects: [], entries: [], gap: { transport: number, code: 'transport_unread', message: String(error?.message ?? error) } };
-    }
-  });
+  const read = await transportsObjects(transports);
   // The entries and the gaps in the requests' order, not the order their reads end in.
   for (const each of read) {
     requestEntries.push(...each.entries);
-    if (each.gap !== undefined) developmentGaps.push(each.gap);
+    developmentGaps.push(...each.gaps);
   }
   const lists = read.map((each) => each.objects);
   for (const list of lists) {
@@ -427,13 +477,14 @@ async function transportsOf(root) {
  * The development a URI names: the `development` of a development
  * resource (development.js) or of a corpus index, with the requests its
  * marks were checked against and the entries of its requests, where it
- * keeps them.
+ * keeps them; its gaps are this one's too.
  */
 async function developmentFrom(uri) {
   const read = JSON.parse((await call('ReadResource', { uri }, 0)).text);
   const entry = read.development;
   if (entry === undefined || entry === null) throw new Error(`${uri}: this resource names no development`);
   for (const each of read.request_entries ?? []) requestEntries.push(each);
+  developmentGaps.push(...(read.gaps ?? []));
   return {
     packages: new Set(entry.packages),
     namespace: entry.namespace ?? undefined,
@@ -476,6 +527,8 @@ if (args.index !== undefined) {
   const index = JSON.parse((await call('ReadResource', { uri: args.index }, 0)).text);
   label = index.corpus;
   indexDevelopment = index.development;
+  // What the corpus lacks may be a target, or a user, that is not here.
+  developmentGaps.push(...(index.gaps ?? []));
   // The corpus's own objects (in its development) and what its development
   // changes: an object read only to explain them — a standard object it
   // calls, read whole or as an outline — is no target; its users are not
@@ -586,13 +639,29 @@ function userInside(item) {
 
 // ---- the walk over the users ------------------------------------------------------
 
-/** A user of an answer as a where-used target: a function module as GROUP|FM. */
+/**
+ * A user of an answer as a where-used target: a function module as GROUP|FM,
+ * a part of a Web Dynpro component (a view, a window, a controller) as
+ * COMPONENT|NAME — many components have a view of one name.
+ */
 function asTarget(item) {
   if (item.object_type === 'FUGR/FF') {
     const group = groupOfUser(item);
     return group === undefined ? undefined : { object_type: 'FUGR/FF', object_name: `${String(group).toUpperCase()}|${item.object_name}` };
   }
-  return { object_type: item.object_type, object_name: item.object_name };
+  const component = inWebDynpro(item) && inWebDynpro(item.parent) ? `${item.parent.object_name}|` : '';
+  return { object_type: item.object_type, object_name: `${component}${item.object_name}` };
+}
+
+/** Whether an object of the list is of Web Dynpro. */
+function inWebDynpro(item) {
+  return String(item?.object_type).split('/')[0] === 'WDYN';
+}
+
+/** The id of a user of an answer, its node's and its edges'. */
+function idOfUser(item) {
+  const target = asTarget(item);
+  return target === undefined ? `${item.object_type} ${item.object_name}` : targetKey(target);
 }
 
 /** The include and the line of a snippet's URI (`…/source/main#start=L,C;…`). */
@@ -639,14 +708,322 @@ async function linesOf(usages) {
   return lines;
 }
 
-/** Why a usage of the list has no line: undefined where it has one. */
+/** Why a usage of the list lacks a line: undefined where each of its statements has one. */
 function noLineOf(item, lines) {
   if (!item.object_identifier) return { code: 'line_absent', message: 'SAP gave the usage no identifier to ask its line by' };
   const found = lines.get(item.object_identifier);
   if (found?.failed !== undefined) return { code: 'lines_failed', message: found.failed };
   if (found?.snippets === undefined) return { code: 'line_absent', message: 'SAP left the usage out of its line answer, asked alone too' };
   if (found.snippets.length === 0) return { code: 'line_absent', message: 'SAP answered the usage with no line (a usage not in code has none)' };
+  if (found.snippets.some((snippet) => placeOfSnippet(snippet.uri).line === null)) {
+    return { code: 'line_absent', message: 'SAP gave the statement of the usage without its line' };
+  }
   return undefined;
+}
+
+/**
+ * The types whose objects hold no ABAP code: a use in one has no line, so
+ * none is asked for and none is missing.
+ */
+const NOT_IN_CODE = new Set(['TABL', 'DTEL', 'DOMA', 'TTYP', 'VIEW', 'SHLP', 'ENQU']);
+
+/** Whether a usage is in an object of code. */
+function inCode(item) {
+  return !NOT_IN_CODE.has(String(item.object_type).split('/')[0]);
+}
+
+/** The address of the source a usage is in: its reference without context and position. */
+function sourceOf(item) {
+  return String(item.reference_uri ?? '').split('#')[0].split('?')[0];
+}
+
+/**
+ * The read that answers a source, by the source's address: `{ source, address,
+ * tool, input, together, cds }`, `source` the same for one source however
+ * its address is spelled, `together` false for a read SAP's envelope does not
+ * record (the class's local includes, the type groups, and the function modules,
+ * whose group is checked first), `plain` for one that answers the text alone, `cds` for a source in CDS words. Undefined where no tool
+ * reads the address (a Web Dynpro controller, an enhancement, …).
+ */
+function readOf(address) {
+  const [area = '', kind = '', name = '', part = '', inner = ''] = address
+    .split('/')
+    .slice(4)
+    .map((segment) => {
+      try {
+        return decodeURIComponent(segment).toUpperCase();
+      } catch {
+        return segment.toUpperCase();
+      }
+    });
+  const main = address.endsWith('/source/main') ? address : `${address}/source/main`;
+  const sourceKey = (tool, input) => `${tool} ${JSON.stringify(input)}`;
+  const read = (tool, input, more) => ({
+    source: sourceKey(tool, input),
+    address: main,
+    tool,
+    input,
+    together: true,
+    plain: false,
+    cds: false,
+    ...more,
+  });
+  switch (`${area} ${kind}`) {
+    case 'OO CLASSES': {
+      if (part !== 'INCLUDES' || inner === 'MAIN') {
+        return read('GetClass', { class_name: name }, { address: `${address.split('/').slice(0, 7).join('/')}/source/main` });
+      }
+      const tool = {
+        DEFINITIONS: 'GetLocalDefinitions',
+        IMPLEMENTATIONS: 'GetLocalTypes',
+        MACROS: 'GetLocalMacros',
+        TESTCLASSES: 'GetLocalTestClass',
+      }[inner];
+      return tool === undefined ? undefined : read(tool, { class_name: name }, { address, together: false });
+    }
+    case 'OO INTERFACES':
+      return read('GetInterface', { interface_name: name });
+    case 'PROGRAMS PROGRAMS':
+      return read('GetProgram', { program_name: name });
+    case 'PROGRAMS INCLUDES':
+      return read('GetInclude', { include_name: name });
+    case 'FUNCTIONS GROUPS':
+      if (part === 'INCLUDES') {
+        // SAP serves an include of a group under the includes too: the same source.
+        return read('GetFunctionInclude', { function_group_name: name, include_name: inner }, { source: sourceKey('GetInclude', { include_name: inner }) });
+      }
+      if (part === 'FMODULES') {
+        return read('GetFunctionModule', { function_group_name: name, function_module_name: inner }, { together: false });
+      }
+      return read('GetFunctionGroup', { function_group_name: name });
+    case 'BO BEHAVIORDEFINITIONS':
+      return read('GetBehaviorDefinition', { behavior_definition_name: name }, { cds: true });
+    case 'DDIC TYPEGROUPS':
+      return read('GetTypeGroup', { type_group_name: name }, { together: false, plain: true });
+    case 'DDIC DDL':
+      return read('GetDdl', { ddl_name: part }, { cds: true });
+    case 'DDIC DDLX':
+      return read('GetMetadataExtension', { metadata_extension_name: part }, { cds: true });
+    case 'DDIC SRVD':
+      return read('GetServiceDefinition', { service_definition_name: part }, { cds: true });
+    default:
+      return undefined;
+  }
+}
+
+/** Where the comment of an ABAP line starts: a `*` in column 1, a `"` outside a literal; its end without one. */
+function commentAt(line) {
+  if (line.startsWith('*')) return 0;
+  // The literals open at a place: ' and `, a string template |, and the code { in one.
+  const open = [];
+  for (let at = 0; at < line.length; at += 1) {
+    const char = line[at];
+    const within = open[open.length - 1];
+    if (within === "'" || within === '`') {
+      if (char === within) open.pop();
+    } else if (within === '|') {
+      if (char === '\\') at += 1;
+      else if (char === '|') open.pop();
+      else if (char === '{') open.push(char);
+    } else if (char === '"') {
+      return at;
+    } else if (char === "'" || char === '`' || char === '|') {
+      open.push(char);
+    } else if (char === '}' && within === '{') {
+      open.pop();
+    }
+  }
+  return line.length;
+}
+
+/** Whether `char` can be part of an ABAP name: a letter, a digit, `_`, or the `/` of a namespace. */
+function ofName(char) {
+  if (char === undefined) return false;
+  return char === '_' || char === '/' || (char >= '0' && char <= '9') || char.toLowerCase() !== char.toUpperCase();
+}
+
+/** The code of a source's lines, upper case, comments left out: ABAP's, or CDS's (`//`, `--`, and the block form over lines). */
+function codeOfLines(lines, cds) {
+  if (!cds) return lines.map((line) => line.slice(0, commentAt(line)).toUpperCase());
+  let block = false;
+  return lines.map((line) => {
+    let code = '';
+    let literal = false;
+    for (let at = 0; at < line.length; at += 1) {
+      const two = line.slice(at, at + 2);
+      if (block) {
+        if (two === '*/') {
+          block = false;
+          code += ' ';
+          at += 1;
+        }
+      } else if (!literal && two === '/*') {
+        block = true;
+        at += 1;
+      } else if (!literal && (two === '//' || two === '--')) {
+        break;
+      } else {
+        if (line[at] === "'") literal = !literal;
+        code += line[at];
+      }
+    }
+    return code.toUpperCase();
+  });
+}
+
+/** Whether `code`, a line without its comment, names `name`: the whole word; a literal counts. */
+function names(code, name) {
+  for (let at = code.indexOf(name); at !== -1; at = code.indexOf(name, at + 1)) {
+    if (!ofName(code[at - 1]) && !ofName(code[at + name.length])) return true;
+  }
+  return false;
+}
+
+/** The key of one source read for one target. */
+const readKey = (target, source) => JSON.stringify([targetKey(target), source]);
+
+/** The sources in the numbered answers of `recorded` (number → read), by their `source`; an answer that failed has none. */
+function sourcesIn(answer, recorded) {
+  const texts = new Map();
+  if (answer.isError) return texts;
+  for (const entry of JSON.parse(textOf(answer))) {
+    const read = recorded.get(entry.number);
+    if (read === undefined || entry.error !== undefined || entry.isError) continue;
+    texts.set(read.source, JSON.parse(textOf(entry)).source);
+  }
+  return texts;
+}
+
+/** The sources of `reads` by their `source`, read together on `key`: recorded into one read envelope, which is sent once. */
+async function readTogether(reads, key) {
+  const { envelope_handle } = await call('CreateReadEnvelope', {}, key);
+  const recorded = new Map();
+  for (const read of reads) {
+    const answer = await mcp.call(read.tool, { ...read.input, envelope_handle }, { session: key });
+    if (!answer.isError) recorded.set(JSON.parse(textOf(answer)).number, read);
+  }
+  return sourcesIn(await mcp.call('ExecuteReadEnvelope', { envelope_handle }, { session: key }), recorded);
+}
+
+/** The source one read answers by itself, on `key`. */
+async function readAlone(read, key) {
+  const answer = await mcp.call(read.tool, read.input, { session: key });
+  if (answer.isError) return undefined;
+  return read.plain ? textOf(answer) : JSON.parse(textOf(answer)).source;
+}
+
+/**
+ * The lines that name each target in the sources its users use it in: a map
+ * readKey → sites. Each distinct source of the hop is read once, whatever
+ * number of usages and targets it has, and searched here. The sources are
+ * divided evenly over the keys 0..parallel-1, each key's read together in one
+ * request (measured on premise, 2026-12-20, the sources of 283 users: 4 s;
+ * SAP's own lines of them: 17 s); then the few no such request takes are read
+ * by themselves. A source that is not read leaves no line here: SAP is asked
+ * for those.
+ */
+async function linesByName(pairs) {
+  const wanted = new Map();
+  for (const { target, usages } of pairs) {
+    for (const usage of usages) {
+      const read = inCode(usage) ? readOf(sourceOf(usage)) : undefined;
+      if (read === undefined) continue;
+      if (!wanted.has(read.source)) wanted.set(read.source, { read, targets: new Map() });
+      wanted.get(read.source).targets.set(targetKey(target), target);
+    }
+  }
+  const reads = [...wanted.values()].map(({ read }) => read);
+  const together = reads.filter((read) => read.together);
+  const alone = reads.filter((read) => !read.together);
+  const texts = new Map();
+  if (together.length > 0) {
+    await inLanes(balancedGroups(together, Math.min(parallel, together.length)), async (group, key) => {
+      try {
+        for (const [source, text] of await readTogether(group, key)) texts.set(source, text);
+      } catch {
+        // Not read: SAP is asked for the lines.
+      }
+    });
+  }
+  await inLanes(alone, async (read, key) => {
+    try {
+      texts.set(read.source, await readAlone(read, key));
+    } catch {
+      // Not read: SAP is asked for the lines.
+    }
+  });
+  const sites = new Map();
+  for (const [source, { read, targets }] of wanted) {
+    const text = texts.get(source);
+    if (typeof text !== 'string') continue;
+    const lines = text.split('\n');
+    const code = codeOfLines(lines, read.cds);
+    for (const target of targets.values()) {
+      const name = target.object_name.slice(target.object_name.indexOf('|') + 1).toUpperCase();
+      const found = [];
+      lines.forEach((line, at) => {
+        if (!names(code[at], name)) return;
+        found.push({ include: read.address, line: at + 1, statement: line.trim(), element: null, found_by: 'name' });
+      });
+      if (found.length > 0) sites.set(readKey(target, source), found);
+    }
+  }
+  return sites;
+}
+
+/** The method or other element a snippet's URI names (`…#type=…;name=<element>;…`): its lines may count from there. */
+function elementOf(uri) {
+  const named = String(uri).split('#')[1]?.split(';').find((part) => part.startsWith('name='));
+  if (named === undefined) return null;
+  const name = named.slice('name='.length);
+  try {
+    return decodeURIComponent(name);
+  } catch {
+    return name;
+  }
+}
+
+/**
+ * The call sites of every pair of a target and its user, in the pairs' order:
+ * `{ sites, absent }`. A site is a line that names the target in the source
+ * the usage is in (`found_by: 'name'`); for a usage whose source names it
+ * nowhere, or was not read, SAP's own lines (`found_by: 'sap'`). `absent`:
+ * why a usage in code has neither.
+ */
+async function sitesOf(pairs) {
+  const byName = await linesByName(pairs);
+  const namedIn = (target, usage) => byName.get(readKey(target, readOf(sourceOf(usage))?.source ?? ''));
+  const unnamed = (target) => (usage) => inCode(usage) && namedIn(target, usage) === undefined;
+  const lines = await linesOf(pairs.flatMap(({ target, usages }) => usages.filter(unnamed(target))));
+  return pairs.map(({ target, usages }) => {
+    // Two usages on one line are one site. SAP's line is told apart by its
+    // position without the column: in a class it names the method too, whose
+    // own lines SAP may count.
+    const sites = new Map();
+    const absent = new Map();
+    const asked = unnamed(target);
+    for (const usage of usages) {
+      if (!asked(usage)) {
+        for (const site of namedIn(target, usage) ?? []) {
+          sites.set(JSON.stringify([site.include, site.line]), site);
+        }
+        continue;
+      }
+      const missing = noLineOf(usage, lines);
+      if (missing !== undefined) {
+        const key = `${missing.code} ${missing.message}`;
+        if (!absent.has(key)) absent.set(key, { ...missing, usages: [] });
+        absent.get(key).usages.push(usage.reference_uri ?? null);
+      }
+      for (const snippet of lines.get(usage.object_identifier)?.snippets ?? []) {
+        const place = placeOfSnippet(snippet.uri);
+        const statement = snippet.content.trim();
+        const key = JSON.stringify([snippet.uri.split('start=')[0], place.line, statement]);
+        if (!sites.has(key)) sites.set(key, { ...place, statement, element: elementOf(snippet.uri), found_by: 'sap' });
+      }
+    }
+    return { sites: [...sites.values()], absent: [...absent.values()] };
+  });
 }
 
 const nodes = new Map();
@@ -721,19 +1098,19 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
         gaps.push({ target: targetKey(target), code: 'user_unresolved', message: `SAP names no object for the usage at ${item.reference_uri ?? 'no address'}` });
         continue;
       }
-      const key = `${item.object_type} ${item.object_name}`;
+      const key = idOfUser(item);
       if (users.has(key)) users.get(key).push(item);
       else users.set(key, [item]);
     }
     for (const usages of users.values()) pairs.push({ target, user: usages[0], usages });
   }
-  // The lines of every usage listed, by its own identifier: no list is read again.
-  const lines = await linesOf(pairs.flatMap((pair) => pair.usages));
+  // Where each user uses each target: no list is read again.
+  const found = await sitesOf(pairs);
   const next = new Map();
   const usersAt = new Set();
-  pairs.forEach(({ target, user, usages }) => {
+  pairs.forEach(({ target, user }, at) => {
     const userTarget = asTarget(user);
-    const userId = userTarget === undefined ? `${user.object_type} ${user.object_name}` : targetKey(userTarget);
+    const userId = idOfUser(user);
     usersAt.add(userId);
     const within = userInside(user);
     if (!nodes.has(userId)) {
@@ -747,31 +1124,12 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
         boundary: !within,
       });
     }
-    // An edge per line: two usages of one object on one line are one site. The
-    // line's place is its position without the column: in a class it names the
-    // method too, whose own lines SAP may count.
-    const sites = new Set();
-    const absent = new Map();
-    for (const usage of usages) {
-      const missing = noLineOf(usage, lines);
-      if (missing !== undefined) {
-        const key = `${missing.code} ${missing.message}`;
-        if (!absent.has(key)) absent.set(key, { ...missing, usages: [] });
-        absent.get(key).usages.push(usage.reference_uri ?? null);
-        continue;
-      }
-      for (const snippet of lines.get(usage.object_identifier).snippets) {
-        const place = placeOfSnippet(snippet.uri);
-        const statement = snippet.content.trim();
-        const site = JSON.stringify([snippet.uri.split('start=')[0], place.line, statement]);
-        if (sites.has(site)) continue;
-        sites.add(site);
-        edges.push({ target: targetKey(target), user: userId, package: user.package ?? null, include: place.include, line: place.line, statement });
-      }
-    }
-    for (const gap of absent.values()) gaps.push({ target: targetKey(target), user: userId, ...gap });
-    if (sites.size === 0) {
-      edges.push({ target: targetKey(target), user: userId, package: user.package ?? null, include: null, line: null, statement: null });
+    // An edge per site; a user with none has one edge without a place.
+    const { sites, absent } = found[at];
+    const edge = { target: targetKey(target), user: userId, package: user.package ?? null };
+    for (const gap of absent) gaps.push({ target: edge.target, user: userId, ...gap });
+    for (const site of sites.length > 0 ? sites : [{ include: null, line: null, statement: null, element: null, found_by: null }]) {
+      edges.push({ ...edge, ...site });
     }
     // A user outside the development is shown with its call site; its own users are not searched.
     if (within && userTarget !== undefined && FOLLOWED.has(userTarget.object_type) && !visited.has(userId)) {
@@ -783,12 +1141,20 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
   level = [...next.values()];
 }
 
+/** `gaps`, each once: a gap carried on from a resource may be found again here. */
+const distinctGaps = (gaps) => [...new Map(gaps.map((gap) => [JSON.stringify(gap), gap])).values()];
+
+/** How the lines were found, in the graph and in the answer. */
+const LINES_NOTE =
+  "the users are SAP's; a line with found_by 'name' names the target in the user's source (a literal too), so an indirect use through a variable is not listed; a line with found_by 'sap' is SAP's own, where the source does not name the target";
+
 const graph = {
   targets: label,
   development: developmentEntry(development),
   nodes: [...nodes.values()],
+  lines: LINES_NOTE,
   edges,
-  gaps: [...gaps, ...developmentGaps],
+  gaps: distinctGaps([...gaps, ...developmentGaps]),
   by_depth: byDepth,
 };
 const saved = await call(
@@ -814,13 +1180,13 @@ return {
   resources: [
     {
       uri: saved.uri,
-      holds: `the reverse dependency graph: ${roots.length} targets, ${nodes.size - roots.length} users, ${edges.length} uses, each { target, user, package, include, line, statement }`,
+      holds: `the reverse dependency graph: ${roots.length} targets, ${nodes.size - roots.length} users, ${edges.length} uses, each { target, user, package, include, line, statement, element, found_by }; ${LINES_NOTE}`,
     },
   ],
   next: [
     {
       read: saved.uri,
-      for: 'every use of a target with its line and statement — the where-used lists are not read again',
+      for: 'the uses of each target, with the line and the statement where they are known; its gaps name the others — the where-used lists are not read again',
     },
   ],
 };

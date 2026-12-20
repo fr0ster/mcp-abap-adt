@@ -115,8 +115,9 @@ describe('script eligibility', () => {
     assert.deepEqual(wrong, []);
   });
 
-  it('every connectionless entry is excluded, with a reason — but the tool a script starts its sub-runs with', () => {
+  it("every connectionless entry is excluded, with a reason — but the tool a script starts its sub-runs with and those of the run's own envelopes and batch", () => {
     const starting: string[] = [];
+    const batching: string[] = [];
     for (const [name, entries] of byName) {
       for (const entry of entries) {
         if (entry.connectionless === undefined) continue;
@@ -128,12 +129,25 @@ describe('script eligibility', () => {
           if (!starting.includes(name)) starting.push(name);
           continue;
         }
+        if (entry.scriptBatch === true) {
+          assert.equal(scriptEligible(entry), true, name);
+          assert.equal(entry.scriptExcluded, undefined, name);
+          if (!batching.includes(name)) batching.push(name);
+          continue;
+        }
         assert.equal(scriptEligible(entry), false, name);
         assert.notEqual(entry.scriptExcluded, undefined, name);
       }
     }
     // The model's several-runs tools are not among them.
     assert.deepEqual(starting.sort(), ['HandlerScriptRun', 'RunScript']);
+    // The execute takes a connection; the debugger batch is not a script's.
+    assert.deepEqual(batching.sort(), [
+      'CreateReadEnvelope',
+      'DiscardReadEnvelope',
+      'HandlerBatch',
+      'ListReadEnvelopes',
+    ]);
   });
 
   it('a connectionless entry is eligible only by a marker of its own', () => {
@@ -141,6 +155,7 @@ describe('script eligibility', () => {
     assert.equal(scriptEligible(base), false);
     assert.equal(scriptEligible({ ...base, scriptRunStart: true }), true);
     assert.equal(scriptEligible({ ...base, scriptResource: true }), true);
+    assert.equal(scriptEligible({ ...base, scriptBatch: true }), true);
     assert.equal(
       scriptEligible({
         ...base,

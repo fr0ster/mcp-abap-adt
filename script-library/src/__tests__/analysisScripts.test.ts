@@ -323,7 +323,17 @@ for (const set of SETS) {
       for (const used of modes) {
         for (const tool of used) assert.ok(calls.includes(tool), tool);
       }
-      assert.deepEqual([...new Set(modes.flat())].sort(), calls);
+      // Served only where many reads go together (analysisTogether.test.ts).
+      const together = [
+        'CreateReadEnvelope',
+        'ExecuteReadEnvelope',
+        'HandlerBatch',
+      ];
+      const byItself = (tool: string) => !together.includes(tool);
+      assert.deepEqual(
+        [...new Set(modes.flat())].filter(byItself).sort(),
+        calls.filter(byItself),
+      );
       // The object list reads no package's contents.
       assert.equal(
         JSON.stringify(
@@ -1371,7 +1381,7 @@ for (const set of SETS) {
         false,
       );
       assert.deepEqual(usesOf(graph), [
-        "FUGR/FF ZFG|Z_FM ← PROG/P ZROOT /sap/bc/adt/zroot/source/main:4 CALL FUNCTION 'Z_FM'.",
+        "FUGR/FF ZFG|Z_FM ← PROG/P ZROOT /sap/bc/adt/programs/programs/zroot/source/main:4 CALL FUNCTION 'Z_FM'.",
       ]);
     });
 
@@ -1668,8 +1678,9 @@ for (const set of SETS) {
             call.name === 'GetEnhancements' ||
             objectOf(call.args).part === 'enhancements',
         )
-        .map((call) => {
-          const { object_type, object_name } = objectOf(call.args);
+        .flatMap((call) => listOf(objectOf(call.args).objects))
+        .map((each) => {
+          const { object_type, object_name } = objectOf(each);
           return [object_type, object_name];
         });
       assert.deepEqual(asked, [
@@ -1797,6 +1808,7 @@ for (const set of SETS) {
         counted: 4,
         dropped_not_in_system: 1,
         dropped_foreign: 1,
+        dropped_unread: 0,
         checked_by: 'sql',
       });
       assert.equal(
@@ -1889,7 +1901,7 @@ for (const set of SETS) {
       }
     });
 
-    it('without SQL: each request read over the session keys; a task is not known as the development’s, and which enhancements are class enhancements is a gap', async () => {
+    it('without SQL: each request read over the session keys; a task no entry names is not known as the development’s, and which enhancements are class enhancements is a gap', async () => {
       const server = new FixtureServer();
       const { answer, resource } = await developmentOn(set, server);
       assert.deepEqual(answer.markers, {
@@ -1897,6 +1909,7 @@ for (const set of SETS) {
         counted: 3,
         dropped_not_in_system: 1,
         dropped_foreign: 2,
+        dropped_unread: 0,
         checked_by: 'reads',
       });
       assert.deepEqual(resource.requests_checked, {

@@ -12,8 +12,13 @@
  *   strategies, the logger; the starting call's request context, system
  *   context and stated context; an `InstanceState` with `NO_IDLE_BOUND` and
  *   the held locks of the call's own session (`routedByStateHandle: false`);
- *   no envelope, no batch, no background run — those steps run and find
- *   nothing open; a debugger of its own (`runDebugger`): one per run,
+ *   read envelopes and batches of its own, made of the same owners as the
+ *   instance's (`InstanceEnvelopes`, one per run, under a key of the run's;
+ *   `InstanceBatch`, one per session key: `begin` on a key records the calls
+ *   made on that key), recorded by the same code (`RecordedCalls`), attached
+ *   to that state, so what is open when the run ends is let go with nothing
+ *   sent; a call recorded into an envelope opens no session; no background
+ *   run — that step runs and finds nothing open; a debugger of its own (`runDebugger`): one per run,
  *   attached to that state, so a debugger tool's `state_handle` is the
  *   run's — the exclusions admit that one alone —, ended by the run's
  *   cleanup before its sessions end;
@@ -54,6 +59,7 @@ import {
   type CallSite,
   type SiteTool,
 } from '../../embeddable/admission/admitAndExecute';
+import { RecordedCalls } from '../../embeddable/admission/recordedCalls';
 import type {
   AbapGitRestrictionSignal,
   RawAdmissionContext,
@@ -67,6 +73,8 @@ import type { DestinationSystemContext } from '../auth/destinationSystemContext'
 import { type ReadFailure, readGuarded } from '../auth/failures';
 import { ServerRefusal } from '../auth/serverRefusal';
 import type { BatchAvailability } from '../batch/availability';
+import { InstanceBatch } from '../batch/InstanceBatch';
+import { InstanceEnvelopes } from '../batch/InstanceEnvelopes';
 import { admitOnKind } from '../connectionFactory';
 import type { BreakpointConflict } from '../debugger/ids';
 import type { HandlerContext, SapEnvironment } from '../handlers/interfaces';
@@ -96,10 +104,11 @@ import {
 } from '../state/heldLocks';
 import { InstanceState } from '../state/InstanceState';
 import { NO_IDLE_BOUND } from '../state/idleBound';
+import { LiveSessionKeys, type SessionKey } from '../state/sessionKeys';
 import { statedSystemKind } from '../systemKind';
 import { plainToolAnswer } from '../toolResult.js';
 import { return_error } from '../utils';
-import { refused, scriptExcludedWords, scriptExclusion } from './exclusions';
+import { refused, scriptExclusion } from './exclusions';
 import { type MappedTool, scriptedDispatch } from './front';
 import { sameSapUser } from './identity';
 import type { NestedRunPorts } from './port';
@@ -161,6 +170,12 @@ export interface ScriptRunSnapshot {
   readonly requestContext: ReturnType<typeof getRequestContext>;
   readonly adtHeaders: AdtHeaderPort;
   readonly batchAvailability: BatchAvailability | undefined;
+  /** The instance's batch settings, for the run's own batches; absent where it has no owner. */
+  readonly batch?: ConstructorParameters<typeof InstanceBatch>[0] | undefined;
+  /** The instance's envelope settings, for the run's own; absent where it has no owner. */
+  readonly envelopes?:
+    | ConstructorParameters<typeof InstanceEnvelopes>[0]
+    | undefined;
   /** The server's failure reader. */
   readFailure(thrown: unknown): ReadFailure | undefined;
   /**
@@ -376,6 +391,8 @@ export interface SessionCall {
 export interface RunSessions {
   /** Opens session 0's connection, the run's main one (spec §5.2 step 3). */
   connect(): Promise<IAbapConnection>;
+  /** Session 0's connection as it is now: what a call that sends nothing reads the connection's kind of. */
+  main(): IAbapConnection | undefined;
   /** Session `key`, used without a turn (a call site built for one direct call). */
   session(key: number): RunSession;
   /**
@@ -645,6 +662,7 @@ export function runSessions(options: {
       entry.connection = main;
       return main;
     },
+    main: () => sessionOf(0).connection,
     session: (key) => sessionView(sessionOf(key)),
     place: (key, signal) => placeOn(sessionOf(key), signal),
     turn: async (key, call, signal) => {
@@ -767,15 +785,57 @@ export function detachedContext(
     breakpointConflict: snapshot.debuggerBreakpointConflict,
     scope: inRequestScope,
   });
+  // The run's read envelopes: one owner, under a key no one else has.
+  const envelopes =
+    snapshot.envelopes === undefined
+      ? undefined
+      : new InstanceEnvelopes(snapshot.envelopes);
+  if (envelopes !== undefined) state.attach(envelopes);
+  let envelopeKey: SessionKey | undefined;
+  const envelopeKeyOf = (): SessionKey => {
+    envelopeKey ??= new LiveSessionKeys().begin();
+    return envelopeKey;
+  };
+  // The run's batches: one owner per session key, made at the key's first call.
+  const batches = new Map<number, InstanceBatch>();
+  const batchOf = (key: number): InstanceBatch | undefined => {
+    if (snapshot.batch === undefined) return undefined;
+    const known = batches.get(key);
+    if (known !== undefined) return known;
+    const made = new InstanceBatch(snapshot.batch);
+    batches.set(key, made);
+    state.attach(made);
+    return made;
+  };
   /**
-   * The call site of one call on `session`, its turn held by the caller.
-   * `callSignal` is that call's script signal: a stop aborts it.
+   * The call site of one call on session `key`, its turn held by the caller.
+   * `callSignal` is that call's script signal: a stop aborts it. A call
+   * recorded into an envelope (`recorded`) sends nothing: it reads the kind
+   * of the run's main connection and opens no session.
    */
   const siteFor = (
+    key: number,
     session: RunSession,
     callSignal: AbortSignal | undefined,
+    recorded = false,
   ): CallSite => {
-    const take = (signal: AbortSignal) => session.take(signal);
+    const own = (signal: AbortSignal) => session.take(signal);
+    const take = async (signal: AbortSignal) =>
+      (recorded ? sessions.main() : undefined) ?? (await own(signal));
+    const batch = batchOf(key);
+    const recording = new RecordedCalls({
+      batch: () => batch,
+      envelopes: () => envelopes,
+      heldLocks: () => session.heldLocks,
+      sessionKey: envelopeKeyOf,
+      searchStrategies: () => snapshot.searchStrategies,
+      // Each call holds its session's turn: its flow is its own.
+      inHeldFlow: (_holds, _connection, fn) => fn(),
+      statedContextOf: () => snapshot.statedContext,
+      refusalAnswer,
+      structured: (tool) =>
+        snapshot.tools.get(tool)?.outputSchema !== undefined,
+    });
     const track = <T>(
       name: string,
       work: (signal: AbortSignal) => Promise<T>,
@@ -807,22 +867,7 @@ export function detachedContext(
         servedOn: (connection) => snapshot.abapGit.servedOn(connection),
         endpoints: () => snapshot.abapGit.endpoints,
       },
-      envelopes: {
-        context: () => ({}),
-        reserve: () => ({
-          refused: new ServerRefusal('envelopes_unavailable'),
-        }),
-        release: () => undefined,
-        record: () =>
-          Promise.reject(new ServerRefusal('envelopes_unavailable')),
-      },
-      batch: {
-        owner: undefined,
-        openFor: () => false,
-        inDebuggerBatch: () => false,
-        record: () =>
-          Promise.reject(new ServerRefusal('batch_mode_unavailable')),
-      },
+      ...recording.sites(),
       background: {
         // A script's `background` is refused before admission: every call
         // runs in the call.
@@ -837,13 +882,11 @@ export function detachedContext(
       // A run's call is inside the long session that started the run.
       sessionAdmission: () => undefined,
       // A script's connectionless tools: the resource tools, where the
-      // host keeps a store, and the tools that start its sub-runs, where
-      // the owner gave the run its ports.
+      // host keeps a store, the tools that start its sub-runs, where the
+      // owner gave the run its ports, and the envelopes' and the batch's,
+      // on the run's own owners.
       runConnectionless: async (call, args, signal) => {
         const resources = snapshot.resources?.(signal);
-        if (resources === undefined && nested === undefined) {
-          return refused(scriptExcludedWords('a connectionless tool'));
-        }
         // A saved script is read for a sub-run where the run's script view
         // serves reading; the read ends with the call's signal.
         const readScript =
@@ -867,6 +910,8 @@ export function detachedContext(
                 connection: noConnection,
                 logger: snapshot.logger,
                 ...(resources !== undefined ? { resources } : {}),
+                ...(batch !== undefined ? { batch } : {}),
+                ...recording.envelopeContext(),
                 ...nested?.(readScript),
               },
               args,
@@ -881,6 +926,7 @@ export function detachedContext(
       // `get` checks the system kind on every take, as `getConnection` does.
       connections: {
         get: (signal) => take(signal),
+        ...(recorded ? { forCheck: own } : {}),
         // Each call holds its session's turn until it answers: no other
         // call sends on its connection, so the call's flow is its own.
         enterMainFlow: () => Promise.resolve(() => undefined),
@@ -893,7 +939,7 @@ export function detachedContext(
         onMainConnection: async <T>(
           signal: AbortSignal,
           send: (connection: IAbapConnection) => Promise<T>,
-        ) => send(await take(signal)),
+        ) => send(await own(signal)),
         inHeldFlow: <T>(
           _holds: boolean,
           _connection: IAbapConnection | undefined,
@@ -913,6 +959,14 @@ export function detachedContext(
       },
     };
   };
+  /**
+   * Whether the call is one an envelope records, which sends nothing: only an
+   * access check that reads a package opens the call's session (`forCheck`).
+   */
+  const recordedCall = (name: string, args: JsonValue): boolean =>
+    snapshot.tools.get(name)?.envelopeDeclared !== undefined &&
+    isJsonObject(args) &&
+    Object.hasOwn(args, 'envelope_handle');
   /** What a call is, read by its tool's own declarations. */
   const callOf = (name: string, args: JsonValue): SessionCall => {
     const entry = snapshot.tools.get(name)?.entry;
@@ -949,7 +1003,7 @@ export function detachedContext(
       scriptExclusion(entry, name, args, () => state.handle) !== undefined
     ) {
       return dispatchScriptCall(
-        siteFor(sessions.session(key), signal),
+        siteFor(key, sessions.session(key), signal),
         name,
         args,
       );
@@ -958,12 +1012,20 @@ export function detachedContext(
       // The lock-state check, in the turn the front took.
       const admitted = place.admit(callOf(name, args));
       if ('refused' in admitted) return refused(admitted.refused);
-      return dispatchScriptCall(siteFor(admitted, signal), name, args);
+      return dispatchScriptCall(
+        siteFor(key, admitted, signal, recordedCall(name, args)),
+        name,
+        args,
+      );
     }
     const turn = await sessions.turn(key, callOf(name, args), signal);
     if ('refused' in turn) return refused(turn.refused);
     try {
-      return await dispatchScriptCall(siteFor(turn, signal), name, args);
+      return await dispatchScriptCall(
+        siteFor(key, turn, signal, recordedCall(name, args)),
+        name,
+        args,
+      );
     } finally {
       turn.release();
     }
@@ -1009,5 +1071,8 @@ export function detachedContext(
     dispose: () => locks.dispose(),
     logger: snapshot.logger,
   };
-  return { callSite: () => siteFor(sessions.session(0), undefined), context };
+  return {
+    callSite: () => siteFor(0, sessions.session(0), undefined),
+    context,
+  };
 }

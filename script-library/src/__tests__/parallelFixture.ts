@@ -102,10 +102,6 @@ export const whereUsedFor =
       listOf(arg(call, 'objects')).map((each) => objectOf(each).object_name),
     ) === JSON.stringify(names);
 
-/** Whether `call` reads the lines of usages by their identifiers. */
-export const linesRead = (call: Call): boolean =>
-  arg(call, 'object_identifiers') !== undefined;
-
 /** Whether `call` is the SQL read of `table`. */
 export const sqlOf =
   (table: string) =>

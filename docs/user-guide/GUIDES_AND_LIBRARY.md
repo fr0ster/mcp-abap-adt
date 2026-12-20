@@ -651,7 +651,18 @@ as many groups as the run's parallel calls (`--script-parallel-calls`, 16 by def
 than targets. One call for many objects is one ADT batch, which SAP answers object after object, so
 the groups are what runs in parallel; a group whose call fails is a gap `where_used_failed` for
 each of its targets, the other groups' answers kept. A function module goes in a call of its own.
-Each target's list is read once. Then the sources the usages are in are read, each once for the
+Each target's list is read once.
+
+An include has its data and its types from the program it is part of, so a use in one is the pair of
+a program and the include. SAP's list names one program of it, whatever number there is: the main
+programs of every using include are read, together, and `programs` holds them all (a program names
+itself; a function group is its `SAPL…` program). An include SAP names no main program for has its
+own where-used list read. Where the read fails, the program SAP's list names is given, with the gap
+`programs_unread`; where none is known, `programs_unknown`. A package the list leaves out is
+searched by the object's name; an include no search finds, as one of a logical database, is given
+its main program's, which `package_of` names; `package_unknown` where there is none.
+
+Then the sources the usages are in are read, each once for the
 hop whatever number of usages and targets it has, divided evenly over the run's parallel calls; each
 sends its sources' reads in one request (a read envelope, in compact a batch). An include of a
 function group is read alone, not its whole group. Read by themselves, since no such request takes

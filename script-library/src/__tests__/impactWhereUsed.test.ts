@@ -70,6 +70,8 @@ interface Usage {
   readonly type?: string;
   readonly parentUri?: string;
   readonly identifier?: string;
+  /** SAP's list names no package for it. */
+  readonly noPackage?: true;
   /** A node SAP groups usages under: no usage itself. */
   readonly node?: true;
 }
@@ -86,9 +88,21 @@ function listOfUsages(usages: readonly Usage[], total?: number): string {
       usage.identifier === undefined
         ? ''
         : `<objectIdentifier>${usage.identifier}</objectIdentifier>`;
-    return `<u:referencedObject uri="${usage.uri}"${parent}${used}><u:adtObject adtcore:name="${usage.name ?? ''}"${type} xmlns:adtcore="http://www.sap.com/adt/core"><adtcore:packageRef adtcore:type="DEVC/K" adtcore:name="ZEXT_PKG"/></u:adtObject>${identifier}</u:referencedObject>`;
+    const inPackage = usage.noPackage
+      ? ''
+      : '<adtcore:packageRef adtcore:type="DEVC/K" adtcore:name="ZEXT_PKG"/>';
+    return `<u:referencedObject uri="${usage.uri}"${parent}${used}><u:adtObject adtcore:name="${usage.name ?? ''}"${type} xmlns:adtcore="http://www.sap.com/adt/core">${inPackage}</u:adtObject>${identifier}</u:referencedObject>`;
   });
   return `<?xml version="1.0" encoding="utf-8"?><u:usageReferenceResult numberOfResults="${total ?? usages.filter((usage) => !usage.node).length}" xmlns:u="http://www.sap.com/adt/ris/usageReferences"><u:referencedObjects>${rows.join('')}</u:referencedObjects></u:usageReferenceResult>`;
+}
+
+/** SAP's document of the main programs of an include, `type name` each. */
+function mainPrograms(programs: readonly string[]): string {
+  const references = programs.map((program) => {
+    const [type, name] = program.split(' ');
+    return `<adtcore:objectReference adtcore:uri="/x/${name}" adtcore:type="${type}" adtcore:name="${name}"/>`;
+  });
+  return `<?xml version="1.0" encoding="utf-8"?><adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">${references.join('')}</adtcore:objectReferences>`;
 }
 
 /** The identifiers a `usageSnippets` request asks, in its order. */
@@ -110,6 +124,10 @@ interface Played {
   readonly dropped?: ReadonlySet<string>;
   /** The sources by their address, read for the lines that name a target. */
   readonly sources?: Readonly<Record<string, string>>;
+  /** The main programs of an include, `type name` each, by its name in lower case; ZMAIN for any other, an empty list for none, `undefined` for a refused read. */
+  readonly programs?: Readonly<Record<string, readonly string[] | undefined>>;
+  /** What a search of a name finds, `type package`, by the name; nothing for any other. Given, the searches are the served entries' own. */
+  readonly found?: Readonly<Record<string, string>>;
   /** Asked in a request, the request is refused. */
   readonly refused?: ReadonlySet<string>;
   /** Asked alone, the request is refused. */
@@ -229,7 +247,28 @@ class WhereUsedServer extends FixtureServer {
       if (list[1] === '') return { data: 'refused', status: 500 };
       return { data: list[1] };
     }
+    if (request.url.includes('/informationsystem/search')) {
+      const name = (
+        new URL(request.url, 'http://sap').searchParams.get('query') ?? ''
+      ).toUpperCase();
+      const [type, inPackage] = this.sap.found?.[name]?.split(' ') ?? [];
+      return {
+        data: `<?xml version="1.0" encoding="utf-8"?><adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">${
+          type === undefined
+            ? ''
+            : `<adtcore:objectReference adtcore:uri="/x/${name}" adtcore:type="${type}" adtcore:name="${name}" adtcore:packageName="${inPackage}"/>`
+        }</adtcore:objectReferences>`,
+      };
+    }
     const path = request.url.split('?')[0] ?? '';
+    if (path.endsWith('/mainprograms')) {
+      const name = path.split('/').at(-2) ?? '';
+      const given = this.sap.programs ?? {};
+      const programs = name in given ? given[name] : ['PROG/P ZMAIN'];
+      return programs === undefined
+        ? { data: 'refused', status: 500 }
+        : { data: mainPrograms(programs) };
+    }
     if (path.endsWith('/source/main') || path.includes('/includes/')) {
       const source = this.sap.sources?.[path];
       return source === undefined
@@ -241,7 +280,13 @@ class WhereUsedServer extends FixtureServer {
   }
 
   override async answer(name: string, args: JsonValue): Promise<McpResult> {
-    if (!played({ name, args })) return super.answer(name, args);
+    const search =
+      name === 'DescribeByList' ||
+      (name === 'HandlerSystem' &&
+        arg({ name, args }, 'action') === 'search_object');
+    if (!played({ name, args }) && !(search && this.sap.found !== undefined)) {
+      return super.answer(name, args);
+    }
     const entry = servedEntries('onprem').get(name);
     assert.ok(entry !== undefined, name);
     const connection = recordingConnection(
@@ -282,7 +327,9 @@ class WhereUsedServer extends FixtureServer {
     return this.requests
       .map((each) => each.url.split('?')[0] ?? '')
       .filter(
-        (path) => path.endsWith('/source/main') || path.includes('/includes/'),
+        (path) =>
+          !path.endsWith('/mainprograms') &&
+          (path.endsWith('/source/main') || path.includes('/includes/')),
       );
   }
 }
@@ -299,6 +346,7 @@ const SOURCE_READS = new Set([
   'GetInclude',
   'GetFunctionInclude',
   'GetFunctionModule',
+  'GetMainPrograms',
   'GetDdl',
   'GetTypeGroup',
 ]);
@@ -306,7 +354,8 @@ const SOURCE_READS = new Set([
 /** Whether `call` reads sources, through the run. */
 const sourceRead = (call: Call): boolean =>
   SOURCE_READS.has(call.name) ||
-  (call.name === 'HandlerGet' && arg(call, 'part') === 'source');
+  (call.name === 'HandlerGet' &&
+    ['source', 'main_programs'].includes(String(arg(call, 'part'))));
 
 /** Whether the served entries answer `call`: a where-used call of either set. */
 const played = (call: Call): boolean =>
@@ -1027,7 +1076,7 @@ for (const set of SETS) {
         type: 'PROG/I',
         name,
         package: 'ZEXT_PKG',
-        include: name,
+        programs: ['ZMAIN'],
         ...more,
       });
       assert.deepEqual(rows, [
@@ -1060,11 +1109,106 @@ for (const set of SETS) {
       assert.equal(
         answer.evidence,
         "SAP's where-used list of PROG/I RVDIREKT names 4 users in 4 usages, as many as SAP counts. " +
+          '4 users are includes, in 4 pairs of a main program and an include: programs names them all. ' +
           'The active source of every use was read: 4 of 4. ' +
           '4 lines in them name the object used (all in INCLUDE statements). ' +
           'No user in code is without its line. ' +
           'Who uses these users was not searched. ' +
           "A use that SAP's list does not hold is not looked for.",
+      );
+    });
+
+    it('an include is used in every main program it is part of: all of them, also where SAP’s list names one, and those its own where-used list names where SAP answers none; a package the list leaves out is found', async () => {
+      const usage = (
+        name: string,
+        type: string,
+        program: string,
+        more: Partial<Usage> = {},
+      ): Usage => ({
+        uri: `${ADT}/programs/${type === 'PROG/P' ? 'programs' : 'includes'}/${name.toLowerCase()}/source/main`,
+        name,
+        type,
+        identifier: `ABAPFullName;${program.padEnd(40)};${name.padEnd(40)};\\IC:RVDIREKT`,
+        ...more,
+      });
+      const usages = [
+        usage('ZPROG', 'PROG/P', 'ZPROG'),
+        usage('ZMANY', 'PROG/I', 'ZP_B'),
+        usage('LZFGTOP', 'FUGR/I', 'SAPLZFG'),
+        usage('ZALONE', 'PROG/I', 'ZALONE'),
+        usage('DBZLDBTOP', 'PROG/I', 'SAPDBZLDB', { noPackage: true }),
+        usage('LXZUTOP', 'FUGR/I', 'SAPLXZU', { noPackage: true }),
+        usage('ZREFUSED', 'PROG/I', 'ZP_R'),
+        usage('ZLOST', 'PROG/I', 'ZLOST', { noPackage: true }),
+      ];
+      const server = new WhereUsedServer(set, {
+        lists: {
+          '/includes/rvdirekt': listOfUsages(usages),
+          '/includes/zalone': listOfUsages([
+            usage('ZP_ALONE', 'PROG/P', 'ZP_ALONE'),
+          ]),
+          '/includes/zlost': listOfUsages([]),
+        },
+        programs: {
+          zmany: ['PROG/P ZP_B', 'PROG/P ZP_A', 'FUGR/F ZFG', 'FUGR/F /NS/FG'],
+          lzfgtop: ['FUGR/F ZFG'],
+          zalone: [],
+          zlost: [],
+          dbzldbtop: ['PROG/P SAPDBZLDB'],
+          lxzutop: ['FUGR/F XZU'],
+          zrefused: undefined,
+        },
+        found: { SAPDBZLDB: 'PROG/P ZLDB_PKG', LXZUTOP: 'FUGS/I ZEXIT_PKG' },
+        sources: Object.fromEntries([
+          ...usages.map((each) => [each.uri, 'INCLUDE rvdirekt.']),
+        ]),
+      });
+      const { answer, rows } = await rowsOf(server, [INCLUDE_TARGET]);
+      assert.deepEqual(
+        rows.map((row) => [
+          row.name,
+          row.programs,
+          row.package,
+          row.package_of,
+          row.line,
+        ]),
+        [
+          ['ZPROG', ['ZPROG'], 'ZEXT_PKG', undefined, 1],
+          [
+            'ZMANY',
+            ['/NS/SAPLFG', 'SAPLZFG', 'ZP_A', 'ZP_B'],
+            'ZEXT_PKG',
+            undefined,
+            1,
+          ],
+          ['LZFGTOP', ['SAPLZFG'], 'ZEXT_PKG', undefined, 1],
+          ['ZALONE', ['ZP_ALONE'], 'ZEXT_PKG', undefined, 1],
+          ['DBZLDBTOP', ['SAPDBZLDB'], 'ZLDB_PKG', 'SAPDBZLDB', 1],
+          ['LXZUTOP', ['SAPLXZU'], 'ZEXIT_PKG', undefined, 1],
+          ['ZREFUSED', ['ZP_R'], 'ZEXT_PKG', undefined, 1],
+          ['ZLOST', [], null, undefined, 1],
+        ],
+      );
+      const gaps = listOf(resourceOf(server, answer, 'gaps_uri').gaps)
+        .map(objectOf)
+        .map(({ user, code }) => [user, code]);
+      assert.deepEqual(gaps, [
+        ['PROG/I ZREFUSED', 'programs_unread'],
+        ['PROG/I ZLOST', 'programs_unknown'],
+        ['PROG/I ZLOST', 'package_unknown'],
+      ]);
+      const evidence = String(answer.evidence);
+      assert.ok(
+        evidence.startsWith(
+          "Partial: the main programs were not read, so only the one SAP's list names is given, for PROG/I ZREFUSED; no main program is known of PROG/I ZLOST; no package is known of PROG/I ZLOST. ",
+        ),
+        evidence,
+      );
+      assert.ok(
+        evidence.includes(
+          '7 users are includes, in 9 pairs of a main program and an include (1 include in several programs): programs names them all.',
+        ),
+        evidence,
       );
     });
 

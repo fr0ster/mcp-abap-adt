@@ -650,6 +650,8 @@ function takesVersion(entry: HandlerEntry, args: Record<string, unknown>) {
     args.part !== 'run' &&
     // The draft part reads its own three versions, whatever is given.
     args.part !== 'draft' &&
+    // SAP's list of an include's main programs has no version.
+    args.part !== 'main_programs' &&
     args.part !== 'object_structure' &&
     args.part !== 'node_structure'
   );

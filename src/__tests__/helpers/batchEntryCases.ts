@@ -430,6 +430,14 @@ const SOURCE_WRITES: Array<[string, Record<string, unknown>]> = [
 const COMPACT: BatchEntryCase[] = [
   {
     tool: 'HandlerGet',
+    args: {
+      object_type: 'INCLUDE',
+      include_name: 'INCL_A',
+      part: 'main_programs',
+    },
+  },
+  {
+    tool: 'HandlerGet',
     args: { object_type: 'CLASS', part: 'draft', class_name: 'CLAS_A' },
   },
   {

@@ -94,6 +94,22 @@
     "tool": "HandlerGet",
     "set": "compact",
     "handler": "compact-readonly-entries/src/handlers/handleHandlerGet.ts#handleHandlerGet",
+    "sends": "one request: GET the include's main programs (as the full set's GetMainPrograms)",
+    "when": [
+      {
+        "argument": "part",
+        "equals": ["main_programs"]
+      },
+      {
+        "argument": "object_type",
+        "equals": ["INCLUDE"]
+      }
+    ]
+  },
+  {
+    "tool": "HandlerGet",
+    "set": "compact",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerGet.ts#handleHandlerGet",
     "sends": "GET /sap/bc/adt/repository/objectstructure?objecttype=…&objectname=…",
     "when": [
       {

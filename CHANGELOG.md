@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`code-facts.js` answers the facts of the code as tables** (2026-12-20, owner), a new script of the analysis group, in core and compact, with its prompt `analysis-code-facts`. From a corpus index it builds one table each of the inputs, the database tables with their access, the messages, the authorization checks, the external calls, the outputs, the events with what they call, the conditions and the screens. Every row names its object, unit, include and line and holds the statement. It reads the corpus's resources only, never SAP.
+  - A name held in a variable is marked dynamic. A fact in a macro is one row, with the places that call the macro. A write that the code alone cannot tell from one to an internal table is marked `unproven`.
+  - What is missing is in a resource of its own (`gaps_uri`): above all the code the corpus does not hold, a selection screen in the main program among it, named by include and lines.
+
 - **`FindScript` lists every ready script whole** (2026-12-20, owner), in core and compact, under every profile. It answers each script this server serves with its URI, what it does, its args and what it returns, then the user's own stored scripts. The descriptions of the run tools (`RunScript`, `RunScripts`, `HandlerScriptRun`, `HandlerScriptRuns`) no longer hold that list, only the name of the tool: Claude Code cuts a tool's description at 4,096 characters, so the scripts at its end were unknown to the model. `query` narrows the list by words of the task; words that no script has narrow nothing.
   - `FindTool` answers the ready scripts that hold the words of its `query` (`scripts`) before the tools.
   - The server's instructions send the model to `FindScript` first, to the guides where no script does the task.

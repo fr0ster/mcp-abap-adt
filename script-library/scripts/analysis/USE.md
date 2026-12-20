@@ -317,6 +317,55 @@ description up to the colon (`CLAS ZCL_X / method RUN`); a target outside the co
 has `unread: true` too. An edge is `{ from, to, kind, sites }`, each site a call: `{ line, include, include_line }`, the line
 of the unit, the include it is in and the line there; an unresolved call carries the same.
 
+## code-facts
+
+Answers: what a specification is written from — the inputs, the database tables, the messages, the
+authorization checks, the calls outside, the outputs, the events, the conditions and the screens of
+the code — as finished tables, each row with its include, its line and the statement. Use it in
+place of reading the code for these facts: it reads only the corpus's resources, never SAP again.
+
+- **`index`**: the URI of a corpus index.
+- Example: `{ index: '<index_uri>' }`.
+
+Each table is a resource of its own, `<corpus> / facts: <table>`: JSON `{ corpus, index_uri, table,
+columns, macros?, rows }`, one row a line. Every row has `object`, `unit`, `include`, `line` and
+`code`, the statement as written; a chained statement gives a row per part, on the part's own line.
+`<object> / <unit>` is the unit's id `excerpt` takes. The tables and their own columns:
+
+- `inputs` — `PARAMETERS` and `SELECT-OPTIONS`; the parameters of function modules and public methods
+  (`of`, `direction`): `kind`, `name`, `type`, `obligatory`, `default`;
+- `data` — each table or view with its `access`: `read` (after `FROM` and every `JOIN`, subqueries
+  too), `insert`, `update`, `modify`, `delete`; `cluster` for a data cluster. A statement on an
+  internal table is none. `unproven` marks a write whose words serve both (`MODIFY x FROM wa`) and
+  whose name the code read does not declare;
+- `messages` — `class`, `type`, `number`; a message with no class takes the one of the program's
+  `MESSAGE-ID` (`class_from`); `free_text` for a text in place of a message;
+- `authorizations` — `authorization_object` and its `fields`, each `{ id, field }` or
+  `{ id, dummy: true }`;
+- `external_calls` — RFC with its `destination`, background and new tasks, update task, `SUBMIT`,
+  transactions;
+- `outputs` — lists, ALV, files, forms, mail, IDocs, logs, print, by their statement or by a known
+  function module or class of SAP; a list is one row per unit, `lines` naming each `WRITE`;
+- `flow` — the events in the order a report runs through them, `calls` what each calls by itself;
+- `conditions` — each `IF`, `ELSEIF`, `CASE` and `CHECK`: where a business rule may be;
+- `screens` — each `CALL SCREEN`, `SET SCREEN` and `LEAVE TO SCREEN`, and the PBO and PAI modules.
+
+A name held in a variable is `dynamic: true`, the name null. A fact in a macro's definition is one
+row with the `macro`'s name, and `macros` lists the places that call it. Method calls are
+`call-graph`'s.
+
+The corpus holds the code of events, FORMs, modules, function modules and methods, and one
+declarations include (`…TOP`). Code outside them — a selection screen, a macro or the `REPORT`
+statement with its `MESSAGE-ID` in the main program or another include — gives no row: the gap
+`code_outside_units` names the lines of each include that are not held. The other gaps: a write that
+is `unproven`, a message without a known class, native SQL, a class whose methods' sections are not
+held (their parameters have `visibility: null`), and the corpus's own.
+
+It returns `{ evidence, overview_uri, facts_uri, gaps_uri?, counts, gaps }`. Read the overview first:
+each table with its URI and its rows by kind, and each object with its counts, its database tables by
+access and its authorization objects. `facts_uri` is the list of the tables, their columns and all
+macros, for a script.
+
 ## excerpt
 
 Answers: the evidence — the lines of code that show a point, each with its include and its line

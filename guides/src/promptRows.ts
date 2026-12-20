@@ -273,6 +273,7 @@ export const SCRIPT_PROMPTS: readonly string[] = [
   'development',
   'call-graph',
   'dependency-graph',
+  'code-facts',
   'excerpt',
   'classes',
 ];

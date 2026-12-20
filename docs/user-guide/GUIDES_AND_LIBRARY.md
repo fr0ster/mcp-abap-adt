@@ -258,7 +258,7 @@ every run of a shipped script against its header
 
 ### analysis
 
-Six scripts: `development`, `corpus`, `dependency-graph`, `call-graph`, `excerpt` and `impact`, each in a core and a compact version
+Seven scripts: `development`, `corpus`, `dependency-graph`, `call-graph`, `code-facts`, `excerpt` and `impact`, each in a core and a compact version
 (the compact `corpus` reads through `HandlerGet` and `HandlerGetPartial`), and one composing script per use
 case that runs them in one run — `explain-development` and `examine-change` —, listed only where a
 script may run a script (a nesting depth of at least 1). The catalog
@@ -584,6 +584,55 @@ description up to the colon (`CLAS ZCL_X / method RUN`); a target outside the co
 `in_corpus: false` and no URI; one the corpus could not read, an object or a unit its `gaps` name,
 has `unread: true` too. An edge is `{ from, to, kind, sites }`, each site a call: `{ line, include, include_line }`, the line
 of the unit, the include it is in and the line there; an unresolved call carries the same.
+
+#### code-facts
+
+Answers: what a specification is written from — the inputs, the database tables, the messages, the
+authorization checks, the calls outside, the outputs, the events, the conditions and the screens of
+the code — as finished tables, each row with its include, its line and the statement. Use it in
+place of reading the code for these facts: it reads only the corpus's resources, never SAP again.
+
+- **`index`**: the URI of a corpus index.
+- Example: `{ index: '<index_uri>' }`.
+
+Each table is a resource of its own, `<corpus> / facts: <table>`: JSON `{ corpus, index_uri, table,
+columns, macros?, rows }`, one row a line. Every row has `object`, `unit`, `include`, `line` and
+`code`, the statement as written; a chained statement gives a row per part, on the part's own line.
+`<object> / <unit>` is the unit's id `excerpt` takes. The tables and their own columns:
+
+- `inputs` — `PARAMETERS` and `SELECT-OPTIONS`; the parameters of function modules and public methods
+  (`of`, `direction`): `kind`, `name`, `type`, `obligatory`, `default`;
+- `data` — each table or view with its `access`: `read` (after `FROM` and every `JOIN`, subqueries
+  too), `insert`, `update`, `modify`, `delete`; `cluster` for a data cluster. A statement on an
+  internal table is none. `unproven` marks a write whose words serve both (`MODIFY x FROM wa`) and
+  whose name the code read does not declare;
+- `messages` — `class`, `type`, `number`; a message with no class takes the one of the program's
+  `MESSAGE-ID` (`class_from`); `free_text` for a text in place of a message;
+- `authorizations` — `authorization_object` and its `fields`, each `{ id, field }` or
+  `{ id, dummy: true }`;
+- `external_calls` — RFC with its `destination`, background and new tasks, update task, `SUBMIT`,
+  transactions;
+- `outputs` — lists, ALV, files, forms, mail, IDocs, logs, print, by their statement or by a known
+  function module or class of SAP; a list is one row per unit, `lines` naming each `WRITE`;
+- `flow` — the events in the order a report runs through them, `calls` what each calls by itself;
+- `conditions` — each `IF`, `ELSEIF`, `CASE` and `CHECK`: where a business rule may be;
+- `screens` — each `CALL SCREEN`, `SET SCREEN` and `LEAVE TO SCREEN`, and the PBO and PAI modules.
+
+A name held in a variable is `dynamic: true`, the name null. A fact in a macro's definition is one
+row with the `macro`'s name, and `macros` lists the places that call it. Method calls are
+`call-graph`'s.
+
+The corpus holds the code of events, FORMs, modules, function modules and methods, and one
+declarations include (`…TOP`). Code outside them — a selection screen, a macro or the `REPORT`
+statement with its `MESSAGE-ID` in the main program or another include — gives no row: the gap
+`code_outside_units` names the lines of each include that are not held. The other gaps: a write that
+is `unproven`, a message without a known class, native SQL, a class whose methods' sections are not
+held (their parameters have `visibility: null`), and the corpus's own.
+
+It returns `{ evidence, overview_uri, facts_uri, gaps_uri?, counts, gaps }`. Read the overview first:
+each table with its URI and its rows by kind, and each object with its counts, its database tables by
+access and its authorization objects. `facts_uri` is the list of the tables, their columns and all
+macros, for a script.
 
 #### excerpt
 
@@ -1162,9 +1211,10 @@ core | compact
 │                  field-catalog, transport-keys, version-history, class-enhancement
 └─ scripts      <group>-<name>-script   under every profile
    ├─ analysis     explain-development, examine-change
-   │               (each its composing script), and the seven per-script prompts
+   │               (each its composing script), and the eight per-script prompts
    │               analysis-corpus, -impact, -development, -call-graph,
-   │               -dependency-graph, -excerpt, -classes (one run of that script)
+   │               -dependency-graph, -code-facts, -excerpt, -classes
+   │               (one run of that script)
    ├─ support      script-generation (the model's own scripts: the steps to write one)
    └─ workaround   logs, texts, field-catalog, transport-keys, version-history,
                    class-enhancement
@@ -1174,7 +1224,7 @@ Core and compact with `--set rw --profile full`, on `onprem` with the library an
 (28 use cases, 9 workarounds with tools, 16 scripts); the profile `tiny` lists all but the nine. A use case's prompt
 holds the goal, what you want to know or ask for, the values you give as you gave them, and the profile, in XML
 sections; where another profile is in use it asks for `UseProfile` first. `promptText` of
-`@mcp-abap-adt/lib/embeddable` renders it; an embedder's own prompts may use the same. The seven per-script prompts
+`@mcp-abap-adt/lib/embeddable` renders it; an embedder's own prompts may use the same. The eight per-script prompts
 keep the name of their script. Development and support have no library script, and neither have the
 workarounds `helper-class`, `run-sequence` and `customizing`, which have a tools prompt alone.
 `support-script-generation-script` is a scripts prompt with no library script: the scripts are the
@@ -1202,7 +1252,7 @@ and no library script for something the server does not serve:
 - **the run, `ListResources` or `ReadResource` not the model's**: no scripts prompt — the model
   launches the run and reads what it stored;
 - **a nesting depth of 0**: neither `analysis-explain-development-script` nor `analysis-examine-change-script` (their composing
-  script runs scripts by URI); the seven per-script prompts stay;
+  script runs scripts by URI); the eight per-script prompts stay;
 - **`cloud`, or no system kind stated**: no `customizing`, `logs`, `texts`, `field-catalog`,
   `transport-keys` or `version-history` prompt (function modules checked on premise only), and no
   `class-enhancement` prompt (`TRDIR` and `READ REPORT`, checked on premise only); their

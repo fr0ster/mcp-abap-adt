@@ -91,6 +91,7 @@ const PER_SCRIPT = [
   'analysis-development',
   'analysis-call-graph',
   'analysis-dependency-graph',
+  'analysis-code-facts',
   'analysis-excerpt',
   'analysis-classes',
 ];

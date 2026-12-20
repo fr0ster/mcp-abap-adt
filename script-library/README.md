@@ -93,7 +93,7 @@ Each script answers what its header declares: `@output` is the JSON Schema of it
 return nothing.
 
 The analysis group ships, beside its single scripts (`development`, `corpus`, `call-graph`,
-`dependency-graph`, `impact`, `excerpt`, `classes`), one composing script per use case —
+`dependency-graph`, `code-facts`, `impact`, `excerpt`, `classes`), one composing script per use case —
 `explain-development` and `examine-change`. Each runs the scripts
 it composes by their URI, one level down (`RunScript`, compact `HandlerScriptRun`), declares them
 with `@runs`, writes the record of its runs to one resource and answers every URI the runs gave
@@ -111,7 +111,7 @@ declare in `@output`
 - `next`: the steps that read on, each `{ read: <uri>, for }` (a resource to read) or
   `{ run: <script URI>, args, for }` (a library script to run, its arguments ready, a value in
   angle brackets the caller's), `for` one line saying what the step gives;
-- `evidence` (`impact`): in plain sentences made from the run's own counts, what is missing first, where the
+- `evidence` (`impact`, `code-facts`): in plain sentences made from the run's own counts, what is missing first, where the
   result comes from and whether it is whole, what was read of how much, and where the knowledge of
   the script ends; never more than the run established. `cautions`, only where one applies to the
   result, each with the number of lines it applies to; the general limits of a method stay in the

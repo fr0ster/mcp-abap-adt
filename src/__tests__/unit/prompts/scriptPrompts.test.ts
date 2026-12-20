@@ -56,6 +56,7 @@ const SCRIPTS = [
   'development',
   'call-graph',
   'dependency-graph',
+  'code-facts',
   'excerpt',
   'classes',
 ] as const;

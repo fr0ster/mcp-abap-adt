@@ -263,6 +263,135 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
   {
     group: 'analysis',
     set: 'core',
+    name: 'code-facts',
+    header: {
+      script: {
+        name: 'code-facts',
+        description:
+          "Extracts the facts a specification is written from out of a corpus's code — the inputs (selection screen fields, parameters of function modules and public methods), the database tables with their access, the messages, the authorization checks, the external calls (RFC, SUBMIT, transactions, update task), the outputs (lists, ALV, files, forms, mail, IDocs), the events in their order with what each calls, the conditions and the screens — and builds one finished table of each: object, unit, include, line number and the statement as written. The script itself collects all the data: it reads every unit of the corpus from this session's resources and takes each statement apart; the index of the corpus is all it needs, and the tables are ready to write from; stores them in session resources, one per table, returns their URIs.",
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'index',
+              schema: {
+                types: ['string'],
+                description:
+                  'The URI of the corpus index the corpus script answered (index_uri).',
+              },
+            },
+          ],
+          required: ['index'],
+          description:
+            "The facts of the code a corpus holds, as tables, for a specification or a review: which fields a user fills in, which tables the code reads and writes, which messages it gives, what it checks, calls outside itself and puts out. Each row stands for one statement, or for one part of a chained statement (`PARAMETERS: a, b.` is two rows), with its include and the line there. A keyword inside a literal, a comment or a string template is text and gives no row. What is held in a variable is marked dynamic. Calls of methods are the call graph's (call-graph.js).",
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            "The facts of the code a corpus holds, as tables, for a specification or a review: which fields a user fills in, which tables the code reads and writes, which messages it gives, what it checks, calls outside itself and puts out. Each row stands for one statement, or for one part of a chained statement (`PARAMETERS: a, b.` is two rows), with its include and the line there. A keyword inside a literal, a comment or a string template is text and gives no row. What is held in a variable is marked dynamic. Calls of methods are the call graph's (call-graph.js).",
+          properties: {
+            index: {
+              type: 'string',
+              description:
+                'The URI of the corpus index the corpus script answered (index_uri).',
+            },
+          },
+          required: ['index'],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'evidence',
+              schema: {
+                types: ['string'],
+                description:
+                  'What the run established, from its own counts: what is missing first, the code read, the rows found, and where its knowledge ends.',
+              },
+            },
+            { name: 'overview_uri', schema: { types: ['string'] } },
+            { name: 'facts_uri', schema: { types: ['string'] } },
+            { name: 'gaps_uri', schema: { types: ['string'] } },
+            { name: 'counts', schema: { types: ['object'] } },
+            { name: 'gaps', schema: { types: ['integer'] } },
+            { name: 'stored_in', schema: { types: ['string'] } },
+            { name: 'resources', schema: { types: ['array'] } },
+            { name: 'next', schema: { types: ['array'] } },
+          ],
+          required: [
+            'evidence',
+            'overview_uri',
+            'facts_uri',
+            'counts',
+            'gaps',
+            'stored_in',
+            'resources',
+            'next',
+          ],
+          description:
+            "The URIs of the tables, their counts and how far they go (evidence). overview_uri, to read first: each table with its URI, its rows and their kinds, and per object how many rows of each table it has, its database tables by access, authorization objects and message classes. Each table is a resource of its own, { corpus, table, columns, macros, rows }, one row a line, absent where it has no row: inputs, data, messages, authorizations, external_calls, outputs, flow, conditions, screens. Every row has object, unit, include, line and code, the statement as written (of a chain, its keyword and the one part), then the table's own columns, which `columns` explains; dynamic: true where a name is held in a variable, the name then null; macro where the statement stands in a macro's definition, the places that call the macro under `macros`. facts_uri: the same list of tables with every macro, for a script. gaps_uri, where something is missing: what and why — code the corpus does not hold, a database write whose table the code alone cannot prove, a message without a known class. counts: the rows by table. resources lists each resource with a line saying what it holds, and next the steps that read on.",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "The URIs of the tables, their counts and how far they go (evidence). overview_uri, to read first: each table with its URI, its rows and their kinds, and per object how many rows of each table it has, its database tables by access, authorization objects and message classes. Each table is a resource of its own, { corpus, table, columns, macros, rows }, one row a line, absent where it has no row: inputs, data, messages, authorizations, external_calls, outputs, flow, conditions, screens. Every row has object, unit, include, line and code, the statement as written (of a chain, its keyword and the one part), then the table's own columns, which `columns` explains; dynamic: true where a name is held in a variable, the name then null; macro where the statement stands in a macro's definition, the places that call the macro under `macros`. facts_uri: the same list of tables with every macro, for a script. gaps_uri, where something is missing: what and why — code the corpus does not hold, a database write whose table the code alone cannot prove, a message without a known class. counts: the rows by table. resources lists each resource with a line saying what it holds, and next the steps that read on.",
+          properties: {
+            evidence: {
+              type: 'string',
+              description:
+                'What the run established, from its own counts: what is missing first, the code read, the rows found, and where its knowledge ends.',
+            },
+            overview_uri: { type: 'string' },
+            facts_uri: { type: 'string' },
+            gaps_uri: { type: 'string' },
+            counts: { type: 'object' },
+            gaps: { type: 'integer' },
+            stored_in: { type: 'string' },
+            resources: { type: 'array' },
+            next: { type: 'array' },
+          },
+          required: [
+            'evidence',
+            'overview_uri',
+            'facts_uri',
+            'counts',
+            'gaps',
+            'stored_in',
+            'resources',
+            'next',
+          ],
+        },
+        tags: [
+          { name: 'calls', text: 'ReadResource' },
+          { name: 'calls', text: 'WriteResource' },
+          { name: 'set', text: 'core' },
+          { name: 'group', text: 'analysis' },
+        ],
+      },
+      calls: [{ tool: 'ReadResource' }, { tool: 'WriteResource' }],
+      callsWhenServed: [],
+      runs: [],
+      set: 'core',
+      group: 'analysis',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/analysis/code-facts.js',
+      signature:
+        "code-facts(index: string) → { evidence: string, overview_uri: string, facts_uri: string, gaps_uri: string, counts, gaps: integer, stored_in: string, resources, next } — Extracts the facts a specification is written from out of a corpus's code — the inputs (selection screen fields, parameters of function modules and public methods), the database tables with their access, the messages, the authorization checks, the external calls (RFC, SUBMIT, transactions, update task), the outputs (lists, ALV, files, forms, mail, IDocs), the events in their order with what each calls, the conditions and the screens — and builds one finished table of each: object, unit, include, line number and the statement as written. The script itself collects all the data: it reads every unit of the corpus from this session's resources and takes each statement apart; the index of the corpus is all it needs, and the tables are ready to write from; stores them in session resources, one per table, returns their URIs.",
+      bytes: 71630,
+      block:
+        "## code-facts\n\nAnswers: what a specification is written from — the inputs, the database tables, the messages, the\nauthorization checks, the calls outside, the outputs, the events, the conditions and the screens of\nthe code — as finished tables, each row with its include, its line and the statement. Use it in\nplace of reading the code for these facts: it reads only the corpus's resources, never SAP again.\n\n- **`index`**: the URI of a corpus index.\n- Example: `{ index: '<index_uri>' }`.\n\nEach table is a resource of its own, `<corpus> / facts: <table>`: JSON `{ corpus, index_uri, table,\ncolumns, macros?, rows }`, one row a line. Every row has `object`, `unit`, `include`, `line` and\n`code`, the statement as written; a chained statement gives a row per part, on the part's own line.\n`<object> / <unit>` is the unit's id `excerpt` takes. The tables and their own columns:\n\n- `inputs` — `PARAMETERS` and `SELECT-OPTIONS`; the parameters of function modules and public methods\n  (`of`, `direction`): `kind`, `name`, `type`, `obligatory`, `default`;\n- `data` — each table or view with its `access`: `read` (after `FROM` and every `JOIN`, subqueries\n  too), `insert`, `update`, `modify`, `delete`; `cluster` for a data cluster. A statement on an\n  internal table is none. `unproven` marks a write whose words serve both (`MODIFY x FROM wa`) and\n  whose name the code read does not declare;\n- `messages` — `class`, `type`, `number`; a message with no class takes the one of the program's\n  `MESSAGE-ID` (`class_from`); `free_text` for a text in place of a message;\n- `authorizations` — `authorization_object` and its `fields`, each `{ id, field }` or\n  `{ id, dummy: true }`;\n- `external_calls` — RFC with its `destination`, background and new tasks, update task, `SUBMIT`,\n  transactions;\n- `outputs` — lists, ALV, files, forms, mail, IDocs, logs, print, by their statement or by a known\n  function module or class of SAP; a list is one row per unit, `lines` naming each `WRITE`;\n- `flow` — the events in the order a report runs through them, `calls` what each calls by itself;\n- `conditions` — each `IF`, `ELSEIF`, `CASE` and `CHECK`: where a business rule may be;\n- `screens` — each `CALL SCREEN`, `SET SCREEN` and `LEAVE TO SCREEN`, and the PBO and PAI modules.\n\nA name held in a variable is `dynamic: true`, the name null. A fact in a macro's definition is one\nrow with the `macro`'s name, and `macros` lists the places that call it. Method calls are\n`call-graph`'s.\n\nThe corpus holds the code of events, FORMs, modules, function modules and methods, and one\ndeclarations include (`…TOP`). Code outside them — a selection screen, a macro or the `REPORT`\nstatement with its `MESSAGE-ID` in the main program or another include — gives no row: the gap\n`code_outside_units` names the lines of each include that are not held. The other gaps: a write that\nis `unproven`, a message without a known class, native SQL, a class whose methods' sections are not\nheld (their parameters have `visibility: null`), and the corpus's own.\n\nIt returns `{ evidence, overview_uri, facts_uri, gaps_uri?, counts, gaps }`. Read the overview first:\neach table with its URI and its rows by kind, and each object with its counts, its database tables by\naccess and its authorization objects. `facts_uri` is the list of the tables, their columns and all\nmacros, for a script.\n\n- URI: `mcp-abap://library/analysis/code-facts.js`\n- Interface: `code-facts(index: string) → { evidence: string, overview_uri: string, facts_uri: string, gaps_uri: string, counts, gaps: integer, stored_in: string, resources, next } — Extracts the facts a specification is written from out of a corpus's code — the inputs (selection screen fields, parameters of function modules and public methods), the database tables with their access, the messages, the authorization checks, the external calls (RFC, SUBMIT, transactions, update task), the outputs (lists, ALV, files, forms, mail, IDocs), the events in their order with what each calls, the conditions and the screens — and builds one finished table of each: object, unit, include, line number and the statement as written. The script itself collects all the data: it reads every unit of the corpus from this session's resources and takes each statement apart; the index of the corpus is all it needs, and the tables are ready to write from; stores them in session resources, one per table, returns their URIs.`\n- What it does: The facts of the code a corpus holds, as tables, for a specification or a review: which fields a user fills in, which tables the code reads and writes, which messages it gives, what it checks, calls outside itself and puts out. Each row stands for one statement, or for one part of a chained statement (`PARAMETERS: a, b.` is two rows), with its include and the line there. A keyword inside a literal, a comment or a string template is text and gives no row. What is held in a variable is marked dynamic. Calls of methods are the call graph's (call-graph.js).\n- Args:\n  - `index` (string): The URI of the corpus index the corpus script answered (index_uri).\n- Returns: The URIs of the tables, their counts and how far they go (evidence). overview_uri, to read first: each table with its URI, its rows and their kinds, and per object how many rows of each table it has, its database tables by access, authorization objects and message classes. Each table is a resource of its own, { corpus, table, columns, macros, rows }, one row a line, absent where it has no row: inputs, data, messages, authorizations, external_calls, outputs, flow, conditions, screens. Every row has object, unit, include, line and code, the statement as written (of a chain, its keyword and the one part), then the table's own columns, which `columns` explains; dynamic: true where a name is held in a variable, the name then null; macro where the statement stands in a macro's definition, the places that call the macro under `macros`. facts_uri: the same list of tables with every macro, for a script. gaps_uri, where something is missing: what and why — code the corpus does not hold, a database write whose table the code alone cannot prove, a message without a known class. counts: the rows by table. resources lists each resource with a line saying what it holds, and next the steps that read on.\n  - `evidence` (string): What the run established, from its own counts: what is missing first, the code read, the rows found, and where its knowledge ends.\n  - `overview_uri` (string)\n  - `facts_uri` (string)\n  - `gaps_uri` (string, optional)\n  - `counts` (object)\n  - `gaps` (integer)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `ReadResource`, `WriteResource`",
+      run: {
+        model:
+          "- Run: `RunScript({ script_uri: 'mcp-abap://library/analysis/code-facts.js', args: { index } })`",
+        script:
+          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analysis/code-facts.js', args: { index } })`",
+      },
+    },
+  },
+  {
+    group: 'analysis',
+    set: 'core',
     name: 'corpus',
     header: {
       script: {
@@ -2078,6 +2207,135 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analysis/classes.js', args: { classes } })`",
         script:
           "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/classes.js', args: { classes } })`",
+      },
+    },
+  },
+  {
+    group: 'analysis',
+    set: 'compact',
+    name: 'code-facts',
+    header: {
+      script: {
+        name: 'code-facts',
+        description:
+          "Extracts the facts a specification is written from out of a corpus's code — the inputs (selection screen fields, parameters of function modules and public methods), the database tables with their access, the messages, the authorization checks, the external calls (RFC, SUBMIT, transactions, update task), the outputs (lists, ALV, files, forms, mail, IDocs), the events in their order with what each calls, the conditions and the screens — and builds one finished table of each: object, unit, include, line number and the statement as written. The script itself collects all the data: it reads every unit of the corpus from this session's resources and takes each statement apart; the index of the corpus is all it needs, and the tables are ready to write from; stores them in session resources, one per table, returns their URIs.",
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'index',
+              schema: {
+                types: ['string'],
+                description:
+                  'The URI of the corpus index the corpus script answered (index_uri).',
+              },
+            },
+          ],
+          required: ['index'],
+          description:
+            "The facts of the code a corpus holds, as tables, for a specification or a review: which fields a user fills in, which tables the code reads and writes, which messages it gives, what it checks, calls outside itself and puts out. Each row stands for one statement, or for one part of a chained statement (`PARAMETERS: a, b.` is two rows), with its include and the line there. A keyword inside a literal, a comment or a string template is text and gives no row. What is held in a variable is marked dynamic. Calls of methods are the call graph's (call-graph.js).",
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            "The facts of the code a corpus holds, as tables, for a specification or a review: which fields a user fills in, which tables the code reads and writes, which messages it gives, what it checks, calls outside itself and puts out. Each row stands for one statement, or for one part of a chained statement (`PARAMETERS: a, b.` is two rows), with its include and the line there. A keyword inside a literal, a comment or a string template is text and gives no row. What is held in a variable is marked dynamic. Calls of methods are the call graph's (call-graph.js).",
+          properties: {
+            index: {
+              type: 'string',
+              description:
+                'The URI of the corpus index the corpus script answered (index_uri).',
+            },
+          },
+          required: ['index'],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'evidence',
+              schema: {
+                types: ['string'],
+                description:
+                  'What the run established, from its own counts: what is missing first, the code read, the rows found, and where its knowledge ends.',
+              },
+            },
+            { name: 'overview_uri', schema: { types: ['string'] } },
+            { name: 'facts_uri', schema: { types: ['string'] } },
+            { name: 'gaps_uri', schema: { types: ['string'] } },
+            { name: 'counts', schema: { types: ['object'] } },
+            { name: 'gaps', schema: { types: ['integer'] } },
+            { name: 'stored_in', schema: { types: ['string'] } },
+            { name: 'resources', schema: { types: ['array'] } },
+            { name: 'next', schema: { types: ['array'] } },
+          ],
+          required: [
+            'evidence',
+            'overview_uri',
+            'facts_uri',
+            'counts',
+            'gaps',
+            'stored_in',
+            'resources',
+            'next',
+          ],
+          description:
+            "The URIs of the tables, their counts and how far they go (evidence). overview_uri, to read first: each table with its URI, its rows and their kinds, and per object how many rows of each table it has, its database tables by access, authorization objects and message classes. Each table is a resource of its own, { corpus, table, columns, macros, rows }, one row a line, absent where it has no row: inputs, data, messages, authorizations, external_calls, outputs, flow, conditions, screens. Every row has object, unit, include, line and code, the statement as written (of a chain, its keyword and the one part), then the table's own columns, which `columns` explains; dynamic: true where a name is held in a variable, the name then null; macro where the statement stands in a macro's definition, the places that call the macro under `macros`. facts_uri: the same list of tables with every macro, for a script. gaps_uri, where something is missing: what and why — code the corpus does not hold, a database write whose table the code alone cannot prove, a message without a known class. counts: the rows by table. resources lists each resource with a line saying what it holds, and next the steps that read on.",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "The URIs of the tables, their counts and how far they go (evidence). overview_uri, to read first: each table with its URI, its rows and their kinds, and per object how many rows of each table it has, its database tables by access, authorization objects and message classes. Each table is a resource of its own, { corpus, table, columns, macros, rows }, one row a line, absent where it has no row: inputs, data, messages, authorizations, external_calls, outputs, flow, conditions, screens. Every row has object, unit, include, line and code, the statement as written (of a chain, its keyword and the one part), then the table's own columns, which `columns` explains; dynamic: true where a name is held in a variable, the name then null; macro where the statement stands in a macro's definition, the places that call the macro under `macros`. facts_uri: the same list of tables with every macro, for a script. gaps_uri, where something is missing: what and why — code the corpus does not hold, a database write whose table the code alone cannot prove, a message without a known class. counts: the rows by table. resources lists each resource with a line saying what it holds, and next the steps that read on.",
+          properties: {
+            evidence: {
+              type: 'string',
+              description:
+                'What the run established, from its own counts: what is missing first, the code read, the rows found, and where its knowledge ends.',
+            },
+            overview_uri: { type: 'string' },
+            facts_uri: { type: 'string' },
+            gaps_uri: { type: 'string' },
+            counts: { type: 'object' },
+            gaps: { type: 'integer' },
+            stored_in: { type: 'string' },
+            resources: { type: 'array' },
+            next: { type: 'array' },
+          },
+          required: [
+            'evidence',
+            'overview_uri',
+            'facts_uri',
+            'counts',
+            'gaps',
+            'stored_in',
+            'resources',
+            'next',
+          ],
+        },
+        tags: [
+          { name: 'calls', text: 'ReadResource' },
+          { name: 'calls', text: 'WriteResource' },
+          { name: 'set', text: 'compact' },
+          { name: 'group', text: 'analysis' },
+        ],
+      },
+      calls: [{ tool: 'ReadResource' }, { tool: 'WriteResource' }],
+      callsWhenServed: [],
+      runs: [],
+      set: 'compact',
+      group: 'analysis',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/analysis/code-facts.js',
+      signature:
+        "code-facts(index: string) → { evidence: string, overview_uri: string, facts_uri: string, gaps_uri: string, counts, gaps: integer, stored_in: string, resources, next } — Extracts the facts a specification is written from out of a corpus's code — the inputs (selection screen fields, parameters of function modules and public methods), the database tables with their access, the messages, the authorization checks, the external calls (RFC, SUBMIT, transactions, update task), the outputs (lists, ALV, files, forms, mail, IDocs), the events in their order with what each calls, the conditions and the screens — and builds one finished table of each: object, unit, include, line number and the statement as written. The script itself collects all the data: it reads every unit of the corpus from this session's resources and takes each statement apart; the index of the corpus is all it needs, and the tables are ready to write from; stores them in session resources, one per table, returns their URIs.",
+      bytes: 71633,
+      block:
+        "## code-facts\n\nAnswers: what a specification is written from — the inputs, the database tables, the messages, the\nauthorization checks, the calls outside, the outputs, the events, the conditions and the screens of\nthe code — as finished tables, each row with its include, its line and the statement. Use it in\nplace of reading the code for these facts: it reads only the corpus's resources, never SAP again.\n\n- **`index`**: the URI of a corpus index.\n- Example: `{ index: '<index_uri>' }`.\n\nEach table is a resource of its own, `<corpus> / facts: <table>`: JSON `{ corpus, index_uri, table,\ncolumns, macros?, rows }`, one row a line. Every row has `object`, `unit`, `include`, `line` and\n`code`, the statement as written; a chained statement gives a row per part, on the part's own line.\n`<object> / <unit>` is the unit's id `excerpt` takes. The tables and their own columns:\n\n- `inputs` — `PARAMETERS` and `SELECT-OPTIONS`; the parameters of function modules and public methods\n  (`of`, `direction`): `kind`, `name`, `type`, `obligatory`, `default`;\n- `data` — each table or view with its `access`: `read` (after `FROM` and every `JOIN`, subqueries\n  too), `insert`, `update`, `modify`, `delete`; `cluster` for a data cluster. A statement on an\n  internal table is none. `unproven` marks a write whose words serve both (`MODIFY x FROM wa`) and\n  whose name the code read does not declare;\n- `messages` — `class`, `type`, `number`; a message with no class takes the one of the program's\n  `MESSAGE-ID` (`class_from`); `free_text` for a text in place of a message;\n- `authorizations` — `authorization_object` and its `fields`, each `{ id, field }` or\n  `{ id, dummy: true }`;\n- `external_calls` — RFC with its `destination`, background and new tasks, update task, `SUBMIT`,\n  transactions;\n- `outputs` — lists, ALV, files, forms, mail, IDocs, logs, print, by their statement or by a known\n  function module or class of SAP; a list is one row per unit, `lines` naming each `WRITE`;\n- `flow` — the events in the order a report runs through them, `calls` what each calls by itself;\n- `conditions` — each `IF`, `ELSEIF`, `CASE` and `CHECK`: where a business rule may be;\n- `screens` — each `CALL SCREEN`, `SET SCREEN` and `LEAVE TO SCREEN`, and the PBO and PAI modules.\n\nA name held in a variable is `dynamic: true`, the name null. A fact in a macro's definition is one\nrow with the `macro`'s name, and `macros` lists the places that call it. Method calls are\n`call-graph`'s.\n\nThe corpus holds the code of events, FORMs, modules, function modules and methods, and one\ndeclarations include (`…TOP`). Code outside them — a selection screen, a macro or the `REPORT`\nstatement with its `MESSAGE-ID` in the main program or another include — gives no row: the gap\n`code_outside_units` names the lines of each include that are not held. The other gaps: a write that\nis `unproven`, a message without a known class, native SQL, a class whose methods' sections are not\nheld (their parameters have `visibility: null`), and the corpus's own.\n\nIt returns `{ evidence, overview_uri, facts_uri, gaps_uri?, counts, gaps }`. Read the overview first:\neach table with its URI and its rows by kind, and each object with its counts, its database tables by\naccess and its authorization objects. `facts_uri` is the list of the tables, their columns and all\nmacros, for a script.\n\n- URI: `mcp-abap://library/analysis/code-facts.js`\n- Interface: `code-facts(index: string) → { evidence: string, overview_uri: string, facts_uri: string, gaps_uri: string, counts, gaps: integer, stored_in: string, resources, next } — Extracts the facts a specification is written from out of a corpus's code — the inputs (selection screen fields, parameters of function modules and public methods), the database tables with their access, the messages, the authorization checks, the external calls (RFC, SUBMIT, transactions, update task), the outputs (lists, ALV, files, forms, mail, IDocs), the events in their order with what each calls, the conditions and the screens — and builds one finished table of each: object, unit, include, line number and the statement as written. The script itself collects all the data: it reads every unit of the corpus from this session's resources and takes each statement apart; the index of the corpus is all it needs, and the tables are ready to write from; stores them in session resources, one per table, returns their URIs.`\n- What it does: The facts of the code a corpus holds, as tables, for a specification or a review: which fields a user fills in, which tables the code reads and writes, which messages it gives, what it checks, calls outside itself and puts out. Each row stands for one statement, or for one part of a chained statement (`PARAMETERS: a, b.` is two rows), with its include and the line there. A keyword inside a literal, a comment or a string template is text and gives no row. What is held in a variable is marked dynamic. Calls of methods are the call graph's (call-graph.js).\n- Args:\n  - `index` (string): The URI of the corpus index the corpus script answered (index_uri).\n- Returns: The URIs of the tables, their counts and how far they go (evidence). overview_uri, to read first: each table with its URI, its rows and their kinds, and per object how many rows of each table it has, its database tables by access, authorization objects and message classes. Each table is a resource of its own, { corpus, table, columns, macros, rows }, one row a line, absent where it has no row: inputs, data, messages, authorizations, external_calls, outputs, flow, conditions, screens. Every row has object, unit, include, line and code, the statement as written (of a chain, its keyword and the one part), then the table's own columns, which `columns` explains; dynamic: true where a name is held in a variable, the name then null; macro where the statement stands in a macro's definition, the places that call the macro under `macros`. facts_uri: the same list of tables with every macro, for a script. gaps_uri, where something is missing: what and why — code the corpus does not hold, a database write whose table the code alone cannot prove, a message without a known class. counts: the rows by table. resources lists each resource with a line saying what it holds, and next the steps that read on.\n  - `evidence` (string): What the run established, from its own counts: what is missing first, the code read, the rows found, and where its knowledge ends.\n  - `overview_uri` (string)\n  - `facts_uri` (string)\n  - `gaps_uri` (string, optional)\n  - `counts` (object)\n  - `gaps` (integer)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `ReadResource`, `WriteResource`",
+      run: {
+        model:
+          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analysis/code-facts.js', args: { index } })`",
+        script:
+          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/code-facts.js', args: { index } })`",
       },
     },
   },

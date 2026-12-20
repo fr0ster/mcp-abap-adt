@@ -450,7 +450,7 @@ Reads ABAP code unit by unit — from a root object, a package, a transport, a l
 
 #### `analysis-impact`
 
-Finds every object that uses the given one — a class (CLAS), interface (INTF), program (PROG), include (INCL), function module (FUNC) or group (FUGR), table (TABL/DT), structure (TABL/DS), table type (TTYP), data element (DTEL), domain (DOMA), CDS view (DDLS) or dictionary view (VIEW/DV) — and builds the finished table of the uses: object, type, package, include, line number, the line of code and the lines that complete its statement. The script itself collects all the data — SAP's where-used list, the active source of each user, the lines that name the object — and builds the table from it: the object's type and name are all it needs, and the table is ready to report. Inside a development also who uses the users (the reverse dependency graph, the impact of a change); stores the result in session resources, returns their URIs.
+Finds every object that uses the given one — a class (CLAS), interface (INTF), program (PROG), include (INCL), function module (FUNC) or group (FUGR), table (TABL/DT), structure (TABL/DS), table type (TTYP), data element (DTEL), domain (DOMA), CDS view (DDLS) or dictionary view (VIEW/DV) — and builds the finished table of the uses: object, type, package, for an include its main program as SAP's list names it, line number, the line of code and the lines that complete its statement. The script itself collects all the data — SAP's where-used list, the active source of each user, the lines that name the object — and builds the table from it: the object's type and name are all it needs, and the table is ready to report. Inside a development also who uses the users (the reverse dependency graph, the impact of a change); stores the result in session resources, returns their URIs.
 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `index`: With index: the URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets.
@@ -487,6 +487,13 @@ Builds the dependency graph of a corpus: which object uses which; stores it in a
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `index` (required): The URI of the corpus index the corpus script answered (index_uri).
 - `development`: The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.
+
+#### `analysis-code-facts`
+
+Extracts the facts a specification is written from out of a corpus's code — the inputs (selection screen fields, parameters of function modules and public methods), the database tables with their access, the messages, the authorization checks, the external calls (RFC, SUBMIT, transactions, update task), the outputs (lists, ALV, files, forms, mail, IDocs), the events in their order with what each calls, the conditions and the screens — and builds one finished table of each: object, unit, include, line number and the statement as written. The script itself collects all the data: it reads every unit of the corpus from this session's resources and takes each statement apart; the index of the corpus is all it needs, and the tables are ready to write from; stores them in session resources, one per table, returns their URIs.
+
+- `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
+- `index` (required): The URI of the corpus index the corpus script answered (index_uri).
 
 #### `analysis-excerpt`
 
@@ -571,6 +578,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
@@ -609,6 +617,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
@@ -674,6 +683,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
@@ -721,6 +731,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
@@ -754,6 +765,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
@@ -808,6 +820,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
@@ -846,6 +859,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
@@ -898,6 +912,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
@@ -939,6 +954,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
@@ -972,6 +988,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
@@ -1026,6 +1043,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
@@ -1064,6 +1082,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
@@ -1116,6 +1135,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
@@ -1157,6 +1177,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
@@ -1190,6 +1211,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 

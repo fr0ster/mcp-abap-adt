@@ -6377,6 +6377,29 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
+        name: 'analysis-code-facts',
+        lead: 'The analysis script code-facts, for ',
+        group: 'analysis',
+        script: 'mcp-abap://library/analysis/code-facts.js',
+        requires: [
+          { kind: 'codeRuns' },
+          {
+            kind: 'caller',
+            caller: 'model',
+            of: {
+              kind: 'tool',
+              name: '`ListResources`',
+              tool: 'ListResources',
+            },
+          },
+          {
+            kind: 'caller',
+            caller: 'model',
+            of: { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+          },
+        ],
+      },
+      {
         name: 'analysis-excerpt',
         lead: 'The analysis script excerpt, for ',
         group: 'analysis',
@@ -13146,6 +13169,29 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The analysis script dependency-graph, for ',
         group: 'analysis',
         script: 'mcp-abap://library/analysis/dependency-graph.js',
+        requires: [
+          { kind: 'codeRuns' },
+          {
+            kind: 'caller',
+            caller: 'model',
+            of: {
+              kind: 'tool',
+              name: '`ListResources`',
+              tool: 'ListResources',
+            },
+          },
+          {
+            kind: 'caller',
+            caller: 'model',
+            of: { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+          },
+        ],
+      },
+      {
+        name: 'analysis-code-facts',
+        lead: 'The analysis script code-facts, for ',
+        group: 'analysis',
+        script: 'mcp-abap://library/analysis/code-facts.js',
         requires: [
           { kind: 'codeRuns' },
           {

@@ -277,6 +277,9 @@ const CHANGED_LINES: ReadonlyArray<readonly [string, readonly string[]]> = [
 const TINY_LINE =
   'The server starts with the tool profile "tiny". Scripts, guides and resources: the model works through scripts, which reach the tools of this server its access lists leave them. UseProfile switches the tools to another kind of work, and its answer names the profile that holds from then on.';
 
+/** The per-script prompts of the library scripts added since the record. */
+const ADDED_SCRIPT_PROMPTS = ['analysis-code-facts'];
+
 /** The recorded instructions `text` of a binary of `kind` as they read now. */
 function instructionsNow(kind: string, text: string): string {
   const lines = text.split('\n').flatMap((line) => {
@@ -307,6 +310,9 @@ function former(kind: string, transport: Transport, system: System): Names {
   );
   const instructions = FORMER.texts[launch.instructions];
   assert.ok(instructions !== undefined);
+  const prompts = without(list(launch.prompts), GONE_PROMPTS).map(
+    scriptNameNow,
+  );
   return {
     tools: joined(list(launch.tools), runs ? ['FindScript'] : []),
     scriptTools: joined(
@@ -315,7 +321,8 @@ function former(kind: string, transport: Transport, system: System): Names {
       list(launch.tools).filter((name) => name === 'HandlerBatch'),
     ),
     prompts: joined(
-      without(list(launch.prompts), GONE_PROMPTS).map(scriptNameNow),
+      prompts,
+      prompts.includes('analysis-corpus') ? ADDED_SCRIPT_PROMPTS : [],
       useCasePrompts(kind, system),
     ),
     instructions: instructionsNow(kind, instructions),

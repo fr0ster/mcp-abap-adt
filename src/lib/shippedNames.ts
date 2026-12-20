@@ -58,6 +58,7 @@ export const SHIPPED_PROMPT_NAMES: readonly string[] = [
   'analysis-development',
   'analysis-call-graph',
   'analysis-dependency-graph',
+  'analysis-code-facts',
   'analysis-excerpt',
   'analysis-classes',
 ];

@@ -326,13 +326,23 @@ function namespaceOf(name) {
   return undefined;
 }
 
-/** Every entry of the development's requests, as they list it: { pgmid, type, name, request }. */
+/** Every entry of the development's requests, as they list it: { pgmid, type, name, request, task? }. */
 const requestEntries = [];
 
+/** The gaps of a transport's answer `read`: each object SAP lists without a name or a type. */
+function incompleteOf(read, number) {
+  return (read.incomplete_objects ?? []).map((entry) => ({
+    transport: number,
+    code: 'incomplete_object',
+    message: `SAP lists an object without its name or its type: ${JSON.stringify(entry)}`,
+  }));
+}
+
 /**
- * The objects of a transport, as the corpus reads them: { objects, entries },
- * each object { type, name }, a function module's group found by a search;
- * `entries` the request's entries as it lists them.
+ * The objects of a transport, as the corpus reads them: { objects, entries,
+ * gaps }, each object { type, name }, a function module's group found by a
+ * search; `entries` the request's entries as it lists them; `gaps` what it
+ * lists nameless, and each function module whose group was not found.
  */
 async function transportObjects(number, key) {
   const read = await call(
@@ -342,11 +352,12 @@ async function transportObjects(number, key) {
   );
   const objects = [];
   const entries = [];
+  const gaps = incompleteOf(read, number);
   for (const entry of read.objects ?? []) {
     const pgmid = String(entry.pgmid ?? 'R3TR').toUpperCase();
     const type = String(entry.type ?? '').toUpperCase();
     const name = String(entry.name ?? '').toUpperCase();
-    entries.push({ pgmid, type, name, request: number });
+    entries.push({ pgmid, type, name, request: number, ...(entry.task ? { task: String(entry.task).toUpperCase() } : {}) });
     if (pgmid === 'R3TR' && READ_TYPES[type] !== undefined) objects.push({ type: READ_TYPES[type], name });
     else if (pgmid === 'LIMU' && CLASS_PARTS.has(type)) objects.push({ type: 'CLAS/OC', name: name.slice(0, 30).trim() });
     else if (pgmid === 'LIMU' && type === 'FUNC') objects.push({ type: 'FUNC', name });
@@ -354,8 +365,17 @@ async function transportObjects(number, key) {
   const functions = objects.filter((object) => object.type === 'FUNC');
   for (const answer of await resolveAll(functions.map((object) => ({ how: 'function', name: object.name })))) {
     if (answer.target !== undefined) objects.push({ type: answer.target.type, name: answer.target.name });
+    else {
+      gaps.push({
+        transport: number,
+        object_type: 'LIMU FUNC',
+        object_name: answer.wanted.name,
+        code: 'function_group_unread',
+        message: answer.failed ?? 'its function group was not found',
+      });
+    }
   }
-  return { objects: objects.filter((object) => object.type !== 'FUNC'), entries };
+  return { objects: objects.filter((object) => object.type !== 'FUNC'), entries, gaps };
 }
 
 /**
@@ -385,13 +405,13 @@ async function developmentOf(root, given) {
     try {
       return await transportObjects(number, key);
     } catch (error) {
-      return { objects: [], entries: [], gap: { transport: number, code: 'transport_unread', message: String(error?.message ?? error) } };
+      return { objects: [], entries: [], gaps: [{ transport: number, code: 'transport_unread', message: String(error?.message ?? error) }] };
     }
   });
   // The entries and the gaps in the requests' order, not the order their reads end in.
   for (const each of read) {
     requestEntries.push(...each.entries);
-    if (each.gap !== undefined) developmentGaps.push(each.gap);
+    developmentGaps.push(...each.gaps);
   }
   const lists = read.map((each) => each.objects);
   for (const list of lists) {
@@ -445,13 +465,14 @@ async function transportsOf(root) {
  * The development a URI names: the `development` of a development
  * resource (development.js) or of a corpus index, with the requests its
  * marks were checked against and the entries of its requests, where it
- * keeps them.
+ * keeps them; its gaps are this one's too.
  */
 async function developmentFrom(uri) {
   const read = JSON.parse((await call('ReadResource', { uri }, 0)).text);
   const entry = read.development;
   if (entry === undefined || entry === null) throw new Error(`${uri}: this resource names no development`);
   for (const each of read.request_entries ?? []) requestEntries.push(each);
+  developmentGaps.push(...(read.gaps ?? []));
   return {
     packages: new Set(entry.packages),
     namespace: entry.namespace ?? undefined,
@@ -494,6 +515,8 @@ if (args.index !== undefined) {
   const index = JSON.parse((await call('ReadResource', { uri: args.index }, 0)).text);
   label = index.corpus;
   indexDevelopment = index.development;
+  // What the corpus lacks may be a target, or a user, that is not here.
+  developmentGaps.push(...(index.gaps ?? []));
   // The corpus's own objects (in its development) and what its development
   // changes: an object read only to explain them — a standard object it
   // calls, read whole or as an outline — is no target; its users are not
@@ -1106,6 +1129,9 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
   level = [...next.values()];
 }
 
+/** `gaps`, each once: a gap carried on from a resource may be found again here. */
+const distinctGaps = (gaps) => [...new Map(gaps.map((gap) => [JSON.stringify(gap), gap])).values()];
+
 /** How the lines were found, in the graph and in the answer. */
 const LINES_NOTE =
   "the users are SAP's; a line with found_by 'name' names the target in the user's source (a literal too), so an indirect use through a variable is not listed; a line with found_by 'sap' is SAP's own, where the source does not name the target";
@@ -1116,7 +1142,7 @@ const graph = {
   nodes: [...nodes.values()],
   lines: LINES_NOTE,
   edges,
-  gaps: [...gaps, ...developmentGaps],
+  gaps: distinctGaps([...gaps, ...developmentGaps]),
   by_depth: byDepth,
 };
 const saved = await call(

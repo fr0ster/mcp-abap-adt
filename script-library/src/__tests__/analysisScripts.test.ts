@@ -1793,6 +1793,7 @@ for (const set of SETS) {
         counted: 4,
         dropped_not_in_system: 1,
         dropped_foreign: 1,
+        dropped_unread: 0,
         checked_by: 'sql',
       });
       assert.equal(
@@ -1885,7 +1886,7 @@ for (const set of SETS) {
       }
     });
 
-    it('without SQL: each request read over the session keys; a task is not known as the development’s, and which enhancements are class enhancements is a gap', async () => {
+    it('without SQL: each request read over the session keys; a task no entry names is not known as the development’s, and which enhancements are class enhancements is a gap', async () => {
       const server = new FixtureServer();
       const { answer, resource } = await developmentOn(set, server);
       assert.deepEqual(answer.markers, {
@@ -1893,6 +1894,7 @@ for (const set of SETS) {
         counted: 3,
         dropped_not_in_system: 1,
         dropped_foreign: 2,
+        dropped_unread: 0,
         checked_by: 'reads',
       });
       assert.deepEqual(resource.requests_checked, {

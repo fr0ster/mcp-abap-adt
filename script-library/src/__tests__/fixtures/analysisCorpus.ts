@@ -342,7 +342,7 @@ function walked(
     type,
     compact,
     name,
-    include: `/sap/bc/adt/${name.toLowerCase()}/source/main`,
+    include: `/sap/bc/adt/${type === 'FUGR/F' ? 'functions/groups/' : ''}${name.toLowerCase()}/source/main`,
     declarations: [],
     units: [unit],
     ...(logicalDatabase === undefined ? {} : { logicalDatabase }),
@@ -1568,7 +1568,10 @@ function transportOf(number: string | undefined): McpResult {
       objects: [],
     });
   }
-  if (number !== TRANSPORT) return refused('no such transport');
+  // A request the system does not hold: SAP's 404 in the error's JSON (measured live).
+  if (number !== TRANSPORT) {
+    return refused(JSON.stringify({ error: 'no such transport', status: 404 }));
+  }
   const entry = (pgmid: string, type: string, name: string): JsonValue => ({
     pgmid,
     type,

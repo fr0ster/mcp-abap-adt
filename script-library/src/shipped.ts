@@ -2205,7 +2205,44 @@ const CLASS_KINDS = new Set(['static', 'new', 'cast', 'type-ref', 'create-object
 
 const objects = [];
 const notRead = [];
+/** What the scope itself lacks: a package or a transport not listed whole. */
+const scopeGaps = [];
 let corpus;
+
+/**
+ * The objects a package listing names, each with the package it is listed
+ * under (\`listed_in\`). A package SAP refused, and a node it listed without
+ * loading it, are gaps in \`gaps\`: what they hold is not in the listing.
+ */
+function contentsOf(contents, gaps) {
+  const items = [];
+  for (const listing of contents.packages ?? []) {
+    for (const error of listing.errors ?? []) {
+      gaps.push({ package: listing.package_name, code: 'contents_unread', message: error.message });
+    }
+    for (const item of listing.items ?? []) {
+      if (item.not_loaded === true) {
+        gaps.push({
+          package: item.package ?? listing.package_name,
+          code: 'not_loaded',
+          message: \`SAP listed this without loading it: \${item.tech_name ?? item.uri ?? item.object_type ?? 'an unnamed node'}\`,
+        });
+      } else {
+        items.push({ ...item, listed_in: listing.package_name });
+      }
+    }
+  }
+  return items;
+}
+
+/** The gaps of a transport's answer \`read\`: each object SAP lists without a name or a type. */
+function incompleteOf(read, number) {
+  return (read.incomplete_objects ?? []).map((entry) => ({
+    transport: number,
+    code: 'incomplete_object',
+    message: \`SAP lists an object without its name or its type: \${JSON.stringify(entry)}\`,
+  }));
+}
 
 if (args.root !== undefined) {
   const type = String(args.root.type).toUpperCase();
@@ -2218,6 +2255,7 @@ if (args.root !== undefined) {
     { transport_number: transport, detail: 'medium' },
     0,
   );
+  scopeGaps.push(...incompleteOf(read, transport));
   const seen = new Set();
   const add = (type, name) => {
     const key = \`\${type} \${name}\`;
@@ -2256,28 +2294,26 @@ if (args.root !== undefined) {
     0,
   );
   const seen = new Set();
-  for (const listing of contents.packages) {
-    for (const item of listing.items) {
-      if (item.is_package || item.role !== 'result') continue;
-      const key = \`\${item.object_type} \${item.object_name}\`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      if (READ_CODES.has(item.object_type)) {
-        objects.push({
-          type: item.object_type,
-          name: item.object_name,
-          ...(typeof item.package === 'string' ? { package: item.package } : {}),
-        });
-      } else {
-        notRead.push({
-          type: item.object_type,
-          name: item.object_name,
-          reason:
-            item.object_type === 'PROG/I'
-              ? 'an include: its units are read with its main program'
-              : 'no units of code read for this type',
-        });
-      }
+  for (const item of contentsOf(contents, scopeGaps)) {
+    if (item.is_package || item.role !== 'result') continue;
+    const key = \`\${item.object_type} \${item.object_name}\`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (READ_CODES.has(item.object_type)) {
+      objects.push({
+        type: item.object_type,
+        name: item.object_name,
+        ...(typeof item.package === 'string' ? { package: item.package } : {}),
+      });
+    } else {
+      notRead.push({
+        type: item.object_type,
+        name: item.object_name,
+        reason:
+          item.object_type === 'PROG/I'
+            ? 'an include: its units are read with its main program'
+            : 'no units of code read for this type',
+      });
     }
   }
 } else {
@@ -2287,7 +2323,9 @@ if (args.root !== undefined) {
     if (!READ_CODES.has(code)) {
       throw new Error(\`\${given.name}: type \${given.type} is not one the corpus reads (CLAS, INTF, PROG, FUGR)\`);
     }
-    objects.push({ type: code, name: String(given.name).toUpperCase() });
+    const name = String(given.name).toUpperCase();
+    // The same object given twice, by its type or by its code, is one.
+    if (!objects.some((object) => object.type === code && object.name === name)) objects.push({ type: code, name });
   }
   const [first] = objects;
   corpus =
@@ -2403,6 +2441,20 @@ function referencesOf(texts, localNames) {
   return refs;
 }
 
+/** The gaps of an outline: each element's declaration or address SAP, or the analysis, refused. */
+function outlineGaps(object, outline) {
+  return (outline.errors ?? []).map((error) => {
+    const at = error.details?.element_index ?? error.details?.element_indices?.[0];
+    return {
+      object_type: object.type,
+      object_name: object.name,
+      part: outline.elements[at]?.name ?? null,
+      code: error.code,
+      message: error.message,
+    };
+  });
+}
+
 /**
  * Reads one object: its outline, its units, their candidates; with
  * \`follow\`, also the static references its code makes (and a program's
@@ -2442,7 +2494,7 @@ async function readObject(object, key, follow = false) {
     return level !== 'method' || element.address?.side !== 'definition';
   });
   const units = [];
-  const gaps = [];
+  const gaps = outlineGaps(object, outline);
   const candidates = [];
   const texts = outline.interfaces
     .filter((declaration) => typeof declaration.text === 'string')
@@ -2455,12 +2507,25 @@ async function readObject(object, key, follow = false) {
       element.type.endsWith('/I') &&
       (topName === undefined ? element.name.toUpperCase().endsWith('TOP') : element.name.toUpperCase() === topName),
   );
+  let text;
   if (top !== undefined) {
-    const text = await callSource(
-      'GetInclude',
-      { include_name: top.name },
-      key,
-    );
+    try {
+      text = await callSource(
+        'GetInclude',
+        { include_name: top.name },
+        key,
+      );
+    } catch (error) {
+      gaps.push({
+        object_type: object.type,
+        object_name: object.name,
+        part: top.name.toUpperCase(),
+        code: 'read_failed',
+        message: \`its declarations are not read: \${String(error?.message ?? error)}\`,
+      });
+    }
+  }
+  if (text !== undefined) {
     const lines = text === '' ? 0 : text.split('\\n').length;
     const unit = \`\${main} \${object.name} / declarations \${top.name.toUpperCase()}\`;
     const description = \`\${unit}: full code\`;
@@ -2555,12 +2620,22 @@ async function readObject(object, key, follow = false) {
   // graph (GET <node> → PUT_<node>) and, from a root, a reference followed.
   let database;
   if (object.type === 'PROG/P') {
-    const metadata = await call(
+    try {
+      const metadata = await call(
         'GetProgram',
         { program_name: object.name, part: 'metadata' },
-      key,
-    );
-    database = logicalDatabaseOf(String(metadata.metadata ?? ''));
+        key,
+      );
+      database = logicalDatabaseOf(String(metadata.metadata ?? ''));
+    } catch (error) {
+      gaps.push({
+        object_type: object.type,
+        object_name: object.name,
+        part: null,
+        code: 'metadata_unread',
+        message: \`its logical database is not known: \${String(error?.message ?? error)}\`,
+      });
+    }
   }
   if (follow) {
     const localNames = new Set();
@@ -2641,7 +2716,7 @@ async function readBoundary(object, key) {
   return {
     object: { object_type: object.type, object_name: object.name, uri, description, units: 0 },
     units: [],
-    gaps: [],
+    gaps: outlineGaps(object, outline),
     candidates: [],
     refs: [],
   };
@@ -2890,13 +2965,14 @@ function namespaceOf(name) {
   return undefined;
 }
 
-/** Every entry of the development's requests, as they list it: { pgmid, type, name, request }. */
+/** Every entry of the development's requests, as they list it: { pgmid, type, name, request, task? }. */
 const requestEntries = [];
 
 /**
- * The objects of a transport, as the corpus reads them: { objects, entries },
- * each object { type, name }, a function module's group found by a search;
- * \`entries\` the request's entries as it lists them.
+ * The objects of a transport, as the corpus reads them: { objects, entries,
+ * gaps }, each object { type, name }, a function module's group found by a
+ * search; \`entries\` the request's entries as it lists them; \`gaps\` what it
+ * lists nameless, and each function module whose group was not found.
  */
 async function transportObjects(number, key) {
   const read = await call(
@@ -2906,11 +2982,12 @@ async function transportObjects(number, key) {
   );
   const objects = [];
   const entries = [];
+  const gaps = incompleteOf(read, number);
   for (const entry of read.objects ?? []) {
     const pgmid = String(entry.pgmid ?? 'R3TR').toUpperCase();
     const type = String(entry.type ?? '').toUpperCase();
     const name = String(entry.name ?? '').toUpperCase();
-    entries.push({ pgmid, type, name, request: number });
+    entries.push({ pgmid, type, name, request: number, ...(entry.task ? { task: String(entry.task).toUpperCase() } : {}) });
     if (pgmid === 'R3TR' && READ_TYPES[type] !== undefined) objects.push({ type: READ_TYPES[type], name });
     else if (pgmid === 'LIMU' && CLASS_PARTS.has(type)) objects.push({ type: 'CLAS/OC', name: name.slice(0, 30).trim() });
     else if (pgmid === 'LIMU' && type === 'FUNC') objects.push({ type: 'FUNC', name });
@@ -2918,8 +2995,17 @@ async function transportObjects(number, key) {
   const functions = objects.filter((object) => object.type === 'FUNC');
   for (const answer of await resolveAll(functions.map((object) => ({ how: 'function', name: object.name })))) {
     if (answer.target !== undefined) objects.push({ type: answer.target.type, name: answer.target.name });
+    else {
+      gaps.push({
+        transport: number,
+        object_type: 'LIMU FUNC',
+        object_name: answer.wanted.name,
+        code: 'function_group_unread',
+        message: answer.failed ?? 'its function group was not found',
+      });
+    }
   }
-  return { objects: objects.filter((object) => object.type !== 'FUNC'), entries };
+  return { objects: objects.filter((object) => object.type !== 'FUNC'), entries, gaps };
 }
 
 /**
@@ -2949,13 +3035,13 @@ async function developmentOf(root, given) {
     try {
       return await transportObjects(number, key);
     } catch (error) {
-      return { objects: [], entries: [], gap: { transport: number, code: 'transport_unread', message: String(error?.message ?? error) } };
+      return { objects: [], entries: [], gaps: [{ transport: number, code: 'transport_unread', message: String(error?.message ?? error) }] };
     }
   });
   // The entries and the gaps in the requests' order, not the order their reads end in.
   for (const each of read) {
     requestEntries.push(...each.entries);
-    if (each.gap !== undefined) developmentGaps.push(each.gap);
+    developmentGaps.push(...each.gaps);
   }
   const lists = read.map((each) => each.objects);
   for (const list of lists) {
@@ -3007,8 +3093,11 @@ async function transportsOf(root) {
 
 // ---- the requests a mark names: in the system, and the development's ---------
 
+/** What modifications and enhancements could not be read. */
+const modificationGaps = [];
+
 /** What the marks of the development's sources counted: found, counted, and dropped by rule. */
-const markers = { found: 0, counted: 0, dropped_not_in_system: 0, dropped_foreign: 0, checked_by: null };
+const markers = { found: 0, counted: 0, dropped_not_in_system: 0, dropped_foreign: 0, dropped_unread: 0, checked_by: null };
 
 /** Whether \`text\` holds only upper-case letters, digits and \`extra\`'s characters, and is not empty. */
 function plainName(text, extra) {
@@ -3060,7 +3149,11 @@ async function requestsBySql(numbers) {
   return found;
 }
 
-/** The same without SQL: one read of each request over the session keys; a read that fails is a request not in the system. */
+/**
+ * The same without SQL, one read of each request over the session keys:
+ * { found, unread }. A request SAP answers with 404 is not in the system; one
+ * refused in any other way is \`unread\`, with why: it may well be there.
+ */
 async function requestsOneByOne(numbers) {
   const read = await inLanes(numbers, async (number, key) => {
     try {
@@ -3069,23 +3162,28 @@ async function requestsOneByOne(numbers) {
     { transport_number: number, detail: 'medium' },
         key,
       );
-      return true;
-    } catch {
-      return false;
+      return undefined;
+    } catch (error) {
+      return String(error?.message ?? error);
     }
   });
   const found = new Map();
+  const unread = new Map();
   numbers.forEach((number, at) => {
-    if (read[at]) found.set(number, '');
+    if (read[at] === undefined) found.set(number, '');
+    else if (!read[at].includes('"status":404')) unread.set(number, read[at]);
   });
-  return found;
+  return { found, unread };
 }
 
 /**
  * Checks the requests \`numbers\` the marks name, each once, into
  * \`development.verdicts\`: \`own\` (in the system, and one of the
  * development's requests or a task of one), \`foreign\` (in the system,
- * another's) or \`missing\` (not in the system: a trace of a patch).
+ * another's), \`missing\` (not in the system: a trace of a patch) or \`unread\`
+ * (SAP refused to say: a gap). Without SQL a task is the development's where
+ * its request lists an object under it; a request of the development is not
+ * read again.
  */
 async function checkRequests(development, numbers) {
   const wanted = [...new Set(numbers)].filter((number) => !development.verdicts.has(number));
@@ -3097,9 +3195,17 @@ async function checkRequests(development, numbers) {
   const owned = new Set(development.transports);
   const asked = [...new Set([...shaped, ...development.transports.filter((number) => plainName(number, ''))])];
   let found = await requestsBySql(asked);
+  let unread = new Map();
   if (found === undefined) {
     markers.checked_by = 'reads';
-    found = await requestsOneByOne(shaped);
+    for (const entry of requestEntries) {
+      if (entry.task !== undefined && owned.has(entry.request)) owned.add(entry.task);
+    }
+    ({ found, unread } = await requestsOneByOne(shaped.filter((number) => !owned.has(number))));
+    for (const number of owned) found.set(number, '');
+    for (const [number, message] of unread) {
+      modificationGaps.push({ transport: number, code: 'transport_unread', message: \`marks name this request, and it could not be read: \${message}\` });
+    }
   } else {
     markers.checked_by = 'sql';
     for (const number of development.transports) {
@@ -3111,7 +3217,7 @@ async function checkRequests(development, numbers) {
     const parent = found.get(number);
     development.verdicts.set(
       number,
-      parent === undefined ? 'missing' : owned.has(number) || (parent !== '' && owned.has(parent)) ? 'own' : 'foreign',
+      unread.has(number) ? 'unread' : parent === undefined ? 'missing' : owned.has(number) || (parent !== '' && owned.has(parent)) ? 'own' : 'foreign',
     );
   }
 }
@@ -3239,6 +3345,7 @@ const droppedRequests = [];
  * \`no_marks\` (a source with no marked block), \`patch_marks\` (only marks of
  * requests not in the system), \`foreign_marks\` (only another
  * development's; it is also listed outside as a foreign modification),
+ * \`unread_marks\` (marks of requests that could not be read),
  * \`marks_not_read\` (any entry but an include or a program: its marks are
  * not read), \`read_failed\`.
  */
@@ -3290,9 +3397,14 @@ async function modifiedSources() {
     const foreign = blocks.filter((block) => development.verdicts.get(block.request) === 'foreign');
     markers.counted += own.length;
     markers.dropped_foreign += foreign.length;
-    markers.dropped_not_in_system += blocks.length - own.length - foreign.length;
+    const unread = blocks.filter((block) => development.verdicts.get(block.request) === 'unread').length;
+    markers.dropped_unread += unread;
+    markers.dropped_not_in_system += blocks.length - own.length - foreign.length - unread;
     if (own.length === 0) {
-      why.set(object.key, blocks.length === 0 ? 'no_marks' : foreign.length === 0 ? 'patch_marks' : 'foreign_marks');
+      why.set(
+        object.key,
+        blocks.length === 0 ? 'no_marks' : foreign.length > 0 ? 'foreign_marks' : unread > 0 ? 'unread_marks' : 'patch_marks',
+      );
     }
     if (own.length === 0 && foreign.length === 0) continue;
     found.push({ object: { type: object.type, name: object.name }, text, own, foreign });
@@ -3314,21 +3426,18 @@ async function modifiedSources() {
 /** A block as a development lists it: its kind, lines and request, no code. */
 const blockFacts = (block) => ({ kind: block.kind, first_line: block.first_line, last_line: block.last_line, request: block.request });
 
-/** What modifications and enhancements could not be read. */
-const modificationGaps = [];
-
-
 /**
  * The development a URI names: the \`development\` of a development
  * resource (development.js) or of a corpus index, with the requests its
  * marks were checked against and the entries of its requests, where it
- * keeps them.
+ * keeps them; its gaps are this one's too.
  */
 async function developmentFrom(uri) {
   const read = JSON.parse((await call('ReadResource', { uri }, 0)).text);
   const entry = read.development;
   if (entry === undefined || entry === null) throw new Error(\`\${uri}: this resource names no development\`);
   for (const each of read.request_entries ?? []) requestEntries.push(each);
+  developmentGaps.push(...(read.gaps ?? []));
   return {
     packages: new Set(entry.packages),
     namespace: entry.namespace ?? undefined,
@@ -3525,14 +3634,12 @@ async function listEnhancements(readNames, known) {
         { package_names: [...development.packages], detail: 'full' },
           0,
         );
-        for (const listing of contents.packages ?? []) {
-          for (const item of listing.items ?? []) {
-            const type = String(item.object_type ?? '');
-            if (!type.startsWith('ENHO')) continue;
-            const name = String(item.object_name).toUpperCase();
-            types.set(name, type);
-            packages.set(name, typeof item.package === 'string' ? item.package : listing.package_name);
-          }
+        for (const item of contentsOf(contents, modificationGaps)) {
+          const type = String(item.object_type ?? '');
+          if (!type.startsWith('ENHO')) continue;
+          const name = String(item.object_name).toUpperCase();
+          types.set(name, type);
+          packages.set(name, typeof item.package === 'string' ? item.package : item.listed_in);
         }
       } catch (error) {
         modificationGaps.push({ code: 'contents_unread', message: String(error?.message ?? error) });
@@ -3675,6 +3782,23 @@ async function readHook(name, key) {
 
 const results = [];
 let development;
+
+/** Reads \`objects\`, each whole: the read ones; one that fails is a gap, and the others are read. */
+async function readWhole(objects) {
+  const read = await inLanes(objects, async (object, key) => {
+    try {
+      return { item: object, depth: 0, ...(await readObject(object, key)) };
+    } catch (error) {
+      return { item: object, failed: String(error?.message ?? error) };
+    }
+  });
+  for (const { item, failed } of read) {
+    if (failed === undefined) continue;
+    walkGaps.push({ object_type: item.type, object_name: item.name, code: 'read_failed', message: failed });
+  }
+  return read.filter((each) => each.failed === undefined);
+}
+
 const byDepth = [];
 const unresolved = [];
 const walkGaps = [];
@@ -3827,22 +3951,11 @@ if (args.root !== undefined) {
       notRead.push({ type: member.object_type, name: member.object_name, reason: 'no units of code read for this type' });
     }
   }
-  results.push(
-    ...(await inLanes(objects, async (object, key) => {
-      try {
-        return { item: object, depth: 0, ...(await readObject(object, key)) };
-      } catch (error) {
-        walkGaps.push({ object_type: object.type, object_name: object.name, code: 'read_failed', message: String(error?.message ?? error) });
-        return undefined;
-      }
-    })).filter((each) => each !== undefined),
-  );
+  results.push(...(await readWhole(objects)));
   results.push(...(await readModifications()));
   results.push(...(await listEnhancements(new Set(), new Set(results.map((each) => objectKey(each.item))))));
 } else {
-  results.push(
-    ...(await inLanes(objects, async (object, key) => ({ item: object, depth: 0, ...(await readObject(object, key)) }))),
-  );
+  results.push(...(await readWhole(objects)));
 }
 
 // Every object's package: the package listing's, a search hit's, else one
@@ -3851,7 +3964,9 @@ const missing = results.filter((each) => each.item.package === undefined).map((e
 const looked = missing.length === 0 ? new Map() : await packagesOf(missing);
 
 const units = results.flatMap((each) => each.units);
-const gaps = [...results.flatMap((each) => each.gaps), ...walkGaps, ...developmentGaps, ...modificationGaps];
+/** \`gaps\`, each once: a gap carried on from a resource may be found again here. */
+const distinctGaps = (gaps) => [...new Map(gaps.map((gap) => [JSON.stringify(gap), gap])).values()];
+const gaps = distinctGaps([...scopeGaps, ...results.flatMap((each) => each.gaps), ...walkGaps, ...developmentGaps, ...modificationGaps]);
 const candidates = results.flatMap((each) => each.candidates);
 
 const candidatesUri = await write(
@@ -3914,11 +4029,18 @@ function roleOf(each) {
   if (each.boundary !== true) return 'own';
   return \`\${ROLES_BY_TYPE[each.item.type] ?? 'object'} outside\`;
 }
-/** An include's name from the address a segment names (…/<name>/source/main), else the address as it is. */
+/**
+ * An include's name from the address a segment names (…/<name>/source/main),
+ * a function group's main program SAPL<group>; else the address as it is.
+ */
 function includeName(address) {
   const parts = String(address).split('/');
   const at = parts.lastIndexOf('source');
-  return at > 0 ? decodeURIComponent(parts[at - 1]).toUpperCase() : String(address);
+  if (at < 1) return String(address);
+  const name = decodeURIComponent(parts[at - 1]).toUpperCase();
+  if (parts[at - 2] !== 'groups') return name;
+  const cut = name.lastIndexOf('/') + 1;
+  return \`\${name.slice(0, cut)}SAPL\${name.slice(cut)}\`;
 }
 /** The includes an object's units are read from, by name, in their order. */
 const includesOf = (each) => [
@@ -4910,13 +5032,23 @@ function namespaceOf(name) {
   return undefined;
 }
 
-/** Every entry of the development's requests, as they list it: { pgmid, type, name, request }. */
+/** Every entry of the development's requests, as they list it: { pgmid, type, name, request, task? }. */
 const requestEntries = [];
 
+/** The gaps of a transport's answer \`read\`: each object SAP lists without a name or a type. */
+function incompleteOf(read, number) {
+  return (read.incomplete_objects ?? []).map((entry) => ({
+    transport: number,
+    code: 'incomplete_object',
+    message: \`SAP lists an object without its name or its type: \${JSON.stringify(entry)}\`,
+  }));
+}
+
 /**
- * The objects of a transport, as the corpus reads them: { objects, entries },
- * each object { type, name }, a function module's group found by a search;
- * \`entries\` the request's entries as it lists them.
+ * The objects of a transport, as the corpus reads them: { objects, entries,
+ * gaps }, each object { type, name }, a function module's group found by a
+ * search; \`entries\` the request's entries as it lists them; \`gaps\` what it
+ * lists nameless, and each function module whose group was not found.
  */
 async function transportObjects(number, key) {
   const read = await call(
@@ -4926,11 +5058,12 @@ async function transportObjects(number, key) {
   );
   const objects = [];
   const entries = [];
+  const gaps = incompleteOf(read, number);
   for (const entry of read.objects ?? []) {
     const pgmid = String(entry.pgmid ?? 'R3TR').toUpperCase();
     const type = String(entry.type ?? '').toUpperCase();
     const name = String(entry.name ?? '').toUpperCase();
-    entries.push({ pgmid, type, name, request: number });
+    entries.push({ pgmid, type, name, request: number, ...(entry.task ? { task: String(entry.task).toUpperCase() } : {}) });
     if (pgmid === 'R3TR' && READ_TYPES[type] !== undefined) objects.push({ type: READ_TYPES[type], name });
     else if (pgmid === 'LIMU' && CLASS_PARTS.has(type)) objects.push({ type: 'CLAS/OC', name: name.slice(0, 30).trim() });
     else if (pgmid === 'LIMU' && type === 'FUNC') objects.push({ type: 'FUNC', name });
@@ -4938,8 +5071,17 @@ async function transportObjects(number, key) {
   const functions = objects.filter((object) => object.type === 'FUNC');
   for (const answer of await resolveAll(functions.map((object) => ({ how: 'function', name: object.name })))) {
     if (answer.target !== undefined) objects.push({ type: answer.target.type, name: answer.target.name });
+    else {
+      gaps.push({
+        transport: number,
+        object_type: 'LIMU FUNC',
+        object_name: answer.wanted.name,
+        code: 'function_group_unread',
+        message: answer.failed ?? 'its function group was not found',
+      });
+    }
   }
-  return { objects: objects.filter((object) => object.type !== 'FUNC'), entries };
+  return { objects: objects.filter((object) => object.type !== 'FUNC'), entries, gaps };
 }
 
 /**
@@ -4969,13 +5111,13 @@ async function developmentOf(root, given) {
     try {
       return await transportObjects(number, key);
     } catch (error) {
-      return { objects: [], entries: [], gap: { transport: number, code: 'transport_unread', message: String(error?.message ?? error) } };
+      return { objects: [], entries: [], gaps: [{ transport: number, code: 'transport_unread', message: String(error?.message ?? error) }] };
     }
   });
   // The entries and the gaps in the requests' order, not the order their reads end in.
   for (const each of read) {
     requestEntries.push(...each.entries);
-    if (each.gap !== undefined) developmentGaps.push(each.gap);
+    developmentGaps.push(...each.gaps);
   }
   const lists = read.map((each) => each.objects);
   for (const list of lists) {
@@ -5027,8 +5169,11 @@ async function transportsOf(root) {
 
 // ---- the requests a mark names: in the system, and the development's ---------
 
+/** What modifications and enhancements could not be read. */
+const modificationGaps = [];
+
 /** What the marks of the development's sources counted: found, counted, and dropped by rule. */
-const markers = { found: 0, counted: 0, dropped_not_in_system: 0, dropped_foreign: 0, checked_by: null };
+const markers = { found: 0, counted: 0, dropped_not_in_system: 0, dropped_foreign: 0, dropped_unread: 0, checked_by: null };
 
 /** Whether \`text\` holds only upper-case letters, digits and \`extra\`'s characters, and is not empty. */
 function plainName(text, extra) {
@@ -5080,7 +5225,11 @@ async function requestsBySql(numbers) {
   return found;
 }
 
-/** The same without SQL: one read of each request over the session keys; a read that fails is a request not in the system. */
+/**
+ * The same without SQL, one read of each request over the session keys:
+ * { found, unread }. A request SAP answers with 404 is not in the system; one
+ * refused in any other way is \`unread\`, with why: it may well be there.
+ */
 async function requestsOneByOne(numbers) {
   const read = await inLanes(numbers, async (number, key) => {
     try {
@@ -5089,23 +5238,28 @@ async function requestsOneByOne(numbers) {
     { transport_number: number, detail: 'medium' },
         key,
       );
-      return true;
-    } catch {
-      return false;
+      return undefined;
+    } catch (error) {
+      return String(error?.message ?? error);
     }
   });
   const found = new Map();
+  const unread = new Map();
   numbers.forEach((number, at) => {
-    if (read[at]) found.set(number, '');
+    if (read[at] === undefined) found.set(number, '');
+    else if (!read[at].includes('"status":404')) unread.set(number, read[at]);
   });
-  return found;
+  return { found, unread };
 }
 
 /**
  * Checks the requests \`numbers\` the marks name, each once, into
  * \`development.verdicts\`: \`own\` (in the system, and one of the
  * development's requests or a task of one), \`foreign\` (in the system,
- * another's) or \`missing\` (not in the system: a trace of a patch).
+ * another's), \`missing\` (not in the system: a trace of a patch) or \`unread\`
+ * (SAP refused to say: a gap). Without SQL a task is the development's where
+ * its request lists an object under it; a request of the development is not
+ * read again.
  */
 async function checkRequests(development, numbers) {
   const wanted = [...new Set(numbers)].filter((number) => !development.verdicts.has(number));
@@ -5117,9 +5271,17 @@ async function checkRequests(development, numbers) {
   const owned = new Set(development.transports);
   const asked = [...new Set([...shaped, ...development.transports.filter((number) => plainName(number, ''))])];
   let found = await requestsBySql(asked);
+  let unread = new Map();
   if (found === undefined) {
     markers.checked_by = 'reads';
-    found = await requestsOneByOne(shaped);
+    for (const entry of requestEntries) {
+      if (entry.task !== undefined && owned.has(entry.request)) owned.add(entry.task);
+    }
+    ({ found, unread } = await requestsOneByOne(shaped.filter((number) => !owned.has(number))));
+    for (const number of owned) found.set(number, '');
+    for (const [number, message] of unread) {
+      modificationGaps.push({ transport: number, code: 'transport_unread', message: \`marks name this request, and it could not be read: \${message}\` });
+    }
   } else {
     markers.checked_by = 'sql';
     for (const number of development.transports) {
@@ -5131,7 +5293,7 @@ async function checkRequests(development, numbers) {
     const parent = found.get(number);
     development.verdicts.set(
       number,
-      parent === undefined ? 'missing' : owned.has(number) || (parent !== '' && owned.has(parent)) ? 'own' : 'foreign',
+      unread.has(number) ? 'unread' : parent === undefined ? 'missing' : owned.has(number) || (parent !== '' && owned.has(parent)) ? 'own' : 'foreign',
     );
   }
 }
@@ -5259,6 +5421,7 @@ const droppedRequests = [];
  * \`no_marks\` (a source with no marked block), \`patch_marks\` (only marks of
  * requests not in the system), \`foreign_marks\` (only another
  * development's; it is also listed outside as a foreign modification),
+ * \`unread_marks\` (marks of requests that could not be read),
  * \`marks_not_read\` (any entry but an include or a program: its marks are
  * not read), \`read_failed\`.
  */
@@ -5310,9 +5473,14 @@ async function modifiedSources() {
     const foreign = blocks.filter((block) => development.verdicts.get(block.request) === 'foreign');
     markers.counted += own.length;
     markers.dropped_foreign += foreign.length;
-    markers.dropped_not_in_system += blocks.length - own.length - foreign.length;
+    const unread = blocks.filter((block) => development.verdicts.get(block.request) === 'unread').length;
+    markers.dropped_unread += unread;
+    markers.dropped_not_in_system += blocks.length - own.length - foreign.length - unread;
     if (own.length === 0) {
-      why.set(object.key, blocks.length === 0 ? 'no_marks' : foreign.length === 0 ? 'patch_marks' : 'foreign_marks');
+      why.set(
+        object.key,
+        blocks.length === 0 ? 'no_marks' : foreign.length > 0 ? 'foreign_marks' : unread > 0 ? 'unread_marks' : 'patch_marks',
+      );
     }
     if (own.length === 0 && foreign.length === 0) continue;
     found.push({ object: { type: object.type, name: object.name }, text, own, foreign });
@@ -5333,10 +5501,6 @@ async function modifiedSources() {
 
 /** A block as a development lists it: its kind, lines and request, no code. */
 const blockFacts = (block) => ({ kind: block.kind, first_line: block.first_line, last_line: block.last_line, request: block.request });
-
-/** What modifications and enhancements could not be read. */
-const modificationGaps = [];
-
 
 // ---- the development --------------------------------------------------------
 
@@ -5365,6 +5529,32 @@ const development = await developmentOf(root ?? { type: '', name: '' }, {
 const label =
   args.name ??
   (root !== undefined ? \`\${root.type.slice(0, 4)} \${root.name}\` : \`DEVC \${String(args.packages[0]).toUpperCase()}\`);
+
+/**
+ * The objects a package listing names, each with the package it is listed
+ * under (\`listed_in\`). A package SAP refused, and a node it listed without
+ * loading it, are gaps in \`gaps\`: what they hold is not in the listing.
+ */
+function contentsOf(contents, gaps) {
+  const items = [];
+  for (const listing of contents.packages ?? []) {
+    for (const error of listing.errors ?? []) {
+      gaps.push({ package: listing.package_name, code: 'contents_unread', message: error.message });
+    }
+    for (const item of listing.items ?? []) {
+      if (item.not_loaded === true) {
+        gaps.push({
+          package: item.package ?? listing.package_name,
+          code: 'not_loaded',
+          message: \`SAP listed this without loading it: \${item.tech_name ?? item.uri ?? item.object_type ?? 'an unnamed node'}\`,
+        });
+      } else {
+        items.push({ ...item, listed_in: listing.package_name });
+      }
+    }
+  }
+  return items;
+}
 
 // ---- its members ---------------------------------------------------------------
 
@@ -5395,15 +5585,13 @@ if (development.packages.size > 0) {
         { package_names: [...development.packages], detail: 'full' },
     0,
   );
-  for (const listing of contents.packages ?? []) {
-    for (const item of listing.items ?? []) {
-      if (item.is_package) continue;
-      addMember(
-        String(item.object_type ?? ''),
-        String(item.object_name ?? '').toUpperCase(),
-        typeof item.package === 'string' ? item.package : listing.package_name,
-      );
-    }
+  for (const item of contentsOf(contents, developmentGaps)) {
+    if (item.is_package) continue;
+    addMember(
+      String(item.object_type ?? ''),
+      String(item.object_name ?? '').toUpperCase(),
+      typeof item.package === 'string' ? item.package : item.listed_in,
+    );
   }
 }
 
@@ -5588,7 +5776,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the reverse dependency graph (impact) —, runs (how many it made), counts (each run's counts by script) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the reverse graph and the corpus overview to read, excerpt with the index filled in.",
+ *   "description": "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the reverse dependency graph (impact) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the reverse graph and the corpus overview to read, excerpt with the index filled in.",
  *   "properties": {
  *     "index_uri": {
  *       "type": "string"
@@ -5604,6 +5792,14 @@ return {
  *     },
  *     "runs": {
  *       "type": "integer"
+ *     },
+ *     "failed": {
+ *       "type": "array",
+ *       "description": "Only where a run failed: each { script, args, state, stopped_by, error }; the URIs of that run are absent, the other runs' stand."
+ *     },
+ *     "gaps": {
+ *       "type": "object",
+ *       "description": "How many gaps each run states, by script: what it could not read; the gaps themselves are in its resource."
  *     },
  *     "counts": {
  *       "type": "object"
@@ -5625,9 +5821,9 @@ return {
  *     }
  *   },
  *   "required": [
- *     "graph_uri",
  *     "runs",
  *     "counts",
+ *     "gaps",
  *     "runs_uri",
  *     "stored_in",
  *     "resources",
@@ -5657,34 +5853,63 @@ function textOf(answer) {
 
 /** The runs made, in order: each script's URI, its args and its answer. */
 const made = [];
+/** The runs that failed: each script's URI, its args, how it ended and its error. */
+const failed = [];
 /** The SAP system the runs reached, where one named it. */
 let system;
 
 /**
  * Runs the library script \`name\` with \`input\`, one level down, and answers
- * its result. A run refused or not finished ends this one with its error,
- * naming the script: the message is JSON { script, state, stopped_by?, error }.
+ * { script, args, ran } once it ended; a run refused or not finished,
+ * { script, args, failure }: { state, stopped_by?, error }.
  */
-async function run(name, input) {
+async function started(name, input) {
   const script = \`\${LIBRARY}\${name}.js\`;
   const answer = await mcp.call(RUN_TOOL, { script_uri: script, args: input });
   if (answer.isError) {
-    throw new Error(JSON.stringify({ script, state: 'refused', error: { message: textOf(answer) } }));
+    return { script, args: input, failure: { state: 'refused', error: { message: textOf(answer) } } };
   }
   const ran = JSON.parse(textOf(answer));
   if (ran.state !== 'finished') {
-    throw new Error(
-      JSON.stringify({
-        script,
+    return {
+      script,
+      args: input,
+      failure: {
         state: ran.state,
         ...(ran.stopped_by === undefined ? {} : { stopped_by: ran.stopped_by }),
         error: ran.error ?? null,
-      }),
-    );
+      },
+    };
+  }
+  return { script, args: input, ran };
+}
+
+/** Records a run in \`made\` and answers its result; one that failed goes to \`failed\`, and has none. */
+function recorded({ script, args: input, ran, failure }) {
+  if (failure !== undefined) {
+    failed.push({ script, args: input, ...failure });
+    return undefined;
   }
   if (system === undefined && typeof ran.system === 'string') system = ran.system;
   made.push({ script, args: input, answer: ran.result });
   return ran.result;
+}
+
+/**
+ * Ends this run with the error of the stage that failed where no run has
+ * finished: there is no result to answer. The message is JSON
+ * { script, state, stopped_by?, error }.
+ */
+function endWithNothing() {
+  const [first] = failed;
+  if (made.length > 0 || first === undefined) return;
+  const { args: _given, ...error } = first;
+  throw new Error(JSON.stringify(error));
+}
+
+/** Runs the library script \`name\` with \`input\` and answers its result; undefined where it failed. */
+async function run(name, input) {
+  return recorded(await started(name, input));
 }
 
 /** An answer's counts: its numbers, and its objects of numbers (members by kind). */
@@ -5704,13 +5929,13 @@ function countsOf(result) {
 /**
  * The answer: the record of the runs written to one resource, the URIs the
  * runs answered (\`uris\`), the counts of each run, every resource the runs
- * wrote and the record, and the steps that read on — each run's reads, then
- * excerpt on \`index\` where a corpus was read. \`first\`: the resource to read first.
+ * wrote and the record, and the steps that read on — each run's reads, each
+ * failed run to make again, then excerpt on \`index\` where a corpus was read. \`first\`: the resource to read first.
  */
 async function answer({ label, first, index, uris }) {
   const written = await mcp.call('WriteResource', {
     kind: 'transfer',
-    text: JSON.stringify({ use_case: 'examine-change', runs: made }),
+    text: JSON.stringify({ use_case: 'examine-change', runs: made, ...(failed.length > 0 ? { failed } : {}) }),
     description: label,
     mime_type: 'application/json',
   });
@@ -5728,7 +5953,7 @@ async function answer({ label, first, index, uris }) {
   }
   resources.push({
     uri: record,
-    holds: \`the record of the \${made.length} runs: each script with its args and its answer\`,
+    holds: \`the record of the \${made.length} runs: each script with its args and its answer\${failed.length > 0 ? \`, and of the \${failed.length} that failed, with the error\` : ''}\`,
   });
   const readSeen = new Set();
   for (const each of made) {
@@ -5740,19 +5965,29 @@ async function answer({ label, first, index, uris }) {
   }
   reads.sort((a, b) => (a.read === first ? -1 : b.read === first ? 1 : 0));
   const counts = {};
+  const gaps = {};
   for (const each of made) {
-    counts[each.script.slice(LIBRARY.length, -'.js'.length)] = countsOf(each.answer);
+    const name = each.script.slice(LIBRARY.length, -'.js'.length);
+    counts[name] = countsOf(each.answer);
+    if (counts[name].gaps > 0) gaps[name] = counts[name].gaps;
   }
   return {
     ...uris,
     runs: made.length,
+    ...(failed.length > 0 ? { failed } : {}),
     counts,
+    gaps,
     runs_uri: record,
     ...(system === undefined ? {} : { system }),
     stored_in: \`Stored in \${resources.length} resources of this session; read \${first} first.\`,
     resources,
     next: [
       ...reads,
+      ...failed.map(({ script, args: input, state }) => ({
+        run: script,
+        args: input,
+        for: \`the part this answer lacks: its run ended \${state}\`,
+      })),
       ...(index === undefined
         ? []
         : [
@@ -5776,6 +6011,7 @@ if (args.targets !== undefined) {
   }
   if (args.depth !== undefined) throw new Error('depth: only applies with root');
   const impact = await run('impact', { targets: args.targets, depth: 1 });
+  endWithNothing();
   const target = args.targets[0];
   return await answer({
     label: \`\${target.type} \${target.name}\${args.targets.length > 1 ? \` and \${args.targets.length - 1} more\` : ''} / usages\`,
@@ -5785,6 +6021,7 @@ if (args.targets !== undefined) {
 }
 
 const corpus = await run('corpus', { root: args.root });
+endWithNothing();
 const impact = await run('impact', {
   index: corpus.index_uri,
   ...(args.depth === undefined ? {} : { depth: args.depth }),
@@ -5792,13 +6029,13 @@ const impact = await run('impact', {
 
 return await answer({
   label: \`\${args.root.type} \${args.root.name} / change impact\`,
-  first: impact.graph_uri,
+  first: impact?.graph_uri ?? corpus.overview_uri,
   index: corpus.index_uri,
   uris: {
     index_uri: corpus.index_uri,
     overview_uri: corpus.overview_uri,
     candidates_uri: corpus.candidates_uri,
-    graph_uri: impact.graph_uri,
+    ...(impact === undefined ? {} : { graph_uri: impact.graph_uri }),
   },
 });
 `,
@@ -6067,7 +6304,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph (dependency-graph) —, runs (how many it made), counts (each run's counts by script) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.",
+ *   "description": "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph (dependency-graph) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.",
  *   "properties": {
  *     "index_uri": {
  *       "type": "string"
@@ -6089,6 +6326,14 @@ return {
  *     },
  *     "runs": {
  *       "type": "integer"
+ *     },
+ *     "failed": {
+ *       "type": "array",
+ *       "description": "Only where a run failed: each { script, args, state, stopped_by, error }; the URIs of that run are absent, the other runs' stand."
+ *     },
+ *     "gaps": {
+ *       "type": "object",
+ *       "description": "How many gaps each run states, by script: what it could not read; the gaps themselves are in its resource."
  *     },
  *     "counts": {
  *       "type": "object"
@@ -6114,14 +6359,9 @@ return {
  *     }
  *   },
  *   "required": [
- *     "index_uri",
- *     "overview_uri",
- *     "candidates_uri",
- *     "call_graph_uri",
- *     "call_overview_uri",
- *     "dependency_graph_uri",
  *     "runs",
  *     "counts",
+ *     "gaps",
  *     "runs_uri",
  *     "stored_in",
  *     "resources",
@@ -6153,6 +6393,8 @@ function textOf(answer) {
 
 /** The runs made, in order: each script's URI, its args and its answer. */
 const made = [];
+/** The runs that failed: each script's URI, its args, how it ended and its error. */
+const failed = [];
 /** The SAP system the runs reached, where one named it. */
 let system;
 
@@ -6161,38 +6403,54 @@ const parallel = mcp.parallelCalls;
 
 /**
  * Runs the library script \`name\` with \`input\`, one level down, on session
- * key \`key\`, and answers { script, args, ran } once it ended. A run refused
- * or not finished ends this one with its error, naming the script: the
- * message is JSON { script, state, stopped_by?, error }.
+ * key \`key\`, and answers { script, args, ran } once it ended; a run refused
+ * or not finished, { script, args, failure }: { state, stopped_by?, error }.
  */
 async function started(name, input, key) {
   const script = \`\${LIBRARY}\${name}.js\`;
   const answer = await mcp.call(RUN_TOOL, { script_uri: script, args: input }, { session: key });
   if (answer.isError) {
-    throw new Error(JSON.stringify({ script, state: 'refused', error: { message: textOf(answer) } }));
+    return { script, args: input, failure: { state: 'refused', error: { message: textOf(answer) } } };
   }
   const ran = JSON.parse(textOf(answer));
   if (ran.state !== 'finished') {
-    throw new Error(
-      JSON.stringify({
-        script,
+    return {
+      script,
+      args: input,
+      failure: {
         state: ran.state,
         ...(ran.stopped_by === undefined ? {} : { stopped_by: ran.stopped_by }),
         error: ran.error ?? null,
-      }),
-    );
+      },
+    };
   }
   return { script, args: input, ran };
 }
 
-/** Records a finished run in \`made\` and answers its result. */
-function recorded({ script, args: input, ran }) {
+/** Records a run in \`made\` and answers its result; one that failed goes to \`failed\`, and has none. */
+function recorded({ script, args: input, ran, failure }) {
+  if (failure !== undefined) {
+    failed.push({ script, args: input, ...failure });
+    return undefined;
+  }
   if (system === undefined && typeof ran.system === 'string') system = ran.system;
   made.push({ script, args: input, answer: ran.result });
   return ran.result;
 }
 
-/** Runs the library script \`name\` with \`input\` on key 0 and answers its result. */
+/**
+ * Ends this run with the error of the stage that failed where no run has
+ * finished: there is no result to answer. The message is JSON
+ * { script, state, stopped_by?, error }.
+ */
+function endWithNothing() {
+  const [first] = failed;
+  if (made.length > 0 || first === undefined) return;
+  const { args: _given, ...error } = first;
+  throw new Error(JSON.stringify(error));
+}
+
+/** Runs the library script \`name\` with \`input\` on key 0 and answers its result; undefined where it failed. */
 async function run(name, input) {
   return recorded(await started(name, input, 0));
 }
@@ -6201,22 +6459,13 @@ async function run(name, input) {
  * Runs the scripts \`runs\` ([name, input] each) side by side, each on its
  * own session key — a run holds its key until it ends, so two at once need
  * two keys; with one key they run one after the other —, and answers their
- * results in the order given. They are recorded in that order, whatever
- * order they end in; when one fails, this run ends with the error of the
- * first that failed in that order, once all have ended.
+ * results in the order given, undefined for one that failed: it does not
+ * take the others' results with it. They are recorded in that order,
+ * whatever order they end in.
  */
 async function runTogether(runs) {
-  const ended = await Promise.all(
-    runs.map(([name, input], at) =>
-      started(name, input, Math.min(at, parallel - 1)).then(
-        (each) => ({ each }),
-        (error) => ({ error }),
-      ),
-    ),
-  );
-  const failed = ended.find((one) => 'error' in one);
-  if (failed !== undefined) throw failed.error;
-  return ended.map(({ each }) => recorded(each));
+  const ended = await Promise.all(runs.map(([name, input], at) => started(name, input, Math.min(at, parallel - 1))));
+  return ended.map(recorded);
 }
 
 /** An answer's counts: its numbers, and its objects of numbers (members by kind). */
@@ -6236,13 +6485,13 @@ function countsOf(result) {
 /**
  * The answer: the record of the runs written to one resource, the URIs the
  * runs answered (\`uris\`), the counts of each run, every resource the runs
- * wrote and the record, and the steps that read on — each run's reads, then
- * excerpt on \`index\` where a corpus was read. \`first\`: the resource to read first.
+ * wrote and the record, and the steps that read on — each run's reads, each
+ * failed run to make again, then excerpt on \`index\` where a corpus was read. \`first\`: the resource to read first.
  */
 async function answer({ label, first, index, uris }) {
   const written = await mcp.call('WriteResource', {
     kind: 'transfer',
-    text: JSON.stringify({ use_case: 'explain-development', runs: made }),
+    text: JSON.stringify({ use_case: 'explain-development', runs: made, ...(failed.length > 0 ? { failed } : {}) }),
     description: label,
     mime_type: 'application/json',
   });
@@ -6260,7 +6509,7 @@ async function answer({ label, first, index, uris }) {
   }
   resources.push({
     uri: record,
-    holds: \`the record of the \${made.length} runs: each script with its args and its answer\`,
+    holds: \`the record of the \${made.length} runs: each script with its args and its answer\${failed.length > 0 ? \`, and of the \${failed.length} that failed, with the error\` : ''}\`,
   });
   const readSeen = new Set();
   for (const each of made) {
@@ -6272,19 +6521,29 @@ async function answer({ label, first, index, uris }) {
   }
   reads.sort((a, b) => (a.read === first ? -1 : b.read === first ? 1 : 0));
   const counts = {};
+  const gaps = {};
   for (const each of made) {
-    counts[each.script.slice(LIBRARY.length, -'.js'.length)] = countsOf(each.answer);
+    const name = each.script.slice(LIBRARY.length, -'.js'.length);
+    counts[name] = countsOf(each.answer);
+    if (counts[name].gaps > 0) gaps[name] = counts[name].gaps;
   }
   return {
     ...uris,
     runs: made.length,
+    ...(failed.length > 0 ? { failed } : {}),
     counts,
+    gaps,
     runs_uri: record,
     ...(system === undefined ? {} : { system }),
     stored_in: \`Stored in \${resources.length} resources of this session; read \${first} first.\`,
     resources,
     next: [
       ...reads,
+      ...failed.map(({ script, args: input, state }) => ({
+        run: script,
+        args: input,
+        for: \`the part this answer lacks: its run ended \${state}\`,
+      })),
       ...(index === undefined
         ? []
         : [
@@ -6316,6 +6575,7 @@ if (args.packages !== undefined) {
     packages: args.packages,
     ...(args.transports === undefined ? {} : { transports: args.transports }),
   });
+  endWithNothing();
   corpusArgs = { development: development.development_uri };
   label = \`DEVC \${args.packages[0]} / development documentation\`;
 } else if (args.transport !== undefined) {
@@ -6326,24 +6586,27 @@ if (args.packages !== undefined) {
   label = \`\${args.root.type} \${args.root.name} / object explanation\`;
 }
 const corpus = await run('corpus', corpusArgs);
+endWithNothing();
 // The two graphs read the corpus alone, not each other: they run side by side.
-const [callGraph, dependencyGraph] = await runTogether([
-  ['call-graph', { index: corpus.index_uri }],
-  ['dependency-graph', { index: corpus.index_uri }],
-]);
+const [callGraph, dependencyGraph] =
+  corpus === undefined
+    ? []
+    : await runTogether([
+        ['call-graph', { index: corpus.index_uri }],
+        ['dependency-graph', { index: corpus.index_uri }],
+      ]);
 
 return await answer({
   label,
-  first: corpus.overview_uri,
-  index: corpus.index_uri,
+  first: corpus?.overview_uri ?? development.development_uri,
+  index: corpus?.index_uri,
   uris: {
     ...(development === undefined ? {} : { development_uri: development.development_uri }),
-    index_uri: corpus.index_uri,
-    overview_uri: corpus.overview_uri,
-    candidates_uri: corpus.candidates_uri,
-    call_graph_uri: callGraph.graph_uri,
-    call_overview_uri: callGraph.overview_uri,
-    dependency_graph_uri: dependencyGraph.graph_uri,
+    ...(corpus === undefined
+      ? {}
+      : { index_uri: corpus.index_uri, overview_uri: corpus.overview_uri, candidates_uri: corpus.candidates_uri }),
+    ...(callGraph === undefined ? {} : { call_graph_uri: callGraph.graph_uri, call_overview_uri: callGraph.overview_uri }),
+    ...(dependencyGraph === undefined ? {} : { dependency_graph_uri: dependencyGraph.graph_uri }),
   },
 });
 `,
@@ -6680,13 +6943,23 @@ function namespaceOf(name) {
   return undefined;
 }
 
-/** Every entry of the development's requests, as they list it: { pgmid, type, name, request }. */
+/** Every entry of the development's requests, as they list it: { pgmid, type, name, request, task? }. */
 const requestEntries = [];
 
+/** The gaps of a transport's answer \`read\`: each object SAP lists without a name or a type. */
+function incompleteOf(read, number) {
+  return (read.incomplete_objects ?? []).map((entry) => ({
+    transport: number,
+    code: 'incomplete_object',
+    message: \`SAP lists an object without its name or its type: \${JSON.stringify(entry)}\`,
+  }));
+}
+
 /**
- * The objects of a transport, as the corpus reads them: { objects, entries },
- * each object { type, name }, a function module's group found by a search;
- * \`entries\` the request's entries as it lists them.
+ * The objects of a transport, as the corpus reads them: { objects, entries,
+ * gaps }, each object { type, name }, a function module's group found by a
+ * search; \`entries\` the request's entries as it lists them; \`gaps\` what it
+ * lists nameless, and each function module whose group was not found.
  */
 async function transportObjects(number, key) {
   const read = await call(
@@ -6696,11 +6969,12 @@ async function transportObjects(number, key) {
   );
   const objects = [];
   const entries = [];
+  const gaps = incompleteOf(read, number);
   for (const entry of read.objects ?? []) {
     const pgmid = String(entry.pgmid ?? 'R3TR').toUpperCase();
     const type = String(entry.type ?? '').toUpperCase();
     const name = String(entry.name ?? '').toUpperCase();
-    entries.push({ pgmid, type, name, request: number });
+    entries.push({ pgmid, type, name, request: number, ...(entry.task ? { task: String(entry.task).toUpperCase() } : {}) });
     if (pgmid === 'R3TR' && READ_TYPES[type] !== undefined) objects.push({ type: READ_TYPES[type], name });
     else if (pgmid === 'LIMU' && CLASS_PARTS.has(type)) objects.push({ type: 'CLAS/OC', name: name.slice(0, 30).trim() });
     else if (pgmid === 'LIMU' && type === 'FUNC') objects.push({ type: 'FUNC', name });
@@ -6708,8 +6982,17 @@ async function transportObjects(number, key) {
   const functions = objects.filter((object) => object.type === 'FUNC');
   for (const answer of await resolveAll(functions.map((object) => ({ how: 'function', name: object.name })))) {
     if (answer.target !== undefined) objects.push({ type: answer.target.type, name: answer.target.name });
+    else {
+      gaps.push({
+        transport: number,
+        object_type: 'LIMU FUNC',
+        object_name: answer.wanted.name,
+        code: 'function_group_unread',
+        message: answer.failed ?? 'its function group was not found',
+      });
+    }
   }
-  return { objects: objects.filter((object) => object.type !== 'FUNC'), entries };
+  return { objects: objects.filter((object) => object.type !== 'FUNC'), entries, gaps };
 }
 
 /**
@@ -6739,13 +7022,13 @@ async function developmentOf(root, given) {
     try {
       return await transportObjects(number, key);
     } catch (error) {
-      return { objects: [], entries: [], gap: { transport: number, code: 'transport_unread', message: String(error?.message ?? error) } };
+      return { objects: [], entries: [], gaps: [{ transport: number, code: 'transport_unread', message: String(error?.message ?? error) }] };
     }
   });
   // The entries and the gaps in the requests' order, not the order their reads end in.
   for (const each of read) {
     requestEntries.push(...each.entries);
-    if (each.gap !== undefined) developmentGaps.push(each.gap);
+    developmentGaps.push(...each.gaps);
   }
   const lists = read.map((each) => each.objects);
   for (const list of lists) {
@@ -6799,13 +7082,14 @@ async function transportsOf(root) {
  * The development a URI names: the \`development\` of a development
  * resource (development.js) or of a corpus index, with the requests its
  * marks were checked against and the entries of its requests, where it
- * keeps them.
+ * keeps them; its gaps are this one's too.
  */
 async function developmentFrom(uri) {
   const read = JSON.parse((await call('ReadResource', { uri }, 0)).text);
   const entry = read.development;
   if (entry === undefined || entry === null) throw new Error(\`\${uri}: this resource names no development\`);
   for (const each of read.request_entries ?? []) requestEntries.push(each);
+  developmentGaps.push(...(read.gaps ?? []));
   return {
     packages: new Set(entry.packages),
     namespace: entry.namespace ?? undefined,
@@ -6848,6 +7132,8 @@ if (args.index !== undefined) {
   const index = JSON.parse((await call('ReadResource', { uri: args.index }, 0)).text);
   label = index.corpus;
   indexDevelopment = index.development;
+  // What the corpus lacks may be a target, or a user, that is not here.
+  developmentGaps.push(...(index.gaps ?? []));
   // The corpus's own objects (in its development) and what its development
   // changes: an object read only to explain them — a standard object it
   // calls, read whole or as an outline — is no target; its users are not
@@ -7460,6 +7746,9 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
   level = [...next.values()];
 }
 
+/** \`gaps\`, each once: a gap carried on from a resource may be found again here. */
+const distinctGaps = (gaps) => [...new Map(gaps.map((gap) => [JSON.stringify(gap), gap])).values()];
+
 /** How the lines were found, in the graph and in the answer. */
 const LINES_NOTE =
   "the users are SAP's; a line with found_by 'name' names the target in the user's source (a literal too), so an indirect use through a variable is not listed; a line with found_by 'sap' is SAP's own, where the source does not name the target";
@@ -7470,7 +7759,7 @@ const graph = {
   nodes: [...nodes.values()],
   lines: LINES_NOTE,
   edges,
-  gaps: [...gaps, ...developmentGaps],
+  gaps: distinctGaps([...gaps, ...developmentGaps]),
   by_depth: byDepth,
 };
 const saved = await call(
@@ -9699,7 +9988,44 @@ const CLASS_KINDS = new Set(['static', 'new', 'cast', 'type-ref', 'create-object
 
 const objects = [];
 const notRead = [];
+/** What the scope itself lacks: a package or a transport not listed whole. */
+const scopeGaps = [];
 let corpus;
+
+/**
+ * The objects a package listing names, each with the package it is listed
+ * under (\`listed_in\`). A package SAP refused, and a node it listed without
+ * loading it, are gaps in \`gaps\`: what they hold is not in the listing.
+ */
+function contentsOf(contents, gaps) {
+  const items = [];
+  for (const listing of contents.packages ?? []) {
+    for (const error of listing.errors ?? []) {
+      gaps.push({ package: listing.package_name, code: 'contents_unread', message: error.message });
+    }
+    for (const item of listing.items ?? []) {
+      if (item.not_loaded === true) {
+        gaps.push({
+          package: item.package ?? listing.package_name,
+          code: 'not_loaded',
+          message: \`SAP listed this without loading it: \${item.tech_name ?? item.uri ?? item.object_type ?? 'an unnamed node'}\`,
+        });
+      } else {
+        items.push({ ...item, listed_in: listing.package_name });
+      }
+    }
+  }
+  return items;
+}
+
+/** The gaps of a transport's answer \`read\`: each object SAP lists without a name or a type. */
+function incompleteOf(read, number) {
+  return (read.incomplete_objects ?? []).map((entry) => ({
+    transport: number,
+    code: 'incomplete_object',
+    message: \`SAP lists an object without its name or its type: \${JSON.stringify(entry)}\`,
+  }));
+}
 
 if (args.root !== undefined) {
   const type = String(args.root.type).toUpperCase();
@@ -9712,6 +10038,7 @@ if (args.root !== undefined) {
     { object_type: 'TRANSPORT', transport_number: transport, detail: 'medium' },
     0,
   );
+  scopeGaps.push(...incompleteOf(read, transport));
   const seen = new Set();
   const add = (type, name) => {
     const key = \`\${type} \${name}\`;
@@ -9756,28 +10083,26 @@ if (args.root !== undefined) {
     0,
   );
   const seen = new Set();
-  for (const listing of contents.packages) {
-    for (const item of listing.items) {
-      if (item.is_package || item.role !== 'result') continue;
-      const key = \`\${item.object_type} \${item.object_name}\`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      if (READ_CODES.has(item.object_type)) {
-        objects.push({
-          type: item.object_type,
-          name: item.object_name,
-          ...(typeof item.package === 'string' ? { package: item.package } : {}),
-        });
-      } else {
-        notRead.push({
-          type: item.object_type,
-          name: item.object_name,
-          reason:
-            item.object_type === 'PROG/I'
-              ? 'an include: its units are read with its main program'
-              : 'no units of code read for this type',
-        });
-      }
+  for (const item of contentsOf(contents, scopeGaps)) {
+    if (item.is_package || item.role !== 'result') continue;
+    const key = \`\${item.object_type} \${item.object_name}\`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (READ_CODES.has(item.object_type)) {
+      objects.push({
+        type: item.object_type,
+        name: item.object_name,
+        ...(typeof item.package === 'string' ? { package: item.package } : {}),
+      });
+    } else {
+      notRead.push({
+        type: item.object_type,
+        name: item.object_name,
+        reason:
+          item.object_type === 'PROG/I'
+            ? 'an include: its units are read with its main program'
+            : 'no units of code read for this type',
+      });
     }
   }
 } else {
@@ -9787,7 +10112,9 @@ if (args.root !== undefined) {
     if (!READ_CODES.has(code)) {
       throw new Error(\`\${given.name}: type \${given.type} is not one the corpus reads (CLAS, INTF, PROG, FUGR)\`);
     }
-    objects.push({ type: code, name: String(given.name).toUpperCase() });
+    const name = String(given.name).toUpperCase();
+    // The same object given twice, by its type or by its code, is one.
+    if (!objects.some((object) => object.type === code && object.name === name)) objects.push({ type: code, name });
   }
   const [first] = objects;
   corpus =
@@ -9903,6 +10230,20 @@ function referencesOf(texts, localNames) {
   return refs;
 }
 
+/** The gaps of an outline: each element's declaration or address SAP, or the analysis, refused. */
+function outlineGaps(object, outline) {
+  return (outline.errors ?? []).map((error) => {
+    const at = error.details?.element_index ?? error.details?.element_indices?.[0];
+    return {
+      object_type: object.type,
+      object_name: object.name,
+      part: outline.elements[at]?.name ?? null,
+      code: error.code,
+      message: error.message,
+    };
+  });
+}
+
 /**
  * Reads one object: its outline, its units, their candidates; with
  * \`follow\`, also the static references its code makes (and a program's
@@ -9942,7 +10283,7 @@ async function readObject(object, key, follow = false) {
     return level !== 'method' || element.address?.side !== 'definition';
   });
   const units = [];
-  const gaps = [];
+  const gaps = outlineGaps(object, outline);
   const candidates = [];
   const texts = outline.interfaces
     .filter((declaration) => typeof declaration.text === 'string')
@@ -9955,12 +10296,25 @@ async function readObject(object, key, follow = false) {
       element.type.endsWith('/I') &&
       (topName === undefined ? element.name.toUpperCase().endsWith('TOP') : element.name.toUpperCase() === topName),
   );
+  let text;
   if (top !== undefined) {
-    const text = await callSource(
-      'HandlerGet',
-      { object_type: 'INCLUDE', include_name: top.name },
-      key,
-    );
+    try {
+      text = await callSource(
+        'HandlerGet',
+        { object_type: 'INCLUDE', include_name: top.name },
+        key,
+      );
+    } catch (error) {
+      gaps.push({
+        object_type: object.type,
+        object_name: object.name,
+        part: top.name.toUpperCase(),
+        code: 'read_failed',
+        message: \`its declarations are not read: \${String(error?.message ?? error)}\`,
+      });
+    }
+  }
+  if (text !== undefined) {
     const lines = text === '' ? 0 : text.split('\\n').length;
     const unit = \`\${main} \${object.name} / declarations \${top.name.toUpperCase()}\`;
     const description = \`\${unit}: full code\`;
@@ -10055,12 +10409,22 @@ async function readObject(object, key, follow = false) {
   // graph (GET <node> → PUT_<node>) and, from a root, a reference followed.
   let database;
   if (object.type === 'PROG/P') {
-    const metadata = await call(
+    try {
+      const metadata = await call(
         'HandlerGet',
         { object_type: 'PROGRAM', program_name: object.name, part: 'metadata' },
-      key,
-    );
-    database = logicalDatabaseOf(String(metadata.metadata ?? ''));
+        key,
+      );
+      database = logicalDatabaseOf(String(metadata.metadata ?? ''));
+    } catch (error) {
+      gaps.push({
+        object_type: object.type,
+        object_name: object.name,
+        part: null,
+        code: 'metadata_unread',
+        message: \`its logical database is not known: \${String(error?.message ?? error)}\`,
+      });
+    }
   }
   if (follow) {
     const localNames = new Set();
@@ -10141,7 +10505,7 @@ async function readBoundary(object, key) {
   return {
     object: { object_type: object.type, object_name: object.name, uri, description, units: 0 },
     units: [],
-    gaps: [],
+    gaps: outlineGaps(object, outline),
     candidates: [],
     refs: [],
   };
@@ -10360,13 +10724,14 @@ function namespaceOf(name) {
   return undefined;
 }
 
-/** Every entry of the development's requests, as they list it: { pgmid, type, name, request }. */
+/** Every entry of the development's requests, as they list it: { pgmid, type, name, request, task? }. */
 const requestEntries = [];
 
 /**
- * The objects of a transport, as the corpus reads them: { objects, entries },
- * each object { type, name }, a function module's group found by a search;
- * \`entries\` the request's entries as it lists them.
+ * The objects of a transport, as the corpus reads them: { objects, entries,
+ * gaps }, each object { type, name }, a function module's group found by a
+ * search; \`entries\` the request's entries as it lists them; \`gaps\` what it
+ * lists nameless, and each function module whose group was not found.
  */
 async function transportObjects(number, key) {
   const read = await call(
@@ -10376,11 +10741,12 @@ async function transportObjects(number, key) {
   );
   const objects = [];
   const entries = [];
+  const gaps = incompleteOf(read, number);
   for (const entry of read.objects ?? []) {
     const pgmid = String(entry.pgmid ?? 'R3TR').toUpperCase();
     const type = String(entry.type ?? '').toUpperCase();
     const name = String(entry.name ?? '').toUpperCase();
-    entries.push({ pgmid, type, name, request: number });
+    entries.push({ pgmid, type, name, request: number, ...(entry.task ? { task: String(entry.task).toUpperCase() } : {}) });
     if (pgmid === 'R3TR' && READ_TYPES[type] !== undefined) objects.push({ type: READ_TYPES[type], name });
     else if (pgmid === 'LIMU' && CLASS_PARTS.has(type)) objects.push({ type: 'CLAS/OC', name: name.slice(0, 30).trim() });
     else if (pgmid === 'LIMU' && type === 'FUNC') objects.push({ type: 'FUNC', name });
@@ -10388,8 +10754,17 @@ async function transportObjects(number, key) {
   const functions = objects.filter((object) => object.type === 'FUNC');
   for (const answer of await resolveAll(functions.map((object) => ({ how: 'function', name: object.name })))) {
     if (answer.target !== undefined) objects.push({ type: answer.target.type, name: answer.target.name });
+    else {
+      gaps.push({
+        transport: number,
+        object_type: 'LIMU FUNC',
+        object_name: answer.wanted.name,
+        code: 'function_group_unread',
+        message: answer.failed ?? 'its function group was not found',
+      });
+    }
   }
-  return { objects: objects.filter((object) => object.type !== 'FUNC'), entries };
+  return { objects: objects.filter((object) => object.type !== 'FUNC'), entries, gaps };
 }
 
 /**
@@ -10419,13 +10794,13 @@ async function developmentOf(root, given) {
     try {
       return await transportObjects(number, key);
     } catch (error) {
-      return { objects: [], entries: [], gap: { transport: number, code: 'transport_unread', message: String(error?.message ?? error) } };
+      return { objects: [], entries: [], gaps: [{ transport: number, code: 'transport_unread', message: String(error?.message ?? error) }] };
     }
   });
   // The entries and the gaps in the requests' order, not the order their reads end in.
   for (const each of read) {
     requestEntries.push(...each.entries);
-    if (each.gap !== undefined) developmentGaps.push(each.gap);
+    developmentGaps.push(...each.gaps);
   }
   const lists = read.map((each) => each.objects);
   for (const list of lists) {
@@ -10465,8 +10840,11 @@ async function transportsOf() {
 
 // ---- the requests a mark names: in the system, and the development's ---------
 
+/** What modifications and enhancements could not be read. */
+const modificationGaps = [];
+
 /** What the marks of the development's sources counted: found, counted, and dropped by rule. */
-const markers = { found: 0, counted: 0, dropped_not_in_system: 0, dropped_foreign: 0, checked_by: null };
+const markers = { found: 0, counted: 0, dropped_not_in_system: 0, dropped_foreign: 0, dropped_unread: 0, checked_by: null };
 
 /** Whether \`text\` holds only upper-case letters, digits and \`extra\`'s characters, and is not empty. */
 function plainName(text, extra) {
@@ -10518,7 +10896,11 @@ async function requestsBySql(numbers) {
   return found;
 }
 
-/** The same without SQL: one read of each request over the session keys; a read that fails is a request not in the system. */
+/**
+ * The same without SQL, one read of each request over the session keys:
+ * { found, unread }. A request SAP answers with 404 is not in the system; one
+ * refused in any other way is \`unread\`, with why: it may well be there.
+ */
 async function requestsOneByOne(numbers) {
   const read = await inLanes(numbers, async (number, key) => {
     try {
@@ -10527,23 +10909,28 @@ async function requestsOneByOne(numbers) {
     { object_type: 'TRANSPORT', transport_number: number, detail: 'medium' },
         key,
       );
-      return true;
-    } catch {
-      return false;
+      return undefined;
+    } catch (error) {
+      return String(error?.message ?? error);
     }
   });
   const found = new Map();
+  const unread = new Map();
   numbers.forEach((number, at) => {
-    if (read[at]) found.set(number, '');
+    if (read[at] === undefined) found.set(number, '');
+    else if (!read[at].includes('"status":404')) unread.set(number, read[at]);
   });
-  return found;
+  return { found, unread };
 }
 
 /**
  * Checks the requests \`numbers\` the marks name, each once, into
  * \`development.verdicts\`: \`own\` (in the system, and one of the
  * development's requests or a task of one), \`foreign\` (in the system,
- * another's) or \`missing\` (not in the system: a trace of a patch).
+ * another's), \`missing\` (not in the system: a trace of a patch) or \`unread\`
+ * (SAP refused to say: a gap). Without SQL a task is the development's where
+ * its request lists an object under it; a request of the development is not
+ * read again.
  */
 async function checkRequests(development, numbers) {
   const wanted = [...new Set(numbers)].filter((number) => !development.verdicts.has(number));
@@ -10555,9 +10942,17 @@ async function checkRequests(development, numbers) {
   const owned = new Set(development.transports);
   const asked = [...new Set([...shaped, ...development.transports.filter((number) => plainName(number, ''))])];
   let found = await requestsBySql(asked);
+  let unread = new Map();
   if (found === undefined) {
     markers.checked_by = 'reads';
-    found = await requestsOneByOne(shaped);
+    for (const entry of requestEntries) {
+      if (entry.task !== undefined && owned.has(entry.request)) owned.add(entry.task);
+    }
+    ({ found, unread } = await requestsOneByOne(shaped.filter((number) => !owned.has(number))));
+    for (const number of owned) found.set(number, '');
+    for (const [number, message] of unread) {
+      modificationGaps.push({ transport: number, code: 'transport_unread', message: \`marks name this request, and it could not be read: \${message}\` });
+    }
   } else {
     markers.checked_by = 'sql';
     for (const number of development.transports) {
@@ -10569,7 +10964,7 @@ async function checkRequests(development, numbers) {
     const parent = found.get(number);
     development.verdicts.set(
       number,
-      parent === undefined ? 'missing' : owned.has(number) || (parent !== '' && owned.has(parent)) ? 'own' : 'foreign',
+      unread.has(number) ? 'unread' : parent === undefined ? 'missing' : owned.has(number) || (parent !== '' && owned.has(parent)) ? 'own' : 'foreign',
     );
   }
 }
@@ -10697,6 +11092,7 @@ const droppedRequests = [];
  * \`no_marks\` (a source with no marked block), \`patch_marks\` (only marks of
  * requests not in the system), \`foreign_marks\` (only another
  * development's; it is also listed outside as a foreign modification),
+ * \`unread_marks\` (marks of requests that could not be read),
  * \`marks_not_read\` (any entry but an include or a program: its marks are
  * not read), \`read_failed\`.
  */
@@ -10750,9 +11146,14 @@ async function modifiedSources() {
     const foreign = blocks.filter((block) => development.verdicts.get(block.request) === 'foreign');
     markers.counted += own.length;
     markers.dropped_foreign += foreign.length;
-    markers.dropped_not_in_system += blocks.length - own.length - foreign.length;
+    const unread = blocks.filter((block) => development.verdicts.get(block.request) === 'unread').length;
+    markers.dropped_unread += unread;
+    markers.dropped_not_in_system += blocks.length - own.length - foreign.length - unread;
     if (own.length === 0) {
-      why.set(object.key, blocks.length === 0 ? 'no_marks' : foreign.length === 0 ? 'patch_marks' : 'foreign_marks');
+      why.set(
+        object.key,
+        blocks.length === 0 ? 'no_marks' : foreign.length > 0 ? 'foreign_marks' : unread > 0 ? 'unread_marks' : 'patch_marks',
+      );
     }
     if (own.length === 0 && foreign.length === 0) continue;
     found.push({ object: { type: object.type, name: object.name }, text, own, foreign });
@@ -10774,21 +11175,18 @@ async function modifiedSources() {
 /** A block as a development lists it: its kind, lines and request, no code. */
 const blockFacts = (block) => ({ kind: block.kind, first_line: block.first_line, last_line: block.last_line, request: block.request });
 
-/** What modifications and enhancements could not be read. */
-const modificationGaps = [];
-
-
 /**
  * The development a URI names: the \`development\` of a development
  * resource (development.js) or of a corpus index, with the requests its
  * marks were checked against and the entries of its requests, where it
- * keeps them.
+ * keeps them; its gaps are this one's too.
  */
 async function developmentFrom(uri) {
   const read = JSON.parse((await call('ReadResource', { uri }, 0)).text);
   const entry = read.development;
   if (entry === undefined || entry === null) throw new Error(\`\${uri}: this resource names no development\`);
   for (const each of read.request_entries ?? []) requestEntries.push(each);
+  developmentGaps.push(...(read.gaps ?? []));
   return {
     packages: new Set(entry.packages),
     namespace: entry.namespace ?? undefined,
@@ -10985,14 +11383,12 @@ async function listEnhancements(readNames, known) {
         { object_type: 'PACKAGE', part: 'contents', package_names: [...development.packages], detail: 'full' },
           0,
         );
-        for (const listing of contents.packages ?? []) {
-          for (const item of listing.items ?? []) {
-            const type = String(item.object_type ?? '');
-            if (!type.startsWith('ENHO')) continue;
-            const name = String(item.object_name).toUpperCase();
-            types.set(name, type);
-            packages.set(name, typeof item.package === 'string' ? item.package : listing.package_name);
-          }
+        for (const item of contentsOf(contents, modificationGaps)) {
+          const type = String(item.object_type ?? '');
+          if (!type.startsWith('ENHO')) continue;
+          const name = String(item.object_name).toUpperCase();
+          types.set(name, type);
+          packages.set(name, typeof item.package === 'string' ? item.package : item.listed_in);
         }
       } catch (error) {
         modificationGaps.push({ code: 'contents_unread', message: String(error?.message ?? error) });
@@ -11135,6 +11531,23 @@ async function readHook(name, key) {
 
 const results = [];
 let development;
+
+/** Reads \`objects\`, each whole: the read ones; one that fails is a gap, and the others are read. */
+async function readWhole(objects) {
+  const read = await inLanes(objects, async (object, key) => {
+    try {
+      return { item: object, depth: 0, ...(await readObject(object, key)) };
+    } catch (error) {
+      return { item: object, failed: String(error?.message ?? error) };
+    }
+  });
+  for (const { item, failed } of read) {
+    if (failed === undefined) continue;
+    walkGaps.push({ object_type: item.type, object_name: item.name, code: 'read_failed', message: failed });
+  }
+  return read.filter((each) => each.failed === undefined);
+}
+
 const byDepth = [];
 const unresolved = [];
 const walkGaps = [];
@@ -11287,22 +11700,11 @@ if (args.root !== undefined) {
       notRead.push({ type: member.object_type, name: member.object_name, reason: 'no units of code read for this type' });
     }
   }
-  results.push(
-    ...(await inLanes(objects, async (object, key) => {
-      try {
-        return { item: object, depth: 0, ...(await readObject(object, key)) };
-      } catch (error) {
-        walkGaps.push({ object_type: object.type, object_name: object.name, code: 'read_failed', message: String(error?.message ?? error) });
-        return undefined;
-      }
-    })).filter((each) => each !== undefined),
-  );
+  results.push(...(await readWhole(objects)));
   results.push(...(await readModifications()));
   results.push(...(await listEnhancements(new Set(), new Set(results.map((each) => objectKey(each.item))))));
 } else {
-  results.push(
-    ...(await inLanes(objects, async (object, key) => ({ item: object, depth: 0, ...(await readObject(object, key)) }))),
-  );
+  results.push(...(await readWhole(objects)));
 }
 
 // Every object's package: the package listing's, a search hit's, else one
@@ -11311,7 +11713,9 @@ const missing = results.filter((each) => each.item.package === undefined).map((e
 const looked = missing.length === 0 ? new Map() : await packagesOf(missing);
 
 const units = results.flatMap((each) => each.units);
-const gaps = [...results.flatMap((each) => each.gaps), ...walkGaps, ...developmentGaps, ...modificationGaps];
+/** \`gaps\`, each once: a gap carried on from a resource may be found again here. */
+const distinctGaps = (gaps) => [...new Map(gaps.map((gap) => [JSON.stringify(gap), gap])).values()];
+const gaps = distinctGaps([...scopeGaps, ...results.flatMap((each) => each.gaps), ...walkGaps, ...developmentGaps, ...modificationGaps]);
 const candidates = results.flatMap((each) => each.candidates);
 
 const candidatesUri = await write(
@@ -11374,11 +11778,18 @@ function roleOf(each) {
   if (each.boundary !== true) return 'own';
   return \`\${ROLES_BY_TYPE[each.item.type] ?? 'object'} outside\`;
 }
-/** An include's name from the address a segment names (…/<name>/source/main), else the address as it is. */
+/**
+ * An include's name from the address a segment names (…/<name>/source/main),
+ * a function group's main program SAPL<group>; else the address as it is.
+ */
 function includeName(address) {
   const parts = String(address).split('/');
   const at = parts.lastIndexOf('source');
-  return at > 0 ? decodeURIComponent(parts[at - 1]).toUpperCase() : String(address);
+  if (at < 1) return String(address);
+  const name = decodeURIComponent(parts[at - 1]).toUpperCase();
+  if (parts[at - 2] !== 'groups') return name;
+  const cut = name.lastIndexOf('/') + 1;
+  return \`\${name.slice(0, cut)}SAPL\${name.slice(cut)}\`;
 }
 /** The includes an object's units are read from, by name, in their order. */
 const includesOf = (each) => [
@@ -12338,13 +12749,23 @@ function namespaceOf(name) {
   return undefined;
 }
 
-/** Every entry of the development's requests, as they list it: { pgmid, type, name, request }. */
+/** Every entry of the development's requests, as they list it: { pgmid, type, name, request, task? }. */
 const requestEntries = [];
 
+/** The gaps of a transport's answer \`read\`: each object SAP lists without a name or a type. */
+function incompleteOf(read, number) {
+  return (read.incomplete_objects ?? []).map((entry) => ({
+    transport: number,
+    code: 'incomplete_object',
+    message: \`SAP lists an object without its name or its type: \${JSON.stringify(entry)}\`,
+  }));
+}
+
 /**
- * The objects of a transport, as the corpus reads them: { objects, entries },
- * each object { type, name }, a function module's group found by a search;
- * \`entries\` the request's entries as it lists them.
+ * The objects of a transport, as the corpus reads them: { objects, entries,
+ * gaps }, each object { type, name }, a function module's group found by a
+ * search; \`entries\` the request's entries as it lists them; \`gaps\` what it
+ * lists nameless, and each function module whose group was not found.
  */
 async function transportObjects(number, key) {
   const read = await call(
@@ -12354,11 +12775,12 @@ async function transportObjects(number, key) {
   );
   const objects = [];
   const entries = [];
+  const gaps = incompleteOf(read, number);
   for (const entry of read.objects ?? []) {
     const pgmid = String(entry.pgmid ?? 'R3TR').toUpperCase();
     const type = String(entry.type ?? '').toUpperCase();
     const name = String(entry.name ?? '').toUpperCase();
-    entries.push({ pgmid, type, name, request: number });
+    entries.push({ pgmid, type, name, request: number, ...(entry.task ? { task: String(entry.task).toUpperCase() } : {}) });
     if (pgmid === 'R3TR' && READ_TYPES[type] !== undefined) objects.push({ type: READ_TYPES[type], name });
     else if (pgmid === 'LIMU' && CLASS_PARTS.has(type)) objects.push({ type: 'CLAS/OC', name: name.slice(0, 30).trim() });
     else if (pgmid === 'LIMU' && type === 'FUNC') objects.push({ type: 'FUNC', name });
@@ -12366,8 +12788,17 @@ async function transportObjects(number, key) {
   const functions = objects.filter((object) => object.type === 'FUNC');
   for (const answer of await resolveAll(functions.map((object) => ({ how: 'function', name: object.name })))) {
     if (answer.target !== undefined) objects.push({ type: answer.target.type, name: answer.target.name });
+    else {
+      gaps.push({
+        transport: number,
+        object_type: 'LIMU FUNC',
+        object_name: answer.wanted.name,
+        code: 'function_group_unread',
+        message: answer.failed ?? 'its function group was not found',
+      });
+    }
   }
-  return { objects: objects.filter((object) => object.type !== 'FUNC'), entries };
+  return { objects: objects.filter((object) => object.type !== 'FUNC'), entries, gaps };
 }
 
 /**
@@ -12397,13 +12828,13 @@ async function developmentOf(root, given) {
     try {
       return await transportObjects(number, key);
     } catch (error) {
-      return { objects: [], entries: [], gap: { transport: number, code: 'transport_unread', message: String(error?.message ?? error) } };
+      return { objects: [], entries: [], gaps: [{ transport: number, code: 'transport_unread', message: String(error?.message ?? error) }] };
     }
   });
   // The entries and the gaps in the requests' order, not the order their reads end in.
   for (const each of read) {
     requestEntries.push(...each.entries);
-    if (each.gap !== undefined) developmentGaps.push(each.gap);
+    developmentGaps.push(...each.gaps);
   }
   const lists = read.map((each) => each.objects);
   for (const list of lists) {
@@ -12443,8 +12874,11 @@ async function transportsOf() {
 
 // ---- the requests a mark names: in the system, and the development's ---------
 
+/** What modifications and enhancements could not be read. */
+const modificationGaps = [];
+
 /** What the marks of the development's sources counted: found, counted, and dropped by rule. */
-const markers = { found: 0, counted: 0, dropped_not_in_system: 0, dropped_foreign: 0, checked_by: null };
+const markers = { found: 0, counted: 0, dropped_not_in_system: 0, dropped_foreign: 0, dropped_unread: 0, checked_by: null };
 
 /** Whether \`text\` holds only upper-case letters, digits and \`extra\`'s characters, and is not empty. */
 function plainName(text, extra) {
@@ -12496,7 +12930,11 @@ async function requestsBySql(numbers) {
   return found;
 }
 
-/** The same without SQL: one read of each request over the session keys; a read that fails is a request not in the system. */
+/**
+ * The same without SQL, one read of each request over the session keys:
+ * { found, unread }. A request SAP answers with 404 is not in the system; one
+ * refused in any other way is \`unread\`, with why: it may well be there.
+ */
 async function requestsOneByOne(numbers) {
   const read = await inLanes(numbers, async (number, key) => {
     try {
@@ -12505,23 +12943,28 @@ async function requestsOneByOne(numbers) {
     { object_type: 'TRANSPORT', transport_number: number, detail: 'medium' },
         key,
       );
-      return true;
-    } catch {
-      return false;
+      return undefined;
+    } catch (error) {
+      return String(error?.message ?? error);
     }
   });
   const found = new Map();
+  const unread = new Map();
   numbers.forEach((number, at) => {
-    if (read[at]) found.set(number, '');
+    if (read[at] === undefined) found.set(number, '');
+    else if (!read[at].includes('"status":404')) unread.set(number, read[at]);
   });
-  return found;
+  return { found, unread };
 }
 
 /**
  * Checks the requests \`numbers\` the marks name, each once, into
  * \`development.verdicts\`: \`own\` (in the system, and one of the
  * development's requests or a task of one), \`foreign\` (in the system,
- * another's) or \`missing\` (not in the system: a trace of a patch).
+ * another's), \`missing\` (not in the system: a trace of a patch) or \`unread\`
+ * (SAP refused to say: a gap). Without SQL a task is the development's where
+ * its request lists an object under it; a request of the development is not
+ * read again.
  */
 async function checkRequests(development, numbers) {
   const wanted = [...new Set(numbers)].filter((number) => !development.verdicts.has(number));
@@ -12533,9 +12976,17 @@ async function checkRequests(development, numbers) {
   const owned = new Set(development.transports);
   const asked = [...new Set([...shaped, ...development.transports.filter((number) => plainName(number, ''))])];
   let found = await requestsBySql(asked);
+  let unread = new Map();
   if (found === undefined) {
     markers.checked_by = 'reads';
-    found = await requestsOneByOne(shaped);
+    for (const entry of requestEntries) {
+      if (entry.task !== undefined && owned.has(entry.request)) owned.add(entry.task);
+    }
+    ({ found, unread } = await requestsOneByOne(shaped.filter((number) => !owned.has(number))));
+    for (const number of owned) found.set(number, '');
+    for (const [number, message] of unread) {
+      modificationGaps.push({ transport: number, code: 'transport_unread', message: \`marks name this request, and it could not be read: \${message}\` });
+    }
   } else {
     markers.checked_by = 'sql';
     for (const number of development.transports) {
@@ -12547,7 +12998,7 @@ async function checkRequests(development, numbers) {
     const parent = found.get(number);
     development.verdicts.set(
       number,
-      parent === undefined ? 'missing' : owned.has(number) || (parent !== '' && owned.has(parent)) ? 'own' : 'foreign',
+      unread.has(number) ? 'unread' : parent === undefined ? 'missing' : owned.has(number) || (parent !== '' && owned.has(parent)) ? 'own' : 'foreign',
     );
   }
 }
@@ -12675,6 +13126,7 @@ const droppedRequests = [];
  * \`no_marks\` (a source with no marked block), \`patch_marks\` (only marks of
  * requests not in the system), \`foreign_marks\` (only another
  * development's; it is also listed outside as a foreign modification),
+ * \`unread_marks\` (marks of requests that could not be read),
  * \`marks_not_read\` (any entry but an include or a program: its marks are
  * not read), \`read_failed\`.
  */
@@ -12728,9 +13180,14 @@ async function modifiedSources() {
     const foreign = blocks.filter((block) => development.verdicts.get(block.request) === 'foreign');
     markers.counted += own.length;
     markers.dropped_foreign += foreign.length;
-    markers.dropped_not_in_system += blocks.length - own.length - foreign.length;
+    const unread = blocks.filter((block) => development.verdicts.get(block.request) === 'unread').length;
+    markers.dropped_unread += unread;
+    markers.dropped_not_in_system += blocks.length - own.length - foreign.length - unread;
     if (own.length === 0) {
-      why.set(object.key, blocks.length === 0 ? 'no_marks' : foreign.length === 0 ? 'patch_marks' : 'foreign_marks');
+      why.set(
+        object.key,
+        blocks.length === 0 ? 'no_marks' : foreign.length > 0 ? 'foreign_marks' : unread > 0 ? 'unread_marks' : 'patch_marks',
+      );
     }
     if (own.length === 0 && foreign.length === 0) continue;
     found.push({ object: { type: object.type, name: object.name }, text, own, foreign });
@@ -12751,10 +13208,6 @@ async function modifiedSources() {
 
 /** A block as a development lists it: its kind, lines and request, no code. */
 const blockFacts = (block) => ({ kind: block.kind, first_line: block.first_line, last_line: block.last_line, request: block.request });
-
-/** What modifications and enhancements could not be read. */
-const modificationGaps = [];
-
 
 // ---- the development --------------------------------------------------------
 
@@ -12783,6 +13236,32 @@ const development = await developmentOf(root ?? { type: '', name: '' }, {
 const label =
   args.name ??
   (root !== undefined ? \`\${root.type.slice(0, 4)} \${root.name}\` : \`DEVC \${String(args.packages[0]).toUpperCase()}\`);
+
+/**
+ * The objects a package listing names, each with the package it is listed
+ * under (\`listed_in\`). A package SAP refused, and a node it listed without
+ * loading it, are gaps in \`gaps\`: what they hold is not in the listing.
+ */
+function contentsOf(contents, gaps) {
+  const items = [];
+  for (const listing of contents.packages ?? []) {
+    for (const error of listing.errors ?? []) {
+      gaps.push({ package: listing.package_name, code: 'contents_unread', message: error.message });
+    }
+    for (const item of listing.items ?? []) {
+      if (item.not_loaded === true) {
+        gaps.push({
+          package: item.package ?? listing.package_name,
+          code: 'not_loaded',
+          message: \`SAP listed this without loading it: \${item.tech_name ?? item.uri ?? item.object_type ?? 'an unnamed node'}\`,
+        });
+      } else {
+        items.push({ ...item, listed_in: listing.package_name });
+      }
+    }
+  }
+  return items;
+}
 
 // ---- its members ---------------------------------------------------------------
 
@@ -12813,15 +13292,13 @@ if (development.packages.size > 0) {
         { object_type: 'PACKAGE', part: 'contents', package_names: [...development.packages], detail: 'full' },
     0,
   );
-  for (const listing of contents.packages ?? []) {
-    for (const item of listing.items ?? []) {
-      if (item.is_package) continue;
-      addMember(
-        String(item.object_type ?? ''),
-        String(item.object_name ?? '').toUpperCase(),
-        typeof item.package === 'string' ? item.package : listing.package_name,
-      );
-    }
+  for (const item of contentsOf(contents, developmentGaps)) {
+    if (item.is_package) continue;
+    addMember(
+      String(item.object_type ?? ''),
+      String(item.object_name ?? '').toUpperCase(),
+      typeof item.package === 'string' ? item.package : item.listed_in,
+    );
   }
 }
 
@@ -13006,7 +13483,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the reverse dependency graph (impact) —, runs (how many it made), counts (each run's counts by script) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the reverse graph and the corpus overview to read, excerpt with the index filled in.",
+ *   "description": "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the reverse dependency graph (impact) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the reverse graph and the corpus overview to read, excerpt with the index filled in.",
  *   "properties": {
  *     "index_uri": {
  *       "type": "string"
@@ -13022,6 +13499,14 @@ return {
  *     },
  *     "runs": {
  *       "type": "integer"
+ *     },
+ *     "failed": {
+ *       "type": "array",
+ *       "description": "Only where a run failed: each { script, args, state, stopped_by, error }; the URIs of that run are absent, the other runs' stand."
+ *     },
+ *     "gaps": {
+ *       "type": "object",
+ *       "description": "How many gaps each run states, by script: what it could not read; the gaps themselves are in its resource."
  *     },
  *     "counts": {
  *       "type": "object"
@@ -13043,9 +13528,9 @@ return {
  *     }
  *   },
  *   "required": [
- *     "graph_uri",
  *     "runs",
  *     "counts",
+ *     "gaps",
  *     "runs_uri",
  *     "stored_in",
  *     "resources",
@@ -13075,34 +13560,63 @@ function textOf(answer) {
 
 /** The runs made, in order: each script's URI, its args and its answer. */
 const made = [];
+/** The runs that failed: each script's URI, its args, how it ended and its error. */
+const failed = [];
 /** The SAP system the runs reached, where one named it. */
 let system;
 
 /**
  * Runs the library script \`name\` with \`input\`, one level down, and answers
- * its result. A run refused or not finished ends this one with its error,
- * naming the script: the message is JSON { script, state, stopped_by?, error }.
+ * { script, args, ran } once it ended; a run refused or not finished,
+ * { script, args, failure }: { state, stopped_by?, error }.
  */
-async function run(name, input) {
+async function started(name, input) {
   const script = \`\${LIBRARY}\${name}.js\`;
   const answer = await mcp.call(RUN_TOOL, { script_uri: script, args: input });
   if (answer.isError) {
-    throw new Error(JSON.stringify({ script, state: 'refused', error: { message: textOf(answer) } }));
+    return { script, args: input, failure: { state: 'refused', error: { message: textOf(answer) } } };
   }
   const ran = JSON.parse(textOf(answer));
   if (ran.state !== 'finished') {
-    throw new Error(
-      JSON.stringify({
-        script,
+    return {
+      script,
+      args: input,
+      failure: {
         state: ran.state,
         ...(ran.stopped_by === undefined ? {} : { stopped_by: ran.stopped_by }),
         error: ran.error ?? null,
-      }),
-    );
+      },
+    };
+  }
+  return { script, args: input, ran };
+}
+
+/** Records a run in \`made\` and answers its result; one that failed goes to \`failed\`, and has none. */
+function recorded({ script, args: input, ran, failure }) {
+  if (failure !== undefined) {
+    failed.push({ script, args: input, ...failure });
+    return undefined;
   }
   if (system === undefined && typeof ran.system === 'string') system = ran.system;
   made.push({ script, args: input, answer: ran.result });
   return ran.result;
+}
+
+/**
+ * Ends this run with the error of the stage that failed where no run has
+ * finished: there is no result to answer. The message is JSON
+ * { script, state, stopped_by?, error }.
+ */
+function endWithNothing() {
+  const [first] = failed;
+  if (made.length > 0 || first === undefined) return;
+  const { args: _given, ...error } = first;
+  throw new Error(JSON.stringify(error));
+}
+
+/** Runs the library script \`name\` with \`input\` and answers its result; undefined where it failed. */
+async function run(name, input) {
+  return recorded(await started(name, input));
 }
 
 /** An answer's counts: its numbers, and its objects of numbers (members by kind). */
@@ -13122,13 +13636,13 @@ function countsOf(result) {
 /**
  * The answer: the record of the runs written to one resource, the URIs the
  * runs answered (\`uris\`), the counts of each run, every resource the runs
- * wrote and the record, and the steps that read on — each run's reads, then
- * excerpt on \`index\` where a corpus was read. \`first\`: the resource to read first.
+ * wrote and the record, and the steps that read on — each run's reads, each
+ * failed run to make again, then excerpt on \`index\` where a corpus was read. \`first\`: the resource to read first.
  */
 async function answer({ label, first, index, uris }) {
   const written = await mcp.call('WriteResource', {
     kind: 'transfer',
-    text: JSON.stringify({ use_case: 'examine-change', runs: made }),
+    text: JSON.stringify({ use_case: 'examine-change', runs: made, ...(failed.length > 0 ? { failed } : {}) }),
     description: label,
     mime_type: 'application/json',
   });
@@ -13146,7 +13660,7 @@ async function answer({ label, first, index, uris }) {
   }
   resources.push({
     uri: record,
-    holds: \`the record of the \${made.length} runs: each script with its args and its answer\`,
+    holds: \`the record of the \${made.length} runs: each script with its args and its answer\${failed.length > 0 ? \`, and of the \${failed.length} that failed, with the error\` : ''}\`,
   });
   const readSeen = new Set();
   for (const each of made) {
@@ -13158,19 +13672,29 @@ async function answer({ label, first, index, uris }) {
   }
   reads.sort((a, b) => (a.read === first ? -1 : b.read === first ? 1 : 0));
   const counts = {};
+  const gaps = {};
   for (const each of made) {
-    counts[each.script.slice(LIBRARY.length, -'.js'.length)] = countsOf(each.answer);
+    const name = each.script.slice(LIBRARY.length, -'.js'.length);
+    counts[name] = countsOf(each.answer);
+    if (counts[name].gaps > 0) gaps[name] = counts[name].gaps;
   }
   return {
     ...uris,
     runs: made.length,
+    ...(failed.length > 0 ? { failed } : {}),
     counts,
+    gaps,
     runs_uri: record,
     ...(system === undefined ? {} : { system }),
     stored_in: \`Stored in \${resources.length} resources of this session; read \${first} first.\`,
     resources,
     next: [
       ...reads,
+      ...failed.map(({ script, args: input, state }) => ({
+        run: script,
+        args: input,
+        for: \`the part this answer lacks: its run ended \${state}\`,
+      })),
       ...(index === undefined
         ? []
         : [
@@ -13194,6 +13718,7 @@ if (args.targets !== undefined) {
   }
   if (args.depth !== undefined) throw new Error('depth: only applies with root');
   const impact = await run('impact', { targets: args.targets, depth: 1 });
+  endWithNothing();
   const target = args.targets[0];
   return await answer({
     label: \`\${target.type} \${target.name}\${args.targets.length > 1 ? \` and \${args.targets.length - 1} more\` : ''} / usages\`,
@@ -13203,6 +13728,7 @@ if (args.targets !== undefined) {
 }
 
 const corpus = await run('corpus', { root: args.root });
+endWithNothing();
 const impact = await run('impact', {
   index: corpus.index_uri,
   ...(args.depth === undefined ? {} : { depth: args.depth }),
@@ -13210,13 +13736,13 @@ const impact = await run('impact', {
 
 return await answer({
   label: \`\${args.root.type} \${args.root.name} / change impact\`,
-  first: impact.graph_uri,
+  first: impact?.graph_uri ?? corpus.overview_uri,
   index: corpus.index_uri,
   uris: {
     index_uri: corpus.index_uri,
     overview_uri: corpus.overview_uri,
     candidates_uri: corpus.candidates_uri,
-    graph_uri: impact.graph_uri,
+    ...(impact === undefined ? {} : { graph_uri: impact.graph_uri }),
   },
 });
 `,
@@ -13485,7 +14011,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph (dependency-graph) —, runs (how many it made), counts (each run's counts by script) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.",
+ *   "description": "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph (dependency-graph) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.",
  *   "properties": {
  *     "index_uri": {
  *       "type": "string"
@@ -13507,6 +14033,14 @@ return {
  *     },
  *     "runs": {
  *       "type": "integer"
+ *     },
+ *     "failed": {
+ *       "type": "array",
+ *       "description": "Only where a run failed: each { script, args, state, stopped_by, error }; the URIs of that run are absent, the other runs' stand."
+ *     },
+ *     "gaps": {
+ *       "type": "object",
+ *       "description": "How many gaps each run states, by script: what it could not read; the gaps themselves are in its resource."
  *     },
  *     "counts": {
  *       "type": "object"
@@ -13532,14 +14066,9 @@ return {
  *     }
  *   },
  *   "required": [
- *     "index_uri",
- *     "overview_uri",
- *     "candidates_uri",
- *     "call_graph_uri",
- *     "call_overview_uri",
- *     "dependency_graph_uri",
  *     "runs",
  *     "counts",
+ *     "gaps",
  *     "runs_uri",
  *     "stored_in",
  *     "resources",
@@ -13571,6 +14100,8 @@ function textOf(answer) {
 
 /** The runs made, in order: each script's URI, its args and its answer. */
 const made = [];
+/** The runs that failed: each script's URI, its args, how it ended and its error. */
+const failed = [];
 /** The SAP system the runs reached, where one named it. */
 let system;
 
@@ -13579,38 +14110,54 @@ const parallel = mcp.parallelCalls;
 
 /**
  * Runs the library script \`name\` with \`input\`, one level down, on session
- * key \`key\`, and answers { script, args, ran } once it ended. A run refused
- * or not finished ends this one with its error, naming the script: the
- * message is JSON { script, state, stopped_by?, error }.
+ * key \`key\`, and answers { script, args, ran } once it ended; a run refused
+ * or not finished, { script, args, failure }: { state, stopped_by?, error }.
  */
 async function started(name, input, key) {
   const script = \`\${LIBRARY}\${name}.js\`;
   const answer = await mcp.call(RUN_TOOL, { script_uri: script, args: input }, { session: key });
   if (answer.isError) {
-    throw new Error(JSON.stringify({ script, state: 'refused', error: { message: textOf(answer) } }));
+    return { script, args: input, failure: { state: 'refused', error: { message: textOf(answer) } } };
   }
   const ran = JSON.parse(textOf(answer));
   if (ran.state !== 'finished') {
-    throw new Error(
-      JSON.stringify({
-        script,
+    return {
+      script,
+      args: input,
+      failure: {
         state: ran.state,
         ...(ran.stopped_by === undefined ? {} : { stopped_by: ran.stopped_by }),
         error: ran.error ?? null,
-      }),
-    );
+      },
+    };
   }
   return { script, args: input, ran };
 }
 
-/** Records a finished run in \`made\` and answers its result. */
-function recorded({ script, args: input, ran }) {
+/** Records a run in \`made\` and answers its result; one that failed goes to \`failed\`, and has none. */
+function recorded({ script, args: input, ran, failure }) {
+  if (failure !== undefined) {
+    failed.push({ script, args: input, ...failure });
+    return undefined;
+  }
   if (system === undefined && typeof ran.system === 'string') system = ran.system;
   made.push({ script, args: input, answer: ran.result });
   return ran.result;
 }
 
-/** Runs the library script \`name\` with \`input\` on key 0 and answers its result. */
+/**
+ * Ends this run with the error of the stage that failed where no run has
+ * finished: there is no result to answer. The message is JSON
+ * { script, state, stopped_by?, error }.
+ */
+function endWithNothing() {
+  const [first] = failed;
+  if (made.length > 0 || first === undefined) return;
+  const { args: _given, ...error } = first;
+  throw new Error(JSON.stringify(error));
+}
+
+/** Runs the library script \`name\` with \`input\` on key 0 and answers its result; undefined where it failed. */
 async function run(name, input) {
   return recorded(await started(name, input, 0));
 }
@@ -13619,22 +14166,13 @@ async function run(name, input) {
  * Runs the scripts \`runs\` ([name, input] each) side by side, each on its
  * own session key — a run holds its key until it ends, so two at once need
  * two keys; with one key they run one after the other —, and answers their
- * results in the order given. They are recorded in that order, whatever
- * order they end in; when one fails, this run ends with the error of the
- * first that failed in that order, once all have ended.
+ * results in the order given, undefined for one that failed: it does not
+ * take the others' results with it. They are recorded in that order,
+ * whatever order they end in.
  */
 async function runTogether(runs) {
-  const ended = await Promise.all(
-    runs.map(([name, input], at) =>
-      started(name, input, Math.min(at, parallel - 1)).then(
-        (each) => ({ each }),
-        (error) => ({ error }),
-      ),
-    ),
-  );
-  const failed = ended.find((one) => 'error' in one);
-  if (failed !== undefined) throw failed.error;
-  return ended.map(({ each }) => recorded(each));
+  const ended = await Promise.all(runs.map(([name, input], at) => started(name, input, Math.min(at, parallel - 1))));
+  return ended.map(recorded);
 }
 
 /** An answer's counts: its numbers, and its objects of numbers (members by kind). */
@@ -13654,13 +14192,13 @@ function countsOf(result) {
 /**
  * The answer: the record of the runs written to one resource, the URIs the
  * runs answered (\`uris\`), the counts of each run, every resource the runs
- * wrote and the record, and the steps that read on — each run's reads, then
- * excerpt on \`index\` where a corpus was read. \`first\`: the resource to read first.
+ * wrote and the record, and the steps that read on — each run's reads, each
+ * failed run to make again, then excerpt on \`index\` where a corpus was read. \`first\`: the resource to read first.
  */
 async function answer({ label, first, index, uris }) {
   const written = await mcp.call('WriteResource', {
     kind: 'transfer',
-    text: JSON.stringify({ use_case: 'explain-development', runs: made }),
+    text: JSON.stringify({ use_case: 'explain-development', runs: made, ...(failed.length > 0 ? { failed } : {}) }),
     description: label,
     mime_type: 'application/json',
   });
@@ -13678,7 +14216,7 @@ async function answer({ label, first, index, uris }) {
   }
   resources.push({
     uri: record,
-    holds: \`the record of the \${made.length} runs: each script with its args and its answer\`,
+    holds: \`the record of the \${made.length} runs: each script with its args and its answer\${failed.length > 0 ? \`, and of the \${failed.length} that failed, with the error\` : ''}\`,
   });
   const readSeen = new Set();
   for (const each of made) {
@@ -13690,19 +14228,29 @@ async function answer({ label, first, index, uris }) {
   }
   reads.sort((a, b) => (a.read === first ? -1 : b.read === first ? 1 : 0));
   const counts = {};
+  const gaps = {};
   for (const each of made) {
-    counts[each.script.slice(LIBRARY.length, -'.js'.length)] = countsOf(each.answer);
+    const name = each.script.slice(LIBRARY.length, -'.js'.length);
+    counts[name] = countsOf(each.answer);
+    if (counts[name].gaps > 0) gaps[name] = counts[name].gaps;
   }
   return {
     ...uris,
     runs: made.length,
+    ...(failed.length > 0 ? { failed } : {}),
     counts,
+    gaps,
     runs_uri: record,
     ...(system === undefined ? {} : { system }),
     stored_in: \`Stored in \${resources.length} resources of this session; read \${first} first.\`,
     resources,
     next: [
       ...reads,
+      ...failed.map(({ script, args: input, state }) => ({
+        run: script,
+        args: input,
+        for: \`the part this answer lacks: its run ended \${state}\`,
+      })),
       ...(index === undefined
         ? []
         : [
@@ -13734,6 +14282,7 @@ if (args.packages !== undefined) {
     packages: args.packages,
     ...(args.transports === undefined ? {} : { transports: args.transports }),
   });
+  endWithNothing();
   corpusArgs = { development: development.development_uri };
   label = \`DEVC \${args.packages[0]} / development documentation\`;
 } else if (args.transport !== undefined) {
@@ -13744,24 +14293,27 @@ if (args.packages !== undefined) {
   label = \`\${args.root.type} \${args.root.name} / object explanation\`;
 }
 const corpus = await run('corpus', corpusArgs);
+endWithNothing();
 // The two graphs read the corpus alone, not each other: they run side by side.
-const [callGraph, dependencyGraph] = await runTogether([
-  ['call-graph', { index: corpus.index_uri }],
-  ['dependency-graph', { index: corpus.index_uri }],
-]);
+const [callGraph, dependencyGraph] =
+  corpus === undefined
+    ? []
+    : await runTogether([
+        ['call-graph', { index: corpus.index_uri }],
+        ['dependency-graph', { index: corpus.index_uri }],
+      ]);
 
 return await answer({
   label,
-  first: corpus.overview_uri,
-  index: corpus.index_uri,
+  first: corpus?.overview_uri ?? development.development_uri,
+  index: corpus?.index_uri,
   uris: {
     ...(development === undefined ? {} : { development_uri: development.development_uri }),
-    index_uri: corpus.index_uri,
-    overview_uri: corpus.overview_uri,
-    candidates_uri: corpus.candidates_uri,
-    call_graph_uri: callGraph.graph_uri,
-    call_overview_uri: callGraph.overview_uri,
-    dependency_graph_uri: dependencyGraph.graph_uri,
+    ...(corpus === undefined
+      ? {}
+      : { index_uri: corpus.index_uri, overview_uri: corpus.overview_uri, candidates_uri: corpus.candidates_uri }),
+    ...(callGraph === undefined ? {} : { call_graph_uri: callGraph.graph_uri, call_overview_uri: callGraph.overview_uri }),
+    ...(dependencyGraph === undefined ? {} : { dependency_graph_uri: dependencyGraph.graph_uri }),
   },
 });
 `,
@@ -14051,13 +14603,23 @@ function namespaceOf(name) {
   return undefined;
 }
 
-/** Every entry of the development's requests, as they list it: { pgmid, type, name, request }. */
+/** Every entry of the development's requests, as they list it: { pgmid, type, name, request, task? }. */
 const requestEntries = [];
 
+/** The gaps of a transport's answer \`read\`: each object SAP lists without a name or a type. */
+function incompleteOf(read, number) {
+  return (read.incomplete_objects ?? []).map((entry) => ({
+    transport: number,
+    code: 'incomplete_object',
+    message: \`SAP lists an object without its name or its type: \${JSON.stringify(entry)}\`,
+  }));
+}
+
 /**
- * The objects of a transport, as the corpus reads them: { objects, entries },
- * each object { type, name }, a function module's group found by a search;
- * \`entries\` the request's entries as it lists them.
+ * The objects of a transport, as the corpus reads them: { objects, entries,
+ * gaps }, each object { type, name }, a function module's group found by a
+ * search; \`entries\` the request's entries as it lists them; \`gaps\` what it
+ * lists nameless, and each function module whose group was not found.
  */
 async function transportObjects(number, key) {
   const read = await call(
@@ -14067,11 +14629,12 @@ async function transportObjects(number, key) {
   );
   const objects = [];
   const entries = [];
+  const gaps = incompleteOf(read, number);
   for (const entry of read.objects ?? []) {
     const pgmid = String(entry.pgmid ?? 'R3TR').toUpperCase();
     const type = String(entry.type ?? '').toUpperCase();
     const name = String(entry.name ?? '').toUpperCase();
-    entries.push({ pgmid, type, name, request: number });
+    entries.push({ pgmid, type, name, request: number, ...(entry.task ? { task: String(entry.task).toUpperCase() } : {}) });
     if (pgmid === 'R3TR' && READ_TYPES[type] !== undefined) objects.push({ type: READ_TYPES[type], name });
     else if (pgmid === 'LIMU' && CLASS_PARTS.has(type)) objects.push({ type: 'CLAS/OC', name: name.slice(0, 30).trim() });
     else if (pgmid === 'LIMU' && type === 'FUNC') objects.push({ type: 'FUNC', name });
@@ -14079,8 +14642,17 @@ async function transportObjects(number, key) {
   const functions = objects.filter((object) => object.type === 'FUNC');
   for (const answer of await resolveAll(functions.map((object) => ({ how: 'function', name: object.name })))) {
     if (answer.target !== undefined) objects.push({ type: answer.target.type, name: answer.target.name });
+    else {
+      gaps.push({
+        transport: number,
+        object_type: 'LIMU FUNC',
+        object_name: answer.wanted.name,
+        code: 'function_group_unread',
+        message: answer.failed ?? 'its function group was not found',
+      });
+    }
   }
-  return { objects: objects.filter((object) => object.type !== 'FUNC'), entries };
+  return { objects: objects.filter((object) => object.type !== 'FUNC'), entries, gaps };
 }
 
 /**
@@ -14110,13 +14682,13 @@ async function developmentOf(root, given) {
     try {
       return await transportObjects(number, key);
     } catch (error) {
-      return { objects: [], entries: [], gap: { transport: number, code: 'transport_unread', message: String(error?.message ?? error) } };
+      return { objects: [], entries: [], gaps: [{ transport: number, code: 'transport_unread', message: String(error?.message ?? error) }] };
     }
   });
   // The entries and the gaps in the requests' order, not the order their reads end in.
   for (const each of read) {
     requestEntries.push(...each.entries);
-    if (each.gap !== undefined) developmentGaps.push(each.gap);
+    developmentGaps.push(...each.gaps);
   }
   const lists = read.map((each) => each.objects);
   for (const list of lists) {
@@ -14158,13 +14730,14 @@ async function transportsOf() {
  * The development a URI names: the \`development\` of a development
  * resource (development.js) or of a corpus index, with the requests its
  * marks were checked against and the entries of its requests, where it
- * keeps them.
+ * keeps them; its gaps are this one's too.
  */
 async function developmentFrom(uri) {
   const read = JSON.parse((await call('ReadResource', { uri }, 0)).text);
   const entry = read.development;
   if (entry === undefined || entry === null) throw new Error(\`\${uri}: this resource names no development\`);
   for (const each of read.request_entries ?? []) requestEntries.push(each);
+  developmentGaps.push(...(read.gaps ?? []));
   return {
     packages: new Set(entry.packages),
     namespace: entry.namespace ?? undefined,
@@ -14207,6 +14780,8 @@ if (args.index !== undefined) {
   const index = JSON.parse((await call('ReadResource', { uri: args.index }, 0)).text);
   label = index.corpus;
   indexDevelopment = index.development;
+  // What the corpus lacks may be a target, or a user, that is not here.
+  developmentGaps.push(...(index.gaps ?? []));
   // The corpus's own objects (in its development) and what its development
   // changes: an object read only to explain them — a standard object it
   // calls, read whole or as an outline — is no target; its users are not
@@ -14816,6 +15391,9 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
   level = [...next.values()];
 }
 
+/** \`gaps\`, each once: a gap carried on from a resource may be found again here. */
+const distinctGaps = (gaps) => [...new Map(gaps.map((gap) => [JSON.stringify(gap), gap])).values()];
+
 /** How the lines were found, in the graph and in the answer. */
 const LINES_NOTE =
   "the users are SAP's; a line with found_by 'name' names the target in the user's source (a literal too), so an indirect use through a variable is not listed; a line with found_by 'sap' is SAP's own, where the source does not name the target";
@@ -14826,7 +15404,7 @@ const graph = {
   nodes: [...nodes.values()],
   lines: LINES_NOTE,
   edges,
-  gaps: [...gaps, ...developmentGaps],
+  gaps: distinctGaps([...gaps, ...developmentGaps]),
   by_depth: byDepth,
 };
 const saved = await call(
@@ -23546,15 +24124,17 @@ development: \`corpus\` and \`impact\` take its URI as \`development\`.
 - **A mark counts only when its request is in the system and is the development's** (one of its
   requests, or a task of one). A mark of a request not in the system is a trace of a patch and is
   dropped; a mark of another development's request is dropped from the members and listed at the
-  boundary as \`foreign-modification\`. The requests are checked once: one SQL read of E070
-  (\`trkorr IN (…)\`) where the server serves it, else one read of each request over the session
-  keys (that way a task is not known as its request's). \`markers\` counts the marks found, counted,
+  boundary as \`foreign-modification\`; a mark of a request SAP refused to answer is dropped as
+  unread, and the request is a gap: it may well be in the system. The requests are checked once: one SQL read of E070
+  (\`trkorr IN (…)\`) where the server serves it, else one read of each request that is not
+  the development's own (that way a task is known as its request's only where the request lists an
+  object under it). \`markers\` counts the marks found, counted,
   and dropped by each rule, and names the way they were checked.
 - **A patch is not the development.** A standard object of its requests (outside the namespace)
   with no counted modification — a note's correction, say — is neither a member nor a gap. Each
   request with such objects is one entry of \`dropped_requests\`: the request, how many of its
   standard objects there are and were dropped, whether all were, and why (\`no_marks\`,
-  \`patch_marks\`, \`foreign_marks\`, \`marks_not_read\` for any entry but an include or a program,
+  \`patch_marks\`, \`foreign_marks\`, \`unread_marks\`, \`marks_not_read\` for any entry but an include or a program,
   \`read_failed\`).
 - **\`name\`** (optional) names the development; by default the root, else \`DEVC <first package>\`.
 - Example: \`{ root: { type: 'PROG', name: 'ZMY_REPORT' } }\`, or
@@ -23562,7 +24142,14 @@ development: \`corpus\` and \`impact\` take its URI as \`development\`.
 
 The resource is JSON \`{ name, development, members, boundary, markers, dropped_requests,
 requests_checked, request_entries, gaps }\`; the answer is its URI and its counts. Give the URI as
-\`development\` to any script below that takes one.
+\`development\` to any script below that takes one; \`corpus\` and \`impact\` carry its gaps on as their
+own.
+
+\`gaps\` names what could not be read, by its \`code\`: \`package_unread\`, \`contents_unread\` (a package
+SAP refused to list), \`not_loaded\` (a node of a package SAP listed without loading it),
+\`transport_unread\`, \`incomplete_object\` (an entry of a request without its name or type),
+\`function_group_unread\` (a function module of a request whose group was not found),
+\`versions_unread\`, \`enhancement_unread\` and \`enhancement_kinds_unread\`.
 
 ## corpus
 
@@ -23606,7 +24193,8 @@ SAP once and kept in resources.
     function group; an entry of another kind is named among the objects not read;
   - \`package\` — a package's classes, interfaces, programs and function groups; with
     \`subpackages: true\`, its subpackages' too;
-  - \`objects\` — a list of \`{ type, name }\`, \`type\` one of \`CLAS\`, \`INTF\`, \`PROG\`, \`FUGR\`.
+  - \`objects\` — a list of \`{ type, name }\`, \`type\` one of \`CLAS\`, \`INTF\`, \`PROG\`, \`FUGR\`; one given
+    twice is one.
 - **What a development changes in standard SAP** (with \`root\`, or \`development\` alone): a
   standard object is never part of the development, but the change it made is.
   - A **modification**: each standard include or program in the development's requests is read
@@ -23644,7 +24232,9 @@ It reads each object's outline, then all its units of code in one read: every me
 implementation (a local class's too), event block, FORM and function module, whole. An event block
 that holds an \`INCLUDE\` is read across it, piece by piece. A function group's \`L<group>TOP\` include,
 and a program's include named \`…TOP\`, is read too, as the object's \`declarations\` unit: its types,
-constants and data. A program's logical database is read from its metadata.
+constants and data. A program's logical database is read from its metadata. Where one of these reads
+fails, or the outline names a part SAP refused, that is a gap of the object and the rest of it is
+read; an object whose outline fails is a gap, and the other objects are read.
 
 It returns \`{ index_uri, overview_uri, candidates_uri, objects, units, written, candidates, gaps,
 unread, resources, next }\`: the URIs of the corpus index, of its overview and of the dynamic-call
@@ -23676,7 +24266,8 @@ It writes:
   outside\`, \`program outside\` (outlines), \`object\` (without \`root\`), \`modification\`, \`foreign-modification\`, \`enhancement\`;
   \`uri\` its own resource (its outline and units, each unit with the URI of its full code); \`holds\`
   one line (its units, or outline only, and the reference that reached it); \`includes\` the
-  includes its units are read from — so one object's code is one read of a known URI;
+  includes its units are read from (a function group's main program as \`SAPL<group>\`) — so one object's
+  code is one read of a known URI;
 - \`<corpus> / corpus index\`: JSON listing each object's resource with its URI and description, its
   count of units, its **package**, its **hop** from the root (0 outside \`root\`), and
   **\`in_development\`** and **\`boundary\`** — so the scope and the edge of the development can be
@@ -23685,7 +24276,8 @@ It writes:
   \`logical_database_program\`) (with \`root\` also the reference that reached it; the names no search
   found, in \`not_followed\`; \`by_depth\`), the candidates' URI, the objects not read (a table, an
   include, …) and the gaps (a unit, or an \`INCLUDE\` of one, SAP did not answer, with SAP's error;
-  with \`root\`, an object of the walk that could not be read). Every resource the corpus wrote is
+  a part of an outline, an object, a package, a node of a package or an entry of a request that was
+  not read; the gaps of the development it was given). Every resource the corpus wrote is
   reached from it: the objects' resources name their units.
 
 ## dependency-graph
@@ -23841,7 +24433,8 @@ gap). A gap is what the graph lacks, by its \`code\`:
 usages than its list holds), \`user_unresolved\` (a usage SAP names no object for), \`lines_failed\`
 (the line read was refused) and \`line_absent\` (a usage without a line, or a statement SAP gave
 without one), the last two with the
-\`user\` and the addresses of its \`usages\`.
+\`user\` and the addresses of its \`usages\`; and the gaps of the corpus index or the development it was
+given, as they state them.
 
 ## classes
 
@@ -23900,8 +24493,12 @@ object and what it reaches. For package documentation, give \`packages\` and opt
 The script runs \`call-graph\` and \`dependency-graph\` on the corpus index. It returns the
 URIs and counts from each run, including \`development_uri\` for a package scope, and
 \`runs_uri\` for the record of inputs and answers. Read the corpus overview and graphs.
-Use the \`excerpt\` run in \`next\` to collect evidence lines. A failed run reports the
-script that failed and its error.
+Use the \`excerpt\` run in \`next\` to collect evidence lines.
+
+A run that fails does not take the others' results with it: the answer has the URIs of those
+that finished, \`failed\` names each that did not with its arguments and its error, and \`next\` has
+the step that runs it again. Where the first run fails there is nothing to answer, and the script
+ends with its error. \`gaps\` says how many gaps each run states; they are in its resource.
 
 ## examine-change
 
@@ -23912,7 +24509,8 @@ For a list of direct users, give \`targets\`. The script runs \`impact\` directl
 \`depth: 1\`. The graph records each usage with its include, line and statement.
 
 Both branches return the reverse graph URI (\`graph_uri\`), counts and \`runs_uri\`.
-The root branch also returns the corpus URIs.
+The root branch also returns the corpus URIs; where \`impact\` fails, they stand, with \`failed\` and
+\`gaps\` as \`explain-development\` has them.
 
 ## composition: explain-development, development, corpus, call-graph, dependency-graph
 

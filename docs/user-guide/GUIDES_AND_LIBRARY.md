@@ -334,15 +334,17 @@ development: `corpus` and `impact` take its URI as `development`.
 - **A mark counts only when its request is in the system and is the development's** (one of its
   requests, or a task of one). A mark of a request not in the system is a trace of a patch and is
   dropped; a mark of another development's request is dropped from the members and listed at the
-  boundary as `foreign-modification`. The requests are checked once: one SQL read of E070
-  (`trkorr IN (…)`) where the server serves it, else one read of each request over the session
-  keys (that way a task is not known as its request's). `markers` counts the marks found, counted,
+  boundary as `foreign-modification`; a mark of a request SAP refused to answer is dropped as
+  unread, and the request is a gap: it may well be in the system. The requests are checked once: one SQL read of E070
+  (`trkorr IN (…)`) where the server serves it, else one read of each request that is not
+  the development's own (that way a task is known as its request's only where the request lists an
+  object under it). `markers` counts the marks found, counted,
   and dropped by each rule, and names the way they were checked.
 - **A patch is not the development.** A standard object of its requests (outside the namespace)
   with no counted modification — a note's correction, say — is neither a member nor a gap. Each
   request with such objects is one entry of `dropped_requests`: the request, how many of its
   standard objects there are and were dropped, whether all were, and why (`no_marks`,
-  `patch_marks`, `foreign_marks`, `marks_not_read` for any entry but an include or a program,
+  `patch_marks`, `foreign_marks`, `unread_marks`, `marks_not_read` for any entry but an include or a program,
   `read_failed`).
 - **`name`** (optional) names the development; by default the root, else `DEVC <first package>`.
 - Example: `{ root: { type: 'PROG', name: 'ZMY_REPORT' } }`, or
@@ -350,7 +352,14 @@ development: `corpus` and `impact` take its URI as `development`.
 
 The resource is JSON `{ name, development, members, boundary, markers, dropped_requests,
 requests_checked, request_entries, gaps }`; the answer is its URI and its counts. Give the URI as
-`development` to any script below that takes one.
+`development` to any script below that takes one; `corpus` and `impact` carry its gaps on as their
+own.
+
+`gaps` names what could not be read, by its `code`: `package_unread`, `contents_unread` (a package
+SAP refused to list), `not_loaded` (a node of a package SAP listed without loading it),
+`transport_unread`, `incomplete_object` (an entry of a request without its name or type),
+`function_group_unread` (a function module of a request whose group was not found),
+`versions_unread`, `enhancement_unread` and `enhancement_kinds_unread`.
 
 #### corpus
 
@@ -394,7 +403,8 @@ SAP once and kept in resources.
     function group; an entry of another kind is named among the objects not read;
   - `package` — a package's classes, interfaces, programs and function groups; with
     `subpackages: true`, its subpackages' too;
-  - `objects` — a list of `{ type, name }`, `type` one of `CLAS`, `INTF`, `PROG`, `FUGR`.
+  - `objects` — a list of `{ type, name }`, `type` one of `CLAS`, `INTF`, `PROG`, `FUGR`; one given
+    twice is one.
 - **What a development changes in standard SAP** (with `root`, or `development` alone): a
   standard object is never part of the development, but the change it made is.
   - A **modification**: each standard include or program in the development's requests is read
@@ -433,7 +443,9 @@ It reads each object's outline, then all its units of code in one read: every me
 implementation (a local class's too), event block, FORM and function module, whole. An event block
 that holds an `INCLUDE` is read across it, piece by piece. A function group's `L<group>TOP` include,
 and a program's include named `…TOP`, is read too, as the object's `declarations` unit: its types,
-constants and data. A program's logical database is read from its metadata.
+constants and data. A program's logical database is read from its metadata. Where one of these reads
+fails, or the outline names a part SAP refused, that is a gap of the object and the rest of it is
+read; an object whose outline fails is a gap, and the other objects are read.
 
 It returns `{ index_uri, overview_uri, candidates_uri, objects, units, written, candidates, gaps,
 unread, resources, next }`: the URIs of the corpus index, of its overview and of the dynamic-call
@@ -465,7 +477,8 @@ It writes:
   outside`, `program outside` (outlines), `object` (without `root`), `modification`, `foreign-modification`, `enhancement`;
   `uri` its own resource (its outline and units, each unit with the URI of its full code); `holds`
   one line (its units, or outline only, and the reference that reached it); `includes` the
-  includes its units are read from — so one object's code is one read of a known URI;
+  includes its units are read from (a function group's main program as `SAPL<group>`) — so one object's
+  code is one read of a known URI;
 - `<corpus> / corpus index`: JSON listing each object's resource with its URI and description, its
   count of units, its **package**, its **hop** from the root (0 outside `root`), and
   **`in_development`** and **`boundary`** — so the scope and the edge of the development can be
@@ -474,7 +487,8 @@ It writes:
   `logical_database_program`) (with `root` also the reference that reached it; the names no search
   found, in `not_followed`; `by_depth`), the candidates' URI, the objects not read (a table, an
   include, …) and the gaps (a unit, or an `INCLUDE` of one, SAP did not answer, with SAP's error;
-  with `root`, an object of the walk that could not be read). Every resource the corpus wrote is
+  a part of an outline, an object, a package, a node of a package or an entry of a request that was
+  not read; the gaps of the development it was given). Every resource the corpus wrote is
   reached from it: the objects' resources name their units.
 
 #### dependency-graph
@@ -630,7 +644,8 @@ gap). A gap is what the graph lacks, by its `code`:
 usages than its list holds), `user_unresolved` (a usage SAP names no object for), `lines_failed`
 (the line read was refused) and `line_absent` (a usage without a line, or a statement SAP gave
 without one), the last two with the
-`user` and the addresses of its `usages`.
+`user` and the addresses of its `usages`; and the gaps of the corpus index or the development it was
+given, as they state them.
 
 #### explain-development
 
@@ -643,8 +658,12 @@ object and what it reaches. For package documentation, give `packages` and optio
 The script runs `call-graph` and `dependency-graph` on the corpus index. It returns the
 URIs and counts from each run, including `development_uri` for a package scope, and
 `runs_uri` for the record of inputs and answers. Read the corpus overview and graphs.
-Use the `excerpt` run in `next` to collect evidence lines. A failed run reports the
-script that failed and its error.
+Use the `excerpt` run in `next` to collect evidence lines.
+
+A run that fails does not take the others' results with it: the answer has the URIs of those
+that finished, `failed` names each that did not with its arguments and its error, and `next` has
+the step that runs it again. Where the first run fails there is nothing to answer, and the script
+ends with its error. `gaps` says how many gaps each run states; they are in its resource.
 
 #### examine-change
 
@@ -655,7 +674,8 @@ For a list of direct users, give `targets`. The script runs `impact` directly wi
 `depth: 1`. The graph records each usage with its include, line and statement.
 
 Both branches return the reverse graph URI (`graph_uri`), counts and `runs_uri`.
-The root branch also returns the corpus URIs.
+The root branch also returns the corpus URIs; where `impact` fails, they stand, with `failed` and
+`gaps` as `explain-development` has them.
 
 #### composition: explain-development, development, corpus, call-graph, dependency-graph
 

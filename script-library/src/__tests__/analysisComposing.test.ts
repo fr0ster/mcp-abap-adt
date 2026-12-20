@@ -422,28 +422,46 @@ for (const set of SETS) {
         assert.equal(runsAsked(set, server).length, 1);
       });
 
-      it(`${name}: a failed run ends it with that run's error, naming the script`, async () => {
+      it(`${name}: a failed last run leaves the others' results: their URIs, the failure, the step to run it again`, async () => {
         const failing = runs.at(-1);
         assert.ok(failing !== undefined);
         const server = new RunningServer(set, failing);
-        const failed = assert.rejects(
-          runScript(codeOf(set, name), args, server),
-          (thrown: unknown) => {
-            assert.ok(thrown instanceof Error);
-            const prefix = 'the script failed: ';
-            assert.ok(thrown.message.startsWith(prefix), thrown.message);
-            const error = objectOf(
-              JSON.parse(thrown.message.slice(prefix.length)),
-            );
-            assert.equal(error.script, `${LIBRARY}${failing}.js`);
-            assert.equal(error.state, 'failed');
-            assert.deepEqual(error.error, {
-              message: `${failing} failed in the fixture`,
-            });
-            return true;
-          },
+        const answer = objectOf(
+          await runScript(codeOf(set, name), args, server),
         );
-        await failed;
+        assert.equal(answer.runs, runs.length - 1);
+        const corpus = resultOf(server, 'corpus');
+        assert.equal(answer.index_uri, corpus.index_uri);
+        assert.equal(answer.overview_uri, corpus.overview_uri);
+        assert.equal(answer.dependency_graph_uri, undefined);
+        assert.equal(answer.graph_uri, undefined);
+        const [failed, ...more] = listOf(answer.failed).map(objectOf);
+        assert.ok(failed !== undefined);
+        assert.deepEqual(more, []);
+        const script = `${LIBRARY}${failing}.js`;
+        assert.deepEqual(
+          [failed.script, failed.state, failed.error],
+          [script, 'failed', { message: `${failing} failed in the fixture` }],
+        );
+        const again = listOf(answer.next)
+          .map(objectOf)
+          .find((step) => step.run === script);
+        assert.deepEqual(again?.args, failed.args);
+        const record = server.resources.get(stringOf(answer.runs_uri));
+        assert.ok(record !== undefined);
+        assert.deepEqual(objectOf(JSON.parse(record.text)).failed, [failed]);
+      });
+
+      it(`${name}: says how many gaps each run states`, async () => {
+        const { answer, server } = await useCase(set, name, { root: ROOT });
+        const stated: JsonObject = {};
+        for (const run of Object.keys(objectOf(answer.counts))) {
+          const gaps = resultOf(server, run).gaps;
+          if (typeof gaps === 'number' && gaps > 0) stated[run] = gaps;
+        }
+        assert.ok(Object.keys(stated).length > 0, 'the fixture has gaps');
+        assert.deepEqual(answer.gaps, stated);
+        assert.equal(answer.failed, undefined);
       });
     }
 
@@ -510,28 +528,21 @@ for (const set of SETS) {
         );
       });
 
-      it(`${name}: a failed call-graph beside a finished dependency-graph ends it with call-graph's error, no record written`, async () => {
+      it(`${name}: a failed call-graph leaves the finished dependency-graph's result in the answer and the record`, async () => {
         const server = new RunningServer(set, 'call-graph');
-        const failed = assert.rejects(
-          runScript(codeOf(set, name), args, server),
-          (thrown: unknown) => {
-            assert.ok(thrown instanceof Error);
-            const prefix = 'the script failed: ';
-            assert.ok(thrown.message.startsWith(prefix), thrown.message);
-            const error = objectOf(
-              JSON.parse(thrown.message.slice(prefix.length)),
-            );
-            assert.equal(error.script, `${LIBRARY}call-graph.js`);
-            assert.equal(error.state, 'failed');
-            return true;
-          },
+        const answer = objectOf(
+          await runScript(codeOf(set, name), args, server),
         );
-        await failed;
-        // dependency-graph was asked beside it and ended: no partial answer.
-        assert.ok(
-          server.ran.some((run) => run.uri === `${LIBRARY}dependency-graph.js`),
+        assert.equal(answer.call_graph_uri, undefined);
+        assert.equal(
+          answer.dependency_graph_uri,
+          resultOf(server, 'dependency-graph').graph_uri,
         );
-        assert.equal(server.described(label), undefined);
+        assert.deepEqual(
+          listOf(answer.failed).map((each) => objectOf(each).script),
+          [`${LIBRARY}call-graph.js`],
+        );
+        assert.ok(server.described(label) !== undefined);
       });
     }
   });

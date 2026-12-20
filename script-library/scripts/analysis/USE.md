@@ -344,6 +344,12 @@ columns, macros?, rows }`, one row a line. Every row has `object`, `unit`, `incl
   `{ id, dummy: true }`;
 - `external_calls` — RFC with its `destination`, background and new tasks, update task, `SUBMIT`,
   transactions;
+- `function_calls` — every `CALL FUNCTION`, from any unit: `name`, `destination` where given, `mode`
+  (`in update task`, `starting new task`, `in background`); one with either is in `external_calls` too;
+- `enhancement_calls` — where code of others can change what the program does: `GET BADI`, `CALL BADI`,
+  `CL_EXITHANDLER=>GET_INSTANCE` and the methods called through its instance, `CALL CUSTOMER-FUNCTION`:
+  `badi` where the code proves the name (the declaration of the handle, a literal `EXIT_NAME`), else null
+  and a gap; `handle`, `method`, `filters`, `interface` of a classic BAdI, `number` of a customer function;
 - `outputs` — lists, ALV, files, forms, mail, IDocs, logs, print, by their statement or by a known
   function module or class of SAP; a list is one row per unit, `lines` naming each `WRITE`;
 - `flow` — the events in the order a report runs through them, `calls` what each calls by itself;

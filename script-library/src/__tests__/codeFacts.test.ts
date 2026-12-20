@@ -286,6 +286,8 @@ describe('code-facts.js: the inputs', () => {
       messages: 0,
       authorizations: 0,
       external_calls: 0,
+      function_calls: 0,
+      enhancement_calls: 0,
       outputs: 0,
       flow: 0,
       conditions: 0,
@@ -885,6 +887,413 @@ describe('code-facts.js: the calls outside, the outputs, the screens', () => {
       ],
     );
   });
+
+  const ENHANCED = [
+    'kind',
+    'badi',
+    'interface',
+    'handle',
+    'method',
+    'number',
+    'filters',
+    'filter_table',
+    'context',
+    'badi_from',
+    'dynamic',
+  ];
+
+  inBoth(
+    'the calls into enhancements, each BAdI by the declaration of its handle',
+    async (set) => {
+      const { rows, gaps } = await factsOf(set, [
+        {
+          type: 'PROG/P',
+          name: 'ZCF_MAIN',
+          units: [
+            {
+              level: 'declarations',
+              part: 'ZCF_MAIN',
+              text: ['DATA gr_tax TYPE REF TO zbadi_tax.'],
+            },
+            {
+              level: 'form',
+              part: 'A',
+              text: [
+                'FORM a USING pr_price TYPE REF TO zbadi_price.',
+                'DATA: lv_a TYPE i, lr_ship TYPE REF TO zbadi_ship.',
+                'GET BADI: gr_tax,',
+                '  lr_ship',
+                '    FILTERS country = lv_c',
+                '            plant = ls-plant',
+                '    CONTEXT me.',
+                'GET BADI pr_price FILTER-TABLE lt_f.',
+                'CALL BADI gr_tax->rate',
+                '  EXPORTING x = 1.',
+                'CALL BADI lr_ship->(lv_method) PARAMETER-TABLE lt_p.',
+                "CALL CUSTOMER-FUNCTION '003' EXPORTING x = lo->m( 1 ).",
+                "x = 'GET BADI gr_tax'. \" CALL BADI gr_tax->rate.",
+                'ENDFORM.',
+              ],
+            },
+          ],
+        },
+      ]);
+      assert.deepEqual(pick(rows('enhancement_calls'), 'line', ...ENHANCED), [
+        { line: 3, kind: 'get badi', badi: 'ZBADI_TAX', handle: 'GR_TAX' },
+        {
+          line: 4,
+          kind: 'get badi',
+          badi: 'ZBADI_SHIP',
+          handle: 'LR_SHIP',
+          filters: [
+            { filter: 'COUNTRY', value: 'lv_c' },
+            { filter: 'PLANT', value: 'ls-plant' },
+          ],
+          context: 'me',
+        },
+        {
+          line: 8,
+          kind: 'get badi',
+          badi: 'ZBADI_PRICE',
+          handle: 'PR_PRICE',
+          filter_table: 'lt_f',
+        },
+        {
+          line: 9,
+          kind: 'call badi',
+          badi: 'ZBADI_TAX',
+          handle: 'GR_TAX',
+          method: 'RATE',
+        },
+        {
+          line: 11,
+          kind: 'call badi',
+          badi: 'ZBADI_SHIP',
+          handle: 'LR_SHIP',
+          method: null,
+          dynamic: true,
+        },
+        { line: 12, kind: 'customer function', number: '003' },
+      ]);
+      assert.deepEqual(gaps, []);
+    },
+  );
+
+  inBoth(
+    'a BAdI the code does not name is null and a gap, one in a variable is dynamic',
+    async (set) => {
+      const { rows, gaps } = await factsOf(set, [
+        {
+          type: 'PROG/P',
+          name: 'ZCF_MAIN',
+          units: [
+            {
+              level: 'declarations',
+              part: 'ZCF_MAIN',
+              text: [
+                'DATA gr_tax TYPE REF TO zbadi_tax.',
+                'DATA gr_any TYPE REF TO cl_badi_base.',
+                'DATA: BEGIN OF gs, gr_in TYPE REF TO zbadi_in, END OF gs.',
+                'DATA gr_two TYPE REF TO zbadi_one.',
+                'DATA gr_two TYPE REF TO zbadi_two.',
+                'DATA gr_after TYPE REF TO zbadi_after.',
+              ],
+            },
+            {
+              level: 'form',
+              part: 'A',
+              text: [
+                'FORM a.',
+                'DATA gr_tax TYPE ty_tax.',
+                'GET BADI gr_tax.',
+                'GET BADI gr_none.',
+                'GET BADI gr_in.',
+                'GET BADI gs-gr_in.',
+                "GET BADI gr_any TYPE ('ZBADI_LIT').",
+                'GET BADI gr_any TYPE (lv_badi) FILTERS f = 1.',
+                'CALL BADI gr_any->run.',
+                'GET BADI gr_two.',
+                'GET BADI gr_after.',
+                'ENDFORM.',
+              ],
+            },
+          ],
+        },
+      ]);
+      assert.deepEqual(
+        pick(rows('enhancement_calls'), 'line', 'badi', 'handle', 'dynamic'),
+        [
+          { line: 3, badi: null, handle: 'GR_TAX' },
+          { line: 4, badi: null, handle: 'GR_NONE' },
+          { line: 5, badi: null, handle: 'GR_IN' },
+          { line: 6, badi: 'ZBADI_IN', handle: 'GS-GR_IN' },
+          { line: 7, badi: 'ZBADI_LIT', handle: 'GR_ANY' },
+          { line: 8, badi: null, handle: 'GR_ANY', dynamic: true },
+          { line: 9, badi: null, handle: 'GR_ANY' },
+          { line: 10, badi: null, handle: 'GR_TWO' },
+          { line: 11, badi: 'ZBADI_AFTER', handle: 'GR_AFTER' },
+        ],
+      );
+      assert.deepEqual(
+        gaps.map((gap) => [gap.code, gap.line]),
+        [3, 4, 5, 9, 10].map((line) => ['badi_unknown', line]),
+      );
+    },
+  );
+
+  inBoth(
+    'a classic BAdI by its EXIT_NAME, and the methods called through its instance',
+    async (set) => {
+      const { rows, gaps } = await factsOf(set, [
+        {
+          type: 'PROG/P',
+          name: 'ZCF_MAIN',
+          units: [
+            {
+              level: 'declarations',
+              part: 'ZCF_MAIN',
+              text: [
+                'DATA: go_exit TYPE REF TO if_ex_zold, go_x TYPE REF TO zcl.',
+              ],
+            },
+            {
+              level: 'form',
+              part: 'A',
+              text: [
+                'FORM a.',
+                'DATA: lo_a TYPE REF TO if_ex_za, lo_b TYPE REF TO if_ex_zb.',
+                'CALL METHOD cl_exithandler=>get_instance',
+                "  EXPORTING exit_name = 'ZOLD' null_instance_accepted = 'X'",
+                '  CHANGING instance = go_exit.',
+                'cl_exithandler=>get_instance( EXPORTING exit_name = lv_exit',
+                '  CHANGING instance = lo_a ).',
+                'cl_exithandler=>get_instance( CHANGING instance = lo_b ).',
+                'go_x->run( ).',
+                'ENDFORM.',
+              ],
+            },
+            {
+              level: 'form',
+              part: 'B',
+              text: [
+                'FORM b.',
+                'CALL METHOD go_exit->change EXPORTING a = 1.',
+                'IF go_exit->check( ) = abap_true.',
+                'ENDIF.',
+                'lo_a->run( ).',
+                'ENDFORM.',
+              ],
+              segments: [
+                { include: INC, first_line: 1, last_line: 6, unit_line: 1 },
+              ],
+            },
+          ],
+        },
+      ]);
+      assert.deepEqual(
+        pick(rows('enhancement_calls'), 'include', 'line', ...ENHANCED),
+        [
+          {
+            include: 'ZCF_MAIN',
+            line: 3,
+            kind: 'classic badi',
+            badi: 'ZOLD',
+            interface: 'IF_EX_ZOLD',
+            handle: 'GO_EXIT',
+          },
+          {
+            include: 'ZCF_MAIN',
+            line: 6,
+            kind: 'classic badi',
+            badi: null,
+            interface: 'IF_EX_ZA',
+            handle: 'LO_A',
+            badi_from: 'lv_exit',
+            dynamic: true,
+          },
+          {
+            include: 'ZCF_MAIN',
+            line: 8,
+            kind: 'classic badi',
+            badi: null,
+            interface: 'IF_EX_ZB',
+            handle: 'LO_B',
+          },
+          {
+            include: 'ZCF_INC',
+            line: 2,
+            kind: 'classic badi call',
+            badi: 'ZOLD',
+            interface: 'IF_EX_ZOLD',
+            handle: 'GO_EXIT',
+            method: 'CHANGE',
+          },
+          {
+            include: 'ZCF_INC',
+            line: 3,
+            kind: 'classic badi call',
+            badi: 'ZOLD',
+            interface: 'IF_EX_ZOLD',
+            handle: 'GO_EXIT',
+            method: 'CHECK',
+          },
+        ],
+      );
+      assert.deepEqual(
+        gaps.map((gap) => [gap.code, gap.line]),
+        [['badi_unknown', 8]],
+      );
+    },
+  );
+
+  inBoth(
+    'a handle in a method is its own variable, its parameter, an attribute of its class or the program’s',
+    async (set) => {
+      const { rows } = await factsOf(set, [
+        {
+          type: 'PROG/P',
+          name: 'ZCF_MAIN',
+          units: [
+            {
+              level: 'declarations',
+              part: 'ZCF_MAIN',
+              text: [
+                'DATA go_h TYPE REF TO zbadi_global.',
+                'CLASS lcl_up DEFINITION.',
+                'PROTECTED SECTION.',
+                'DATA mo_up TYPE REF TO zbadi_up.',
+                'ENDCLASS.',
+                'CLASS lcl DEFINITION INHERITING FROM lcl_up.',
+                'PUBLIC SECTION.',
+                'METHODS run IMPORTING io_p TYPE REF TO zbadi_p.',
+                'CLASS-DATA go_s TYPE REF TO zbadi_static.',
+                'DATA mo TYPE REF TO zbadi_own.',
+                'ENDCLASS.',
+                'CLASS lcl_far DEFINITION INHERITING FROM cl_elsewhere.',
+                'ENDCLASS.',
+              ],
+            },
+            {
+              level: 'method',
+              part: 'LCL=>RUN',
+              text: [
+                'METHOD run.',
+                'GET BADI io_p.',
+                'GET BADI me->mo.',
+                'GET BADI mo_up.',
+                'GET BADI lcl=>go_s.',
+                'GET BADI go_h.',
+                'CALL BADI me->mo->go.',
+                'ENDMETHOD.',
+              ],
+              segments: [
+                { include: INC, first_line: 1, last_line: 8, unit_line: 1 },
+              ],
+            },
+            {
+              level: 'method',
+              part: 'LCL_FAR=>RUN',
+              text: ['METHOD run.', 'GET BADI go_h.', 'ENDMETHOD.'],
+              segments: [
+                { include: INC, first_line: 11, last_line: 13, unit_line: 1 },
+              ],
+            },
+          ],
+        },
+      ]);
+      assert.deepEqual(
+        pick(rows('enhancement_calls'), 'line', 'badi', 'handle', 'method'),
+        [
+          { line: 2, badi: 'ZBADI_P', handle: 'IO_P' },
+          { line: 3, badi: 'ZBADI_OWN', handle: 'ME->MO' },
+          { line: 4, badi: 'ZBADI_UP', handle: 'MO_UP' },
+          { line: 5, badi: 'ZBADI_STATIC', handle: 'LCL=>GO_S' },
+          { line: 6, badi: 'ZBADI_GLOBAL', handle: 'GO_H' },
+          { line: 7, badi: 'ZBADI_OWN', handle: 'ME->MO', method: 'GO' },
+          // What its superclass outside the corpus declares is not known.
+          { line: 12, badi: null, handle: 'GO_H' },
+        ],
+      );
+    },
+  );
+
+  inBoth(
+    'every call of a function module, its destination and its mode',
+    async (set) => {
+      const { rows } = await factsOf(set, [
+        {
+          type: 'PROG/P',
+          name: 'ZCF_MAIN',
+          units: [
+            {
+              level: 'form',
+              part: 'A',
+              text: [
+                'FORM a.',
+                "CALL FUNCTION 'Z_A' EXPORTING destination = x mode = 'IN UPDATE TASK'.",
+                "call function 'z_b' IN UPDATE TASK TABLES t = lt.",
+                "CALL FUNCTION 'Z_C' DESTINATION 'PRD'.",
+                "CALL FUNCTION 'Z_D' STARTING NEW TASK 't' DESTINATION IN GROUP lv_g.",
+                "CALL FUNCTION 'Z_E' IN BACKGROUND TASK DESTINATION lv_d.",
+                'CALL FUNCTION lv_name.',
+                "x = `CALL FUNCTION 'Z_F'`. \" CALL FUNCTION 'Z_G'.",
+                'ENDFORM.',
+              ],
+            },
+          ],
+        },
+      ]);
+      assert.deepEqual(
+        pick(
+          rows('function_calls'),
+          'unit',
+          'line',
+          'name',
+          'destination',
+          'destination_from',
+          'mode',
+          'dynamic',
+        ),
+        [
+          { line: 2, name: 'Z_A' },
+          { line: 3, name: 'Z_B', mode: 'in update task' },
+          { line: 4, name: 'Z_C', destination: 'PRD' },
+          {
+            line: 5,
+            name: 'Z_D',
+            destination: null,
+            destination_from: 'IN GROUP lv_g',
+            mode: 'starting new task',
+            dynamic: true,
+          },
+          {
+            line: 6,
+            name: 'Z_E',
+            destination: null,
+            destination_from: 'lv_d',
+            mode: 'in background',
+            dynamic: true,
+          },
+          { line: 7, name: null, dynamic: true },
+        ].map((each) => ({ unit: 'form A', ...each })),
+      );
+      assert.deepEqual(rows('function_calls')[2], {
+        object: 'PROG ZCF_MAIN',
+        unit: 'form A',
+        include: 'ZCF_MAIN',
+        line: 4,
+        code: "CALL FUNCTION 'Z_C' DESTINATION 'PRD'",
+        name: 'Z_C',
+        destination: 'PRD',
+      });
+      assert.deepEqual(pick(rows('external_calls'), 'line', 'kind', 'target'), [
+        { line: 3, kind: 'update task', target: 'Z_B' },
+        { line: 4, kind: 'RFC', target: 'Z_C' },
+        { line: 5, kind: 'asynchronous RFC', target: 'Z_D' },
+        { line: 6, kind: 'background RFC', target: 'Z_E' },
+      ]);
+    },
+  );
 
   inBoth(
     'lists, ALV, files, forms, mail and IDocs; a list is one row of its unit',

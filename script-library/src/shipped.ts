@@ -1934,7 +1934,8 @@ return {
  * @description Extracts the facts a specification is written from out of a corpus's code — the
  * inputs (selection screen fields, parameters of function modules and public methods), the
  * database tables with their access, the messages, the authorization checks, the external calls
- * (RFC, SUBMIT, transactions, update task), the outputs (lists, ALV, files, forms, mail, IDocs),
+ * (RFC, SUBMIT, transactions, update task), every call of a function module, the calls into
+ * enhancements (BAdIs, customer functions), the outputs (lists, ALV, files, forms, mail, IDocs),
  * the events in their order with what each calls, the conditions and the screens — and builds one
  * finished table of each: object, unit, include, line number and the statement as written. The
  * script itself collects all the data: it reads every unit of the corpus from this session's
@@ -1951,7 +1952,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the tables, their counts and how far they go (evidence). overview_uri, to read first: each table with its URI, its rows and their kinds, and per object how many rows of each table it has, its database tables by access, authorization objects and message classes. Each table is a resource of its own, { corpus, table, columns, macros, rows }, one row a line, absent where it has no row: inputs, data, messages, authorizations, external_calls, outputs, flow, conditions, screens. Every row has object, unit, include, line and code, the statement as written (of a chain, its keyword and the one part), then the table's own columns, which \`columns\` explains; dynamic: true where a name is held in a variable, the name then null; macro where the statement stands in a macro's definition, the places that call the macro under \`macros\`. facts_uri: the same list of tables with every macro, for a script. gaps_uri, where something is missing: what and why — code the corpus does not hold, a database write whose table the code alone cannot prove, a message without a known class. counts: the rows by table. resources lists each resource with a line saying what it holds, and next the steps that read on.",
+ *   "description": "The URIs of the tables, their counts and how far they go (evidence). overview_uri, to read first: each table with its URI, its rows and their kinds, and per object how many rows of each table it has, its database tables by access, authorization objects and message classes. Each table is a resource of its own, { corpus, table, columns, macros, rows }, one row a line, absent where it has no row: inputs, data, messages, authorizations, external_calls, function_calls, enhancement_calls, outputs, flow, conditions, screens. Every row has object, unit, include, line and code, the statement as written (of a chain, its keyword and the one part), then the table's own columns, which \`columns\` explains; dynamic: true where a name is held in a variable, the name then null; macro where the statement stands in a macro's definition, the places that call the macro under \`macros\`. facts_uri: the same list of tables with every macro, for a script. gaps_uri, where something is missing: what and why — code the corpus does not hold, a database write whose table the code alone cannot prove, a message without a known class, a BAdI the code does not name. counts: the rows by table. resources lists each resource with a line saying what it holds, and next the steps that read on.",
  *   "properties": {
  *     "evidence": {"type": "string", "description": "What the run established, from its own counts: what is missing first, the code read, the rows found, and where its knowledge ends."},
  *     "overview_uri": {"type": "string"},
@@ -2298,6 +2299,7 @@ const read = await inLanes(
   async ({ unit, at }, key) => ({ unit, at, text: await readText(unit.uri, key) }),
 );
 const ids = index.objects.map((object) => objectId(object.object_type, object.object_name));
+const objectAt = new Map(ids.map((id, at) => [id, at]));
 
 /** What is missing: the corpus's own gaps first, then what this script did not find in the code or cannot prove. */
 const gaps = [...(index.gaps ?? [])];
@@ -2697,6 +2699,39 @@ function outputOf(tokens, depths) {
 /** The words that begin a call's parameters. */
 const CALL_PARAMETERS = new Set(['EXPORTING', 'IMPORTING', 'TABLES', 'CHANGING', 'EXCEPTIONS', 'PARAMETER-TABLE']);
 
+/**
+ * The call of a function module: { name, dynamic?, destination?, mode? }; undefined for none.
+ * \`dynamic\` where the name or the destination is held in a variable.
+ */
+function functionOf(tokens, depths) {
+  if (tokens[0].v !== 'CALL' || word(tokens, 1) !== 'FUNCTION' || tokens.length < 3) return undefined;
+  let end = 3;
+  while (end < tokens.length && !(depths[end] === 0 && tokens[end].word && CALL_PARAMETERS.has(tokens[end].v))) end += 1;
+  const head = tokens.slice(0, end);
+  const has = (...words) => head.some((_, at) => at > 2 && words.every((each, n) => word(head, at + n) === each));
+  const at = head.findIndex((token, place) => place > 2 && token.word && token.v === 'DESTINATION');
+  const to = at === -1 ? undefined : head[at + 1];
+  /** A destination out of a server group is three words: IN GROUP <group>. */
+  const from = at === -1 ? [] : head.slice(at + 1, at + (word(head, at + 1) === 'IN' && word(head, at + 2) === 'GROUP' ? 4 : 2));
+  const destination = to?.literal ? to.v.trim() : null;
+  const mode = has('IN', 'UPDATE', 'TASK') ? 'in update task' : has('IN', 'BACKGROUND') ? 'in background' : has('STARTING', 'NEW', 'TASK') ? 'starting new task' : undefined;
+  const { name, dynamic } = named(tokens, 2, true);
+  return {
+    name,
+    ...(dynamic ? { dynamic } : {}),
+    ...(to === undefined ? {} : { destination, ...(destination === null ? { destination_from: written(from), dynamic: true } : {}) }),
+    ...(mode === undefined ? {} : { mode }),
+  };
+}
+
+/** The kind of call outside a function module's mode makes, without a destination and with one. */
+const OUTSIDE = new Map([
+  ['in update task', ['update task', 'RFC']],
+  ['in background', ['background RFC', 'background RFC']],
+  ['starting new task', ['new task', 'asynchronous RFC']],
+  [undefined, [undefined, 'RFC']],
+]);
+
 /** The call outside of a statement: { kind, target, destination? }; undefined for none. */
 function externalOf(tokens, depths) {
   const [first, second] = [tokens[0].v, word(tokens, 1)];
@@ -2708,24 +2743,11 @@ function externalOf(tokens, depths) {
   if ((first === 'CALL' && second === 'TRANSACTION') || (first === 'LEAVE' && second === 'TO' && word(tokens, 2) === 'TRANSACTION')) {
     return { kind: 'transaction', ...target(first === 'CALL' ? 2 : 3, true) };
   }
-  if (first !== 'CALL' || second !== 'FUNCTION' || tokens.length < 3) return undefined;
-  let end = 3;
-  while (end < tokens.length && !(depths[end] === 0 && tokens[end].word && CALL_PARAMETERS.has(tokens[end].v))) end += 1;
-  const head = tokens.slice(0, end);
-  const has = (...words) => head.some((_, at) => at > 2 && words.every((each, n) => word(head, at + n) === each));
-  const at = head.findIndex((token, place) => place > 2 && token.word && token.v === 'DESTINATION');
-  const called = target(2, true);
-  const background = has('IN', 'BACKGROUND');
-  if (at !== -1) {
-    const to = head[at + 1];
-    const value = to?.literal ? to.v.trim() : null;
-    const kind = background ? 'background RFC' : has('STARTING', 'NEW', 'TASK') ? 'asynchronous RFC' : 'RFC';
-    return { kind, ...called, destination: value, ...(value === null ? { destination_from: written(head.slice(at + 1, at + 2)), dynamic: true } : {}) };
-  }
-  if (has('IN', 'UPDATE', 'TASK')) return { kind: 'update task', ...called };
-  if (background) return { kind: 'background RFC', ...called };
-  if (has('STARTING', 'NEW', 'TASK')) return { kind: 'new task', ...called };
-  return undefined;
+  const called = functionOf(tokens, depths);
+  if (called === undefined) return undefined;
+  const { name, mode, ...columns } = called;
+  const kind = OUTSIDE.get(mode)[columns.destination === undefined ? 0 : 1];
+  return kind === undefined ? undefined : { kind, target: name, ...columns };
 }
 
 function screenOf(tokens) {
@@ -2841,9 +2863,116 @@ function variablesIn(tokens, depths) {
   return { declared, used };
 }
 
+// ---- the calls into enhancements -----------------------------------------------------------------
+
+/** The reference written from \`at\` on: { path: ['ME', '->', 'MO_EXIT'], end }, \`open\` where a placeholder or \`->(name)\` goes on with it. */
+function pathAt(tokens, at) {
+  const path = [tokens[at].v];
+  let end = at + 1;
+  while ((sign(tokens[end], '->') || sign(tokens[end], '=>')) && tokens[end].glued && tokens[end + 1]?.word && tokens[end + 1].glued) {
+    path.push(tokens[end].v, tokens[end + 1].v);
+    end += 2;
+  }
+  return { path, end, open: tokens.slice(at, end).some((token) => token.open), byName: sign(tokens[end], '->') && sign(tokens[end + 1], '(') };
+}
+
+/** The FILTERS of a GET BADI from \`at\` on, each { filter, value }, the value as written. */
+function filtersOf(tokens, depths, at, end) {
+  const starts = [];
+  for (let place = at; place < end; place += 1) if (depths[place] === 0 && tokens[place].word && sign(tokens[place + 1], '=')) starts.push(place);
+  return starts.map((start, n) => ({ filter: tokens[start].v, value: written(tokens.slice(start + 2, starts[n + 1] ?? end)) }));
+}
+
+/** The value of the parameter \`name\` of a call, from \`at\` on: its tokens, none where it is not given. */
+function argumentAt(tokens, at, name) {
+  for (let place = at; place < tokens.length; place += 1) if (word(tokens, place) === name && sign(tokens[place + 1], '=')) return place + 2;
+  return undefined;
+}
+
+/** Whether CL_EXITHANDLER=>GET_INSTANCE, which answers the instance of a classic BAdI, is at \`at\`. */
+const isExitHandler = (tokens, at) => word(tokens, at) === 'CL_EXITHANDLER' && sign(tokens[at + 1], '=>') && word(tokens, at + 2) === 'GET_INSTANCE';
+
+/**
+ * The places where a statement hands over to an enhancement, as written:
+ * { kind, badi?, dynamic?, handle (a path), method?, … }. \`badi\` only where
+ * the statement itself names it; \`handle\`, the variable that tells it
+ * otherwise. \`classic call\` is any method call through a reference: one of a
+ * classic BAdI where its variable is an instance of one.
+ */
+function enhancementsIn(tokens, depths) {
+  const [first, second] = [tokens[0].v, word(tokens, 1)];
+  if (first === 'GET' && second === 'BADI' && tokens[2]?.word) {
+    const { path, end, open } = pathAt(tokens, 2);
+    const at = (...names) => find(tokens, depths, names, end);
+    const type = at('TYPE');
+    const filters = at('FILTERS');
+    const table = at('FILTER-TABLE');
+    const context = at('CONTEXT');
+    const given = type === -1 ? (open ? { name: null, dynamic: true } : undefined) : named(tokens, type + 1);
+    return [
+      {
+        kind: 'get badi',
+        handle: path,
+        ...(given === undefined ? {} : { badi: given.name, ...(given.dynamic ? { dynamic: true } : {}) }),
+        ...(filters === -1 ? {} : { filters: filtersOf(tokens, depths, filters + 1, context === -1 ? tokens.length : context) }),
+        ...(table === -1 ? {} : { filter_table: tokens[table + 1]?.raw ?? null }),
+        ...(context === -1 ? {} : { context: written(tokens.slice(context + 1)) }),
+      },
+    ];
+  }
+  if (first === 'CALL' && second === 'BADI' && tokens[2]?.word) {
+    const { path, byName, open } = pathAt(tokens, 2);
+    const method = byName ? { method: null, dynamic: true } : { method: path.at(-1) };
+    return [{ kind: 'call badi', handle: byName ? path : path.slice(0, -2), ...method, ...(open ? { badi: null, dynamic: true } : {}) }];
+  }
+  if (first === 'CALL' && second === 'CUSTOMER-FUNCTION') {
+    const { name, dynamic } = named(tokens, 2, true);
+    return [{ kind: 'customer function', number: name, ...(dynamic ? { dynamic } : {}) }];
+  }
+  const found = [];
+  for (let at = 0; at < tokens.length; at += 1) {
+    if (!tokens[at].word || (tokens[at].glued && ['->', '=>'].includes(tokens[at - 1]?.v))) continue;
+    if (isExitHandler(tokens, at)) {
+      const exit = argumentAt(tokens, at, 'EXIT_NAME');
+      const instance = argumentAt(tokens, at, 'INSTANCE');
+      const { name, dynamic } = exit === undefined ? {} : named(tokens, exit, true);
+      found.push({
+        kind: 'classic badi',
+        handle: tokens[instance]?.word ? pathAt(tokens, instance).path : undefined,
+        ...(exit === undefined ? {} : { badi: name, ...(dynamic ? { dynamic, badi_from: tokens[exit]?.raw ?? null } : {}) }),
+      });
+      continue;
+    }
+    const { path, end, byName } = pathAt(tokens, at);
+    const called = (first === 'CALL' && second === 'METHOD' && at === 2) || (sign(tokens[end], '(') && tokens[end].glued);
+    if (byName && first === 'CALL' && at === 2) found.push({ kind: 'classic call', handle: path, method: null, dynamic: true });
+    else if (called && path.at(-2) === '->') found.push({ kind: 'classic call', handle: path.slice(0, -2), method: path.at(-1) });
+  }
+  return found;
+}
+
+/** The variables and parameters a declaring statement types, each { name, type }: the name after TYPE REF TO, null for another type. */
+function typedIn(tokens) {
+  const first = tokens[0].v;
+  const refersTo = (at) =>
+    word(tokens, at) === 'TYPE' && word(tokens, at + 1) === 'REF' && word(tokens, at + 2) === 'TO' && tokens[at + 3]?.word && !tokens[at + 3].open && !sign(tokens[at + 4], '=>')
+      ? tokens[at + 3].v
+      : null;
+  if (DECLARING.has(first) && first !== 'LOCAL' && isKeyword(tokens)) {
+    if (tokens[1]?.word !== true) return [];
+    const at = word(tokens, 2) === 'OF' && word(tokens, 1) === 'BEGIN' ? 3 : 1;
+    return tokens[at]?.word ? [{ name: tokens[at].v, type: at === 3 ? null : refersTo(2) }] : [];
+  }
+  if (!['FORM', 'FUNCTION', 'METHODS', 'CLASS-METHODS'].includes(first)) return [];
+  return tokens.flatMap((token, at) => {
+    const type = at < 2 ? null : refersTo(at + 1) ?? (sign(tokens[at + 1], ')') ? refersTo(at + 2) : null);
+    return type === null || !token.word ? [] : [{ name: token.v.startsWith('!') ? token.v.slice(1) : token.v, type }];
+  });
+}
+
 // ---- the walk over the code ---------------------------------------------------------------------
 
-const TABLES = ['inputs', 'data', 'messages', 'authorizations', 'external_calls', 'outputs', 'flow', 'conditions', 'screens'];
+const TABLES = ['inputs', 'data', 'messages', 'authorizations', 'external_calls', 'function_calls', 'enhancement_calls', 'outputs', 'flow', 'conditions', 'screens'];
 const rowsOf = Object.fromEntries(TABLES.map((table) => [table, []]));
 
 /** What is known of each object while its units are read, by its place in the index. */
@@ -2863,6 +2992,9 @@ const facts = index.objects.map(() => ({
   /** The lines read of each include, as [first, last]. */
   covered: new Map(),
   seen: new Set(),
+  /** The variables declared, by scope (\`global\`, \`unit …\`, \`class …\`, \`method …\`) and name; its classes, each with the one it inherits from. */
+  scopes: new Map(),
+  classes: new Map(),
 }));
 
 /** The part of a unit's id after its object: with the object, the id excerpt.js takes. */
@@ -2957,6 +3089,151 @@ function row(table, { where, text, macro }, columns, place = {}) {
 
 /** The gap a row stands for: its place and why. */
 const gapAt = ({ where, text }, code, message) => gaps.push({ ...where, statement: text, code, message });
+
+// ---- whose variable a name is ----------------------------------------------------------------------
+
+/** The class a method's unit belongs to, and the method: its part \`CLASS=>METHOD\`, or \`METHOD\` of the object's own class. */
+function methodOf(unit) {
+  const cut = unit.part.indexOf('=>');
+  return cut === -1 ? { owner: unit.object_name, method: unit.part.toUpperCase() } : { owner: unit.part.slice(0, cut).toUpperCase(), method: unit.part.slice(cut + 2).toUpperCase() };
+}
+
+/** The variable \`name\` of a scope, made once: { types }, every type it is declared with there, null for one that is no reference by name. */
+function declare(fact, scopeKey, name, type) {
+  if (!fact.scopes.has(scopeKey)) fact.scopes.set(scopeKey, new Map());
+  const names = fact.scopes.get(scopeKey);
+  if (!names.has(name)) names.set(name, { types: new Set() });
+  names.get(name).types.add(type);
+}
+
+let declaringUnit;
+let declaringClass;
+/** The structure a BEGIN OF opened: its components are named behind it. */
+let structure = [];
+for (const { at, unit, tokens, depths } of statements) {
+  if (unit !== declaringUnit) {
+    declaringUnit = unit;
+    declaringClass = undefined;
+    structure = [];
+  }
+  const fact = facts[at];
+  const [first, second, third] = [word(tokens, 0), word(tokens, 1), word(tokens, 2)];
+  if ((first === 'CLASS' && third === 'DEFINITION' && !['DEFERRED', 'LOAD', 'LOCAL'].includes(word(tokens, 3))) || (first === 'INTERFACE' && !['DEFERRED', 'LOAD', 'LOCAL'].includes(third))) {
+    declaringClass = second;
+    const from = find(tokens, depths, ['INHERITING']);
+    fact.classes.set(second, from === -1 ? {} : { parent: word(tokens, from + 2) });
+  } else if (first === 'ENDCLASS' || first === 'ENDINTERFACE') declaringClass = undefined;
+  if (first === undefined) continue;
+  const shared = ['declarations', 'event', 'module'].includes(unit.level);
+  const own = declaringClass !== undefined ? \`class \${declaringClass}\` : shared ? 'global' : \`unit \${unit.unit}\`;
+  const typed = typedIn(tokens);
+  if (first === 'METHODS' || first === 'CLASS-METHODS') {
+    for (const { name, type } of typed) declare(fact, \`method \${declaringClass}=>\${second}\`, name, type);
+    for (const { name } of parametersOf(tokens)) if (!typed.some((each) => each.name === name)) declare(fact, \`method \${declaringClass}=>\${second}\`, name, null);
+    continue;
+  }
+  if (DECLARING.has(first) && second === 'END' && third === 'OF') {
+    structure.pop();
+    continue;
+  }
+  const prefix = structure.map((name) => \`\${name}-\`).join('');
+  for (const { name, type } of typed) declare(fact, own, prefix + name, type);
+  if (DECLARING.has(first) && second === 'BEGIN' && third === 'OF' && word(tokens, 3) !== undefined) structure.push(word(tokens, 3));
+  if (DECLARING.has(first) && isKeyword(tokens)) continue;
+  for (const name of variablesIn(tokens, depths).declared) if (!typed.some((each) => each.name === name)) declare(fact, own, name, null);
+}
+
+/**
+ * The variable \`name\` as a class of the object \`at\` declares it, or a class
+ * it inherits from; \`known\` false where the corpus does not hold the
+ * definition of one of them.
+ */
+function attributeOf(at, className, name) {
+  const passed = new Set();
+  let [place, owner] = [at, className];
+  while (owner !== undefined && !passed.has(owner)) {
+    passed.add(owner);
+    if (!facts[place].classes.has(owner)) place = objectAt.get(\`CLAS \${owner}\`);
+    const declared = place === undefined ? undefined : facts[place].classes.get(owner);
+    if (declared === undefined) return { known: false };
+    const variable = facts[place].scopes.get(\`class \${owner}\`)?.get(name);
+    if (variable !== undefined) return { known: true, variable };
+    owner = declared.parent;
+  }
+  return { known: true };
+}
+
+/** The variable the reference \`path\` of \`unit\` is, by the rules of its scope: local, of the class, of the program. Undefined where the code read does not tell. */
+function variableOf(at, unit, path) {
+  if (path === undefined) return undefined;
+  const { scopes } = facts[at];
+  const method = unit.level === 'method' ? methodOf(unit) : undefined;
+  if (path.length === 3) {
+    const owner = path[1] === '=>' ? path[0] : path[0] === 'ME' ? method?.owner : undefined;
+    return owner === undefined ? undefined : attributeOf(at, owner, path[2]).variable;
+  }
+  if (path.length !== 1) return undefined;
+  const [name] = path;
+  const local = scopes.get(\`unit \${unit.unit}\`)?.get(name);
+  if (local !== undefined) return local;
+  if (method !== undefined) {
+    const parameter = scopes.get(\`method \${method.owner}=>\${method.method}\`)?.get(name);
+    if (parameter !== undefined) return parameter;
+    const { known, variable } = attributeOf(at, method.owner, name);
+    if (variable !== undefined || !known) return variable;
+  }
+  return scopes.get('global')?.get(name);
+}
+
+/** The one type a variable is declared with as a reference, undefined where there is none or more than one. */
+const typeOf = (variable) => (variable?.types.size === 1 ? ([...variable.types][0] ?? undefined) : undefined);
+
+/** The calls of CL_EXITHANDLER that fill a variable: what makes a method call through it one of a classic BAdI. */
+for (const { at, unit, tokens, depths, again } of statements) {
+  if (again || word(tokens, 0) === undefined) continue;
+  for (const { kind, handle, badi, dynamic } of enhancementsIn(tokens, depths)) {
+    const variable = kind === 'classic badi' ? variableOf(at, unit, handle) : undefined;
+    if (variable !== undefined) variable.exits = [...(variable.exits ?? []), { badi: badi ?? null, dynamic }];
+  }
+}
+
+/** The rows of a statement's calls into enhancements: each BAdI by its name where the code proves it, else a gap. */
+function enhancementRows(statement) {
+  const { at, unit, tokens, depths } = statement;
+  for (const { kind, handle, badi, dynamic, ...columns } of enhancementsIn(tokens, depths)) {
+    if (kind === 'customer function') {
+      row('enhancement_calls', statement, { kind, ...columns, ...(dynamic ? { dynamic } : {}) });
+      continue;
+    }
+    const variable = variableOf(at, unit, handle);
+    const type = typeOf(variable);
+    const shown = { handle: handle?.join('') ?? null };
+    let name = badi;
+    let unnamed = dynamic === true && badi === null;
+    let why;
+    if (kind === 'classic call') {
+      if (variable?.exits === undefined) continue;
+      const names = new Set(variable.exits.map((exit) => exit.badi));
+      name = names.size === 1 ? [...names][0] : null;
+      unnamed = name === null && variable.exits.every((exit) => exit.dynamic);
+      why = 'the code gives its instance for no BAdI by name, or for more than one';
+    } else if (kind === 'classic badi') why = 'EXIT_NAME is not given: the system finds the BAdI by the interface of the instance';
+    else if (name === undefined) {
+      name = type === 'CL_BADI_BASE' ? null : (type ?? null);
+      why = type === undefined ? \`\${shown.handle} is not declared once as TYPE REF TO a BAdI in the code read\` : \`\${shown.handle} is a reference to any BAdI\`;
+    }
+    const classic = kind.startsWith('classic');
+    row('enhancement_calls', statement, {
+      kind: kind === 'classic call' ? 'classic badi call' : kind,
+      badi: name ?? null,
+      ...(classic ? { interface: type ?? null } : {}),
+      ...shown,
+      ...columns,
+      ...(dynamic || unnamed ? { dynamic: true } : {}),
+    });
+    if ((name ?? null) === null && !unnamed) gapAt(statement, 'badi_unknown', \`the BAdI is not known: \${why}\`);
+  }
+}
 
 let event;
 let unitNow;
@@ -3072,6 +3349,9 @@ for (const statement of statements) {
   if (authorization !== undefined) row('authorizations', statement, authorization);
   const external = externalOf(tokens, depths);
   if (external !== undefined) row('external_calls', statement, external);
+  const called = functionOf(tokens, depths);
+  if (called !== undefined) row('function_calls', statement, called);
+  enhancementRows(statement);
   const screen = screenOf(tokens);
   if (screen !== undefined) row('screens', statement, screen);
   if (['IF', 'ELSEIF', 'CASE', 'CHECK'].includes(first) && isKeyword(tokens)) row('conditions', statement, { kind: first });
@@ -3180,13 +3460,14 @@ const COLUMNS = {
   messages: 'class, type, number; class_from where the statement names no class; free_text for a text given in place of a message',
   authorizations: 'authorization_object; fields, each { id, field } with the value as written or { id, dummy }; for_user',
   external_calls: 'kind (RFC, asynchronous RFC, background RFC, new task, update task, submit, transaction); target; destination, or destination_from the variable that holds it',
+  function_calls: 'name; destination, or destination_from the variable that holds it; mode (in update task, starting new task, in background); a call with a destination or a mode is also in external_calls',
+  enhancement_calls: 'kind (get badi, call badi, classic badi: CL_EXITHANDLER=>GET_INSTANCE, classic badi call: a method called through such an instance, customer function); badi: the name of the BAdI, null where the code does not prove it; handle: its variable; method; filters, each { filter, value }, filter_table, context of GET BADI; badi_from: the variable that holds the name; interface: the one the variable of a classic BAdI refers to; number of a customer function',
   outputs: 'kind (list, alv, file, form, mail, idoc, log, print); target; a list has one row per unit and include, at its first WRITE, ULINE or SKIP, lines naming them all',
   flow: 'event, in the order a report runs through its events; calls: what the event calls by itself, each { call, name, program, line }, include where it is another',
   conditions: 'kind (IF, ELSEIF, CASE, CHECK)',
   screens: 'kind (call screen, call selection screen, set screen, leave to screen, PBO module, PAI module); name: the number of the screen or the name of the module',
 };
 
-const objectAt = new Map(ids.map((id, at) => [id, at]));
 /** A table's rows object by object, include by include, line by line; the flow by the order of its events. */
 for (const table of TABLES) {
   const order = new Map(
@@ -3249,12 +3530,14 @@ const HOLDS = {
   messages: 'the messages with class, type and number',
   authorizations: 'the authorization checks with object, fields and values',
   external_calls: 'the calls outside: RFC, SUBMIT, transactions, update task',
+  function_calls: 'every call of a function module, from any unit',
+  enhancement_calls: 'the places where code of others can change what the program does: BAdIs, new and classic, and customer functions',
   outputs: 'what is put out: lists, ALV, files, forms, mail, IDocs',
   flow: 'the events in their order, each with what it calls',
   conditions: 'every IF, ELSEIF, CASE and CHECK: where a business rule may be',
   screens: 'the screens called and the PBO and PAI modules',
 };
-const KIND = { data: 'access', messages: 'class', authorizations: 'authorization_object', flow: undefined };
+const KIND = { data: 'access', function_calls: 'name', messages: 'class', authorizations: 'authorization_object', flow: undefined };
 const stored = filled.map((table, at) => ({
   table,
   holds: HOLDS[table],
@@ -12441,7 +12724,8 @@ return {
  * @description Extracts the facts a specification is written from out of a corpus's code — the
  * inputs (selection screen fields, parameters of function modules and public methods), the
  * database tables with their access, the messages, the authorization checks, the external calls
- * (RFC, SUBMIT, transactions, update task), the outputs (lists, ALV, files, forms, mail, IDocs),
+ * (RFC, SUBMIT, transactions, update task), every call of a function module, the calls into
+ * enhancements (BAdIs, customer functions), the outputs (lists, ALV, files, forms, mail, IDocs),
  * the events in their order with what each calls, the conditions and the screens — and builds one
  * finished table of each: object, unit, include, line number and the statement as written. The
  * script itself collects all the data: it reads every unit of the corpus from this session's
@@ -12458,7 +12742,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the tables, their counts and how far they go (evidence). overview_uri, to read first: each table with its URI, its rows and their kinds, and per object how many rows of each table it has, its database tables by access, authorization objects and message classes. Each table is a resource of its own, { corpus, table, columns, macros, rows }, one row a line, absent where it has no row: inputs, data, messages, authorizations, external_calls, outputs, flow, conditions, screens. Every row has object, unit, include, line and code, the statement as written (of a chain, its keyword and the one part), then the table's own columns, which \`columns\` explains; dynamic: true where a name is held in a variable, the name then null; macro where the statement stands in a macro's definition, the places that call the macro under \`macros\`. facts_uri: the same list of tables with every macro, for a script. gaps_uri, where something is missing: what and why — code the corpus does not hold, a database write whose table the code alone cannot prove, a message without a known class. counts: the rows by table. resources lists each resource with a line saying what it holds, and next the steps that read on.",
+ *   "description": "The URIs of the tables, their counts and how far they go (evidence). overview_uri, to read first: each table with its URI, its rows and their kinds, and per object how many rows of each table it has, its database tables by access, authorization objects and message classes. Each table is a resource of its own, { corpus, table, columns, macros, rows }, one row a line, absent where it has no row: inputs, data, messages, authorizations, external_calls, function_calls, enhancement_calls, outputs, flow, conditions, screens. Every row has object, unit, include, line and code, the statement as written (of a chain, its keyword and the one part), then the table's own columns, which \`columns\` explains; dynamic: true where a name is held in a variable, the name then null; macro where the statement stands in a macro's definition, the places that call the macro under \`macros\`. facts_uri: the same list of tables with every macro, for a script. gaps_uri, where something is missing: what and why — code the corpus does not hold, a database write whose table the code alone cannot prove, a message without a known class, a BAdI the code does not name. counts: the rows by table. resources lists each resource with a line saying what it holds, and next the steps that read on.",
  *   "properties": {
  *     "evidence": {"type": "string", "description": "What the run established, from its own counts: what is missing first, the code read, the rows found, and where its knowledge ends."},
  *     "overview_uri": {"type": "string"},
@@ -12805,6 +13089,7 @@ const read = await inLanes(
   async ({ unit, at }, key) => ({ unit, at, text: await readText(unit.uri, key) }),
 );
 const ids = index.objects.map((object) => objectId(object.object_type, object.object_name));
+const objectAt = new Map(ids.map((id, at) => [id, at]));
 
 /** What is missing: the corpus's own gaps first, then what this script did not find in the code or cannot prove. */
 const gaps = [...(index.gaps ?? [])];
@@ -13204,6 +13489,39 @@ function outputOf(tokens, depths) {
 /** The words that begin a call's parameters. */
 const CALL_PARAMETERS = new Set(['EXPORTING', 'IMPORTING', 'TABLES', 'CHANGING', 'EXCEPTIONS', 'PARAMETER-TABLE']);
 
+/**
+ * The call of a function module: { name, dynamic?, destination?, mode? }; undefined for none.
+ * \`dynamic\` where the name or the destination is held in a variable.
+ */
+function functionOf(tokens, depths) {
+  if (tokens[0].v !== 'CALL' || word(tokens, 1) !== 'FUNCTION' || tokens.length < 3) return undefined;
+  let end = 3;
+  while (end < tokens.length && !(depths[end] === 0 && tokens[end].word && CALL_PARAMETERS.has(tokens[end].v))) end += 1;
+  const head = tokens.slice(0, end);
+  const has = (...words) => head.some((_, at) => at > 2 && words.every((each, n) => word(head, at + n) === each));
+  const at = head.findIndex((token, place) => place > 2 && token.word && token.v === 'DESTINATION');
+  const to = at === -1 ? undefined : head[at + 1];
+  /** A destination out of a server group is three words: IN GROUP <group>. */
+  const from = at === -1 ? [] : head.slice(at + 1, at + (word(head, at + 1) === 'IN' && word(head, at + 2) === 'GROUP' ? 4 : 2));
+  const destination = to?.literal ? to.v.trim() : null;
+  const mode = has('IN', 'UPDATE', 'TASK') ? 'in update task' : has('IN', 'BACKGROUND') ? 'in background' : has('STARTING', 'NEW', 'TASK') ? 'starting new task' : undefined;
+  const { name, dynamic } = named(tokens, 2, true);
+  return {
+    name,
+    ...(dynamic ? { dynamic } : {}),
+    ...(to === undefined ? {} : { destination, ...(destination === null ? { destination_from: written(from), dynamic: true } : {}) }),
+    ...(mode === undefined ? {} : { mode }),
+  };
+}
+
+/** The kind of call outside a function module's mode makes, without a destination and with one. */
+const OUTSIDE = new Map([
+  ['in update task', ['update task', 'RFC']],
+  ['in background', ['background RFC', 'background RFC']],
+  ['starting new task', ['new task', 'asynchronous RFC']],
+  [undefined, [undefined, 'RFC']],
+]);
+
 /** The call outside of a statement: { kind, target, destination? }; undefined for none. */
 function externalOf(tokens, depths) {
   const [first, second] = [tokens[0].v, word(tokens, 1)];
@@ -13215,24 +13533,11 @@ function externalOf(tokens, depths) {
   if ((first === 'CALL' && second === 'TRANSACTION') || (first === 'LEAVE' && second === 'TO' && word(tokens, 2) === 'TRANSACTION')) {
     return { kind: 'transaction', ...target(first === 'CALL' ? 2 : 3, true) };
   }
-  if (first !== 'CALL' || second !== 'FUNCTION' || tokens.length < 3) return undefined;
-  let end = 3;
-  while (end < tokens.length && !(depths[end] === 0 && tokens[end].word && CALL_PARAMETERS.has(tokens[end].v))) end += 1;
-  const head = tokens.slice(0, end);
-  const has = (...words) => head.some((_, at) => at > 2 && words.every((each, n) => word(head, at + n) === each));
-  const at = head.findIndex((token, place) => place > 2 && token.word && token.v === 'DESTINATION');
-  const called = target(2, true);
-  const background = has('IN', 'BACKGROUND');
-  if (at !== -1) {
-    const to = head[at + 1];
-    const value = to?.literal ? to.v.trim() : null;
-    const kind = background ? 'background RFC' : has('STARTING', 'NEW', 'TASK') ? 'asynchronous RFC' : 'RFC';
-    return { kind, ...called, destination: value, ...(value === null ? { destination_from: written(head.slice(at + 1, at + 2)), dynamic: true } : {}) };
-  }
-  if (has('IN', 'UPDATE', 'TASK')) return { kind: 'update task', ...called };
-  if (background) return { kind: 'background RFC', ...called };
-  if (has('STARTING', 'NEW', 'TASK')) return { kind: 'new task', ...called };
-  return undefined;
+  const called = functionOf(tokens, depths);
+  if (called === undefined) return undefined;
+  const { name, mode, ...columns } = called;
+  const kind = OUTSIDE.get(mode)[columns.destination === undefined ? 0 : 1];
+  return kind === undefined ? undefined : { kind, target: name, ...columns };
 }
 
 function screenOf(tokens) {
@@ -13348,9 +13653,116 @@ function variablesIn(tokens, depths) {
   return { declared, used };
 }
 
+// ---- the calls into enhancements -----------------------------------------------------------------
+
+/** The reference written from \`at\` on: { path: ['ME', '->', 'MO_EXIT'], end }, \`open\` where a placeholder or \`->(name)\` goes on with it. */
+function pathAt(tokens, at) {
+  const path = [tokens[at].v];
+  let end = at + 1;
+  while ((sign(tokens[end], '->') || sign(tokens[end], '=>')) && tokens[end].glued && tokens[end + 1]?.word && tokens[end + 1].glued) {
+    path.push(tokens[end].v, tokens[end + 1].v);
+    end += 2;
+  }
+  return { path, end, open: tokens.slice(at, end).some((token) => token.open), byName: sign(tokens[end], '->') && sign(tokens[end + 1], '(') };
+}
+
+/** The FILTERS of a GET BADI from \`at\` on, each { filter, value }, the value as written. */
+function filtersOf(tokens, depths, at, end) {
+  const starts = [];
+  for (let place = at; place < end; place += 1) if (depths[place] === 0 && tokens[place].word && sign(tokens[place + 1], '=')) starts.push(place);
+  return starts.map((start, n) => ({ filter: tokens[start].v, value: written(tokens.slice(start + 2, starts[n + 1] ?? end)) }));
+}
+
+/** The value of the parameter \`name\` of a call, from \`at\` on: its tokens, none where it is not given. */
+function argumentAt(tokens, at, name) {
+  for (let place = at; place < tokens.length; place += 1) if (word(tokens, place) === name && sign(tokens[place + 1], '=')) return place + 2;
+  return undefined;
+}
+
+/** Whether CL_EXITHANDLER=>GET_INSTANCE, which answers the instance of a classic BAdI, is at \`at\`. */
+const isExitHandler = (tokens, at) => word(tokens, at) === 'CL_EXITHANDLER' && sign(tokens[at + 1], '=>') && word(tokens, at + 2) === 'GET_INSTANCE';
+
+/**
+ * The places where a statement hands over to an enhancement, as written:
+ * { kind, badi?, dynamic?, handle (a path), method?, … }. \`badi\` only where
+ * the statement itself names it; \`handle\`, the variable that tells it
+ * otherwise. \`classic call\` is any method call through a reference: one of a
+ * classic BAdI where its variable is an instance of one.
+ */
+function enhancementsIn(tokens, depths) {
+  const [first, second] = [tokens[0].v, word(tokens, 1)];
+  if (first === 'GET' && second === 'BADI' && tokens[2]?.word) {
+    const { path, end, open } = pathAt(tokens, 2);
+    const at = (...names) => find(tokens, depths, names, end);
+    const type = at('TYPE');
+    const filters = at('FILTERS');
+    const table = at('FILTER-TABLE');
+    const context = at('CONTEXT');
+    const given = type === -1 ? (open ? { name: null, dynamic: true } : undefined) : named(tokens, type + 1);
+    return [
+      {
+        kind: 'get badi',
+        handle: path,
+        ...(given === undefined ? {} : { badi: given.name, ...(given.dynamic ? { dynamic: true } : {}) }),
+        ...(filters === -1 ? {} : { filters: filtersOf(tokens, depths, filters + 1, context === -1 ? tokens.length : context) }),
+        ...(table === -1 ? {} : { filter_table: tokens[table + 1]?.raw ?? null }),
+        ...(context === -1 ? {} : { context: written(tokens.slice(context + 1)) }),
+      },
+    ];
+  }
+  if (first === 'CALL' && second === 'BADI' && tokens[2]?.word) {
+    const { path, byName, open } = pathAt(tokens, 2);
+    const method = byName ? { method: null, dynamic: true } : { method: path.at(-1) };
+    return [{ kind: 'call badi', handle: byName ? path : path.slice(0, -2), ...method, ...(open ? { badi: null, dynamic: true } : {}) }];
+  }
+  if (first === 'CALL' && second === 'CUSTOMER-FUNCTION') {
+    const { name, dynamic } = named(tokens, 2, true);
+    return [{ kind: 'customer function', number: name, ...(dynamic ? { dynamic } : {}) }];
+  }
+  const found = [];
+  for (let at = 0; at < tokens.length; at += 1) {
+    if (!tokens[at].word || (tokens[at].glued && ['->', '=>'].includes(tokens[at - 1]?.v))) continue;
+    if (isExitHandler(tokens, at)) {
+      const exit = argumentAt(tokens, at, 'EXIT_NAME');
+      const instance = argumentAt(tokens, at, 'INSTANCE');
+      const { name, dynamic } = exit === undefined ? {} : named(tokens, exit, true);
+      found.push({
+        kind: 'classic badi',
+        handle: tokens[instance]?.word ? pathAt(tokens, instance).path : undefined,
+        ...(exit === undefined ? {} : { badi: name, ...(dynamic ? { dynamic, badi_from: tokens[exit]?.raw ?? null } : {}) }),
+      });
+      continue;
+    }
+    const { path, end, byName } = pathAt(tokens, at);
+    const called = (first === 'CALL' && second === 'METHOD' && at === 2) || (sign(tokens[end], '(') && tokens[end].glued);
+    if (byName && first === 'CALL' && at === 2) found.push({ kind: 'classic call', handle: path, method: null, dynamic: true });
+    else if (called && path.at(-2) === '->') found.push({ kind: 'classic call', handle: path.slice(0, -2), method: path.at(-1) });
+  }
+  return found;
+}
+
+/** The variables and parameters a declaring statement types, each { name, type }: the name after TYPE REF TO, null for another type. */
+function typedIn(tokens) {
+  const first = tokens[0].v;
+  const refersTo = (at) =>
+    word(tokens, at) === 'TYPE' && word(tokens, at + 1) === 'REF' && word(tokens, at + 2) === 'TO' && tokens[at + 3]?.word && !tokens[at + 3].open && !sign(tokens[at + 4], '=>')
+      ? tokens[at + 3].v
+      : null;
+  if (DECLARING.has(first) && first !== 'LOCAL' && isKeyword(tokens)) {
+    if (tokens[1]?.word !== true) return [];
+    const at = word(tokens, 2) === 'OF' && word(tokens, 1) === 'BEGIN' ? 3 : 1;
+    return tokens[at]?.word ? [{ name: tokens[at].v, type: at === 3 ? null : refersTo(2) }] : [];
+  }
+  if (!['FORM', 'FUNCTION', 'METHODS', 'CLASS-METHODS'].includes(first)) return [];
+  return tokens.flatMap((token, at) => {
+    const type = at < 2 ? null : refersTo(at + 1) ?? (sign(tokens[at + 1], ')') ? refersTo(at + 2) : null);
+    return type === null || !token.word ? [] : [{ name: token.v.startsWith('!') ? token.v.slice(1) : token.v, type }];
+  });
+}
+
 // ---- the walk over the code ---------------------------------------------------------------------
 
-const TABLES = ['inputs', 'data', 'messages', 'authorizations', 'external_calls', 'outputs', 'flow', 'conditions', 'screens'];
+const TABLES = ['inputs', 'data', 'messages', 'authorizations', 'external_calls', 'function_calls', 'enhancement_calls', 'outputs', 'flow', 'conditions', 'screens'];
 const rowsOf = Object.fromEntries(TABLES.map((table) => [table, []]));
 
 /** What is known of each object while its units are read, by its place in the index. */
@@ -13370,6 +13782,9 @@ const facts = index.objects.map(() => ({
   /** The lines read of each include, as [first, last]. */
   covered: new Map(),
   seen: new Set(),
+  /** The variables declared, by scope (\`global\`, \`unit …\`, \`class …\`, \`method …\`) and name; its classes, each with the one it inherits from. */
+  scopes: new Map(),
+  classes: new Map(),
 }));
 
 /** The part of a unit's id after its object: with the object, the id excerpt.js takes. */
@@ -13464,6 +13879,151 @@ function row(table, { where, text, macro }, columns, place = {}) {
 
 /** The gap a row stands for: its place and why. */
 const gapAt = ({ where, text }, code, message) => gaps.push({ ...where, statement: text, code, message });
+
+// ---- whose variable a name is ----------------------------------------------------------------------
+
+/** The class a method's unit belongs to, and the method: its part \`CLASS=>METHOD\`, or \`METHOD\` of the object's own class. */
+function methodOf(unit) {
+  const cut = unit.part.indexOf('=>');
+  return cut === -1 ? { owner: unit.object_name, method: unit.part.toUpperCase() } : { owner: unit.part.slice(0, cut).toUpperCase(), method: unit.part.slice(cut + 2).toUpperCase() };
+}
+
+/** The variable \`name\` of a scope, made once: { types }, every type it is declared with there, null for one that is no reference by name. */
+function declare(fact, scopeKey, name, type) {
+  if (!fact.scopes.has(scopeKey)) fact.scopes.set(scopeKey, new Map());
+  const names = fact.scopes.get(scopeKey);
+  if (!names.has(name)) names.set(name, { types: new Set() });
+  names.get(name).types.add(type);
+}
+
+let declaringUnit;
+let declaringClass;
+/** The structure a BEGIN OF opened: its components are named behind it. */
+let structure = [];
+for (const { at, unit, tokens, depths } of statements) {
+  if (unit !== declaringUnit) {
+    declaringUnit = unit;
+    declaringClass = undefined;
+    structure = [];
+  }
+  const fact = facts[at];
+  const [first, second, third] = [word(tokens, 0), word(tokens, 1), word(tokens, 2)];
+  if ((first === 'CLASS' && third === 'DEFINITION' && !['DEFERRED', 'LOAD', 'LOCAL'].includes(word(tokens, 3))) || (first === 'INTERFACE' && !['DEFERRED', 'LOAD', 'LOCAL'].includes(third))) {
+    declaringClass = second;
+    const from = find(tokens, depths, ['INHERITING']);
+    fact.classes.set(second, from === -1 ? {} : { parent: word(tokens, from + 2) });
+  } else if (first === 'ENDCLASS' || first === 'ENDINTERFACE') declaringClass = undefined;
+  if (first === undefined) continue;
+  const shared = ['declarations', 'event', 'module'].includes(unit.level);
+  const own = declaringClass !== undefined ? \`class \${declaringClass}\` : shared ? 'global' : \`unit \${unit.unit}\`;
+  const typed = typedIn(tokens);
+  if (first === 'METHODS' || first === 'CLASS-METHODS') {
+    for (const { name, type } of typed) declare(fact, \`method \${declaringClass}=>\${second}\`, name, type);
+    for (const { name } of parametersOf(tokens)) if (!typed.some((each) => each.name === name)) declare(fact, \`method \${declaringClass}=>\${second}\`, name, null);
+    continue;
+  }
+  if (DECLARING.has(first) && second === 'END' && third === 'OF') {
+    structure.pop();
+    continue;
+  }
+  const prefix = structure.map((name) => \`\${name}-\`).join('');
+  for (const { name, type } of typed) declare(fact, own, prefix + name, type);
+  if (DECLARING.has(first) && second === 'BEGIN' && third === 'OF' && word(tokens, 3) !== undefined) structure.push(word(tokens, 3));
+  if (DECLARING.has(first) && isKeyword(tokens)) continue;
+  for (const name of variablesIn(tokens, depths).declared) if (!typed.some((each) => each.name === name)) declare(fact, own, name, null);
+}
+
+/**
+ * The variable \`name\` as a class of the object \`at\` declares it, or a class
+ * it inherits from; \`known\` false where the corpus does not hold the
+ * definition of one of them.
+ */
+function attributeOf(at, className, name) {
+  const passed = new Set();
+  let [place, owner] = [at, className];
+  while (owner !== undefined && !passed.has(owner)) {
+    passed.add(owner);
+    if (!facts[place].classes.has(owner)) place = objectAt.get(\`CLAS \${owner}\`);
+    const declared = place === undefined ? undefined : facts[place].classes.get(owner);
+    if (declared === undefined) return { known: false };
+    const variable = facts[place].scopes.get(\`class \${owner}\`)?.get(name);
+    if (variable !== undefined) return { known: true, variable };
+    owner = declared.parent;
+  }
+  return { known: true };
+}
+
+/** The variable the reference \`path\` of \`unit\` is, by the rules of its scope: local, of the class, of the program. Undefined where the code read does not tell. */
+function variableOf(at, unit, path) {
+  if (path === undefined) return undefined;
+  const { scopes } = facts[at];
+  const method = unit.level === 'method' ? methodOf(unit) : undefined;
+  if (path.length === 3) {
+    const owner = path[1] === '=>' ? path[0] : path[0] === 'ME' ? method?.owner : undefined;
+    return owner === undefined ? undefined : attributeOf(at, owner, path[2]).variable;
+  }
+  if (path.length !== 1) return undefined;
+  const [name] = path;
+  const local = scopes.get(\`unit \${unit.unit}\`)?.get(name);
+  if (local !== undefined) return local;
+  if (method !== undefined) {
+    const parameter = scopes.get(\`method \${method.owner}=>\${method.method}\`)?.get(name);
+    if (parameter !== undefined) return parameter;
+    const { known, variable } = attributeOf(at, method.owner, name);
+    if (variable !== undefined || !known) return variable;
+  }
+  return scopes.get('global')?.get(name);
+}
+
+/** The one type a variable is declared with as a reference, undefined where there is none or more than one. */
+const typeOf = (variable) => (variable?.types.size === 1 ? ([...variable.types][0] ?? undefined) : undefined);
+
+/** The calls of CL_EXITHANDLER that fill a variable: what makes a method call through it one of a classic BAdI. */
+for (const { at, unit, tokens, depths, again } of statements) {
+  if (again || word(tokens, 0) === undefined) continue;
+  for (const { kind, handle, badi, dynamic } of enhancementsIn(tokens, depths)) {
+    const variable = kind === 'classic badi' ? variableOf(at, unit, handle) : undefined;
+    if (variable !== undefined) variable.exits = [...(variable.exits ?? []), { badi: badi ?? null, dynamic }];
+  }
+}
+
+/** The rows of a statement's calls into enhancements: each BAdI by its name where the code proves it, else a gap. */
+function enhancementRows(statement) {
+  const { at, unit, tokens, depths } = statement;
+  for (const { kind, handle, badi, dynamic, ...columns } of enhancementsIn(tokens, depths)) {
+    if (kind === 'customer function') {
+      row('enhancement_calls', statement, { kind, ...columns, ...(dynamic ? { dynamic } : {}) });
+      continue;
+    }
+    const variable = variableOf(at, unit, handle);
+    const type = typeOf(variable);
+    const shown = { handle: handle?.join('') ?? null };
+    let name = badi;
+    let unnamed = dynamic === true && badi === null;
+    let why;
+    if (kind === 'classic call') {
+      if (variable?.exits === undefined) continue;
+      const names = new Set(variable.exits.map((exit) => exit.badi));
+      name = names.size === 1 ? [...names][0] : null;
+      unnamed = name === null && variable.exits.every((exit) => exit.dynamic);
+      why = 'the code gives its instance for no BAdI by name, or for more than one';
+    } else if (kind === 'classic badi') why = 'EXIT_NAME is not given: the system finds the BAdI by the interface of the instance';
+    else if (name === undefined) {
+      name = type === 'CL_BADI_BASE' ? null : (type ?? null);
+      why = type === undefined ? \`\${shown.handle} is not declared once as TYPE REF TO a BAdI in the code read\` : \`\${shown.handle} is a reference to any BAdI\`;
+    }
+    const classic = kind.startsWith('classic');
+    row('enhancement_calls', statement, {
+      kind: kind === 'classic call' ? 'classic badi call' : kind,
+      badi: name ?? null,
+      ...(classic ? { interface: type ?? null } : {}),
+      ...shown,
+      ...columns,
+      ...(dynamic || unnamed ? { dynamic: true } : {}),
+    });
+    if ((name ?? null) === null && !unnamed) gapAt(statement, 'badi_unknown', \`the BAdI is not known: \${why}\`);
+  }
+}
 
 let event;
 let unitNow;
@@ -13579,6 +14139,9 @@ for (const statement of statements) {
   if (authorization !== undefined) row('authorizations', statement, authorization);
   const external = externalOf(tokens, depths);
   if (external !== undefined) row('external_calls', statement, external);
+  const called = functionOf(tokens, depths);
+  if (called !== undefined) row('function_calls', statement, called);
+  enhancementRows(statement);
   const screen = screenOf(tokens);
   if (screen !== undefined) row('screens', statement, screen);
   if (['IF', 'ELSEIF', 'CASE', 'CHECK'].includes(first) && isKeyword(tokens)) row('conditions', statement, { kind: first });
@@ -13687,13 +14250,14 @@ const COLUMNS = {
   messages: 'class, type, number; class_from where the statement names no class; free_text for a text given in place of a message',
   authorizations: 'authorization_object; fields, each { id, field } with the value as written or { id, dummy }; for_user',
   external_calls: 'kind (RFC, asynchronous RFC, background RFC, new task, update task, submit, transaction); target; destination, or destination_from the variable that holds it',
+  function_calls: 'name; destination, or destination_from the variable that holds it; mode (in update task, starting new task, in background); a call with a destination or a mode is also in external_calls',
+  enhancement_calls: 'kind (get badi, call badi, classic badi: CL_EXITHANDLER=>GET_INSTANCE, classic badi call: a method called through such an instance, customer function); badi: the name of the BAdI, null where the code does not prove it; handle: its variable; method; filters, each { filter, value }, filter_table, context of GET BADI; badi_from: the variable that holds the name; interface: the one the variable of a classic BAdI refers to; number of a customer function',
   outputs: 'kind (list, alv, file, form, mail, idoc, log, print); target; a list has one row per unit and include, at its first WRITE, ULINE or SKIP, lines naming them all',
   flow: 'event, in the order a report runs through its events; calls: what the event calls by itself, each { call, name, program, line }, include where it is another',
   conditions: 'kind (IF, ELSEIF, CASE, CHECK)',
   screens: 'kind (call screen, call selection screen, set screen, leave to screen, PBO module, PAI module); name: the number of the screen or the name of the module',
 };
 
-const objectAt = new Map(ids.map((id, at) => [id, at]));
 /** A table's rows object by object, include by include, line by line; the flow by the order of its events. */
 for (const table of TABLES) {
   const order = new Map(
@@ -13756,12 +14320,14 @@ const HOLDS = {
   messages: 'the messages with class, type and number',
   authorizations: 'the authorization checks with object, fields and values',
   external_calls: 'the calls outside: RFC, SUBMIT, transactions, update task',
+  function_calls: 'every call of a function module, from any unit',
+  enhancement_calls: 'the places where code of others can change what the program does: BAdIs, new and classic, and customer functions',
   outputs: 'what is put out: lists, ALV, files, forms, mail, IDocs',
   flow: 'the events in their order, each with what it calls',
   conditions: 'every IF, ELSEIF, CASE and CHECK: where a business rule may be',
   screens: 'the screens called and the PBO and PAI modules',
 };
-const KIND = { data: 'access', messages: 'class', authorizations: 'authorization_object', flow: undefined };
+const KIND = { data: 'access', function_calls: 'name', messages: 'class', authorizations: 'authorization_object', flow: undefined };
 const stored = filled.map((table, at) => ({
   table,
   holds: HOLDS[table],
@@ -30433,6 +30999,12 @@ columns, macros?, rows }\`, one row a line. Every row has \`object\`, \`unit\`, 
   \`{ id, dummy: true }\`;
 - \`external_calls\` — RFC with its \`destination\`, background and new tasks, update task, \`SUBMIT\`,
   transactions;
+- \`function_calls\` — every \`CALL FUNCTION\`, from any unit: \`name\`, \`destination\` where given, \`mode\`
+  (\`in update task\`, \`starting new task\`, \`in background\`); one with either is in \`external_calls\` too;
+- \`enhancement_calls\` — where code of others can change what the program does: \`GET BADI\`, \`CALL BADI\`,
+  \`CL_EXITHANDLER=>GET_INSTANCE\` and the methods called through its instance, \`CALL CUSTOMER-FUNCTION\`:
+  \`badi\` where the code proves the name (the declaration of the handle, a literal \`EXIT_NAME\`), else null
+  and a gap; \`handle\`, \`method\`, \`filters\`, \`interface\` of a classic BAdI, \`number\` of a customer function;
 - \`outputs\` — lists, ALV, files, forms, mail, IDocs, logs, print, by their statement or by a known
   function module or class of SAP; a list is one row per unit, \`lines\` naming each \`WRITE\`;
 - \`flow\` — the events in the order a report runs through them, \`calls\` what each calls by itself;

@@ -144,14 +144,10 @@ describe('GetObjectOutline: view parts', () => {
       OUTLINE,
       `[1] GET ${PROGRAM}?version=active`,
       `[1] GET ${INCLUDE}?version=active`,
-      NAV(`${PROGRAM}#type=PROG%2FPN;name=LIF`, 2),
+      // A form, a module and a local interface's definition are located by
+      // their statement in the include read above (adt-code-analyzer 0.3.0):
+      // only the local class and its method are navigated.
       NAV(`${PROGRAM}#type=PROG%2FPL;name=LCL`, 2),
-      NAV(`${PROGRAM}#type=PROG%2FPU;name=CALC`, 2),
-      NAV(
-        `${INCLUDE}?context=%2fsap%2fbc%2fadt%2fprograms%2fprograms%2fzprog#type=PROG%2FPU;name=INC_FORM`,
-        2,
-      ),
-      NAV(`${PROGRAM}#type=PROG%2FPM;name=USER_COMMAND`, 2),
       NAV(`${PROGRAM}#type=PROG%2FPLM;name=LCL${'%20'.repeat(27)}GO`, 2),
     ]);
     const byName = (name: string) =>
@@ -328,11 +324,25 @@ describe('GetObjectOutline: view parts', () => {
   });
 
   it('one refused element answers its refusal, the others their interfaces', async () => {
-    const answer = await outline(world({ navigation: ['CALC'] }), {
+    // A form whose include holds no `FORM calc` statement is navigated
+    // (adt-code-analyzer 0.3.0's fallback), and SAP refuses that navigation.
+    const connection = world({
+      navigation: ['CALC'],
+      texts: {
+        [PROGRAM]: fixture('zprog.abap.txt')
+          .split('FORM calc USING')
+          .join('FORM calc_moved USING'),
+      },
+    });
+    const answer = await outline(connection, {
       ...PROG,
       view: 'parts',
       element_types: ['PROG/PU', 'PROG/PM'],
     });
+    assert.deepStrictEqual(
+      connection.lines().filter((each) => each.includes('POST')),
+      [NAV(`${PROGRAM}#type=PROG%2FPU;name=CALC`, 2)],
+    );
     const calc = answer.payload.elements.find(
       (each: { name: string }) => each.name === 'CALC',
     );

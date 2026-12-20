@@ -20,6 +20,7 @@ import type { AnswerObject, JsonObject } from '../json';
 import {
   type ExpandedSourcePart,
   type FullAddressSchema,
+  type IncludeText,
   type ItemError,
   identity,
   type LocatedSourcePart,
@@ -428,6 +429,7 @@ export type ElementSources = (
       | z.infer<typeof ExpandedSourcePart>
     )[];
     errors: ItemError[];
+    includes: z.infer<typeof IncludeText>[];
   }>
 >;
 
@@ -455,7 +457,8 @@ async function elementSources(
         : [{ index, target: { address } }];
     },
   );
-  if (targets.length === 0) return { parts: [], part_errors: [] };
+  if (targets.length === 0)
+    return { parts: [], part_errors: [], include_texts: [] };
   await once.together(
     targets.flatMap(({ target }) =>
       'address' in target ? [target.address.include] : [],
@@ -464,7 +467,11 @@ async function elementSources(
   );
   const sources = await read(once.analyzer, object, targets, version, outline);
   return sources.kind === 'ok'
-    ? { parts: sources.value.parts, part_errors: sources.value.errors }
+    ? {
+        parts: sources.value.parts,
+        part_errors: sources.value.errors,
+        include_texts: sources.value.includes,
+      }
     : {
         source_refused: locatedError(
           sources,

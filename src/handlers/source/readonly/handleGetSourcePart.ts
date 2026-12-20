@@ -65,6 +65,7 @@ import { moduleGroupOf } from '../../../lib/strategies/functionModuleGroup';
 import {
   type ExpandedSourcePart,
   GetSourcePartSchema,
+  type IncludeText,
   type ItemError,
   type LocatedSourcePart,
   listingStructure,
@@ -693,7 +694,13 @@ export async function sourcesOfElements(
   }[],
   version: AdtReadVersion,
   outline: SourceOutline,
-): Promise<Located<{ parts: PartRecord[]; errors: ItemError[] }>> {
+): Promise<
+  Located<{
+    parts: PartRecord[];
+    errors: ItemError[];
+    includes: z.infer<typeof IncludeText>[];
+  }>
+> {
   const located = await locatedParts(
     analyzer,
     object,
@@ -718,7 +725,32 @@ export async function sourcesOfElements(
     if (record.kind === 'part') parts.push(record.part);
     else if (record.kind === 'error') errors.push(record.error);
   }
-  return { kind: 'ok', value: { parts, errors } };
+  return {
+    kind: 'ok',
+    value: { parts, errors, includes: includeTexts(located.parts) },
+  };
+}
+
+/**
+ * Each include the located parts were read from, once, in order: its whole
+ * text as the analyzer read it (LF line ends, as a whole source read
+ * answers it) and the `etag` SAP sent with it — so a caller that wants the
+ * whole include need not read it again.
+ */
+function includeTexts(
+  parts: readonly Located<LocatedPart>[],
+): z.infer<typeof IncludeText>[] {
+  const texts = new Map<string, z.infer<typeof IncludeText>>();
+  for (const each of parts) {
+    if (each.kind !== 'ok' || texts.has(each.value.include)) continue;
+    const { include, etag, text } = each.value;
+    texts.set(include, {
+      include,
+      ...(etag === undefined ? {} : { etag }),
+      text: withLfLineEnds(text),
+    });
+  }
+  return [...texts.values()];
 }
 
 async function readSourcePart(

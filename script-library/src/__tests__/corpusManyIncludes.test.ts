@@ -2,7 +2,11 @@
  * How the corpus reads programs in many includes, in each set, over the
  * served reads: the sources of a large one go over every key, each once; a
  * small one is read in the requests one key sends; what is stored is the
- * same on one key.
+ * same on one key. An include holding a unit (a FORM) comes whole with the
+ * units outline (`include_texts`) and is not read again, so the programs
+ * whose reads are counted here hold none; one that does is read in its
+ * outline alone, and stores what it stores when the outline carries no
+ * include.
  *
  * Runs in the unit suite: the scripts in a real QuickJS, SAP played by a
  * connection in this process.
@@ -12,6 +16,7 @@ import { describe, it } from 'node:test';
 import type {
   JsonObject,
   JsonValue,
+  McpResult,
 } from '../../../script-runs/src/runner/wire';
 import { FixtureServer, type RecordedCall } from './fixtures/analysisCorpus';
 import { largePrograms } from './fixtures/largeProgram';
@@ -58,17 +63,67 @@ class RefusingServer extends FixtureServer {
   }
 }
 
+/**
+ * The served reads with the units outline carrying no include
+ * (`include_texts` taken out of its text and its structured part): the
+ * server before the outline carried them.
+ */
+/** `value` when it is a JSON object, else undefined. */
+function objectIn(value: JsonValue | undefined): JsonObject | undefined {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? value
+    : undefined;
+}
+
+/** `record` without its `include_texts`. */
+function uncarried(record: JsonObject): JsonObject {
+  const { include_texts: _carried, ...rest } = record;
+  return rest;
+}
+
+class CarryingNothing extends FixtureServer {
+  override async served(
+    name: string,
+    args: JsonValue,
+    session: number,
+  ): Promise<McpResult> {
+    const answer = await super.served(name, args, session);
+    if (name !== 'GetObjectOutline' && name !== 'HandlerGetPartial')
+      return answer;
+    const content = answer.content.map((entry) => {
+      const text = objectIn(entry)?.text;
+      if (typeof text !== 'string' || !text.startsWith('{')) return entry;
+      return {
+        ...objectIn(entry),
+        text: JSON.stringify(uncarried(JSON.parse(text))),
+      };
+    });
+    const inner = objectIn(answer.structuredContent?.answer);
+    const data = objectIn(inner?.data);
+    if (inner === undefined || data === undefined)
+      return { ...answer, content };
+    return {
+      ...answer,
+      content,
+      structuredContent: {
+        ...answer.structuredContent,
+        answer: { ...inner, data: uncarried(data) },
+      },
+    };
+  }
+}
+
 async function corpusOf(
   set: SetName,
   programs: Programs,
   bound = KEYS,
-  refused?: string,
+  served: typeof FixtureServer | string = FixtureServer,
 ) {
   const { connection, includes } = largePrograms(programs);
   const server =
-    refused === undefined
-      ? new FixtureServer(connection)
-      : new RefusingServer(connection, refused);
+    typeof served === 'string'
+      ? new RefusingServer(connection, served)
+      : new served(connection);
   const args: JsonObject = {
     objects: programs.map(({ name }) => ({ type: 'PROG', name })),
   };
@@ -116,7 +171,7 @@ for (const set of SETS) {
   describe(`analysis/${set}: programs in many includes`, () => {
     it('the sources of a large one go over every key evenly, each read once', async () => {
       const { server, includes } = await corpusOf(set, [
-        { name: 'ZLARGE', includes: 300 },
+        { name: 'ZLARGE', includes: 300, forms: 0 },
       ]);
       const read = byKey(server.calls, includeOf);
       assert.equal(read.size, KEYS);
@@ -150,7 +205,7 @@ for (const set of SETS) {
 
     it('a small one is read on one key: its outline, then its sources in one request', async () => {
       const { server, includes } = await corpusOf(set, [
-        { name: 'ZSMALL', includes: 2 * KEYS - 3 },
+        { name: 'ZSMALL', includes: 2 * KEYS - 3, forms: 0 },
       ]);
       assert.deepEqual([...byKey(server.calls, includeOf)], [[0, includes]]);
       assert.equal(server.calls.filter(sends).length, 1);
@@ -163,7 +218,7 @@ for (const set of SETS) {
 
     it('a few times as many sources as keys: each key it reads them on gets as many as the run has keys', async () => {
       const { server, includes } = await corpusOf(set, [
-        { name: 'ZMIDDLE', includes: 3 * KEYS - 2 },
+        { name: 'ZMIDDLE', includes: 3 * KEYS - 2, forms: 0 },
       ]);
       const read = byKey(server.calls, includeOf);
       assert.equal(read.size, 3);
@@ -174,6 +229,7 @@ for (const set of SETS) {
       const programs = Array.from({ length: KEYS + 1 }, (_each, at) => ({
         name: `ZMANY${String(at).padStart(2, '0')}`,
         includes: 2,
+        forms: 0,
       }));
       const { server, includes } = await corpusOf(set, programs);
       const outlines = server.calls
@@ -224,9 +280,9 @@ for (const set of SETS) {
 
     it('a large one among small ones: each small one on its key, then the large one’s sources over every key', async () => {
       const { server } = await corpusOf(set, [
-        { name: 'ZSMALA', includes: 4 },
-        { name: 'ZLARGE', includes: 300 },
-        { name: 'ZSMALB', includes: 5 },
+        { name: 'ZSMALA', includes: 4, forms: 0 },
+        { name: 'ZLARGE', includes: 300, forms: 0 },
+        { name: 'ZSMALB', includes: 5, forms: 0 },
       ]);
       const of = (program: string) =>
         server.calls.filter(
@@ -335,10 +391,31 @@ for (const set of SETS) {
       );
     });
 
+    it('includes holding units come with the units outline: none read again, the same store as without them', async () => {
+      const programs = [{ name: 'ZUNITS', includes: 120, forms: 2 }];
+      const carried = await corpusOf(set, programs);
+      const before = await corpusOf(set, programs, KEYS, CarryingNothing);
+      assert.deepEqual(byKey(carried.server.calls, includeOf).size, 0);
+      assert.equal(
+        [...byKey(before.server.calls, includeOf).values()].flat().length,
+        carried.includes.length,
+      );
+      assert.deepEqual(
+        {
+          answer: canonical(carried.server.resources, carried.answer),
+          resources: canonicalResources(carried.server.resources),
+        },
+        {
+          answer: canonical(before.server.resources, before.answer),
+          resources: canonicalResources(before.server.resources),
+        },
+      );
+    });
+
     it('several large ones: their sources together over the keys', async () => {
       const { server, includes } = await corpusOf(set, [
-        { name: 'ZLARGA', includes: 150 },
-        { name: 'ZLARGB', includes: 150 },
+        { name: 'ZLARGA', includes: 150, forms: 0 },
+        { name: 'ZLARGB', includes: 150, forms: 0 },
       ]);
       const read = byKey(server.calls, includeOf);
       assert.equal(read.size, KEYS);

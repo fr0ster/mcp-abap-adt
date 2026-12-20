@@ -49,7 +49,7 @@ import {
   includeReadOf,
   readingOnce,
 } from './heldReads';
-import { bufferedMembers, type ReadBufferScope } from './readBuffer';
+import { bufferedMembers, keepRead, type ReadBufferScope } from './readBuffer';
 import type { CodeAnalyzer, CodeAnalyzerFactory } from './types';
 
 /**
@@ -323,9 +323,11 @@ export interface OnceAnalyzer {
    * Reads those of `includes` not read yet in one ADT batch, for the
    * analyzer's calls that follow: it reads the includes it needs one after
    * another. What is not answered here — the one include left, a read refused
-   * with its whole envelope, a destination with no batch, the includes of a
-   * call with a read buffer (it revalidates each on its own) — the analyzer
-   * reads itself.
+   * with its whole envelope, a destination with no batch, and under a read
+   * buffer over HTTP an include the buffer holds (it revalidates on its own
+   * `ETag`, which an envelope cannot carry) or a class's own source (it
+   * stands on the class metadata) — the analyzer reads itself. Under a read
+   * buffer every answer read here is kept in it, as a read alone is.
    */
   together(includes: Iterable<string>, version: AdtReadVersion): Promise<void>;
 }
@@ -344,12 +346,24 @@ export function onceAnalyzerOf(context: HandlerContext): OnceAnalyzer {
   return {
     analyzer: factory((over) => readingOnce(members(over), held), connection),
     async together(includes, version) {
-      if (readBuffer !== undefined && !isRfcConnection(connection)) return;
+      // Over HTTP with a read buffer, an include it holds goes alone, sent
+      // with its `ETag` (an envelope refuses a conditional part), and a
+      // class's own source on the class metadata; every other read goes
+      // here and its answer is kept in the buffer as a read alone keeps it.
+      const buffer =
+        readBuffer !== undefined && !isRfcConnection(connection)
+          ? readBuffer
+          : undefined;
       const reads = new Map<string, IncludeRead>();
       for (const include of includes) {
         const read = includeReadOf(include, version);
-        if (read !== undefined && !held.sources.has(read.key))
-          reads.set(read.key, read);
+        if (read === undefined || held.sources.has(read.key)) continue;
+        if (
+          buffer !== undefined &&
+          (read.reader === 'class' || buffer.source(read.key) !== undefined)
+        )
+          continue;
+        reads.set(read.key, read);
       }
       if (reads.size < 2) return;
       const asked = [...reads.values()];
@@ -370,8 +384,9 @@ export function onceAnalyzerOf(context: HandlerContext): OnceAnalyzer {
             // Refused by itself, a read is answered; refused with its
             // envelope, or not sent, it is not.
             const own = !envelope.failed && unsent?.has(at) !== true;
-            if (result.value.ok || own)
-              held.sources.set(read.key, result.value);
+            if (!result.value.ok && !own) continue;
+            held.sources.set(read.key, result.value);
+            if (buffer !== undefined) keepRead(buffer, read.key, result.value);
           }
         },
         async () => {},

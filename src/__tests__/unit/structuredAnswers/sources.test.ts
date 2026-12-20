@@ -44,7 +44,12 @@ import { corpusBody } from '../../helpers/adtCorpus';
 import { assertMatchObject } from '../../helpers/assertions';
 import { recordingConnection } from '../../helpers/recordingConnection';
 import { repositoryRoot } from '../../helpers/repoRoot';
-import { CLASS_MAIN, fixture, world } from '../../helpers/sourcePartsWorld';
+import {
+  CLASS_MAIN,
+  fixture,
+  PROGRAM,
+  world,
+} from '../../helpers/sourcePartsWorld';
 import {
   assertMediumText,
   assertTerseText,
@@ -95,6 +100,12 @@ function typedParts<A extends { kind: string; data?: unknown }>(
     'parts' in answer.data
   );
 }
+
+/** The program's text with `statement`'s name moved: its include then holds no statement of that element. */
+const movedStatement = (statement: string): string =>
+  fixture('zprog.abap.txt')
+    .split(statement)
+    .join(statement.replace(' ', ' moved_'));
 
 function expectLegacy(key: string, result: McpResult) {
   const expected = jsonAt(legacy, key);
@@ -510,8 +521,15 @@ it('kinds and compact index count the filtered elements; parts errors link to in
   assert.equal(firstIndexed.data.view, 'index');
   assert.equal(firstIndexed.data.elements[0]?.ref, undefined);
   assert.equal(firstIndexed.data.elements[0]?.address, undefined);
+  // A form whose include holds no FORM statement of its name is navigated
+  // (adt-code-analyzer 0.3.0), and SAP refuses that navigation.
   const parts = await handleGetObjectOutline(
-    { connection: world({ navigation: ['CALC'] }) },
+    {
+      connection: world({
+        navigation: ['CALC'],
+        texts: { [PROGRAM]: movedStatement('FORM calc USING') },
+      }),
+    },
     { ...program, view: 'parts', element_types: ['PROG/PU'] },
   );
   expectLegacy('parts-refusal', parts);
@@ -570,7 +588,12 @@ it('source part range, mixed failures and call refusal retain indices and hash',
         { address: { type: 'PROG/PU', name: 'NOWHERE' } },
       ],
     },
-    world({ navigation: ['USER_COMMAND'] }),
+    // A module whose include holds no MODULE statement of its name is
+    // navigated (adt-code-analyzer 0.3.0), and SAP refuses that navigation.
+    world({
+      navigation: ['USER_COMMAND'],
+      texts: { [PROGRAM]: movedStatement('MODULE user_command INPUT') },
+    }),
   );
   expectLegacy('mixed-targets', multi.result);
   assert.ok(typedParts(multi.answer));

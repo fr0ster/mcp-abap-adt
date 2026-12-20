@@ -455,6 +455,11 @@ const codeAnalyzer: CodeAnalyzerFactory = (client, connection) =>
 const exporter = new HandlerExporter({ systemType: "onprem", codeAnalyzer });
 ```
 
+A scanner written from scratch, not spread from `blockEndScanner`, must also answer
+`openings(text)` (adt-code-analyzer 0.3.0): the statements that open a form, a dialog module
+or a local interface's definition, by which those elements are located in their include
+without a navigation. Answering `[]` keeps 0.2.x's behaviour — every such element navigated.
+
 The contract (`CodeAnalyzer`: `outline`, `resolve`, `part`, `interfaces`, and the optional
 `expand`: an analyzer without it keeps today's `crosses_include`, SOURCE_PARTS §4.6) and
 the factory type are exported from `@mcp-abap-adt/lib/embeddable`; each

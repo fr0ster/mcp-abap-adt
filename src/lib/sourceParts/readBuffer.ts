@@ -309,15 +309,32 @@ function keptReader<TConfig, TRequired extends keyof TConfig & string>(
         buffer.keep(key, { kind: 'source', kept: held });
         return held.response;
       }
-      const etag = etagOf(result.value);
-      keepOrDrop(
-        buffer,
-        key,
-        etag === undefined ? undefined : sourceEntry(answer, etag),
-      );
+      keepRead(buffer, key, answer);
       return answer;
     },
   };
+}
+
+/**
+ * Keep `answer` — a source read sent whole, alone or in an envelope — under
+ * `key` as an include-like reader keeps its `200`: with the `ETag` it came
+ * with, or the key emptied when it carries none, is not text or failed.
+ */
+export function keepRead(
+  buffer: ReadBufferScope,
+  key: string,
+  answer: IAdtResponse<IAdtWireResponse>,
+): void {
+  if (!answer.ok || answer.getResult().notModified === true) {
+    buffer.drop(key);
+    return;
+  }
+  const etag = etagOf(answer.getResult().value);
+  keepOrDrop(
+    buffer,
+    key,
+    etag === undefined ? undefined : sourceEntry(answer, etag),
+  );
 }
 
 /** A class metadata answer of this call, and the `ETag` it was asked with. */

@@ -36,9 +36,11 @@ anything is sent (`not_served_on_legacy`).
    `detail: full`, with `target_index` the element's index in `elements`, and
    `part_errors` for the elements refused. A definition is left out: its text
    is its interface. Where no source could be read, `source_refused` says why
-   and the view is kept. One call with `source_of` reads the outline, each
-   include and each position once; a view and a `GetSourcePart` after it read
-   them twice.
+   and the view is kept. `include_texts` hands back each include the parts
+   were read from, once, whole (`include`, `etag`, `text`), so the code
+   outside the units needs no second read of it. One call with `source_of`
+   reads the outline, each include and each position once; a view and a
+   `GetSourcePart` after it read them twice.
 3. **Part.** `GetSourcePart` takes `targets`, each an `address` the parts view
    answered or its `ref`, and answers each element's whole lines as SAP holds
    them — at the default `detail: terse` under one head line (its include,

@@ -196,7 +196,8 @@ describe('GetSourcePart: the parts', () => {
     assert.deepStrictEqual(connection.lines(), [
       OUTLINE,
       SOURCE(PROGRAM),
-      NAV(1, `${PROGRAM}#type=PROG%2FPU;name=CALC`),
+      // The form is located by its FORM statement in the program's text
+      // read above (adt-code-analyzer 0.3.0); the local class is navigated.
       NAV(1, `${PROGRAM}#type=PROG%2FPL;name=LCL`),
       SOURCE(INCLUDE),
     ]);
@@ -254,7 +255,16 @@ describe('GetSourcePart: the parts', () => {
   });
 
   it("one target's refusal beside the others' answers: SAP refusing its navigation, a short form with no match", async () => {
-    const connection = world({ navigation: ['USER_COMMAND'] });
+    // A module whose include holds no `MODULE user_command` statement is
+    // navigated (adt-code-analyzer 0.3.0's fallback), and SAP refuses it.
+    const connection = world({
+      navigation: ['USER_COMMAND'],
+      texts: {
+        [PROGRAM]: fixture('zprog.abap.txt')
+          .split('MODULE user_command INPUT.')
+          .join('MODULE user_command_moved INPUT.'),
+      },
+    });
     const answer = await call(connection, {
       ...PROG,
       targets: [
@@ -270,6 +280,10 @@ describe('GetSourcePart: the parts', () => {
     assert.equal(missing.kind, 'refusal');
     assert.equal(missing.code, 'not_found');
     assert.equal(form.kind, 'part');
+    assert.deepStrictEqual(
+      connection.lines().filter((each) => each.includes('POST')),
+      [NAV(1, `${PROGRAM}#type=PROG%2FPM;name=USER_COMMAND`)],
+    );
   });
 
   it('a local interface method: not_readable informational by its type, no request', async () => {

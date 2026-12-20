@@ -164,7 +164,16 @@ describe('GetObjectOutline: source_of', () => {
       'a program whose local class and form cannot be placed',
       PROG,
       PROG_UNITS,
-      { navigation: ['LCL', 'CALC'] },
+      // A form whose include holds no FORM statement of its name is
+      // navigated (adt-code-analyzer 0.3.0), and SAP refuses it.
+      {
+        navigation: ['LCL', 'CALC'],
+        texts: {
+          [PROGRAM]: fixture('zprog.abap.txt')
+            .split('FORM calc USING')
+            .join('FORM calc_moved USING'),
+        },
+      },
     ],
   ] as const) {
     it(`${name}: the parts GetSourcePart answers for the same elements, nothing asked twice`, async () => {
@@ -176,14 +185,42 @@ describe('GetObjectOutline: source_of', () => {
       });
       const expected = await afterTheView(args, types, refusals);
       assert.equal(answer.isError, false);
-      const { parts, part_errors, ...view } = answer.data;
+      const { parts, part_errors, include_texts, ...view } = answer.data;
       assert.ok(parts.length > 0);
       assert.deepStrictEqual(parts, expected.parts);
       assert.deepStrictEqual(part_errors, expected.errors);
       assert.deepStrictEqual(view, expected.view);
+      // Each include a part was read from, once, whole: every part is its
+      // lines, with its etag.
+      const texts: { include: string; etag?: string; text: string }[] =
+        include_texts;
+      const located: {
+        kind: string;
+        include: string;
+        etag?: string;
+        first_line: number;
+        last_line: number;
+        text: string;
+      }[] = parts.filter((each: { kind: string }) => each.kind === 'part');
+      assert.deepStrictEqual(
+        texts.map((each) => each.include),
+        [...new Set(located.map((each) => each.include))],
+      );
+      for (const part of located) {
+        const whole = texts.find((each) => each.include === part.include);
+        assert.equal(whole?.etag, part.etag);
+        assert.equal(
+          whole?.text
+            .split('\n')
+            .slice(part.first_line - 1, part.last_line)
+            .join('\n'),
+          part.text,
+        );
+      }
+      assert.deepStrictEqual(answer.payload.include_texts, include_texts);
       assert.equal(
         parts.some((each: { kind: string }) => each.kind === 'expanded'),
-        'texts' in refusals,
+        name.includes('crosses an INCLUDE'),
       );
       assert.deepStrictEqual(answer.payload.parts, parts);
       assert.deepStrictEqual(answer.payload.part_errors, part_errors);

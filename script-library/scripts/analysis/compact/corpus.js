@@ -1067,6 +1067,28 @@ async function readShared(reads, keysOf = () => parallel) {
   return Promise.all(reads.map(({ id }) => asked.get(id)));
 }
 
+/** A source read's answer as `sourceIn` reads it: the text a units outline carried. */
+const carriedAnswer = (text) => ({ isError: false, content: [], structuredContent: { answer: { kind: 'answer', data: { source: text } } } });
+
+/**
+ * `outline`, the units outline of `object`, with the sources it carries held
+ * in `asked`: the outline call answers each include it read the units from
+ * once, whole (`include_texts`), so the read `sourcesOf` asks for it — an
+ * include's, the program's own source — is not sent again. A source it does
+ * not carry is read as before.
+ */
+function carriedBy(object, outline) {
+  const own = object.type === 'PROG/P' ? `${addressAt('programs/programs', object.name)}/source/main` : undefined;
+  for (const { include, text } of outline.include_texts ?? []) {
+    const address = String(include).split('?')[0];
+    const parts = address.split('/');
+    const isInclude = parts.at(-1) === 'main' && parts.at(-2) === 'source' && parts.at(-4) === 'includes' && (parts.at(-5) === 'programs' || parts.at(-6) === 'groups');
+    const id = isInclude ? `include ${includeName(address)}` : address.toLowerCase() === own ? `${object.type} ${object.name}` : undefined;
+    if (id !== undefined && !asked.has(id)) asked.set(id, Promise.resolve(carriedAnswer(text)));
+  }
+  return outline;
+}
+
 /** L<group>U, a namespace kept before the L: the start of the includes SAP writes for a function group's modules. */
 const modulePrefix = (group) => `${topOfGroup(group).slice(0, -3)}U`;
 
@@ -1145,7 +1167,7 @@ const refusedIn = (outline) =>
 /** The outline of `object` with its units: { read }, or { failed }, why it has none. */
 async function outlineRead(object, key) {
   try {
-    return { read: await outlineOf(object, key, true) };
+    return { read: carriedBy(object, await outlineOf(object, key, true)) };
   } catch (error) {
     return { failed: String(error?.message ?? error) };
   }
@@ -1312,7 +1334,7 @@ function restOf(text, held) {
 async function readObject(object, key, follow = false, before = undefined) {
   const main = object.type.slice(0, 4);
   if (before?.failed !== undefined) throw new Error(before.failed);
-  const outline = before?.read ?? (await outlineOf(object, key, true));
+  const outline = before?.read ?? carriedBy(object, await outlineOf(object, key, true));
   const { sources, modules } = await readSources(object, outline, key);
   const objectResource = {
       object_type: object.type,

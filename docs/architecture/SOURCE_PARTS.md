@@ -397,7 +397,7 @@ when a target of the call needs it; nothing else is requested.
 | Target | Outline | Link-include source before the envelope | In the navigation envelope | Source `GET` after it |
 |---|---|---|---|---|
 | a class's or an interface's element (position) | by address or short form | — | no | its include |
-| form (`PU`), dialog module (`PM`), local interface (`PN`) | by address or short form | — | yes, without a body | the include SAP answered (it must be the address's) |
+| form (`PU`), dialog module (`PM`), local interface (`PN`) definition | by address or short form | yes, its link include: the element is located by its statement there (`FORM`, `MODULE`, `INTERFACE … DEFINITION`) — adt-code-analyzer 0.3.0 | only when that include holds no such statement of its name, or more than one: then without a body | the include SAP answered (it must be the address's); none when located by its statement |
 | local class (`PL`), `definition` side | by address or short form | yes, its link include | yes, with that source as the body; when that answer's line is not `CLASS <name> DEFINITION`, once more **without** the body, in a second envelope after the source `GET`s that show it | the include SAP named in the answer used (the link include already read) |
 | local class (`PL`), `implementation` side | by address or short form | yes, its link include | yes, with that source as the body; when that answer's line is not `CLASS <name> IMPLEMENTATION`, once more **without** the body, in the second envelope | the include SAP named in the answer used |
 | local method (`PLM`), canonical address or `ref` | by address | — | yes, without a body; and, when an outline is in use, every other provisional element of its `type`, `name`, `scope` and `side` (its siblings), also when a filter excluded them, so a shared canonical address is seen (a read by `ref` alone has no outline and no siblings) | `address.include` |
@@ -414,7 +414,7 @@ when a target of the call needs it; nothing else is requested.
 | `resolve` | one envelope with the provisional candidates of its short forms and their siblings, without a body; nothing else. Two elements that resolve to one canonical address are both `duplicate_address`, whether or not a filter or the short form kept both |
 | `part` | (1) the outline, once, when any target needs it; (3) the link-include sources the target table names; (4) **one** envelope with every navigation the target table names, a short form's provisional candidates among them (each answer kept as its start); (5) one source `GET` per distinct include not yet read; (4b) only when a local class side's first answer is not that side (`DEFINITION` or `IMPLEMENTATION`): a second envelope with those navigated without a body, then (5b) the source `GET` of each include those answers name not yet read; (6) locating and checking, no request. An answer in another include than the target's is that target's refusal and adds no request |
 | `expand` | the analyzer's, after `part` refused a target `crosses_include` (§4.6) |
-| `interfaces` (the outline given) | (3) the link-include sources of every local class whose definition is needed (a kept local class, or the class of a kept local method, also when the filter excluded it); (4) one envelope: kept forms and modules; kept local interfaces and the interface of each kept local interface method; kept local classes and the class of each kept local method, with their sources as the body (and the second envelope without the body, (4b) and (5b) of `part`, for those whose first answer is not the definition); each kept local method and its provisional siblings (same `type`, `name`, `scope`, `side`, also when filtered out); (5) one source `GET` per distinct include not yet read, a class's and an interface's definition-block includes among them. Events, function modules and other informational elements add nothing; a call that keeps only those makes no request |
+| `interfaces` (the outline given) | (3) the link-include sources of every local class whose definition is needed (a kept local class, or the class of a kept local method, also when the filter excluded it), and of every kept form, module and local interface (each located by its statement there, adt-code-analyzer 0.3.0); (4) one envelope, sent only when something is left to navigate: a kept form, module or local interface whose link include holds no statement of its name or more than one; kept local classes and the class of each kept local method, with their sources as the body (and the second envelope without the body, (4b) and (5b) of `part`, for those whose first answer is not the definition); each kept local method and its provisional siblings (same `type`, `name`, `scope`, `side`, also when filtered out); (5) one source `GET` per distinct include not yet read, a class's and an interface's definition-block includes among them. Events, function modules and other informational elements add nothing; a call that keeps only those makes no request |
 
 ### 4.6 The expanded read of a handler
 
@@ -565,7 +565,13 @@ checked before it is used:
    function group, the analyzer reads the group's outline for its includes, then the outline of
    one include, which answers the whole group (§2).
 2. **Find the start.** Navigation on the element's link gives its start line, **except for an
-   event**, which is never navigated (§2, 2026-11-29: SAP's handler dumps or refuses on events).
+   event**, which is never navigated (§2, 2026-11-29: SAP's handler dumps or refuses on events),
+   **and except for a form (`PU`), a dialog module (`PM`) and a local interface's definition
+   (`PN`)** (adt-code-analyzer 0.3.0): each is located by its statement (`FORM <name>`,
+   `MODULE <name>`, `INTERFACE <name>` opening the definition) in the include its link names,
+   which is read anyway for its text. Only where that include holds no such statement of its
+   name, or more than one, is the element navigated, as before. A local class (`PL`, both sides)
+   and a local method (`PLM`) are always navigated.
    For a local method, the link is the `implementationIdentifier` (a function group's definition
    link is refused on both systems; onprem a program's two links are one href). The include is
    the answer's, which may be another include of the object than the link's. The start is then
@@ -791,8 +797,9 @@ called, without reading any of them:
 | Element | Its interface | Where it comes from |
 |---|---|---|
 | a class's or an interface's method | its signature: its declaration (`definitionBlock`) | SAP's position (§5.1); the include's source read for the text |
-| form (`PU`), dialog module (`PM`) | its opening statement, `FORM x USING … CHANGING ….` or `MODULE x INPUT.` | navigation gives the start; the scanner finds the statement's closing period |
-| local class (`PL`), local interface (`PN`) | its definition block: its methods' signatures and events, no bodies | navigation gives the start: a local class's with the include's source as the body (§5.2) |
+| form (`PU`), dialog module (`PM`) | its opening statement, `FORM x USING … CHANGING ….` or `MODULE x INPUT.` | the statement located in the include its link names (navigation only when that include holds none or several, §5.2); the scanner finds the statement's closing period |
+| local interface (`PN`) | its definition block: its methods' signatures and events, no bodies | located by its `INTERFACE` statement in the include its link names, as a form (§5.2) |
+| local class (`PL`) | its definition block: its methods' signatures and events, no bodies | navigation gives the start, with the include's source as the body (§5.2) |
 | local method (`PLM`), local interface method (`PNM`); a method of a local class in a global class's local include | its local class's (interface's) definition block, in the answer even when a filter kept the method alone | the container's, as the row above (in a global class's include: SAP's position) |
 | event (`PE`) | none | no read |
 | function module (`FUGR/FF`) | named in the group's outline; its interface is its own read | no read |
@@ -813,8 +820,9 @@ called, without reading any of them:
   the elements the filters keep, plus what they need: a kept method's class or interface, and a
   kept local method's same-named provisional siblings (so a shared canonical address is seen),
   even when the filters left those out. A class or an interface adds source reads and no navigation;
-  a program, an include or a function group adds one envelope; events and function modules add
-  nothing. A local method's first navigation sets its include (the include SAP names becomes its
+  a program, an include or a function group adds the link includes' source reads and one envelope
+  only when a local class, a local method, or a form, module or local interface not located by its
+  statement is left to navigate; events and function modules add nothing. A local method's first navigation sets its include (the include SAP names becomes its
   canonical address); for every other element, and for a local method already canonical, an
   answer in another include than the element's is that element's refusal.
 - **Each read once, the includes together (26.6.0).** The analyzer reads the includes a call of it
@@ -823,8 +831,16 @@ called, without reading any of them:
   `INCLUDE`. So the server gives the analyzer members that answer a source or a navigation already
   read in this tool call (`heldReads.ts`), and reads the includes the outline names for the kept
   elements in one ADT batch first (`onceAnalyzerOf`, `codeAnalyzer.ts`). What the batch did not
-  answer — a single include, a batch refused as a whole, a system without one, a call with a read
-  buffer, which revalidates each include on its own — the analyzer reads itself. An include known
+  answer — a single include, a batch refused as a whole, a system without one — the analyzer reads
+  itself. Under a read buffer over HTTP (the binaries make one by default) the includes the buffer
+  holds no entry for go in that batch and their answers are kept in the buffer, as a read alone
+  keeps them; an include the buffer holds goes alone, sent with its `ETag` (a batch refuses a
+  conditional part), and so does a class's own source, which stands on the class metadata.
+- **The includes it read, handed back (26.6.0).** With `source_of`, the parts view answers each
+  include its parts were read from once, whole, in `include_texts` (`{ include, etag?, text }`,
+  the text with LF line ends as a whole source read answers it), so a caller that wants the code
+  outside the units need not read the include again. It is part of the answer, not a resource:
+  no answer is cut or switched by size (§9), and a resource has a bound and needs a store. An include known
   only during the analysis is read then: the one a local class's methods turn out to be in (those
   found with the interfaces go together), the one an `INCLUDE` inside an event handler names. The
   answers are held for the one tool call; the next reads the system again.

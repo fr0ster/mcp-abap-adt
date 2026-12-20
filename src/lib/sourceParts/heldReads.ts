@@ -133,6 +133,8 @@ export function readingOnce(
 
 /** The read of one include link: the key its answer is held under, and the read. */
 export interface IncludeRead {
+  /** The reader it goes through: a class's own source stands on the class metadata, every other on its own `ETag`. */
+  readonly reader: keyof IncludeReaders;
   readonly key: string;
   read(sources: IncludeReaders): Promise<IAdtResponse<IAdtWireResponse>>;
 }
@@ -167,22 +169,26 @@ export function includeReadOf(
   const main = part === 'source' && inner === 'main' && rest.length === 0;
   if (main && under === 'oo/classes')
     return {
+      reader: 'class',
       key: keyOf('class', [name], version),
       read: (sources) => sources.class.read({ className: name }, version),
     };
   if (main && under === 'oo/interfaces')
     return {
+      reader: 'interface',
       key: keyOf('interface', [name], version),
       read: (sources) =>
         sources.interface.read({ interfaceName: name }, version),
     };
   if (main && under === 'programs/programs')
     return {
+      reader: 'program',
       key: keyOf('program', [name], version),
       read: (sources) => sources.program.read({ programName: name }, version),
     };
   if (main && under === 'programs/includes')
     return {
+      reader: 'include',
       key: keyOf('include', [name], version),
       read: (sources) => sources.include.read({ includeName: name }, version),
     };
@@ -196,6 +202,7 @@ export function includeReadOf(
     for (const [segment, reader] of Object.entries(local))
       if (segment === inner)
         return {
+          reader,
           key: keyOf(reader, [name], version),
           read: (sources) => sources[reader].read({ className: name }, version),
         };
@@ -212,6 +219,7 @@ export function includeReadOf(
     return undefined;
   if (part === 'includes')
     return {
+      reader: 'functionInclude',
       key: keyOf('functionInclude', [name, own], version),
       read: (sources) =>
         sources.functionInclude.read(
@@ -221,6 +229,7 @@ export function includeReadOf(
     };
   if (part === 'fmodules')
     return {
+      reader: 'functionModule',
       key: keyOf('functionModule', [name, own], version),
       read: (sources) =>
         sources.functionModule.read(

@@ -213,7 +213,8 @@ it('table and class: whole, ranged, empty, metadata and size keep one read, orig
         [read.field]: 'OBJECT',
         version: 'active',
         part: 'source',
-        source: 'A.\nB.',
+        // Numbered in the text; the typed record above keeps the bare lines.
+        source: '1: A.\n2: B.',
         start_line: 1,
         end_line: 2,
         line_count: 3,

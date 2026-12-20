@@ -22,7 +22,11 @@ import * as z from 'zod';
 import type { AdtCodes } from '../../../lib/adtProjections';
 import { answerThrown, type McpResult } from '../../../lib/answer';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
-import { cutSource, withLfLineEnds } from '../../../lib/handlers/sourceRange';
+import {
+  cutSource,
+  numberedLines,
+  withLfLineEnds,
+} from '../../../lib/handlers/sourceRange';
 import type { AnswerObject } from '../../../lib/json';
 import {
   callMembersOf,
@@ -492,10 +496,14 @@ async function programMain(
     const detail = args.detail ?? 'terse';
     if (detail === 'terse') {
       // The head line: the program, its include, the lines (of how many,
-      // for a range) and the source_hash a partial update takes.
+      // for a range) and the source_hash a partial update takes. A range's
+      // lines carry their numbers; the whole source is bare.
       const lines = `${cut.start_line}-${cut.end_line}`;
       const whole = cut.start_line === 1 && cut.end_line === cut.line_count;
-      const terse = `# ${PROGRAM_TYPE} ${name} ${programInclude(name)} ${whole ? lines : `${lines} of ${cut.line_count}`} source_hash ${sourceHash(text)}\n${withLfLineEnds(cut.text)}`;
+      const shown = withLfLineEnds(cut.text);
+      const ranged =
+        args.start_line !== undefined || args.end_line !== undefined;
+      const terse = `# ${PROGRAM_TYPE} ${name} ${programInclude(name)} ${whole ? lines : `${lines} of ${cut.line_count}`} source_hash ${sourceHash(text)}\n${ranged ? numberedLines(shown, cut.start_line) : shown}`;
       return {
         structuredContent: listingStructure({
           answer: { kind: 'answer', detail: 'terse', data: { text: terse } },

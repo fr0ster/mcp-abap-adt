@@ -10,7 +10,8 @@
  * - Refused with no request: a line that is not a positive integer (the
  *   schema), `end_line` before `start_line` and a range with `part`
  *   `metadata` (the handler, before sending).
- * - The lines answered are exactly the lines asked, joined by LF, with no
+ * - The lines answered are exactly the lines asked, each after its number
+ *   in the source (`2: `; a whole source is bare), joined by LF, with no
  *   line end after the last: SAP's CRLF text is answered with LF line ends,
  *   whole or cut, and its line count is the same.
  * - Refused after the one GET: a range outside the source, whose length is
@@ -150,7 +151,10 @@ for (const { tool, args, first = [] } of READERS) {
       );
       assert.equal(ranged.isError, false);
       assert.deepStrictEqual(ranged.requests, whole.requests);
-      assert.equal(sourceOf(ranged.text), 'line two\nline three\nline four');
+      assert.equal(
+        sourceOf(ranged.text),
+        '2: line two\n3: line three\n4: line four',
+      );
       const payload = payloadOf(ranged.text);
       if (payload !== undefined) {
         assert.deepStrictEqual(
@@ -167,10 +171,10 @@ for (const { tool, args, first = [] } of READERS) {
     it('start_line alone reads to the end, end_line alone from the first line', async () => {
       const tail = await read(tool, { ...args, start_line: 4 }, first);
       assert.equal(tail.isError, false);
-      assert.equal(sourceOf(tail.text), 'line four\nline five');
+      assert.equal(sourceOf(tail.text), '4: line four\n5: line five');
       const head = await read(tool, { ...args, end_line: 1 }, first);
       assert.equal(head.isError, false);
-      assert.equal(sourceOf(head.text), 'line one');
+      assert.equal(sourceOf(head.text), '1: line one');
     });
 
     for (const range of [
@@ -267,31 +271,34 @@ describe('CRLF source, as SAP sends it', () => {
 
   it('a middle range: its lines joined by LF, no line end after the last', async () => {
     const cut = await ranged(CRLF_SOURCE, { start_line: 1, end_line: 2 });
-    assert.equal(cut.source, 'CLASS zbp_mcp_shr_i_root DEFINITION\n  PUBLIC');
+    assert.equal(
+      cut.source,
+      '1: CLASS zbp_mcp_shr_i_root DEFINITION\n2:   PUBLIC',
+    );
     assert.equal(cut.line_count, 13);
   });
 
   it('one line in the middle is that line alone', async () => {
     const cut = await ranged(CRLF_SOURCE, { start_line: 12, end_line: 12 });
-    assert.equal(cut.source, 'CLASS ZBP_MCP_SHR_I_ROOT IMPLEMENTATION.');
+    assert.equal(cut.source, '12: CLASS ZBP_MCP_SHR_I_ROOT IMPLEMENTATION.');
   });
 
   it('the last line, which SAP ends with no line end', async () => {
     const cut = await ranged(CRLF_SOURCE, { start_line: 12 });
     assert.equal(
       cut.source,
-      'CLASS ZBP_MCP_SHR_I_ROOT IMPLEMENTATION.\nENDCLASS.',
+      '12: CLASS ZBP_MCP_SHR_I_ROOT IMPLEMENTATION.\n13: ENDCLASS.',
     );
   });
 
-  it('an empty line answers empty', async () => {
+  it('an empty line answers its number alone', async () => {
     const cut = await ranged(CRLF_SOURCE, { start_line: 4, end_line: 4 });
-    assert.equal(cut.source, '');
+    assert.equal(cut.source, '4: ');
   });
 
   it('a CRLF at the end closes the last line and opens none', async () => {
     const cut = await ranged(`${CRLF_SOURCE}\r\n`, { start_line: 13 });
-    assert.equal(cut.source, 'ENDCLASS.');
+    assert.equal(cut.source, '13: ENDCLASS.');
     assert.equal(cut.line_count, 13);
     const outside = await ranged(`${CRLF_SOURCE}\r\n`, { start_line: 14 });
     assert.equal(outside.isError, true);

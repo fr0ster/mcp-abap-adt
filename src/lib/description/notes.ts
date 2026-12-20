@@ -109,7 +109,7 @@ export const sourcePartTargets: Note = new Note(
 /** UpdateSourcePart: where its base comes from, and what a changed source means. */
 export const sourcePartUpdate: Note = new Note(
   minted,
-  "Copy include, source_hash and include-relative first_line/last_line from the source-part read; for inactive use the last update's hash; reread on source_changed.",
+  "Copy include, source_hash and include-relative first_line/last_line from the source-part read; for inactive use the last update's hash; reread on source_changed. A diff holds the bare code: the read's numbers are left out.",
 );
 
 /**

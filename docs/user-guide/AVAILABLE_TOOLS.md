@@ -5283,7 +5283,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="updatesourcepart-high-level-source"></a>
 #### UpdateSourcePart (High-Level / Source)
-**Description:** Updates ABAP source in parts by unified diffs. Copy include, source_hash and include-relative first_line/last_line from the source-part read; for inactive use the last update's hash; reread on source_changed.
+**Description:** Updates ABAP source in parts by unified diffs. Copy include, source_hash and include-relative first_line/last_line from the source-part read; for inactive use the last update's hash; reread on source_changed. A diff holds the bare code: the read's numbers are left out.
 
 **Source:** `src/handlers/source/high/handleUpdateSourcePart.ts`
 
@@ -5299,7 +5299,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `transport_request` (string, optional) - Transport request (not task), required for transportable packages.
 - `version` (string, optional (default: active), one of: `active`, `inactive`) - Inactive for your own unactivated change.
 
-**On ABAP Cloud (`cloud`):** Updates ABAP source in parts by unified diffs. Copy include, source_hash and include-relative first_line/last_line from the source-part read; for inactive use the last update's hash; reread on source_changed.
+**On ABAP Cloud (`cloud`):** Updates ABAP source in parts by unified diffs. Copy include, source_hash and include-relative first_line/last_line from the source-part read; for inactive use the last update's hash; reread on source_changed. A diff holds the bare code: the read's numbers are left out.
 
 **Parameters (`cloud`):**
 - `activate` (boolean, optional (default: false))

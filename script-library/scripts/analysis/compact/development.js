@@ -311,6 +311,7 @@ async function packageOf(name, key) {
     const metadata = read.metadata ?? read;
     facts = {
       type: String(metadata.package_type ?? '').toLowerCase(),
+      ...(metadata.description ? { short_text: String(metadata.description) } : {}),
       super: metadata.super_package ? String(metadata.super_package).toUpperCase() : undefined,
       subpackages: (metadata.sub_packages ?? [])
         .map((sub) => String(sub.name ?? '').toUpperCase())
@@ -618,7 +619,14 @@ async function checkRequests(development, numbers) {
 /** The tool of an enhancement implementation, by the ADT type its package or a search names. */
 const ENHANCEMENT_TOOLS = { 'ENHO/XHH': 'HOOK_IMPL', 'ENHO/XHB': 'BADI_IMPL' };
 
-/** Why an enhancement of the type ENHO/XH is not read. */
+/**
+ * The type of an enhancement implementation a list of objects names: SAP
+ * files each kind as a class enhancement there, so the list tells no kind,
+ * and the search names it.
+ */
+const listedKind = (type) => (type.startsWith('ENHO') ? 'ENHO' : type);
+
+/** Why an enhancement the search names neither a source code plug-in nor a BAdI implementation is not read. */
 const NO_ADT_READ = 'a class enhancement, or another kind ADT has no read for';
 
 /** The ADT types (and packages) of the enhancement implementations `names`, which a request names without: a map name → { type, package }, found by the set's search. One SAP refused is a gap. */
@@ -935,7 +943,7 @@ if (development.packages.size > 0) {
   for (const item of contentsOf(contents, developmentGaps)) {
     if (item.is_package) continue;
     addMember(
-      String(item.object_type ?? ''),
+      listedKind(String(item.object_type ?? '')),
       String(item.object_name ?? '').toUpperCase(),
       typeof item.package === 'string' ? item.package : item.listed_in,
     );
@@ -982,8 +990,13 @@ if (enhancements.length > 0) {
       member.badis = each.badis;
       member.changes = changedBy(each);
     }
-    if (member.object_type !== 'ENHO/XH') continue;
-    modificationGaps.push({ object_type: 'ENHO', object_name: member.object_name, code: 'enhancement_unread', message: NO_ADT_READ });
+    if (member.tool !== null) continue;
+    modificationGaps.push({
+      object_type: 'ENHO',
+      object_name: member.object_name,
+      code: 'enhancement_unread',
+      message: member.object_type === 'ENHO' ? 'its kind is not known: the search named none' : NO_ADT_READ,
+    });
   }
 }
 
@@ -1024,6 +1037,7 @@ const saved = await call(
     text: JSON.stringify({
       name: label,
       development: developmentEntry(development),
+      package_texts: Object.fromEntries([...packageFacts].filter(([, facts]) => facts.short_text !== undefined).map(([name, facts]) => [name, facts.short_text])),
       members: listed,
       boundary,
       markers,

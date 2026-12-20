@@ -1050,6 +1050,9 @@ export class FixtureServer {
         if (member(args, 'package_names') !== undefined) {
           return hierarchyContents(member(args, 'package_names'));
         }
+        if (text(args, 'package_name') === 'ZFIX_SUB') {
+          return hierarchyContents(['ZFIX_SUB']);
+        }
         return text(args, 'package_name') === PACKAGE
           ? packageContents()
           : refused('no such package');
@@ -1093,6 +1096,13 @@ export class FixtureServer {
           member(args, 'package_names') !== undefined
         ) {
           return hierarchyContents(member(args, 'package_names'));
+        }
+        if (
+          text(args, 'object_type') === 'PACKAGE' &&
+          text(args, 'part') === 'contents' &&
+          text(args, 'package_name') === 'ZFIX_SUB'
+        ) {
+          return hierarchyContents(['ZFIX_SUB']);
         }
         return text(args, 'object_type') === 'PACKAGE' &&
           text(args, 'part') === 'contents' &&
@@ -1280,6 +1290,9 @@ function metadataOf(name: string | undefined, anyProgram = false): McpResult {
   return { content: [{ type: 'text', text: body }] };
 }
 
+/** The short text of an object, as its search answers it. */
+const textOfObject = (name: string): string => `The text of ${name}`;
+
 /** A search by exact name: the function module of a group, or an object of the walk. */
 function searched(args: JsonValue): McpResult {
   const name = (text(args, 'object_name') ?? '').toUpperCase();
@@ -1292,7 +1305,7 @@ function searched(args: JsonValue): McpResult {
         package: hit.package,
         parent: null,
         role: 'result',
-        description: hit.name,
+        description: textOfObject(hit.name),
       });
     }
   }
@@ -1304,7 +1317,7 @@ function searched(args: JsonValue): McpResult {
         package: object.package ?? PACKAGE,
         parent: null,
         role: 'result',
-        description: object.name,
+        description: textOfObject(object.name),
       });
     }
     for (const unit of object.units) {
@@ -1316,7 +1329,7 @@ function searched(args: JsonValue): McpResult {
           parent: null,
           uri: `/sap/bc/adt/functions/groups/${object.name.toLowerCase()}/fmodules/${unit.name.toLowerCase()}`,
           role: 'result',
-          description: unit.name,
+          description: textOfObject(unit.name),
         });
       }
     }
@@ -1343,11 +1356,12 @@ function hitsOf(
       package: 'SAP_STD',
     });
   }
-  if (name === 'ZENH_PKG') {
+  for (const [type, enhancement] of SUB_ENHANCEMENTS) {
+    if (enhancement !== name) continue;
     hits.push({
-      type: 'ENHO/XH',
+      type,
       name,
-      uri: '/sap/bc/adt/enhancements/enhoxh/zenh_pkg',
+      uri: `/sap/bc/adt/enhancements/${type.slice('ENHO/'.length).toLowerCase()}/${name.toLowerCase()}`,
       package: 'ZFIX_SUB',
     });
   }
@@ -1401,6 +1415,7 @@ function described(args: JsonValue): McpResult {
           'adtcore:type': hit.type,
           'adtcore:name': hit.name,
           'adtcore:packageName': hit.package,
+          'adtcore:description': textOfObject(hit.name),
         },
       }));
       const document =
@@ -1719,6 +1734,9 @@ function includeJson(name: string | undefined): McpResult {
 /** The transport request of the fixture: a development across the corpus. */
 export const TRANSPORT = 'ZFXK900001';
 
+/** A transport of one program, which enhancements of other developments hook into. */
+export const HOOKED_TRANSPORT = 'ZFXK900007';
+
 /** Its entries, as ReadTransportObjects answers them at detail medium. */
 function transportOf(number: string | undefined): McpResult {
   if (number === DEVELOPMENT_TRANSPORT) {
@@ -1748,6 +1766,16 @@ function transportOf(number: string | undefined): McpResult {
           position: null,
         },
         { pgmid: 'LIMU', type: 'FUNC', name: 'STD_FM', position: null },
+      ],
+    });
+  }
+  if (number === HOOKED_TRANSPORT) {
+    return textAnswer({
+      success: true,
+      transport_number: number,
+      count: 1,
+      objects: [
+        { pgmid: 'R3TR', type: 'PROG', name: 'SAPDBZLDB', position: null },
       ],
     });
   }
@@ -1963,6 +1991,14 @@ function whereUsed(args: JsonValue): McpResult {
         },
       ];
   for (const target of targets) {
+    // The kinds of enhancement where-used is served for; another refuses the whole call.
+    if (
+      target.type.startsWith('ENHO') &&
+      target.type !== 'ENHO/XHH' &&
+      target.type !== 'ENHO/XHB'
+    ) {
+      return refused(`object_type "${target.type}" is not one of`);
+    }
     if (target.type === 'FUGR/FF' && !target.name.includes('|')) {
       return refused(
         'For function modules the name MUST be in the form GROUP|FM_NAME',
@@ -2024,6 +2060,7 @@ function packageOf(name: string | undefined): McpResult {
     success: true,
     metadata: {
       name: name ?? '',
+      description: `The text of ${name ?? ''}`,
       package_type: facts.type,
       ...(facts.super === undefined ? {} : { super_package: facts.super }),
       sub_packages: facts.subs.map((sub) => ({
@@ -2226,8 +2263,9 @@ function hierarchyContents(names: JsonValue | undefined): McpResult {
       package_name: String(name),
       items:
         name === 'ZFIX_SUB'
-          ? SUB_ENHANCEMENTS.map(([type, enhancement]) => ({
-              object_type: type,
+          ? // SAP's package list files every kind of them under ENHO/XH.
+            SUB_ENHANCEMENTS.map(([, enhancement]) => ({
+              object_type: 'ENHO/XH',
               object_name: enhancement,
               package: 'ZFIX_SUB',
               parent: null,

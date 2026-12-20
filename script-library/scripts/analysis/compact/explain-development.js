@@ -1,8 +1,8 @@
 /**
  * @script explain-development
  * @description Explains an object or documents packages or a transport in one run.
- * Reads the corpus and both graphs; stores the record of its runs in a session
- * resource and returns their URIs with counts.
+ * Answers what it is, what it consists of, what it uses and what is not known; stores
+ * the corpus, both graphs and the record of its runs in session resources.
  * @input {
  *   "type": "object",
  *   "description": "Give one scope: a root for a report, class or function module, packages for development documentation, or a transport for its object inventory. Runs corpus and both graphs. The result names an excerpt run with its index filled in.",
@@ -46,8 +46,12 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph (dependency-graph) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.",
+ *   "description": "The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph (dependency-graph) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.",
  *   "properties": {
+ *     "facts": {
+ *       "type": "object",
+ *       "description": "What a reader needs first, as facts, read from what the runs stored; absent where the corpus failed. With root: object (type, name, package, description), consists_of (its units by kind, named, and its sources with their lines), superclass and interfaces of a class, entry_points (a program's events, a group's function modules, a class's public methods), uses (the objects its code names outside itself, by type, in the development and outside; by_what_it_reaches counts those of the other objects by type and package) and enhanced_by (the enhancements that hook into it). With packages or transport: of, consists_of, entry_points, uses_outside and enhanced_by, counted by type and package. other_enhancements counts the rest. not_known says in words what was not read or not found, and how many calls have a target only a run knows. Whatever is counted names in all the URI that holds each one."
+ *     },
  *     "index_uri": {
  *       "type": "string"
  *     },
@@ -224,13 +228,196 @@ function countsOf(result) {
   return counts;
 }
 
+/** The JSON of a resource of this session. */
+async function stored(uri) {
+  const read = await mcp.call('ReadResource', { uri }, { session: 0 });
+  if (read.isError) throw new Error(`ReadResource: ${textOf(read)}`);
+  return JSON.parse(JSON.parse(textOf(read)).text);
+}
+
+/** `items` by the key `keyOf` gives each, in their order. */
+function groupedBy(items, keyOf) {
+  const groups = new Map();
+  for (const item of items) {
+    const key = keyOf(item);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
+  return groups;
+}
+
+/** A gap in words: what it is of, and why. */
+function wordsOf(gap) {
+  const of =
+    gap.target ?? [gap.object_type, gap.object_name ?? gap.name ?? gap.package ?? gap.transport].filter((each) => each !== undefined && each !== null).join(' ');
+  const part = gap.user ?? gap.part;
+  return `${of === '' ? '' : `${of}${part ? `, ${part}` : ''}: `}${gap.message}`;
+}
+
+/** Gaps in words: each of the object `own` tells, and one alone of its code; of several, their number and the first. */
+function gapsInWords(gaps, own) {
+  const said = gaps.filter(own).map(wordsOf);
+  for (const [code, group] of groupedBy(gaps.filter((gap) => !own(gap)), (gap) => gap.code)) {
+    said.push(group.length === 1 ? wordsOf(group[0]) : `${group.length} gaps ${code}, the first: ${wordsOf(group[0])}`);
+  }
+  return said;
+}
+
+/** Objects ({ type, package, in_development? }) by these, with their number. */
+const countedObjects = (objects) =>
+  [...groupedBy(objects, (each) => JSON.stringify([each.type, each.package ?? null, each.in_development ?? null])).values()].map((group) => ({
+    type: group[0].type,
+    package: group[0].package ?? null,
+    ...(group[0].in_development === undefined ? {} : { in_development: group[0].in_development }),
+    objects: group.length,
+  }));
+
+/** The names of `nodes` by their type; one the code names without its type is a class or an interface. */
+function namesByType(nodes) {
+  const names = {};
+  for (const [type, group] of groupedBy(nodes, (node) => node.type ?? 'CLAS or INTF')) names[type] = group.map((node) => node.name);
+  return names;
+}
+
+/** What calls an object of these types from outside it, by the level of its units; a class's and an interface's public methods come from its definition. */
+const ENTRY_LEVELS = { PROG: 'event', FUGR: 'function' };
+
 /**
- * The answer: the record of the runs written to one resource, the URIs the
+ * The content a reader needs first, from what the runs stored: facts, no
+ * judgement. An object is named one by one inside the root; what lies beyond
+ * it, and the objects of packages or a transport, are counted by type and
+ * package, with the URI (`all`) that holds each of them.
+ */
+async function factsOf({ corpus, development, dependencyGraph }) {
+  const index = await stored(corpus.index_uri);
+  const held = development === undefined ? undefined : await stored(development.development_uri);
+  const graph = dependencyGraph === undefined ? undefined : await stored(dependencyGraph.graph_uri);
+  const root = args.root === undefined ? undefined : index.objects.find((object) => object.depth === 0);
+  const idOf = (object) => `${object.object_type.slice(0, 4)} ${object.object_name}`;
+  const rootId = root === undefined ? undefined : idOf(root);
+  const packageOf = new Map(index.objects.map((object) => [idOf(object), object.package]));
+  const entryOf = (object) => ({ type: object.object_type, name: object.object_name, package: object.package });
+  const facts = {};
+  /** The names of the root's own sources. */
+  const sources = new Set();
+
+  if (root !== undefined) {
+    const asked = index.scope.root;
+    facts.object = {
+      ...(asked.name === root.object_name ? {} : { asked_for: `${asked.type} ${asked.name}` }),
+      ...entryOf(root),
+      description: asked.short_text ?? null,
+      uri: root.uri,
+    };
+    const own = await stored(root.uri);
+    for (const { name } of own.sources) sources.add(name);
+    const units = {};
+    for (const [level, group] of groupedBy(own.units.filter((unit) => unit.level !== 'declarations'), (unit) => unit.level)) {
+      units[level] = group.map((unit) => (unit.class === undefined || unit.class === root.object_name ? unit.name : `${unit.class}=>${unit.name}`));
+    }
+    facts.consists_of = { units, sources: own.sources };
+    if (root.logical_database !== undefined) facts.logical_database = { name: root.logical_database, program: root.logical_database_program };
+    const definition = graph?.nodes.find((node) => node.id === rootId)?.definition;
+    if (definition !== undefined) {
+      facts.superclass = definition.superclass;
+      facts.interfaces = definition.interfaces;
+    }
+    const level = ENTRY_LEVELS[rootId.slice(0, 4)];
+    facts.entry_points =
+      level !== undefined
+        ? `${(units[level] ?? []).length} ${level} units, named in consists_of`
+        : definition === undefined
+          ? 'not known: the code read holds no definition of it'
+          : { public_methods: definition.public_methods };
+  } else {
+    facts.of =
+      held === undefined
+        ? { transport: args.transport }
+        : { packages: args.packages.map((name) => ({ name, description: held.package_texts[String(name).toUpperCase()] ?? null })), with_subpackages: held.development.packages.length };
+    const members =
+      held === undefined
+        ? [...index.objects.filter((object) => object.kind === undefined).map(entryOf), ...index.unread.map(({ type, name }) => ({ type, name }))]
+        : held.members.filter((member) => member.kind === 'own').map(entryOf);
+    // Its own enhancements are its objects too; one that hooks into several objects counts once.
+    const ownHooks = [...new Map(index.objects.filter((object) => object.kind === 'enhancement' && object.in_development === true).map((object) => [object.object_name, entryOf(object)])).values()];
+    facts.consists_of = { objects: countedObjects([...members, ...ownHooks]), all: held === undefined ? corpus.index_uri : development.development_uri };
+    if (graph !== undefined) {
+      const nodes = graph.nodes.filter((node) => node.in_corpus && node.in_development);
+      const unitsOf = (type) => nodes.filter((node) => node.type === type && node.units?.[ENTRY_LEVELS[type]] > 0);
+      const total = (type) => unitsOf(type).reduce((sum, node) => sum + node.units[ENTRY_LEVELS[type]], 0);
+      const defined = nodes.filter((node) => node.definition !== undefined);
+      facts.entry_points = {
+        programs_with_events: unitsOf('PROG').length,
+        function_modules: total('FUGR'),
+        public_methods: defined.reduce((sum, node) => sum + node.definition.public_methods.length, 0),
+        all: dependencyGraph.graph_uri,
+      };
+    }
+  }
+
+  if (graph !== undefined) {
+    const nodeOf = new Map(graph.nodes.map((node) => [node.id, node]));
+    const missing = new Set((index.not_followed ?? []).map((each) => each.name));
+    const isMissing = (node) => node.unread === true || (!node.in_corpus && missing.has(node.name));
+    /** The edges of a use written in code — a plug-in's to its host and a BAdI's to its class are none —, without the root's to its own includes. */
+    const uses = graph.edges.filter((edge) => edge.sites.length > 0 && !(edge.from === rootId && edge.kinds.every((kind) => kind === 'include') && sources.has(nodeOf.get(edge.to).name)));
+    const reached = uses.map((edge) => ({ ...edge, node: nodeOf.get(edge.to) })).filter(({ node }) => !isMissing(node));
+    const outside = ({ node }) => node.in_development !== true;
+    const beyond = (edges) =>
+      countedObjects(
+        [...new Map(edges.map(({ node }) => [node.id, { type: node.type ?? 'CLAS or INTF', package: packageOf.get(node.id) ?? null, in_development: node.in_development === true }])).values()],
+      );
+    if (root !== undefined) {
+      const direct = reached.filter((edge) => edge.from === rootId);
+      const further = reached.filter((edge) => edge.from !== rootId && edge.to !== rootId);
+      facts.uses = {
+        in_development: namesByType(direct.filter((edge) => !outside(edge)).map(({ node }) => node)),
+        outside: namesByType(direct.filter(outside).map(({ node }) => node)),
+        ...(further.length === 0 ? {} : { by_what_it_reaches: beyond(further) }),
+        all: dependencyGraph.graph_uri,
+      };
+    } else {
+      facts.uses_outside = { objects: beyond(reached.filter((edge) => nodeOf.get(edge.from).in_development === true && outside(edge))), all: dependencyGraph.graph_uri };
+    }
+  }
+
+  const enhancements = index.objects.filter((object) => object.kind === 'enhancement');
+  const hookOf = (object) => ({ ...entryOf(object), in_development: object.in_development, uri: object.uri });
+  const rootKey = root === undefined ? undefined : `${root.object_type} ${root.object_name}`;
+  const ownKeys = new Set(index.objects.filter((object) => object.kind === undefined && object.in_development === true).map((object) => `${object.object_type} ${object.object_name}`));
+  const enhancedOwn = enhancements.filter((object) => (root === undefined ? ownKeys.has(object.changes) : object.changes === rootKey));
+  facts.enhanced_by = root === undefined ? { objects: countedObjects(enhancedOwn.map(entryOf)), all: corpus.overview_uri } : enhancedOwn.map(hookOf);
+  const others = enhancements.filter((object) => !enhancedOwn.includes(object));
+  if (others.length > 0) {
+    facts.other_enhancements = { objects: countedObjects(others.map(entryOf)), all: corpus.overview_uri };
+  }
+
+  const ownGap = (gap) => root !== undefined && (gap.object_name ?? gap.name) === root.object_name;
+  facts.not_known = {
+    gaps: gapsInWords(index.gaps, ownGap),
+    ...((index.not_followed ?? []).length === 0
+      ? {}
+      : { not_found: groupedNames(index.not_followed, rootKey) }),
+    ...(corpus.candidates === 0 ? {} : { dynamic_calls: `${corpus.candidates} ${corpus.candidates === 1 ? 'call has a target' : 'calls have a target'} only a run knows`, dynamic_calls_uri: corpus.candidates_uri }),
+    all: corpus.index_uri,
+  };
+  return facts;
+}
+
+/** The names the code uses and no search found: each the root names, and the number of the others. */
+function groupedNames(found, rootKey) {
+  const named = [...new Set(found.filter((each) => each.from === rootKey).map((each) => each.name))];
+  const others = new Set(found.filter((each) => each.from !== rootKey).map((each) => each.name)).size;
+  return { by_the_root: named, by_others: others };
+}
+
+/**
+ * The answer: the facts, the record of the runs written to one resource, the URIs the
  * runs answered (`uris`), the counts of each run, every resource the runs
  * wrote and the record, and the steps that read on — each run's reads, each
  * failed run to make again, then excerpt on `index` where a corpus was read. `first`: the resource to read first.
  */
-async function answer({ label, first, index, uris }) {
+async function answer({ label, first, index, uris, facts }) {
   const written = await mcp.call('WriteResource', {
     kind: 'transfer',
     text: JSON.stringify({ use_case: 'explain-development', runs: made, ...(failed.length > 0 ? { failed } : {}) }),
@@ -270,6 +457,7 @@ async function answer({ label, first, index, uris }) {
     if (counts[name].gaps > 0) gaps[name] = counts[name].gaps;
   }
   return {
+    ...(facts === undefined ? {} : { facts }),
     ...uris,
     runs: made.length,
     ...(failed.length > 0 ? { failed } : {}),
@@ -342,6 +530,7 @@ return await answer({
   label,
   first: corpus?.overview_uri ?? development.development_uri,
   index: corpus?.index_uri,
+  facts: corpus === undefined ? undefined : await factsOf({ corpus, development, dependencyGraph }),
   uris: {
     ...(development === undefined ? {} : { development_uri: development.development_uri }),
     ...(corpus === undefined

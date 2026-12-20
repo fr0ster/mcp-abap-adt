@@ -631,6 +631,9 @@ const notRead = [];
 const scopeGaps = [];
 let corpus;
 
+/** The short texts the searches answered, by `TYPE NAME`. */
+const shortTexts = new Map();
+
 /**
  * The objects a package listing names, each with the package it is listed
  * under (`listed_in`). A package SAP refused, and a node it listed without
@@ -1508,6 +1511,9 @@ function groupOf(item) {
 
 /** What a hit names for a wanted name: a function module's group, or a class or an interface; undefined for none. */
 function targetOfHit(search, hits) {
+  const asked = search.how === 'function' ? 'FUGR/FF' : search.type;
+  const texted = hits.find((each) => each.object_type === asked && typeof each.description === 'string' && each.description !== '');
+  if (texted !== undefined) shortTexts.set(`${asked} ${search.name}`, texted.description);
   const packageOf = (hit) => (typeof hit.package === 'string' && hit.package !== '' ? { package: hit.package } : {});
   if (search.how === 'function') {
     const hit = hits.find((each) => each.object_type === 'FUGR/FF');
@@ -1901,7 +1907,14 @@ async function checkRequests(development, numbers) {
 /** The tool of an enhancement implementation, by the ADT type its package or a search names. */
 const ENHANCEMENT_TOOLS = { 'ENHO/XHH': 'HOOK_IMPL', 'ENHO/XHB': 'BADI_IMPL' };
 
-/** Why an enhancement of the type ENHO/XH is not read. */
+/**
+ * The type of an enhancement implementation a list of objects names: SAP
+ * files each kind as a class enhancement there, so the list tells no kind,
+ * and the search names it.
+ */
+const listedKind = (type) => (type.startsWith('ENHO') ? 'ENHO' : type);
+
+/** Why an enhancement the search names neither a source code plug-in nor a BAdI implementation is not read. */
 const NO_ADT_READ = 'a class enhancement, or another kind ADT has no read for';
 
 /** The ADT types (and packages) of the enhancement implementations `names`, which a request names without: a map name → { type, package }, found by the set's search. One SAP refused is a gap. */
@@ -2329,8 +2342,11 @@ async function developmentEnhancements() {
   const packages = new Map();
   if (development === undefined) {
     for (const { type, name } of notRead) {
-      if (type.split(' ').at(-1).startsWith('ENHO')) types.set(String(name).toUpperCase(), type.split(' ').at(-1));
+      const kind = listedKind(type.split(' ').at(-1));
+      if (kind.startsWith('ENHO')) types.set(String(name).toUpperCase(), kind);
     }
+    // Each is an object of the corpus, read or a gap: not one left unread.
+    notRead.splice(0, notRead.length, ...notRead.filter(({ type }) => !type.split(' ').at(-1).startsWith('ENHO')));
     return { requested, types, packages, complete: args.objects === undefined && scopeGaps.length === 0 };
   }
   let complete = !developmentGaps.some((gap) => gap.code === 'transport_unread');
@@ -2363,7 +2379,7 @@ async function developmentEnhancements() {
           const type = String(item.object_type ?? '');
           if (!type.startsWith('ENHO')) continue;
           const name = String(item.object_name).toUpperCase();
-          types.set(name, type);
+          types.set(name, listedKind(type));
           packages.set(name, typeof item.package === 'string' ? item.package : item.listed_in);
         }
       } catch (error) {
@@ -2410,7 +2426,7 @@ async function listEnhancements(readNames, known, { types, packages, facts: give
   const classes = new Set();
   const answered = await inLanes(names, async (name, key) => {
     const each = facts?.get(name);
-    if (types.get(name) === 'ENHO/XH') return unread(name, NO_ADT_READ, key);
+    if (types.get(name) !== 'ENHO' && ENHANCEMENT_TOOLS[types.get(name)] === undefined) return unread(name, NO_ADT_READ, key);
     if (ENHANCEMENT_TOOLS[types.get(name)] === 'BADI_IMPL') {
       const implementing = [...new Set((each?.badis ?? []).map((badi) => badi.class).filter((className) => className !== ''))];
       if (implementing.length === 0) {
@@ -2852,7 +2868,7 @@ if (args.root !== undefined) {
   results.push(...(await enhancementsOf(results)));
 } else {
   results.push(...(await readWhole(objects)));
-  results.push(...(await readEnhancements(hostsOf(results), await developmentEnhancements())));
+  results.push(...(await enhancementsOf(results)));
 }
 
 // Every object's package: the package listing's, a search hit's, else one
@@ -2874,12 +2890,18 @@ const candidatesUri = await write(
 );
 
 const resources = written.length;
+const ROOT_TYPES = { ...READ_TYPES, FUNC: 'FUGR/FF' };
+/** The short text of the root as it was asked for: a function module's its own, not its group's. */
+const rootText =
+  args.root === undefined
+    ? undefined
+    : shortTexts.get(`${ROOT_TYPES[String(args.root.type).toUpperCase()] ?? String(args.root.type).toUpperCase()} ${String(args.root.name).toUpperCase()}`);
 const indexUri = await write(
   JSON.stringify({
     corpus,
     scope:
       args.root !== undefined
-        ? { root: { type: String(args.root.type).toUpperCase(), name: String(args.root.name).toUpperCase() }, depth: depthLimit ?? null }
+        ? { root: { type: String(args.root.type).toUpperCase(), name: String(args.root.name).toUpperCase(), ...(rootText === undefined ? {} : { short_text: rootText }) }, depth: depthLimit ?? null }
         : args.development !== undefined
           ? { development: String(args.development) }
           : args.transport !== undefined

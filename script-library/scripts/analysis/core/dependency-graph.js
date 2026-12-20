@@ -413,6 +413,29 @@ function declaredIn(text) {
   return names;
 }
 
+/**
+ * What the definition of the class or interface `name` in `text` states of
+ * it: its superclass, its interfaces and its public methods — an
+ * interface's are all public —; undefined where `text` holds none.
+ */
+function definitionIn(text, name) {
+  let found;
+  let shown = false;
+  for (const { tokens } of statementsOf(text)) {
+    const [first, second, third] = [word(tokens, 0), word(tokens, 1), word(tokens, 2)];
+    const has = (wanted) => tokens.some((_token, at) => word(tokens, at) === wanted);
+    if (second === name && !has('LOAD') && !has('DEFERRED') && ((first === 'CLASS' && third === 'DEFINITION') || first === 'INTERFACE')) {
+      const from = tokens.findIndex((_token, at) => word(tokens, at) === 'INHERITING');
+      found = { superclass: from === -1 ? null : (word(tokens, from + 2) ?? null), interfaces: [], public_methods: [] };
+      shown = first === 'INTERFACE';
+    } else if (found === undefined) continue;
+    else if (second === 'SECTION') shown = first === 'PUBLIC';
+    else if (first === 'INTERFACES' && second !== undefined) found.interfaces.push(second);
+    else if ((first === 'METHODS' || first === 'CLASS-METHODS') && second !== undefined && shown) found.public_methods.push(second);
+  }
+  return found;
+}
+
 /** Whether the word at `at` is joined to a macro's placeholder (`cl_&1`): no name of anything. */
 const isOpen = (tokens, at) =>
   (tokens[at - 1]?.v === '&' && tokens[at].glued) || (tokens[at + 1]?.v === '&' && tokens[at + 1].glued);
@@ -629,6 +652,14 @@ for (const { object, outline } of outlines) {
   }
 }
 for (const { unit, text } of texts) {
+  const node = nodes.get(objectId(unit.object_type, unit.object_name));
+  node.units ??= {};
+  node.units[unit.level] = (node.units[unit.level] ?? 0) + 1;
+  // A class's and an interface's own definition is in the code outside its units.
+  if (unit.level === 'declarations' && (node.type === 'CLAS' || node.type === 'INTF')) {
+    const definition = definitionIn(text, node.name);
+    if (definition !== undefined) node.definition = definition;
+  }
   addUses(objectId(unit.object_type, unit.object_name), unit.unit, text, unit.segments, hostOf(unit));
 }
 

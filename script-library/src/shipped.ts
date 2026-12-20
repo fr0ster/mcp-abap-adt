@@ -4388,6 +4388,9 @@ const notRead = [];
 const scopeGaps = [];
 let corpus;
 
+/** The short texts the searches answered, by \`TYPE NAME\`. */
+const shortTexts = new Map();
+
 /**
  * The objects a package listing names, each with the package it is listed
  * under (\`listed_in\`). A package SAP refused, and a node it listed without
@@ -5259,6 +5262,9 @@ function groupOf(item) {
 
 /** What a hit names for a wanted name: a function module's group, or a class or an interface; undefined for none. */
 function targetOfHit(search, hits) {
+  const asked = search.how === 'function' ? 'FUGR/FF' : search.type;
+  const texted = hits.find((each) => each.object_type === asked && typeof each.description === 'string' && each.description !== '');
+  if (texted !== undefined) shortTexts.set(\`\${asked} \${search.name}\`, texted.description);
   const packageOf = (hit) => (typeof hit.package === 'string' && hit.package !== '' ? { package: hit.package } : {});
   if (search.how === 'function') {
     const hit = hits.find((each) => each.object_type === 'FUGR/FF');
@@ -5350,6 +5356,7 @@ async function resolveAll(searches) {
           object_name: String(fields['adtcore:name'] ?? '').toUpperCase(),
           uri: fields['adtcore:uri'],
           package: fields['adtcore:packageName'],
+          description: fields['adtcore:description'],
         });
       }
     }
@@ -5695,7 +5702,14 @@ async function checkRequests(development, numbers) {
 /** The tool of an enhancement implementation, by the ADT type its package or a search names. */
 const ENHANCEMENT_TOOLS = { 'ENHO/XHH': 'HOOK_IMPL', 'ENHO/XHB': 'BADI_IMPL' };
 
-/** Why an enhancement of the type ENHO/XH is not read. */
+/**
+ * The type of an enhancement implementation a list of objects names: SAP
+ * files each kind as a class enhancement there, so the list tells no kind,
+ * and the search names it.
+ */
+const listedKind = (type) => (type.startsWith('ENHO') ? 'ENHO' : type);
+
+/** Why an enhancement the search names neither a source code plug-in nor a BAdI implementation is not read. */
 const NO_ADT_READ = 'a class enhancement, or another kind ADT has no read for';
 
 /** The ADT types (and packages) of the enhancement implementations \`names\`, which a request names without: a map name → { type, package }, found by the set's search. One SAP refused is a gap. */
@@ -6123,8 +6137,11 @@ async function developmentEnhancements() {
   const packages = new Map();
   if (development === undefined) {
     for (const { type, name } of notRead) {
-      if (type.split(' ').at(-1).startsWith('ENHO')) types.set(String(name).toUpperCase(), type.split(' ').at(-1));
+      const kind = listedKind(type.split(' ').at(-1));
+      if (kind.startsWith('ENHO')) types.set(String(name).toUpperCase(), kind);
     }
+    // Each is an object of the corpus, read or a gap: not one left unread.
+    notRead.splice(0, notRead.length, ...notRead.filter(({ type }) => !type.split(' ').at(-1).startsWith('ENHO')));
     return { requested, types, packages, complete: args.objects === undefined && scopeGaps.length === 0 };
   }
   let complete = !developmentGaps.some((gap) => gap.code === 'transport_unread');
@@ -6157,7 +6174,7 @@ async function developmentEnhancements() {
           const type = String(item.object_type ?? '');
           if (!type.startsWith('ENHO')) continue;
           const name = String(item.object_name).toUpperCase();
-          types.set(name, type);
+          types.set(name, listedKind(type));
           packages.set(name, typeof item.package === 'string' ? item.package : item.listed_in);
         }
       } catch (error) {
@@ -6204,7 +6221,7 @@ async function listEnhancements(readNames, known, { types, packages, facts: give
   const classes = new Set();
   const answered = await inLanes(names, async (name, key) => {
     const each = facts?.get(name);
-    if (types.get(name) === 'ENHO/XH') return unread(name, NO_ADT_READ, key);
+    if (types.get(name) !== 'ENHO' && ENHANCEMENT_TOOLS[types.get(name)] === undefined) return unread(name, NO_ADT_READ, key);
     if (ENHANCEMENT_TOOLS[types.get(name)] === 'BADI_IMPL') {
       const implementing = [...new Set((each?.badis ?? []).map((badi) => badi.class).filter((className) => className !== ''))];
       if (implementing.length === 0) {
@@ -6626,7 +6643,7 @@ if (args.root !== undefined) {
   results.push(...(await enhancementsOf(results)));
 } else {
   results.push(...(await readWhole(objects)));
-  results.push(...(await readEnhancements(hostsOf(results), await developmentEnhancements())));
+  results.push(...(await enhancementsOf(results)));
 }
 
 // Every object's package: the package listing's, a search hit's, else one
@@ -6648,12 +6665,18 @@ const candidatesUri = await write(
 );
 
 const resources = written.length;
+const ROOT_TYPES = { ...READ_TYPES, FUNC: 'FUGR/FF' };
+/** The short text of the root as it was asked for: a function module's its own, not its group's. */
+const rootText =
+  args.root === undefined
+    ? undefined
+    : shortTexts.get(\`\${ROOT_TYPES[String(args.root.type).toUpperCase()] ?? String(args.root.type).toUpperCase()} \${String(args.root.name).toUpperCase()}\`);
 const indexUri = await write(
   JSON.stringify({
     corpus,
     scope:
       args.root !== undefined
-        ? { root: { type: String(args.root.type).toUpperCase(), name: String(args.root.name).toUpperCase() }, depth: depthLimit ?? null }
+        ? { root: { type: String(args.root.type).toUpperCase(), name: String(args.root.name).toUpperCase(), ...(rootText === undefined ? {} : { short_text: rootText }) }, depth: depthLimit ?? null }
         : args.development !== undefined
           ? { development: String(args.development) }
           : args.transport !== undefined
@@ -7219,6 +7242,29 @@ function declaredIn(text) {
   return names;
 }
 
+/**
+ * What the definition of the class or interface \`name\` in \`text\` states of
+ * it: its superclass, its interfaces and its public methods — an
+ * interface's are all public —; undefined where \`text\` holds none.
+ */
+function definitionIn(text, name) {
+  let found;
+  let shown = false;
+  for (const { tokens } of statementsOf(text)) {
+    const [first, second, third] = [word(tokens, 0), word(tokens, 1), word(tokens, 2)];
+    const has = (wanted) => tokens.some((_token, at) => word(tokens, at) === wanted);
+    if (second === name && !has('LOAD') && !has('DEFERRED') && ((first === 'CLASS' && third === 'DEFINITION') || first === 'INTERFACE')) {
+      const from = tokens.findIndex((_token, at) => word(tokens, at) === 'INHERITING');
+      found = { superclass: from === -1 ? null : (word(tokens, from + 2) ?? null), interfaces: [], public_methods: [] };
+      shown = first === 'INTERFACE';
+    } else if (found === undefined) continue;
+    else if (second === 'SECTION') shown = first === 'PUBLIC';
+    else if (first === 'INTERFACES' && second !== undefined) found.interfaces.push(second);
+    else if ((first === 'METHODS' || first === 'CLASS-METHODS') && second !== undefined && shown) found.public_methods.push(second);
+  }
+  return found;
+}
+
 /** Whether the word at \`at\` is joined to a macro's placeholder (\`cl_&1\`): no name of anything. */
 const isOpen = (tokens, at) =>
   (tokens[at - 1]?.v === '&' && tokens[at].glued) || (tokens[at + 1]?.v === '&' && tokens[at + 1].glued);
@@ -7435,6 +7481,14 @@ for (const { object, outline } of outlines) {
   }
 }
 for (const { unit, text } of texts) {
+  const node = nodes.get(objectId(unit.object_type, unit.object_name));
+  node.units ??= {};
+  node.units[unit.level] = (node.units[unit.level] ?? 0) + 1;
+  // A class's and an interface's own definition is in the code outside its units.
+  if (unit.level === 'declarations' && (node.type === 'CLAS' || node.type === 'INTF')) {
+    const definition = definitionIn(text, node.name);
+    if (definition !== undefined) node.definition = definition;
+  }
   addUses(objectId(unit.object_type, unit.object_name), unit.unit, text, unit.segments, hostOf(unit));
 }
 
@@ -7859,6 +7913,7 @@ async function packageOf(name, key) {
     const metadata = read.metadata ?? read;
     facts = {
       type: String(metadata.package_type ?? '').toLowerCase(),
+      ...(metadata.description ? { short_text: String(metadata.description) } : {}),
       super: metadata.super_package ? String(metadata.super_package).toUpperCase() : undefined,
       subpackages: (metadata.sub_packages ?? [])
         .map((sub) => String(sub.name ?? '').toUpperCase())
@@ -8174,7 +8229,14 @@ async function checkRequests(development, numbers) {
 /** The tool of an enhancement implementation, by the ADT type its package or a search names. */
 const ENHANCEMENT_TOOLS = { 'ENHO/XHH': 'HOOK_IMPL', 'ENHO/XHB': 'BADI_IMPL' };
 
-/** Why an enhancement of the type ENHO/XH is not read. */
+/**
+ * The type of an enhancement implementation a list of objects names: SAP
+ * files each kind as a class enhancement there, so the list tells no kind,
+ * and the search names it.
+ */
+const listedKind = (type) => (type.startsWith('ENHO') ? 'ENHO' : type);
+
+/** Why an enhancement the search names neither a source code plug-in nor a BAdI implementation is not read. */
 const NO_ADT_READ = 'a class enhancement, or another kind ADT has no read for';
 
 /** The ADT types (and packages) of the enhancement implementations \`names\`, which a request names without: a map name → { type, package }, found by the set's search. One SAP refused is a gap. */
@@ -8487,7 +8549,7 @@ if (development.packages.size > 0) {
   for (const item of contentsOf(contents, developmentGaps)) {
     if (item.is_package) continue;
     addMember(
-      String(item.object_type ?? ''),
+      listedKind(String(item.object_type ?? '')),
       String(item.object_name ?? '').toUpperCase(),
       typeof item.package === 'string' ? item.package : item.listed_in,
     );
@@ -8534,8 +8596,13 @@ if (enhancements.length > 0) {
       member.badis = each.badis;
       member.changes = changedBy(each);
     }
-    if (member.object_type !== 'ENHO/XH') continue;
-    modificationGaps.push({ object_type: 'ENHO', object_name: member.object_name, code: 'enhancement_unread', message: NO_ADT_READ });
+    if (member.tool !== null) continue;
+    modificationGaps.push({
+      object_type: 'ENHO',
+      object_name: member.object_name,
+      code: 'enhancement_unread',
+      message: member.object_type === 'ENHO' ? 'its kind is not known: the search named none' : NO_ADT_READ,
+    });
   }
 }
 
@@ -8576,6 +8643,7 @@ const saved = await call(
     text: JSON.stringify({
       name: label,
       development: developmentEntry(development),
+      package_texts: Object.fromEntries([...packageFacts].filter(([, facts]) => facts.short_text !== undefined).map(([name, facts]) => [name, facts.short_text])),
       members: listed,
       boundary,
       markers,
@@ -8631,7 +8699,8 @@ return {
     code: `/**
  * @script examine-change
  * @description Assesses a change from a root and its corpus, or lists direct users
- * for given targets; stores the record of its runs in a session resource.
+ * for given targets: answers who uses it, inside the development and outside, and what is
+ * not known; stores the uses and the record of its runs in session resources.
  * @input {
  *   "type": "object",
  *   "description": "Give root for a change assessment or targets to list their direct users only.",
@@ -8680,8 +8749,12 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the whole record of the uses, the reverse dependency graph (graph_uri, only where impact finished) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the uses with their lines of code and the corpus overview to read, excerpt with the index filled in.",
+ *   "description": "The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the whole record of the uses, the reverse dependency graph (graph_uri, only where impact finished) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the uses with their lines of code and the corpus overview to read, excerpt with the index filled in.",
  *   "properties": {
+ *     "facts": {
+ *       "type": "object",
+ *       "description": "What a reader needs first, as facts, read from what the runs stored: change (the object to change; with targets the targets), direct_users (in_development each by name with its package and number of uses; outside by type and package with the number of users and uses, one alone by its name), users_further (those further away, counted by hop), users_of_the_rest_of_the_corpus (those of the other objects of the corpus), evidence (what the list of users rests on) and not_known (in words: what was not read, the uses in a literal alone, the calls whose target only a run knows). Whatever is counted names in all the URI that holds each one."
+ *     },
  *     "index_uri": {
  *       "type": "string"
  *     },
@@ -8830,13 +8903,127 @@ function countsOf(result) {
   return counts;
 }
 
+/** The JSON of a resource of this session. */
+async function stored(uri) {
+  const read = await mcp.call('ReadResource', { uri }, { session: 0 });
+  if (read.isError) throw new Error(\`ReadResource: \${textOf(read)}\`);
+  return JSON.parse(JSON.parse(textOf(read)).text);
+}
+
+/** \`items\` by the key \`keyOf\` gives each, in their order. */
+function groupedBy(items, keyOf) {
+  const groups = new Map();
+  for (const item of items) {
+    const key = keyOf(item);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
+  return groups;
+}
+
+/** A gap in words: what it is of, and why. */
+function wordsOf(gap) {
+  const of =
+    gap.target ?? [gap.object_type, gap.object_name ?? gap.name ?? gap.package ?? gap.transport].filter((each) => each !== undefined && each !== null).join(' ');
+  const part = gap.user ?? gap.part;
+  return \`\${of === '' ? '' : \`\${of}\${part ? \`, \${part}\` : ''}: \`}\${gap.message}\`;
+}
+
+/** Gaps in words: each of the object \`own\` tells, and one alone of its code; of several, their number and the first. */
+function gapsInWords(gaps, own) {
+  const said = gaps.filter(own).map(wordsOf);
+  for (const [code, group] of groupedBy(gaps.filter((gap) => !own(gap)), (gap) => gap.code)) {
+    said.push(group.length === 1 ? wordsOf(group[0]) : \`\${group.length} gaps \${code}, the first: \${wordsOf(group[0])}\`);
+  }
+  return said;
+}
+
 /**
- * The answer: the record of the runs written to one resource, the URIs the
+ * The content a reader needs first, from what the runs stored: facts, no
+ * judgement. The objects to change, their direct users — inside the
+ * development each by name, outside it by type and package, one alone by
+ * name —, the users further away counted by hop, and what is not known.
+ */
+async function factsOf({ corpus, impact }) {
+  const index = corpus === undefined ? undefined : await stored(corpus.index_uri);
+  const graph = impact === undefined ? undefined : await stored(impact.graph_uri);
+  const root = index?.objects.find((object) => object.depth === 0);
+  const asked = index?.scope.root;
+  const facts = {};
+  if (root !== undefined) {
+    facts.change = {
+      ...(asked.name === root.object_name ? {} : { asked_for: \`\${asked.type} \${asked.name}\` }),
+      type: root.object_type,
+      name: root.object_name,
+      package: root.package,
+      description: asked.short_text ?? null,
+      uri: root.uri,
+    };
+  }
+  if (graph !== undefined) {
+    const nodeOf = new Map(graph.nodes.map((node) => [node.id, node]));
+    const starts = graph.nodes.filter((node) => node.depth === 0);
+    // A function group is used by its modules; a module asked for, by itself.
+    const module = asked !== undefined && asked.name !== root.object_name ? asked.name : undefined;
+    const isChanged = (node) =>
+      root === undefined ||
+      (root.object_type === 'FUGR/F'
+        ? node.name.startsWith(\`\${root.object_name}|\`) && (module === undefined || node.name === \`\${root.object_name}|\${module}\`)
+        : node.type === root.object_type && node.name === root.object_name);
+    const changed = starts.filter(isChanged).map((node) => node.id);
+    if (root === undefined) facts.change = starts.map(({ type, name }) => ({ type, name }));
+    const edgesOf = groupedBy(graph.edges, (edge) => edge.target);
+
+    const hops = [];
+    const seen = new Set(changed);
+    let level = changed;
+    while (level.length > 0) {
+      const users = groupedBy(level.flatMap((id) => edgesOf.get(id) ?? []).filter((edge) => !seen.has(edge.user)), (edge) => edge.user);
+      for (const id of users.keys()) seen.add(id);
+      level = [...users.keys()];
+      if (level.length > 0) hops.push(users);
+    }
+    const [direct = new Map(), ...further] = hops;
+    const users = [...direct].map(([id, edges]) => {
+      const { type, name } = nodeOf.get(id);
+      return { type, name, package: edges[0].package, uses: edges.length, inside: nodeOf.get(id).in_development };
+    });
+    const entry = ({ inside: _inside, ...user }) => user;
+    const where = impact.overview_uri ?? impact.uses_uri;
+    facts.direct_users = {
+      in_development: users.filter((user) => user.inside).map(entry),
+      outside: [...groupedBy(users.filter((user) => !user.inside), (user) => JSON.stringify([user.type, user.package]))].map(([, group]) =>
+        group.length === 1 ? entry(group[0]) : { type: group[0].type, package: group[0].package, users: group.length, uses: group.reduce((sum, user) => sum + user.uses, 0) },
+      ),
+      ...(where === undefined || users.length === 0 ? {} : { all: where }),
+    };
+    facts.users_further = {
+      by_hop: further.map((found, at) => ({ hop: at + 2, users: found.size, in_development: [...found.keys()].filter((id) => nodeOf.get(id).in_development).length })),
+      all: impact.graph_uri,
+    };
+    const others = new Set(graph.edges.map((edge) => edge.user).filter((id) => !seen.has(id)));
+    if (others.size > 0) facts.users_of_the_rest_of_the_corpus = { users: others.size, all: where };
+    facts.evidence = impact.evidence;
+  }
+  const changedName = root?.object_name;
+  facts.not_known = {
+    ...(impact?.cautions === undefined ? {} : { cautions: impact.cautions }),
+    gaps: gapsInWords(graph?.gaps ?? index.gaps, (gap) => changedName !== undefined && (gap.object_name ?? gap.name) === changedName),
+    ...(corpus === undefined || corpus.candidates === 0
+      ? {}
+      : { dynamic_calls: \`\${corpus.candidates} \${corpus.candidates === 1 ? 'call in the corpus has' : 'calls in the corpus have'} a target only a run knows: it may reach the changed object, and no where-used list holds them\`, dynamic_calls_uri: corpus.candidates_uri }),
+    all: impact?.gaps_uri ?? impact?.graph_uri ?? corpus.index_uri,
+  };
+  return facts;
+}
+
+/**
+ * The answer: the facts, the record of the runs written to one resource, the URIs the
  * runs answered (\`uris\`), the counts of each run, every resource the runs
  * wrote and the record, and the steps that read on — each run's reads, each
  * failed run to make again, then excerpt on \`index\` where a corpus was read. \`first\`: the resource to read first.
  */
-async function answer({ label, first, index, uris }) {
+async function answer({ label, first, index, uris, facts }) {
   const written = await mcp.call('WriteResource', {
     kind: 'transfer',
     text: JSON.stringify({ use_case: 'examine-change', runs: made, ...(failed.length > 0 ? { failed } : {}) }),
@@ -8876,6 +9063,7 @@ async function answer({ label, first, index, uris }) {
     if (counts[name].gaps > 0) gaps[name] = counts[name].gaps;
   }
   return {
+    ...(facts === undefined ? {} : { facts }),
     ...uris,
     runs: made.length,
     ...(failed.length > 0 ? { failed } : {}),
@@ -8920,6 +9108,7 @@ if (args.targets !== undefined) {
   return await answer({
     label: \`\${target.type} \${target.name}\${args.targets.length > 1 ? \` and \${args.targets.length - 1} more\` : ''} / usages\`,
     first: impact.next[0].read,
+    facts: await factsOf({ impact }),
     uris: { graph_uri: impact.graph_uri },
   });
 }
@@ -8935,6 +9124,7 @@ return await answer({
   label: \`\${args.root.type} \${args.root.name} / change impact\`,
   first: impact?.next[0].read ?? corpus.overview_uri,
   index: corpus.index_uri,
+  facts: await factsOf({ corpus, impact }),
   uris: {
     index_uri: corpus.index_uri,
     overview_uri: corpus.overview_uri,
@@ -9200,8 +9390,8 @@ return {
     code: `/**
  * @script explain-development
  * @description Explains an object or documents packages or a transport in one run.
- * Reads the corpus and both graphs; stores the record of its runs in a session
- * resource and returns their URIs with counts.
+ * Answers what it is, what it consists of, what it uses and what is not known; stores
+ * the corpus, both graphs and the record of its runs in session resources.
  * @input {
  *   "type": "object",
  *   "description": "Give one scope: a root for a report, class or function module, packages for development documentation, or a transport for its object inventory. Runs corpus and both graphs. The result names an excerpt run with its index filled in.",
@@ -9245,8 +9435,12 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph (dependency-graph) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.",
+ *   "description": "The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph (dependency-graph) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.",
  *   "properties": {
+ *     "facts": {
+ *       "type": "object",
+ *       "description": "What a reader needs first, as facts, read from what the runs stored; absent where the corpus failed. With root: object (type, name, package, description), consists_of (its units by kind, named, and its sources with their lines), superclass and interfaces of a class, entry_points (a program's events, a group's function modules, a class's public methods), uses (the objects its code names outside itself, by type, in the development and outside; by_what_it_reaches counts those of the other objects by type and package) and enhanced_by (the enhancements that hook into it). With packages or transport: of, consists_of, entry_points, uses_outside and enhanced_by, counted by type and package. other_enhancements counts the rest. not_known says in words what was not read or not found, and how many calls have a target only a run knows. Whatever is counted names in all the URI that holds each one."
+ *     },
  *     "index_uri": {
  *       "type": "string"
  *     },
@@ -9423,13 +9617,196 @@ function countsOf(result) {
   return counts;
 }
 
+/** The JSON of a resource of this session. */
+async function stored(uri) {
+  const read = await mcp.call('ReadResource', { uri }, { session: 0 });
+  if (read.isError) throw new Error(\`ReadResource: \${textOf(read)}\`);
+  return JSON.parse(JSON.parse(textOf(read)).text);
+}
+
+/** \`items\` by the key \`keyOf\` gives each, in their order. */
+function groupedBy(items, keyOf) {
+  const groups = new Map();
+  for (const item of items) {
+    const key = keyOf(item);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
+  return groups;
+}
+
+/** A gap in words: what it is of, and why. */
+function wordsOf(gap) {
+  const of =
+    gap.target ?? [gap.object_type, gap.object_name ?? gap.name ?? gap.package ?? gap.transport].filter((each) => each !== undefined && each !== null).join(' ');
+  const part = gap.user ?? gap.part;
+  return \`\${of === '' ? '' : \`\${of}\${part ? \`, \${part}\` : ''}: \`}\${gap.message}\`;
+}
+
+/** Gaps in words: each of the object \`own\` tells, and one alone of its code; of several, their number and the first. */
+function gapsInWords(gaps, own) {
+  const said = gaps.filter(own).map(wordsOf);
+  for (const [code, group] of groupedBy(gaps.filter((gap) => !own(gap)), (gap) => gap.code)) {
+    said.push(group.length === 1 ? wordsOf(group[0]) : \`\${group.length} gaps \${code}, the first: \${wordsOf(group[0])}\`);
+  }
+  return said;
+}
+
+/** Objects ({ type, package, in_development? }) by these, with their number. */
+const countedObjects = (objects) =>
+  [...groupedBy(objects, (each) => JSON.stringify([each.type, each.package ?? null, each.in_development ?? null])).values()].map((group) => ({
+    type: group[0].type,
+    package: group[0].package ?? null,
+    ...(group[0].in_development === undefined ? {} : { in_development: group[0].in_development }),
+    objects: group.length,
+  }));
+
+/** The names of \`nodes\` by their type; one the code names without its type is a class or an interface. */
+function namesByType(nodes) {
+  const names = {};
+  for (const [type, group] of groupedBy(nodes, (node) => node.type ?? 'CLAS or INTF')) names[type] = group.map((node) => node.name);
+  return names;
+}
+
+/** What calls an object of these types from outside it, by the level of its units; a class's and an interface's public methods come from its definition. */
+const ENTRY_LEVELS = { PROG: 'event', FUGR: 'function' };
+
 /**
- * The answer: the record of the runs written to one resource, the URIs the
+ * The content a reader needs first, from what the runs stored: facts, no
+ * judgement. An object is named one by one inside the root; what lies beyond
+ * it, and the objects of packages or a transport, are counted by type and
+ * package, with the URI (\`all\`) that holds each of them.
+ */
+async function factsOf({ corpus, development, dependencyGraph }) {
+  const index = await stored(corpus.index_uri);
+  const held = development === undefined ? undefined : await stored(development.development_uri);
+  const graph = dependencyGraph === undefined ? undefined : await stored(dependencyGraph.graph_uri);
+  const root = args.root === undefined ? undefined : index.objects.find((object) => object.depth === 0);
+  const idOf = (object) => \`\${object.object_type.slice(0, 4)} \${object.object_name}\`;
+  const rootId = root === undefined ? undefined : idOf(root);
+  const packageOf = new Map(index.objects.map((object) => [idOf(object), object.package]));
+  const entryOf = (object) => ({ type: object.object_type, name: object.object_name, package: object.package });
+  const facts = {};
+  /** The names of the root's own sources. */
+  const sources = new Set();
+
+  if (root !== undefined) {
+    const asked = index.scope.root;
+    facts.object = {
+      ...(asked.name === root.object_name ? {} : { asked_for: \`\${asked.type} \${asked.name}\` }),
+      ...entryOf(root),
+      description: asked.short_text ?? null,
+      uri: root.uri,
+    };
+    const own = await stored(root.uri);
+    for (const { name } of own.sources) sources.add(name);
+    const units = {};
+    for (const [level, group] of groupedBy(own.units.filter((unit) => unit.level !== 'declarations'), (unit) => unit.level)) {
+      units[level] = group.map((unit) => (unit.class === undefined || unit.class === root.object_name ? unit.name : \`\${unit.class}=>\${unit.name}\`));
+    }
+    facts.consists_of = { units, sources: own.sources };
+    if (root.logical_database !== undefined) facts.logical_database = { name: root.logical_database, program: root.logical_database_program };
+    const definition = graph?.nodes.find((node) => node.id === rootId)?.definition;
+    if (definition !== undefined) {
+      facts.superclass = definition.superclass;
+      facts.interfaces = definition.interfaces;
+    }
+    const level = ENTRY_LEVELS[rootId.slice(0, 4)];
+    facts.entry_points =
+      level !== undefined
+        ? \`\${(units[level] ?? []).length} \${level} units, named in consists_of\`
+        : definition === undefined
+          ? 'not known: the code read holds no definition of it'
+          : { public_methods: definition.public_methods };
+  } else {
+    facts.of =
+      held === undefined
+        ? { transport: args.transport }
+        : { packages: args.packages.map((name) => ({ name, description: held.package_texts[String(name).toUpperCase()] ?? null })), with_subpackages: held.development.packages.length };
+    const members =
+      held === undefined
+        ? [...index.objects.filter((object) => object.kind === undefined).map(entryOf), ...index.unread.map(({ type, name }) => ({ type, name }))]
+        : held.members.filter((member) => member.kind === 'own').map(entryOf);
+    // Its own enhancements are its objects too; one that hooks into several objects counts once.
+    const ownHooks = [...new Map(index.objects.filter((object) => object.kind === 'enhancement' && object.in_development === true).map((object) => [object.object_name, entryOf(object)])).values()];
+    facts.consists_of = { objects: countedObjects([...members, ...ownHooks]), all: held === undefined ? corpus.index_uri : development.development_uri };
+    if (graph !== undefined) {
+      const nodes = graph.nodes.filter((node) => node.in_corpus && node.in_development);
+      const unitsOf = (type) => nodes.filter((node) => node.type === type && node.units?.[ENTRY_LEVELS[type]] > 0);
+      const total = (type) => unitsOf(type).reduce((sum, node) => sum + node.units[ENTRY_LEVELS[type]], 0);
+      const defined = nodes.filter((node) => node.definition !== undefined);
+      facts.entry_points = {
+        programs_with_events: unitsOf('PROG').length,
+        function_modules: total('FUGR'),
+        public_methods: defined.reduce((sum, node) => sum + node.definition.public_methods.length, 0),
+        all: dependencyGraph.graph_uri,
+      };
+    }
+  }
+
+  if (graph !== undefined) {
+    const nodeOf = new Map(graph.nodes.map((node) => [node.id, node]));
+    const missing = new Set((index.not_followed ?? []).map((each) => each.name));
+    const isMissing = (node) => node.unread === true || (!node.in_corpus && missing.has(node.name));
+    /** The edges of a use written in code — a plug-in's to its host and a BAdI's to its class are none —, without the root's to its own includes. */
+    const uses = graph.edges.filter((edge) => edge.sites.length > 0 && !(edge.from === rootId && edge.kinds.every((kind) => kind === 'include') && sources.has(nodeOf.get(edge.to).name)));
+    const reached = uses.map((edge) => ({ ...edge, node: nodeOf.get(edge.to) })).filter(({ node }) => !isMissing(node));
+    const outside = ({ node }) => node.in_development !== true;
+    const beyond = (edges) =>
+      countedObjects(
+        [...new Map(edges.map(({ node }) => [node.id, { type: node.type ?? 'CLAS or INTF', package: packageOf.get(node.id) ?? null, in_development: node.in_development === true }])).values()],
+      );
+    if (root !== undefined) {
+      const direct = reached.filter((edge) => edge.from === rootId);
+      const further = reached.filter((edge) => edge.from !== rootId && edge.to !== rootId);
+      facts.uses = {
+        in_development: namesByType(direct.filter((edge) => !outside(edge)).map(({ node }) => node)),
+        outside: namesByType(direct.filter(outside).map(({ node }) => node)),
+        ...(further.length === 0 ? {} : { by_what_it_reaches: beyond(further) }),
+        all: dependencyGraph.graph_uri,
+      };
+    } else {
+      facts.uses_outside = { objects: beyond(reached.filter((edge) => nodeOf.get(edge.from).in_development === true && outside(edge))), all: dependencyGraph.graph_uri };
+    }
+  }
+
+  const enhancements = index.objects.filter((object) => object.kind === 'enhancement');
+  const hookOf = (object) => ({ ...entryOf(object), in_development: object.in_development, uri: object.uri });
+  const rootKey = root === undefined ? undefined : \`\${root.object_type} \${root.object_name}\`;
+  const ownKeys = new Set(index.objects.filter((object) => object.kind === undefined && object.in_development === true).map((object) => \`\${object.object_type} \${object.object_name}\`));
+  const enhancedOwn = enhancements.filter((object) => (root === undefined ? ownKeys.has(object.changes) : object.changes === rootKey));
+  facts.enhanced_by = root === undefined ? { objects: countedObjects(enhancedOwn.map(entryOf)), all: corpus.overview_uri } : enhancedOwn.map(hookOf);
+  const others = enhancements.filter((object) => !enhancedOwn.includes(object));
+  if (others.length > 0) {
+    facts.other_enhancements = { objects: countedObjects(others.map(entryOf)), all: corpus.overview_uri };
+  }
+
+  const ownGap = (gap) => root !== undefined && (gap.object_name ?? gap.name) === root.object_name;
+  facts.not_known = {
+    gaps: gapsInWords(index.gaps, ownGap),
+    ...((index.not_followed ?? []).length === 0
+      ? {}
+      : { not_found: groupedNames(index.not_followed, rootKey) }),
+    ...(corpus.candidates === 0 ? {} : { dynamic_calls: \`\${corpus.candidates} \${corpus.candidates === 1 ? 'call has a target' : 'calls have a target'} only a run knows\`, dynamic_calls_uri: corpus.candidates_uri }),
+    all: corpus.index_uri,
+  };
+  return facts;
+}
+
+/** The names the code uses and no search found: each the root names, and the number of the others. */
+function groupedNames(found, rootKey) {
+  const named = [...new Set(found.filter((each) => each.from === rootKey).map((each) => each.name))];
+  const others = new Set(found.filter((each) => each.from !== rootKey).map((each) => each.name)).size;
+  return { by_the_root: named, by_others: others };
+}
+
+/**
+ * The answer: the facts, the record of the runs written to one resource, the URIs the
  * runs answered (\`uris\`), the counts of each run, every resource the runs
  * wrote and the record, and the steps that read on — each run's reads, each
  * failed run to make again, then excerpt on \`index\` where a corpus was read. \`first\`: the resource to read first.
  */
-async function answer({ label, first, index, uris }) {
+async function answer({ label, first, index, uris, facts }) {
   const written = await mcp.call('WriteResource', {
     kind: 'transfer',
     text: JSON.stringify({ use_case: 'explain-development', runs: made, ...(failed.length > 0 ? { failed } : {}) }),
@@ -9469,6 +9846,7 @@ async function answer({ label, first, index, uris }) {
     if (counts[name].gaps > 0) gaps[name] = counts[name].gaps;
   }
   return {
+    ...(facts === undefined ? {} : { facts }),
     ...uris,
     runs: made.length,
     ...(failed.length > 0 ? { failed } : {}),
@@ -9541,6 +9919,7 @@ return await answer({
   label,
   first: corpus?.overview_uri ?? development.development_uri,
   index: corpus?.index_uri,
+  facts: corpus === undefined ? undefined : await factsOf({ corpus, development, dependencyGraph }),
   uris: {
     ...(development === undefined ? {} : { development_uri: development.development_uri }),
     ...(corpus === undefined
@@ -9585,7 +9964,7 @@ return await answer({
  * }
  * @output {
  *   "type": "object",
- *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: each target with its counts and the URI of its rows, and of its rows by the users' package. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
+ *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
  *   "properties": {
  *     "evidence": {"type": "string", "description": "What the run established, from its own counts: what is missing first, where the list comes from and whether it is whole, the sources read, the lines found, and where its knowledge ends."},
  *     "cautions": {"type": "array", "items": {"type": "string"}, "description": "Only where one applies to this result: each with the number of lines it applies to."},
@@ -10120,8 +10499,13 @@ const targetKey = (target) => \`\${target.object_type} \${target.object_name}\`;
 /** The user types followed in turn: those whose own users where-used reads. */
 const FOLLOWED = new Set(['CLAS/OC', 'INTF/OI', 'PROG/P', 'PROG/I', 'FUGR/FF', 'TABL/DS', 'TABL/DT', 'TTYP/DA', 'DTEL/DE', 'DDLS/DF']);
 
+/** The enhancement implementations where-used is served for: a source code plug-in and a BAdI implementation. */
+const SEARCHED_ENHANCEMENTS = new Set(['ENHO/XHH', 'ENHO/XHB']);
+
 let label;
 const roots = [];
+/** The corpus's enhancements of another kind, a class enhancement: no where-used is asked of them. */
+const unsearched = [];
 let indexDevelopment;
 if (args.index !== undefined) {
   const index = JSON.parse((await call('ReadResource', { uri: args.index }, 0)).text);
@@ -10140,7 +10524,14 @@ if (args.index !== undefined) {
   );
   for (const object of read) {
     if (object.object_type === 'FUGR/F') continue;
+    if (object.object_type.startsWith('ENHO') && !SEARCHED_ENHANCEMENTS.has(object.object_type)) {
+      unsearched.push(\`\${object.object_type} \${object.object_name}\`);
+      continue;
+    }
     roots.push({ object_type: object.object_type, object_name: object.object_name });
+  }
+  if (unsearched.length > 0) {
+    gaps.push({ target: unsearched.join(', '), code: 'where_used_unserved', message: 'SAP serves no where-used list for an enhancement of this kind, so none was asked for' });
   }
   groupData.forEach((data, at) => {
     for (const unit of data.units) {
@@ -10258,7 +10649,7 @@ const packageFrom = new Map();
 /**
  * Gives each user of \`pairs\` SAP's list names without its package the one a
  * search of its name finds — whatever type SAP files it under: an include of
- * a user exit group is FUGS/I there —; an include no search finds (one of a
+ * a user exit group is filed under the group's own kind —; an include no search finds (one of a
  * logical database) the package of the program SAP's list names with it, which
  * \`packageFrom\` keeps. What none is found for is a gap.
  */
@@ -11196,8 +11587,8 @@ const graph = {
 
 const some = (count, one, many = \`\${one}s\`) => \`\${count} \${count === 1 ? one : many}\`;
 
-/** The gaps of a use of a target, by code; any other of \`gaps\` is a list not read. */
-const USE_GAPS = new Set(['usages_missing', 'user_unresolved', 'lines_failed', 'line_absent', 'package_unknown']);
+/** The gaps of a use of a target, by code, and a list SAP does not serve; any other of \`gaps\` is a list not read. */
+const USE_GAPS = new Set(['usages_missing', 'user_unresolved', 'lines_failed', 'line_absent', 'package_unknown', 'where_used_unserved']);
 const keysOf = (found, key) => [...new Set(found.map((gap) => gap[key]))];
 const unlisted = keysOf(gaps.filter((gap) => !USE_GAPS.has(gap.code)), 'target');
 const lineless = keysOf(gaps.filter((gap) => gap.code === 'lines_failed' || gap.code === 'line_absent'), 'user');
@@ -11338,7 +11729,8 @@ if (usedTargets.length > 1 || usedTargets.some((target) => target.packages.lengt
       used: usedTargets.map(({ key: _key, whole, packages, ...target }) => ({
         ...target,
         uri: whole.uri,
-        ...(packages.length === 0 ? {} : { packages: packages.map(({ piece, ...each }) => ({ ...each, uri: piece.uri })) }),
+        characters: whole.text.length,
+        ...(packages.length === 0 ? {} : { packages: packages.map(({ piece, ...each }) => ({ ...each, uri: piece.uri, characters: piece.text.length })) }),
       })),
       ...(unused.length === 0 ? {} : { no_user_named: unused }),
     }),
@@ -11349,28 +11741,33 @@ if (usedTargets.length > 1 || usedTargets.some((target) => target.packages.lengt
 
 // The answer names what is stored and how to read it (README, "What a script answers").
 const userCount = nodes.size - roots.length;
+const sized = (text) => \`; \${text.length} characters\`;
 const steps = [];
-if (single !== undefined) {
-  steps.push({
-    uri: single.whole.uri,
-    holds: \`\${single.uses === 1 ? 'the 1 use' : \`all \${single.uses} uses\`} of \${single.key}, one row each: the using object's type, name and package, the main program SAP's list names with a using include, the line number, the code of that line and the lines that complete its statement\`,
-    for: \`the whole list of uses with their lines of code, in SAP's order, ready for a table: this one read holds it all, nothing has to be read from SAP again\`,
-  });
-}
 if (overview !== undefined) {
   steps.push({
     uri: overview.uri,
-    holds:
+    holds: \`\${
       single === undefined
-        ? \`the overview: \${some(usedTargets.length, 'object')} with users, each with its counts and the URI of its uses — one row per use with its line of code —, whole and by the users' package\`
-        : \`the same uses by the users' package: \${some(single.packages.length, 'package')}, each with its counts and the URI of its rows\`,
-    for: single === undefined ? "which object is used how often: read it, then the uses of the one object, or of one package of its users, that you need" : "the uses of one package's objects alone",
+        ? \`the overview: \${some(usedTargets.length, 'object')} with users, each with its counts and the URI of its uses — one row per use with its line of code —, whole and by the users' package, each with its size in characters\`
+        : \`the overview: the uses by the users' package, \${some(single.packages.length, 'package')}, each with its counts, the URI of its rows and their size in characters\`
+    }\${sized(overview.text)}\`,
+    for: single === undefined ? 'which object is used how often: read it first, then the uses of the one object, or of one package of its users, that you need' : 'which package uses it how often: read it first, then the rows of the one package you need',
+  });
+}
+if (single !== undefined) {
+  steps.push({
+    uri: single.whole.uri,
+    holds: \`\${single.uses === 1 ? 'the 1 use' : \`all \${single.uses} uses\`} of \${single.key}, one row each: the using object's type, name and package, the main program SAP's list names with a using include, the line number, the code of that line and the lines that complete its statement\${sized(single.whole.text)}\`,
+    for:
+      overview === undefined
+        ? \`the whole list of uses with their lines of code, in SAP's order, ready for a table: this one read holds it all, nothing has to be read from SAP again\`
+        : \`the whole list in SAP's order: the source for a script, or for a table a script makes from it; to read, take one package from the overview\`,
   });
 }
 if (gapsPiece !== undefined) {
   steps.push({ uri: gapsPiece.uri, holds: \`the \${some(graph.gaps.length, 'gap')}: what is missing and why\`, for: 'what is missing from the uses, and why' });
 }
-const recordHolds = \`the whole record for a script, not for reading: \${some(roots.length, 'target')}, \${some(userCount, 'user')}, \${some(edges.length, 'use')} as nodes and edges\`;
+const recordHolds = \`the whole record for a script, not for reading: \${some(roots.length, 'target')}, \${some(userCount, 'user')}, \${some(edges.length, 'use')} as nodes and edges\${sized(graphPiece.text)}\`;
 const cautions = cautionsOf();
 return {
   evidence: evidenceOf(),
@@ -15770,6 +16167,9 @@ const notRead = [];
 const scopeGaps = [];
 let corpus;
 
+/** The short texts the searches answered, by \`TYPE NAME\`. */
+const shortTexts = new Map();
+
 /**
  * The objects a package listing names, each with the package it is listed
  * under (\`listed_in\`). A package SAP refused, and a node it listed without
@@ -16647,6 +17047,9 @@ function groupOf(item) {
 
 /** What a hit names for a wanted name: a function module's group, or a class or an interface; undefined for none. */
 function targetOfHit(search, hits) {
+  const asked = search.how === 'function' ? 'FUGR/FF' : search.type;
+  const texted = hits.find((each) => each.object_type === asked && typeof each.description === 'string' && each.description !== '');
+  if (texted !== undefined) shortTexts.set(\`\${asked} \${search.name}\`, texted.description);
   const packageOf = (hit) => (typeof hit.package === 'string' && hit.package !== '' ? { package: hit.package } : {});
   if (search.how === 'function') {
     const hit = hits.find((each) => each.object_type === 'FUGR/FF');
@@ -17040,7 +17443,14 @@ async function checkRequests(development, numbers) {
 /** The tool of an enhancement implementation, by the ADT type its package or a search names. */
 const ENHANCEMENT_TOOLS = { 'ENHO/XHH': 'HOOK_IMPL', 'ENHO/XHB': 'BADI_IMPL' };
 
-/** Why an enhancement of the type ENHO/XH is not read. */
+/**
+ * The type of an enhancement implementation a list of objects names: SAP
+ * files each kind as a class enhancement there, so the list tells no kind,
+ * and the search names it.
+ */
+const listedKind = (type) => (type.startsWith('ENHO') ? 'ENHO' : type);
+
+/** Why an enhancement the search names neither a source code plug-in nor a BAdI implementation is not read. */
 const NO_ADT_READ = 'a class enhancement, or another kind ADT has no read for';
 
 /** The ADT types (and packages) of the enhancement implementations \`names\`, which a request names without: a map name → { type, package }, found by the set's search. One SAP refused is a gap. */
@@ -17468,8 +17878,11 @@ async function developmentEnhancements() {
   const packages = new Map();
   if (development === undefined) {
     for (const { type, name } of notRead) {
-      if (type.split(' ').at(-1).startsWith('ENHO')) types.set(String(name).toUpperCase(), type.split(' ').at(-1));
+      const kind = listedKind(type.split(' ').at(-1));
+      if (kind.startsWith('ENHO')) types.set(String(name).toUpperCase(), kind);
     }
+    // Each is an object of the corpus, read or a gap: not one left unread.
+    notRead.splice(0, notRead.length, ...notRead.filter(({ type }) => !type.split(' ').at(-1).startsWith('ENHO')));
     return { requested, types, packages, complete: args.objects === undefined && scopeGaps.length === 0 };
   }
   let complete = !developmentGaps.some((gap) => gap.code === 'transport_unread');
@@ -17502,7 +17915,7 @@ async function developmentEnhancements() {
           const type = String(item.object_type ?? '');
           if (!type.startsWith('ENHO')) continue;
           const name = String(item.object_name).toUpperCase();
-          types.set(name, type);
+          types.set(name, listedKind(type));
           packages.set(name, typeof item.package === 'string' ? item.package : item.listed_in);
         }
       } catch (error) {
@@ -17549,7 +17962,7 @@ async function listEnhancements(readNames, known, { types, packages, facts: give
   const classes = new Set();
   const answered = await inLanes(names, async (name, key) => {
     const each = facts?.get(name);
-    if (types.get(name) === 'ENHO/XH') return unread(name, NO_ADT_READ, key);
+    if (types.get(name) !== 'ENHO' && ENHANCEMENT_TOOLS[types.get(name)] === undefined) return unread(name, NO_ADT_READ, key);
     if (ENHANCEMENT_TOOLS[types.get(name)] === 'BADI_IMPL') {
       const implementing = [...new Set((each?.badis ?? []).map((badi) => badi.class).filter((className) => className !== ''))];
       if (implementing.length === 0) {
@@ -17991,7 +18404,7 @@ if (args.root !== undefined) {
   results.push(...(await enhancementsOf(results)));
 } else {
   results.push(...(await readWhole(objects)));
-  results.push(...(await readEnhancements(hostsOf(results), await developmentEnhancements())));
+  results.push(...(await enhancementsOf(results)));
 }
 
 // Every object's package: the package listing's, a search hit's, else one
@@ -18013,12 +18426,18 @@ const candidatesUri = await write(
 );
 
 const resources = written.length;
+const ROOT_TYPES = { ...READ_TYPES, FUNC: 'FUGR/FF' };
+/** The short text of the root as it was asked for: a function module's its own, not its group's. */
+const rootText =
+  args.root === undefined
+    ? undefined
+    : shortTexts.get(\`\${ROOT_TYPES[String(args.root.type).toUpperCase()] ?? String(args.root.type).toUpperCase()} \${String(args.root.name).toUpperCase()}\`);
 const indexUri = await write(
   JSON.stringify({
     corpus,
     scope:
       args.root !== undefined
-        ? { root: { type: String(args.root.type).toUpperCase(), name: String(args.root.name).toUpperCase() }, depth: depthLimit ?? null }
+        ? { root: { type: String(args.root.type).toUpperCase(), name: String(args.root.name).toUpperCase(), ...(rootText === undefined ? {} : { short_text: rootText }) }, depth: depthLimit ?? null }
         : args.development !== undefined
           ? { development: String(args.development) }
           : args.transport !== undefined
@@ -18584,6 +19003,29 @@ function declaredIn(text) {
   return names;
 }
 
+/**
+ * What the definition of the class or interface \`name\` in \`text\` states of
+ * it: its superclass, its interfaces and its public methods — an
+ * interface's are all public —; undefined where \`text\` holds none.
+ */
+function definitionIn(text, name) {
+  let found;
+  let shown = false;
+  for (const { tokens } of statementsOf(text)) {
+    const [first, second, third] = [word(tokens, 0), word(tokens, 1), word(tokens, 2)];
+    const has = (wanted) => tokens.some((_token, at) => word(tokens, at) === wanted);
+    if (second === name && !has('LOAD') && !has('DEFERRED') && ((first === 'CLASS' && third === 'DEFINITION') || first === 'INTERFACE')) {
+      const from = tokens.findIndex((_token, at) => word(tokens, at) === 'INHERITING');
+      found = { superclass: from === -1 ? null : (word(tokens, from + 2) ?? null), interfaces: [], public_methods: [] };
+      shown = first === 'INTERFACE';
+    } else if (found === undefined) continue;
+    else if (second === 'SECTION') shown = first === 'PUBLIC';
+    else if (first === 'INTERFACES' && second !== undefined) found.interfaces.push(second);
+    else if ((first === 'METHODS' || first === 'CLASS-METHODS') && second !== undefined && shown) found.public_methods.push(second);
+  }
+  return found;
+}
+
 /** Whether the word at \`at\` is joined to a macro's placeholder (\`cl_&1\`): no name of anything. */
 const isOpen = (tokens, at) =>
   (tokens[at - 1]?.v === '&' && tokens[at].glued) || (tokens[at + 1]?.v === '&' && tokens[at + 1].glued);
@@ -18800,6 +19242,14 @@ for (const { object, outline } of outlines) {
   }
 }
 for (const { unit, text } of texts) {
+  const node = nodes.get(objectId(unit.object_type, unit.object_name));
+  node.units ??= {};
+  node.units[unit.level] = (node.units[unit.level] ?? 0) + 1;
+  // A class's and an interface's own definition is in the code outside its units.
+  if (unit.level === 'declarations' && (node.type === 'CLAS' || node.type === 'INTF')) {
+    const definition = definitionIn(text, node.name);
+    if (definition !== undefined) node.definition = definition;
+  }
   addUses(objectId(unit.object_type, unit.object_name), unit.unit, text, unit.segments, hostOf(unit));
 }
 
@@ -19187,6 +19637,7 @@ async function packageOf(name, key) {
     const metadata = read.metadata ?? read;
     facts = {
       type: String(metadata.package_type ?? '').toLowerCase(),
+      ...(metadata.description ? { short_text: String(metadata.description) } : {}),
       super: metadata.super_package ? String(metadata.super_package).toUpperCase() : undefined,
       subpackages: (metadata.sub_packages ?? [])
         .map((sub) => String(sub.name ?? '').toUpperCase())
@@ -19494,7 +19945,14 @@ async function checkRequests(development, numbers) {
 /** The tool of an enhancement implementation, by the ADT type its package or a search names. */
 const ENHANCEMENT_TOOLS = { 'ENHO/XHH': 'HOOK_IMPL', 'ENHO/XHB': 'BADI_IMPL' };
 
-/** Why an enhancement of the type ENHO/XH is not read. */
+/**
+ * The type of an enhancement implementation a list of objects names: SAP
+ * files each kind as a class enhancement there, so the list tells no kind,
+ * and the search names it.
+ */
+const listedKind = (type) => (type.startsWith('ENHO') ? 'ENHO' : type);
+
+/** Why an enhancement the search names neither a source code plug-in nor a BAdI implementation is not read. */
 const NO_ADT_READ = 'a class enhancement, or another kind ADT has no read for';
 
 /** The ADT types (and packages) of the enhancement implementations \`names\`, which a request names without: a map name → { type, package }, found by the set's search. One SAP refused is a gap. */
@@ -19811,7 +20269,7 @@ if (development.packages.size > 0) {
   for (const item of contentsOf(contents, developmentGaps)) {
     if (item.is_package) continue;
     addMember(
-      String(item.object_type ?? ''),
+      listedKind(String(item.object_type ?? '')),
       String(item.object_name ?? '').toUpperCase(),
       typeof item.package === 'string' ? item.package : item.listed_in,
     );
@@ -19858,8 +20316,13 @@ if (enhancements.length > 0) {
       member.badis = each.badis;
       member.changes = changedBy(each);
     }
-    if (member.object_type !== 'ENHO/XH') continue;
-    modificationGaps.push({ object_type: 'ENHO', object_name: member.object_name, code: 'enhancement_unread', message: NO_ADT_READ });
+    if (member.tool !== null) continue;
+    modificationGaps.push({
+      object_type: 'ENHO',
+      object_name: member.object_name,
+      code: 'enhancement_unread',
+      message: member.object_type === 'ENHO' ? 'its kind is not known: the search named none' : NO_ADT_READ,
+    });
   }
 }
 
@@ -19900,6 +20363,7 @@ const saved = await call(
     text: JSON.stringify({
       name: label,
       development: developmentEntry(development),
+      package_texts: Object.fromEntries([...packageFacts].filter(([, facts]) => facts.short_text !== undefined).map(([name, facts]) => [name, facts.short_text])),
       members: listed,
       boundary,
       markers,
@@ -19955,7 +20419,8 @@ return {
     code: `/**
  * @script examine-change
  * @description Assesses a change from a root and its corpus, or lists direct users
- * for given targets; stores the record of its runs in a session resource.
+ * for given targets: answers who uses it, inside the development and outside, and what is
+ * not known; stores the uses and the record of its runs in session resources.
  * @input {
  *   "type": "object",
  *   "description": "Give root for a change assessment or targets to list their direct users only.",
@@ -20004,8 +20469,12 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the whole record of the uses, the reverse dependency graph (graph_uri, only where impact finished) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the uses with their lines of code and the corpus overview to read, excerpt with the index filled in.",
+ *   "description": "The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the whole record of the uses, the reverse dependency graph (graph_uri, only where impact finished) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the uses with their lines of code and the corpus overview to read, excerpt with the index filled in.",
  *   "properties": {
+ *     "facts": {
+ *       "type": "object",
+ *       "description": "What a reader needs first, as facts, read from what the runs stored: change (the object to change; with targets the targets), direct_users (in_development each by name with its package and number of uses; outside by type and package with the number of users and uses, one alone by its name), users_further (those further away, counted by hop), users_of_the_rest_of_the_corpus (those of the other objects of the corpus), evidence (what the list of users rests on) and not_known (in words: what was not read, the uses in a literal alone, the calls whose target only a run knows). Whatever is counted names in all the URI that holds each one."
+ *     },
  *     "index_uri": {
  *       "type": "string"
  *     },
@@ -20154,13 +20623,127 @@ function countsOf(result) {
   return counts;
 }
 
+/** The JSON of a resource of this session. */
+async function stored(uri) {
+  const read = await mcp.call('ReadResource', { uri }, { session: 0 });
+  if (read.isError) throw new Error(\`ReadResource: \${textOf(read)}\`);
+  return JSON.parse(JSON.parse(textOf(read)).text);
+}
+
+/** \`items\` by the key \`keyOf\` gives each, in their order. */
+function groupedBy(items, keyOf) {
+  const groups = new Map();
+  for (const item of items) {
+    const key = keyOf(item);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
+  return groups;
+}
+
+/** A gap in words: what it is of, and why. */
+function wordsOf(gap) {
+  const of =
+    gap.target ?? [gap.object_type, gap.object_name ?? gap.name ?? gap.package ?? gap.transport].filter((each) => each !== undefined && each !== null).join(' ');
+  const part = gap.user ?? gap.part;
+  return \`\${of === '' ? '' : \`\${of}\${part ? \`, \${part}\` : ''}: \`}\${gap.message}\`;
+}
+
+/** Gaps in words: each of the object \`own\` tells, and one alone of its code; of several, their number and the first. */
+function gapsInWords(gaps, own) {
+  const said = gaps.filter(own).map(wordsOf);
+  for (const [code, group] of groupedBy(gaps.filter((gap) => !own(gap)), (gap) => gap.code)) {
+    said.push(group.length === 1 ? wordsOf(group[0]) : \`\${group.length} gaps \${code}, the first: \${wordsOf(group[0])}\`);
+  }
+  return said;
+}
+
 /**
- * The answer: the record of the runs written to one resource, the URIs the
+ * The content a reader needs first, from what the runs stored: facts, no
+ * judgement. The objects to change, their direct users — inside the
+ * development each by name, outside it by type and package, one alone by
+ * name —, the users further away counted by hop, and what is not known.
+ */
+async function factsOf({ corpus, impact }) {
+  const index = corpus === undefined ? undefined : await stored(corpus.index_uri);
+  const graph = impact === undefined ? undefined : await stored(impact.graph_uri);
+  const root = index?.objects.find((object) => object.depth === 0);
+  const asked = index?.scope.root;
+  const facts = {};
+  if (root !== undefined) {
+    facts.change = {
+      ...(asked.name === root.object_name ? {} : { asked_for: \`\${asked.type} \${asked.name}\` }),
+      type: root.object_type,
+      name: root.object_name,
+      package: root.package,
+      description: asked.short_text ?? null,
+      uri: root.uri,
+    };
+  }
+  if (graph !== undefined) {
+    const nodeOf = new Map(graph.nodes.map((node) => [node.id, node]));
+    const starts = graph.nodes.filter((node) => node.depth === 0);
+    // A function group is used by its modules; a module asked for, by itself.
+    const module = asked !== undefined && asked.name !== root.object_name ? asked.name : undefined;
+    const isChanged = (node) =>
+      root === undefined ||
+      (root.object_type === 'FUGR/F'
+        ? node.name.startsWith(\`\${root.object_name}|\`) && (module === undefined || node.name === \`\${root.object_name}|\${module}\`)
+        : node.type === root.object_type && node.name === root.object_name);
+    const changed = starts.filter(isChanged).map((node) => node.id);
+    if (root === undefined) facts.change = starts.map(({ type, name }) => ({ type, name }));
+    const edgesOf = groupedBy(graph.edges, (edge) => edge.target);
+
+    const hops = [];
+    const seen = new Set(changed);
+    let level = changed;
+    while (level.length > 0) {
+      const users = groupedBy(level.flatMap((id) => edgesOf.get(id) ?? []).filter((edge) => !seen.has(edge.user)), (edge) => edge.user);
+      for (const id of users.keys()) seen.add(id);
+      level = [...users.keys()];
+      if (level.length > 0) hops.push(users);
+    }
+    const [direct = new Map(), ...further] = hops;
+    const users = [...direct].map(([id, edges]) => {
+      const { type, name } = nodeOf.get(id);
+      return { type, name, package: edges[0].package, uses: edges.length, inside: nodeOf.get(id).in_development };
+    });
+    const entry = ({ inside: _inside, ...user }) => user;
+    const where = impact.overview_uri ?? impact.uses_uri;
+    facts.direct_users = {
+      in_development: users.filter((user) => user.inside).map(entry),
+      outside: [...groupedBy(users.filter((user) => !user.inside), (user) => JSON.stringify([user.type, user.package]))].map(([, group]) =>
+        group.length === 1 ? entry(group[0]) : { type: group[0].type, package: group[0].package, users: group.length, uses: group.reduce((sum, user) => sum + user.uses, 0) },
+      ),
+      ...(where === undefined || users.length === 0 ? {} : { all: where }),
+    };
+    facts.users_further = {
+      by_hop: further.map((found, at) => ({ hop: at + 2, users: found.size, in_development: [...found.keys()].filter((id) => nodeOf.get(id).in_development).length })),
+      all: impact.graph_uri,
+    };
+    const others = new Set(graph.edges.map((edge) => edge.user).filter((id) => !seen.has(id)));
+    if (others.size > 0) facts.users_of_the_rest_of_the_corpus = { users: others.size, all: where };
+    facts.evidence = impact.evidence;
+  }
+  const changedName = root?.object_name;
+  facts.not_known = {
+    ...(impact?.cautions === undefined ? {} : { cautions: impact.cautions }),
+    gaps: gapsInWords(graph?.gaps ?? index.gaps, (gap) => changedName !== undefined && (gap.object_name ?? gap.name) === changedName),
+    ...(corpus === undefined || corpus.candidates === 0
+      ? {}
+      : { dynamic_calls: \`\${corpus.candidates} \${corpus.candidates === 1 ? 'call in the corpus has' : 'calls in the corpus have'} a target only a run knows: it may reach the changed object, and no where-used list holds them\`, dynamic_calls_uri: corpus.candidates_uri }),
+    all: impact?.gaps_uri ?? impact?.graph_uri ?? corpus.index_uri,
+  };
+  return facts;
+}
+
+/**
+ * The answer: the facts, the record of the runs written to one resource, the URIs the
  * runs answered (\`uris\`), the counts of each run, every resource the runs
  * wrote and the record, and the steps that read on — each run's reads, each
  * failed run to make again, then excerpt on \`index\` where a corpus was read. \`first\`: the resource to read first.
  */
-async function answer({ label, first, index, uris }) {
+async function answer({ label, first, index, uris, facts }) {
   const written = await mcp.call('WriteResource', {
     kind: 'transfer',
     text: JSON.stringify({ use_case: 'examine-change', runs: made, ...(failed.length > 0 ? { failed } : {}) }),
@@ -20200,6 +20783,7 @@ async function answer({ label, first, index, uris }) {
     if (counts[name].gaps > 0) gaps[name] = counts[name].gaps;
   }
   return {
+    ...(facts === undefined ? {} : { facts }),
     ...uris,
     runs: made.length,
     ...(failed.length > 0 ? { failed } : {}),
@@ -20244,6 +20828,7 @@ if (args.targets !== undefined) {
   return await answer({
     label: \`\${target.type} \${target.name}\${args.targets.length > 1 ? \` and \${args.targets.length - 1} more\` : ''} / usages\`,
     first: impact.next[0].read,
+    facts: await factsOf({ impact }),
     uris: { graph_uri: impact.graph_uri },
   });
 }
@@ -20259,6 +20844,7 @@ return await answer({
   label: \`\${args.root.type} \${args.root.name} / change impact\`,
   first: impact?.next[0].read ?? corpus.overview_uri,
   index: corpus.index_uri,
+  facts: await factsOf({ corpus, impact }),
   uris: {
     index_uri: corpus.index_uri,
     overview_uri: corpus.overview_uri,
@@ -20524,8 +21110,8 @@ return {
     code: `/**
  * @script explain-development
  * @description Explains an object or documents packages or a transport in one run.
- * Reads the corpus and both graphs; stores the record of its runs in a session
- * resource and returns their URIs with counts.
+ * Answers what it is, what it consists of, what it uses and what is not known; stores
+ * the corpus, both graphs and the record of its runs in session resources.
  * @input {
  *   "type": "object",
  *   "description": "Give one scope: a root for a report, class or function module, packages for development documentation, or a transport for its object inventory. Runs corpus and both graphs. The result names an excerpt run with its index filled in.",
@@ -20569,8 +21155,12 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph (dependency-graph) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.",
+ *   "description": "The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph (dependency-graph) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.",
  *   "properties": {
+ *     "facts": {
+ *       "type": "object",
+ *       "description": "What a reader needs first, as facts, read from what the runs stored; absent where the corpus failed. With root: object (type, name, package, description), consists_of (its units by kind, named, and its sources with their lines), superclass and interfaces of a class, entry_points (a program's events, a group's function modules, a class's public methods), uses (the objects its code names outside itself, by type, in the development and outside; by_what_it_reaches counts those of the other objects by type and package) and enhanced_by (the enhancements that hook into it). With packages or transport: of, consists_of, entry_points, uses_outside and enhanced_by, counted by type and package. other_enhancements counts the rest. not_known says in words what was not read or not found, and how many calls have a target only a run knows. Whatever is counted names in all the URI that holds each one."
+ *     },
  *     "index_uri": {
  *       "type": "string"
  *     },
@@ -20747,13 +21337,196 @@ function countsOf(result) {
   return counts;
 }
 
+/** The JSON of a resource of this session. */
+async function stored(uri) {
+  const read = await mcp.call('ReadResource', { uri }, { session: 0 });
+  if (read.isError) throw new Error(\`ReadResource: \${textOf(read)}\`);
+  return JSON.parse(JSON.parse(textOf(read)).text);
+}
+
+/** \`items\` by the key \`keyOf\` gives each, in their order. */
+function groupedBy(items, keyOf) {
+  const groups = new Map();
+  for (const item of items) {
+    const key = keyOf(item);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
+  return groups;
+}
+
+/** A gap in words: what it is of, and why. */
+function wordsOf(gap) {
+  const of =
+    gap.target ?? [gap.object_type, gap.object_name ?? gap.name ?? gap.package ?? gap.transport].filter((each) => each !== undefined && each !== null).join(' ');
+  const part = gap.user ?? gap.part;
+  return \`\${of === '' ? '' : \`\${of}\${part ? \`, \${part}\` : ''}: \`}\${gap.message}\`;
+}
+
+/** Gaps in words: each of the object \`own\` tells, and one alone of its code; of several, their number and the first. */
+function gapsInWords(gaps, own) {
+  const said = gaps.filter(own).map(wordsOf);
+  for (const [code, group] of groupedBy(gaps.filter((gap) => !own(gap)), (gap) => gap.code)) {
+    said.push(group.length === 1 ? wordsOf(group[0]) : \`\${group.length} gaps \${code}, the first: \${wordsOf(group[0])}\`);
+  }
+  return said;
+}
+
+/** Objects ({ type, package, in_development? }) by these, with their number. */
+const countedObjects = (objects) =>
+  [...groupedBy(objects, (each) => JSON.stringify([each.type, each.package ?? null, each.in_development ?? null])).values()].map((group) => ({
+    type: group[0].type,
+    package: group[0].package ?? null,
+    ...(group[0].in_development === undefined ? {} : { in_development: group[0].in_development }),
+    objects: group.length,
+  }));
+
+/** The names of \`nodes\` by their type; one the code names without its type is a class or an interface. */
+function namesByType(nodes) {
+  const names = {};
+  for (const [type, group] of groupedBy(nodes, (node) => node.type ?? 'CLAS or INTF')) names[type] = group.map((node) => node.name);
+  return names;
+}
+
+/** What calls an object of these types from outside it, by the level of its units; a class's and an interface's public methods come from its definition. */
+const ENTRY_LEVELS = { PROG: 'event', FUGR: 'function' };
+
 /**
- * The answer: the record of the runs written to one resource, the URIs the
+ * The content a reader needs first, from what the runs stored: facts, no
+ * judgement. An object is named one by one inside the root; what lies beyond
+ * it, and the objects of packages or a transport, are counted by type and
+ * package, with the URI (\`all\`) that holds each of them.
+ */
+async function factsOf({ corpus, development, dependencyGraph }) {
+  const index = await stored(corpus.index_uri);
+  const held = development === undefined ? undefined : await stored(development.development_uri);
+  const graph = dependencyGraph === undefined ? undefined : await stored(dependencyGraph.graph_uri);
+  const root = args.root === undefined ? undefined : index.objects.find((object) => object.depth === 0);
+  const idOf = (object) => \`\${object.object_type.slice(0, 4)} \${object.object_name}\`;
+  const rootId = root === undefined ? undefined : idOf(root);
+  const packageOf = new Map(index.objects.map((object) => [idOf(object), object.package]));
+  const entryOf = (object) => ({ type: object.object_type, name: object.object_name, package: object.package });
+  const facts = {};
+  /** The names of the root's own sources. */
+  const sources = new Set();
+
+  if (root !== undefined) {
+    const asked = index.scope.root;
+    facts.object = {
+      ...(asked.name === root.object_name ? {} : { asked_for: \`\${asked.type} \${asked.name}\` }),
+      ...entryOf(root),
+      description: asked.short_text ?? null,
+      uri: root.uri,
+    };
+    const own = await stored(root.uri);
+    for (const { name } of own.sources) sources.add(name);
+    const units = {};
+    for (const [level, group] of groupedBy(own.units.filter((unit) => unit.level !== 'declarations'), (unit) => unit.level)) {
+      units[level] = group.map((unit) => (unit.class === undefined || unit.class === root.object_name ? unit.name : \`\${unit.class}=>\${unit.name}\`));
+    }
+    facts.consists_of = { units, sources: own.sources };
+    if (root.logical_database !== undefined) facts.logical_database = { name: root.logical_database, program: root.logical_database_program };
+    const definition = graph?.nodes.find((node) => node.id === rootId)?.definition;
+    if (definition !== undefined) {
+      facts.superclass = definition.superclass;
+      facts.interfaces = definition.interfaces;
+    }
+    const level = ENTRY_LEVELS[rootId.slice(0, 4)];
+    facts.entry_points =
+      level !== undefined
+        ? \`\${(units[level] ?? []).length} \${level} units, named in consists_of\`
+        : definition === undefined
+          ? 'not known: the code read holds no definition of it'
+          : { public_methods: definition.public_methods };
+  } else {
+    facts.of =
+      held === undefined
+        ? { transport: args.transport }
+        : { packages: args.packages.map((name) => ({ name, description: held.package_texts[String(name).toUpperCase()] ?? null })), with_subpackages: held.development.packages.length };
+    const members =
+      held === undefined
+        ? [...index.objects.filter((object) => object.kind === undefined).map(entryOf), ...index.unread.map(({ type, name }) => ({ type, name }))]
+        : held.members.filter((member) => member.kind === 'own').map(entryOf);
+    // Its own enhancements are its objects too; one that hooks into several objects counts once.
+    const ownHooks = [...new Map(index.objects.filter((object) => object.kind === 'enhancement' && object.in_development === true).map((object) => [object.object_name, entryOf(object)])).values()];
+    facts.consists_of = { objects: countedObjects([...members, ...ownHooks]), all: held === undefined ? corpus.index_uri : development.development_uri };
+    if (graph !== undefined) {
+      const nodes = graph.nodes.filter((node) => node.in_corpus && node.in_development);
+      const unitsOf = (type) => nodes.filter((node) => node.type === type && node.units?.[ENTRY_LEVELS[type]] > 0);
+      const total = (type) => unitsOf(type).reduce((sum, node) => sum + node.units[ENTRY_LEVELS[type]], 0);
+      const defined = nodes.filter((node) => node.definition !== undefined);
+      facts.entry_points = {
+        programs_with_events: unitsOf('PROG').length,
+        function_modules: total('FUGR'),
+        public_methods: defined.reduce((sum, node) => sum + node.definition.public_methods.length, 0),
+        all: dependencyGraph.graph_uri,
+      };
+    }
+  }
+
+  if (graph !== undefined) {
+    const nodeOf = new Map(graph.nodes.map((node) => [node.id, node]));
+    const missing = new Set((index.not_followed ?? []).map((each) => each.name));
+    const isMissing = (node) => node.unread === true || (!node.in_corpus && missing.has(node.name));
+    /** The edges of a use written in code — a plug-in's to its host and a BAdI's to its class are none —, without the root's to its own includes. */
+    const uses = graph.edges.filter((edge) => edge.sites.length > 0 && !(edge.from === rootId && edge.kinds.every((kind) => kind === 'include') && sources.has(nodeOf.get(edge.to).name)));
+    const reached = uses.map((edge) => ({ ...edge, node: nodeOf.get(edge.to) })).filter(({ node }) => !isMissing(node));
+    const outside = ({ node }) => node.in_development !== true;
+    const beyond = (edges) =>
+      countedObjects(
+        [...new Map(edges.map(({ node }) => [node.id, { type: node.type ?? 'CLAS or INTF', package: packageOf.get(node.id) ?? null, in_development: node.in_development === true }])).values()],
+      );
+    if (root !== undefined) {
+      const direct = reached.filter((edge) => edge.from === rootId);
+      const further = reached.filter((edge) => edge.from !== rootId && edge.to !== rootId);
+      facts.uses = {
+        in_development: namesByType(direct.filter((edge) => !outside(edge)).map(({ node }) => node)),
+        outside: namesByType(direct.filter(outside).map(({ node }) => node)),
+        ...(further.length === 0 ? {} : { by_what_it_reaches: beyond(further) }),
+        all: dependencyGraph.graph_uri,
+      };
+    } else {
+      facts.uses_outside = { objects: beyond(reached.filter((edge) => nodeOf.get(edge.from).in_development === true && outside(edge))), all: dependencyGraph.graph_uri };
+    }
+  }
+
+  const enhancements = index.objects.filter((object) => object.kind === 'enhancement');
+  const hookOf = (object) => ({ ...entryOf(object), in_development: object.in_development, uri: object.uri });
+  const rootKey = root === undefined ? undefined : \`\${root.object_type} \${root.object_name}\`;
+  const ownKeys = new Set(index.objects.filter((object) => object.kind === undefined && object.in_development === true).map((object) => \`\${object.object_type} \${object.object_name}\`));
+  const enhancedOwn = enhancements.filter((object) => (root === undefined ? ownKeys.has(object.changes) : object.changes === rootKey));
+  facts.enhanced_by = root === undefined ? { objects: countedObjects(enhancedOwn.map(entryOf)), all: corpus.overview_uri } : enhancedOwn.map(hookOf);
+  const others = enhancements.filter((object) => !enhancedOwn.includes(object));
+  if (others.length > 0) {
+    facts.other_enhancements = { objects: countedObjects(others.map(entryOf)), all: corpus.overview_uri };
+  }
+
+  const ownGap = (gap) => root !== undefined && (gap.object_name ?? gap.name) === root.object_name;
+  facts.not_known = {
+    gaps: gapsInWords(index.gaps, ownGap),
+    ...((index.not_followed ?? []).length === 0
+      ? {}
+      : { not_found: groupedNames(index.not_followed, rootKey) }),
+    ...(corpus.candidates === 0 ? {} : { dynamic_calls: \`\${corpus.candidates} \${corpus.candidates === 1 ? 'call has a target' : 'calls have a target'} only a run knows\`, dynamic_calls_uri: corpus.candidates_uri }),
+    all: corpus.index_uri,
+  };
+  return facts;
+}
+
+/** The names the code uses and no search found: each the root names, and the number of the others. */
+function groupedNames(found, rootKey) {
+  const named = [...new Set(found.filter((each) => each.from === rootKey).map((each) => each.name))];
+  const others = new Set(found.filter((each) => each.from !== rootKey).map((each) => each.name)).size;
+  return { by_the_root: named, by_others: others };
+}
+
+/**
+ * The answer: the facts, the record of the runs written to one resource, the URIs the
  * runs answered (\`uris\`), the counts of each run, every resource the runs
  * wrote and the record, and the steps that read on — each run's reads, each
  * failed run to make again, then excerpt on \`index\` where a corpus was read. \`first\`: the resource to read first.
  */
-async function answer({ label, first, index, uris }) {
+async function answer({ label, first, index, uris, facts }) {
   const written = await mcp.call('WriteResource', {
     kind: 'transfer',
     text: JSON.stringify({ use_case: 'explain-development', runs: made, ...(failed.length > 0 ? { failed } : {}) }),
@@ -20793,6 +21566,7 @@ async function answer({ label, first, index, uris }) {
     if (counts[name].gaps > 0) gaps[name] = counts[name].gaps;
   }
   return {
+    ...(facts === undefined ? {} : { facts }),
     ...uris,
     runs: made.length,
     ...(failed.length > 0 ? { failed } : {}),
@@ -20865,6 +21639,7 @@ return await answer({
   label,
   first: corpus?.overview_uri ?? development.development_uri,
   index: corpus?.index_uri,
+  facts: corpus === undefined ? undefined : await factsOf({ corpus, development, dependencyGraph }),
   uris: {
     ...(development === undefined ? {} : { development_uri: development.development_uri }),
     ...(corpus === undefined
@@ -20909,7 +21684,7 @@ return await answer({
  * }
  * @output {
  *   "type": "object",
- *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: each target with its counts and the URI of its rows, and of its rows by the users' package. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
+ *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
  *   "properties": {
  *     "evidence": {"type": "string", "description": "What the run established, from its own counts: what is missing first, where the list comes from and whether it is whole, the sources read, the lines found, and where its knowledge ends."},
  *     "cautions": {"type": "array", "items": {"type": "string"}, "description": "Only where one applies to this result: each with the number of lines it applies to."},
@@ -21455,8 +22230,13 @@ const targetKey = (target) => \`\${target.object_type} \${target.object_name}\`;
 /** The user types followed in turn: those whose own users where-used reads. */
 const FOLLOWED = new Set(['CLAS/OC', 'INTF/OI', 'PROG/P', 'PROG/I', 'FUGR/FF', 'TABL/DS', 'TABL/DT', 'TTYP/DA', 'DTEL/DE', 'DDLS/DF']);
 
+/** The enhancement implementations where-used is served for: a source code plug-in and a BAdI implementation. */
+const SEARCHED_ENHANCEMENTS = new Set(['ENHO/XHH', 'ENHO/XHB']);
+
 let label;
 const roots = [];
+/** The corpus's enhancements of another kind, a class enhancement: no where-used is asked of them. */
+const unsearched = [];
 let indexDevelopment;
 if (args.index !== undefined) {
   const index = JSON.parse((await call('ReadResource', { uri: args.index }, 0)).text);
@@ -21475,7 +22255,14 @@ if (args.index !== undefined) {
   );
   for (const object of read) {
     if (object.object_type === 'FUGR/F') continue;
+    if (object.object_type.startsWith('ENHO') && !SEARCHED_ENHANCEMENTS.has(object.object_type)) {
+      unsearched.push(\`\${object.object_type} \${object.object_name}\`);
+      continue;
+    }
     roots.push({ object_type: object.object_type, object_name: object.object_name });
+  }
+  if (unsearched.length > 0) {
+    gaps.push({ target: unsearched.join(', '), code: 'where_used_unserved', message: 'SAP serves no where-used list for an enhancement of this kind, so none was asked for' });
   }
   groupData.forEach((data, at) => {
     for (const unit of data.units) {
@@ -21593,7 +22380,7 @@ const packageFrom = new Map();
 /**
  * Gives each user of \`pairs\` SAP's list names without its package the one a
  * search of its name finds — whatever type SAP files it under: an include of
- * a user exit group is FUGS/I there —; an include no search finds (one of a
+ * a user exit group is filed under the group's own kind —; an include no search finds (one of a
  * logical database) the package of the program SAP's list names with it, which
  * \`packageFrom\` keeps. What none is found for is a gap.
  */
@@ -22505,8 +23292,8 @@ const graph = {
 
 const some = (count, one, many = \`\${one}s\`) => \`\${count} \${count === 1 ? one : many}\`;
 
-/** The gaps of a use of a target, by code; any other of \`gaps\` is a list not read. */
-const USE_GAPS = new Set(['usages_missing', 'user_unresolved', 'lines_failed', 'line_absent', 'package_unknown']);
+/** The gaps of a use of a target, by code, and a list SAP does not serve; any other of \`gaps\` is a list not read. */
+const USE_GAPS = new Set(['usages_missing', 'user_unresolved', 'lines_failed', 'line_absent', 'package_unknown', 'where_used_unserved']);
 const keysOf = (found, key) => [...new Set(found.map((gap) => gap[key]))];
 const unlisted = keysOf(gaps.filter((gap) => !USE_GAPS.has(gap.code)), 'target');
 const lineless = keysOf(gaps.filter((gap) => gap.code === 'lines_failed' || gap.code === 'line_absent'), 'user');
@@ -22647,7 +23434,8 @@ if (usedTargets.length > 1 || usedTargets.some((target) => target.packages.lengt
       used: usedTargets.map(({ key: _key, whole, packages, ...target }) => ({
         ...target,
         uri: whole.uri,
-        ...(packages.length === 0 ? {} : { packages: packages.map(({ piece, ...each }) => ({ ...each, uri: piece.uri })) }),
+        characters: whole.text.length,
+        ...(packages.length === 0 ? {} : { packages: packages.map(({ piece, ...each }) => ({ ...each, uri: piece.uri, characters: piece.text.length })) }),
       })),
       ...(unused.length === 0 ? {} : { no_user_named: unused }),
     }),
@@ -22658,28 +23446,33 @@ if (usedTargets.length > 1 || usedTargets.some((target) => target.packages.lengt
 
 // The answer names what is stored and how to read it (README, "What a script answers").
 const userCount = nodes.size - roots.length;
+const sized = (text) => \`; \${text.length} characters\`;
 const steps = [];
-if (single !== undefined) {
-  steps.push({
-    uri: single.whole.uri,
-    holds: \`\${single.uses === 1 ? 'the 1 use' : \`all \${single.uses} uses\`} of \${single.key}, one row each: the using object's type, name and package, the main program SAP's list names with a using include, the line number, the code of that line and the lines that complete its statement\`,
-    for: \`the whole list of uses with their lines of code, in SAP's order, ready for a table: this one read holds it all, nothing has to be read from SAP again\`,
-  });
-}
 if (overview !== undefined) {
   steps.push({
     uri: overview.uri,
-    holds:
+    holds: \`\${
       single === undefined
-        ? \`the overview: \${some(usedTargets.length, 'object')} with users, each with its counts and the URI of its uses — one row per use with its line of code —, whole and by the users' package\`
-        : \`the same uses by the users' package: \${some(single.packages.length, 'package')}, each with its counts and the URI of its rows\`,
-    for: single === undefined ? "which object is used how often: read it, then the uses of the one object, or of one package of its users, that you need" : "the uses of one package's objects alone",
+        ? \`the overview: \${some(usedTargets.length, 'object')} with users, each with its counts and the URI of its uses — one row per use with its line of code —, whole and by the users' package, each with its size in characters\`
+        : \`the overview: the uses by the users' package, \${some(single.packages.length, 'package')}, each with its counts, the URI of its rows and their size in characters\`
+    }\${sized(overview.text)}\`,
+    for: single === undefined ? 'which object is used how often: read it first, then the uses of the one object, or of one package of its users, that you need' : 'which package uses it how often: read it first, then the rows of the one package you need',
+  });
+}
+if (single !== undefined) {
+  steps.push({
+    uri: single.whole.uri,
+    holds: \`\${single.uses === 1 ? 'the 1 use' : \`all \${single.uses} uses\`} of \${single.key}, one row each: the using object's type, name and package, the main program SAP's list names with a using include, the line number, the code of that line and the lines that complete its statement\${sized(single.whole.text)}\`,
+    for:
+      overview === undefined
+        ? \`the whole list of uses with their lines of code, in SAP's order, ready for a table: this one read holds it all, nothing has to be read from SAP again\`
+        : \`the whole list in SAP's order: the source for a script, or for a table a script makes from it; to read, take one package from the overview\`,
   });
 }
 if (gapsPiece !== undefined) {
   steps.push({ uri: gapsPiece.uri, holds: \`the \${some(graph.gaps.length, 'gap')}: what is missing and why\`, for: 'what is missing from the uses, and why' });
 }
-const recordHolds = \`the whole record for a script, not for reading: \${some(roots.length, 'target')}, \${some(userCount, 'user')}, \${some(edges.length, 'use')} as nodes and edges\`;
+const recordHolds = \`the whole record for a script, not for reading: \${some(roots.length, 'target')}, \${some(userCount, 'user')}, \${some(edges.length, 'use')} as nodes and edges\${sized(graphPiece.text)}\`;
 const cautions = cautionsOf();
 return {
   evidence: evidenceOf(),
@@ -31898,7 +32691,7 @@ development: \`corpus\` and \`impact\` take its URI as \`development\`.
     requests in the namespace (an object merely locked with the development's is not);
   - \`enhancement\` — an enhancement implementation among them, with its tool by its ADT type:
     \`HOOK_IMPL\` for \`ENHO/XHH\`, a source code plugin, \`BADI_IMPL\` for \`ENHO/XHB\`, a BAdI
-    implementation, else \`null\`. One of the type \`ENHO/XH\` — a class enhancement, or another kind ADT
+    implementation, else \`null\`. One of another type — a class enhancement, or another kind ADT
     has no read for — is a gap \`enhancement_unread\`. Each of the others also carries, from its
     metadata, the objects it names with SAP's usage code, its BAdIs with their implementing classes
     and what it changes (\`changes\`: the object it hooks, else its enhancement spot); one whose
@@ -32005,7 +32798,8 @@ SAP once and kept in resources.
     - a BAdI implementation (\`BADI_IMPL\`): listed, linked to its enhancement spot, with
       \`implementation\`, its implementing classes, each read as an object of the development; its
       metadata names them, and where SAP refused it that is a gap;
-    - one of the type \`ENHO/XH\` — a class enhancement, or another kind ADT has no read for: listed
+    - SAP's package list files every kind as a class enhancement, so the search names the kind of each;
+    - one the search names neither — a class enhancement, or another kind ADT has no read for: listed
       unread, a gap \`enhancement_unread\`.
 - **What hooks into the code read whole**, in every mode: the source code plug-ins of each object
   read whole, whoever owns them, listed by its main source (or class) for all objects in one call.
@@ -32136,7 +32930,8 @@ function module for the group whose outline names it, read whole or not.
 It returns \`{ graph_uri, nodes, edges, gaps }\`: the URI of the graph and its counts.
 
 It writes \`<corpus> / dependency graph\`: JSON \`{ corpus, index_uri, nodes, edges,
-incomplete_units, gaps }\` — \`incomplete_units\` the units the corpus could not read whole, read as far
+incomplete_units, gaps }\` — a node read whole has its \`units\` by kind, counted, and a class or an
+interface its \`definition\`: \`{ superclass, interfaces, public_methods }\`; \`incomplete_units\` the units the corpus could not read whole, read as far
 as they go; \`gaps\` what it could not read, as its index lists it: an object named there is missing
 from the corpus, not outside it. A node is
 \`{ id, type, name, in_corpus, unread? }\` (\`unread: true\` an object the corpus could not read; \`id\` \`<TYPE> <NAME>\`, or the name alone where the code does not
@@ -32343,7 +33138,9 @@ that belong to other parts, \`{ first_line, last_line }\`. \`note\` says what is
 whose source was not read, a use not in code, a CDS source, native SQL.
 
 \`overview_uri\`, where several targets have users or the users are in several packages, is small: each
-target with its counts and the URI of its uses, whole and by the users' package. \`gaps_uri\`, where
+target with its counts and the URI of its uses, whole and by the users' package, each with its size in
+characters. Where it is there, \`stored_in\` and \`next\` send to it first, then to the package or object
+needed; the whole list is the source for a script, or for a table a script makes. \`gaps_uri\`, where
 something is missing, lists what and why. Read the uses or the overview; the graph is for a script.
 
 It also writes the whole record, \`<targets> / reverse dependency graph\` (\`graph_uri\`), \`<targets>\` the
@@ -32353,6 +33150,8 @@ in_development, boundary }\`, a part of a Web Dynpro component named \`<COMPONEN
 \`{ target, user, package, include, line, line_in_element?, statement, element, found_by }\`, one per line a user uses
 a target on (a use not in code, in a table or a data element, has none of the last five and is no
 gap). A gap is what the graph lacks, by its \`code\`:
+\`where_used_unserved\` (the corpus's enhancements SAP serves no where-used list for, a class
+enhancement: none is asked for; one gap names them),
 \`target_not_found\`, \`where_used_failed\` (SAP refused the list), \`usages_missing\` (SAP counts more
 usages than its list holds), \`user_unresolved\` (a usage SAP names no object for),
 \`package_lookup_failed\` (a user's or the first target's package could not be looked up),
@@ -32425,6 +33224,22 @@ URIs and counts from each run, including \`development_uri\` for a package scope
 \`runs_uri\` for the record of inputs and answers. Read the corpus overview and graphs.
 Use the \`excerpt\` run in \`next\` to collect evidence lines.
 
+It returns \`facts\`, what a reader needs first, taken from what the runs stored, with no read of SAP
+more:
+
+- for a \`root\`: \`object\` (type, name, package, description), \`consists_of\` (its units by kind, named,
+  and its sources with their lines), the \`superclass\` and \`interfaces\` of a class, \`entry_points\`,
+  \`uses\` (the objects its code names outside itself, by type, those in the development apart;
+  \`by_what_it_reaches\` counts those of the other objects) and \`enhanced_by\` (the enhancements that hook
+  into it);
+- for \`packages\` or a \`transport\`: \`of\`, \`consists_of\` (its own enhancements too), \`entry_points\`,
+  \`uses_outside\` and \`enhanced_by\`, counted by type and package. A transport has no description there: no run reads it;
+- \`other_enhancements\`, those of the other objects, counted;
+- \`not_known\`: the gaps in words — each of the root, the others by their code with the first of them —,
+  the names no search found, and how many calls have a target only a run knows.
+
+What is counted names in \`all\` the URI that holds each one.
+
 A run that fails does not take the others' results with it: the answer has the URIs of those
 that finished, \`failed\` names each that did not with its arguments and its error, and \`next\` has
 the step that runs it again. Where the first run fails there is nothing to answer, and the script
@@ -32435,6 +33250,12 @@ ends with its error. \`gaps\` says how many gaps each run states; they are in it
 Give \`root\` and optionally \`depth\` to run \`corpus\` on an object, then run \`impact\` on
 its index. Read first what the answer names first — the overview of the uses, or the uses of the one
 object —, not the whole graph, and use \`excerpt\` on the index for evidence.
+
+It returns \`facts\`, what a reader needs first: \`change\`, the object to change; \`direct_users\`, those in
+the development each by name with its package and number of uses, those outside by type and package,
+one alone by its name; \`users_further\`, counted by hop; \`users_of_the_rest_of_the_corpus\`, those of the
+other objects the corpus holds; \`evidence\`, what the list rests on; and \`not_known\`, in words. What is
+counted names in \`all\` the URI that holds each one.
 
 For a list of direct users, give \`targets\`. The script runs \`impact\` directly with
 \`depth: 1\`. Each use is a row with its include, line and line of code where its place is

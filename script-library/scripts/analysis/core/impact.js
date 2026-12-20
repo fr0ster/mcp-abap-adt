@@ -27,7 +27,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: each target with its counts and the URI of its rows, and of its rows by the users' package. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
+ *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
  *   "properties": {
  *     "evidence": {"type": "string", "description": "What the run established, from its own counts: what is missing first, where the list comes from and whether it is whole, the sources read, the lines found, and where its knowledge ends."},
  *     "cautions": {"type": "array", "items": {"type": "string"}, "description": "Only where one applies to this result: each with the number of lines it applies to."},
@@ -562,8 +562,13 @@ const targetKey = (target) => `${target.object_type} ${target.object_name}`;
 /** The user types followed in turn: those whose own users where-used reads. */
 const FOLLOWED = new Set(['CLAS/OC', 'INTF/OI', 'PROG/P', 'PROG/I', 'FUGR/FF', 'TABL/DS', 'TABL/DT', 'TTYP/DA', 'DTEL/DE', 'DDLS/DF']);
 
+/** The enhancement implementations where-used is served for: a source code plug-in and a BAdI implementation. */
+const SEARCHED_ENHANCEMENTS = new Set(['ENHO/XHH', 'ENHO/XHB']);
+
 let label;
 const roots = [];
+/** The corpus's enhancements of another kind, a class enhancement: no where-used is asked of them. */
+const unsearched = [];
 let indexDevelopment;
 if (args.index !== undefined) {
   const index = JSON.parse((await call('ReadResource', { uri: args.index }, 0)).text);
@@ -582,7 +587,14 @@ if (args.index !== undefined) {
   );
   for (const object of read) {
     if (object.object_type === 'FUGR/F') continue;
+    if (object.object_type.startsWith('ENHO') && !SEARCHED_ENHANCEMENTS.has(object.object_type)) {
+      unsearched.push(`${object.object_type} ${object.object_name}`);
+      continue;
+    }
     roots.push({ object_type: object.object_type, object_name: object.object_name });
+  }
+  if (unsearched.length > 0) {
+    gaps.push({ target: unsearched.join(', '), code: 'where_used_unserved', message: 'SAP serves no where-used list for an enhancement of this kind, so none was asked for' });
   }
   groupData.forEach((data, at) => {
     for (const unit of data.units) {
@@ -700,7 +712,7 @@ const packageFrom = new Map();
 /**
  * Gives each user of `pairs` SAP's list names without its package the one a
  * search of its name finds — whatever type SAP files it under: an include of
- * a user exit group is FUGS/I there —; an include no search finds (one of a
+ * a user exit group is filed under the group's own kind —; an include no search finds (one of a
  * logical database) the package of the program SAP's list names with it, which
  * `packageFrom` keeps. What none is found for is a gap.
  */
@@ -1638,8 +1650,8 @@ const graph = {
 
 const some = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
-/** The gaps of a use of a target, by code; any other of `gaps` is a list not read. */
-const USE_GAPS = new Set(['usages_missing', 'user_unresolved', 'lines_failed', 'line_absent', 'package_unknown']);
+/** The gaps of a use of a target, by code, and a list SAP does not serve; any other of `gaps` is a list not read. */
+const USE_GAPS = new Set(['usages_missing', 'user_unresolved', 'lines_failed', 'line_absent', 'package_unknown', 'where_used_unserved']);
 const keysOf = (found, key) => [...new Set(found.map((gap) => gap[key]))];
 const unlisted = keysOf(gaps.filter((gap) => !USE_GAPS.has(gap.code)), 'target');
 const lineless = keysOf(gaps.filter((gap) => gap.code === 'lines_failed' || gap.code === 'line_absent'), 'user');
@@ -1780,7 +1792,8 @@ if (usedTargets.length > 1 || usedTargets.some((target) => target.packages.lengt
       used: usedTargets.map(({ key: _key, whole, packages, ...target }) => ({
         ...target,
         uri: whole.uri,
-        ...(packages.length === 0 ? {} : { packages: packages.map(({ piece, ...each }) => ({ ...each, uri: piece.uri })) }),
+        characters: whole.text.length,
+        ...(packages.length === 0 ? {} : { packages: packages.map(({ piece, ...each }) => ({ ...each, uri: piece.uri, characters: piece.text.length })) }),
       })),
       ...(unused.length === 0 ? {} : { no_user_named: unused }),
     }),
@@ -1791,28 +1804,33 @@ if (usedTargets.length > 1 || usedTargets.some((target) => target.packages.lengt
 
 // The answer names what is stored and how to read it (README, "What a script answers").
 const userCount = nodes.size - roots.length;
+const sized = (text) => `; ${text.length} characters`;
 const steps = [];
-if (single !== undefined) {
-  steps.push({
-    uri: single.whole.uri,
-    holds: `${single.uses === 1 ? 'the 1 use' : `all ${single.uses} uses`} of ${single.key}, one row each: the using object's type, name and package, the main program SAP's list names with a using include, the line number, the code of that line and the lines that complete its statement`,
-    for: `the whole list of uses with their lines of code, in SAP's order, ready for a table: this one read holds it all, nothing has to be read from SAP again`,
-  });
-}
 if (overview !== undefined) {
   steps.push({
     uri: overview.uri,
-    holds:
+    holds: `${
       single === undefined
-        ? `the overview: ${some(usedTargets.length, 'object')} with users, each with its counts and the URI of its uses — one row per use with its line of code —, whole and by the users' package`
-        : `the same uses by the users' package: ${some(single.packages.length, 'package')}, each with its counts and the URI of its rows`,
-    for: single === undefined ? "which object is used how often: read it, then the uses of the one object, or of one package of its users, that you need" : "the uses of one package's objects alone",
+        ? `the overview: ${some(usedTargets.length, 'object')} with users, each with its counts and the URI of its uses — one row per use with its line of code —, whole and by the users' package, each with its size in characters`
+        : `the overview: the uses by the users' package, ${some(single.packages.length, 'package')}, each with its counts, the URI of its rows and their size in characters`
+    }${sized(overview.text)}`,
+    for: single === undefined ? 'which object is used how often: read it first, then the uses of the one object, or of one package of its users, that you need' : 'which package uses it how often: read it first, then the rows of the one package you need',
+  });
+}
+if (single !== undefined) {
+  steps.push({
+    uri: single.whole.uri,
+    holds: `${single.uses === 1 ? 'the 1 use' : `all ${single.uses} uses`} of ${single.key}, one row each: the using object's type, name and package, the main program SAP's list names with a using include, the line number, the code of that line and the lines that complete its statement${sized(single.whole.text)}`,
+    for:
+      overview === undefined
+        ? `the whole list of uses with their lines of code, in SAP's order, ready for a table: this one read holds it all, nothing has to be read from SAP again`
+        : `the whole list in SAP's order: the source for a script, or for a table a script makes from it; to read, take one package from the overview`,
   });
 }
 if (gapsPiece !== undefined) {
   steps.push({ uri: gapsPiece.uri, holds: `the ${some(graph.gaps.length, 'gap')}: what is missing and why`, for: 'what is missing from the uses, and why' });
 }
-const recordHolds = `the whole record for a script, not for reading: ${some(roots.length, 'target')}, ${some(userCount, 'user')}, ${some(edges.length, 'use')} as nodes and edges`;
+const recordHolds = `the whole record for a script, not for reading: ${some(roots.length, 'target')}, ${some(userCount, 'user')}, ${some(edges.length, 'use')} as nodes and edges${sized(graphPiece.text)}`;
 const cautions = cautionsOf();
 return {
   evidence: evidenceOf(),

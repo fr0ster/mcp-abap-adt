@@ -326,7 +326,7 @@ development: `corpus` and `impact` take its URI as `development`.
     requests in the namespace (an object merely locked with the development's is not);
   - `enhancement` — an enhancement implementation among them, with its tool by its ADT type:
     `HOOK_IMPL` for `ENHO/XHH`, a source code plugin, `BADI_IMPL` for `ENHO/XHB`, a BAdI
-    implementation, else `null`. One of the type `ENHO/XH` — a class enhancement, or another kind ADT
+    implementation, else `null`. One of another type — a class enhancement, or another kind ADT
     has no read for — is a gap `enhancement_unread`. Each of the others also carries, from its
     metadata, the objects it names with SAP's usage code, its BAdIs with their implementing classes
     and what it changes (`changes`: the object it hooks, else its enhancement spot); one whose
@@ -433,7 +433,8 @@ SAP once and kept in resources.
     - a BAdI implementation (`BADI_IMPL`): listed, linked to its enhancement spot, with
       `implementation`, its implementing classes, each read as an object of the development; its
       metadata names them, and where SAP refused it that is a gap;
-    - one of the type `ENHO/XH` — a class enhancement, or another kind ADT has no read for: listed
+    - SAP's package list files every kind as a class enhancement, so the search names the kind of each;
+    - one the search names neither — a class enhancement, or another kind ADT has no read for: listed
       unread, a gap `enhancement_unread`.
 - **What hooks into the code read whole**, in every mode: the source code plug-ins of each object
   read whole, whoever owns them, listed by its main source (or class) for all objects in one call.
@@ -564,7 +565,8 @@ function module for the group whose outline names it, read whole or not.
 It returns `{ graph_uri, nodes, edges, gaps }`: the URI of the graph and its counts.
 
 It writes `<corpus> / dependency graph`: JSON `{ corpus, index_uri, nodes, edges,
-incomplete_units, gaps }` — `incomplete_units` the units the corpus could not read whole, read as far
+incomplete_units, gaps }` — a node read whole has its `units` by kind, counted, and a class or an
+interface its `definition`: `{ superclass, interfaces, public_methods }`; `incomplete_units` the units the corpus could not read whole, read as far
 as they go; `gaps` what it could not read, as its index lists it: an object named there is missing
 from the corpus, not outside it. A node is
 `{ id, type, name, in_corpus, unread? }` (`unread: true` an object the corpus could not read; `id` `<TYPE> <NAME>`, or the name alone where the code does not
@@ -781,7 +783,9 @@ that belong to other parts, `{ first_line, last_line }`. `note` says what is not
 whose source was not read, a use not in code, a CDS source, native SQL.
 
 `overview_uri`, where several targets have users or the users are in several packages, is small: each
-target with its counts and the URI of its uses, whole and by the users' package. `gaps_uri`, where
+target with its counts and the URI of its uses, whole and by the users' package, each with its size in
+characters. Where it is there, `stored_in` and `next` send to it first, then to the package or object
+needed; the whole list is the source for a script, or for a table a script makes. `gaps_uri`, where
 something is missing, lists what and why. Read the uses or the overview; the graph is for a script.
 
 It also writes the whole record, `<targets> / reverse dependency graph` (`graph_uri`), `<targets>` the
@@ -791,6 +795,8 @@ in_development, boundary }`, a part of a Web Dynpro component named `<COMPONENT>
 `{ target, user, package, include, line, line_in_element?, statement, element, found_by }`, one per line a user uses
 a target on (a use not in code, in a table or a data element, has none of the last five and is no
 gap). A gap is what the graph lacks, by its `code`:
+`where_used_unserved` (the corpus's enhancements SAP serves no where-used list for, a class
+enhancement: none is asked for; one gap names them),
 `target_not_found`, `where_used_failed` (SAP refused the list), `usages_missing` (SAP counts more
 usages than its list holds), `user_unresolved` (a usage SAP names no object for),
 `package_lookup_failed` (a user's or the first target's package could not be looked up),
@@ -812,6 +818,22 @@ URIs and counts from each run, including `development_uri` for a package scope, 
 `runs_uri` for the record of inputs and answers. Read the corpus overview and graphs.
 Use the `excerpt` run in `next` to collect evidence lines.
 
+It returns `facts`, what a reader needs first, taken from what the runs stored, with no read of SAP
+more:
+
+- for a `root`: `object` (type, name, package, description), `consists_of` (its units by kind, named,
+  and its sources with their lines), the `superclass` and `interfaces` of a class, `entry_points`,
+  `uses` (the objects its code names outside itself, by type, those in the development apart;
+  `by_what_it_reaches` counts those of the other objects) and `enhanced_by` (the enhancements that hook
+  into it);
+- for `packages` or a `transport`: `of`, `consists_of` (its own enhancements too), `entry_points`,
+  `uses_outside` and `enhanced_by`, counted by type and package. A transport has no description there: no run reads it;
+- `other_enhancements`, those of the other objects, counted;
+- `not_known`: the gaps in words — each of the root, the others by their code with the first of them —,
+  the names no search found, and how many calls have a target only a run knows.
+
+What is counted names in `all` the URI that holds each one.
+
 A run that fails does not take the others' results with it: the answer has the URIs of those
 that finished, `failed` names each that did not with its arguments and its error, and `next` has
 the step that runs it again. Where the first run fails there is nothing to answer, and the script
@@ -822,6 +844,12 @@ ends with its error. `gaps` says how many gaps each run states; they are in its 
 Give `root` and optionally `depth` to run `corpus` on an object, then run `impact` on
 its index. Read first what the answer names first — the overview of the uses, or the uses of the one
 object —, not the whole graph, and use `excerpt` on the index for evidence.
+
+It returns `facts`, what a reader needs first: `change`, the object to change; `direct_users`, those in
+the development each by name with its package and number of uses, those outside by type and package,
+one alone by its name; `users_further`, counted by hop; `users_of_the_rest_of_the_corpus`, those of the
+other objects the corpus holds; `evidence`, what the list rests on; and `not_known`, in words. What is
+counted names in `all` the URI that holds each one.
 
 For a list of direct users, give `targets`. The script runs `impact` directly with
 `depth: 1`. Each use is a row with its include, line and line of code where its place is

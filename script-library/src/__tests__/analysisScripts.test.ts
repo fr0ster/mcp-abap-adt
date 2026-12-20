@@ -831,6 +831,8 @@ for (const set of SETS) {
             ['SAPDBZLDB', 'ZOTHER', 'ZSUB'],
             // Every package still unknown, in one batch; not that of a
             // plug-in of others.
+            // The package list tells no kind of its enhancements: the search does.
+            ['ZENH_BADI', 'ZENH_HOOK', 'ZENH_PKG'],
             ['RSTD_INC', 'ZCL_FIX_B', 'ZENH_LDB'],
           ],
         );
@@ -843,7 +845,10 @@ for (const set of SETS) {
           'SAPDBZLDB',
           'ZCL_FIX_B',
           'ZCL_NOWHERE',
+          'ZENH_BADI',
+          'ZENH_HOOK',
           'ZENH_LDB',
+          'ZENH_PKG',
           'ZOTHER',
           'ZROOT',
           'ZSUB',

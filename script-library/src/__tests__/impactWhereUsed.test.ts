@@ -1475,6 +1475,31 @@ for (const set of SETS) {
         '1 of 5 uses names the object inside a literal only: a dynamic use, or mere text.',
       ]);
       assert.equal(objectOf(listOf(answer.next)[0]).read, answer.overview_uri);
+      // One object used from two packages: the overview first, then the whole list, for a script.
+      const alone = await graphOf(set, server, [TARGET]);
+      const [first, second] = listOf(alone.answer.next).map(objectOf);
+      assert.equal(first?.read, alone.answer.overview_uri);
+      assert.equal(second?.read, alone.answer.uses_uri);
+      assert.ok(String(second?.for).includes('the source for a script'));
+      assert.ok(
+        String(alone.answer.stored_in).endsWith(
+          `read ${String(alone.answer.overview_uri)} first.`,
+        ),
+      );
+      const textAt = (uri: JsonValue | undefined): string =>
+        server.resources.get(String(uri))?.text ?? '';
+      const [, whole] = listOf(alone.answer.resources).map(objectOf);
+      assert.ok(
+        String(whole?.holds).endsWith(
+          `; ${textAt(alone.answer.uses_uri).length} characters`,
+        ),
+      );
+      const [used] = listOf(
+        resourceOf(server, alone.answer, 'overview_uri').used,
+      ).map(objectOf);
+      for (const each of [used, ...listOf(used?.packages).map(objectOf)]) {
+        assert.equal(each?.characters, textAt(each?.uri).length);
+      }
     });
 
     it('no user named: said so, with the boundary of what is known, no caution; a list refused: partial first', async () => {

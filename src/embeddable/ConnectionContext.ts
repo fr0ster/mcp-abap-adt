@@ -34,6 +34,13 @@ export interface ResolvedConnection {
  * the request's headers (`headerSource`).
  */
 export interface ConnectionSource {
+  /**
+   * The transport the connections it answers go over, where the source knows
+   * it before any request (http: the request's headers, always `http`).
+   * Absent: not stated; the instance then reads the host's `connectionType`
+   * option. A library script that needs RFC (`@rfc`) is listed by it.
+   */
+  readonly connectionType?: 'http' | 'rfc' | undefined;
   /** The settings and the credential for one request; the request's signal bounds the waits. */
   resolve(signal: AbortSignal): Promise<ResolvedConnection>;
 }

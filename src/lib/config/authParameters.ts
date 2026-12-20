@@ -38,6 +38,7 @@ import {
   nestingDepthRefusal,
   parallelCallsRefusal,
 } from '../scriptRuns/parallelCalls.js';
+import { RFC_ALLOW_FILE_CLI } from '../scriptRuns/rfcAllowFile';
 import {
   DEFAULT_SESSION_KEEP_ALIVE_MINUTES,
   MAX_SESSION_KEEP_ALIVE_MINUTES,
@@ -1522,6 +1523,27 @@ export const SCRIPT_NESTING_DEPTH_ROW: Parameter = {
   default: DEFAULT_SCRIPT_NESTING_DEPTH,
   section: 'OPTIONS',
   help: `How many levels of scripts a script may start below itself (RunScript, or HandlerScriptRun, called from a script in wait mode): 0, no script runs a script. A whole number of at least 0. Default (not given or blank): ${DEFAULT_SCRIPT_NESTING_DEPTH}.`,
+};
+
+export const RFC_ALLOW_FILE_ENV = 'MCP_RFC_ALLOW_FILE';
+export const RFC_ALLOW_FILE_YAML = 'script-runs.rfc-allow-file';
+
+/**
+ * `--rfc-allow-file` / `MCP_RFC_ALLOW_FILE` / YAML
+ * `script-runs.rfc-allow-file`: the YAML file of the function modules a
+ * script may call with `mcp.rfcCall` on an RFC destination
+ * (`readRfcAllowFile`, read once at the start). Absent: no module is
+ * called. In the table of every binary that serves script runs.
+ */
+export const RFC_ALLOW_FILE_ROW: Parameter = {
+  key: 'rfcAllowFile',
+  cli: RFC_ALLOW_FILE_CLI,
+  env: RFC_ALLOW_FILE_ENV,
+  yaml: RFC_ALLOW_FILE_YAML,
+  kind: 'string',
+  valueHint: '=<path>',
+  section: 'OPTIONS',
+  help: 'The YAML file of the function modules a script may call with mcp.rfcCall on an RFC destination: one key, modules, a list of exact names. Read once at the start; a file that cannot be read or names anything but a function module stops it. Not given: no function module is called.',
 };
 
 export const SCRIPT_LIBRARY_CLI = '--script-library';

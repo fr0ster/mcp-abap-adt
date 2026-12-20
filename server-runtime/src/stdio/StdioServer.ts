@@ -75,6 +75,11 @@ export interface StdioServerOptions {
    * resolved; absent, `SAP_SYSTEM_TYPE` answers.
    */
   systemType?: SapEnvironment | undefined;
+  /**
+   * The destination's connection type, as the launcher resolved it: a
+   * library script that needs RFC (`@rfc`) is listed only on `rfc`.
+   */
+  connectionType?: 'http' | 'rfc' | undefined;
   version?: string;
   logger?: Logger;
   /** Where the state's lifecycle lines go; default stderr, always on. */
@@ -271,6 +276,9 @@ export class StdioServer extends BaseMcpServer {
       version: opts?.version ?? RUNTIME_VERSION,
       logger: opts?.logger ?? noopLogger,
       systemType: opts?.systemType,
+      ...(opts?.connectionType !== undefined && {
+        connectionType: opts.connectionType,
+      }),
       // No idle bound on stdio: the server's life and its state are the
       // client's — a stop tool, the client closing stdin, the backend's
       // answer or the process's shutdown ends them, never the server's clock.

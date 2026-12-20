@@ -37,8 +37,12 @@ import type {
   IScriptRuns,
   ScriptRunAnswer,
 } from '../../../lib/scriptRuns/contract';
-import type { ScriptRunSnapshot } from '../../../lib/scriptRuns/dispatcher';
+import {
+  detachedContext,
+  type ScriptRunSnapshot,
+} from '../../../lib/scriptRuns/dispatcher';
 import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
+import type { RfcOpener } from '../../../lib/scriptRuns/rfc';
 import type {
   RunnerChild,
   RunnerParentMessage,
@@ -220,6 +224,16 @@ export class FakeChild extends EventEmitter implements RunnerChild {
     );
     // The runner exits after its end.
     queueMicrotask(() => this.exit(0));
+  }
+
+  /** `mcp.rfcCall(module, parameters)` as the runner sends it. */
+  rfc(
+    id: number,
+    module: string,
+    parameters: unknown,
+    log: string[] = [],
+  ): void {
+    this.say({ type: 'rfc', id, module, parameters, log });
   }
 
   failed(message: string, log: string[] = []): void {
@@ -709,6 +723,15 @@ export interface StandOptions {
   rfc?: boolean;
   /** The open (counted from 1) held until `gate` settles, before its connection exists. */
   openHeld?: { readonly at: number; readonly gate: Promise<void> };
+  /** The owner's RFC allow list (`rfcModules`); absent, none. */
+  rfcModules?: readonly string[];
+  /**
+   * The opener each run's context answers for its RFC conversation
+   * (`RunContext.rfcOpener`): the input is then built from a context over
+   * the stand's snapshot. Absent: the snapshot's context, whose fake
+   * connections are no RFC ones.
+   */
+  rfcOpener?: RfcOpener;
 }
 
 /** A stand: an owner over a recording store and a fake runner, one instance, a snapshot. */
@@ -731,6 +754,9 @@ export function stand(options: StandOptions = {}): Stand {
       : {}),
     ...(options.scriptNestingDepth !== undefined
       ? { scriptNestingDepth: options.scriptNestingDepth }
+      : {}),
+    ...(options.rfcModules !== undefined
+      ? { rfcModules: options.rfcModules }
       : {}),
   });
   const seen: Seen[] = [];
@@ -838,12 +864,20 @@ export function stand(options: StandOptions = {}): Stand {
     opened,
     gate,
     snapshot,
-    input: (script = 'return 1') => ({
-      instance,
-      runs,
-      script,
-      snapshot,
-    }),
+    input: (script = 'return 1') => {
+      const { rfcOpener } = options;
+      if (rfcOpener === undefined) return { instance, runs, script, snapshot };
+      return {
+        instance,
+        runs,
+        script,
+        context: (run, parallelCalls, nested) => ({
+          ...detachedContext(snapshot, run, parallelCalls, undefined, nested)
+            .context,
+          rfcOpener: () => rfcOpener,
+        }),
+      };
+    },
   };
 }
 

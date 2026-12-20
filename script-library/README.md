@@ -65,6 +65,10 @@ Everything is decided from the server's `ProviderView` when it is asked:
     the script is hidden;
   - with `@kind`, the server states that system kind (`view.systemKind`); a server that states none
     shows no script carrying `@kind`;
+  - with `@rfc <MODULE>`, the instance's connection is an RFC one (`view.rfc.connected`: the
+    instance's connection type — the host's `connectionType`, else its connection context's) and
+    every module it names is on the operator's allow list (`view.rfc.modules`, `--rfc-allow-file`); `@rfc [<MODULE>]` hides
+    nothing;
   - with `@runs`, every script it names is itself visible, of the same set, and a script may run a
     script by its URI on this server (`uriRunnable(view, 'script')`, so `nestingDepth` ≥ 1);
   - it can be run by its URI: by the model (`uriRunnable(view, 'model')`) or by a script
@@ -171,6 +175,7 @@ header, which any saved script may carry too, is in
 | `@output <JSON Schema>` | What the script returns; absent, it returns nothing. |
 | `@calls <tool> [<value>]` | One per tool the script calls. Required, at least one plain. After one space, the one value of a dispatch field (`object_type`, `action`, `operation`, `target_type`) it sends (`@calls HandlerCreate CLASS`); a tool called with several values takes one `@calls` per value; more than one value in one tag is refused (`@calls takes a tool and at most one value`). `[tool]` marks a tool the script calls only where it is served and does without elsewhere: the catalog does not hide the script for it, and names it where it is served. |
 | `@runs <group>/<name>` | One per library script this script runs by its URI (a composing script). Optional. Anything but `<group>/<name>` is refused (`@runs names <group>/<name>`). |
+| `@rfc <MODULE>` | One per function module the script calls with `mcp.rfcCall` and cannot do without: the script is listed only on an RFC destination whose allow list holds every one, and a run where one cannot be called is refused before its code runs, naming it. `[MODULE]` marks a module it calls only where allowed, with another path elsewhere: the catalog does not hide the script for it, and names it where allowed. Optional. Anything but an exact function module name is refused (`@rfc names one function module, or [one] where optional`). |
 | `@kind onprem\|cloud` | The one system kind the script is listed on. Optional; absent, every kind. Every workaround script carries `@kind onprem`. Another value is refused (`@kind must be onprem or cloud`). |
 | `@set core\|compact` | The set of tools the script is written for. Required. |
 | `@group` | The group it belongs to. Required. |

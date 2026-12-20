@@ -629,7 +629,8 @@ and `anyOf`, with the annotations `description`, `title`, `default` and `example
 keyword makes the header unreadable, so no constraint is declared that the server would not check.
 `anyOf` of `{"required": [...]}` alternatives says which args must be given instead of one another.
 Each line's leading `*` and white space are dropped, and the block ends at the first `*/`, so its
-text never holds one. Other tags (`@calls`, …) are kept for whoever reads them.
+text never holds one. Other tags (`@calls`, …) are kept for whoever reads them, and `@rfc`
+is read at the start ([RFC calls from a script](#rfc-calls-from-a-script)).
 
 What the server does with it:
 
@@ -818,6 +819,68 @@ script tools is callable from a script.
 - **Stopping reaches the whole tree.** A run stopped — `StopScript`, the client's cancel of its
   waiting `RunScript` (stdio), its long session's end, the server's shutdown — stops its
   sub-runs, deepest first, and its cleanup waits for theirs.
+
+## RFC calls from a script
+
+New in 26.6.0. On an RFC destination a script calls a remote-enabled function module itself:
+`await mcp.rfcCall(module, parameters)`, beside `mcp.call`. It is no MCP tool and is in no tool
+list; every script has it, the model's own included. The bound is the operator's: a module is
+called only when its exact name is on the allow list the server was started with
+([RFC Setup](../installation/RFC_SETUP.md#calling-function-modules-from-a-script)). No list, or a
+module not on it: nothing is called. The server cannot tell what a module does, so there is one
+list, no read and write sets: a module that changes data is simply not put on it.
+
+`mcp.rfc` tells a script beforehand whether a call can work: `{ connected, modules }`, frozen —
+whether the run's connection is an RFC one, and the modules the operator allows.
+
+```js
+if (!mcp.rfc.connected || !mcp.rfc.modules.includes('RFC_READ_TEXT')) {
+  return { skipped: 'RFC_READ_TEXT cannot be called here' };
+}
+const { TEXT_LINES } = await mcp.rfcCall('RFC_READ_TEXT', {
+  TEXT_LINES: [{ TDOBJECT: 'TEXT', TDID: 'ST', TDNAME: args.text, TDSPRAS: args.language }],
+});
+return TEXT_LINES.map((line) => line.TDLINE);
+```
+
+- **The answer** resolves to the module's outputs — its exporting, changing and table parameters
+  — as JSON. A binary field (`RAW`, `XSTRING`) is `{ "$base64": "<text>" }` both ways: the
+  outputs carry one, and a script sends one as an input value, an object with exactly that member
+  holding standard padded base64. Anything else in such an object is refused
+  `rfc_parameters_invalid`, nothing sent.
+- **A failure rejects** with an `Error` whose `message` names why, starting with its `reason`,
+  and whose members carry it: `reason` always; for an ABAP exception or an RFC error also `key`
+  (the exception's name, or the RFC library's key), `group`, `code`, `codeString`,
+  `messageClass`, `messageType`, `messageNumber` and `messageVariables` (the four variables),
+  where SAP sent them. The reasons: `rfc_not_connected` (the run's connection is no RFC one),
+  `rfc_allow_list_empty` (no list configured), `rfc_module_not_allowed`, `rfc_parameters_invalid`,
+  `rfc_logon_failed`, `rfc_call_failed`, `rfc_reply_unreadable`, `rfc_cancelled` (the run ended
+  before the call was sent) and `rfc_conversation_closed`. A failed logon answers its key and
+  code alone: nothing of the logon reaches an answer or a log line. A module that reports its
+  outcome in a return table (`RETURN`, `MESSAGES`) answers it as outputs: reading it is the
+  script's.
+- **One conversation per run.** The first call logs on with the destination's credential and opens
+  the run's RFC conversation, apart from its ADT sessions and their locks; every later call of the
+  run goes on it, one at a time in the order made, so a BAPI and its commit work go into one ABAP
+  session. Calls are numbered and bound with the tool calls (`mcp.parallelCalls`) and counted in
+  the run's `calls`. The conversation is closed when the run ends — finished, failed or stopped;
+  a close that fails is a cleanup failure. A sub-run has a conversation of its own.
+- **Cancelling.** A stop ends the run: a call not yet sent is not sent; one running finishes on
+  SAP, its answer is dropped, and the conversation is closed after it. No timer, no retry.
+- **A script that needs RFC says so.** `@rfc <MODULE>` in its typed header, one per module it
+  cannot do without: a run where one cannot be called — no RFC connection, or a module not on the
+  list — fails before any script code runs, `rfc_not_connected` or `rfc_module_not_allowed`,
+  naming the modules. `@rfc [<MODULE>]` marks a module the script calls only where allowed, with
+  another path elsewhere; it refuses nothing. The script library lists a script with `@rfc` only
+  where it can run ([the library README](../../script-library/README.md#the-header)). A script
+  without `@rfc` simply calls, and gets the error where RFC is absent.
+- **Where RFC is there.** The run's own connection decides: one the server built for an RFC
+  destination (`--connection-type=rfc`). An embedder's connection the server did not build answers
+  `rfc_not_connected`. Every instance lists `@rfc` scripts by its own connection's type: the stdio
+  destination's, the request headers' on the HTTP servers (always HTTP, so hidden there), a
+  `ConnectionSource`'s `connectionType`, an injected connection's `getConfig()`; an embedder may
+  state it instead (`connectionType` on its server, on `HandlerExporter`). The list is
+  `rfcModules` on `ScriptRunOwner` (`readRfcAllowFile(path)` reads the file form).
 
 ## Many reads in one request
 

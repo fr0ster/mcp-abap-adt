@@ -837,6 +837,7 @@ export async function launch(
     parallelCalls: config.scriptParallelCalls,
     scriptRunsParallel: config.scriptRunsParallel,
     scriptNestingDepth: config.scriptNestingDepth,
+    rfcAllowFile: config.rfcAllowFile,
   });
   // The resource directory cannot be used: told with the configuration's
   // faults in one message, and the start stops before any transport opens.
@@ -1115,6 +1116,9 @@ async function launchStdio(
       version: options.version,
       // The kind resolved above: every connection the server builds.
       systemType,
+      // The connection type resolved above: the library lists a script
+      // that needs RFC (`@rfc`) only on an RFC destination.
+      ...(connectionType !== undefined && { connectionType }),
       // The process's runtime session files, beside the destination's
       // sessions (`--auth-broker-path` moves both).
       leftoverSessions: new LeftoverSessions({

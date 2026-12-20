@@ -62,6 +62,7 @@ import {
   parallelCallsRefusal,
 } from './parallelCalls';
 import { nestedScriptRunPorts } from './port';
+import { isRfcModuleName } from './rfcAllowFile';
 import type {
   RunnerChild,
   ScriptRun,
@@ -130,6 +131,19 @@ export interface ScriptRunOwnerOptions {
    * throw (`nestingDepthRefusal`).
    */
   readonly scriptNestingDepth?: number | undefined;
+  /**
+   * The function modules a script may call with `mcp.rfcCall` on an RFC
+   * destination: exact names (1 to 30 characters of `A`–`Z`, `0`–`9`, `_`,
+   * `/`; no pattern). Absent or empty: no module is called. A name that is
+   * not one makes the constructor throw (`rfcModuleRefusal`). The launchers
+   * read it from `--rfc-allow-file` (`readRfcAllowFile`).
+   */
+  readonly rfcModules?: readonly string[] | undefined;
+}
+
+/** The refusal of an `rfcModules` entry that is no function module name: fixed words, its index. */
+export function rfcModuleRefusal(index: number): string {
+  return `rfcModules[${index}] is not a function module name: 1 to 30 characters of A-Z, 0-9, _ and /`;
 }
 
 /** A call the owner does not open: the host's shutdown began. */
@@ -219,6 +233,8 @@ export class ScriptRunOwner implements ScriptRunChildren {
   readonly scriptRunsParallel: number;
   /** How many levels of scripts a script may start below itself (`ScriptRunOwnerOptions.scriptNestingDepth`). */
   readonly scriptNestingDepth: number;
+  /** The function modules a script may call (`ScriptRunOwnerOptions.rfcModules`), in order. */
+  readonly rfcModules: readonly string[];
   /**
    * The host's store of runs: bound to a key before any use
    * (`sessionScriptRuns`), and held by the host's live-key registry.
@@ -249,10 +265,16 @@ export class ScriptRunOwner implements ScriptRunChildren {
       throw new RangeError(nestingDepthRefusal('scriptNestingDepth'));
     }
     this.scriptNestingDepth = scriptNestingDepth;
+    const rfcModules = [...(own.rfcModules ?? [])];
+    rfcModules.forEach((name, index) => {
+      if (!isRfcModuleName(name)) throw new RangeError(rfcModuleRefusal(index));
+    });
+    this.rfcModules = Object.freeze(rfcModules);
     this.port = {
       runner: own.runner,
       liveChildren: this.children,
       parallelCalls: this.parallelCalls,
+      rfcModules: this.rfcModules,
       now,
       hold: (run, scope) => {
         this.runs.set(run.handle, run);

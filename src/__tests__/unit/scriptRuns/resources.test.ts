@@ -75,6 +75,7 @@ it('shares resource tools with the script and runs a saved script by URI', async
       type: 'start',
       script,
       parallelCalls: 16,
+      rfc: { connected: false, modules: [] },
     });
     child.call(1, 'ReadResource', { uri });
     await until(() =>

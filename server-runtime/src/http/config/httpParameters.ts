@@ -32,6 +32,7 @@ import {
   READ_ONLY_HINT_ROW,
   REQUESTS_IN_FLIGHT_ROW,
   RESOURCE_MAX_MB_ROW,
+  RFC_ALLOW_FILE_ROW,
   readAccessRestrictions,
   readBufferSettings,
   readOnlyHintActionsValue,
@@ -167,6 +168,7 @@ export function httpParameters(
       SCRIPT_PARALLEL_CALLS_ROW,
       SCRIPT_RUNS_PARALLEL_ROW,
       SCRIPT_NESTING_DEPTH_ROW,
+      RFC_ALLOW_FILE_ROW,
       SCRIPT_LIBRARY_ROW,
       GUIDES_ROW,
       TOOL_PROMPTS_ROW,
@@ -276,6 +278,7 @@ export function readHttpConfig(
     scriptParallelCalls: numberValue(values.scriptParallelCalls),
     scriptRunsParallel: numberValue(values.scriptRunsParallel),
     scriptNestingDepth: numberValue(values.scriptNestingDepth),
+    rfcAllowFile: textValue(values.rfcAllowFile),
     // On unless a form switched it off.
     scriptLibrary: values.scriptLibrary !== false,
     guides: values.guides !== false,

@@ -13,6 +13,8 @@
  *    `session_closed`, nothing opened;
  * 3. the run's detached context built, its main connection opened (owned by
  *    the run), its authenticated user compared with the starting session's;
+ *    its RFC from that connection (`RunRfc`): a script whose typed header
+ *    declares an `@rfc` module the run cannot call fails here, naming it;
  * 4. the child forked; its `ready` awaited — no timer;
  * 5. `begin(handle)`: the commit boundary — no script code ran before it;
  * 6. `start` sent: `{ handle, state: 'running', started_at }`; a send the
@@ -32,6 +34,7 @@ import type { CallScope } from './callRuns';
 import type { ScriptRunAnswer } from './contract';
 import { detachedContext, type ScriptRunSnapshot } from './dispatcher';
 import type { NestedRunPorts } from './port';
+import { RunRfc, rfcOpenerOf, rfcStartRefusal } from './rfc';
 import {
   FRESH_CONNECTION_UNAVAILABLE_WORDS,
   type RunContext,
@@ -349,6 +352,17 @@ export async function startScriptRun(
   }
   if (started.stopping) return ended();
   if (!same) return fail(SCRIPT_OWNER_MISMATCH_WORDS);
+
+  // 3'. The run's RFC, from its own connection: what `mcp.rfc` tells and
+  // where `mcp.rfcCall` goes. A script whose typed header declares `@rfc`
+  // modules the run cannot call is refused here, no script code run.
+  const rfc = new RunRfc(
+    (context.rfcOpener ?? rfcOpenerOf)(connection),
+    port.rfcModules,
+  );
+  started.attachRfc(rfc);
+  const rfcMissing = rfcStartRefusal(input.script, rfc.status());
+  if (rfcMissing !== undefined) return fail(rfcMissing);
 
   // 4. The child, and its `ready`.
   const ready = await started.step(started.fork());

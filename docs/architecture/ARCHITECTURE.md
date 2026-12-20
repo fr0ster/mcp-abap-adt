@@ -587,9 +587,9 @@ nothing, a `{ refused: 'scope' }` is answered `resource_scope_refused` in fixed 
 reference may carry a `description`, stored beside the record; see
 [the resource contract](../../src/embeddable/docs/ARCHITECTURE.md#script-resources)). server-runtime implements it:
 `MemoryResourceStore` keeps session resources under the session key, with no TTL, count or total;
-`FileResourceStore(directory)` keeps global ones (scripts and checkpoints when `MCP_RESOURCE_DIR`
-is set) in `scripts/` and `checkpoints/`, every file opened only after its subdirectory's device
-and inode are checked against those recorded at start, with `O_NOFOLLOW`, and its descriptor
+`FileResourceStore(directory)` keeps global ones (every kind but `transfer`, when `MCP_RESOURCE_DIR`
+is set) in `scripts/`, `checkpoints/`, `guides/`, `profiles/` and `prompts/`, each made at its first write, every file opened only after its subdirectory's device
+and inode are checked against those recorded at start, or when it was made, with `O_NOFOLLOW`, and its descriptor
 compared with the entry (`fstat` = `lstat`), read no further than `RECORD_MAX(bound)`;
 `standaloneResourceStore` joins the two with the operator's `MCP_SCRIPT_DIR` (scope `operator`,
 read-only), offers the scopes `session` and, with `MCP_RESOURCE_DIR`, `global`, routes a write
@@ -1034,7 +1034,7 @@ For troubleshooting:
 | Risk | Mitigation |
 |:---|:---|
 | A login racing another for the callback port | stdio serves one destination per process, whose provider serializes its own logins; http logs nobody in |
-| Large handler count (~150 tools) may overwhelm AI model context | the profiles (`tiny`, the default, or a task) and the compact binaries list fewer tools |
+| Large handler count (~150 tools) may overwhelm AI model context | the profiles (`tiny`, the default, or a kind of work) and the compact binaries list fewer tools |
 | XML parsing of ADT responses is fragile across SAP versions | `fast-xml-parser` with per-object-type parsers; integration tests validate against real systems |
 | Service key files stored on filesystem | Configurable directory; `unsafe` flag controls file vs. in-memory storage |
 

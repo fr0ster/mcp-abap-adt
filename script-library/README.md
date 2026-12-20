@@ -93,7 +93,7 @@ Each script answers what its header declares: `@output` is the JSON Schema of it
 return nothing.
 
 The analysis group ships, beside its single scripts (`development`, `corpus`, `call-graph`,
-`dependency-graph`, `impact`, `excerpt`, `classes`), one composing script per use case —
+`dependency-graph`, `impact`, `excerpt`, `classes`), two composing scripts —
 `explain-development` and `examine-change`. Each runs the scripts
 it composes by their URI, one level down (`RunScript`, compact `HandlerScriptRun`), declares them
 with `@runs`, writes the record of its runs to one resource and answers every URI the runs gave

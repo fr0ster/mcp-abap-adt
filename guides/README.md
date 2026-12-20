@@ -75,7 +75,7 @@ access configuration denies. The guides add no check of their own:
 ## The prompts
 
 `ResourceProvider.prompts` offers one prompt per use case (`<profile>-<use case>`: the goal, the values given and the
-profile, rendered by lib's `promptText`), one per workaround, and the ones that run a library script. A use case's
+profile, rendered by lib's `promptText`), the four that have a document of the user's own written (`tiny-write-…`, under every profile), one per workaround, and the ones that run a library script. A use case's
 prompt is listed where its profile is in use or the model can switch to it, and where a tool its goal needs is served under its profile
 (`onlyWith`).
 

@@ -374,7 +374,7 @@ migration from the 26.2.0 option — is in
 
 **Resource providers (26.6.0).** `resourceProviders` (read-only resources under a URI prefix of their own) are served on `registerOnServer()` and `getHandlerEntries()`: `ListResources` lists them after the store's resources, `ReadResource` reads them, a provider `script` entry runs by its URI as `script_uri`, and none is written or discarded. Each path asks the providers with its own `ProviderView`, built from the tools it registers or hands out. Without a store (and without `scriptRuns`), `ListResources` and `ReadResource` are served for the providers alone. `createRegistry()` carries the access decision's predicate (`accessMay()`) for a server's view. See [the embedder's guide](../../src/embeddable/docs/ARCHITECTURE.md).
 
-**Tool profiles (26.6.0).** `profile` (a `ToolProfile`, built with `toolProfileOf(name, { allow }, form)` from `@mcp-abap-adt/lib/handlers`) narrows the model's view to what the profile and access lists allow within `modelCeiling`. Scripts use the exporter's script access rules. The guides' `shippedProfiles(view, library)` picks the profiles' tools the view serves: those of `analysis` are made from its use cases at build, those of `development` and `support` come from their task pages and step links. See [Tool profiles](../user-guide/ACCESS_RESTRICTIONS.md#tool-profiles).
+**Tool profiles (26.6.0).** `profile` (a `ToolProfile`, built with `toolProfileOf(name, { allow }, form)` from `@mcp-abap-adt/lib/handlers`) narrows the model's view to what the profile and access lists allow within `modelCeiling`. Scripts use the exporter's script access rules. The guides' `shippedProfiles(view, library)` picks the profiles' tools the view serves, from lists made when the guides are built. See [Tool profiles](../user-guide/ACCESS_RESTRICTIONS.md#tool-profiles).
 
 **Instructions and native resources (26.6.0).** `instructions()` answers the text to pass as `instructions` to your `McpServer` (`instructionsFor('core', resourceProviders)`). `registerNativeResources(server, transport)`, after `registerOnServer(server, …)` and before the server connects, adds the protocol's `resources/list` and `resources/read`, answered as `ListResources` and `ReadResource` answer on that registration — each only where its tool is registered; on `stdio` inside the server's session, on `http` the providers' entries alone. See [the embedder's guide](../../src/embeddable/docs/ARCHITECTURE.md) and [Guides and the script library](../user-guide/GUIDES_AND_LIBRARY.md).
 
@@ -389,7 +389,11 @@ as from any tool (a script's resource calls go through the script view). Where e
 `resource_kind_mismatch`), and a script's own resource calls reach the store under its run's
 session. `WriteResource` lists the store's scopes (`IResourceStore.scopes`) as its optional
 `scope` argument on every path, read once when the exporter is built, and a malformed set refuses
-the construction. Without a store none of this changes. Before 26.5.2 only a server instance served them:
+the construction. A guide, a profile or a prompt is judged when it is written, by `profileRules`
+(`ProfileRules`, built by `profileRulesOf` of `@mcp-abap-adt/lib/tool-set`; not given, the core tools and the names
+of the shipped prompts and profiles). The exporter lists no own prompts and serves no `UseProfile`: `BaseMcpServer` does
+([the embedder's guide](../../src/embeddable/docs/ARCHITECTURE.md#own-guides-tool-profiles-and-prompts-2660)).
+Without a store none of this changes. Before 26.5.2 only a server instance served them:
 on `getHandlerEntries()` and `registerOnServer()` there were no resource tools, `script_uri` was
 refused `resource_not_available` and a script's resource call answered `<tool> is not a tool of
 this channel; nothing was sent` (the tools were not in the run's map). See the

@@ -15,6 +15,7 @@ This directory contains all documentation for the `mcp-abap-adt` project, organi
 - **Set and profile** (new in 26.6.0): `--set ro|rw` says whether development objects may be changed, `--profile` what the model sees — [Three layers](user-guide/ACCESS_RESTRICTIONS.md#three-layers-set-profile-restrictions)
 - **Core and compact binaries**: the four binaries and the tools each serves — [Handler sets](user-guide/HANDLERS_MANAGEMENT.md), [Compact tools](../compact/docs/AVAILABLE_TOOLS.md)
 - **MCP prompts**: the prompt catalog, and nine operation prompts with `--tool-prompts=on` — [Prompts](user-guide/PROMPTS.md)
+- **Your own profiles, prompts and guides** (new in 26.6.0), kept in the server — [Your own profiles, prompts and guides](user-guide/OWN_PROFILES_PROMPTS_GUIDES.md)
 - **Script runs** (new in 26.2.0): a model's JavaScript program calling the session's tools, started, read and stopped by its handle — [Script runs](user-guide/SCRIPT_RUNS.md)
 - **Batch mode**: independent calls sent to SAP together (compact binaries: `HandlerBatch`; core binaries, new in 25.0.0: read envelopes by `envelope_handle`) — [Batch Mode](user-guide/BATCH_MODE.md)
 - **Source code in parts** (new in 25.0.0): an object's size, its outline with each piece's interface, one element at a time (`GetSourcePart`, or Compact `HandlerGetPartial`, new in 26.0.0), and a part changed by a unified diff (`UpdateSourcePart`, Compact `HandlerUpdatePartial`, new in 26.1.0) — [Source Parts](user-guide/SOURCE_PARTS.md)

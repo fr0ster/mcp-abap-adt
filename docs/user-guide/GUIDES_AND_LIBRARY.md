@@ -41,8 +41,9 @@ A provider's resources are never written or discarded: `DiscardResource` of one 
 ## The guides
 
 The guides come from `@mcp-abap-adt/guides` ([its README](../../guides/README.md)). They are grouped
-in layers, and no layer repeats another. The tasks themselves — explain a development, write code, analyze a dump — are no
-guides: each is a [prompt](#the-prompt-catalog) you pick, and the tools it needs are its profile's.
+in layers, and no layer repeats another. The work itself — explain a development, write code, analyze a dump — is no
+guide: each is a [prompt](#the-prompt-catalog) you pick, and the tools it needs are its profile's. You can add guides
+of your own: [Your own profiles, prompts and guides](OWN_PROFILES_PROMPTS_GUIDES.md#a-guide).
 
 | URI | What it holds |
 |---|---|
@@ -237,7 +238,7 @@ the tags in [the library's README](../../script-library/README.md#the-header)):
 
 Every script ends with the error of a tool that answers one.
 
-The groups are the use cases' groups, `analysis`, `development` and `support`, and `workaround`,
+The groups are the kinds of work, `analysis`, `development` and `support`, and `workaround`,
 which holds the scripts of the workaround guides. Today `analysis` and `workaround` hold scripts;
 `development` and `support` hold only their intro, and a group with no script is not listed.
 
@@ -1012,14 +1013,15 @@ const resourceProviders = [guidesProvider({ library }), library];
 
 The guides offer the prompt catalog (`ResourceProvider.prompts`), listed after
 lib's nine operation prompts where `--tool-prompts=on` lists them (off by default: the catalog
-alone): a prompt per **use case**, which states a goal and the profile whose tools reach it; per
-workaround with **tools** the model calls itself; and the **scripts** prompts, one run of a script.
+alone): the prompts that state a **goal** and the profile whose tools reach it; one per
+workaround with **tools** the model calls itself; and the **scripts** prompts, one run of a script. The
+[prompts of your own](OWN_PROFILES_PROMPTS_GUIDES.md#a-prompt) follow them.
 
 ```
 operations (lib, every registration)    create, get, update, delete, activate, check,
                                         unit_test, where_used, transport
 core | compact
-├─ use cases    <profile>-<use case>    under every profile
+├─ goals        <profile>-<goal>        under every profile
 │  ├─ analysis     explain-development, examine-change, write-specification, find-business-rule,
 │  │               find-enhancements, trace-field, find-reusable-api, package-overview,
 │  │               find-authorization-checks, check-data
@@ -1042,8 +1044,8 @@ core | compact
 ```
 
 Core and compact with `--set rw --profile full`, on `onprem` with the library and a nesting depth of 1, list 53 catalog prompts
-(28 use cases, 9 workarounds with tools, 16 scripts); the profile `tiny` lists all but the nine. A use case's prompt
-holds the goal, what you want to know or ask for, the values you give as you gave them, and the profile, in XML
+(28 goals, 9 workarounds with tools, 16 scripts) where the data tools are on too, which `analysis-check-data` needs; the
+profile `tiny` lists all but the nine. The prompt of a goal holds the goal, what you want to know or ask for, the values you give as you gave them, and the profile, in XML
 sections; where another profile is in use it asks for `UseProfile` first. `promptText` of
 `@mcp-abap-adt/lib/embeddable` renders it; an embedder's own prompts may use the same. The seven per-script prompts
 keep the name of their script. Development and support have no library script, and neither have the
@@ -1061,7 +1063,7 @@ and no library script for something the server does not serve:
 - **without the guides** (`--guides=off`, a plain registration, an embedder without
   `guidesProvider()`) only the operation prompts with `--tool-prompts=on`, else no prompt;
 - **on `legacy`** no scripts and no workaround prompt: no code runs there;
-- **no tool a use case's goal needs**: its prompt is not listed; where another profile is in use, by the tools
+- **no tool a goal needs**: its prompt is not listed; where another profile is in use, by the tools
   `UseProfile` would leave the model, and a goal a script reaches needs the script run (`--set ro`: none that creates, changes or
   deletes; without the data tools: no `analysis-check-data`); without `UseProfile`, none of a profile not in use but
   the four of your own work, which are listed under every profile where their writing tool is served;

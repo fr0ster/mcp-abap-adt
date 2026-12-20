@@ -48,7 +48,7 @@ Whether the server may change development objects: `--set ro` (the default) or `
 
 ## Profile
 
-The tools the model sees within the set: `--profile tiny` (the default), `full`, or a task. `UseProfile` switches it at run time. Scripts are not limited by it.
+The tools the model sees within the set: `--profile tiny` (the default), `full`, a kind of work (`analysis`, `development`, `support`) or [one of your own](OWN_PROFILES_PROMPTS_GUIDES.md#a-tool-profile). `UseProfile` switches it at run time. Scripts are not limited by it.
 
 ## Restrictions
 

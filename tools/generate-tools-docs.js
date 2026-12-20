@@ -616,8 +616,8 @@ const CHOOSE_PROFILE_SECTION =
 
 New in 26.6.0. No argument. Listed only where [\`UseProfile\`](ACCESS_RESTRICTIONS.md#switching-the-profile-at-run-time-useprofile)
 is served. Its text lists exactly the profiles \`UseProfile\` takes on this start — the ones the restrictions allow,
-whatever the start profile —, the three kinds of work, \`tiny\` and the config file's
-own, each with its one-line purpose, and the profile served at the
+whatever the start profile —, the three kinds of work, \`tiny\`, the config file's own and
+[those kept in the server](OWN_PROFILES_PROMPTS_GUIDES.md#a-tool-profile), each with its one-line purpose where it states one, and the profile served at the
 start. It tells the agent to work from the conversation: no task yet → ask which profile fits the work; a task
 already given → offer the one or two profiles that fit it best, each with one line on why; every offer ends with "something else — describe it, or let's discuss"; it switches with \`UseProfile\` only after the user
 chose. Its last line says what to do when the client did not reload its tools after the switch: call them inside a
@@ -659,8 +659,8 @@ function catalogSection(listed) {
     (name) => !OPERATION_PROMPTS.includes(name),
   );
   // A workaround's tools prompt says it is taken step by step; a prompt that
-  // launches a run takes the client it launches it on; every other is a use
-  // case's.
+  // launches a run takes the client it launches it on; every other states a
+  // goal.
   const tools = (name) =>
     name.startsWith('workaround-') && !name.endsWith('-script');
   const scripts = (name) =>
@@ -671,8 +671,8 @@ function catalogSection(listed) {
       ),
     );
   let md = `## The prompt catalog\n\n`;
-  md += `Beside the operation prompts, the guides provider offers a prompt per use case of the shipped profiles and per use case of your own work, per workaround and per library script. Without the guides (\`--guides off\`, a plain registration, an embedder without the guides provider) no catalog prompt is listed: the operation prompts alone with \`--tool-prompts=on\`, else none (and no \`prompts\` capability is declared).\n\n`;
-  md += `- **Use cases** — \`<profile>-<use case>\` (\`analysis-explain-development\`, \`support-analyze-dump\`): the goal, the values you give, each passed on as you wrote it, and the profile whose tools reach the goal, in the sections \`<goal>\`, \`<arguments>\` and \`<profile>\`. What you want to know (\`purpose\`) or ask for (\`request\`) is stated with the goal. Where another profile is in use the text asks for the switch with \`UseProfile\` first; under \`--profile full\` it names no profile. Getting a prompt changes nothing on the server. A required argument that is blank, or none of those of which one is needed, is refused by name (\`<prompt>: give a or b.\`). Listed on every set, where a tool its goal needs is served: on \`--set ro\` none that creates, changes or deletes; and, where \`UseProfile\` is not served, only those of the profile in use.\n`;
+  md += `Beside the operation prompts, the guides provider offers the prompts that state a goal, for each kind of work and for documents of your own, one per workaround and one per library script. [Your own prompts](OWN_PROFILES_PROMPTS_GUIDES.md#a-prompt) follow them. Without the guides (\`--guides off\`, a plain registration, an embedder without the guides provider) no catalog prompt is listed: the operation prompts with \`--tool-prompts=on\`, your own, and \`choose-profile\`.\n\n`;
+  md += `- **Goals** — \`<profile>-<goal>\` (\`analysis-explain-development\`, \`support-analyze-dump\`): the goal, the values you give, each passed on as you wrote it, and the profile whose tools reach the goal, in the sections \`<goal>\`, \`<arguments>\` and \`<profile>\`. What you want to know (\`purpose\`) or ask for (\`request\`) is stated with the goal. Where another profile is in use the text asks for the switch with \`UseProfile\` first; under \`--profile full\` it names no profile. Getting a prompt changes nothing on the server. A required argument that is blank, or none of those of which one is needed, is refused by name (\`<prompt>: give a or b.\`). Listed on every set, where a tool its goal needs is served: on \`--set ro\` none that creates, changes or deletes; and, where \`UseProfile\` is not served, only those of the profile in use. The text does not say which tools to call or in which order: it says what a good answer holds, and the profile and the guides give the means.\n`;
   md += `- **Your own work** — \`tiny-write-script\`, \`tiny-write-prompt\`, \`tiny-write-guide\`, \`tiny-write-profile\`: a document of your own written and stored, a new one or, with \`uri\`, a change of a stored one. The goal states the format, the call that writes it, the scopes this server keeps it in, how a stored one is changed and an example in this server's tools. Listed under every profile, where the writing call is served; the text asks for \`--profile tiny\`'s tools with \`UseProfile\` only where the profile in use lacks one it needs.\n`;
   md += `- **Workarounds, with tools** — \`workaround-<name>\` (\`workaround-logs\`): the steps of the guide \`mcp-abap://guide/workaround/<name>\` the model takes with the tools it calls itself, every tool named one the model is served (a tool only scripts may call is left out, and so is a step that needs one) and no script at all — a step the page words as work inside a script (\`In one script: …\`) is left out; listed only where one of its steps can be taken. Listed on core and compact, not on tiny (whose model calls no such tool). Its arguments are the subject the page starts from, in its own words.\n`;
   md += `- **Scripts** — \`<group>-<name>-script\` (\`analysis-examine-change-script\`, \`workaround-logs-script\`): the script route alone: one run of a library script, by its URI (\`RunScript\`, compact \`HandlerScriptRun\`), what the run does, what follows it (the two composing analysis scripts: the excerpt script on the corpus index the run answered) and the read notes — never the steps of the workaround, which the script takes. On tiny, whose model calls no ABAP tool, the workaround's steps that need a tool are kept, worded as calls inside a script of the model's own, where a script may call that tool. \`analysis-explain-development-script\` and \`analysis-examine-change-script\` run a composing script and are listed only where a script may run a script; the workarounds with a script run it. Beside them, the seven per-script prompts \`analysis-<script>\`, one run of each analysis script. Listed on core, compact and tiny, where the model can run a script by its URI and code runs on the system (not on \`legacy\`, where nothing runs code through ADT: no scripts prompt and no library script is listed there).\n\n`;
@@ -681,9 +681,14 @@ function catalogSection(listed) {
     md += `- \`${value}\`: ${words}.\n`;
   }
   md += `\nAny other value is refused \`<prompt>: client is one of claude, codex, antigravity, other.\`\n\n`;
-  md += `### Use cases\n\n`;
-  for (const name of names.filter((each) => !scripts(each) && !tools(each))) {
-    md += catalogPrompt(listed, key, name);
+  const goals = names.filter((each) => !scripts(each) && !tools(each));
+  const own = (name) => name.startsWith('tiny-');
+  for (const [title, listedHere] of [
+    ['Goals', goals.filter((name) => !own(name))],
+    ['Your own work', goals.filter(own)],
+  ]) {
+    md += `### ${title}\n\n`;
+    for (const name of listedHere) md += catalogPrompt(listed, key, name);
   }
   md += `### Workarounds, with tools\n\n`;
   for (const name of names.filter(tools)) {
@@ -706,7 +711,7 @@ function generatePromptsMarkdown(listed) {
   md += `Generated from the prompts every binary lists under each set and profile (\`tests/fixtures/tools/listed-prompts.json\`, by \`npm run docs:tools\`), not from docs.\n\n`;
   md += `## What a prompt is\n\n`;
   md += `A prompt is a ready-made request the MCP client offers the user. Claude Code, in [its own words](https://code.claude.com/docs/en/mcp.md#use-mcp-prompts-as-commands), "lists each MCP prompt as \`/servername:promptname (MCP)\`. Typing \`/mcp__servername__promptname\` also runs it." For a server named \`abap\`, \`get\` is listed as \`/abap:get (MCP)\`, and \`/mcp__abap__get class ZCL_DEMO\` runs it. Other clients show prompts in their own pickers. The server answers with an instruction that names the tools to call, in order, with the arguments filled from the values the user gave. The model follows the instruction with the tools the same binary serves.\n\n`;
-  md += `Nine operation prompts: \`create\`, \`get\`, \`update\`, \`delete\`, \`activate\`, \`check\`, \`unit_test\`, \`where_used\`, \`transport\`. They are listed only with \`--tool-prompts=on\` (\`MCP_TOOL_PROMPTS=true\`, YAML \`tool-prompts.enabled: true\`; lib: \`BaseMcpServer\`'s \`toolPrompts: true\`): off by default since 26.6.0, a binary lists only the prompts that run a script or are tailored to a use case — the prompt catalog — and \`prompts/get\` answers an operation prompt as an unknown prompt. The listings below show them as \`--tool-prompts=on\` lists them. The object prompts take \`object_type\` and \`name\` (a function module also takes \`function_group\`, except in \`unit_test\`, whose run names the module alone and covers the ABAP Unit tests of its whole function group); \`object_type\`, \`transport\`'s \`action\` and \`where_used\`'s \`container\` complete in lower case and are accepted in any case. Each binary lists the prompts its tools serve, and the \`object_type\` values its tools serve on the system kind. The guides' prompt catalog follows them ([The prompt catalog](#the-prompt-catalog)).\n\n`;
+  md += `Nine operation prompts: \`create\`, \`get\`, \`update\`, \`delete\`, \`activate\`, \`check\`, \`unit_test\`, \`where_used\`, \`transport\`. They are listed only with \`--tool-prompts=on\` (\`MCP_TOOL_PROMPTS=true\`, YAML \`tool-prompts.enabled: true\`; lib: \`BaseMcpServer\`'s \`toolPrompts: true\`): off by default since 26.6.0, a binary lists only the prompts that run a script or state a goal — the prompt catalog — and \`prompts/get\` answers an operation prompt as an unknown prompt. The listings below show them as \`--tool-prompts=on\` lists them. The object prompts take \`object_type\` and \`name\` (a function module also takes \`function_group\`, except in \`unit_test\`, whose run names the module alone and covers the ABAP Unit tests of its whole function group); \`object_type\`, \`transport\`'s \`action\` and \`where_used\`'s \`container\` complete in lower case and are accepted in any case. Each binary lists the prompts its tools serve, and the \`object_type\` values its tools serve on the system kind. The guides' prompt catalog follows them ([The prompt catalog](#the-prompt-catalog)).\n\n`;
   md += `## Autocompletion\n\n`;
   md += `A client that supports MCP completion (\`completion/complete\`) completes a prompt's closed arguments with exactly what this binary serves, matching what the user typed without regard to case:\n\n`;
   md += `- \`object_type\` (every object prompt, \`unit_test\`, \`where_used\`): the values this binary's tools serve on the system kind, after applying the tool policy, in lower case.\n`;

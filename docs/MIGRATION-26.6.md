@@ -30,18 +30,18 @@ each of them serves.
 | Parameter | Values | What it decides |
 | --- | --- | --- |
 | `--set` (`MCP_SET`, YAML `set`) | `ro` (default), `rw` | whether development objects may be changed |
-| `--profile` (`MCP_PROFILE`, YAML `profile`) | `tiny` (default), `full`, a task, a profile of your own | which tools the model sees |
+| `--profile` (`MCP_PROFILE`, YAML `profile`) | `tiny` (default), `full`, `analysis`, `development`, `support`, a profile of your own | which tools the model sees |
 
 ### A start without parameters
 
 `mcp-abap-adt --mcp=<destination>` now means `--set ro --profile tiny`:
 
 - The server changes no development object. It reads, runs and debugs code.
-- The model sees a short list: the script tools, the resources, the guides and `UseProfile`, which switches to a task's
-  tools. It reaches the other tools of the set from a script.
+- The model sees a short list: the script tools, the resources, the guides and `UseProfile`, which switches to the
+  tools of another profile. It reaches the other tools of the set from a script.
 - On Node 22.0 to 22.12 and in a portable build no script runs are served. The model then has only
   `FindGuide`, `FindTool`, `ReadGuide`, `ListResources`, `ReadResource` and `UseProfile` (over HTTP also the long
-  session), and reaches SAP only after `UseProfile`: start there with a task or with `--profile full`.
+  session), and reaches SAP only after `UseProfile`: start there with a kind of work or with `--profile full`.
 
 The server says so at its start:
 
@@ -61,7 +61,7 @@ mcp-abap-adt --set rw --profile full --mcp=<destination> --system-type=<onprem|c
 Add `--tool-prompts=on` if you also used the operation prompts (`/abap:get` and the others).
 
 In a shared environment set `MCP_SET=rw` and `MCP_PROFILE=full`; in a config file write `set: rw` and `profile: full`.
-A long tool list makes it harder for a model to choose. Try `--set rw` with the default profile, or with a task, before
+A long tool list makes it harder for a model to choose. Try `--set rw` with the default profile, or with a kind of work, before
 you settle on `full`.
 
 ### Each former command and its replacement
@@ -95,7 +95,7 @@ npm install -g @mcp-abap-adt/core
 | Layer | Decides | Set by |
 | --- | --- | --- |
 | **Set**: `ro`, `rw` | what may change development objects, for the model and its scripts | the start; nothing changes it while the server runs |
-| **Profile**: `tiny`, `full`, a kind of work | what the model sees | the start; `UseProfile` switches it |
+| **Profile**: `tiny`, `full`, a kind of work, your own | what the model sees | the start; `UseProfile` switches it |
 | **Restrictions**: allow, deny, script-only | what the administrator takes away | the start |
 
 Two consequences for an existing configuration:
@@ -236,6 +236,21 @@ Every client of the earlier eras (`initialize`) is served exactly as in 26.5, by
   `x-mcp-state-handle`): it was answered `-32601` before. A client that opens one gets the list changes a profile
   switch makes; nothing to do for one that does not.
 
+## For embedders
+
+Beside the [removals and the launchers' `ToolSets`](#embedders) above:
+
+- **`ResourceKind` has three more values**, `guide`, `profile` and `prompt`. A store of yours takes them in its types, and
+  says in its `scopes` which kinds it keeps. One that offers no scopes is now asked for all six.
+- **A store answers `list(undefined)`** with what every session reaches: the library tells by it what a session owns.
+- **`ResourceInput` and `ResourceReference` have an optional `description`**; the bound of one resource counts it with the text.
+- **New options of `BaseMcpServer`**: `ownPrompts`, `profileSwitch`, `profileRules`, `instructionScope`,
+  `resourceProviders`, `nativeResources`, `toolSetKind`, `toolPrompts`; of `HandlerExporter`: `profile`, `profileRules`, `resourceProviders`. Each may be left out.
+- **The names of the shipped prompts and profiles are taken** for documents stored through your server too.
+
+What a store has to do and what each option gives:
+[the embedder's guide](../src/embeddable/docs/ARCHITECTURE.md#own-guides-tool-profiles-and-prompts-2660).
+
 ## Script runs as tasks
 
 In the 2026-07-28 era, a client that names the tasks extension (`io.modelcontextprotocol/tasks`) in the client
@@ -249,8 +264,8 @@ does not name the extension. See [Script runs](user-guide/SCRIPT_RUNS.md#a-run-a
 
 The nine operation prompts — `create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used`,
 `transport`, each the start of one tool's work — are no longer listed by default. A binary lists only the prompts that
-run a script or are tailored to a use case (the guides' prompt catalog: the use cases', the workarounds' and the scripts' prompts), and `prompts/get` answers an operation prompt as any unknown prompt. With `--guides=off` as well, no
-prompt is listed and no `prompts` capability is declared. A client's slash commands such as `/abap:get (MCP)` are gone
+run a script or state a goal (the guides' prompt catalog: the goals', the workarounds' and the scripts' prompts), and `prompts/get` answers an operation prompt as any unknown prompt. With `--guides=off` as well, only
+`choose-profile` and the prompts you stored are listed. A client's slash commands such as `/abap:get (MCP)` are gone
 until you turn them back on.
 
 - **To get them back**, start with `--tool-prompts=on` (`MCP_TOOL_PROMPTS=true`, YAML `tool-prompts.enabled: true`):
@@ -264,11 +279,12 @@ until you turn them back on.
 ## Tool profiles (new)
 
 Beside `tiny` and `full`, `--profile` takes a kind of work, for example `--profile analysis`: the model then sees the
-tools that work needs. Three are shipped, `analysis`, `development` and `support`, and YAML `profiles` holds your own. The set and the restrictions still apply. See
+tools that work needs. Three are shipped, `analysis`, `development` and `support`, and your own stand in YAML `profiles` or are
+[kept in the server](#your-own-profiles-prompts-and-guides-new). The set and the restrictions still apply. See
 [Tool profiles](user-guide/ACCESS_RESTRICTIONS.md#tool-profiles).
 
 - **The instructions name no run where none is served**: a server whose model is not served the run tool (`RunScript`,
-  compact `HandlerScriptRun`) no longer names the run tool, the script library or the scripts guide in its `instructions`. That is a task without a scripts route, and, under every profile but `tiny`,
+  compact `HandlerScriptRun`) no longer names the run tool, the script library or the scripts guide in its `instructions`. That is a profile of your own without it, and, under every profile but `tiny`,
   `--deny-actions=RunScript` or an allow list without it; under `tiny` the model keeps the run tool whatever the lists
   say. An embedder on
   `BaseMcpServer` gets this from `scriptRunOwner` (no owner, no run named) or states it with `instructionScope`;
@@ -281,7 +297,7 @@ tools that work needs. Three are shipped, `analysis`, `development` and `support
 every profile. They narrow the model's own tools under every profile but `tiny`, whose list is fixed. A start of
 `mcp-abap-adt --allow-actions=GetClass` therefore serves the model its scripts, guides and resources, and lets a script
 call `GetClass` alone. A list written to keep scripts from the model (`--deny-actions=RunScript`) needs
-`--profile full` or a task; the start log names the tools `tiny` keeps.
+`--profile full` or a kind of work; the start log names the tools `tiny` keeps.
 
 ## An action list that names nothing stops the start (changed)
 
@@ -318,10 +334,11 @@ The profiles of the config file, also new, are checked the same way but by the b
 ## Switching the profile at run time (new)
 
 Nothing to migrate. Under every profile but `full` the server serves the tool `UseProfile { name }` and the prompt
-`choose-profile`: the model switches its own tool list to `tiny` or to any task the set can carry out and the
-restrictions leave a tool. `--profile` names where it starts, never a bound. A switch never changes the set. A profile,
+`choose-profile`: the model switches its own tool list to any other profile but `full`, your own included, that
+the restrictions leave a tool. `--profile` names where it starts, never a bound. A switch never changes the set. A profile,
 at start or switched, decides the model's list alone: scripts keep the set and the restrictions, and a profile has no
-`script-only-actions` (a YAML profile naming one is refused). On stdio the switch is the server instance's; on
+`script-only-actions` (a YAML profile naming one is refused). A second switch
+called while one runs is refused and changes nothing. `--deny-actions=UseProfile` takes the switch away. On stdio the switch is the server instance's; on
 Streamable HTTP the long session's (`state_handle`). A client that does not reload its tool list after
 `notifications/tools/list_changed` keeps the start's tools: start it with `--profile <name>` instead. See
 [Switching the profile at run time](user-guide/ACCESS_RESTRICTIONS.md#switching-the-profile-at-run-time-useprofile)
@@ -330,6 +347,19 @@ and [which clients follow a switch](user-guide/CLIENT_CONFIGURATION.md#which-cli
 - **Exact tool lists**: a test or a consumer that pins the list of a start finds `UseProfile` in it, and
   `choose-profile` in the prompt list, under every profile but `full`.
 - **Embedders** on `BaseMcpServer` get it only by passing `profileSwitch`; without it nothing changes.
+
+## Your own profiles, prompts and guides (new)
+
+Nothing to migrate. The server keeps tool profiles, prompts and guides you write, as resources beside scripts: see
+[Your own profiles, prompts and guides](user-guide/OWN_PROFILES_PROMPTS_GUIDES.md). With `MCP_RESOURCE_DIR` set:
+
+- **The directory of 26.5 is read as before.** Three subdirectories are added, `guides/`, `profiles/` and `prompts/`, each
+  at its first write, so a directory mounted read-only still starts.
+- **A faulty profile or prompt in it stops the start**, where a faulty script does not. The message names its file.
+- **If you go back to 26.5**, the new documents stay in the directory and are not seen.
+
+`WriteResource` lists three more values of `kind`, and `WriteScript` an optional `scope`: a test that pins the schema of
+a tool sees both.
 
 ## Source parts answer terse by default
 

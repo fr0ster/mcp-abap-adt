@@ -779,19 +779,19 @@ with each name's description in the schema — passes `scope` to `write` as give
 `{ refused: 'scope' }` as `resource_scope_refused` in fixed words, never stating why (no such
 scope, the kind is not taken there, the caller is refused: the store's reason). The scopes are read
 once, when the server (or the exporter) is built (`offeredResourceScopes`): a list of distinct
-non-empty string names, each with a string description and kinds among `transfer`, `script` and
-`checkpoint`; anything else refuses the construction in fixed words
+non-empty string names, each with a string description and kinds among the six (`RESOURCE_KINDS`);
+anything else refuses the construction in fixed words
 (`RESOURCE_SCOPES_REFUSAL_WORDS`) — no other rule on names. A script's own `WriteResource` carries
 `scope` the same way. `RESOURCE_SCOPES` and `ResourceScope` stay exported, deprecated, as the names
 this project's servers use; nothing in the library depends on them.
 
 This project's servers (`standaloneResourceStore`, `@mcp-abap-adt/server-runtime`) offer `session`
 (the long session's alone, in memory; every kind) and, where the operator configured a directory,
-`global` (every caller of the instance, on disk; `script` and `checkpoint`); an `operator` script
+`global` (every caller of the instance, on disk; every kind but `transfer`); an `operator` script
 is a read-only catalog entry, never written. Without `scope` they route by kind, as before: a
-`transfer` in the session, a `script` or `checkpoint` global where a directory is configured.
+`transfer` in the session, any other kind global where a directory is configured.
 
-**Migrating (patch).** A store implemented against the earlier contract still compiles and
+**Migrating (patch, 26.5).** A store implemented against the earlier contract still compiles and
 behaves as before: `scopes` is optional, and without it `WriteResource` has no `scope` argument.
 Two widened types change what code *reading* the contract must handle:
 
@@ -804,7 +804,7 @@ Two widened types change what code *reading* the contract must handle:
 To offer scopes, set `scopes` on the store and honour `input.scope` in `write`: answer the
 reference with the scope the write got, or `{ refused: 'scope', scope }`.
 
-The store checks its input domain on every write (`kind` one of the three, `mime_type` absent or
+The store checks its input domain on every write (`kind` one of the six, `mime_type` absent or
 1–127 UTF-16 code units, `text` a string, `description` absent or printable text, and the UTF-8
 bytes of the text and the description together within the bound —
 `resourceContentBytes`; `resourceInputProblem`), since an embedder's values are not schema-checked. The library calls the store only through its live-key
@@ -818,6 +818,46 @@ policy is the channel's for all five (`WriteResource`, `WriteScript`, `ReadResou
 run. Outside a long session `WriteResource` and `WriteScript` are refused `long_session_required`;
 reads, lists and discards ask the store without a key (in this project's servers: global resources
 and operator scripts only).
+
+### Own guides, tool profiles and prompts (26.6.0)
+
+A user's guides, tool profiles and prompts are resources of three more kinds. What they are, with examples:
+[Your own profiles, prompts and guides](../../../docs/user-guide/OWN_PROFILES_PROMPTS_GUIDES.md).
+
+**What your resource store has to do.** The library judges the documents and reads them; the store keeps them.
+
+- **Take the wider `ResourceKind`**: `guide`, `profile` and `prompt` beside `transfer`, `script` and `checkpoint`. Code
+  typed for the three, such as a `switch` over them, no longer compiles until it handles six.
+- **Say in `scopes` which kinds it takes.** A store that offers scopes is asked to write the kinds its scopes list and no
+  other: `WriteResource` offers those alone and refuses another `resource_kind_not_kept`, the store not asked. To keep the
+  three earlier kinds only, list them. A store that offers no scopes is asked for all six, so one that cannot keep the
+  new kinds should offer scopes. Where no scope lists `script`, `WriteScript` is not served.
+- **Answer `list` with every resource the caller reaches and its `kind`.** The stored profiles, prompts and guides are
+  found by it, and each text is then taken with `read`.
+- **Answer `list(undefined)` and `read(undefined, uri)` with what every session reaches**, and nothing a session owns. The
+  library tells the two apart by it: a session's own document wins its name over a shared one, a shared prompt may name
+  only shared guides and profiles, and a change of a shared prompt is told to every session.
+- **Reject when it cannot read.** The answer is then `resource_store_unavailable`. An empty list would say that there are
+  no documents.
+- Nothing else: no check of a document, of its name or of what names it. A `discard` of a guide or a profile that a stored
+  prompt names does not reach the store (`resource_in_use`).
+
+**What your host states.**
+
+| Option | Of | What it gives | Not given |
+|---|---|---|---|
+| `profileRules` | `BaseMcpServer`, `HandlerExporter` | what a profile and a prompt are judged by when they are written: `profileRulesOf(toolSets, { configured, isShippedGuide })` of `@mcp-abap-adt/lib/tool-set`, with the names of the profiles you configure and the URIs of the guides you serve | the tools of the server's family, the names of the shipped profiles and prompts as taken, and no guide but the stored ones |
+| `ownPrompts` | `BaseMcpServer` | the stored prompts in `prompts/list` and `prompts/get`: `new OwnPromptsHost({ store })`, one for all instances of a server, so that a change made in one is told to the others | they are stored and not listed |
+| `profileSwitch` | `BaseMcpServer` | `UseProfile` and `choose-profile`: `profileSwitchOf(…)` of `@mcp-abap-adt/lib/tool-set`, whose last argument `{ store, rules }` adds the stored profiles | no switch |
+| `instructionScope.profile` | `BaseMcpServer` | the profile the instructions name, `{ name, purpose }`; with no `profileSwitch` it is the one profile served, and the prompts of the others are not listed | the instructions name none |
+
+Own guides need no option: where your host serves the guide tools and has a store, `FindGuide` and `ReadGuide` read the
+stored ones too. The names of the shipped prompts and profiles stay taken even where you serve none of them, since another
+server may read the same store. At a start of your own, `storedOwn(store, undefined, rules)` and
+`storedPrompts(store, undefined, rules)` of `@mcp-abap-adt/lib/embeddable` answer the shared documents and the faults of the
+faulty ones; whether a fault stops your start is your decision. `promptText` writes a prompt of your own in the same sections.
+
+**What changed for an embedder since 26.5.14**: [the migration note](../../../docs/MIGRATION-26.6.md#for-embedders).
 
 ### Script runs: the exporter's channels and the strategy (26.3.0)
 

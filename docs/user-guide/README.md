@@ -81,6 +81,7 @@ mcp-abap-adt-http --port=3000 --system-type=<onprem|cloud>
 - **[HANDLERS_MANAGEMENT.md](HANDLERS_MANAGEMENT.md)** - The four binaries and the tools each serves in either set
 - **[ACCESS_RESTRICTIONS.md](ACCESS_RESTRICTIONS.md)** - Access restrictions: denied actions, allowed packages, requests and tables, the refusals, and `GetObjectDraft`
 - **[PROMPTS.md](PROMPTS.md)** - The MCP prompts per binary and kind: the prompts, their `object_type` values, how a client shows them, the refusal (auto-generated)
+- **[OWN_PROFILES_PROMPTS_GUIDES.md](OWN_PROFILES_PROMPTS_GUIDES.md)** - Your own tool profiles, prompts and guides kept in the server: the formats with ready examples, scopes, what is checked and when
 - **[SCRIPT_RUNS.md](SCRIPT_RUNS.md)** - Run inline or saved scripts, pass data by resource URI, and check or stop a run.
 - **[BATCH_MODE.md](BATCH_MODE.md)** - Batch mode (the compact binaries, `HandlerBatch`) and the read envelopes (the core binaries, `CreateReadEnvelope` / `ExecuteReadEnvelope`): independent calls recorded, sent together, answered by number; which calls are recorded
 - **[SOURCE_PARTS.md](SOURCE_PARTS.md)** - Source code in parts: `part: "size"`, `GetObjectOutline`'s views, `GetSourcePart`, `HandlerGetPartial`, the partial update (`UpdateSourcePart`, `HandlerUpdatePartial`), and their refusals
@@ -96,7 +97,7 @@ mcp-abap-adt-http --port=3000 --system-type=<onprem|cloud>
    - **Auto (recommended)**: Use the configurator (`@mcp-abap-adt/configurator`, repo: `mcp-abap-adt-conf`)
    - **Manual**: See [CLIENT_CONFIGURATION.md](CLIENT_CONFIGURATION.md) for JSON/TOML examples
 3. **Explore available tools** — a default start lists the model the script, resource and guide tools, and `--profile full`
-   or a task the tools below ([Three layers](ACCESS_RESTRICTIONS.md#three-layers-set-profile-restrictions)):
+   or a kind of work the tools below ([Three layers](ACCESS_RESTRICTIONS.md#three-layers-set-profile-restrictions)):
    - [Read-only tools](AVAILABLE_TOOLS_READONLY.md)
    - [High-level tools](AVAILABLE_TOOLS_HIGH.md)
    - [Compact tools](../../compact/docs/AVAILABLE_TOOLS.md) (the low set's analogue since 19.0.0)

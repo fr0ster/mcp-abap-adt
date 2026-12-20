@@ -12,7 +12,7 @@ package and runs its binary.
 | `compact-http` | `@mcp-abap-adt/compact-http` | `mcp-abap-adt-compact-http` | Streamable HTTP, port `3000` | the same |
 
 **What a container serves is chosen at its start**, as with the installed command: `--set=ro|rw` and
-`--profile=tiny|full` or a task as arguments, or `MCP_SET` and `MCP_PROFILE` as variables. Without them it is
+`--profile=tiny|full` or a kind of work as arguments, or `MCP_SET` and `MCP_PROFILE` as variables. Without them it is
 `ro` and `tiny`: no development object is changed, and the model works through scripts. Every tool in the model's list:
 
 ```bash
@@ -150,7 +150,7 @@ The process environment of the container is the server's process environment; se
 |---|---|---|
 | `SAP_SYSTEM_TYPE` | all | `onprem`, `cloud` or `legacy`. Required; no image sets it. |
 | `MCP_SET` | all | `ro` (default) or `rw`: whether development objects may be changed. |
-| `MCP_PROFILE` | all | `tiny` (default), `full`, `analysis`, `development` or `support`, or one of the config file's `profiles`: what the model sees. |
+| `MCP_PROFILE` | all | `tiny` (default), `full`, `analysis`, `development` or `support`, one of the config file's `profiles` or one kept in the server: what the model sees. |
 | `MCP_HTTP_HOST`, `MCP_HTTP_PORT` | Streamable HTTP | Listen address and port. The images set `0.0.0.0` and `3000`; the binary's own default host, `127.0.0.1`, is unreachable from outside a container. |
 | `MCP_ENABLE_DATA_TOOLS` | all | `true` serves the data tools (`GetSqlQuery`, `GetTableContents`, compact `HandlerGetData`); no image sets it, so they are off. Whether to turn it on is the customer's decision (SAP API Policy FAQ v1.3, Q33: see the [README](../../README.md#the-data-tools-off-unless-enabled)). |
 | `SAP_SQL_LINE_BREAK` | all | `crlf` or `lf`: how the data tools send an SQL statement's line breaks. No image sets it, so `crlf` is sent; set `lf` only for a system that needs it (see the [README](../../README.md#the-data-tools-off-unless-enabled)). stdio also reads it from the destination's `.env`. |

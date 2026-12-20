@@ -42,8 +42,9 @@ sets. Call them from an MCP client or through `mcp.call` in a script.
 | `DiscardResource` (new in 26.5.1) | `uri` | `{ discarded: uri }` |
 
 `kind` defaults to `transfer`. Set it to `script` for JavaScript source or `checkpoint` for
-intermediate results you want to retain. The default MIME type is `text/javascript` for scripts
-and `text/plain` for other resources. The URI is `mcp-abap://resource/<id>`, its id opaque.
+intermediate results you want to retain. Since 26.6.0 there are three more, `guide`, `profile` and `prompt`:
+[Your own profiles, prompts and guides](OWN_PROFILES_PROMPTS_GUIDES.md). The default MIME type is `text/javascript`
+for a script, `text/markdown` for a guide and a prompt, `application/yaml` for a profile and `text/plain` for the other two. The URI is `mcp-abap://resource/<id>`, its id opaque.
 
 **Descriptions** (since 26.6.0). `description` says what a resource holds, beside its URI, in one
 line — which object or part, at which level, for example `<TYPE> <OBJECT> / <PART KIND> <PART>:
@@ -71,12 +72,12 @@ stored resource always returns its URI; read the description back from the listi
 
 **Scopes.** `scope` says what a resource is:
 
-- **`session`** — every `transfer`, and a `script` or `checkpoint` when no `MCP_RESOURCE_DIR` is
+- **`session`** — every `transfer`, and a resource of any other kind when no `MCP_RESOURCE_DIR` is
   set. Kept in memory and belongs to the long session that wrote it (on stdio the process, over
   Streamable HTTP the session `SessionOpen` opened). Another
   session's URI reads exactly as an unknown one, whatever its SAP user. It ends when you discard
   it or when its long session ends.
-- **`global`** — a `script` or `checkpoint` when the operator set `MCP_RESOURCE_DIR`. Kept on disk
+- **`global`** — a `script`, `checkpoint`, `guide`, `profile` or `prompt` when the operator set `MCP_RESOURCE_DIR`. Kept on disk
   and global to the server instance: **every caller who can reach the server** reads, lists and
   discards it, from any long session. Who can reach the server is its configuration, not the
   server's decision: on stdio one user; a local HTTP server, the machine's users; a
@@ -91,8 +92,8 @@ stored resource always returns its URI; read the description back from the listi
 each from a *resource provider* under a URI prefix of its own (`mcp-abap://guide/…`, say). They are
 not stored anywhere you can change: `ListResources` lists them after the store's resources, with
 `scope` `provider`; `ReadResource` reads them; `WriteResource` and `WriteScript` cannot make one
-(`kind` is still `transfer`, `script` or `checkpoint`), and `DiscardResource` of one answers
-`resource_not_available`, from the model as from a script. Besides the three kinds above, a provider
+(`catalog`, below, is no kind of theirs), and `DiscardResource` of one answers
+`resource_not_available`, from the model as from a script. Besides the six kinds above, a provider
 resource may be of kind `catalog`: a read-only description of a group of resources, read like any
 other. A provider resource of kind `script` runs by its `uri` as `script_uri`, as a saved script
 does, under the same conditions (below). A provider shows each caller only what this server lets
@@ -107,7 +108,7 @@ description. `{ query: "clas zcl_a" }` lists the resources described `CLAS ZCL_A
 The words are matched as plain text, never as a pattern.
 
 **Choosing the scope.** `WriteResource` takes an optional `scope`: `session`, and `global` where
-the operator set `MCP_RESOURCE_DIR` (the tool's schema lists the ones this server offers). Without
+the operator set `MCP_RESOURCE_DIR` (the tool's schema lists the ones this server offers), and `WriteScript` takes it too. Without
 it a resource goes where its kind goes, as above. With it the resource goes there — a `script` can
 be kept in the session even where a directory is set —, and a write the scope does not take (a
 `transfer` into `global`) is refused `resource_scope_refused`, nothing stored. A server built from
@@ -128,13 +129,21 @@ read-only directory starts too; each
 must be a directory reached without a link, or the server does not start. A record is written under
 a temporary name (`<id>.tmp`) and renamed; one left behind by a crash is no record and may be deleted. Script source is saved
 as `scripts/<id>.json`, a checkpoint as `checkpoints/<id>.json` (mode `0600`), the 26.5.0 layout:
-26.5.0's records stay readable, and are global now. A record is read only as a regular file of
+26.5.0's records stay readable, and are global now. Guides, profiles and prompts are in `guides/`, `profiles/` and
+`prompts/`. A record is read only as a regular file of
 those subdirectories, not through a link, no larger than the largest record the store writes, and
-of the store's shape; anything else is not available, and `ListResources` skips it. The
+of the store's shape; anything else is not available, and `ListResources` skips it. Under `profiles/` and `prompts/` a
+record that cannot be read or is faulty
+[stops the start](OWN_PROFILES_PROMPTS_GUIDES.md#what-is-checked-and-when). The
 directory is fixed at start; files of a former directory are neither moved, deleted nor read.
 One residual is accepted: a subdirectory swapped for a link and back between two path lookups
 inside one operation is not seen. It needs write permission in the configured directory, as its
 owner and mode allow — the operator sets them —, and the files reached are that user's own.
+
+**What else a write or a discard is refused for** (since 26.6.0). A guide, a profile or a prompt with a fault is
+refused `resource_content_invalid`, naming every fault and the format. A kind the server's store does not take is refused
+`resource_kind_not_kept`. `DiscardResource` of a guide or a profile that a stored prompt names is refused
+`resource_in_use`, naming the prompt. In each case nothing was stored or discarded.
 
 **Without a long session** (Streamable HTTP without a `state_handle`): `ReadResource` reaches
 global resources and operator scripts, `ListResources` and `DiscardResource` global resources

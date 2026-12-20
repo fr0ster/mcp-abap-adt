@@ -44,6 +44,7 @@ import { standaloneResourceStore } from '../../../../server-runtime/src/resource
 import { main as mainStdio } from '../../../../server-runtime/src/stdio/launcher';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { OWN_GUIDES_UNREAD_WORDS } from '../../../lib/resources/guideTools';
+import { parseOwnProfile } from '../../../lib/resources/ownProfiles';
 import { SHIPPED_PROMPT_NAMES } from '../../../lib/shippedNames';
 import { LiveSessionKeys } from '../../../lib/state/sessionKeys';
 import {
@@ -53,6 +54,7 @@ import {
 } from '../../../lib/toolSet';
 import { clientTransport } from '../../helpers/clientTransport';
 import { OWN_GUIDE, ownProfile, ownPrompt } from '../../helpers/ownDocuments';
+import { pageBlock, pageExample } from '../../helpers/ownDocumentsPage';
 
 const compactToolSets = compactToolSetsOf({
   readOnly: compactReadOnlyEntries,
@@ -2069,5 +2071,134 @@ describe('the prompts that have own work written', () => {
     } finally {
       await server.stop();
     }
+  });
+});
+
+describe('the examples of OWN_PROFILES_PROMPTS_GUIDES.md', () => {
+  const PROFILE = 'class-review';
+  const PROMPT = 'check-class-change';
+  const FAMILIES = [
+    ['core', coreToolSets],
+    ['compact', compactToolSets],
+  ] as const;
+
+  for (const [family, tools] of FAMILIES) {
+    for (const transport of TRANSPORTS) {
+      it(`${family}, ${transport}: each is stored by the call the page shows and does what the page says`, async () => {
+        const server = await started(transport, [], undefined, tools);
+        try {
+          const by = await session(transport, server);
+          const callShown = z
+            .object({
+              kind: z.string(),
+              scope: z.string(),
+              text: z.string(),
+            })
+            .strict()
+            .parse(JSON.parse(pageBlock('## Store it')));
+          const uris = new Map<string, string>();
+          for (const kind of ['profile', 'guide', 'prompt'] as const) {
+            const answer = await by.call('WriteResource', {
+              ...callShown,
+              kind,
+              text: pageExample(kind, family),
+            });
+            assert.equal(answer.isError, false, answer.text);
+            uris.set(
+              kind,
+              z.object({ uri: z.string() }).parse(JSON.parse(answer.text)).uri,
+            );
+          }
+          const found = await by.call('FindGuide', {
+            query: 'public method changed',
+          });
+          const { matches } = z
+            .object({
+              matches: z.array(z.object({ uri: z.string(), kind: z.string() })),
+            })
+            .parse(JSON.parse(found.text));
+          assert.deepEqual(
+            matches.filter(({ kind }) => kind === 'own').map(({ uri }) => uri),
+            [uris.get('guide')],
+          );
+          assert.equal(
+            `${await promptTextOf(server.client, PROMPT, {
+              class: 'ZCL_DEMO',
+              change: ' ',
+            })}\n`,
+            pageBlock('**Use it.** Your client lists it'),
+          );
+          assert.ok((await choices(server)).includes(`- \`${PROFILE}\` — `));
+          // Another guide may have the same name.
+          await written(by, pageExample('guide', family), 'global', 'guide');
+          const { tools: shown } = await switched(by, PROFILE);
+          // Every tool the document lists is served: no entry of it is idle.
+          const listed = parseOwnProfile(pageExample('profile', family));
+          assert.ok('allow' in listed);
+          for (const entry of listed.allow) {
+            const [tool = ''] = entry.split('.');
+            assert.ok(shown.includes(tool), `${entry}: ${shown.join(', ')}`);
+          }
+        } finally {
+          await server.stop();
+        }
+      });
+    }
+
+    it(`${family}: a server starts with the profile of the page, and its prompt asks for no switch`, async () => {
+      await kept(pageExample('profile', family));
+      await kept(pageExample('guide', family), 'guide');
+      await kept(pageExample('prompt', family), 'prompt');
+      const server = await started(
+        'stdio',
+        [`--profile=${PROFILE}`],
+        undefined,
+        tools,
+      );
+      try {
+        const shown = await toolNames(server);
+        assert.ok(
+          shown.includes(family === 'core' ? 'GetWhereUsed' : 'HandlerSystem'),
+        );
+        assert.equal(shown.includes('WriteResource'), false);
+        assert.equal(
+          (
+            await promptTextOf(server.client, PROMPT, { class: 'ZCL_DEMO' })
+          ).includes('UseProfile'),
+          false,
+        );
+      } finally {
+        await server.stop();
+      }
+    });
+  }
+
+  it('the refusal of a write and the line of a stopped start are the ones the page shows', async () => {
+    const example = pageExample('profile', 'core');
+    const faulty = example.replace('- GetClass', '- GetClas');
+    assert.notEqual(faulty, example);
+    const server = await started('stdio');
+    try {
+      const by = await session('stdio', server);
+      const answer = await by.call('WriteResource', {
+        kind: 'profile',
+        text: `${faulty}deny-actions: [GetTable]\n`,
+      });
+      assert.equal(answer.isError, true);
+      assert.deepEqual(JSON.parse(answer.text), {
+        error: 'resource_content_invalid',
+        message: pageBlock('**A faulty document is not stored.**').trimEnd(),
+      });
+    } finally {
+      await server.stop();
+    }
+    const { uri, file } = await kept(faulty);
+    assert.equal(
+      await refused('stdio'),
+      pageBlock('**A faulty global profile or prompt stops the start.**')
+        .trimEnd()
+        .replace('<uri>', uri)
+        .replace('<file>', file),
+    );
   });
 });

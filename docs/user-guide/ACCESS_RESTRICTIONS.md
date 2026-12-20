@@ -32,7 +32,7 @@ by the authorizations of the SAP user and by the program's own checks. Nothing c
   22.0 to 22.12, a portable build), it reaches SAP only after `UseProfile`: start there with a task or `full`.
 - `full` — every tool of the set, and no `UseProfile`. A long list makes it harder for a model to choose, so prefer
   `tiny` or a task.
-- a task, such as `support/debug` — the tools its guide names ([Tool profiles](#tool-profiles)).
+- a kind of work, `analysis`, `development` or `support` — the tools its tasks need ([Tool profiles](#tool-profiles)).
 
 `UseProfile` switches the profile at run time, never the set. A script is never limited by the profile: it reaches the
 tools of the set that a script may call, under every profile.
@@ -62,7 +62,7 @@ mcp-abap-adt --set rw --deny-actions='Delete*' --mcp=<destination> --system-type
 mcp-abap-adt --profile full --allow-actions=GetClass,GetProgram --mcp=<destination> --system-type=<onprem|cloud>
 
 # A debugging session with the tools of that task
-mcp-abap-adt --profile support/debug --mcp=<destination> --system-type=<onprem|cloud>
+mcp-abap-adt --profile support --mcp=<destination> --system-type=<onprem|cloud>
 ```
 
 SAP's authorization of the connected user stays the boundary under all three.
@@ -829,7 +829,12 @@ profiles:
 profile: my-reads
 ```
 
-**Your own profile serves exactly what it lists**, and `UseProfile` beside it. The server adds no script, guide or
+**On compact a value brings the calls that name none.** A profile that holds any value of `HandlerGet` also serves its
+parts that name no object (the result of an activation run, by `run_id`). In `objects` and `object_adt_type`
+`HandlerActivate` takes the ADT codes of the values the profile holds (`HandlerActivate.CLASS` opens `CLAS/OC`) and the
+codes the profile names itself, no others. `restrictions` still decide: an `allow-actions` list there opens only what it names.
+
+**Your own profile serves exactly what it lists** beside that, and `UseProfile` beside it. The server adds no script, guide or
 resource tool: list the ones the model should have. Without the script tools the model runs no scripts. Two profiles
 to start from, each for the config file of its own binary:
 
@@ -898,73 +903,87 @@ is no mistake: it is left out, so one file serves several launches. Where that l
 tool, the start stops and names the entries this launch does not serve; any other such profile is not offered by
 `UseProfile`. `HandlerLock.lock` is served only together with `HandlerLock.unlock` for the same type: list both.
 
-**The twelve shipped profiles** take their names from use-case pages (`<group>/<page>`). A profile
-serves the tools named in its page's steps, including the steps of any workaround those steps link,
-along with the available guide, resource and session tools. A scripts route, including a step that
-says to work in one script, adds the set's script-run tools. A background run route keeps the result
-tools where served. Tool hints grant nothing. Analytics profiles grant only `[read-only]` SAP tools
-directly, plus the infrastructure for their available routes. The tools a script can call follow the
-launch's restrictions. A compact step that names an action or object type grants that specific value,
-such as `HandlerGet.PROGRAM`.
+**The three shipped profiles** are kinds of work, each made from one group of use cases, and each holds
+the available guide, resource, session and script-run tools beside its SAP tools. A script can call
+what the launch's restrictions allow, whatever the profile.
+
+`analysis` holds the tools its 10 tasks call: explain a development, write a specification, examine a
+change of an object or a whole transport, find a business rule, find the enhancements and BAdIs of a
+process, trace a field, find a reusable API, describe a package, find the authorizations the code
+checks, and check data against an assumption. Tools of no use apart come together, such as
+the list of stored ATC results with the read of one. It grants only `[read-only]` SAP
+tools, under `--set rw` too.
+
+`development` holds the tools its 9 tasks call: write or change code, build a data model, build a RAP
+application or an OData service, write and run tests, correct the findings of ATC and activation errors,
+prepare a transport, restore an earlier version, delete objects, and work with abapGit. An object is read,
+checked and activated with the tools that come with its change, on compact under its lock too, and what
+was written is run, tested and debugged. It changes no variable of a debugged program and ends none:
+`support` does. The last two tasks go by a script, so the profile shows no tool that deletes an object
+or calls abapGit; a script reaches them under `--set rw`, as far as the restrictions allow.
+
+`support` holds the tools its 5 tasks call: analyze a short dump, analyze how a program runs (a wrong result, a
+value that changes, time, memory, an AMDP method), analyze a failing OData or RAP request, find where an error
+message comes from, and find the authorization a user is missing. It holds the debugger whole, and it alone
+changes a variable of a stopped program or ends that program; it runs and traces code, reads dumps and the
+Gateway error log, and changes no development object. Memory snapshots and the AMDP debugger go by a script. No
+tool reads a recorded failed authorization check. On compact no tool reads the detail of a Gateway error or the
+content of a memory snapshot.
+
+A background run keeps the result tools where served. On compact a profile
+grants an action or object type by its value, such as `HandlerGet.PROGRAM`.
 
 | Profile | Scope | core | compact | with `--set ro` |
 |---|---|---|---|---|
-| `analytics/understand-development` | Explain a report, class, function module, CDS or RAP object, or document a package or transport. | yes | yes | yes |
-| `analytics/change-impact` | Find direct, transitive and dynamic users, assess consequences and tests, and check activation and transport collisions. | yes | yes | yes |
-| `analytics/data-and-customizing` | Investigate data shape, lineage, values and client-dependent settings. | yes | yes | yes |
-| `analytics/authorization-analysis` | Find ABAP checks and CDS access controls, and identify the evidence needed to confirm effective access. | yes | yes | yes |
-| `analytics/quality-and-readiness` | Run ATC where served or read stored results, triage findings and assess migration and clean-core readiness. | yes | yes | yes |
-| `development/change-activate` | Create or change repository objects and tests, then check, activate and verify. | yes | yes | — |
-| `development/create-rap` | Build a RAP business object and its service, bind the behavior pool, activate and publish. | yes | yes | — |
-| `development/run-code` | Run a class, report, function module or sequence, with a helper where runs share state. | yes | yes | yes |
-| `development/prepare-transport` | Assemble and audit requests, tasks, objects and customizing keys. | yes | yes | yes |
-| `support/debug` | Reproduce a dump, stop or attach, and inspect the stack and values. | yes | yes | yes |
-| `support/diagnose-incident` | Read dumps, application and job logs, system messages and Gateway errors. | yes | yes | yes |
-| `support/trace-profile` | Profile a run and examine hotspots and database accesses. | yes | yes | yes |
+| `analysis` | Understand code and data without changing them: explain a development, examine a change, find a business rule, trace a field, check authorizations and data. | yes | yes | yes |
+| `development` | Write, test and correct code, data models and services, and prepare transports; where the server’s tool set is ro, read, run, test and debug only. | yes | yes | yes |
+| `support` | Find a fault: analyze a dump, debug or trace a run, follow a failing request, an error message or a missing authorization. | yes | yes | yes |
 
 The table covers stdio and Streamable HTTP. The steps available on a launch depend on the SAP
-system type, tool set and access restrictions. A task marked — under `--set ro` changes
-development objects: there it stops the start, and `UseProfile` does not offer it. Start with `--set rw`.
+system type, tool set and access restrictions. Under `--set ro`, `development` starts and is offered
+without its writing tools: it still reads, runs code and unit tests, runs ATC and debugs.
 
-Workaround pages are guides. `support/script-generation` is also a guide and has the
-`support-script-generation-script` prompt. Startup profile selection accepts the task names in the
+Workaround pages are guides, and no profile is made of one. Startup profile selection accepts the names in the
 table and custom profiles.
 
-**Under a profile** the guides' prompt catalog lists only the profile page's prompts (its tools and scripts prompts, as
-the set serves them; none for a config-file profile); the operation prompts still follow `--tool-prompts`. The
-server's instructions start from the profile's page.
+**Under a profile** the guides' prompt catalog lists one prompt per use case, of every shipped profile whose use case
+has a tool it needs on this launch, and the prompts that run a library script of the profile's own work
+(`analysis`: `analysis-explain-development-script`, `analysis-examine-change-script`). A prompt of another profile
+asks the model to switch to it with `UseProfile` first; getting a prompt changes nothing. The operation prompts still
+follow `--tool-prompts`. The server's instructions name the profile in use and what it is for.
 
 **Refused at start** (`[MCP] Tool profile "<name>": <reason>; the server did not start`, exit `1`), with no fallback:
-an unknown name; a task the set cannot carry out; a profile that leaves the model no tool; any of the mistakes in a
+an unknown name; a profile that leaves the model no tool; any of the mistakes in a
 config-file profile listed above.
 
-**Embedders**: `HandlerExporter`'s `profile` option (`ToolProfile`, built with `toolProfileOf(name, { allow, deny,
-scriptOnly }, form)` from `@mcp-abap-adt/lib/handlers`) applies one the same way; the guides export
-`shippedProfiles(view, library)`, `profilePromptNames(name)` and `profilePageUri(name)`.
+**Embedders**: `HandlerExporter`'s `profile` option (`ToolProfile`, built with `toolProfileOf(name, { allow }, form)` from `@mcp-abap-adt/lib/handlers`) applies one the same way; the guides export
+`shippedProfiles(view)`, `profilePurpose(name)` and `profilePromptNames(name, switches)`, whose `switches` says that
+the model has `UseProfile`: the prompts of every use case, else the profile's own.
 
 ### Switching the profile at run time (`UseProfile`)
 
 New in 26.6.0. Under every profile but `full`, every binary serves the tool `UseProfile { name }` beside the session
 and store tools, and the prompt [`choose-profile`](PROMPTS.md#choose-profile) beside it, wherever the restrictions leave
-a profile a tool. It offers `tiny` and the tasks the set can carry out, never `full`. Its
+a profile a tool. It offers `tiny` and the three kinds of work, never `full`. Its
 description tells the model to switch to the profile the user named and, when the user has yet to name one, to agree
 one with the user first (the `choose-profile` prompt, where served).
 
 - **`--profile` is only the start; the set and the restrictions are the bound.** A switch never changes the set. A
-  profile is offered (in `UseProfile`'s `name` enum, and in `choose-profile`) where the set can carry it out and the
-  restrictions leave it a tool. Started small (`--profile development/run-code`), the model switches up to
-  `analytics/understand-development`. A denied tool stays closed whatever the profile, and each profile's tools carry the
+  profile is offered (in `UseProfile`'s `name` enum, and in `choose-profile`) where the
+  restrictions leave it a tool. Started with `--profile support`, the model switches to
+  `development`. A denied tool stays closed whatever the profile, and each profile's tools carry the
   narrowing a start with it gives them.
 - **What a switch serves** is what a start with `--profile <name>` serves the model: the profile's tools with their
   narrowed schemas, the tools the server adds beside them, the guide tools (`FindTool`, `FindGuide`, `ReadGuide`) built
-  from the view now, and the profile page's prompts (`choose-profile` stays). The `instructions` are sent once, at
+  from the view now, and the prompts listed under it (`choose-profile` stays). The `instructions` are sent once, at
   `initialize`, and stay as they were.
 - **Scripts keep the launch's view.** A script reaches every tool the set and the `restrictions` give it — never
   limited by a profile, the start's `--profile` included — and never `UseProfile`: a tool a profile hides
   from the model is still called from a script (`FindTool` shows its call).
 - **One notification per switch:** `notifications/tools/list_changed` once where the tool list changed, and
   `notifications/prompts/list_changed` once where the prompts did; nothing for a switch to the profile served now.
-- **The answer** — `{ profile, tools, if_not_offered }` — lists the tools served now and says what to do where the
+- **The answer** — `{ profile, purpose, tools, if_not_offered }` — names the profile and what it is for (`purpose`,
+  none for a config-file profile), lists the tools served now and says what to do where the
   client did not reload its tool list: call them inside a script with `mcp.call` (named only where the model is served
   the run tool, `RunScript` / compact `HandlerScriptRun`), or start the server with `--profile <name>`; and that
   `FindTool` follows the switch. On the 2026-07-28 era a client with a `subscriptions/listen` stream open gets the
@@ -985,7 +1004,9 @@ Which clients reload their tools after a switch: [Client configuration](CLIENT_C
 
 **Embedders**: `BaseMcpServer`'s `profileSwitch` option (`ToolProfileSwitch`, built with `profileSwitchOf` from
 `@mcp-abap-adt/lib/tool-set`) serves it; `useProfile(name)` switches
-programmatically, and `onListChanged(listener)` tells a host of each list a switch changed.
+programmatically, and `onListChanged(listener)` tells a host of each list a switch changed. A host that serves
+one profile and no switch states it in `instructionScope.profile`: the prompts of that profile alone are listed,
+and nothing names `UseProfile`.
 
 ## Guides
 
@@ -999,7 +1020,7 @@ registered for the model and for scripts, after allow, deny, script-only and the
 - on the compact binaries a tool hint shows only the `object_type`, `action`, `operation` and
   `target_type` values the tool's registered schema still offers, the model's from the model's
   tools and a script's from the script's (a value only a script may use is listed as such);
-- a use case or workaround leaves out a step whose tool, tool hint or workaround is not served, and
+- a workaround leaves out a step whose tool, tool hint or workaround is not served, and
   links only to what is; one whose requirements are not served is neither listed nor read;
 - a guide with nothing left — every tool of its group denied, or every value an entry is restricted
   to — is neither listed by `ListResources` nor read by `ReadResource`.

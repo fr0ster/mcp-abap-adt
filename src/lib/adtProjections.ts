@@ -752,7 +752,10 @@ export const COMPACT_ACTIVATE_ROUTES = {
 /** HandlerActivate's `object_type`. */
 export const COMPACT_ACTIVATE = projected<
   ServedCodeName<typeof COMPACT_ACTIVATE_ROUTES, ActivationCode<'onprem'>>,
-  ServedCodeName<typeof COMPACT_ACTIVATE_ROUTES, ActivationCode<'cloud'>>
+  Exclude<
+    ServedCodeName<typeof COMPACT_ACTIVATE_ROUTES, ActivationCode<'cloud'>>,
+    'PROGRAM_TEXT_ELEMENTS'
+  >
 >()({
   onprem: [
     'CLASS',
@@ -778,6 +781,9 @@ export const COMPACT_ACTIVATE = projected<
     'FUNCTION_GROUP_TEXT_ELEMENTS',
     'CLASS_TEXT_ELEMENTS',
   ],
+  // ABAP Cloud holds no program of the customer's: nothing writes a program's
+  // text elements there (`COMPACT_UPDATE`, `COMPACT_LOCK`), so there is none
+  // to activate. Their code stays: it is a function group's too.
   cloud: [
     'CLASS',
     'INTERFACE',
@@ -795,7 +801,6 @@ export const COMPACT_ACTIVATE = projected<
     'SERVICE_BINDING',
     'FUNCTION_MODULE',
     'BEHAVIOR_IMPLEMENTATION',
-    'PROGRAM_TEXT_ELEMENTS',
     'FUNCTION_GROUP_TEXT_ELEMENTS',
     'CLASS_TEXT_ELEMENTS',
   ],

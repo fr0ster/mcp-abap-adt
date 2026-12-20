@@ -5,7 +5,7 @@
  * `full`, with the `choose-profile` prompt beside it. A start that names no
  * profile is `tiny`. A switch serves exactly what a start
  * with `--profile <name>` serves (the tools with their narrowed schemas,
- * the guide tools' view, the page's prompts), sends one
+ * the guide tools' view, the prompts), sends one
  * `notifications/tools/list_changed` (and one `prompts/list_changed` when
  * the prompts changed), and never serves more than the restrictions allow
  * (the set kept); `--profile` is only where the model
@@ -55,6 +55,11 @@ import {
   ToolListChangedNotificationSchema,
 } from '@modelcontextprotocol/sdk/types.js';
 import * as z from 'zod';
+import {
+  guidesProvider,
+  profilePromptNames,
+  profilePurpose,
+} from '../../../../guides/src';
 import { readHttpConfig } from '../../../../server-runtime/src/http/config/httpParameters';
 import { launch as launchHttp } from '../../../../server-runtime/src/http/launcher';
 import { launcherStart } from '../../../../server-runtime/src/profiles';
@@ -102,14 +107,20 @@ import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 import { fixedProfiles } from '../../helpers/fixedProfiles';
 import { ownProfile, ownPrompt } from '../../helpers/ownDocuments';
 
+/** The prompts of a start under `profile`, which serves no data tool: `analysis-check-data` needs one. */
+const promptNamesOf = (profile: string): string[] =>
+  profilePromptNames(profile, true).filter(
+    (name) => name !== 'analysis-check-data',
+  );
+
 const USER = 'SWITCH_USER';
 const PASSWORD = 'switch-password';
-/** A big profile: the understand-development use case. */
-const BIG = 'analytics/understand-development';
-/** A small profile: the run-code use case. */
-const SMALL = 'development/run-code';
+/** A big profile. */
+const BIG = 'analysis';
+/** A small profile. */
+const SMALL = 'support';
 /** A tool of the big profile and not of the small one. */
-const ONLY_BIG = 'GetProgram';
+const ONLY_BIG = 'GetTable';
 const SUBSCRIPTION_ID = 'io.modelcontextprotocol/subscriptionId';
 const MODERN_META = {
   _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28' },
@@ -336,6 +347,7 @@ function sameAsStart(switched: readonly Listed[], started: readonly Listed[]) {
 const SwitchAnswer = z.object({
   profile: z.string(),
   tools: z.array(z.string()),
+  purpose: z.string().optional(),
   if_not_offered: z.string(),
 });
 
@@ -501,6 +513,28 @@ describe('UseProfile on stdio (core)', () => {
     }
   });
 
+  it('the answer names the profile and what it is for; no page, with the guides off too', async () => {
+    for (const argv of [[], ['--guides=off']]) {
+      const server = await stdioStart(CORE, argv);
+      try {
+        for (const name of ['analysis', 'development', 'support', 'tiny']) {
+          const answer = await server.client.callTool({
+            name: USE_PROFILE,
+            arguments: { name },
+          });
+          const text = textOf(answer);
+          const { profile, purpose } = SwitchAnswer.parse(JSON.parse(text));
+          assert.equal(profile, name);
+          if (name === 'tiny') assert.ok(purpose !== undefined, text);
+          else assert.equal(purpose, profilePurpose(name));
+          assert.ok(!text.includes('mcp-abap://'), text);
+        }
+      } finally {
+        await server.stop();
+      }
+    }
+  });
+
   it('a switch to the profile served now sends nothing', async () => {
     const server = await stdioStart(CORE, [`--profile=${SMALL}`]);
     try {
@@ -513,17 +547,16 @@ describe('UseProfile on stdio (core)', () => {
     }
   });
 
-  it('the prompts follow: one prompts/list_changed, the page’s prompts and choose-profile', async () => {
+  it('the prompts follow: one prompts/list_changed, the use cases’ prompts, the profile’s own and choose-profile', async () => {
     const server = await stdioStart(CORE);
     try {
       await useProfile(server.client, BIG);
       await server.client.ping();
       assert.equal(server.promptChanges(), 1);
-      assert.deepEqual(await promptNames(server.client), [
-        'analytics-understand-development',
-        'analytics-understand-development-script',
-        CHOOSE_PROFILE,
-      ]);
+      assert.deepEqual(
+        await promptNames(server.client),
+        [...promptNamesOf(BIG), CHOOSE_PROFILE].sort(),
+      );
       await useProfile(server.client, BIG);
       await server.client.ping();
       assert.equal(server.promptChanges(), 1);
@@ -633,15 +666,18 @@ describe('UseProfile on stdio (core)', () => {
     };
     try {
       const whole = await handlerGet();
-      assert.ok(whole.includes('DOMAIN'));
+      assert.ok(whole.includes('BEHAVIOR_IMPLEMENTATION'));
       await useProfile(server.client, BIG);
       const big = await handlerGet();
       assert.ok(big.includes('PROGRAM'), big.join());
       assert.ok(big.includes('CLASS'), big.join());
-      assert.ok(!big.includes('DOMAIN'), big.join());
+      assert.ok(!big.includes('BEHAVIOR_IMPLEMENTATION'), big.join());
       const refused = await server.client.callTool({
         name: 'HandlerGet',
-        arguments: { object_type: 'DOMAIN', object_name: 'ZDOMAIN' },
+        arguments: {
+          object_type: 'BEHAVIOR_IMPLEMENTATION',
+          object_name: 'ZBP_DEMO',
+        },
       });
       assert.equal(refused.isError, true);
       assert.ok(
@@ -719,61 +755,61 @@ const SWITCHABLE_ROUTES = [
 ];
 
 describe('the UseProfile description names no route a switch removes', () => {
+  // Every shipped profile has a script route; a custom one need not.
+  const NO_RUN = 'reads';
+  const CONFIG = {
+    profiles: { [NO_RUN]: { 'allow-actions': ['GetProgram'] } },
+  };
+
   it('stdio: after a switch to a profile with no run tool', async () => {
-    const server = await stdioStart(CORE);
+    const server = await stdioStart(CORE, [], CONFIG);
     try {
-      let switched = false;
-      for (const name of offered((await server.client.listTools()).tools)) {
-        const answer = await useProfile(server.client, name);
-        if (answer.tools.some((tool) => tool.startsWith('RunScript'))) continue;
-        switched = true;
-        const tool = (await server.client.listTools()).tools.find(
-          (each) => each.name === USE_PROFILE,
-        );
-        assert.ok(tool?.description !== undefined);
-        for (const route of SWITCHABLE_ROUTES) {
-          assert.equal(tool.description.includes(route), false, route);
-        }
-        break;
+      const answer = await useProfile(server.client, NO_RUN);
+      assert.deepEqual(
+        answer.tools.filter((tool) => tool.startsWith('RunScript')),
+        [],
+      );
+      const tool = (await server.client.listTools()).tools.find(
+        (each) => each.name === USE_PROFILE,
+      );
+      assert.ok(tool?.description !== undefined);
+      for (const route of SWITCHABLE_ROUTES) {
+        assert.equal(tool.description.includes(route), false, route);
       }
-      assert.ok(switched, 'a profile with no run tool');
     } finally {
       await server.stop();
     }
   });
 
   it('Streamable HTTP: started with no profile, switched to one with no run tool, listed with the header', async () => {
-    const server = await httpStart(CORE);
+    const server = await httpStart(CORE, [], CONFIG);
     try {
       const a = await openSession(server.url);
-      let switched = false;
-      for (const name of offered(await httpTools(server.url, a))) {
-        const answer = SwitchAnswer.parse(
-          JSON.parse(
-            textOf(
-              await httpCall(server.url, USE_PROFILE, {
-                name,
-                state_handle: a,
-              }),
-            ),
+      const answer = SwitchAnswer.parse(
+        JSON.parse(
+          textOf(
+            await httpCall(server.url, USE_PROFILE, {
+              name: NO_RUN,
+              state_handle: a,
+            }),
           ),
-        );
-        if (answer.tools.some((tool) => tool.startsWith('RunScript'))) continue;
-        switched = true;
-        // The answer, computed at the switch, names no script route.
-        assert.equal(answer.if_not_offered.includes('mcp.call'), false);
-        const tool = (await httpTools(server.url, a)).find(
-          (each) => each.name === USE_PROFILE,
-        );
-        const description = tool?.description;
-        assert.ok(description !== undefined);
-        assert.ok(description.includes('On Streamable HTTP'));
-        for (const route of SWITCHABLE_ROUTES) {
-          assert.equal(description.includes(route), false, route);
-        }
-        break;
+        ),
+      );
+      assert.deepEqual(
+        answer.tools.filter((tool) => tool.startsWith('RunScript')),
+        [],
+      );
+      // The answer, computed at the switch, names no script route.
+      assert.equal(answer.if_not_offered.includes('mcp.call'), false);
+      const tool = (await httpTools(server.url, a)).find(
+        (each) => each.name === USE_PROFILE,
+      );
+      const description = tool?.description;
+      assert.ok(description !== undefined);
+      assert.ok(description.includes('On Streamable HTTP'));
+      for (const route of SWITCHABLE_ROUTES) {
+        assert.equal(description.includes(route), false, route);
       }
-      assert.ok(switched, 'a profile with no run tool');
     } finally {
       await server.stop();
     }
@@ -1204,43 +1240,59 @@ describe('choose-profile', () => {
   it('renders exactly the profiles given, grouped, with both branches, "something else" and the wait', () => {
     const text = chooseProfileText(
       [
+        { name: 'analysis', purpose: 'Understand code.', origin: 'shipped' },
+        { name: 'mine', origin: 'configured' },
+        { name: 'support', purpose: 'purpose of support', origin: 'shipped' },
+        { name: 'tiny', purpose: 'purpose of tiny', origin: 'shipped' },
         {
-          name: 'analytics/understand-development',
-          purpose: 'Understand a development: explain its purpose.',
-          stored: false,
+          name: 'team/reads',
+          purpose: 'Read what the team keeps.',
+          origin: 'configured',
         },
-        { name: 'support/debug', purpose: 'p', stored: false },
-        { name: 'analytics/change-impact', purpose: 'p', stored: false },
-        { name: 'mine', stored: false },
+        { name: 'by the work/x', origin: 'configured' },
+        { name: 'any task, by scripts/y', origin: 'configured' },
       ],
-      'analytics/understand-development',
+      'analysis',
       { runTool: 'RunScript', findTool: true, longSession: false },
     );
     assert.deepEqual(listedProfiles(text), [
-      'analytics/understand-development',
-      'analytics/change-impact',
-      'support/debug',
+      'analysis',
+      'support',
       'mine',
+      'team/reads',
+      'by the work/x',
+      'any task, by scripts/y',
+      'tiny',
     ]);
     const lines = text.split('\n');
-    assert.ok(lines.includes('analytics:'));
-    assert.ok(lines.includes('support:'));
-    assert.ok(lines.includes("this server's configuration:"));
-    assert.ok(
-      text.includes(
-        '- `analytics/understand-development` — Understand a development: explain its purpose.',
-      ),
-    );
-    assert.ok(lines.includes('- `mine`'));
-    assert.ok(
-      text.includes('served at the start: `analytics/understand-development`'),
-    );
-    assert.ok(
-      text.includes(
-        "ask which group fits their work (analytics, support, this server's configuration)",
-      ),
-    );
-    assert.ok(text.includes('the two or three profiles that fit it best'));
+    for (const group of [
+      'by the work:',
+      'any task, by scripts:',
+      "this server's configuration:",
+    ]) {
+      assert.equal(lines.filter((line) => line === group).length, 1, group);
+    }
+    /** The names listed under `heading`. */
+    const under = (heading: string): string[] => {
+      const from = lines.indexOf(heading) + 1;
+      return listedProfiles(
+        lines.slice(from, lines.indexOf('', from)).join('\n'),
+      );
+    };
+    // What a profile is decides its section, whatever its name says.
+    assert.deepEqual(under('by the work:'), ['analysis', 'support']);
+    assert.deepEqual(under('any task, by scripts:'), ['tiny']);
+    assert.deepEqual(under("this server's configuration:"), [
+      'mine',
+      'team/reads',
+      'by the work/x',
+      'any task, by scripts/y',
+    ]);
+    assert.ok(lines.includes('- `analysis` — Understand code.'));
+    assert.ok(lines.includes('- `team/reads` — Read what the team keeps.'));
+    assert.ok(text.includes('served at the start: `analysis`'));
+    assert.ok(text.includes('ask which of these fits their work'));
+    assert.ok(text.includes('the one or two profiles that fit it best'));
     assert.ok(text.includes("something else — describe it, or let's discuss"));
     assert.ok(text.includes('Call UseProfile only after the user has chosen'));
     assert.ok(
@@ -1251,7 +1303,7 @@ describe('choose-profile', () => {
     );
   });
 
-  it("takes no argument and lists exactly what UseProfile takes, with the pages' purposes", async () => {
+  it("takes no argument and lists exactly what UseProfile takes, with the profiles' purposes", async () => {
     const server = await stdioStart(CORE);
     try {
       const prompt = (await server.client.listPrompts()).prompts.find(
@@ -1262,12 +1314,7 @@ describe('choose-profile', () => {
       const names = offered((await server.client.listTools()).tools);
       const text = await chooseProfile(server.client);
       assert.deepEqual(listedProfiles(text).sort(), [...names].sort());
-      assert.ok(
-        text.includes(
-          `- \`${BIG}\` — Understand a development: Explain a report`,
-        ),
-        text,
-      );
+      assert.ok(text.includes(`- \`${BIG}\` — ${profilePurpose(BIG)}`), text);
     } finally {
       await server.stop();
     }
@@ -1860,6 +1907,7 @@ describe('UseProfile on every Streamable HTTP set: the long session’s', () => 
         const answer = SwitchAnswer.parse(JSON.parse(textOf(switched)));
         const inA = await httpTools(server.url, a);
         const switchedNames = inA.map((tool) => tool.name);
+        assert.equal(answer.purpose, profilePurpose(target));
         // On HTTP the words say the client's own list stays the start's;
         // the script route only where the switched profile serves a run tool.
         const runTool = switchedNames.includes('RunScript')
@@ -2414,7 +2462,7 @@ describe('UseProfile from a narrow start profile (stdio)', () => {
           for (const prompt of listed) {
             assert.ok(served.includes(prompt.name), prompt.name);
           }
-          // The switch lists page prompts the narrow start did not, and
+          // The switch lists prompts the narrow start did not, and
           // completes them (the completions the narrow start did not
           // need) — on every set: a script's view is the
           // launch's bound, never the narrow start's profile (owner,

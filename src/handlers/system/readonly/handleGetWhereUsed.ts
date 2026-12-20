@@ -550,7 +550,7 @@ function whereUsedFields(variant: ProjectionVariant) {
       .string()
       .optional()
       .describe(
-        "Name of the ABAP object (with object_type; or give objects). A function module as 'GROUP|FM_NAME' (function group, pipe, module) or its name alone: then the group the repository search names.",
+        "Name of the ABAP object (with object_type; or give objects). A function module as 'GROUP|FM_NAME' (function group, pipe, module) or its name alone: then the group the repository search names. A static list: a use by a name held in a variable is not listed.",
       ),
     object_type: z
       .string()

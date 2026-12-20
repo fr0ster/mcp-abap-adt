@@ -8,9 +8,9 @@
  */
 import type { AbapSystemKind, Caller } from '@mcp-abap-adt/lib/embeddable';
 import type { ToolGroup } from './groups.js';
+import type { UseCaseProfile } from './profileNames.js';
 import type { PromptSet, PromptSubgroup } from './promptRows.js';
 import type { DispatchField } from './render.js';
-import type { UseCaseGroup } from './useCases.js';
 
 /** A tool a piece needs, with what its registered schema must offer. */
 export interface ToolNeed {
@@ -71,17 +71,12 @@ export interface StepPiece {
   readonly ownCall?: true;
 }
 
-/** A use case or a workaround on one set. */
+/** A workaround, or what a script's prompt says of its task, on one set. */
 export interface PagePiece {
   readonly title: string;
   readonly requires: readonly Need[];
   readonly steps: readonly StepPiece[];
   readonly answer?: string;
-  /** Every tool the page names, shown or not, each once. */
-  readonly tools: readonly {
-    readonly need: ToolNeed;
-    readonly caller?: Caller;
-  }[];
 }
 
 /** How a guide is listed: its name under the guides' prefix, its title and its line. */
@@ -118,11 +113,8 @@ export interface HintPiece extends ListedPiece {
   readonly entries: readonly HintEntry[];
 }
 
-/** A use case or a workaround as it is listed and rendered. */
-export interface ListedPage extends ListedPiece, PagePiece {
-  /** A use case's group. */
-  readonly group?: UseCaseGroup;
-}
+/** A workaround as it is listed and rendered. */
+export interface ListedPage extends ListedPiece, PagePiece {}
 
 /** One advice line and what it needs to be shown, its conditions on the tool's own schema included. */
 export interface AdvicePiece {
@@ -180,8 +172,8 @@ export interface ArgumentPiece {
   readonly name: string;
   readonly description: string;
   readonly required: boolean;
+  /** Written as JSON, else a string. */
   readonly json: boolean;
-  readonly needs?: readonly Need[];
 }
 
 /** One row of the prompt catalog on one set's names. */
@@ -192,14 +184,12 @@ export interface PromptPiece {
   readonly lead: string;
   readonly subgroup: PromptSubgroup;
   readonly sets: readonly PromptSet[];
-  /** The guide whose steps it takes, by its name under the guides' prefix. */
-  readonly page: string;
+  /** What it says of its task: the steps it takes. */
+  readonly page: PagePiece;
   readonly requires: readonly Need[];
   /** The URI of the library script it runs. */
   readonly script?: string;
   readonly arguments: readonly ArgumentPiece[];
-  readonly oneOf?: readonly string[];
-  readonly readingClient?: true;
   readonly ownScripts?: true;
   readonly after?: readonly StepPiece[];
 }
@@ -212,11 +202,41 @@ export interface ScriptPromptPiece {
   readonly requires: readonly Need[];
 }
 
+/** A use case as its prompt states it and FindTool searches it, in one family's words. */
+export interface UseCasePiece {
+  /** Its prompt's name, `<profile>-<use case>`. */
+  readonly name: string;
+  readonly profile: UseCaseProfile;
+  readonly title: string;
+  readonly task: string;
+  readonly arguments: readonly {
+    readonly name: string;
+    readonly description: string;
+    readonly required: boolean;
+  }[];
+  /** Arguments of which at least one is given. */
+  readonly oneOf?: readonly string[];
+  /** What its calls take, each once. */
+  readonly calls: readonly CallPiece[];
+  /** Those of `calls` without any of which the goal is out of reach; absent: all of them. */
+  readonly onlyWith?: readonly CallPiece[];
+}
+
+/** One call of a use case: its tool, on compact with the value it dispatches on. */
+export interface CallPiece {
+  readonly tool: string;
+  readonly value?: string;
+  /** Only a script makes it: the model needs the script run for it. */
+  readonly inScript?: true;
+}
+
 /** Every piece of one set. */
 export interface GuidePieces {
   readonly hints: readonly HintPiece[];
-  /** The use cases, then the workarounds, in listing order. */
+  /** The workarounds, in listing order. */
   readonly pages: readonly ListedPage[];
+  /** The goals of the shipped profiles: their prompts, and the tasks FindTool finds tools by. */
+  readonly useCases: readonly UseCasePiece[];
   readonly tools: Readonly<Record<string, ToolPiece>>;
   readonly prompts: readonly PromptPiece[];
   readonly scriptPrompts: readonly ScriptPromptPiece[];

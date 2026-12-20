@@ -20,7 +20,7 @@ const exporter = new HandlerExporter({
 ```
 
 `guidesProvider({ library })` takes the script library the host registers beside it (any
-`ResourceProvider`): a use case names a library script, and the index a catalog, only where that
+`ResourceProvider`): a page names a library script, and the index a catalog, only where that
 provider serves it. Without it, no library is named.
 
 The model reads a guide as it reads any resource (`ReadResource`, or the protocol's
@@ -32,21 +32,17 @@ Read the hint for your own client.
 
 | URI | What it holds |
 |---|---|
-| `mcp-abap://guide/index` | Every layer's served guides, one line each, under its layer (the use cases under their group), and the library's catalogs. |
+| `mcp-abap://guide/index` | Every layer's served guides, one line each, under its layer, and the library's catalogs. |
 | `mcp-abap://guide/scripts` | The script hint: scripts first, one per step, data through resources. |
 | `mcp-abap://guide/tool-search` | Each allowed tool's search keywords and semantic text. |
 | `mcp-abap://guide/clients/<name>` | Client hints for `codex`, `claude-code` and `antigravity`. Each page is served to every client. |
 | `mcp-abap://guide/tools/<group>` | A tool hint, one per object class, the same groups on every server kind: `class-interface`, `program-include`, `function`, `cds`, `ddic`, `rap`, `package`, `transport`, `search`, `debugger`, `runtime-trace`, `scripts-resources`. |
-| `mcp-abap://guide/usecase/<group>/<name>` | A use case, grouped like the library: `analytics` (`understand-development`, `change-impact`, `data-and-customizing`, `authorization-analysis`, `quality-and-readiness`), `development` (`change-activate`, `create-rap`, `run-code`, `prepare-transport`), `support` (`debug`, `diagnose-incident`, `trace-profile`, `script-generation`: writing a script of your own where no library script does the work). |
 | `mcp-abap://guide/workaround/<name>` | What no tool does but a script can: `helper-class`, `run-sequence`, `customizing`, `logs`, `texts`, `field-catalog`, `transport-keys`, `version-history`, `class-enhancement`. |
 
 No layer repeats another. A **tool hint** is a short handwritten text (one for the core names, one
 for compact) giving the method for that object class, no order of calls, then the tools this
 server allows for it: an advice line (what it answers and how large) where there is something to
-add, the name alone where there is none. A **use case** says which library
-script to start with, how to compose scripts, what to read next with which tools — its steps name
-them — and how to shape the answer, linking hints and workarounds instead of repeating them. A **workaround** is a helper
-class that calls standard function modules, and exists only where the handler code offers no tool
+add, the name alone where there is none. A **workaround** is a helper class that calls standard function modules, and exists only where the handler code offers no tool
 for the work; a table read is a tool, named in the data hints.
 
 The words are finished pieces — every page, step, tool card, example and prompt, for the core names
@@ -68,7 +64,7 @@ access configuration denies. The guides add no check of their own:
   the caller's registered schema still offers; with none, no example; beside it, each of
   `COMPACT_UNIT_EXAMPLES` (`HandlerGetPartial`'s `read` and `list`, verified the same way) whose route
   and values the schema offers, as a `By name` line;
-- a use case or workaround names a tool, a value, a hint, a workaround or a library script only
+- a workaround names a tool, a value, a hint, a workaround or a library script only
   where it is served; a step that needs one that is not is left out whole, and a page whose
   requirements are not served is neither listed nor read; a compact value counts where the
   registered schema offers it, in its `enum` or as its `const`;
@@ -76,13 +72,33 @@ access configuration denies. The guides add no check of their own:
   only where the caller's tools offer it;
 - a guide with nothing left is neither listed nor read.
 
+## The prompts
+
+`ResourceProvider.prompts` offers one prompt per use case (`<profile>-<use case>`: the goal, the values given and the
+profile, rendered by lib's `promptText`), one per workaround, and the ones that run a library script. A use case's
+prompt is listed where its profile is in use or the model can switch to it, and where a tool its goal needs is served under its profile
+(`onlyWith`).
+
+## The profiles
+
+`shippedProfiles(view)` answers the three profiles of a set. The tools of a profile are made from
+use cases (`src/useCases/`: a goal with the calls that reach it, on core and on compact) and clusters
+(`src/clusters/`: tools of no use apart, such as a lock with its write, check and activation). `npm run
+pieces:generate` writes them into `src/profilePieces.ts`, which is committed; `useCaseProfiles.test.ts`
+fails when it differs. A server picks from them what its set serves. The generator stops, naming what to
+correct, where a use case calls a tool its family has not, or that a kind of system does not serve and the call
+does not say so; where a tool is in no cluster and not listed as standing alone; where a transport, a kind of
+system or a set leaves a profile a part of a cluster; where a compact profile activates and holds no
+`HandlerGet`, which reads the result, or an example names an ADT code its profile does not open; and where `development` would change a debug variable or end the debugged
+program, itself or by a script, which `support` alone does. It lists the members no use case calls. With the variable `CI`
+set it writes nothing and ends with the name of a file that is not current.
+
 ## The tables
 
 `TOOL_GROUPS` and `TOOL_HINTS` (group → title, summary, core and compact texts),
 `CORE_GROUP_TOOLS` (group → tools; a tool may be in several groups), `COMPACT_GROUP_TOOLS` (group →
 `{ tool }` or `{ tool, field, values }`), `COMPACT_EXAMPLES` and `COMPACT_UNIT_EXAMPLES` (tool → examples, each checked by a test
-against the tool's registered schema on every variant offering its route), `USE_CASE_GROUPS`,
-`USE_CASES` and `WORKAROUNDS` (pages of steps and their links) are exported. Tests hold them to lib's
+against the tool's registered schema on every variant offering its route), and `WORKAROUNDS` (pages of steps and their links) are exported. Tests hold them to lib's
 tool sets: every tool they name is served by a set of its kind, every tool of every set — the
 resource, run and session tools included — is in some group, every value of a field a compact entry
 restricts is in some group, and every link a page names is served where the page names it.

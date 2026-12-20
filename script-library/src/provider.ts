@@ -98,7 +98,7 @@ function ownWorded(options: LibraryOptions): WordedLibrary {
   };
 }
 
-/** The analytics scripts an analysis chains, in order: the instruction line names them where the library holds all. */
+/** The analysis scripts an analysis chains, in order: the instruction line names them where the library holds all. */
 const ANALYSIS_CHAIN = [
   'corpus',
   'call-graph',
@@ -190,13 +190,13 @@ export function scriptLibraryProvider(
             ...(ANALYSIS_CHAIN.every((name) =>
               scripts.some(
                 (script) =>
-                  script.group === 'analytics' &&
+                  script.group === 'analysis' &&
                   script.name === name &&
                   script.set === setKind,
               ),
             )
               ? [
-                  `An analysis starts with the analytics scripts, which read the code once into resources: ${LIBRARY_PREFIX}analytics/corpus.js from the object as its \`root\`, then call-graph.js and dependency-graph.js on the corpus index, then excerpt.js for the lines that prove each claim; their arguments are in ${runToolOf(setKind)}'s description. Read what their answers name instead of reading the same code again.`,
+                  `An analysis starts with the analysis scripts, which read the code once into resources: ${LIBRARY_PREFIX}analysis/corpus.js from the object as its \`root\`, then call-graph.js and dependency-graph.js on the corpus index, then excerpt.js for the lines that prove each claim; their arguments are in ${runToolOf(setKind)}'s description. Read what their answers name instead of reading the same code again.`,
                 ]
               : []),
           ],

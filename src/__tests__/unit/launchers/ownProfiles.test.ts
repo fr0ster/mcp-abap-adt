@@ -38,6 +38,8 @@ import {
   ToolListChangedNotificationSchema,
 } from '@modelcontextprotocol/sdk/types.js';
 import * as z from 'zod';
+import { SHIPPED_PROMPT_NAMES } from '../../../../guides/src';
+import { SHIPPED_USE_CASES } from '../../../../guides/src/useCases';
 import { main as mainHttp } from '../../../../server-runtime/src/http/launcher';
 import { standaloneResourceStore } from '../../../../server-runtime/src/resourceStore';
 import { main as mainStdio } from '../../../../server-runtime/src/stdio/launcher';
@@ -428,7 +430,7 @@ for (const transport of TRANSPORTS) {
 
     for (const form of ['--deny-actions', '--script-only-actions']) {
       it(`${form}=UseProfile: the switch is not served and not callable`, async () => {
-        for (const argv of [[], ['--profile=support/debug']]) {
+        for (const argv of [[], ['--profile=support']]) {
           const server = await started(transport, [
             ...argv,
             `${form}=UseProfile`,
@@ -552,6 +554,27 @@ for (const transport of TRANSPORTS) {
       }
     });
 
+    it('the instructions name a profile of the user’s own and what it is for', async () => {
+      await kept(`${ownProfile()}purpose: Reads one class\n`);
+      for (const [name, purpose, yaml] of [
+        ['my-reads', 'Reads one class', undefined],
+        [
+          'team',
+          'Reads for the team',
+          'profiles:\n  team:\n    purpose: Reads for the team\n    allow-actions: [GetProgram]\n',
+        ],
+      ] as const) {
+        const server = await started(transport, [`--profile=${name}`], yaml);
+        try {
+          const instructions = server.client.getInstructions() ?? '';
+          assert.ok(instructions.includes(name), instructions);
+          assert.ok(instructions.includes(purpose), instructions);
+        } finally {
+          await server.stop();
+        }
+      }
+    });
+
     it('--profile with a stored one that leaves this launch no tool stops the start, naming its entries', async () => {
       await kept(ownProfile({ name: 'data', allow: ['GetSqlQuery'] }));
       await (await started(transport)).stop();
@@ -569,13 +592,7 @@ for (const transport of TRANSPORTS) {
         'profiles:\n  team:\n    allow-actions: [GetProgram]\n',
       );
       assert.ok(line.includes('Tool profile "my-read": no such profile'), line);
-      for (const name of [
-        'tiny',
-        'full',
-        'support/debug',
-        'team',
-        'my-reads',
-      ]) {
+      for (const name of ['tiny', 'full', 'support', 'team', 'my-reads']) {
         assert.ok(line.includes(name), `${name}: ${line}`);
       }
     });
@@ -589,6 +606,12 @@ for (const transport of TRANSPORTS) {
       try {
         assert.ok(
           (await choices(server)).includes('- `team` — Reads for the team\n'),
+        );
+        // Listed as the configuration's, not among the shipped ones.
+        assert.ok(
+          (await choices(server)).includes(
+            "this server's configuration:\n- `team` — ",
+          ),
         );
         const own = await session(transport, server);
         const answer = await switched(own, 'team');
@@ -631,7 +654,7 @@ for (const transport of TRANSPORTS) {
       const server = await started(transport);
       try {
         const own = await session(transport, server);
-        const { purpose } = await switched(own, 'support/debug');
+        const { purpose } = await switched(own, 'support');
         assert.ok(purpose !== undefined && purpose !== '');
         assert.ok((await choices(server)).includes(purpose));
       } finally {
@@ -647,7 +670,7 @@ for (const transport of TRANSPORTS) {
         await switched(own, 'my-reads');
         const answer = await own.call('UseProfile', { name: 'my-read' });
         assert.equal(answer.isError, true);
-        for (const name of ['"my-read"', 'tiny', 'support/debug', 'my-reads']) {
+        for (const name of ['"my-read"', 'tiny', 'support', 'my-reads']) {
           assert.ok(answer.text.includes(name), answer.text);
         }
         assert.equal(
@@ -721,7 +744,7 @@ for (const transport of TRANSPORTS) {
           answer.text,
         );
         assert.equal(answer.text.includes(directory), false);
-        await switched(own, 'support/debug');
+        await switched(own, 'support');
       } finally {
         await server.stop();
       }
@@ -779,7 +802,7 @@ for (const transport of TRANSPORTS) {
           })
           .parse(tool?.inputSchema);
         assert.equal(properties.name.type, 'string');
-        assert.ok(tool?.description?.includes('support/debug'));
+        assert.ok(tool?.description?.includes('support'));
         assert.ok(
           tool?.description?.includes(
             'A tool profile kept as a resource (kind profile) is taken by its name too',
@@ -902,6 +925,10 @@ async function found(by: Session, args: Record<string, unknown>) {
   return Found.parse(JSON.parse(answer.text)).matches;
 }
 
+/** The own guides among all `FindGuide` finds. */
+const ownFound = async (by: Session) =>
+  (await found(by, {})).filter(({ kind }) => kind === 'own');
+
 /** An own guide as `FindGuide` answers it. */
 const ownMatch = (uri: string) => ({
   uri,
@@ -927,18 +954,25 @@ for (const transport of TRANSPORTS) {
         assert.deepEqual(all.at(-1), ownMatch(uri));
         assert.ok(all.some((page) => page.uri === 'mcp-abap://guide/index'));
         const impact = await found(own, { query: 'change' });
-        assert.ok(impact.some((page) => page.kind === 'usecase'));
+        assert.ok(impact.some((page) => page.kind !== 'own'));
         assert.ok(impact.some((page) => page.uri === uri));
-        assert.deepEqual(await found(own, { kind: 'own' }), [ownMatch(uri)]);
+        assert.deepEqual(await ownFound(own), [ownMatch(uri)]);
         assert.deepEqual(await found(own, { query: 'ORDER-change affects' }), [
           ownMatch(uri),
         ]);
         for (const query of ['Say who is affected', uri]) {
           assert.deepEqual(await found(own, { query }), [], query);
         }
-        const others = await found(own, { kind: 'usecase' });
-        assert.ok(others.length > 0);
-        assert.ok(others.every((page) => page.kind === 'usecase'));
+        // Words are all it takes: what a match is stands in its answer.
+        const tool = (await server.client.listTools()).tools.find(
+          ({ name }) => name === 'FindGuide',
+        );
+        assert.deepEqual(
+          Object.keys(tool?.inputSchema.properties ?? {}).filter(
+            (name) => name !== 'state_handle',
+          ),
+          ['query'],
+        );
       } finally {
         await server.stop();
       }
@@ -957,7 +991,7 @@ for (const transport of TRANSPORTS) {
           text: OWN_GUIDE,
         });
         await own.call('DiscardResource', { uri });
-        assert.deepEqual(await found(own, { kind: 'own' }), []);
+        assert.deepEqual(await ownFound(own), []);
         assert.equal((await own.call('ReadGuide', { uri })).isError, true);
       } finally {
         await server.stop();
@@ -1017,9 +1051,7 @@ for (const transport of TRANSPORTS) {
       const server = await started(transport);
       try {
         const own = await session(transport, server);
-        assert.deepEqual(await found(own, { kind: 'own' }), [
-          ownMatch(good.uri),
-        ]);
+        assert.deepEqual(await ownFound(own), [ownMatch(good.uri)]);
         for (const [index, uri] of uris.entries()) {
           const answer = await own.call('ReadGuide', { uri });
           assert.equal(answer.isError, false, answer.text);
@@ -1035,7 +1067,6 @@ for (const transport of TRANSPORTS) {
       const server = await started(transport);
       try {
         const own = await session(transport, server);
-        const before = await found(own, { kind: 'usecase' });
         const all = await found(own, {});
         const guides = path.join(directory, 'guides');
         fs.renameSync(guides, path.join(directory, 'moved'));
@@ -1048,10 +1079,9 @@ for (const transport of TRANSPORTS) {
         assert.deepEqual(matches, all.slice(0, -1));
         assert.equal(note, OWN_GUIDES_UNREAD_WORDS);
         assert.equal(note.includes('\n'), false);
-        // Where no own guide is asked for, nothing is said of them.
-        const usecases = await own.call('FindGuide', { kind: 'usecase' });
-        assert.equal('note' in JSON.parse(usecases.text), false);
-        assert.deepEqual(await found(own, { kind: 'usecase' }), before);
+        // With words of the task it says so too.
+        const asked = await own.call('FindGuide', { query: 'index' });
+        assert.equal(JSON.parse(asked.text).note, OWN_GUIDES_UNREAD_WORDS);
       } finally {
         await server.stop();
       }
@@ -1082,13 +1112,13 @@ it('http: a session’s guide is not available to another session, nor outside o
     const bob = await session('http', server);
     const mine = await written(alice, OWN_GUIDE, 'session', 'guide');
     const shared = await written(alice, OWN_GUIDE, 'global', 'guide');
-    const alices = await found(alice, { kind: 'own' });
+    const alices = await ownFound(alice);
     assert.deepEqual(
       alices.map((page) => page.uri).sort(),
       [mine, shared].sort(),
     );
     for (const other of [bob, asIs(server)]) {
-      assert.deepEqual(await found(other, { kind: 'own' }), [ownMatch(shared)]);
+      assert.deepEqual(await ownFound(other), [ownMatch(shared)]);
       const read = await other.call('ReadGuide', { uri: shared });
       assert.equal(read.isError, false, read.text);
       const refusal = await other.call('ReadGuide', { uri: mine });
@@ -1204,15 +1234,19 @@ for (const transport of TRANSPORTS) {
             object: 'ZCL_<A> "x"',
           }),
           [
-            'This task needs the tool profile named in <profile>: switch to it with UseProfile first.',
-            'Read the guides named in <guides> before you begin.',
+            'First call UseProfile with the profile in <profile>: it gives you the tools the goal needs. Read the guides in <guides> before you start. Reach the goal in <goal> with the tools of this server.',
             '',
             '<goal>',
             `${ABAP}</goal>`,
+            '',
             '<arguments>',
             '<argument name="object">ZCL_<A> "x"</argument>',
             '</arguments>',
-            '<profile>my-reads</profile>',
+            '',
+            '<profile>',
+            'my-reads',
+            '</profile>',
+            '',
             '<guides>',
             `<guide>${guide}</guide>`,
             '<guide>mcp-abap://guide/index</guide>',
@@ -1241,7 +1275,7 @@ for (const transport of TRANSPORTS) {
         assert.ok((await promptNames(server.client)).includes('mine'));
         assert.equal(
           await promptTextOf(server.client, 'mine'),
-          '<goal>\nDo it.\n</goal>',
+          'Reach the goal in <goal> with the tools of this server.\n\n<goal>\nDo it.\n</goal>',
         );
         const own = await session(transport, server);
         const answer = await own.call('DiscardResource', { uri });
@@ -1316,7 +1350,7 @@ for (const transport of TRANSPORTS) {
         for (const [lines, fault] of [
           [['name: choose-profile'], 'is taken by a prompt of the server'],
           [['name: where_used'], 'is taken by a prompt of the server'],
-          [['name: analytics-impact'], 'is taken by a prompt of the server'],
+          [['name: analysis-impact'], 'is taken by a prompt of the server'],
           [['name: 12'], 'name is not text: put it in quotes'],
           [['name: "  "'], 'name is empty'],
           [['name: x', 'tools: both'], 'tools is neither core nor compact'],
@@ -1357,7 +1391,7 @@ for (const transport of TRANSPORTS) {
         );
         await written(
           own,
-          ownPrompt(['name: x', 'profile: support/debug']),
+          ownPrompt(['name: x', 'profile: support']),
           'global',
           'prompt',
         );
@@ -1541,11 +1575,11 @@ for (const transport of TRANSPORTS) {
     });
 
     it('where UseProfile is not served, only the prompts of the profile in use are listed, and none asks for a switch', async () => {
-      await kept(ownPrompt(['name: here', 'profile: support/debug']), 'prompt');
+      await kept(ownPrompt(['name: here', 'profile: support']), 'prompt');
       await kept(ownPrompt(['name: there', 'profile: tiny']), 'prompt');
       await kept(ownPrompt(['name: any']), 'prompt');
       const server = await started(transport, [
-        '--profile=support/debug',
+        '--profile=support',
         '--deny-actions=UseProfile',
       ]);
       try {
@@ -1558,8 +1592,101 @@ for (const transport of TRANSPORTS) {
         );
         await refusedGet(server.client, 'there', 'Prompt there not found');
         const text = await promptTextOf(server.client, 'here');
-        assert.ok(text.includes('<profile>support/debug</profile>'), text);
+        assert.ok(text.includes('<profile>\nsupport\n</profile>'), text);
         assert.equal(text.includes('UseProfile'), false);
+      } finally {
+        await server.stop();
+      }
+    });
+
+    it('under --profile full every one is listed, and none names a profile', async () => {
+      await kept(ownProfile());
+      for (const [name, profile] of [
+        ['of-shipped', 'support'],
+        ['of-own', 'my-reads'],
+      ]) {
+        await kept(
+          ownPrompt([`name: ${name}`, 'tools: core', `profile: ${profile}`]),
+          'prompt',
+        );
+      }
+      const server = await started(transport, ['--profile=full']);
+      try {
+        const names = await promptNames(server.client);
+        for (const name of ['of-shipped', 'of-own']) {
+          assert.ok(names.includes(name), name);
+          const text = await promptTextOf(server.client, name);
+          assert.equal(text.includes('rofile'), false, text);
+        }
+      } finally {
+        await server.stop();
+      }
+    });
+
+    it('one whose profile the restrictions leave no tool is not listed; with a tool left it is', async () => {
+      await kept(ownProfile({ allow: ['GetClass'] }));
+      await kept(
+        ownPrompt(['name: of-own', 'tools: core', 'profile: my-reads']),
+        'prompt',
+      );
+      for (const [argv, listed] of [
+        [[], true],
+        [['--deny-actions=GetClass'], false],
+      ] as const) {
+        const server = await started(transport, argv);
+        try {
+          assert.equal(
+            (await promptNames(server.client)).includes('of-own'),
+            listed,
+          );
+          if (!listed) {
+            await refusedGet(
+              server.client,
+              'of-own',
+              'Prompt of-own not found',
+            );
+          }
+        } finally {
+          await server.stop();
+        }
+      }
+    });
+
+    it('the names of the server’s prompts and profiles are taken, all of them', async () => {
+      const server = await started(transport, ['--profile=full']);
+      try {
+        const own = await session(transport, server);
+        const names = await promptNames(server.client);
+        const ofUseCases = SHIPPED_USE_CASES.map(
+          ({ group, name }) => `${group}-${name}`,
+        );
+        assert.equal(ofUseCases.length, 24);
+        for (const name of [...ofUseCases, ...SHIPPED_PROMPT_NAMES, ...names]) {
+          const answer = await notStored(own, ownPrompt([`name: ${name}`]));
+          assert.ok(
+            answer.includes(
+              `the name "${name}" is taken by a prompt of the server`,
+            ),
+            answer,
+          );
+        }
+        for (const name of [
+          'analysis',
+          'development',
+          'support',
+          'tiny',
+          'full',
+        ]) {
+          const answer = await own.call('WriteResource', {
+            kind: 'profile',
+            text: ownProfile({ name }),
+          });
+          assert.equal(answer.isError, true, name);
+          assert.ok(
+            answer.text.includes(`is taken by a shipped profile`),
+            answer.text,
+          );
+        }
       } finally {
         await server.stop();
       }
@@ -1688,23 +1815,42 @@ describe('whose own prompts are seen', () => {
     }
   });
 
+  it('under a stored profile the prompts of the use cases are listed, each naming its profile', async () => {
+    const server = await started('stdio');
+    try {
+      const own = await session('stdio', server);
+      await written(own, ownProfile());
+      await switched(own, 'my-reads');
+      assert.ok(
+        (await promptNames(server.client)).includes('support-analyze-dump'),
+      );
+      const text = await promptTextOf(server.client, 'support-analyze-dump', {
+        dump: 'x',
+      });
+      assert.ok(text.includes('First call UseProfile'), text);
+      assert.ok(text.includes('<profile>\nsupport\n</profile>'), text);
+    } finally {
+      await server.stop();
+    }
+  });
+
   it('after a switch to its profile a prompt asks for no switch', async () => {
     const server = await started('stdio');
     try {
       const own = await session('stdio', server);
       await written(
         own,
-        ownPrompt(['name: mine', 'profile: support/debug']),
+        ownPrompt(['name: mine', 'profile: support']),
         'session',
         'prompt',
       );
       assert.ok(
         (await promptTextOf(server.client, 'mine')).includes('UseProfile'),
       );
-      await switched(own, 'support/debug');
+      await switched(own, 'support');
       const text = await promptTextOf(server.client, 'mine');
       assert.equal(text.includes('UseProfile'), false);
-      assert.ok(text.includes('<profile>support/debug</profile>'), text);
+      assert.ok(text.includes('<profile>\nsupport\n</profile>'), text);
     } finally {
       await server.stop();
     }

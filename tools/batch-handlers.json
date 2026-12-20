@@ -642,7 +642,7 @@
     "tool": "HandlerActivate",
     "set": "compact",
     "handler": "compact-modify/src/handlers/handleHandlerActivate.ts#handleHandlerActivate",
-    "sends": "POST /sap/bc/adt/activation/runs?method=activate&preauditRequested=true for the one object, answering { run_id }",
+    "sends": "POST /sap/bc/adt/activation/runs?method=activate&preauditRequested=true for the one object, answering { run_id } (PROGRAM_TEXT_ELEMENTS on premise only)",
     "when": [
       {
         "argument": "objects",

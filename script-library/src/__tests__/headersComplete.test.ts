@@ -3,7 +3,7 @@
  * `@script`, `@set` and `@group` are its place, whose description says
  * whether it stores resources as its `@output` declares, exists in both sets, and names in `@calls` only
  * tools a script of its set may call on a server serving that set whole.
- * The analytics group ships its scripts, the composing ones included.
+ * The analysis group ships its scripts, the composing ones included.
  *
  * Runs in the unit suite: a real server instance builds the views;
  * nothing leaves the process.
@@ -16,26 +16,26 @@ import { SHIPPED_SCRIPTS } from '../shipped';
 import { compactSet, viewOf } from './stand';
 
 describe('the shipped scripts’ headers', () => {
-  it('ships the analytics scripts', () => {
-    const analytics = SHIPPED_SCRIPTS.filter(
-      (script) => script.group === 'analytics',
+  it('ships the analysis scripts', () => {
+    const analysis = SHIPPED_SCRIPTS.filter(
+      (script) => script.group === 'analysis',
     );
     for (const set of ['core', 'compact'] as const) {
       assert.deepEqual(
-        analytics
+        analysis
           .filter((script) => script.set === set)
           .map((script) => script.name)
           .sort(),
         [
           'call-graph',
-          'change-impact',
           'classes',
           'corpus',
           'dependency-graph',
           'development',
+          'examine-change',
           'excerpt',
+          'explain-development',
           'impact',
-          'understand-development',
         ],
         set,
       );

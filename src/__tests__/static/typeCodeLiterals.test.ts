@@ -56,6 +56,14 @@ const ALLOWED: ReadonlyMap<string, string> = new Map([
     'The words a caller gets for a class enhancement, which ADT does not expose: the type as SAP answers it, held by no table.',
   ],
   [
+    'src/handlers/enhancement/readonly/handleGetEnhancements.ts:ENHO/XH',
+    'The words of an argument on what the list leaves out: a class enhancement, which ADT does not expose, by the type SAP answers for it; no table holds it.',
+  ],
+  [
+    'src/lib/compact/compactSchemas.ts:ENHO/XH',
+    'The same words on compact: a class enhancement is not listed, by the type SAP answers for it; no table holds it.',
+  ],
+  [
     'src/handlers/include/readonly/handleGetIncludesList.ts:CLAS/I',
     "The node type GetIncludesList's answer gives a class section (ADT's class include type), read from the class's metadata: no API of the library serves it, so no table holds it; it is the tree's label as answered before.",
   ],
@@ -126,6 +134,14 @@ const ALLOWED: ReadonlyMap<string, string> = new Map([
   [
     'guides/src/scriptExamples.ts:PROG/P',
     "A guide's example argument, written as the model writes it: the guides package depends on lib alone, not on the type tables, so the value cannot be typed by them; `scriptCalls.test.ts` runs the example through the tool's registered schema. It is also the outline's program element type (no interfaces-adt table holds outline element types yet; the table is added in the capability-table redesign after 26.6.0, which removes this entry).",
+  ],
+  [
+    'guides/src/useCases/support.ts:MSAG/N',
+    "A use case's example argument, written as the model writes it: the guides package depends on lib alone, not on the type tables, so the value cannot be typed by them; `useCaseProfiles.test.ts` runs the arguments through the tool's registered schema.",
+  ],
+  [
+    'guides/src/useCases/development.ts:CHAR',
+    "The ABAP data type of a use case's example domain (the DDIC built-in type `CHAR`), not an object type; it is also the search name of characteristics (`CHAR/8B`), which this value does not mean.",
   ],
   [
     'guides/src/guidePieces.ts:CLAS',

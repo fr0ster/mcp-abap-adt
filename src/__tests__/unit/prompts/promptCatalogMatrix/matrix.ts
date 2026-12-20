@@ -35,13 +35,15 @@
  *   written-out rules);
  * - tiny's scripts reach the whole core (tiny-ro: core-ro) set, and a denied
  *   tool or value is not a script's;
+ * - a use case's prompt is listed exactly where a call its goal needs can be
+ *   made, legacy too, and names no tool and no page;
  * - a tools prompt never mentions a script and shows a step to take; the
  *   four client texts of a scripts prompt differ in the launch paragraph
  *   alone.
  *
  * Plus everything on is shown (spec §6.1): full core and full compact,
- * onprem, library and guides on, `nestingDepth` 1 → their 37 rows; tiny its
- * 16; and with the guides off no prompt, or the operation prompts alone
+ * onprem, library and guides on, `nestingDepth` 1 → the whole catalog; tiny
+ * all but the tools prompts; and with the guides off no prompt, or the operation prompts alone
  * with `--tool-prompts=on`.
  *
  * Runs in the unit suite: nothing leaves the process.
@@ -60,11 +62,14 @@ import {
   PROMPT_ROWS,
   type PromptRow,
   promptName,
-  USE_CASES,
   WORKAROUNDS,
 } from '../../../../../guides/src/index';
+import { grantOf } from '../../../../../guides/src/makeProfiles';
+import { SCRIPT_PAGES } from '../../../../../guides/src/scriptPages';
+import { SHIPPED_USE_CASES } from '../../../../../guides/src/useCases';
 import { scriptLibraryProvider } from '../../../../../script-library/src/provider';
 import { InMemoryScriptRuns } from '../../../../../script-runs/src/InMemoryScriptRuns';
+import { toolFamily } from '../../../../../scripts/lib/toolFamilies';
 import { launcherResourceProviders } from '../../../../../server-runtime/src/resourceProviders';
 import { MemoryResourceStore } from '../../../../../server-runtime/src/resourceStore';
 import {
@@ -72,14 +77,13 @@ import {
   parseScriptOnlyEntry,
 } from '../../../../lib/access/deniedActions';
 import { resetProcessLatchForTests } from '../../../../lib/activeTools';
-import {
-  ANALYTICS_CLIENTS,
-  launchParagraph,
-  scriptRunParagraph,
-  subagentRouteParagraph,
-} from '../../../../lib/prompts/analytics';
 import { renderInstruction } from '../../../../lib/prompts/instruction';
 import { promptKitOf } from '../../../../lib/prompts/kit';
+import {
+  launchParagraph,
+  PROMPT_CLIENTS,
+  scriptRunParagraph,
+} from '../../../../lib/prompts/launch';
 import type {
   ProvidedPrompt,
   ResourceProvider,
@@ -103,6 +107,12 @@ import {
 import { ProviderServer } from '../../resources/providerStand';
 import { fakeRunner } from '../../scriptRuns/runHarness';
 
+/** The tools of both families, as a use case's call is granted. */
+const FAMILIES = {
+  core: toolFamily('core'),
+  compact: toolFamily('compact'),
+};
+
 const OPERATIONS = [
   'create',
   'get',
@@ -115,19 +125,12 @@ const OPERATIONS = [
   'transport',
 ];
 
+/** The use cases' prompts, every set's: each states its goal and names no tool. */
+const GOAL_NAMES = SHIPPED_USE_CASES.map(
+  ({ group, name }) => `${group}-${name}`,
+);
+
 const TOOLS_NAMES = [
-  'analytics-understand-development',
-  'analytics-change-impact',
-  'analytics-data-and-customizing',
-  'analytics-authorization-analysis',
-  'analytics-quality-and-readiness',
-  'development-change-activate',
-  'development-create-rap',
-  'development-run-code',
-  'development-prepare-transport',
-  'support-debug',
-  'support-diagnose-incident',
-  'support-trace-profile',
   'workaround-helper-class',
   'workaround-run-sequence',
   'workaround-customizing',
@@ -139,10 +142,10 @@ const TOOLS_NAMES = [
   'workaround-class-enhancement',
 ];
 
-/** The analytics use cases' scripts prompts: each launches a composing script (decision 7). */
+/** The analysis use cases' scripts prompts: each launches a composing script (decision 7). */
 const USE_CASE_SCRIPTS = [
-  'analytics-understand-development-script',
-  'analytics-change-impact-script',
+  'analysis-explain-development-script',
+  'analysis-examine-change-script',
 ];
 
 /**
@@ -162,13 +165,13 @@ const WORKAROUND_SCRIPTS = [
 ];
 
 const PER_SCRIPT = [
-  'analytics-corpus',
-  'analytics-impact',
-  'analytics-development',
-  'analytics-call-graph',
-  'analytics-dependency-graph',
-  'analytics-excerpt',
-  'analytics-classes',
+  'analysis-corpus',
+  'analysis-impact',
+  'analysis-development',
+  'analysis-call-graph',
+  'analysis-dependency-graph',
+  'analysis-excerpt',
+  'analysis-classes',
 ];
 
 const SCRIPTS_NAMES = [
@@ -178,7 +181,7 @@ const SCRIPTS_NAMES = [
   ...PER_SCRIPT,
 ];
 
-const CATALOG = [...TOOLS_NAMES, ...SCRIPTS_NAMES];
+const CATALOG = [...GOAL_NAMES, ...TOOLS_NAMES, ...SCRIPTS_NAMES];
 
 /** The workaround pages whose function modules are checked on premise only (decision 4). */
 const ON_PREMISE_PAGES = [
@@ -197,8 +200,8 @@ const ON_PREMISE_NAMES = ON_PREMISE_PAGES.flatMap((page) => [
   `workaround-${page}-script`,
 ]);
 
-/** The composing analytics scripts: each runs scripts by URI (decision 7). */
-const COMPOSING = ['understand-development', 'change-impact'];
+/** The composing analysis scripts: each runs scripts by URI (decision 7). */
+const COMPOSING = ['explain-development', 'examine-change'];
 
 /**
  * What a workaround script calls to run its helper class (decision 5): on
@@ -507,9 +510,7 @@ function pageOf(row: PromptRow): Page {
   const page =
     row.group === 'workaround'
       ? WORKAROUNDS.find((each) => each.name === row.page)
-      : USE_CASES.find(
-          (each) => each.name === row.page && each.group === row.group,
-        );
+      : SCRIPT_PAGES.find((each) => each.name === row.page);
   assert.ok(page, promptName(row));
   return page;
 }
@@ -643,8 +644,8 @@ const JSON_VALUES: Readonly<Record<string, string>> = {
 };
 
 /**
- * Valid arguments of `prompt`: a tools prompt every argument (and `client`
- * where it takes one), a scripts prompt `client` and its required members.
+ * Valid arguments of `prompt`: a use case's and a tools prompt every
+ * argument, a scripts prompt `client` and its required members.
  */
 function argumentsFor(
   prompt: ProvidedPrompt,
@@ -656,11 +657,7 @@ function argumentsFor(
       if (client !== undefined) args[name] = client;
       continue;
     }
-    if (
-      client !== undefined &&
-      !TOOLS_NAMES.includes(prompt.name) &&
-      schema.safeParse(undefined).success
-    ) {
+    if (client !== undefined && schema.safeParse(undefined).success) {
       continue;
     }
     args[name] = JSON_VALUES[name] ?? `SOME_${name}`;
@@ -799,6 +796,48 @@ const guideUrisIn = kept((line) => urisOf(line, GUIDE_PREFIX));
 const guidesWith = (library: ResourceProvider | undefined): ResourceProvider =>
   guidesProvider(library === undefined ? {} : { library });
 
+/** Whether a call the goal of the use case's prompt `name` needs can be made: any of its calls, where it names none. A script's takes the script run. */
+function goalServed(view: ProviderView, name: string): boolean {
+  const set = view.setKind === 'compact' ? 'compact' : 'core';
+  const useCase = SHIPPED_USE_CASES.find(
+    (each) => `${each.group}-${each.name}` === name,
+  );
+  assert.ok(useCase, name);
+  const needed = useCase.onlyWith?.[set];
+  const family = FAMILIES[set];
+  const runs = callable(view, 'model', runToolOf(view.setKind));
+  return useCase[set].some((call) => {
+    const grant = grantOf(family, useCase, call);
+    if (
+      needed !== undefined &&
+      !needed.includes(call.tool) &&
+      !needed.includes(grant)
+    ) {
+      return false;
+    }
+    const value =
+      grant === call.tool ? undefined : grant.slice(call.tool.length + 1);
+    return (
+      (call.inScript !== true && callable(view, 'model', call.tool, value)) ||
+      (runs && callable(view, 'script', call.tool, value))
+    );
+  });
+}
+
+/** Checks a use case's prompt: its goal in its section, no tool and no page named. */
+function checkGoal(name: string, prompt: ProvidedPrompt): void {
+  const instruction = prompt.instruction(argumentsFor(prompt, undefined));
+  assert.deepEqual(instruction.steps, [], name);
+  const text = renderInstruction(instruction);
+  tally.listed += 1;
+  tally.texts += 1;
+  assert.ok(text.includes('\n<goal>\n'), `${name}\n${text}`);
+  for (const line of [prompt.description, ...text.split('\n')]) {
+    assert.deepEqual(toolsNamed(line), [], `${name}: ${line}`);
+    assert.deepEqual(urisOf(line, 'mcp-abap://'), [], `${name}: ${line}`);
+  }
+}
+
 /** Checks one listed prompt: its texts for every client it takes. */
 function checkPrompt(
   where: string,
@@ -811,12 +850,7 @@ function checkPrompt(
   const tools = TOOLS_NAMES.includes(prompt.name);
   const own = OWN_SCRIPTS.includes(prompt.name);
   tally.listed += 1;
-  // A tools prompt with a subagent route (the analytics use cases) takes
-  // `client` too.
-  const clients =
-    tools && !('client' in prompt.argsSchema)
-      ? [undefined]
-      : [...ANALYTICS_CLIENTS];
+  const clients = tools ? [undefined] : [...PROMPT_CLIENTS];
   const remainders: string[] = [];
   for (const client of clients) {
     const instruction = prompt.instruction(argumentsFor(prompt, client));
@@ -890,24 +924,6 @@ function checkPrompt(
           urisOf(text, `${GUIDE_PREFIX}workaround/`).length > 0,
         `${name}: a step to take`,
       );
-      if (client !== undefined) {
-        // The texts differ in the subagent route alone: codex and
-        // antigravity carry lib's, claude and other none.
-        const route = subagentRouteParagraph(client, stateHandle);
-        assert.equal(
-          route !== undefined,
-          client === 'codex' || client === 'antigravity',
-          name,
-        );
-        // A note of its own, followed by the explain paragraph's line:
-        // taken out with its line end.
-        const rest =
-          route === undefined ? text : without(text, `${route}\n`, name);
-        for (const each of CLIENT_NAMES) {
-          assert.ok(!rest.toLowerCase().includes(each), `${name}: ${each}`);
-        }
-        remainders.push(rest);
-      }
     } else if (client !== undefined) {
       // The model's own scripts carry lib's script-run paragraph instead.
       const rest = without(
@@ -970,7 +986,14 @@ function checkListing(
       [],
       `${where}: catalog names only`,
     );
-    if (kind === 'legacy') forbid(names, 'legacy lists none');
+    if (kind === 'legacy') {
+      forbid([...TOOLS_NAMES, ...SCRIPTS_NAMES], 'no code runs on legacy');
+    }
+    assert.deepEqual(
+      names.filter((name) => GOAL_NAMES.includes(name)),
+      GOAL_NAMES.filter((name) => goalServed(view, name)),
+      `${where}: the use cases whose tools are served`,
+    );
     if (mode === 'absent') {
       forbid(
         SCRIPTS_NAMES.filter((name) => !OWN_SCRIPTS.includes(name)),
@@ -996,7 +1019,11 @@ function checkListing(
       }
     }
     for (const prompt of prompts) {
-      checkPrompt(where, reader, prompt, stateHandle);
+      if (GOAL_NAMES.includes(prompt.name)) {
+        checkGoal(`${where} ${prompt.name}`, prompt);
+      } else {
+        checkPrompt(where, reader, prompt, stateHandle);
+      }
     }
   }
 }
@@ -1025,7 +1052,7 @@ function checkLibrary(label: string, view: ProviderView, kind: Kind): void {
   }
   if (!nestedRuns(view)) {
     assert.deepEqual(
-      shown('analytics', COMPOSING),
+      shown('analysis', COMPOSING),
       [],
       `${label}: a composing script needs nested runs`,
     );
@@ -1203,7 +1230,13 @@ async function walk(setName: string, kinds: readonly Kind[]): Promise<void> {
         offered,
         `${label}: the server lists what the guides offer`,
       );
-      if (kind === 'legacy') assert.deepEqual(listed, [], label);
+      if (kind === 'legacy') {
+        assert.deepEqual(
+          listed.filter((name) => !GOAL_NAMES.includes(name)),
+          [],
+          label,
+        );
+      }
       for (const name of CATALOG) {
         if (listed.includes(name)) continue;
         tally.notFound += 1;
@@ -1330,12 +1363,12 @@ export function describeMatrixTogether(): void {
       );
     });
 
-    it('everything on is shown: full core and full compact their 37 rows, tiny of both their 16, each answered by prompts/get', async () => {
+    it('everything on is shown: full core and full compact the whole catalog, tiny of both all but the tools prompts, each answered by prompts/get', async () => {
       for (const [setName, rows] of [
         ['core', CATALOG],
         ['compact', CATALOG],
-        ['tiny', SCRIPTS_NAMES],
-        ['compact-tiny', SCRIPTS_NAMES],
+        ['tiny', [...GOAL_NAMES, ...SCRIPTS_NAMES]],
+        ['compact-tiny', [...GOAL_NAMES, ...SCRIPTS_NAMES]],
       ] as const) {
         const set = STARTS[setName];
         assert.ok(set);
@@ -1366,10 +1399,7 @@ export function describeMatrixTogether(): void {
             let scriptCalls = 0;
             for (const prompt of prompts) {
               const client =
-                TOOLS_NAMES.includes(prompt.name) &&
-                !('client' in prompt.argsSchema)
-                  ? undefined
-                  : 'other';
+                'client' in prompt.argsSchema ? 'other' : undefined;
               const args = argumentsFor(prompt, client);
               const { messages } = await server.client.getPrompt({
                 name: prompt.name,

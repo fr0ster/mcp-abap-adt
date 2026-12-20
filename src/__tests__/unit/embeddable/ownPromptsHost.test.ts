@@ -95,7 +95,10 @@ describe('own prompts of an embedder', () => {
       assert.deepEqual((await client.listPrompts()).prompts, [
         { name: 'kept' },
       ]);
-      assert.equal(await textOf(client, 'kept'), '<goal>\nDo it.\n</goal>');
+      assert.equal(
+        await textOf(client, 'kept'),
+        'Reach the goal in <goal> with the tools of this server.\n\n<goal>\nDo it.\n</goal>',
+      );
     } finally {
       await client.close();
     }

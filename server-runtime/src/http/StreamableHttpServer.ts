@@ -70,6 +70,7 @@ import {
   stateLoggerOf,
 } from '@mcp-abap-adt/lib/state';
 import {
+  type InstructionProfile,
   type ProfileRules,
   type ToolProfileSwitch,
   USE_PROFILE,
@@ -299,10 +300,10 @@ export interface StreamableHttpServerOptions {
    */
   providerPrompts?: ReadonlySet<string> | undefined;
   /**
-   * `--profile`: the guide page every instance's instructions start from
-   * (the profile's). Absent: the use cases in general.
+   * `--profile`: the profile every instance's instructions name, with its
+   * purpose. Absent: none, every tool is served.
    */
-  startPage?: string | undefined;
+  profile?: InstructionProfile | undefined;
   /**
    * `UseProfile`: the profiles the model may switch a long session's tools
    * to, within the launch bound (`profileSwitch` of `BaseMcpServer`), handed
@@ -489,8 +490,8 @@ export class StreamableHttpServer extends BaseMcpServer {
   private readonly instanceToolPrompts: boolean;
   /** Which of the providers' prompts every instance lists (`providerPrompts`). */
   private readonly instanceProviderPrompts: ReadonlySet<string> | undefined;
-  /** The guide page the instructions start from (`startPage`). */
-  private readonly instanceStartPage: string | undefined;
+  /** The profile the instructions name (`profile`). */
+  private readonly instanceProfile: InstructionProfile | undefined;
   /** `UseProfile`'s switch every instance serves (`profileSwitch`). */
   private readonly instanceProfileSwitch: ToolProfileSwitch | undefined;
   /** What an own profile is judged by when it is written (`profileRules`). */
@@ -564,7 +565,7 @@ export class StreamableHttpServer extends BaseMcpServer {
     this.instanceResourceProviders = opts?.resourceProviders;
     this.instanceToolPrompts = opts?.toolPrompts === true;
     this.instanceProviderPrompts = opts?.providerPrompts;
-    this.instanceStartPage = opts?.startPage;
+    this.instanceProfile = opts?.profile;
     this.instanceProfileSwitch = opts?.profileSwitch;
     this.instanceProfileRules = opts?.profileRules;
     this.instanceOwnPrompts = opts?.ownPrompts;
@@ -1369,12 +1370,12 @@ export class StreamableHttpServer extends BaseMcpServer {
           profileSwitch: this.instanceProfileSwitch,
         }),
         // The instructions name a run only where the model is served one,
-        // and a profile's page where one is served.
+        // and the profile of the start.
         instructionScope: {
           scriptRuns:
             this.instanceScriptRunOwner !== undefined &&
             modelRunServed(this.handlersRegistry),
-          startPage: this.instanceStartPage,
+          profile: this.instanceProfile,
         },
         ...(toolSetKind !== undefined && { toolSetKind }),
       },

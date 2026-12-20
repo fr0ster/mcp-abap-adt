@@ -234,7 +234,7 @@ describe('what the providers serve from the start of a Streamable HTTP server', 
         const switched = await http.rpc('tools/call', {
           name: 'UseProfile',
           arguments: {
-            name: 'analytics/understand-development',
+            name: 'analysis',
             state_handle: handle,
           },
         });

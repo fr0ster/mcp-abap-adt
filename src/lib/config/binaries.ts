@@ -136,8 +136,8 @@ export function expositionGoneWords(
       return `${gone}; all compact tools are served by ${named(binaries.compact)} ${WRITE_AND_FULL}`;
     case 'debug':
       return family === 'core'
-        ? `${gone}; the debugger is served by ${named(binaries.core)} with --profile support/debug or --profile full`
-        : `${gone}; the compact debugger is served by ${named(binaries.compact)} with --profile support/debug or --profile full`;
+        ? `${gone}; the debugger is served by ${named(binaries.core)} with --profile support or --profile full`
+        : `${gone}; the compact debugger is served by ${named(binaries.compact)} with --profile support or --profile full`;
     case 'readonly':
       return `${gone}; the readonly tools (with system and search), beside the runs and the debugger, are served by ${named(binaries.core)} ${FULL_READS}`;
     case 'ro':

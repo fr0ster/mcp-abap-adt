@@ -563,4659 +563,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
     ],
     pages: [
       {
-        name: 'usecase/analytics/understand-development',
-        group: 'analytics',
-        description:
-          'Use case (analytics): Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport.',
-        title: 'Understand a development',
-        requires: [
-          {
-            kind: 'anyOf',
-            of: [
-              { kind: 'tool', name: '`GetProgram`', tool: 'GetProgram' },
-              { kind: 'tool', name: '`GetClass`', tool: 'GetClass' },
-              {
-                kind: 'tool',
-                name: '`GetFunctionModule`',
-                tool: 'GetFunctionModule',
-              },
-              { kind: 'tool', name: '`GetDdl`', tool: 'GetDdl' },
-              {
-                kind: 'tool',
-                name: '`GetBehaviorDefinition`',
-                tool: 'GetBehaviorDefinition',
-              },
-              {
-                kind: 'tool',
-                name: '`GetServiceDefinition`',
-                tool: 'GetServiceDefinition',
-              },
-              {
-                kind: 'tool',
-                name: '`GetServiceBinding`',
-                tool: 'GetServiceBinding',
-              },
-              { kind: 'tool', name: '`GetWhereUsed`', tool: 'GetWhereUsed' },
-              {
-                kind: 'tool',
-                name: '`GetPackageContents`',
-                tool: 'GetPackageContents',
-              },
-              {
-                kind: 'tool',
-                name: '`ReadTransportObjects`',
-                tool: 'ReadTransportObjects',
-              },
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-          },
-        ],
-        steps: [
-          {
-            text: 'For package or transport documentation, start by identifying the objects in scope.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`ReadTransportObjects`',
-                    tool: 'ReadTransportObjects',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`GetPackageContents`',
-                    tool: 'GetPackageContents',
-                  },
-                ],
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`ReadTransportObjects`',
-                tool: 'ReadTransportObjects',
-              },
-              {
-                kind: 'tool',
-                name: '`GetPackageContents`',
-                tool: 'GetPackageContents',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/transport`',
-                group: 'transport',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/package`',
-                group: 'package',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For one report, class or function module, run the corpus with the object as its `root`. It collects its source and what it reaches, including a report’s includes and logical database. Read the overview and the resources for the units involved.',
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-          },
-          {
-            text: 'For documentation, run the corpus on the package or transport scope described in its catalog. Check which inventory entries the corpus did not read.',
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-          },
-          {
-            text: 'Use the call graph from the corpus index to follow the flow.',
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/call-graph.js`',
-                uri: 'mcp-abap://library/analytics/call-graph.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-          },
-          {
-            text: 'Use the dependency graph from the corpus index to see what the objects use and what uses them.',
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/dependency-graph.js`',
-                uri: 'mcp-abap://library/analytics/dependency-graph.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-          },
-          {
-            text: 'Take the lines that prove each claim with the excerpt script, from the corpus.',
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/excerpt.js`',
-                uri: 'mcp-abap://library/analytics/excerpt.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-          },
-          {
-            text: "Run the chain as one script of your own: it runs the library scripts in order, passes each one’s URI to the next, and returns only a short summary and the URIs. Inside it a tool answers `{ content: [{ text }] }`, its data the JSON in that text; a resource read answers `{ uri, mime_type, text, … }`, a JSON resource’s content the JSON in `text`; a run answers the run, the script’s value in `result`. So: `const data = (a) => JSON.parse(a.content[0].text);`, a resource `JSON.parse(data(await mcp.call('ReadResource', { uri })).text)`, a library script `data(await mcp.call('RunScript', { script_uri, args })).result`.",
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-              { kind: 'nestedRuns' },
-            ],
-            see: [
-              { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
-              { kind: 'tool', name: '`RunScript`', tool: 'RunScript' },
-              { kind: 'scriptsGuide', name: '`mcp-abap://guide/scripts`' },
-            ],
-          },
-          {
-            text: 'Run the library scripts one by one, each with the URI the previous one answered.',
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-            unless: [{ kind: 'nestedRuns' }],
-          },
-          {
-            text: 'For a report, identify its units before reading: the event list and the form list name each event and form with its include and lines; the includes list names its includes; the outline names its dialog modules and local classes, and in a large program its counts by type and include orient you.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`ListProgramEvents`',
-                    tool: 'ListProgramEvents',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`ListProgramForms`',
-                    tool: 'ListProgramForms',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`GetIncludesList`',
-                    tool: 'GetIncludesList',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`GetObjectOutline`',
-                    tool: 'GetObjectOutline',
-                  },
-                ],
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`ListProgramEvents`',
-                tool: 'ListProgramEvents',
-              },
-              {
-                kind: 'tool',
-                name: '`ListProgramForms`',
-                tool: 'ListProgramForms',
-              },
-              {
-                kind: 'tool',
-                name: '`GetIncludesList`',
-                tool: 'GetIncludesList',
-              },
-              {
-                kind: 'tool',
-                name: '`GetObjectOutline`',
-                tool: 'GetObjectOutline',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/program-include`',
-                group: 'program-include',
-              },
-            ],
-            unless: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: "Follow the flow from the events (START-OF-SELECTION first) down the calls. Read each event, form or method by its name. The lists name these units and their lines. Each read returns one unit and its size. Use a line range for a large unit, or the outline's address and the part read for a dialog module or another unit without a named read. If you still do not know which unit holds a message or table write, search the program and its includes. The includes are objects of their own, reached by a mask of the name they share with the program or by each include’s name. Read around the matching lines. Read the whole program or include when the question needs all of it.",
-            see: [
-              { kind: 'tool', name: '`GetEventBody`', tool: 'GetEventBody' },
-              { kind: 'tool', name: '`GetFormBody`', tool: 'GetFormBody' },
-              {
-                kind: 'tool',
-                name: '`ListClassMethods`',
-                tool: 'ListClassMethods',
-              },
-              { kind: 'tool', name: '`GetMethodBody`', tool: 'GetMethodBody' },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`SearchSource`', tool: 'SearchSource' },
-              { kind: 'tool', name: '`GetInclude`', tool: 'GetInclude' },
-              { kind: 'tool', name: '`GetProgram`', tool: 'GetProgram' },
-            ],
-            callable: true,
-          },
-          {
-            text: 'When the flow calls function modules: read each one it calls by its name — its parameters alone where they answer the question, else its source with its signature —, and the includes of its group that hold the global data it uses.',
-            see: [
-              {
-                kind: 'tool',
-                name: '`GetFunctionModuleSignature`',
-                tool: 'GetFunctionModuleSignature',
-              },
-              {
-                kind: 'tool',
-                name: '`GetFunctionModuleBody`',
-                tool: 'GetFunctionModuleBody',
-              },
-              {
-                kind: 'tool',
-                name: '`GetFunctionModule`',
-                tool: 'GetFunctionModule',
-              },
-              {
-                kind: 'tool',
-                name: '`ListFunctionGroupIncludes`',
-                tool: 'ListFunctionGroupIncludes',
-              },
-              {
-                kind: 'tool',
-                name: '`GetFunctionInclude`',
-                tool: 'GetFunctionInclude',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/function`',
-                group: 'function',
-              },
-            ],
-            callable: true,
-          },
-          {
-            text: 'For a class, read the definition and the interfaces it implements for the public contract. Read the class source when the whole implementation matters. Use the method list and bodies to follow the entry points and their collaborators.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`GetClassDefinition`',
-                    tool: 'GetClassDefinition',
-                  },
-                  { kind: 'tool', name: '`GetClass`', tool: 'GetClass' },
-                  {
-                    kind: 'tool',
-                    name: '`GetMethodBody`',
-                    tool: 'GetMethodBody',
-                  },
-                ],
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`GetClassDefinition`',
-                tool: 'GetClassDefinition',
-              },
-              { kind: 'tool', name: '`GetClass`', tool: 'GetClass' },
-              { kind: 'tool', name: '`GetInterface`', tool: 'GetInterface' },
-              {
-                kind: 'tool',
-                name: '`ListClassMethods`',
-                tool: 'ListClassMethods',
-              },
-              { kind: 'tool', name: '`GetMethodBody`', tool: 'GetMethodBody' },
-              {
-                kind: 'tool',
-                name: '`GetObjectOutline`',
-                tool: 'GetObjectOutline',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/class-interface`',
-                group: 'class-interface',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Find out whether code outside the object runs inside it: the bindings of the program, include, class or function group that holds the flow list the active source code plug-ins added there. SAP’s own objects carry them too. A program’s or function group’s bindings leave out those of its includes: ask each include by its name, or give `include_nested` with the host. A function module’s are in neither: ask its own include, `L<group>U<number>`, the number from the field `INCLUDE` of the module’s `TFDIR` row. Name the object’s type as `object_type`: `program`, `include`, `class` or `function_group`.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`GetEnhancements`',
-                    tool: 'GetEnhancements',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`GetEnhancements`',
-                    tool: 'GetEnhancements',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`GetEnhancements`',
-                    tool: 'GetEnhancements',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`GetEnhancements`',
-                    tool: 'GetEnhancements',
-                  },
-                ],
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`GetEnhancements`',
-                tool: 'GetEnhancements',
-              },
-              {
-                kind: 'tool',
-                name: '`GetEnhancements`',
-                tool: 'GetEnhancements',
-              },
-              {
-                kind: 'tool',
-                name: '`GetEnhancements`',
-                tool: 'GetEnhancements',
-              },
-              {
-                kind: 'tool',
-                name: '`GetEnhancements`',
-                tool: 'GetEnhancements',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Where a plug-in lies on the flow you explain, its source, read by its name, says what it changes there (the name as `enhancement_name`, `enhoxhh` as `enhancement_spot`).',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`GetEnhancementImpl`',
-                tool: 'GetEnhancementImpl',
-              },
-            ],
-            unless: [{ kind: 'system', system: 'cloud' }],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'The bindings of a class do not list its class enhancements (`ENHO`): these add methods, or run code before, after or in place of the class’s own methods. They are among the users of the class, and in the contents of the package that holds them. Name each one that matters, and say where its code was not read.',
-            needs: [
-              { kind: 'tool', name: '`GetWhereUsed`', tool: 'GetWhereUsed' },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`GetPackageContents`',
-                tool: 'GetPackageContents',
-              },
-              {
-                kind: 'workaround',
-                name: '`mcp-abap://guide/workaround/class-enhancement`',
-                page: 'class-enhancement',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'The version list of a class enhancement (`object_type` `enhancement`, its name) names two includes: one holds its declarations and hooks, the other its method bodies. Read the active version of each with `object_type` `include`. The methods it adds may lie in includes of their own, which that list does not name.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`GetObjectVersions`',
-                tool: 'GetObjectVersions',
-              },
-              {
-                kind: 'tool',
-                name: '`GetObjectVersionSource`',
-                tool: 'GetObjectVersionSource',
-              },
-              { kind: 'system', system: 'onprem' },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Every include of a class enhancement, those of its added methods too, in one script, by the enhancement or by the class:',
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/workaround/read-class-enhancement.js`',
-                uri: 'mcp-abap://library/workaround/read-class-enhancement.js',
-                catalog: 'mcp-abap://library/workaround',
-              },
-            ],
-          },
-          {
-            text: 'Where the flow calls a BAdI, its enhancement spot names the BAdI definitions and their interfaces. The classes that implement such an interface are among its users.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`GetEnhancementSpot`',
-                tool: 'GetEnhancementSpot',
-              },
-            ],
-            see: [
-              { kind: 'tool', name: '`GetWhereUsed`', tool: 'GetWhereUsed' },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For CDS, read the definition to trace its inputs, associations and exposed fields.',
-            needs: [{ kind: 'tool', name: '`GetDdl`', tool: 'GetDdl' }],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For RAP behavior, read the behavior definition and its CDS entity. Follow the implementation class named in the definition and read the methods that implement the behavior you are explaining.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`GetBehaviorDefinition`',
-                tool: 'GetBehaviorDefinition',
-              },
-            ],
-            see: [
-              { kind: 'tool', name: '`GetDdl`', tool: 'GetDdl' },
-              { kind: 'tool', name: '`GetClass`', tool: 'GetClass' },
-              {
-                kind: 'tool',
-                name: '`ListClassMethods`',
-                tool: 'ListClassMethods',
-              },
-              { kind: 'tool', name: '`GetMethodBody`', tool: 'GetMethodBody' },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For RAP exposure, read the service binding and its service definition. Match the exposed entities and aliases back to the CDS views.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`GetServiceBinding`',
-                tool: 'GetServiceBinding',
-              },
-              {
-                kind: 'tool',
-                name: '`GetServiceDefinition`',
-                tool: 'GetServiceDefinition',
-              },
-            ],
-            see: [{ kind: 'tool', name: '`GetDdl`', tool: 'GetDdl' }],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For unresolved CDS or RAP references, search the package for matching statements that name the entity or implementation.',
-            needs: [
-              { kind: 'tool', name: '`SearchSource`', tool: 'SearchSource' },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Cite the available source and flag details that still need verification.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  { kind: 'tool', name: '`GetDdl`', tool: 'GetDdl' },
-                  {
-                    kind: 'tool',
-                    name: '`GetBehaviorDefinition`',
-                    tool: 'GetBehaviorDefinition',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`GetServiceDefinition`',
-                    tool: 'GetServiceDefinition',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`GetServiceBinding`',
-                    tool: 'GetServiceBinding',
-                  },
-                ],
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For package or transport documentation, record the purpose, public entry points, dependencies and consumers per object. Use the function-group outline for the modules and shared includes, and the same unit reads for the classes and programs in the inventory.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`GetObjectOutline`',
-                    tool: 'GetObjectOutline',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`ListClassMethods`',
-                    tool: 'ListClassMethods',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`ListProgramEvents`',
-                    tool: 'ListProgramEvents',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`ListProgramForms`',
-                    tool: 'ListProgramForms',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`GetWhereUsed`',
-                    tool: 'GetWhereUsed',
-                  },
-                ],
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`GetObjectOutline`',
-                tool: 'GetObjectOutline',
-              },
-              {
-                kind: 'tool',
-                name: '`ListClassMethods`',
-                tool: 'ListClassMethods',
-              },
-              {
-                kind: 'tool',
-                name: '`ListProgramEvents`',
-                tool: 'ListProgramEvents',
-              },
-              {
-                kind: 'tool',
-                name: '`ListProgramForms`',
-                tool: 'ListProgramForms',
-              },
-              { kind: 'tool', name: '`GetMethodBody`', tool: 'GetMethodBody' },
-              { kind: 'tool', name: '`GetEventBody`', tool: 'GetEventBody' },
-              { kind: 'tool', name: '`GetFormBody`', tool: 'GetFormBody' },
-              {
-                kind: 'tool',
-                name: '`GetFunctionModuleBody`',
-                tool: 'GetFunctionModuleBody',
-              },
-              { kind: 'tool', name: '`GetWhereUsed`', tool: 'GetWhereUsed' },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Use object-name search to resolve a name the code builds at run time. When the object is known, use its lists or outline to find the unit and read it by name. Search the source when you have text and do not know where it appears.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`SearchObject`',
-                    tool: 'SearchObject',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`SearchSource`',
-                    tool: 'SearchSource',
-                  },
-                ],
-              },
-            ],
-            see: [
-              { kind: 'tool', name: '`SearchObject`', tool: 'SearchObject' },
-              { kind: 'tool', name: '`SearchSource`', tool: 'SearchSource' },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Identify who starts the code and which objects use it. For a report, distinguish transaction entry points from program callers.',
-            needs: [
-              { kind: 'tool', name: '`GetWhereUsed`', tool: 'GetWhereUsed' },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: "Only when the question asks what a parameter or a message means: read the program's selection texts and text symbols. The flow and the selection screen in the code answer the rest.",
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`GetTextElements`',
-                    tool: 'GetTextElements',
-                  },
-                ],
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`GetTextElements`',
-                tool: 'GetTextElements',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/program-include`',
-                group: 'program-include',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Check each dynamic-call candidate the corpus lists: its target is known only at run time and is in no graph; say what it may call.',
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-          },
-          {
-            text: "Only when the question asks for a table's fields: read the full field list of the tables the code reads and writes. The statements in the code name the fields the flow uses.",
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`GetDdicFields`',
-                    tool: 'GetDdicFields',
-                  },
-                ],
-              },
-            ],
-            see: [
-              { kind: 'tool', name: '`GetDdicFields`', tool: 'GetDdicFields' },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/ddic`',
-                group: 'ddic',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-        ],
-        answer:
-          'For one object, explain its purpose, inputs, flow, data, outputs and consumers. For a package or transport, give the inventory, the relationships between objects and what each contributes. Cite the object, unit and line behind each claim, and flag dynamic calls and sources still unread.',
-        tools: [
-          { need: { kind: 'tool', name: '`GetProgram`', tool: 'GetProgram' } },
-          { need: { kind: 'tool', name: '`GetClass`', tool: 'GetClass' } },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetFunctionModule`',
-              tool: 'GetFunctionModule',
-            },
-          },
-          { need: { kind: 'tool', name: '`GetDdl`', tool: 'GetDdl' } },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetBehaviorDefinition`',
-              tool: 'GetBehaviorDefinition',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetServiceDefinition`',
-              tool: 'GetServiceDefinition',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetServiceBinding`',
-              tool: 'GetServiceBinding',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetWhereUsed`',
-              tool: 'GetWhereUsed',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetPackageContents`',
-              tool: 'GetPackageContents',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ReadTransportObjects`',
-              tool: 'ReadTransportObjects',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ReadResource`',
-              tool: 'ReadResource',
-            },
-          },
-          { need: { kind: 'tool', name: '`RunScript`', tool: 'RunScript' } },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ListProgramEvents`',
-              tool: 'ListProgramEvents',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ListProgramForms`',
-              tool: 'ListProgramForms',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetIncludesList`',
-              tool: 'GetIncludesList',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetObjectOutline`',
-              tool: 'GetObjectOutline',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetEventBody`',
-              tool: 'GetEventBody',
-            },
-          },
-          {
-            need: { kind: 'tool', name: '`GetFormBody`', tool: 'GetFormBody' },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ListClassMethods`',
-              tool: 'ListClassMethods',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetMethodBody`',
-              tool: 'GetMethodBody',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetSourcePart`',
-              tool: 'GetSourcePart',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`SearchSource`',
-              tool: 'SearchSource',
-            },
-          },
-          { need: { kind: 'tool', name: '`GetInclude`', tool: 'GetInclude' } },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetFunctionModuleSignature`',
-              tool: 'GetFunctionModuleSignature',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetFunctionModuleBody`',
-              tool: 'GetFunctionModuleBody',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ListFunctionGroupIncludes`',
-              tool: 'ListFunctionGroupIncludes',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetFunctionInclude`',
-              tool: 'GetFunctionInclude',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetClassDefinition`',
-              tool: 'GetClassDefinition',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetInterface`',
-              tool: 'GetInterface',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetEnhancements`',
-              tool: 'GetEnhancements',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetEnhancementImpl`',
-              tool: 'GetEnhancementImpl',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetObjectVersions`',
-              tool: 'GetObjectVersions',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetObjectVersionSource`',
-              tool: 'GetObjectVersionSource',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetEnhancementSpot`',
-              tool: 'GetEnhancementSpot',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`SearchObject`',
-              tool: 'SearchObject',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetTextElements`',
-              tool: 'GetTextElements',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetDdicFields`',
-              tool: 'GetDdicFields',
-            },
-          },
-        ],
-      },
-      {
-        name: 'usecase/analytics/change-impact',
-        group: 'analytics',
-        description:
-          'Use case (analytics): List the users of an object or one of its parts, or assess what a change would affect.',
-        title: 'Find usages and assess change impact',
-        requires: [
-          { kind: 'tool', name: '`GetWhereUsed`', tool: 'GetWhereUsed' },
-        ],
-        steps: [
-          {
-            text: 'List where the object is used. For a list-only request, group direct users by package and object type.',
-            needs: [
-              { kind: 'tool', name: '`GetWhereUsed`', tool: 'GetWhereUsed' },
-            ],
-            unless: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/impact.js`',
-                uri: 'mcp-abap://library/analytics/impact.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For an impact assessment, run the corpus script from the object as its `root`, then the impact script on its index: the reverse dependency graph, every object that reaches the change, each use with its line — the where-used lists it reads are not read again by hand.',
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/impact.js`',
-                uri: 'mcp-abap://library/analytics/impact.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-          },
-          {
-            text: 'For an impact assessment, run the corpus script from the object as its `root`, then the call graph and the dependency graph from its index: they show which units reach the part that changes.',
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/call-graph.js`',
-                uri: 'mcp-abap://library/analytics/call-graph.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/dependency-graph.js`',
-                uri: 'mcp-abap://library/analytics/dependency-graph.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-            unless: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/impact.js`',
-                uri: 'mcp-abap://library/analytics/impact.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-          },
-          {
-            text: 'For the impact assessment, take the lines that prove each impact with the excerpt script, from the corpus.',
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/excerpt.js`',
-                uri: 'mcp-abap://library/analytics/excerpt.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-          },
-          {
-            text: "Run the chain as one script of your own: it runs the library scripts in order, passes each one’s URI to the next, and returns only a short summary and the URIs. Inside it a tool answers `{ content: [{ text }] }`, its data the JSON in that text; a resource read answers `{ uri, mime_type, text, … }`, a JSON resource’s content the JSON in `text`; a run answers the run, the script’s value in `result`. So: `const data = (a) => JSON.parse(a.content[0].text);`, a resource `JSON.parse(data(await mcp.call('ReadResource', { uri })).text)`, a library script `data(await mcp.call('RunScript', { script_uri, args })).result`.",
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-              { kind: 'nestedRuns' },
-            ],
-            see: [
-              { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
-              { kind: 'tool', name: '`RunScript`', tool: 'RunScript' },
-              { kind: 'scriptsGuide', name: '`mcp-abap://guide/scripts`' },
-            ],
-          },
-          {
-            text: 'Run the library scripts one by one, each with the URI the previous one answered.',
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-            unless: [{ kind: 'nestedRuns' }],
-          },
-          {
-            text: 'Check the dynamic call candidates the corpus lists: where-used does not see a name held in a variable, and these are the calls whose target is known only at run time.',
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-          },
-          {
-            text: "For an impact assessment, where-used misses a name held in a variable. Search the object's own packages only for the name.",
-            needs: [
-              { kind: 'tool', name: '`SearchSource`', tool: 'SearchSource' },
-            ],
-            unless: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: "For each user, consult the lists and outline first. They name the methods, events, forms and other units with their lines. Read the relevant method, event, form or function module by name. For a large unit, read a range of its lines. Use the part read with the outline's address for a unit without a named read. If you still do not know where the changed name appears, search the user's source. A program's includes are objects of their own, reached by a mask of the name they share with the program or by each include's name.",
-            see: [
-              { kind: 'tool', name: '`SearchSource`', tool: 'SearchSource' },
-              {
-                kind: 'tool',
-                name: '`ListClassMethods`',
-                tool: 'ListClassMethods',
-              },
-              {
-                kind: 'tool',
-                name: '`ListProgramEvents`',
-                tool: 'ListProgramEvents',
-              },
-              {
-                kind: 'tool',
-                name: '`ListProgramForms`',
-                tool: 'ListProgramForms',
-              },
-              { kind: 'tool', name: '`GetMethodBody`', tool: 'GetMethodBody' },
-              { kind: 'tool', name: '`GetEventBody`', tool: 'GetEventBody' },
-              { kind: 'tool', name: '`GetFormBody`', tool: 'GetFormBody' },
-              {
-                kind: 'tool',
-                name: '`GetFunctionModuleBody`',
-                tool: 'GetFunctionModuleBody',
-              },
-              {
-                kind: 'tool',
-                name: '`GetObjectOutline`',
-                tool: 'GetObjectOutline',
-              },
-              {
-                kind: 'tool',
-                name: '`GetObjectOutline`',
-                tool: 'GetObjectOutline',
-              },
-              {
-                kind: 'tool',
-                name: '`GetObjectOutline`',
-                tool: 'GetObjectOutline',
-              },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/class-interface`',
-                group: 'class-interface',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/program-include`',
-                group: 'program-include',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/function`',
-                group: 'function',
-              },
-            ],
-            unless: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-            callable: true,
-          },
-          {
-            text: 'For an impact assessment, find out which enhancements run inside the object you change: the bindings of the program, include, class or function group list the active source code plug-ins added there. One at the place you change is affected, and it can change what your code does. A program’s or function group’s bindings leave out those of its includes: ask each include by its name, or give `include_nested` with the host. A function module’s are in neither: ask its own include, `L<group>U<number>`, the number from the field `INCLUDE` of the module’s `TFDIR` row. Name the object’s type as `object_type`: `program`, `include`, `class` or `function_group`.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`GetEnhancements`',
-                    tool: 'GetEnhancements',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`GetEnhancements`',
-                    tool: 'GetEnhancements',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`GetEnhancements`',
-                    tool: 'GetEnhancements',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`GetEnhancements`',
-                    tool: 'GetEnhancements',
-                  },
-                ],
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`GetEnhancements`',
-                tool: 'GetEnhancements',
-              },
-              {
-                kind: 'tool',
-                name: '`GetEnhancements`',
-                tool: 'GetEnhancements',
-              },
-              {
-                kind: 'tool',
-                name: '`GetEnhancements`',
-                tool: 'GetEnhancements',
-              },
-              {
-                kind: 'tool',
-                name: '`GetEnhancements`',
-                tool: 'GetEnhancements',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'The source of a plug-in, read by its name, says which of the object’s data and units it relies on (the name as `enhancement_name`, `enhoxhh` as `enhancement_spot`).',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`GetEnhancementImpl`',
-                tool: 'GetEnhancementImpl',
-              },
-            ],
-            unless: [{ kind: 'system', system: 'cloud' }],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'When the change touches a BAdI, its enhancement spot names the BAdI definitions and their interfaces: the contract its implementing classes depend on.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`GetEnhancementSpot`',
-                tool: 'GetEnhancementSpot',
-              },
-            ],
-            see: [
-              { kind: 'tool', name: '`GetWhereUsed`', tool: 'GetWhereUsed' },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'The bindings of a class do not list its class enhancements (`ENHO`): these add methods, or run code before, after or in place of the class’s own methods. They are among the users of the class, and in the contents of the package that holds them. Name each one that matters, and say where its code was not read.',
-            needs: [
-              { kind: 'tool', name: '`GetWhereUsed`', tool: 'GetWhereUsed' },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`GetPackageContents`',
-                tool: 'GetPackageContents',
-              },
-              {
-                kind: 'workaround',
-                name: '`mcp-abap://guide/workaround/class-enhancement`',
-                page: 'class-enhancement',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'The version list of a class enhancement (`object_type` `enhancement`, its name) names two includes: one holds its declarations and hooks, the other its method bodies. Read the active version of each with `object_type` `include`. The methods it adds may lie in includes of their own, which that list does not name.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`GetObjectVersions`',
-                tool: 'GetObjectVersions',
-              },
-              {
-                kind: 'tool',
-                name: '`GetObjectVersionSource`',
-                tool: 'GetObjectVersionSource',
-              },
-              { kind: 'system', system: 'onprem' },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Every include of a class enhancement, those of its added methods too, in one script, by the enhancement or by the class:',
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/workaround/read-class-enhancement.js`',
-                uri: 'mcp-abap://library/workaround/read-class-enhancement.js',
-                catalog: 'mcp-abap://library/workaround',
-              },
-            ],
-          },
-          {
-            text: 'For a list-only request, use the where-used list to collect direct users and group them by package and object type.',
-            needs: [
-              { kind: 'tool', name: '`GetWhereUsed`', tool: 'GetWhereUsed' },
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'script',
-                    name: '`mcp-abap://library/analytics/corpus.js`',
-                    uri: 'mcp-abap://library/analytics/corpus.js',
-                    catalog: 'mcp-abap://library/analytics',
-                  },
-                ],
-              },
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'script',
-                    name: '`mcp-abap://library/analytics/impact.js`',
-                    uri: 'mcp-abap://library/analytics/impact.js',
-                    catalog: 'mcp-abap://library/analytics',
-                  },
-                ],
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For a list of users across many objects, run the lists in one script and write the result to a resource.',
-            needs: [
-              { kind: 'tool', name: '`GetWhereUsed`', tool: 'GetWhereUsed' },
-              { kind: 'tool', name: '`RunScript`', tool: 'RunScript' },
-              { kind: 'tool', name: '`WriteResource`', tool: 'WriteResource' },
-            ],
-            inScript: true,
-          },
-          {
-            text: 'To list users of one method or routine, narrow the users down: run the corpus script over them and the call graph from its index, and keep the units that call that part.',
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/call-graph.js`',
-                uri: 'mcp-abap://library/analytics/call-graph.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-          },
-          {
-            text: "To list users of one method or routine, use each user's lists and outline to find candidate calling units and their lines. Read them by name and keep the ones that call that part. Use the part read with the outline's address for a unit without a named read. Search the user's source if you still do not know where the method or routine name appears. A program's includes are objects of their own, reached by a mask of the name they share with the program or by each include's name.",
-            see: [
-              { kind: 'tool', name: '`SearchSource`', tool: 'SearchSource' },
-              {
-                kind: 'tool',
-                name: '`ListClassMethods`',
-                tool: 'ListClassMethods',
-              },
-              {
-                kind: 'tool',
-                name: '`ListProgramEvents`',
-                tool: 'ListProgramEvents',
-              },
-              {
-                kind: 'tool',
-                name: '`ListProgramForms`',
-                tool: 'ListProgramForms',
-              },
-              { kind: 'tool', name: '`GetMethodBody`', tool: 'GetMethodBody' },
-              { kind: 'tool', name: '`GetEventBody`', tool: 'GetEventBody' },
-              { kind: 'tool', name: '`GetFormBody`', tool: 'GetFormBody' },
-              {
-                kind: 'tool',
-                name: '`GetFunctionModuleBody`',
-                tool: 'GetFunctionModuleBody',
-              },
-              {
-                kind: 'tool',
-                name: '`GetObjectOutline`',
-                tool: 'GetObjectOutline',
-              },
-              {
-                kind: 'tool',
-                name: '`GetObjectOutline`',
-                tool: 'GetObjectOutline',
-              },
-              {
-                kind: 'tool',
-                name: '`GetObjectOutline`',
-                tool: 'GetObjectOutline',
-              },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/class-interface`',
-                group: 'class-interface',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/program-include`',
-                group: 'program-include',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/function`',
-                group: 'function',
-              },
-            ],
-            unless: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/call-graph.js`',
-                uri: 'mcp-abap://library/analytics/call-graph.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-            callable: true,
-          },
-          {
-            text: 'For a dictionary object, follow its users up the chain, each by its where-used list: a domain reaches data elements, they reach structures, tables and views.',
-            see: [
-              { kind: 'tool', name: '`GetWhereUsed`', tool: 'GetWhereUsed' },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/ddic`',
-                group: 'ddic',
-              },
-            ],
-            callable: true,
-          },
-          {
-            text: "For a list-only request, search the object's own packages for dynamic uses of the name. Mark source matches as unconfirmed.",
-            needs: [
-              { kind: 'tool', name: '`SearchSource`', tool: 'SearchSource' },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Resolve candidate object names with repository search. Read the owning package contents to confirm which candidates are in scope.',
-            needs: [
-              { kind: 'tool', name: '`SearchObject`', tool: 'SearchObject' },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`GetPackageContents`',
-                tool: 'GetPackageContents',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'When the impact depends on what changed, list the object versions and read the baseline source from its version content URI.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`GetObjectVersions`',
-                tool: 'GetObjectVersions',
-              },
-              {
-                kind: 'tool',
-                name: '`GetObjectVersionSource`',
-                tool: 'GetObjectVersionSource',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: "For an impact assessment, check the open transports for the object and its users: someone else's change may meet yours. List the relevant users’ open requests.",
-            needs: [
-              {
-                kind: 'tool',
-                name: '`ListTransports`',
-                tool: 'ListTransports',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Read each candidate request or task and its object list. Match the entries to the changed object and its users to identify transport collisions.',
-            needs: [
-              { kind: 'tool', name: '`GetTransport`', tool: 'GetTransport' },
-              {
-                kind: 'tool',
-                name: '`ReadTransportObjects`',
-                tool: 'ReadTransportObjects',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-        ],
-        answer:
-          'For a list-only request, group users by package and object type with counts, name the calling units for a selected part, and list unconfirmed dynamic candidates separately. For an impact assessment, group affected objects by how they use the changed part, give the evidence and consequences, and name the tests, joint activations and open transport risks.',
-        tools: [
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetWhereUsed`',
-              tool: 'GetWhereUsed',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ReadResource`',
-              tool: 'ReadResource',
-            },
-          },
-          { need: { kind: 'tool', name: '`RunScript`', tool: 'RunScript' } },
-          {
-            need: {
-              kind: 'tool',
-              name: '`SearchSource`',
-              tool: 'SearchSource',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ListClassMethods`',
-              tool: 'ListClassMethods',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ListProgramEvents`',
-              tool: 'ListProgramEvents',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ListProgramForms`',
-              tool: 'ListProgramForms',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetMethodBody`',
-              tool: 'GetMethodBody',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetEventBody`',
-              tool: 'GetEventBody',
-            },
-          },
-          {
-            need: { kind: 'tool', name: '`GetFormBody`', tool: 'GetFormBody' },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetFunctionModuleBody`',
-              tool: 'GetFunctionModuleBody',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetObjectOutline`',
-              tool: 'GetObjectOutline',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetSourcePart`',
-              tool: 'GetSourcePart',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetEnhancements`',
-              tool: 'GetEnhancements',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetEnhancementImpl`',
-              tool: 'GetEnhancementImpl',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetEnhancementSpot`',
-              tool: 'GetEnhancementSpot',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetPackageContents`',
-              tool: 'GetPackageContents',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetObjectVersions`',
-              tool: 'GetObjectVersions',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetObjectVersionSource`',
-              tool: 'GetObjectVersionSource',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`WriteResource`',
-              tool: 'WriteResource',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`SearchObject`',
-              tool: 'SearchObject',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ListTransports`',
-              tool: 'ListTransports',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetTransport`',
-              tool: 'GetTransport',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ReadTransportObjects`',
-              tool: 'ReadTransportObjects',
-            },
-          },
-        ],
-      },
-      {
-        name: 'usecase/analytics/data-and-customizing',
-        group: 'analytics',
-        description:
-          'Use case (analytics): Trace a field, a value or a client-dependent setting to its definition and source.',
-        title: 'Investigate data and customizing',
-        requires: [
-          {
-            kind: 'anyOf',
-            of: [
-              { kind: 'tool', name: '`GetDdicFields`', tool: 'GetDdicFields' },
-              { kind: 'tool', name: '`GetDdicFields`', tool: 'GetDdicFields' },
-              { kind: 'tool', name: '`GetDdl`', tool: 'GetDdl' },
-            ],
-          },
-        ],
-        steps: [
-          {
-            text: 'Read the resolved fields of the table or structure. Follow the declared data element and domain for type, length and declared values. Record the keys, including the client field where present.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`GetDdicFields`',
-                    tool: 'GetDdicFields',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`GetDdicFields`',
-                    tool: 'GetDdicFields',
-                  },
-                ],
-              },
-            ],
-            see: [
-              { kind: 'tool', name: '`GetDdicFields`', tool: 'GetDdicFields' },
-              { kind: 'tool', name: '`GetDdicFields`', tool: 'GetDdicFields' },
-              { kind: 'tool', name: '`GetTable`', tool: 'GetTable' },
-              { kind: 'tool', name: '`GetStructure`', tool: 'GetStructure' },
-              {
-                kind: 'tool',
-                name: '`GetDataElement`',
-                tool: 'GetDataElement',
-              },
-              { kind: 'tool', name: '`GetDomain`', tool: 'GetDomain' },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Read the CDS definition and each relevant input. Trace the requested field through aliases, joins, associations, expressions and filters to the underlying field or calculation.',
-            needs: [{ kind: 'tool', name: '`GetDdl`', tool: 'GetDdl' }],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For lineage in application code, look up where the table or view is used. Search the relevant packages for the field or object name to locate the reads, writes and value transformations.',
-            needs: [
-              { kind: 'tool', name: '`GetWhereUsed`', tool: 'GetWhereUsed' },
-              { kind: 'tool', name: '`SearchSource`', tool: 'SearchSource' },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Read a bounded sample using the exact business and customizing keys. Select the fields needed to confirm the value and its joins. Record the SAP system and session client for client-dependent values.',
-            needs: [
-              { kind: 'tool', name: '`GetSqlQuery`', tool: 'GetSqlQuery' },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For a preview of one table or view, read a small sample of whole rows. Record the SAP system and session client for client-dependent values.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`GetTableContents`',
-                tool: 'GetTableContents',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For field offsets, labels, check tables or fixed values still missing after the dictionary reads, follow the field-catalog workaround in a script. The script creates, activates and deletes a helper class on the SAP system.',
-            needs: [
-              {
-                kind: 'workaround',
-                name: '`mcp-abap://guide/workaround/field-catalog`',
-                page: 'field-catalog',
-              },
-            ],
-            inScript: true,
-          },
-          {
-            text: 'For settings computed by standard logic, such as factory-calendar dates and number range levels, follow the customizing workaround in a script. The script creates, activates and deletes a helper class on the SAP system.',
-            needs: [
-              {
-                kind: 'workaround',
-                name: '`mcp-abap://guide/workaround/customizing`',
-                page: 'customizing',
-              },
-              { kind: 'system', system: 'onprem' },
-            ],
-            inScript: true,
-          },
-        ],
-        answer:
-          'Give the field definition, the lineage with source lines, the selection keys, and the values observed in the stated system and client. Identify any metadata, computed values or client settings that still need evidence.',
-        tools: [
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetDdicFields`',
-              tool: 'GetDdicFields',
-            },
-          },
-          { need: { kind: 'tool', name: '`GetDdl`', tool: 'GetDdl' } },
-          { need: { kind: 'tool', name: '`GetTable`', tool: 'GetTable' } },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetStructure`',
-              tool: 'GetStructure',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetDataElement`',
-              tool: 'GetDataElement',
-            },
-          },
-          { need: { kind: 'tool', name: '`GetDomain`', tool: 'GetDomain' } },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetWhereUsed`',
-              tool: 'GetWhereUsed',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`SearchSource`',
-              tool: 'SearchSource',
-            },
-          },
-          {
-            need: { kind: 'tool', name: '`GetSqlQuery`', tool: 'GetSqlQuery' },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetTableContents`',
-              tool: 'GetTableContents',
-            },
-          },
-        ],
-      },
-      {
-        name: 'usecase/analytics/authorization-analysis',
-        group: 'analytics',
-        description:
-          'Use case (analytics): Find ABAP authorization checks and CDS access controls, and identify the evidence needed to verify effective access.',
-        title: 'Analyze authorization in ABAP and CDS',
-        requires: [
-          {
-            kind: 'anyOf',
-            of: [
-              { kind: 'tool', name: '`SearchSource`', tool: 'SearchSource' },
-              { kind: 'tool', name: '`GetWhereUsed`', tool: 'GetWhereUsed' },
-              { kind: 'tool', name: '`SearchObject`', tool: 'SearchObject' },
-            ],
-          },
-        ],
-        steps: [
-          {
-            text: 'Search the packages in scope for `AUTHORITY-CHECK` and the authorization object name. Include the called function groups, classes and program includes. Before reading, list the unit names: a program’s lists name its forms, events and includes, and a class’s list names its methods. Then read the units that hold the checks by name to trace the checked fields and values, the handling of `sy-subrc`, and the operation each check guards.',
-            needs: [
-              { kind: 'tool', name: '`SearchSource`', tool: 'SearchSource' },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`ListProgramForms`',
-                tool: 'ListProgramForms',
-              },
-              {
-                kind: 'tool',
-                name: '`ListProgramEvents`',
-                tool: 'ListProgramEvents',
-              },
-              {
-                kind: 'tool',
-                name: '`ListClassMethods`',
-                tool: 'ListClassMethods',
-              },
-              {
-                kind: 'tool',
-                name: '`GetIncludesList`',
-                tool: 'GetIncludesList',
-              },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`GetMethodBody`', tool: 'GetMethodBody' },
-              {
-                kind: 'tool',
-                name: '`GetFunctionModuleBody`',
-                tool: 'GetFunctionModuleBody',
-              },
-              { kind: 'tool', name: '`GetEventBody`', tool: 'GetEventBody' },
-              { kind: 'tool', name: '`GetFormBody`', tool: 'GetFormBody' },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Use where-used on an authorization field (`AUTH`) to find code that uses the field. Check which object types the search covered. For one using object, request its usage lines with `in_object` where SAP serves them.',
-            needs: [
-              { kind: 'tool', name: '`GetWhereUsed`', tool: 'GetWhereUsed' },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For CDS, search the package source for `@AccessControl.authorizationCheck` and read the relevant CDS definition. Search the repository for access-control objects (`DCLS/DL`) and relate the candidates to the entity using where-used evidence.',
-            needs: [
-              { kind: 'tool', name: '`SearchSource`', tool: 'SearchSource' },
-              { kind: 'tool', name: '`GetDdl`', tool: 'GetDdl' },
-              { kind: 'tool', name: '`SearchObject`', tool: 'SearchObject' },
-              { kind: 'tool', name: '`GetWhereUsed`', tool: 'GetWhereUsed' },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'When the DCL definition is available in version history, list the access-control versions and read the relevant version by its content URI. Check the version before citing its grant conditions, field mappings and PFCG aspects.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`GetObjectVersions`',
-                tool: 'GetObjectVersions',
-              },
-              {
-                kind: 'tool',
-                name: '`GetObjectVersionSource`',
-                tool: 'GetObjectVersionSource',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'No tool of this server reads user roles or assignments directly. Where data tools are served, they may be able to read tables such as `AGR_USERS`. To confirm effective access, obtain the relevant role authorizations and assignments from an administrator, plus a test or authorization trace for the same user, client, entry point, operation and business values. Ask for the active DCL source if its rules could not be verified.',
-            callable: true,
-          },
-        ],
-        answer:
-          'Give each check or access-control rule with its object, source location, checked fields and values, and the operation or rows it governs. State what the code establishes and what evidence is still needed to confirm effective access.',
-        tools: [
-          {
-            need: {
-              kind: 'tool',
-              name: '`SearchSource`',
-              tool: 'SearchSource',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetWhereUsed`',
-              tool: 'GetWhereUsed',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`SearchObject`',
-              tool: 'SearchObject',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ListProgramForms`',
-              tool: 'ListProgramForms',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ListProgramEvents`',
-              tool: 'ListProgramEvents',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ListClassMethods`',
-              tool: 'ListClassMethods',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetIncludesList`',
-              tool: 'GetIncludesList',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetSourcePart`',
-              tool: 'GetSourcePart',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetMethodBody`',
-              tool: 'GetMethodBody',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetFunctionModuleBody`',
-              tool: 'GetFunctionModuleBody',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetEventBody`',
-              tool: 'GetEventBody',
-            },
-          },
-          {
-            need: { kind: 'tool', name: '`GetFormBody`', tool: 'GetFormBody' },
-          },
-          { need: { kind: 'tool', name: '`GetDdl`', tool: 'GetDdl' } },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetObjectVersions`',
-              tool: 'GetObjectVersions',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetObjectVersionSource`',
-              tool: 'GetObjectVersionSource',
-            },
-          },
-        ],
-      },
-      {
-        name: 'usecase/analytics/quality-and-readiness',
-        group: 'analytics',
-        description:
-          'Use case (analytics): Run or read ABAP Test Cockpit checks, triage findings, and assess migration or clean-core readiness.',
-        title: 'Assess quality and migration readiness',
-        requires: [
-          {
-            kind: 'anyOf',
-            of: [
-              { kind: 'tool', name: '`RunATC`', tool: 'RunATC' },
-              {
-                kind: 'tool',
-                name: '`GetATCFindings`',
-                tool: 'GetATCFindings',
-              },
-              {
-                kind: 'tool',
-                name: '`ListATCResults`',
-                tool: 'ListATCResults',
-              },
-              { kind: 'tool', name: '`GetATCResult`', tool: 'GetATCResult' },
-            ],
-          },
-        ],
-        steps: [
-          {
-            text: 'For a fresh ATC assessment, identify the objects or packages and agree on the check variant for the target release or clean-core policy. Run that variant and keep the worklist ID and any limit on findings.',
-            needs: [{ kind: 'tool', name: '`RunATC`', tool: 'RunATC' }],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'If the run returned a run ID, check its status before drawing conclusions from the worklist.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`GetATCRunStatus`',
-                tool: 'GetATCRunStatus',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Read the findings when you have a worklist ID, whether the run was started here or supplied by the user.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`GetATCFindings`',
-                tool: 'GetATCFindings',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For a stored result, find the matching run by creator and age and note the display ID. Verify that the result covers the requested scope, variant and baseline before drawing conclusions.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`ListATCResults`',
-                tool: 'ListATCResults',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Read the stored result by display ID and use its priorities and source locations to triage the findings.',
-            needs: [
-              { kind: 'tool', name: '`GetATCResult`', tool: 'GetATCResult' },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Read the source at representative finding locations. Group findings by check and shared cause, and identify which ones block the target, such as a dependency on an unreleased API or a changed data model.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`GetSourcePart`',
-                    tool: 'GetSourcePart',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`GetSourcePart`',
-                    tool: 'GetSourcePart',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`GetSourcePart`',
-                    tool: 'GetSourcePart',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`GetSourcePart`',
-                    tool: 'GetSourcePart',
-                  },
-                  { kind: 'tool', name: '`GetDdl`', tool: 'GetDdl' },
-                ],
-              },
-            ],
-            see: [
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`GetDdl`', tool: 'GetDdl' },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-        ],
-        answer:
-          'Report the scope, variant, run or result ID, priorities, and remaining blockers with source evidence and remediation. State which target requirements the checks covered and where coverage, stale results or a findings cap limit the readiness assessment.',
-        tools: [
-          { need: { kind: 'tool', name: '`RunATC`', tool: 'RunATC' } },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetATCFindings`',
-              tool: 'GetATCFindings',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ListATCResults`',
-              tool: 'ListATCResults',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetATCResult`',
-              tool: 'GetATCResult',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetATCRunStatus`',
-              tool: 'GetATCRunStatus',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetSourcePart`',
-              tool: 'GetSourcePart',
-            },
-          },
-          { need: { kind: 'tool', name: '`GetDdl`', tool: 'GetDdl' } },
-        ],
-      },
-      {
-        name: 'usecase/development/change-activate',
-        group: 'development',
-        description:
-          'Use case (development): Create or change code and data definitions, check and activate them, and maintain class tests.',
-        title: 'Change an object and activate it',
-        requires: [
-          {
-            kind: 'anyOf',
-            of: [
-              { kind: 'tool', name: '`CreateClass`', tool: 'CreateClass' },
-              { kind: 'tool', name: '`UpdateClass`', tool: 'UpdateClass' },
-              { kind: 'tool', name: '`CheckClass`', tool: 'CheckClass' },
-              {
-                kind: 'tool',
-                name: '`CreateInterface`',
-                tool: 'CreateInterface',
-              },
-              {
-                kind: 'tool',
-                name: '`UpdateInterface`',
-                tool: 'UpdateInterface',
-              },
-              {
-                kind: 'tool',
-                name: '`CheckInterface`',
-                tool: 'CheckInterface',
-              },
-              { kind: 'tool', name: '`CreateProgram`', tool: 'CreateProgram' },
-              { kind: 'tool', name: '`UpdateProgram`', tool: 'UpdateProgram' },
-              { kind: 'tool', name: '`CheckProgram`', tool: 'CheckProgram' },
-              { kind: 'tool', name: '`CreateInclude`', tool: 'CreateInclude' },
-              { kind: 'tool', name: '`UpdateInclude`', tool: 'UpdateInclude' },
-              {
-                kind: 'tool',
-                name: '`CreateFunctionModule`',
-                tool: 'CreateFunctionModule',
-              },
-              {
-                kind: 'tool',
-                name: '`UpdateFunctionModule`',
-                tool: 'UpdateFunctionModule',
-              },
-              {
-                kind: 'tool',
-                name: '`CheckFunctionModule`',
-                tool: 'CheckFunctionModule',
-              },
-              { kind: 'tool', name: '`CreateTable`', tool: 'CreateTable' },
-              { kind: 'tool', name: '`UpdateTable`', tool: 'UpdateTable' },
-              { kind: 'tool', name: '`CheckTable`', tool: 'CheckTable' },
-              {
-                kind: 'tool',
-                name: '`CreateStructure`',
-                tool: 'CreateStructure',
-              },
-              {
-                kind: 'tool',
-                name: '`UpdateStructure`',
-                tool: 'UpdateStructure',
-              },
-              {
-                kind: 'tool',
-                name: '`CheckStructure`',
-                tool: 'CheckStructure',
-              },
-              {
-                kind: 'tool',
-                name: '`CreateDataElement`',
-                tool: 'CreateDataElement',
-              },
-              {
-                kind: 'tool',
-                name: '`UpdateDataElement`',
-                tool: 'UpdateDataElement',
-              },
-              {
-                kind: 'tool',
-                name: '`CheckDataElement`',
-                tool: 'CheckDataElement',
-              },
-              { kind: 'tool', name: '`CreateDomain`', tool: 'CreateDomain' },
-              { kind: 'tool', name: '`UpdateDomain`', tool: 'UpdateDomain' },
-              { kind: 'tool', name: '`CheckDomain`', tool: 'CheckDomain' },
-              { kind: 'tool', name: '`CreateDdl`', tool: 'CreateDdl' },
-              { kind: 'tool', name: '`UpdateDdl`', tool: 'UpdateDdl' },
-              { kind: 'tool', name: '`CheckDdl`', tool: 'CheckDdl' },
-              {
-                kind: 'tool',
-                name: '`CreateBehaviorDefinition`',
-                tool: 'CreateBehaviorDefinition',
-              },
-              {
-                kind: 'tool',
-                name: '`UpdateBehaviorDefinition`',
-                tool: 'UpdateBehaviorDefinition',
-              },
-              {
-                kind: 'tool',
-                name: '`CheckBehaviorDefinition`',
-                tool: 'CheckBehaviorDefinition',
-              },
-            ],
-          },
-          { kind: 'tool', name: '`ActivateObjects`', tool: 'ActivateObjects' },
-        ],
-        steps: [
-          {
-            text: "Read what changes by its name — a method's declaration or implementation, an event, a form, a function module's parameters or source, each alone (the lists name them with their lines; a large unit in a range of those lines) —, another part by its address with the part read, or the whole object where the change spans it; its group's tool hint says what is activated together.",
-            see: [
-              {
-                kind: 'tool',
-                name: '`ListClassMethods`',
-                tool: 'ListClassMethods',
-              },
-              {
-                kind: 'tool',
-                name: '`ListProgramEvents`',
-                tool: 'ListProgramEvents',
-              },
-              {
-                kind: 'tool',
-                name: '`ListProgramForms`',
-                tool: 'ListProgramForms',
-              },
-              {
-                kind: 'tool',
-                name: '`GetMethodSignature`',
-                tool: 'GetMethodSignature',
-              },
-              { kind: 'tool', name: '`GetMethodBody`', tool: 'GetMethodBody' },
-              { kind: 'tool', name: '`GetEventBody`', tool: 'GetEventBody' },
-              { kind: 'tool', name: '`GetFormBody`', tool: 'GetFormBody' },
-              {
-                kind: 'tool',
-                name: '`GetFunctionModuleBody`',
-                tool: 'GetFunctionModuleBody',
-              },
-              {
-                kind: 'tool',
-                name: '`GetFunctionModuleSignature`',
-                tool: 'GetFunctionModuleSignature',
-              },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`GetClass`', tool: 'GetClass' },
-              { kind: 'tool', name: '`GetInterface`', tool: 'GetInterface' },
-              { kind: 'tool', name: '`GetProgram`', tool: 'GetProgram' },
-              { kind: 'tool', name: '`GetInclude`', tool: 'GetInclude' },
-              {
-                kind: 'tool',
-                name: '`GetFunctionModule`',
-                tool: 'GetFunctionModule',
-              },
-              { kind: 'tool', name: '`GetDdl`', tool: 'GetDdl' },
-              {
-                kind: 'tool',
-                name: '`GetBehaviorDefinition`',
-                tool: 'GetBehaviorDefinition',
-              },
-              { kind: 'tool', name: '`GetTable`', tool: 'GetTable' },
-              { kind: 'tool', name: '`GetStructure`', tool: 'GetStructure' },
-              {
-                kind: 'tool',
-                name: '`GetDataElement`',
-                tool: 'GetDataElement',
-              },
-              { kind: 'tool', name: '`GetDomain`', tool: 'GetDomain' },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/class-interface`',
-                group: 'class-interface',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/program-include`',
-                group: 'program-include',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/function`',
-                group: 'function',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/cds`',
-                group: 'cds',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/ddic`',
-                group: 'ddic',
-              },
-            ],
-            callable: true,
-          },
-          {
-            text: 'Find an open transport request of the task, or create one; a local object needs none.',
-            see: [
-              {
-                kind: 'tool',
-                name: '`ListTransports`',
-                tool: 'ListTransports',
-              },
-              {
-                kind: 'tool',
-                name: '`CreateTransport`',
-                tool: 'CreateTransport',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/transport`',
-                group: 'transport',
-              },
-            ],
-            callable: true,
-          },
-          {
-            text: 'For a class, interface, program, include or function module, choose the create, update and check tools for its type. Check an include through its containing program or function group.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  { kind: 'tool', name: '`CreateClass`', tool: 'CreateClass' },
-                  { kind: 'tool', name: '`UpdateClass`', tool: 'UpdateClass' },
-                  { kind: 'tool', name: '`CheckClass`', tool: 'CheckClass' },
-                  {
-                    kind: 'tool',
-                    name: '`CreateInterface`',
-                    tool: 'CreateInterface',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`UpdateInterface`',
-                    tool: 'UpdateInterface',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`CheckInterface`',
-                    tool: 'CheckInterface',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`CreateProgram`',
-                    tool: 'CreateProgram',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`UpdateProgram`',
-                    tool: 'UpdateProgram',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`CheckProgram`',
-                    tool: 'CheckProgram',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`CreateInclude`',
-                    tool: 'CreateInclude',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`UpdateInclude`',
-                    tool: 'UpdateInclude',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`CreateFunctionModule`',
-                    tool: 'CreateFunctionModule',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`UpdateFunctionModule`',
-                    tool: 'UpdateFunctionModule',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`CheckFunctionModule`',
-                    tool: 'CheckFunctionModule',
-                  },
-                ],
-              },
-            ],
-            see: [
-              { kind: 'tool', name: '`CreateClass`', tool: 'CreateClass' },
-              { kind: 'tool', name: '`UpdateClass`', tool: 'UpdateClass' },
-              { kind: 'tool', name: '`CheckClass`', tool: 'CheckClass' },
-              {
-                kind: 'tool',
-                name: '`CreateInterface`',
-                tool: 'CreateInterface',
-              },
-              {
-                kind: 'tool',
-                name: '`UpdateInterface`',
-                tool: 'UpdateInterface',
-              },
-              {
-                kind: 'tool',
-                name: '`CheckInterface`',
-                tool: 'CheckInterface',
-              },
-              { kind: 'tool', name: '`CreateProgram`', tool: 'CreateProgram' },
-              { kind: 'tool', name: '`UpdateProgram`', tool: 'UpdateProgram' },
-              { kind: 'tool', name: '`CheckProgram`', tool: 'CheckProgram' },
-              { kind: 'tool', name: '`CreateInclude`', tool: 'CreateInclude' },
-              { kind: 'tool', name: '`UpdateInclude`', tool: 'UpdateInclude' },
-              {
-                kind: 'tool',
-                name: '`CreateFunctionModule`',
-                tool: 'CreateFunctionModule',
-              },
-              {
-                kind: 'tool',
-                name: '`UpdateFunctionModule`',
-                tool: 'UpdateFunctionModule',
-              },
-              {
-                kind: 'tool',
-                name: '`CheckFunctionModule`',
-                tool: 'CheckFunctionModule',
-              },
-              {
-                kind: 'tool',
-                name: '`GetMainPrograms`',
-                tool: 'GetMainPrograms',
-              },
-              {
-                kind: 'tool',
-                name: '`CheckFunctionGroup`',
-                tool: 'CheckFunctionGroup',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For a table, structure, data element or domain, choose the create, update and check tools for its type.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  { kind: 'tool', name: '`CreateTable`', tool: 'CreateTable' },
-                  { kind: 'tool', name: '`UpdateTable`', tool: 'UpdateTable' },
-                  { kind: 'tool', name: '`CheckTable`', tool: 'CheckTable' },
-                  {
-                    kind: 'tool',
-                    name: '`CreateStructure`',
-                    tool: 'CreateStructure',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`UpdateStructure`',
-                    tool: 'UpdateStructure',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`CheckStructure`',
-                    tool: 'CheckStructure',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`CreateDataElement`',
-                    tool: 'CreateDataElement',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`UpdateDataElement`',
-                    tool: 'UpdateDataElement',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`CheckDataElement`',
-                    tool: 'CheckDataElement',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`CreateDomain`',
-                    tool: 'CreateDomain',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`UpdateDomain`',
-                    tool: 'UpdateDomain',
-                  },
-                  { kind: 'tool', name: '`CheckDomain`', tool: 'CheckDomain' },
-                ],
-              },
-            ],
-            see: [
-              { kind: 'tool', name: '`CreateTable`', tool: 'CreateTable' },
-              { kind: 'tool', name: '`UpdateTable`', tool: 'UpdateTable' },
-              { kind: 'tool', name: '`CheckTable`', tool: 'CheckTable' },
-              {
-                kind: 'tool',
-                name: '`CreateStructure`',
-                tool: 'CreateStructure',
-              },
-              {
-                kind: 'tool',
-                name: '`UpdateStructure`',
-                tool: 'UpdateStructure',
-              },
-              {
-                kind: 'tool',
-                name: '`CheckStructure`',
-                tool: 'CheckStructure',
-              },
-              {
-                kind: 'tool',
-                name: '`CreateDataElement`',
-                tool: 'CreateDataElement',
-              },
-              {
-                kind: 'tool',
-                name: '`UpdateDataElement`',
-                tool: 'UpdateDataElement',
-              },
-              {
-                kind: 'tool',
-                name: '`CheckDataElement`',
-                tool: 'CheckDataElement',
-              },
-              { kind: 'tool', name: '`CreateDomain`', tool: 'CreateDomain' },
-              { kind: 'tool', name: '`UpdateDomain`', tool: 'UpdateDomain' },
-              { kind: 'tool', name: '`CheckDomain`', tool: 'CheckDomain' },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For a CDS view or behavior definition, choose the create, update and check tools for its type.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  { kind: 'tool', name: '`CreateDdl`', tool: 'CreateDdl' },
-                  { kind: 'tool', name: '`UpdateDdl`', tool: 'UpdateDdl' },
-                  { kind: 'tool', name: '`CheckDdl`', tool: 'CheckDdl' },
-                  {
-                    kind: 'tool',
-                    name: '`CreateBehaviorDefinition`',
-                    tool: 'CreateBehaviorDefinition',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`UpdateBehaviorDefinition`',
-                    tool: 'UpdateBehaviorDefinition',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`CheckBehaviorDefinition`',
-                    tool: 'CheckBehaviorDefinition',
-                  },
-                ],
-              },
-            ],
-            see: [
-              { kind: 'tool', name: '`CreateDdl`', tool: 'CreateDdl' },
-              { kind: 'tool', name: '`UpdateDdl`', tool: 'UpdateDdl' },
-              { kind: 'tool', name: '`CheckDdl`', tool: 'CheckDdl' },
-              {
-                kind: 'tool',
-                name: '`CreateBehaviorDefinition`',
-                tool: 'CreateBehaviorDefinition',
-              },
-              {
-                kind: 'tool',
-                name: '`UpdateBehaviorDefinition`',
-                tool: 'UpdateBehaviorDefinition',
-              },
-              {
-                kind: 'tool',
-                name: '`CheckBehaviorDefinition`',
-                tool: 'CheckBehaviorDefinition',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Call by call: create the object if new, save the change with activation disabled where the tool offers it, check the inactive version and activate related objects together. Stop before activation if the write or check fails.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`ActivateObjects`',
-                tool: 'ActivateObjects',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For the same create, write, check and activation sequence in one script, use the tools linked above and stop at the first failed operation.',
-            needs: [
-              { kind: 'tool', name: '`RunScript`', tool: 'RunScript' },
-              {
-                kind: 'tool',
-                name: '`ActivateObjects`',
-                tool: 'ActivateObjects',
-              },
-            ],
-            inScript: true,
-          },
-          {
-            text: 'Add or update local ABAP Unit tests of a class from their source.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`CreateUnitTest`',
-                tool: 'CreateUnitTest',
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`UpdateUnitTest`',
-                tool: 'UpdateUnitTest',
-              },
-              {
-                kind: 'tool',
-                name: '`ActivateObjects`',
-                tool: 'ActivateObjects',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Run the unit tests of what you changed and of its users, using the runner for each class, program or function module. If the run returns a test run ID, read its result by that ID.',
-            needs: [
-              { kind: 'tool', name: '`RunUnitTest`', tool: 'RunUnitTest' },
-              {
-                kind: 'tool',
-                name: '`GetUnitTestResult`',
-                tool: 'GetUnitTestResult',
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`RunProgramUnitTest`',
-                tool: 'RunProgramUnitTest',
-              },
-              {
-                kind: 'tool',
-                name: '`RunFunctionModuleUnitTest`',
-                tool: 'RunFunctionModuleUnitTest',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-        ],
-        answer:
-          'What changed (object and part), the transport request, the check and activation results, the test results; on a failure, the failed step and its message as returned.',
-        tools: [
-          {
-            need: { kind: 'tool', name: '`CreateClass`', tool: 'CreateClass' },
-          },
-          {
-            need: { kind: 'tool', name: '`UpdateClass`', tool: 'UpdateClass' },
-          },
-          { need: { kind: 'tool', name: '`CheckClass`', tool: 'CheckClass' } },
-          {
-            need: {
-              kind: 'tool',
-              name: '`CreateInterface`',
-              tool: 'CreateInterface',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`UpdateInterface`',
-              tool: 'UpdateInterface',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`CheckInterface`',
-              tool: 'CheckInterface',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`CreateProgram`',
-              tool: 'CreateProgram',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`UpdateProgram`',
-              tool: 'UpdateProgram',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`CheckProgram`',
-              tool: 'CheckProgram',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`CreateInclude`',
-              tool: 'CreateInclude',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`UpdateInclude`',
-              tool: 'UpdateInclude',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`CreateFunctionModule`',
-              tool: 'CreateFunctionModule',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`UpdateFunctionModule`',
-              tool: 'UpdateFunctionModule',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`CheckFunctionModule`',
-              tool: 'CheckFunctionModule',
-            },
-          },
-          {
-            need: { kind: 'tool', name: '`CreateTable`', tool: 'CreateTable' },
-          },
-          {
-            need: { kind: 'tool', name: '`UpdateTable`', tool: 'UpdateTable' },
-          },
-          { need: { kind: 'tool', name: '`CheckTable`', tool: 'CheckTable' } },
-          {
-            need: {
-              kind: 'tool',
-              name: '`CreateStructure`',
-              tool: 'CreateStructure',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`UpdateStructure`',
-              tool: 'UpdateStructure',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`CheckStructure`',
-              tool: 'CheckStructure',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`CreateDataElement`',
-              tool: 'CreateDataElement',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`UpdateDataElement`',
-              tool: 'UpdateDataElement',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`CheckDataElement`',
-              tool: 'CheckDataElement',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`CreateDomain`',
-              tool: 'CreateDomain',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`UpdateDomain`',
-              tool: 'UpdateDomain',
-            },
-          },
-          {
-            need: { kind: 'tool', name: '`CheckDomain`', tool: 'CheckDomain' },
-          },
-          { need: { kind: 'tool', name: '`CreateDdl`', tool: 'CreateDdl' } },
-          { need: { kind: 'tool', name: '`UpdateDdl`', tool: 'UpdateDdl' } },
-          { need: { kind: 'tool', name: '`CheckDdl`', tool: 'CheckDdl' } },
-          {
-            need: {
-              kind: 'tool',
-              name: '`CreateBehaviorDefinition`',
-              tool: 'CreateBehaviorDefinition',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`UpdateBehaviorDefinition`',
-              tool: 'UpdateBehaviorDefinition',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`CheckBehaviorDefinition`',
-              tool: 'CheckBehaviorDefinition',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ActivateObjects`',
-              tool: 'ActivateObjects',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ListClassMethods`',
-              tool: 'ListClassMethods',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ListProgramEvents`',
-              tool: 'ListProgramEvents',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ListProgramForms`',
-              tool: 'ListProgramForms',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetMethodSignature`',
-              tool: 'GetMethodSignature',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetMethodBody`',
-              tool: 'GetMethodBody',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetEventBody`',
-              tool: 'GetEventBody',
-            },
-          },
-          {
-            need: { kind: 'tool', name: '`GetFormBody`', tool: 'GetFormBody' },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetFunctionModuleBody`',
-              tool: 'GetFunctionModuleBody',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetFunctionModuleSignature`',
-              tool: 'GetFunctionModuleSignature',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetSourcePart`',
-              tool: 'GetSourcePart',
-            },
-          },
-          { need: { kind: 'tool', name: '`GetClass`', tool: 'GetClass' } },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetInterface`',
-              tool: 'GetInterface',
-            },
-          },
-          { need: { kind: 'tool', name: '`GetProgram`', tool: 'GetProgram' } },
-          { need: { kind: 'tool', name: '`GetInclude`', tool: 'GetInclude' } },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetFunctionModule`',
-              tool: 'GetFunctionModule',
-            },
-          },
-          { need: { kind: 'tool', name: '`GetDdl`', tool: 'GetDdl' } },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetBehaviorDefinition`',
-              tool: 'GetBehaviorDefinition',
-            },
-          },
-          { need: { kind: 'tool', name: '`GetTable`', tool: 'GetTable' } },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetStructure`',
-              tool: 'GetStructure',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetDataElement`',
-              tool: 'GetDataElement',
-            },
-          },
-          { need: { kind: 'tool', name: '`GetDomain`', tool: 'GetDomain' } },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ListTransports`',
-              tool: 'ListTransports',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`CreateTransport`',
-              tool: 'CreateTransport',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetMainPrograms`',
-              tool: 'GetMainPrograms',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`CheckFunctionGroup`',
-              tool: 'CheckFunctionGroup',
-            },
-          },
-          { need: { kind: 'tool', name: '`RunScript`', tool: 'RunScript' } },
-          {
-            need: {
-              kind: 'tool',
-              name: '`CreateUnitTest`',
-              tool: 'CreateUnitTest',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`UpdateUnitTest`',
-              tool: 'UpdateUnitTest',
-            },
-          },
-          {
-            need: { kind: 'tool', name: '`RunUnitTest`', tool: 'RunUnitTest' },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetUnitTestResult`',
-              tool: 'GetUnitTestResult',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`RunProgramUnitTest`',
-              tool: 'RunProgramUnitTest',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`RunFunctionModuleUnitTest`',
-              tool: 'RunFunctionModuleUnitTest',
-            },
-          },
-        ],
-      },
-      {
-        name: 'usecase/development/create-rap',
-        group: 'development',
-        description:
-          'Use case (development): Create a RAP business object end to end: table, CDS views, behavior, service definition and binding, published.',
-        title: 'Create a RAP business object and its service',
-        requires: [
-          {
-            kind: 'tool',
-            name: '`CreateBehaviorDefinition`',
-            tool: 'CreateBehaviorDefinition',
-          },
-          {
-            kind: 'tool',
-            name: '`CreateServiceDefinition`',
-            tool: 'CreateServiceDefinition',
-          },
-          {
-            kind: 'tool',
-            name: '`CreateServiceBinding`',
-            tool: 'CreateServiceBinding',
-          },
-          { kind: 'tool', name: '`ActivateObjects`', tool: 'ActivateObjects' },
-        ],
-        steps: [
-          {
-            text: 'Find an open workbench request or create one. Use the same request for each transportable object.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`ListTransports`',
-                    tool: 'ListTransports',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`CreateTransport`',
-                    tool: 'CreateTransport',
-                  },
-                ],
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`ListTransports`',
-                tool: 'ListTransports',
-              },
-              {
-                kind: 'tool',
-                name: '`CreateTransport`',
-                tool: 'CreateTransport',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Create the table and write its DDL, then activate the table. Create the CDS views over it and save their source with `activate: false`.',
-            needs: [
-              { kind: 'tool', name: '`CreateTable`', tool: 'CreateTable' },
-              { kind: 'tool', name: '`UpdateTable`', tool: 'UpdateTable' },
-              { kind: 'tool', name: '`CreateDdl`', tool: 'CreateDdl' },
-              { kind: 'tool', name: '`UpdateDdl`', tool: 'UpdateDdl' },
-              {
-                kind: 'tool',
-                name: '`ActivateObjects`',
-                tool: 'ActivateObjects',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Create the behavior definition for the root CDS entity, then update the definition to write its source. Set `activate: false` when creating and when updating the behavior definition. Create the behavior implementation class, then write its main source with `FOR BEHAVIOR OF` to bind it to the definition.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`CreateBehaviorDefinition`',
-                tool: 'CreateBehaviorDefinition',
-              },
-              {
-                kind: 'tool',
-                name: '`UpdateBehaviorDefinition`',
-                tool: 'UpdateBehaviorDefinition',
-              },
-              {
-                kind: 'tool',
-                name: '`CreateBehaviorImplementation`',
-                tool: 'CreateBehaviorImplementation',
-              },
-              { kind: 'tool', name: '`UpdateClass`', tool: 'UpdateClass' },
-            ],
-            see: [
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/ddic`',
-                group: 'ddic',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/cds`',
-                group: 'cds',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/rap`',
-                group: 'rap',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Activate the CDS views, the behavior definition and its class together in one activation.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`ActivateObjects`',
-                tool: 'ActivateObjects',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Create the service definition with the source that exposes the views, and activate it.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`CreateServiceDefinition`',
-                tool: 'CreateServiceDefinition',
-              },
-              {
-                kind: 'tool',
-                name: '`ActivateObjects`',
-                tool: 'ActivateObjects',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'List the binding types and validate the binding. Create the binding for the service definition, then activate it.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`ListServiceBindingTypes`',
-                tool: 'ListServiceBindingTypes',
-              },
-              {
-                kind: 'tool',
-                name: '`ValidateServiceBinding`',
-                tool: 'ValidateServiceBinding',
-              },
-              {
-                kind: 'tool',
-                name: '`CreateServiceBinding`',
-                tool: 'CreateServiceBinding',
-              },
-              {
-                kind: 'tool',
-                name: '`ActivateServiceBinding`',
-                tool: 'ActivateServiceBinding',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Activation does not publish the service: publish it by updating the binding with the publication state `published`.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`UpdateServiceBinding`',
-                tool: 'UpdateServiceBinding',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Read the service binding URL after publication.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`GetServiceBindingPreviewUrl`',
-                tool: 'GetServiceBindingPreviewUrl',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Use one script per stage for the sequence above. Stop at the first failure and report the messages returned by the failed operation.',
-            needs: [
-              { kind: 'tool', name: '`RunScript`', tool: 'RunScript' },
-              {
-                kind: 'tool',
-                name: '`ActivateObjects`',
-                tool: 'ActivateObjects',
-              },
-            ],
-            inScript: true,
-          },
-        ],
-        answer:
-          'The objects created, in order, with their activation result; the service binding, whether it is published, and its URL; on a failure, the stage, the object and the message as returned.',
-        tools: [
-          {
-            need: {
-              kind: 'tool',
-              name: '`CreateBehaviorDefinition`',
-              tool: 'CreateBehaviorDefinition',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`CreateServiceDefinition`',
-              tool: 'CreateServiceDefinition',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`CreateServiceBinding`',
-              tool: 'CreateServiceBinding',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ActivateObjects`',
-              tool: 'ActivateObjects',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ListTransports`',
-              tool: 'ListTransports',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`CreateTransport`',
-              tool: 'CreateTransport',
-            },
-          },
-          {
-            need: { kind: 'tool', name: '`CreateTable`', tool: 'CreateTable' },
-          },
-          {
-            need: { kind: 'tool', name: '`UpdateTable`', tool: 'UpdateTable' },
-          },
-          { need: { kind: 'tool', name: '`CreateDdl`', tool: 'CreateDdl' } },
-          { need: { kind: 'tool', name: '`UpdateDdl`', tool: 'UpdateDdl' } },
-          {
-            need: {
-              kind: 'tool',
-              name: '`UpdateBehaviorDefinition`',
-              tool: 'UpdateBehaviorDefinition',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`CreateBehaviorImplementation`',
-              tool: 'CreateBehaviorImplementation',
-            },
-          },
-          {
-            need: { kind: 'tool', name: '`UpdateClass`', tool: 'UpdateClass' },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ListServiceBindingTypes`',
-              tool: 'ListServiceBindingTypes',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ValidateServiceBinding`',
-              tool: 'ValidateServiceBinding',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ActivateServiceBinding`',
-              tool: 'ActivateServiceBinding',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`UpdateServiceBinding`',
-              tool: 'UpdateServiceBinding',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetServiceBindingPreviewUrl`',
-              tool: 'GetServiceBindingPreviewUrl',
-            },
-          },
-          { need: { kind: 'tool', name: '`RunScript`', tool: 'RunScript' } },
-        ],
-      },
-      {
-        name: 'usecase/development/run-code',
-        group: 'development',
-        description:
-          'Use case (development): Run a class, report, function module or sequence and read its output.',
-        title: 'Run code',
-        requires: [
-          {
-            kind: 'anyOf',
-            of: [
-              {
-                kind: 'tool',
-                name: '`RuntimeRunClass`',
-                tool: 'RuntimeRunClass',
-              },
-              {
-                kind: 'tool',
-                name: '`RuntimeRunProgram`',
-                tool: 'RuntimeRunProgram',
-              },
-            ],
-          },
-        ],
-        steps: [
-          {
-            text: 'A class that implements if_oo_adt_classrun: run it and read its console output.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`RuntimeRunClass`',
-                tool: 'RuntimeRunClass',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'A report without selection values: run it and read its list output.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`RuntimeRunProgram`',
-                tool: 'RuntimeRunProgram',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For a function module or a report with selection values, use the helper class and pass the inputs there.',
-            needs: [
-              {
-                kind: 'workaround',
-                name: '`mcp-abap://guide/workaround/helper-class`',
-                page: 'helper-class',
-              },
-            ],
-            callable: true,
-          },
-          {
-            text: 'For a sequence, identify which calls share state or a commit, then follow the run-sequence workaround for that case.',
-            needs: [
-              {
-                kind: 'workaround',
-                name: '`mcp-abap://guide/workaround/run-sequence`',
-                page: 'run-sequence',
-              },
-            ],
-            callable: true,
-          },
-          {
-            text: 'When a run fails with a short dump, list the matching dumps and capture the ID.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`RuntimeListFeeds`',
-                tool: 'RuntimeListFeeds',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Read the matching dump by its ID to identify the exception and failing line.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`RuntimeGetDumpById`',
-                tool: 'RuntimeGetDumpById',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-        ],
-        answer:
-          'What ran, with which inputs; its output as returned, not reinterpreted; on a failure, the message or the dump ID.',
-        tools: [
-          {
-            need: {
-              kind: 'tool',
-              name: '`RuntimeRunClass`',
-              tool: 'RuntimeRunClass',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`RuntimeRunProgram`',
-              tool: 'RuntimeRunProgram',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`RuntimeListFeeds`',
-              tool: 'RuntimeListFeeds',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`RuntimeGetDumpById`',
-              tool: 'RuntimeGetDumpById',
-            },
-          },
-        ],
-      },
-      {
-        name: 'usecase/development/prepare-transport',
-        group: 'development',
-        description:
-          'Use case (development): Assemble or audit a transport request and its tasks, repository objects and customizing keys.',
-        title: 'Prepare a transport for handoff',
-        requires: [
-          { kind: 'tool', name: '`GetTransport`', tool: 'GetTransport' },
-          {
-            kind: 'tool',
-            name: '`ReadTransportObjects`',
-            tool: 'ReadTransportObjects',
-          },
-        ],
-        steps: [
-          {
-            text: 'Find the relevant user’s modifiable requests. Confirm the intended target and whether this change belongs in a workbench or customizing request.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`ListTransports`',
-                tool: 'ListTransports',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Read the request and task metadata and list their objects. Check status and ownership, identify the task that holds each entry, and compare the inventory with the intended change and its dependencies.',
-            needs: [
-              { kind: 'tool', name: '`GetTransport`', tool: 'GetTransport' },
-              {
-                kind: 'tool',
-                name: '`ReadTransportObjects`',
-                tool: 'ReadTransportObjects',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'When the user requests a new transport, create the request with the agreed type, target, description and task type. Record the request and initial task SAP returns.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`CreateTransport`',
-                tool: 'CreateTransport',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'When the user requests a separate task, create it under the request with the agreed owner and task type.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`CreateTransportTask`',
-                tool: 'CreateTransportTask',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Add agreed missing repository objects to the task by their object-directory type and name.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`AddTransportObject`',
-                tool: 'AddTransportObject',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Move agreed entries between tasks by their positions in the source task. Read the object lists again to verify the source and destination after the move.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`MoveTransportObjects`',
-                tool: 'MoveTransportObjects',
-              },
-              {
-                kind: 'tool',
-                name: '`ReadTransportObjects`',
-                tool: 'ReadTransportObjects',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For table entries such as `TABU` or `CDAT`, use the transport-keys workaround to verify which table keys the request and its tasks carry. Flag generic keys and compare their scope with the intended client-dependent changes.',
-            needs: [
-              {
-                kind: 'workaround',
-                name: '`mcp-abap://guide/workaround/transport-keys`',
-                page: 'transport-keys',
-              },
-              { kind: 'system', system: 'onprem' },
-            ],
-            callable: true,
-          },
-        ],
-        answer:
-          'Give the request type, target, request and task IDs, owners, object inventory and verified customizing keys. Flag missing dependencies, open tasks and any keys still to verify before the release and import handoff.',
-        tools: [
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetTransport`',
-              tool: 'GetTransport',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ReadTransportObjects`',
-              tool: 'ReadTransportObjects',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ListTransports`',
-              tool: 'ListTransports',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`CreateTransport`',
-              tool: 'CreateTransport',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`CreateTransportTask`',
-              tool: 'CreateTransportTask',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`AddTransportObject`',
-              tool: 'AddTransportObject',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`MoveTransportObjects`',
-              tool: 'MoveTransportObjects',
-            },
-          },
-        ],
-      },
-      {
-        name: 'usecase/support/debug',
-        group: 'support',
-        description:
-          'Use case (support): Stop in running code and inspect it: breakpoints, listen, run, stack, variables.',
-        title: 'Debug running code',
-        requires: [
-          {
-            kind: 'hint',
-            name: '`mcp-abap://guide/tools/debugger`',
-            group: 'debugger',
-          },
-          {
-            kind: 'tool',
-            name: '`DebugSetBreakpoints`',
-            tool: 'DebugSetBreakpoints',
-          },
-          {
-            kind: 'tool',
-            name: '`DebugStartListener`',
-            tool: 'DebugStartListener',
-          },
-          {
-            kind: 'anyOf',
-            of: [{ kind: 'tool', name: '`DebugWait`', tool: 'DebugWait' }],
-          },
-        ],
-        steps: [
-          {
-            text: 'To reproduce a short dump in an environment where you can rerun the code, start with the failing unit, call stack and input values from the dump. Set a breakpoint before the failure and inspect the values as execution reaches it.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`RuntimeGetDumpById`',
-                tool: 'RuntimeGetDumpById',
-              },
-              {
-                kind: 'tool',
-                name: '`DebugSetBreakpoints`',
-                tool: 'DebugSetBreakpoints',
-              },
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'anyOf',
-                    of: [
-                      {
-                        kind: 'tool',
-                        name: '`RuntimeRunClass`',
-                        tool: 'RuntimeRunClass',
-                      },
-                      {
-                        kind: 'tool',
-                        name: '`RuntimeRunProgram`',
-                        tool: 'RuntimeRunProgram',
-                      },
-                    ],
-                  },
-                  {
-                    kind: 'workaround',
-                    name: '`mcp-abap://guide/workaround/helper-class`',
-                    page: 'helper-class',
-                  },
-                ],
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: "Find the lines to stop at: the lists give a class's methods and a program's events and forms with their include and lines; read the unit by its name to choose the statement — a unit no list names by its address with the part read, the outline naming it —; set the breakpoints there.",
-            needs: [
-              {
-                kind: 'tool',
-                name: '`DebugSetBreakpoints`',
-                tool: 'DebugSetBreakpoints',
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`ListClassMethods`',
-                tool: 'ListClassMethods',
-              },
-              {
-                kind: 'tool',
-                name: '`ListProgramEvents`',
-                tool: 'ListProgramEvents',
-              },
-              {
-                kind: 'tool',
-                name: '`ListProgramForms`',
-                tool: 'ListProgramForms',
-              },
-              { kind: 'tool', name: '`GetMethodBody`', tool: 'GetMethodBody' },
-              { kind: 'tool', name: '`GetEventBody`', tool: 'GetEventBody' },
-              { kind: 'tool', name: '`GetFormBody`', tool: 'GetFormBody' },
-              {
-                kind: 'tool',
-                name: '`GetFunctionModuleBody`',
-                tool: 'GetFunctionModuleBody',
-              },
-              {
-                kind: 'tool',
-                name: '`GetObjectOutline`',
-                tool: 'GetObjectOutline',
-              },
-              {
-                kind: 'tool',
-                name: '`GetObjectOutline`',
-                tool: 'GetObjectOutline',
-              },
-              {
-                kind: 'tool',
-                name: '`GetObjectOutline`',
-                tool: 'GetObjectOutline',
-              },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'In one script: start listening and wait on one session, and start the code on another, without awaiting it first; when it stops, read the stack and the variables that matter, step, then stop the debugger.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`DebugStartListener`',
-                tool: 'DebugStartListener',
-              },
-              { kind: 'tool', name: '`DebugWait`', tool: 'DebugWait' },
-              { kind: 'sessionKeys', keys: 2 },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`RuntimeRunClass`',
-                tool: 'RuntimeRunClass',
-              },
-              {
-                kind: 'tool',
-                name: '`RuntimeRunProgram`',
-                tool: 'RuntimeRunProgram',
-              },
-              { kind: 'tool', name: '`DebugGetStack`', tool: 'DebugGetStack' },
-              {
-                kind: 'tool',
-                name: '`DebugGetVariables`',
-                tool: 'DebugGetVariables',
-              },
-              { kind: 'tool', name: '`DebugStep`', tool: 'DebugStep' },
-              { kind: 'tool', name: '`DebugStop`', tool: 'DebugStop' },
-              { kind: 'scriptsGuide', name: '`mcp-abap://guide/scripts`' },
-            ],
-            inScript: true,
-          },
-          {
-            text: 'Start listening and wait in one call or script, and start the code by a separate call or run, without awaiting it from the waiting one: a script with one session key cannot run it beside the wait. When it stops, read the stack and the variables that matter, step, then stop the debugger.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`DebugStartListener`',
-                tool: 'DebugStartListener',
-              },
-              { kind: 'tool', name: '`DebugWait`', tool: 'DebugWait' },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`RuntimeRunClass`',
-                tool: 'RuntimeRunClass',
-              },
-              {
-                kind: 'tool',
-                name: '`RuntimeRunProgram`',
-                tool: 'RuntimeRunProgram',
-              },
-              { kind: 'tool', name: '`DebugGetStack`', tool: 'DebugGetStack' },
-              {
-                kind: 'tool',
-                name: '`DebugGetVariables`',
-                tool: 'DebugGetVariables',
-              },
-              { kind: 'tool', name: '`DebugStep`', tool: 'DebugStep' },
-              { kind: 'tool', name: '`DebugStop`', tool: 'DebugStop' },
-              { kind: 'scriptsGuide', name: '`mcp-abap://guide/scripts`' },
-            ],
-            unless: [{ kind: 'sessionKeys', keys: 2 }],
-            inScript: true,
-          },
-          {
-            text: 'Call by call: start listening; then make two calls at once — wait for the debuggee, and start the code by a separate call without awaiting it first. When it stops, read the stack and the variables that matter, step, then stop the debugger.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`DebugStartListener`',
-                tool: 'DebugStartListener',
-              },
-              { kind: 'tool', name: '`DebugWait`', tool: 'DebugWait' },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`RuntimeRunClass`',
-                tool: 'RuntimeRunClass',
-              },
-              {
-                kind: 'tool',
-                name: '`RuntimeRunProgram`',
-                tool: 'RuntimeRunProgram',
-              },
-              { kind: 'tool', name: '`DebugGetStack`', tool: 'DebugGetStack' },
-              {
-                kind: 'tool',
-                name: '`DebugGetVariables`',
-                tool: 'DebugGetVariables',
-              },
-              { kind: 'tool', name: '`DebugStep`', tool: 'DebugStep' },
-              { kind: 'tool', name: '`DebugStop`', tool: 'DebugStop' },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Start the code with the run tools, or with a helper class when there is no tool to start it.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'workaround',
-                    name: '`mcp-abap://guide/workaround/helper-class`',
-                    page: 'helper-class',
-                  },
-                ],
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`RuntimeRunClass`',
-                tool: 'RuntimeRunClass',
-              },
-              {
-                kind: 'tool',
-                name: '`RuntimeRunProgram`',
-                tool: 'RuntimeRunProgram',
-              },
-              {
-                kind: 'workaround',
-                name: '`mcp-abap://guide/workaround/helper-class`',
-                page: 'helper-class',
-              },
-            ],
-            callable: true,
-          },
-          {
-            text: 'Start the code with the run tools.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`RuntimeRunClass`',
-                    tool: 'RuntimeRunClass',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`RuntimeRunProgram`',
-                    tool: 'RuntimeRunProgram',
-                  },
-                ],
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`RuntimeRunClass`',
-                tool: 'RuntimeRunClass',
-              },
-              {
-                kind: 'tool',
-                name: '`RuntimeRunProgram`',
-                tool: 'RuntimeRunProgram',
-              },
-            ],
-            unless: [
-              {
-                kind: 'workaround',
-                name: '`mcp-abap://guide/workaround/helper-class`',
-                page: 'helper-class',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-        ],
-        answer:
-          'Where the code stopped (unit and line), the call stack, the values that explain the behavior, and what they mean for the question.',
-        tools: [
-          {
-            need: {
-              kind: 'tool',
-              name: '`DebugSetBreakpoints`',
-              tool: 'DebugSetBreakpoints',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`DebugStartListener`',
-              tool: 'DebugStartListener',
-            },
-          },
-          { need: { kind: 'tool', name: '`DebugWait`', tool: 'DebugWait' } },
-          {
-            need: {
-              kind: 'tool',
-              name: '`RuntimeGetDumpById`',
-              tool: 'RuntimeGetDumpById',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`RuntimeRunClass`',
-              tool: 'RuntimeRunClass',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`RuntimeRunProgram`',
-              tool: 'RuntimeRunProgram',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ListClassMethods`',
-              tool: 'ListClassMethods',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ListProgramEvents`',
-              tool: 'ListProgramEvents',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ListProgramForms`',
-              tool: 'ListProgramForms',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetMethodBody`',
-              tool: 'GetMethodBody',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetEventBody`',
-              tool: 'GetEventBody',
-            },
-          },
-          {
-            need: { kind: 'tool', name: '`GetFormBody`', tool: 'GetFormBody' },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetFunctionModuleBody`',
-              tool: 'GetFunctionModuleBody',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetObjectOutline`',
-              tool: 'GetObjectOutline',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetSourcePart`',
-              tool: 'GetSourcePart',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`DebugGetStack`',
-              tool: 'DebugGetStack',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`DebugGetVariables`',
-              tool: 'DebugGetVariables',
-            },
-          },
-          { need: { kind: 'tool', name: '`DebugStep`', tool: 'DebugStep' } },
-          { need: { kind: 'tool', name: '`DebugStop`', tool: 'DebugStop' } },
-        ],
-      },
-      {
-        name: 'usecase/support/diagnose-incident',
-        group: 'support',
-        description:
-          'Use case (support): Correlate short dumps, application and job logs, system messages and Gateway errors to identify the failing component.',
-        title: 'Diagnose an incident',
-        requires: [
-          {
-            kind: 'anyOf',
-            of: [
-              {
-                kind: 'tool',
-                name: '`RuntimeListFeeds`',
-                tool: 'RuntimeListFeeds',
-              },
-              {
-                kind: 'tool',
-                name: '`RuntimeGetDumpById`',
-                tool: 'RuntimeGetDumpById',
-              },
-              {
-                kind: 'workaround',
-                name: '`mcp-abap://guide/workaround/logs`',
-                page: 'logs',
-              },
-            ],
-          },
-        ],
-        steps: [
-          {
-            text: 'List the short dumps by user, time or program to identify the relevant dump.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`RuntimeListFeeds`',
-                tool: 'RuntimeListFeeds',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Read the relevant dump by its ID and record the exception, failing line and call stack.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`RuntimeGetDumpById`',
-                tool: 'RuntimeGetDumpById',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: "From the dump take the exception, the program, include and line, and the call stack; read the unit that holds that line and the stack's units by their names — a method, an event, a form, a function module, each alone —, another unit by its address with the part read, and a range of the include's lines where the stack names no unit.",
-            see: [
-              { kind: 'tool', name: '`GetMethodBody`', tool: 'GetMethodBody' },
-              { kind: 'tool', name: '`GetEventBody`', tool: 'GetEventBody' },
-              { kind: 'tool', name: '`GetFormBody`', tool: 'GetFormBody' },
-              {
-                kind: 'tool',
-                name: '`GetFunctionModuleBody`',
-                tool: 'GetFunctionModuleBody',
-              },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`GetInclude`', tool: 'GetInclude' },
-            ],
-            callable: true,
-          },
-          {
-            text: "When the cause is upstream, follow the callers: run the corpus script over the stack's objects and the call graph from its index.",
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/call-graph.js`',
-                uri: 'mcp-abap://library/analytics/call-graph.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-          },
-          {
-            text: 'For application logs (SLG1) or background job logs (SM37), use the logs workaround. Match by incident time and user, then by application object, external number or job name.',
-            needs: [
-              { kind: 'system', system: 'onprem' },
-              {
-                kind: 'workaround',
-                name: '`mcp-abap://guide/workaround/logs`',
-                page: 'logs',
-              },
-            ],
-            callable: true,
-          },
-          {
-            text: 'For a system message or a Gateway incident, set `feed_type` to `system_messages` or `gateway_errors` for the relevant time window.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`RuntimeListFeeds`',
-                tool: 'RuntimeListFeeds',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Correlate the available dump and log evidence with any system messages or Gateway errors. Match times, user, operation and component before drawing a causal link.',
-            callable: true,
-          },
-        ],
-        answer:
-          'Give the incident timeline, failing component and supporting dump or log entries. Explain the likely cause, any gaps in the evidence, and how to verify a proposed fix.',
-        tools: [
-          {
-            need: {
-              kind: 'tool',
-              name: '`RuntimeListFeeds`',
-              tool: 'RuntimeListFeeds',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`RuntimeGetDumpById`',
-              tool: 'RuntimeGetDumpById',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetMethodBody`',
-              tool: 'GetMethodBody',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetEventBody`',
-              tool: 'GetEventBody',
-            },
-          },
-          {
-            need: { kind: 'tool', name: '`GetFormBody`', tool: 'GetFormBody' },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetFunctionModuleBody`',
-              tool: 'GetFunctionModuleBody',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetSourcePart`',
-              tool: 'GetSourcePart',
-            },
-          },
-          { need: { kind: 'tool', name: '`GetInclude`', tool: 'GetInclude' } },
-        ],
-      },
-      {
-        name: 'usecase/support/trace-profile',
-        group: 'support',
-        description:
-          'Use case (support): Profile a run: trace it, read the hit list, find the hot spots and their database accesses.',
-        title: 'Find where a run spends its time',
-        requires: [
-          {
-            kind: 'anyOf',
-            of: [
-              {
-                kind: 'tool',
-                name: '`RuntimeRunClass`',
-                tool: 'RuntimeRunClass',
-              },
-              {
-                kind: 'tool',
-                name: '`RuntimeRunProgram`',
-                tool: 'RuntimeRunProgram',
-              },
-            ],
-          },
-          {
-            kind: 'tool',
-            name: '`RuntimeListProfilerTraceFiles`',
-            tool: 'RuntimeListProfilerTraceFiles',
-          },
-          {
-            kind: 'tool',
-            name: '`RuntimeAnalyzeProfilerTrace`',
-            tool: 'RuntimeAnalyzeProfilerTrace',
-          },
-        ],
-        steps: [
-          {
-            text: 'Run the class or the report with `profile: true`: the run schedules the trace itself.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`RuntimeRunClass`',
-                    tool: 'RuntimeRunClass',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`RuntimeRunProgram`',
-                    tool: 'RuntimeRunProgram',
-                  },
-                ],
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`RuntimeRunClass`',
-                tool: 'RuntimeRunClass',
-              },
-              {
-                kind: 'tool',
-                name: '`RuntimeRunProgram`',
-                tool: 'RuntimeRunProgram',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'List the trace files and take the newest of the object and your user; read its hit list first, then the statements and the database accesses of the top entries.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`RuntimeListProfilerTraceFiles`',
-                tool: 'RuntimeListProfilerTraceFiles',
-              },
-              {
-                kind: 'tool',
-                name: '`RuntimeAnalyzeProfilerTrace`',
-                tool: 'RuntimeAnalyzeProfilerTrace',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'If the ranked analysis leaves a hot spot unexplained, read the underlying statements or database accesses for that trace.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`RuntimeGetProfilerTraceData`',
-                tool: 'RuntimeGetProfilerTraceData',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Read the top units by their names to see why they are slow — a method, an event, a form, a function module, each alone —, another unit by its address with the part read.',
-            see: [
-              { kind: 'tool', name: '`GetMethodBody`', tool: 'GetMethodBody' },
-              { kind: 'tool', name: '`GetEventBody`', tool: 'GetEventBody' },
-              { kind: 'tool', name: '`GetFormBody`', tool: 'GetFormBody' },
-              {
-                kind: 'tool',
-                name: '`GetFunctionModuleBody`',
-                tool: 'GetFunctionModuleBody',
-              },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
-            ],
-            callable: true,
-          },
-        ],
-        answer:
-          'The top units by time with their share of the run; the database accesses (tables, counts, time); one proposed fix per hot spot, and the measurement that would confirm it.',
-        tools: [
-          {
-            need: {
-              kind: 'tool',
-              name: '`RuntimeRunClass`',
-              tool: 'RuntimeRunClass',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`RuntimeRunProgram`',
-              tool: 'RuntimeRunProgram',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`RuntimeListProfilerTraceFiles`',
-              tool: 'RuntimeListProfilerTraceFiles',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`RuntimeAnalyzeProfilerTrace`',
-              tool: 'RuntimeAnalyzeProfilerTrace',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`RuntimeGetProfilerTraceData`',
-              tool: 'RuntimeGetProfilerTraceData',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetMethodBody`',
-              tool: 'GetMethodBody',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetEventBody`',
-              tool: 'GetEventBody',
-            },
-          },
-          {
-            need: { kind: 'tool', name: '`GetFormBody`', tool: 'GetFormBody' },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetFunctionModuleBody`',
-              tool: 'GetFunctionModuleBody',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetSourcePart`',
-              tool: 'GetSourcePart',
-            },
-          },
-        ],
-      },
-      {
-        name: 'usecase/support/script-generation',
-        group: 'support',
-        description:
-          'Use case (support): Write and run a script of your own where no library script does the work: reuse the library, read in parallel, store the results in resources.',
-        title: 'Write a script of your own',
-        requires: [
-          { kind: 'tool', name: '`RunScript`', tool: 'RunScript' },
-          { kind: 'codeRuns' },
-        ],
-        steps: [
-          {
-            text: 'Look for a library script that does the work first: the library catalogs list each with its args and what it returns. Run one that fits by its URI, and write a script of your own only for what none does.',
-            needs: [{ kind: 'library' }],
-            see: [
-              { kind: 'tool', name: '`ListResources`', tool: 'ListResources' },
-              { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
-              { kind: 'tool', name: '`RunScript`', tool: 'RunScript' },
-            ],
-            callable: true,
-          },
-          {
-            text: "Find the tools your script needs by action, object or use case, with the guides' tool search: it shows each tool with its call from a script. A script reaches every tool this server was started with, whatever your tool profile.",
-            see: [{ kind: 'scriptsGuide', name: '`mcp-abap://guide/scripts`' }],
-            callable: true,
-          },
-          {
-            text: "Compose library scripts in your script instead of writing their work again: run each by its URI with the run tool (a script runs scripts a level below itself), and name each in your script's header with `@runs`.",
-            needs: [{ kind: 'library' }, { kind: 'nestedRuns' }],
-            see: [{ kind: 'tool', name: '`RunScript`', tool: 'RunScript' }],
-          },
-          {
-            text: 'Make independent reads together inside the script: start them with `Promise.all`, as many at a time as `mcp.parallelCalls` allows; keep dependent calls in order.',
-            see: [{ kind: 'scriptsGuide', name: '`mcp-abap://guide/scripts`' }],
-            callable: true,
-          },
-          {
-            text: 'Store each result in a named resource and return the list of their URIs, each with a one-line description, instead of the data itself; the model reads only what it needs.',
-            see: [
-              { kind: 'tool', name: '`WriteResource`', tool: 'WriteResource' },
-              { kind: 'tool', name: '`ListResources`', tool: 'ListResources' },
-              { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
-            ],
-            callable: true,
-          },
-          {
-            text: "Keep each run within your client's time limit for one call: a call cut by it stops its run. Split work that may take longer into stages, one run each, every stage storing in resources what the next one reads; a client that follows a run as a task takes one long run. A run started without waiting answers its handle at once: follow it by that handle, and stop it when it is no longer needed.",
-            see: [
-              { kind: 'tool', name: '`GetScriptRun`', tool: 'GetScriptRun' },
-              { kind: 'tool', name: '`StopScript`', tool: 'StopScript' },
-              { kind: 'scriptsGuide', name: '`mcp-abap://guide/scripts`' },
-            ],
-            callable: true,
-          },
-          {
-            text: 'Try the script on a small input first — one object, one narrow package —, then run it on the whole.',
-            see: [{ kind: 'tool', name: '`RunScript`', tool: 'RunScript' }],
-            callable: true,
-          },
-          {
-            text: 'The user starts the task and decides which scripts to keep. Save the code that worked as a script resource when the user chooses to keep it, and give them its URI. Reuse that code on related work, improve it with what you learn and run it again. Save the improved copy if the user chooses to keep it.',
-            needs: [
-              { kind: 'tool', name: '`RunScript`', tool: 'RunScript' },
-              { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
-              {
-                kind: 'anyOf',
-                of: [
-                  { kind: 'tool', name: '`WriteScript`', tool: 'WriteScript' },
-                  {
-                    kind: 'tool',
-                    name: '`WriteResource`',
-                    tool: 'WriteResource',
-                  },
-                ],
-              },
-            ],
-            see: [
-              { kind: 'tool', name: '`WriteScript`', tool: 'WriteScript' },
-              { kind: 'tool', name: '`WriteResource`', tool: 'WriteResource' },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-        ],
-        answer:
-          'What the script did, in its stages; the resources it stored, each with its URI and what it holds; what the user reads first; what stays open (objects not read, stages not run).',
-        tools: [
-          { need: { kind: 'tool', name: '`RunScript`', tool: 'RunScript' } },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ListResources`',
-              tool: 'ListResources',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ReadResource`',
-              tool: 'ReadResource',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`WriteResource`',
-              tool: 'WriteResource',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetScriptRun`',
-              tool: 'GetScriptRun',
-            },
-          },
-          { need: { kind: 'tool', name: '`StopScript`', tool: 'StopScript' } },
-          {
-            need: { kind: 'tool', name: '`WriteScript`', tool: 'WriteScript' },
-          },
-        ],
-      },
-      {
         name: 'workaround/helper-class',
         description:
           'Workaround: Run ABAP no tool runs (a function module, a report with selection values): create a helper class, run it, read its output.',
@@ -5294,39 +641,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           {
             text: 'Mind what it does: the class runs as your user and its database changes and commits are real.',
             callable: true,
-          },
-        ],
-        tools: [
-          {
-            need: { kind: 'tool', name: '`CreateClass`', tool: 'CreateClass' },
-          },
-          {
-            need: { kind: 'tool', name: '`UpdateClass`', tool: 'UpdateClass' },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ActivateClass`',
-              tool: 'ActivateClass',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`RuntimeRunClass`',
-              tool: 'RuntimeRunClass',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetDdicFields`',
-              tool: 'GetDdicFields',
-            },
-          },
-          { need: { kind: 'tool', name: '`RunScript`', tool: 'RunScript' } },
-          {
-            need: { kind: 'tool', name: '`DeleteClass`', tool: 'DeleteClass' },
           },
         ],
       },
@@ -5410,23 +724,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             callable: true,
           },
         ],
-        tools: [
-          {
-            need: {
-              kind: 'tool',
-              name: '`RuntimeRunClass`',
-              tool: 'RuntimeRunClass',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`RuntimeRunProgram`',
-              tool: 'RuntimeRunProgram',
-            },
-          },
-          { need: { kind: 'tool', name: '`RunScript`', tool: 'RunScript' } },
-        ],
       },
       {
         name: 'workaround/customizing',
@@ -5497,7 +794,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             callable: true,
           },
         ],
-        tools: [],
       },
       {
         name: 'workaround/logs',
@@ -5576,15 +872,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             ownCall: true,
           },
         ],
-        tools: [
-          {
-            need: {
-              kind: 'tool',
-              name: '`RuntimeListFeeds`',
-              tool: 'RuntimeListFeeds',
-            },
-          },
-        ],
       },
       {
         name: 'workaround/texts',
@@ -5644,7 +931,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             ],
           },
         ],
-        tools: [],
       },
       {
         name: 'workaround/field-catalog',
@@ -5688,15 +974,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
                 catalog: 'mcp-abap://library/workaround',
               },
             ],
-          },
-        ],
-        tools: [
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetDdicFields`',
-              tool: 'GetDdicFields',
-            },
           },
         ],
       },
@@ -5743,7 +1020,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             ],
           },
         ],
-        tools: [],
       },
       {
         name: 'workaround/version-history',
@@ -5833,22 +1109,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             ],
           },
         ],
-        tools: [
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetObjectVersions`',
-              tool: 'GetObjectVersions',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`GetObjectVersionSource`',
-              tool: 'GetObjectVersionSource',
-            },
-          },
-        ],
       },
       {
         name: 'workaround/class-enhancement',
@@ -5899,28 +1159,1291 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             ],
           },
         ],
-        tools: [
+      },
+    ],
+    useCases: [
+      {
+        name: 'analysis-explain-development',
+        profile: 'analysis',
+        title: 'Explain a development',
+        task: 'Explain a development, whatever it is: a report, a transaction, a class, a function module, a BAdI with its implementations, an enhancement (a source code plug-in or a class enhancement), a CDS view, a RAP application or an OData service. Say who uses it, what it reads and writes, its flow and what it calls; of a service, its entities, the views and the behavior behind them, the code that implements it and its URL. A transaction leads to its program on premise where table data may be read; elsewhere name the program. Of a BAdI, the classes that implement its interface are found; which of them an enhancement registers for it stands in the table BADI_IMPL, read on premise where table data may be read; whether that is active is not read. Enhancement source is read on premise only: of a plug-in; of a class enhancement its declarations, its hooks and the bodies of its methods there, while a method it adds to the class may stand in an include of its own, which the enhancement tools do not list and which is read by its name.',
+        arguments: [
           {
-            need: {
-              kind: 'tool',
-              name: '`GetPackageContents`',
-              tool: 'GetPackageContents',
-            },
+            name: 'object',
+            description:
+              'What to explain, by its type and name: a program, a class, a BAdI, an enhancement, a view, a service binding or another object.',
+            required: true,
           },
           {
-            need: {
-              kind: 'tool',
-              name: '`GetWhereUsed`',
-              tool: 'GetWhereUsed',
-            },
+            name: 'purpose',
+            description:
+              'What you want to know, in your own words: how the total is computed, who uses it. Not given, the whole task is answered.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'SearchObject' },
+          { tool: 'GetTransaction' },
+          { tool: 'GetSqlQuery' },
+          { tool: 'GetPackageTree' },
+          { tool: 'GetObjectOutline' },
+          { tool: 'GetIncludesList' },
+          { tool: 'GetProgram' },
+          { tool: 'GetInclude' },
+          { tool: 'GetTextElements' },
+          { tool: 'GetSourcePart' },
+          { tool: 'GetClass' },
+          { tool: 'GetLocalDefinitions' },
+          { tool: 'GetLocalTypes' },
+          { tool: 'GetLocalTestClass' },
+          { tool: 'GetInterface' },
+          { tool: 'GetFunctionModule' },
+          { tool: 'GetFunctionGroup' },
+          { tool: 'GetFunctionInclude' },
+          { tool: 'GetDdicFields' },
+          { tool: 'GetWhereUsed' },
+          { tool: 'GetServiceBinding' },
+          { tool: 'GetServiceBindingPreviewUrl' },
+          { tool: 'GetServiceDefinition' },
+          { tool: 'GetDdl' },
+          { tool: 'GetMetadataExtension' },
+          { tool: 'GetBehaviorDefinition' },
+          { tool: 'GetTable' },
+          { tool: 'GetEnhancements' },
+          { tool: 'GetEnhancementImpl' },
+          { tool: 'GetObjectVersions' },
+          { tool: 'GetObjectVersionSource' },
+          { tool: 'SearchSource' },
+          { tool: 'GetEnhancementSpot' },
+        ],
+      },
+      {
+        name: 'analysis-examine-change',
+        profile: 'analysis',
+        title: 'Examine a change',
+        task: "Examine a change that is made, saved or only planned: of one object, of one object between two versions or since a date, or of a whole transport. Say why it was made, as far as the transport's text, its author and the versions tell; what it differs in; whether it is free of syntax errors; and what it has affected or will affect: the users of the object and the users of those, the lines that use it, the enhancements inside it, a change of it nobody has activated yet, an open transport of a developer you name. It covers a class, an interface, a program, an include, a function module, a CDS view, a behavior definition, a table or a structure; a program's saved change and the history of an include are read on premise only. A planned change is checked as a source that is not stored, where the check of its kind takes one; of the other kinds only the stored source is checked, and of an include alone nothing is. A stored ATC result is named with its date: it may be older than the change and may not name the object it covered. No test is run. The checks of a class, a CDS view, a structure and a table take a source that is not stored.",
+        arguments: [
+          {
+            name: 'object',
+            description:
+              'The object the change is of, by its type and name, with the one method, routine or field if it is only that. With no version and no planned change given, its saved change is examined.',
+            required: false,
           },
           {
-            need: {
-              kind: 'tool',
-              name: '`SearchObject`',
-              tool: 'SearchObject',
-            },
+            name: 'transport',
+            description:
+              'The number of the request or task; or a developer, whose requests are listed and looked through: of the released ones those of the last 14 days.',
+            required: false,
           },
+          {
+            name: 'from',
+            description:
+              'For the object: the older version, or the date since which its changes are shown.',
+            required: false,
+          },
+          {
+            name: 'to',
+            description:
+              'For the object: the newer version or date; without it, the newest version in the list.',
+            required: false,
+          },
+          {
+            name: 'change',
+            description: 'The planned change, in words or as the new source.',
+            required: false,
+          },
+          {
+            name: 'purpose',
+            description:
+              'What you want to know, in your own words: why it was made, who is affected. Not given, the whole task is answered.',
+            required: false,
+          },
+        ],
+        oneOf: ['object', 'transport'],
+        calls: [
+          { tool: 'GetObjectDraft' },
+          { tool: 'GetClass' },
+          { tool: 'CheckClass' },
+          { tool: 'GetWhereUsed' },
+          { tool: 'GetInterface' },
+          { tool: 'CheckInterface' },
+          { tool: 'GetProgram' },
+          { tool: 'CheckProgram' },
+          { tool: 'GetFunctionModule' },
+          { tool: 'CheckFunctionModule' },
+          { tool: 'GetDdl' },
+          { tool: 'CheckDdl' },
+          { tool: 'GetBehaviorDefinition' },
+          { tool: 'CheckBehaviorDefinition' },
+          { tool: 'GetTable' },
+          { tool: 'CheckTable' },
+          { tool: 'GetStructure' },
+          { tool: 'CheckStructure' },
+          { tool: 'ListATCResults' },
+          { tool: 'GetATCResult' },
+          { tool: 'ListTransports' },
+          { tool: 'GetTransport' },
+          { tool: 'ReadTransportObjects' },
+          { tool: 'ReadTransportActionLog' },
+          { tool: 'GetObjectVersions' },
+          { tool: 'GetObjectVersionDiff' },
+          { tool: 'GetObjectVersionSource' },
+          { tool: 'GetObjectOutline' },
+          { tool: 'GetSourcePart' },
+          { tool: 'SearchSource' },
+          { tool: 'GetEnhancements' },
+          { tool: 'GetDataElement' },
+          { tool: 'GetDdicFields' },
+          { tool: 'GetInclude' },
+          { tool: 'GetLocalDefinitions' },
+          { tool: 'GetLocalTypes' },
+          { tool: 'GetLocalMacros' },
+          { tool: 'GetLocalTestClass' },
+        ],
+      },
+      {
+        name: 'analysis-write-specification',
+        profile: 'analysis',
+        title: 'Write a specification',
+        task: 'Write the functional or technical specification of an existing development: its purpose, selection, data, rules, messages, outputs and the source code plug-ins inside it, their source on premise only. A transaction leads to its program on premise where table data may be read; elsewhere name the program.',
+        arguments: [
+          {
+            name: 'object',
+            description:
+              'One object to specify, by its type and name: a transaction, a report, a class, a function module or a CDS view.',
+            required: false,
+          },
+          {
+            name: 'package',
+            description: 'The package whose development is specified.',
+            required: false,
+          },
+          {
+            name: 'transport',
+            description: 'The transport request whose objects are specified.',
+            required: false,
+          },
+          {
+            name: 'kind',
+            description: 'A functional or a technical specification.',
+            required: false,
+          },
+        ],
+        oneOf: ['object', 'package', 'transport'],
+        calls: [
+          { tool: 'GetPackageTree' },
+          { tool: 'ReadTransportObjects' },
+          { tool: 'GetProgram' },
+          { tool: 'GetIncludesList' },
+          { tool: 'GetInclude' },
+          { tool: 'GetClass' },
+          { tool: 'GetFunctionModule' },
+          { tool: 'GetTextElements' },
+          { tool: 'GetMessageClass' },
+          { tool: 'GetTable' },
+          { tool: 'GetStructure' },
+          { tool: 'GetTableType' },
+          { tool: 'GetDataElement' },
+          { tool: 'GetDomain' },
+          { tool: 'GetDdicFields' },
+          { tool: 'GetDdl' },
+          { tool: 'GetEnhancements' },
+          { tool: 'GetEnhancementImpl' },
+          { tool: 'GetTransaction' },
+          { tool: 'GetSqlQuery' },
+          { tool: 'GetWhereUsed' },
+        ],
+      },
+      {
+        name: 'analysis-find-business-rule',
+        profile: 'analysis',
+        title: 'Find a business rule',
+        task: 'Find where the code decides something known only by its effect: a message, a status, a customizing table or a term. Show the rule and the settings it reads. A message is found by its class and number; by its text alone only on premise, where table data may be read.',
+        arguments: [
+          {
+            name: 'effect',
+            description:
+              'What you know of the rule: a message with its class and number, or its text; a status value; a customizing table; or a term the code uses.',
+            required: true,
+          },
+          {
+            name: 'package',
+            description: 'The package whose source is searched.',
+            required: false,
+          },
+          {
+            name: 'object',
+            description: 'An object you suspect, by its type and name.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'GetSqlQuery' },
+          { tool: 'GetMessageClass' },
+          { tool: 'SearchSource' },
+          { tool: 'GetDataElement' },
+          { tool: 'GetDomain' },
+          { tool: 'SearchObject' },
+          { tool: 'GetWhereUsed' },
+          { tool: 'GetObjectOutline' },
+          { tool: 'GetSourcePart' },
+          { tool: 'GetFunctionModule' },
+          { tool: 'GetInclude' },
+        ],
+        onlyWith: [{ tool: 'SearchSource' }, { tool: 'GetWhereUsed' }],
+      },
+      {
+        name: 'analysis-find-enhancements',
+        profile: 'analysis',
+        title: 'Find the enhancements and BAdIs of a process',
+        task: 'List the customer code inside a standard process, starting at its transaction or program: the source code plug-ins, the enhancements of the classes it uses, the BAdIs it calls and the classes that implement their interfaces. A transaction leads to its program on premise where table data may be read; elsewhere name the program. Of a BAdI, the classes that implement its interface are found; which of them an enhancement registers for it stands in the table BADI_IMPL, read on premise where table data may be read; whether that is active is not read. Enhancement source is read on premise only: of a plug-in; of a class enhancement its declarations, its hooks and the bodies of its methods there, while a method it adds to the class may stand in an include of its own, which the enhancement tools do not list and which is read by its name.',
+        arguments: [
+          {
+            name: 'process',
+            description:
+              'The transaction or the program the process starts with.',
+            required: true,
+          },
+          {
+            name: 'package',
+            description:
+              'The package of the process whose source is searched for BAdI calls.',
+            required: false,
+          },
+          {
+            name: 'class',
+            description: 'A class of the process whose enhancements you want.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'GetTransaction' },
+          { tool: 'GetSqlQuery' },
+          { tool: 'GetPackageTree' },
+          { tool: 'GetIncludesList' },
+          { tool: 'GetEnhancements' },
+          { tool: 'GetEnhancementImpl' },
+          { tool: 'GetWhereUsed' },
+          { tool: 'GetObjectVersions' },
+          { tool: 'GetObjectVersionSource' },
+          { tool: 'SearchSource' },
+          { tool: 'SearchObject' },
+          { tool: 'GetEnhancementSpot' },
+          { tool: 'GetInterface' },
+          { tool: 'GetClass' },
+          { tool: 'GetInclude' },
+        ],
+        onlyWith: [
+          { tool: 'GetEnhancements' },
+          { tool: 'GetEnhancementImpl' },
+          { tool: 'GetEnhancementSpot' },
+          { tool: 'GetWhereUsed' },
+        ],
+      },
+      {
+        name: 'analysis-trace-field',
+        profile: 'analysis',
+        title: 'Trace a field',
+        task: 'Follow a field of a table, a structure or a CDS view to its origin: its type and values, the views and structures that carry it, under the names they give it, and the code that fills it.',
+        arguments: [
+          {
+            name: 'field',
+            description:
+              'The field, with the table, structure or CDS view it belongs to.',
+            required: true,
+          },
+          {
+            name: 'package',
+            description:
+              'The package whose source is searched for the code that fills it.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'GetDdicFields' },
+          { tool: 'GetTable' },
+          { tool: 'GetStructure' },
+          { tool: 'GetDataElement' },
+          { tool: 'GetDomain' },
+          { tool: 'GetWhereUsed' },
+          { tool: 'GetDdl' },
+          { tool: 'SearchSource' },
+          { tool: 'GetObjectOutline' },
+          { tool: 'GetSourcePart' },
+        ],
+      },
+      {
+        name: 'analysis-find-reusable-api',
+        profile: 'analysis',
+        title: 'Find a reusable API',
+        task: 'Find an existing class, interface, function module or CDS view that does what is needed: its signature, the types it takes, an example of its use and who uses it.',
+        arguments: [
+          {
+            name: 'need',
+            description:
+              'What the API is to do, in your own words, with the names or terms it may carry.',
+            required: true,
+          },
+          {
+            name: 'package',
+            description: 'A package to look in.',
+            required: false,
+          },
+          {
+            name: 'kind',
+            description:
+              'The kind you want: a class, an interface, a function module or a CDS view.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'SearchObject' },
+          { tool: 'GetPackageTree' },
+          { tool: 'GetObjectOutline' },
+          { tool: 'GetClass' },
+          { tool: 'GetInterface' },
+          { tool: 'GetFunctionModule' },
+          { tool: 'GetDdl' },
+          { tool: 'GetStructure' },
+          { tool: 'GetTableType' },
+          { tool: 'GetWhereUsed' },
+          { tool: 'GetSourcePart' },
+        ],
+        onlyWith: [{ tool: 'SearchObject' }, { tool: 'GetPackageTree' }],
+      },
+      {
+        name: 'analysis-package-overview',
+        profile: 'analysis',
+        title: 'Overview of a package',
+        task: 'Describe a package: its subpackages and objects, its transactions, reports and services, the main tables and classes and who uses them, and what of other packages the search of its source finds.',
+        arguments: [
+          {
+            name: 'package',
+            description: 'The package, by its name.',
+            required: true,
+          },
+          {
+            name: 'purpose',
+            description:
+              'What you want to know, in your own words: what it is for, who uses its tables. Not given, the whole task is answered.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'GetPackageTree' },
+          { tool: 'GetObjectOutline' },
+          { tool: 'GetProgram' },
+          { tool: 'GetFunctionGroup' },
+          { tool: 'GetTable' },
+          { tool: 'GetDdl' },
+          { tool: 'GetServiceBinding' },
+          { tool: 'GetWhereUsed' },
+          { tool: 'SearchSource' },
+          { tool: 'SearchObject' },
+        ],
+        onlyWith: [{ tool: 'GetPackageTree' }, { tool: 'SearchObject' }],
+      },
+      {
+        name: 'analysis-find-authorization-checks',
+        profile: 'analysis',
+        title: 'Which authorizations the code checks',
+        task: 'List the authorization objects and values a transaction, a report, a class, a function module or a CDS view checks, with the line of each check and what happens when it fails. A transaction leads to its program on premise where table data may be read; elsewhere name the program. The access control of a CDS view is found among the users of the view or in its package. It is read as a version from its history, which may be older than the active one.',
+        arguments: [
+          {
+            name: 'scope',
+            description:
+              'The transaction, report, class, function module, CDS view or package to look at.',
+            required: true,
+          },
+          {
+            name: 'authorization_object',
+            description: 'The one authorization object you are interested in.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'GetTransaction' },
+          { tool: 'GetSqlQuery' },
+          { tool: 'GetPackageTree' },
+          { tool: 'SearchSource' },
+          { tool: 'GetIncludesList' },
+          { tool: 'GetInclude' },
+          { tool: 'GetObjectOutline' },
+          { tool: 'GetSourcePart' },
+          { tool: 'GetFunctionModule' },
+          { tool: 'GetDdl' },
+          { tool: 'GetWhereUsed' },
+          { tool: 'GetObjectVersions' },
+          { tool: 'GetObjectVersionSource' },
+        ],
+      },
+      {
+        name: 'analysis-check-data',
+        profile: 'analysis',
+        title: 'Check data against an assumption',
+        task: 'Check whether the stored data is as the code or a person assumes: count, sample or compare rows of tables and CDS views, knowing the keys, the types and the allowed values. The server reads table data only where it was started with its data tools.',
+        arguments: [
+          {
+            name: 'object',
+            description: 'The table or CDS view, with the field in question.',
+            required: true,
+          },
+          {
+            name: 'assumption',
+            description: 'What the data is assumed to be.',
+            required: true,
+          },
+          {
+            name: 'selection',
+            description: 'The client, keys or values that narrow the rows.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'SearchObject' },
+          { tool: 'GetDdicFields' },
+          { tool: 'GetDataElement' },
+          { tool: 'GetDomain' },
+          { tool: 'GetDdl' },
+          { tool: 'GetSqlQuery' },
+        ],
+        onlyWith: [{ tool: 'GetSqlQuery' }],
+      },
+      {
+        name: 'development-write-code',
+        profile: 'development',
+        title: 'Write or change code',
+        task: 'Write new ABAP code or change existing code, until it is active and does what is asked: a report, an ALV report too, with its includes, texts and messages; a class or an interface, with the local classes, types and macros of the class; a function module with its group and the includes of the group; the class of an existing BAdI implementation. Objects that belong together are activated together. Where the code misbehaves, the short dump and the debugger show why. A class that implements if_oo_adt_classrun runs, and on premise a report, without selection values; other code runs when such a class calls it. Programs and includes are created and changed on premise only. An include is checked with the program or function group it belongs to. No tool creates a screen or a GUI status. Of a BAdI, the classes that implement its interface are found; which of them an enhancement registers for it stands in the table BADI_IMPL, read on premise where table data may be read; elsewhere name the class. No tool changes that assignment.',
+        arguments: [
+          {
+            name: 'request',
+            description:
+              'What the code has to do, or what has to change in it, in your own words.',
+            required: true,
+          },
+          {
+            name: 'object',
+            description:
+              'The report, class, interface, function module or BAdI class to change, or the name of the new one, by its type and name.',
+            required: false,
+          },
+          {
+            name: 'package',
+            description: 'The existing package new objects go into.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'SearchObject' },
+          { tool: 'GetPackage' },
+          { tool: 'SearchSource' },
+          { tool: 'GetWhereUsed' },
+          { tool: 'GetEnhancementSpot' },
+          { tool: 'GetObjectOutline' },
+          { tool: 'GetSourcePart' },
+          { tool: 'GetIncludesList' },
+          { tool: 'GetObjectDraft' },
+          { tool: 'GetDdicFields' },
+          { tool: 'GetSqlQuery' },
+          { tool: 'GetProgram' },
+          { tool: 'CreateProgram' },
+          { tool: 'UpdateProgram' },
+          { tool: 'GetInclude' },
+          { tool: 'CreateInclude' },
+          { tool: 'UpdateInclude' },
+          { tool: 'GetTextElements' },
+          { tool: 'UpdateTextElements' },
+          { tool: 'GetMessageClass' },
+          { tool: 'GetMessageClassMessage' },
+          { tool: 'CreateMessageClass' },
+          { tool: 'UpdateMessageClassMessage' },
+          { tool: 'GetClass' },
+          { tool: 'CreateClass' },
+          { tool: 'UpdateClass' },
+          { tool: 'UpdateSourcePart' },
+          { tool: 'GetLocalDefinitions' },
+          { tool: 'UpdateLocalDefinitions' },
+          { tool: 'GetLocalTypes' },
+          { tool: 'UpdateLocalTypes' },
+          { tool: 'GetLocalMacros' },
+          { tool: 'UpdateLocalMacros' },
+          { tool: 'GetInterface' },
+          { tool: 'CreateInterface' },
+          { tool: 'UpdateInterface' },
+          { tool: 'GetFunctionGroup' },
+          { tool: 'CreateFunctionGroup' },
+          { tool: 'GetFunctionModule' },
+          { tool: 'CreateFunctionModule' },
+          { tool: 'UpdateFunctionModule' },
+          { tool: 'GetFunctionInclude' },
+          { tool: 'CreateFunctionInclude' },
+          { tool: 'UpdateFunctionInclude' },
+          { tool: 'CheckClass' },
+          { tool: 'ActivateObjects' },
+          { tool: 'RuntimeRunClass' },
+          { tool: 'RuntimeRunProgram' },
+          { tool: 'RuntimeListFeeds' },
+          { tool: 'RuntimeGetDumpById' },
+          { tool: 'DebugStartListener' },
+          { tool: 'DebugWait' },
+          { tool: 'DebugGetStack' },
+          { tool: 'DebugGetVariables' },
+          { tool: 'DebugStep' },
+          { tool: 'DebugStop' },
+          { tool: 'ListTransports' },
+          { tool: 'CreateTransport' },
+        ],
+        onlyWith: [
+          { tool: 'UpdateClass' },
+          { tool: 'UpdateInterface' },
+          { tool: 'UpdateProgram' },
+          { tool: 'UpdateInclude' },
+          { tool: 'UpdateFunctionModule' },
+          { tool: 'UpdateFunctionInclude' },
+          { tool: 'UpdateSourcePart' },
+        ],
+      },
+      {
+        name: 'development-build-data-model',
+        profile: 'development',
+        title: 'Build or change a data model',
+        task: 'Build a data model or change one: domains, data elements, structures, tables with their technical settings, table types, and the CDS views over them. Objects that depend on each other are activated together. Where table data may be read, the stored rows show whether they bear the change. No tool creates a search help, a lock object or the access control of a CDS view.',
+        arguments: [
+          {
+            name: 'request',
+            description:
+              'What the model has to hold, or what has to change in it, in your own words.',
+            required: true,
+          },
+          {
+            name: 'object',
+            description:
+              'The domain, data element, structure, table, table type or CDS view to change, or the name of the new one, by its type and name.',
+            required: false,
+          },
+          {
+            name: 'package',
+            description: 'The existing package new objects go into.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'SearchObject' },
+          { tool: 'GetPackage' },
+          { tool: 'GetWhereUsed' },
+          { tool: 'GetDdicFields' },
+          { tool: 'GetSqlQuery' },
+          { tool: 'GetDomain' },
+          { tool: 'CreateDomain' },
+          { tool: 'UpdateDomain' },
+          { tool: 'GetDataElement' },
+          { tool: 'CreateDataElement' },
+          { tool: 'UpdateDataElement' },
+          { tool: 'GetStructure' },
+          { tool: 'CreateStructure' },
+          { tool: 'UpdateStructure' },
+          { tool: 'GetTable' },
+          { tool: 'CreateTable' },
+          { tool: 'UpdateTable' },
+          { tool: 'GetTableSettings' },
+          { tool: 'UpdateTableSettings' },
+          { tool: 'GetTableType' },
+          { tool: 'CreateTableType' },
+          { tool: 'UpdateTableType' },
+          { tool: 'GetDdl' },
+          { tool: 'CreateDdl' },
+          { tool: 'UpdateDdl' },
+          { tool: 'CheckTable' },
+          { tool: 'ActivateObjects' },
+          { tool: 'ListTransports' },
+          { tool: 'CreateTransport' },
+        ],
+        onlyWith: [
+          { tool: 'UpdateDomain' },
+          { tool: 'UpdateDataElement' },
+          { tool: 'UpdateStructure' },
+          { tool: 'UpdateTable' },
+          { tool: 'UpdateTableType' },
+          { tool: 'UpdateDdl' },
+        ],
+      },
+      {
+        name: 'development-build-service',
+        profile: 'development',
+        title: 'Build or change a RAP application or an OData service',
+        task: 'Build a RAP application or an OData service, or change one, for a user interface or as a Web API: its tables, its CDS views and their metadata extensions, the behavior definition and the class that implements it, the service definition and the service binding, up to the published service and its URL; where a calculation belongs into the database, an AMDP method in a class, with the CDS table function over it. Objects that depend on each other are activated together. The behavior is tried by a class that implements if_oo_adt_classrun, with the debugger where it misbehaves. No tool calls the operations of the service; only its metadata document is read, for the URL. What failed in a call is found among the short dumps and the Gateway errors. No tool creates the access control of a CDS view.',
+        arguments: [
+          {
+            name: 'request',
+            description:
+              'What the application or the service has to offer, or what has to change in it, in your own words, and whether it is for a user interface or a Web API.',
+            required: true,
+          },
+          {
+            name: 'object',
+            description:
+              'The view, behavior definition, service definition or service binding to change, or the name of the new one, by its type and name.',
+            required: false,
+          },
+          {
+            name: 'package',
+            description: 'The existing package new objects go into.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'SearchObject' },
+          { tool: 'GetWhereUsed' },
+          { tool: 'GetTable' },
+          { tool: 'CreateTable' },
+          { tool: 'UpdateTable' },
+          { tool: 'GetDdl' },
+          { tool: 'CreateDdl' },
+          { tool: 'UpdateDdl' },
+          { tool: 'GetMetadataExtension' },
+          { tool: 'CreateMetadataExtension' },
+          { tool: 'UpdateMetadataExtension' },
+          { tool: 'GetBehaviorDefinition' },
+          { tool: 'CreateBehaviorDefinition' },
+          { tool: 'UpdateBehaviorDefinition' },
+          { tool: 'GetBehaviorImplementation' },
+          { tool: 'CreateBehaviorImplementation' },
+          { tool: 'UpdateBehaviorImplementation' },
+          { tool: 'GetClass' },
+          { tool: 'CreateClass' },
+          { tool: 'UpdateClass' },
+          { tool: 'GetServiceDefinition' },
+          { tool: 'CreateServiceDefinition' },
+          { tool: 'UpdateServiceDefinition' },
+          { tool: 'ListServiceBindingTypes' },
+          { tool: 'GetServiceBinding' },
+          { tool: 'CreateServiceBinding' },
+          { tool: 'UpdateServiceBinding' },
+          { tool: 'GetServiceBindingPreviewUrl' },
+          { tool: 'CheckBehaviorDefinition' },
+          { tool: 'ActivateObjects' },
+          { tool: 'RuntimeRunClass' },
+          { tool: 'RuntimeListFeeds' },
+          { tool: 'RuntimeGetDumpById' },
+          { tool: 'DebugStartListener' },
+          { tool: 'DebugWait' },
+          { tool: 'DebugGetStack' },
+          { tool: 'DebugGetVariables' },
+          { tool: 'DebugStep' },
+          { tool: 'DebugStop' },
+          { tool: 'ListTransports' },
+          { tool: 'CreateTransport' },
+        ],
+        onlyWith: [
+          { tool: 'UpdateDdl' },
+          { tool: 'UpdateBehaviorDefinition' },
+          { tool: 'UpdateServiceDefinition' },
+          { tool: 'UpdateServiceBinding' },
+        ],
+      },
+      {
+        name: 'development-test-code',
+        profile: 'development',
+        title: 'Write and run tests',
+        task: 'Write ABAP Unit tests for a class, a report, a function module or a CDS view, or change the ones there are; run them, of one object or of a whole package, and find out with the debugger why one fails. The tests of a class stand in its local test classes; those of a function module belong to its whole group and run with it. The test include of a report or of a function group, and the test class of a CDS view, are created by a script; that of a report only on premise.',
+        arguments: [
+          {
+            name: 'object',
+            description:
+              'What is tested, by its type and name: a class, a report, a function module, a CDS view or a package.',
+            required: true,
+          },
+          {
+            name: 'request',
+            description:
+              'What the tests have to prove, in your own words. Not given, the tests there are run.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'GetClass' },
+          { tool: 'GetLocalTestClass' },
+          { tool: 'UpdateLocalTestClass' },
+          { tool: 'GetProgram' },
+          { tool: 'GetIncludesList' },
+          { tool: 'GetInclude' },
+          { tool: 'UpdateInclude' },
+          { tool: 'GetFunctionModule' },
+          { tool: 'GetFunctionInclude' },
+          { tool: 'UpdateFunctionInclude' },
+          { tool: 'GetDdl' },
+          { tool: 'CreateProgramUnitTest', inScript: true },
+          { tool: 'CreateFunctionGroupUnitTest', inScript: true },
+          { tool: 'CreateCdsUnitTest', inScript: true },
+          { tool: 'ActivateObjects' },
+          { tool: 'RunAbapUnit' },
+          { tool: 'GetUnitTestResult' },
+          { tool: 'DebugStartListener' },
+          { tool: 'DebugWait' },
+          { tool: 'DebugGetStack' },
+          { tool: 'DebugGetVariables' },
+          { tool: 'DebugStep' },
+          { tool: 'DebugStop' },
+          { tool: 'ListTransports' },
+          { tool: 'CreateTransport' },
+        ],
+        onlyWith: [
+          { tool: 'UpdateLocalTestClass' },
+          { tool: 'UpdateInclude' },
+          { tool: 'UpdateFunctionInclude' },
+          { tool: 'RunAbapUnit' },
+        ],
+      },
+      {
+        name: 'development-fix-findings',
+        profile: 'development',
+        title: 'Correct what a check reports',
+        task: 'Correct what a check reports: the findings of ATC, from a new run over objects or a package or from a stored result, and the errors that keep changed objects inactive. The cause is corrected in the code, the view, the behavior definition or the table; objects that depend on each other are activated together, and a new check shows what is left. No tool asks for an exemption from an ATC finding or grants one.',
+        arguments: [
+          {
+            name: 'object',
+            description: 'The object to correct, by its type and name.',
+            required: false,
+          },
+          {
+            name: 'package',
+            description: 'The package whose objects are checked and corrected.',
+            required: false,
+          },
+          {
+            name: 'result',
+            description:
+              'The stored ATC result to work through, by its display ID.',
+            required: false,
+          },
+          {
+            name: 'variant',
+            description:
+              "The check variant of a new ATC run; without it, the system's own.",
+            required: false,
+          },
+        ],
+        oneOf: ['object', 'package', 'result'],
+        calls: [
+          { tool: 'RunATC' },
+          { tool: 'GetATCRunStatus' },
+          { tool: 'GetATCFindings' },
+          { tool: 'ListATCResults' },
+          { tool: 'GetATCResult' },
+          { tool: 'GetInactiveObjects' },
+          { tool: 'GetObjectDraft' },
+          { tool: 'GetObjectOutline' },
+          { tool: 'GetSourcePart' },
+          { tool: 'UpdateSourcePart' },
+          { tool: 'CheckClass' },
+          { tool: 'GetDdl' },
+          { tool: 'UpdateDdl' },
+          { tool: 'GetBehaviorDefinition' },
+          { tool: 'UpdateBehaviorDefinition' },
+          { tool: 'GetTable' },
+          { tool: 'UpdateTable' },
+          { tool: 'GetWhereUsed' },
+          { tool: 'ActivateObjects' },
+          { tool: 'ListTransports' },
+          { tool: 'CreateTransport' },
+        ],
+        onlyWith: [
+          { tool: 'UpdateSourcePart' },
+          { tool: 'UpdateDdl' },
+          { tool: 'UpdateBehaviorDefinition' },
+          { tool: 'UpdateTable' },
+        ],
+      },
+      {
+        name: 'development-prepare-transport',
+        profile: 'development',
+        title: 'Prepare a transport',
+        task: 'Prepare a transport for its release: create the request, workbench or customizing, and the tasks of those who work on it; add the objects that belong to it, take out or move to another task what does not; and say what is missing: an object the change uses that no transport carries, an object not yet activated, a task still open. The log of the request says who added or took out what. No tool releases a request. The transport tools do not show the table keys a customizing entry records; they are rows of the table E071K, read on premise where table data may be read.',
+        arguments: [
+          {
+            name: 'transport',
+            description:
+              'The number of the request or task to prepare; without it, a new request is created.',
+            required: false,
+          },
+          {
+            name: 'objects',
+            description:
+              'The objects that belong to it, or the change they make.',
+            required: false,
+          },
+          {
+            name: 'description',
+            description: 'What a new request is for; it becomes its text.',
+            required: false,
+          },
+        ],
+        oneOf: ['transport', 'objects'],
+        calls: [
+          { tool: 'ListTransports' },
+          { tool: 'GetTransport' },
+          { tool: 'ReadTransportObjects' },
+          { tool: 'ReadTransportActionLog' },
+          { tool: 'CreateTransport' },
+          { tool: 'CreateTransportTask' },
+          { tool: 'AddTransportObject' },
+          { tool: 'RemoveTransportObject' },
+          { tool: 'MoveTransportObjects' },
+          { tool: 'GetSqlQuery' },
+          { tool: 'GetInactiveObjects' },
+          { tool: 'SearchObject' },
+          { tool: 'GetWhereUsed' },
+        ],
+        onlyWith: [
+          { tool: 'CreateTransport' },
+          { tool: 'AddTransportObject' },
+          { tool: 'RemoveTransportObject' },
+          { tool: 'MoveTransportObjects' },
+        ],
+      },
+      {
+        name: 'development-restore-version',
+        profile: 'development',
+        title: 'Restore an earlier version',
+        task: "Bring an earlier version of an object back, active, as a new change of it. The object's history names each version by its date, its author and its transport, and shows what differs from the present one. It covers the source of a class, an interface, a program, an include, a function module, a CDS view, a metadata extension, a behavior definition, a service definition, a table or a structure; a program and an include are written on premise only.",
+        arguments: [
+          {
+            name: 'object',
+            description: 'The object, by its type and name.',
+            required: true,
+          },
+          {
+            name: 'version',
+            description:
+              'Which version comes back: a date, a transport, or the one before a change you describe.',
+            required: true,
+          },
+        ],
+        calls: [
+          { tool: 'GetObjectVersions' },
+          { tool: 'GetObjectVersionDiff' },
+          { tool: 'GetObjectVersionSource' },
+          { tool: 'UpdateClass' },
+          { tool: 'UpdateInterface' },
+          { tool: 'UpdateProgram' },
+          { tool: 'UpdateInclude' },
+          { tool: 'UpdateFunctionModule' },
+          { tool: 'UpdateDdl' },
+          { tool: 'UpdateMetadataExtension' },
+          { tool: 'UpdateBehaviorDefinition' },
+          { tool: 'UpdateServiceDefinition' },
+          { tool: 'UpdateTable' },
+          { tool: 'UpdateStructure' },
+          { tool: 'CheckClass' },
+          { tool: 'ActivateObjects' },
+          { tool: 'ListTransports' },
+          { tool: 'CreateTransport' },
+        ],
+        onlyWith: [
+          { tool: 'UpdateClass' },
+          { tool: 'UpdateInterface' },
+          { tool: 'UpdateProgram' },
+          { tool: 'UpdateInclude' },
+          { tool: 'UpdateFunctionModule' },
+          { tool: 'UpdateDdl' },
+          { tool: 'UpdateTable' },
+          { tool: 'UpdateStructure' },
+        ],
+      },
+      {
+        name: 'development-delete-objects',
+        profile: 'development',
+        title: 'Delete objects',
+        task: 'Delete objects nobody needs any more, by a script, the users among them before what they use, and say what SAP refused to delete and why. It covers programs and includes on premise; classes, interfaces, function groups, function modules, message classes, domains, data elements, structures, tables, table types, CDS views, metadata extensions, behavior definitions and their classes, service definitions, service bindings and packages. What still has users outside the list is named and left, as far as the tools find them: a use by a name put together at run time, or kept in a table, is not found. The includes of function groups are deleted too.',
+        arguments: [
+          {
+            name: 'objects',
+            description:
+              'What to delete: the objects by type and name, or the package they are in.',
+            required: true,
+          },
+          {
+            name: 'transport',
+            description:
+              'The request that records the deletions; a local object needs none.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'SearchObject', inScript: true },
+          { tool: 'GetWhereUsed', inScript: true },
+          { tool: 'DeleteClass', inScript: true },
+          { tool: 'DeleteInterface', inScript: true },
+          { tool: 'DeleteProgram', inScript: true },
+          { tool: 'DeleteInclude', inScript: true },
+          { tool: 'DeleteFunctionGroup', inScript: true },
+          { tool: 'DeleteFunctionModule', inScript: true },
+          { tool: 'DeleteFunctionInclude', inScript: true },
+          { tool: 'DeleteMessageClass', inScript: true },
+          { tool: 'DeleteDomain', inScript: true },
+          { tool: 'DeleteDataElement', inScript: true },
+          { tool: 'DeleteStructure', inScript: true },
+          { tool: 'DeleteTable', inScript: true },
+          { tool: 'DeleteTableType', inScript: true },
+          { tool: 'DeleteDdl', inScript: true },
+          { tool: 'DeleteMetadataExtension', inScript: true },
+          { tool: 'DeleteBehaviorDefinition', inScript: true },
+          { tool: 'DeleteBehaviorImplementation', inScript: true },
+          { tool: 'DeleteServiceDefinition', inScript: true },
+          { tool: 'DeleteServiceBinding', inScript: true },
+          { tool: 'DeletePackage', inScript: true },
+        ],
+        onlyWith: [
+          { tool: 'DeleteBehaviorDefinition', inScript: true },
+          { tool: 'DeleteBehaviorImplementation', inScript: true },
+          { tool: 'DeleteClass', inScript: true },
+          { tool: 'DeleteDataElement', inScript: true },
+          { tool: 'DeleteDdl', inScript: true },
+          { tool: 'DeleteDomain', inScript: true },
+          { tool: 'DeleteFunctionGroup', inScript: true },
+          { tool: 'DeleteFunctionInclude', inScript: true },
+          { tool: 'DeleteFunctionModule', inScript: true },
+          { tool: 'DeleteInclude', inScript: true },
+          { tool: 'DeleteInterface', inScript: true },
+          { tool: 'DeleteMessageClass', inScript: true },
+          { tool: 'DeleteMetadataExtension', inScript: true },
+          { tool: 'DeletePackage', inScript: true },
+          { tool: 'DeleteProgram', inScript: true },
+          { tool: 'DeleteServiceBinding', inScript: true },
+          { tool: 'DeleteServiceDefinition', inScript: true },
+          { tool: 'DeleteStructure', inScript: true },
+          { tool: 'DeleteTable', inScript: true },
+          { tool: 'DeleteTableType', inScript: true },
+        ],
+      },
+      {
+        name: 'development-use-abapgit',
+        profile: 'development',
+        title: 'Work with abapGit',
+        task: 'Work with the abapGit repositories of a system, by a script: list the linked ones, look at a remote repository and link a package to it, pull its objects, see what changed here and there and push what you choose as a commit, switch to another branch or create it, on premise only, and end a link, which keeps the objects.',
+        arguments: [
+          {
+            name: 'request',
+            description:
+              'What to do: link, pull, push, switch the branch or end the link, and what for.',
+            required: true,
+          },
+          {
+            name: 'package',
+            description: 'The package the repository is linked to.',
+            required: false,
+          },
+          {
+            name: 'repository',
+            description:
+              'The HTTPS address of the remote repository, for a new link.',
+            required: false,
+          },
+          {
+            name: 'branch',
+            description:
+              'The branch; without it, the one the repository is linked on.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'ListAbapGitRepos', inScript: true },
+          { tool: 'CheckAbapGitExternalRepo', inScript: true },
+          { tool: 'LinkAbapGitRepo', inScript: true },
+          { tool: 'CheckAbapGitRepo', inScript: true },
+          { tool: 'PullAbapGitRepo', inScript: true },
+          { tool: 'GetAbapGitStaging', inScript: true },
+          { tool: 'GetAbapGitFile', inScript: true },
+          { tool: 'PushAbapGitRepo', inScript: true },
+          { tool: 'SwitchAbapGitBranch', inScript: true },
+          { tool: 'UnlinkAbapGitRepo', inScript: true },
+        ],
+        onlyWith: [
+          { tool: 'LinkAbapGitRepo', inScript: true },
+          { tool: 'PullAbapGitRepo', inScript: true },
+          { tool: 'PushAbapGitRepo', inScript: true },
+          { tool: 'SwitchAbapGitBranch', inScript: true },
+          { tool: 'UnlinkAbapGitRepo', inScript: true },
+        ],
+      },
+      {
+        name: 'support-analyze-dump',
+        profile: 'support',
+        title: 'Analyze a short dump',
+        task: 'Find out why a program ended with a short dump: the runtime error or exception, the line it happened at, the calls that led there and the values that caused it, and what would prevent it. The formatted view of a dump holds the error, the call stack and the source around the line; what else the cause may lie in is read in the system: the code of the line and of its callers, the enhancements inside it, the versions of these objects. What the dump and the code do not show, the debugger does when the same run is repeated.',
+        arguments: [
+          {
+            name: 'dump',
+            description:
+              'The dump: its ID, or the user, the program and the time it happened at.',
+            required: true,
+          },
+          {
+            name: 'purpose',
+            description:
+              'What you want to know, in your own words. Not given, the whole task is answered.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'RuntimeListFeeds' },
+          { tool: 'RuntimeGetDumpById' },
+          { tool: 'SearchObject' },
+          { tool: 'GetObjectOutline' },
+          { tool: 'GetSourcePart' },
+          { tool: 'GetClass' },
+          { tool: 'GetLocalTypes' },
+          { tool: 'GetProgram' },
+          { tool: 'GetInclude' },
+          { tool: 'GetFunctionModule' },
+          { tool: 'GetFunctionInclude' },
+          { tool: 'GetEnhancements' },
+          { tool: 'GetDdicFields' },
+          { tool: 'GetWhereUsed' },
+          { tool: 'GetObjectVersions' },
+          { tool: 'GetObjectVersionDiff' },
+          { tool: 'GetObjectVersionSource' },
+          { tool: 'ReadTransportObjects' },
+          { tool: 'DebugStartListener' },
+          { tool: 'DebugWait' },
+          { tool: 'DebugGetStack' },
+          { tool: 'DebugGetVariables' },
+          { tool: 'DebugStep' },
+          { tool: 'DebugStop' },
+          { tool: 'DebugSetStackPosition' },
+        ],
+        onlyWith: [{ tool: 'RuntimeGetDumpById' }],
+      },
+      {
+        name: 'support-analyze-execution',
+        profile: 'support',
+        title: 'Analyze how a program runs',
+        task: 'Find out what a program does while it runs: why its result is wrong, where a value comes from and when it changes, why it is slow, why its memory grows, or what an AMDP method does in the database. The debugger shows the values of a run, by breakpoints, watchpoints, the stack, the variables and steps; where the user agrees, a variable is changed to try another way or the program is ended. A trace shows, where a debugger cannot be used too, what was called, in which order and how long it took, with the database accesses, and no values. A class that implements if_oo_adt_classrun is run, on premise also a report, without selection values, and either is traced when asked; of other code a trace already recorded is read, or the user starts it while the debugger listens. Memory and AMDP methods are examined by a script.',
+        arguments: [
+          {
+            name: 'purpose',
+            description:
+              'What you want to know, in your own words: why the total is wrong, when the status changes, why the run takes so long.',
+            required: true,
+          },
+          {
+            name: 'object',
+            description:
+              'What runs, by its type and name: a report, a class, a transaction, a function module or a service, and how it is started.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'GetTransaction' },
+          { tool: 'GetSqlQuery' },
+          { tool: 'SearchObject' },
+          { tool: 'GetObjectOutline' },
+          { tool: 'GetSourcePart' },
+          { tool: 'GetClass' },
+          { tool: 'GetLocalTypes' },
+          { tool: 'GetProgram' },
+          { tool: 'GetInclude' },
+          { tool: 'GetFunctionModule' },
+          { tool: 'GetFunctionInclude' },
+          { tool: 'SearchSource' },
+          { tool: 'GetEnhancements' },
+          { tool: 'GetDdicFields' },
+          { tool: 'RuntimeRunClass' },
+          { tool: 'RuntimeRunProgram' },
+          { tool: 'RuntimeListProfilerTraceFiles' },
+          { tool: 'RuntimeAnalyzeProfilerTrace' },
+          { tool: 'RuntimeGetProfilerTraceData' },
+          { tool: 'DebugStartListener' },
+          { tool: 'DebugWait' },
+          { tool: 'DebugGetStack' },
+          { tool: 'DebugGetVariables' },
+          { tool: 'DebugStep' },
+          { tool: 'DebugStop' },
+          { tool: 'DebugSetBreakpoints' },
+          { tool: 'DebugSetStackPosition' },
+          { tool: 'DebugCreateWatchpoint' },
+          { tool: 'DebugSetVariable' },
+          { tool: 'DebugTerminate' },
+          { tool: 'DebugGetMemorySizes', inScript: true },
+          { tool: 'DebugCreateMemorySnapshot', inScript: true },
+          { tool: 'MemorySnapshotList', inScript: true },
+          { tool: 'MemorySnapshotGet', inScript: true },
+          { tool: 'MemorySnapshotDelta', inScript: true },
+          { tool: 'AmdpDebugStart', inScript: true },
+          { tool: 'AmdpDebugWait', inScript: true },
+          { tool: 'AmdpDebugGetTable', inScript: true },
+          { tool: 'AmdpDebugStep', inScript: true },
+          { tool: 'AmdpDebugStop', inScript: true },
+        ],
+        onlyWith: [
+          { tool: 'DebugStartListener' },
+          { tool: 'RuntimeAnalyzeProfilerTrace' },
+          { tool: 'RuntimeGetProfilerTraceData' },
+          { tool: 'MemorySnapshotGet', inScript: true },
+          { tool: 'AmdpDebugStart', inScript: true },
+        ],
+      },
+      {
+        name: 'support-analyze-failing-request',
+        profile: 'support',
+        title: 'Analyze a failing OData or RAP request',
+        task: 'Find out why a request to an OData service or a RAP application fails or answers wrong: what the Gateway error log and the short dumps say about it, which entity, view, behavior or method it reaches, and the line that refuses it. The service binding, its definition, its views, the behavior and the class behind it are read; what the log and the code do not show, the debugger does when the user sends the request again while it listens for that user. No tool sends the request; only the metadata document of the service is read, for its URL.',
+        arguments: [
+          {
+            name: 'service',
+            description:
+              'The service, its binding or the URL of the request that fails.',
+            required: true,
+          },
+          {
+            name: 'error',
+            description:
+              'What was answered: the message, the HTTP status, the user and the time.',
+            required: false,
+          },
+          {
+            name: 'purpose',
+            description:
+              'What you want to know, in your own words. Not given, the whole task is answered.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'RuntimeGetGatewayErrorLog' },
+          { tool: 'RuntimeListFeeds' },
+          { tool: 'RuntimeGetDumpById' },
+          { tool: 'GetServiceBinding' },
+          { tool: 'GetServiceBindingPreviewUrl' },
+          { tool: 'GetServiceDefinition' },
+          { tool: 'GetDdl' },
+          { tool: 'GetBehaviorDefinition' },
+          { tool: 'SearchObject' },
+          { tool: 'GetObjectOutline' },
+          { tool: 'GetSourcePart' },
+          { tool: 'GetClass' },
+          { tool: 'GetLocalTypes' },
+          { tool: 'GetDdicFields' },
+          { tool: 'GetWhereUsed' },
+          { tool: 'GetObjectVersions' },
+          { tool: 'GetObjectVersionDiff' },
+          { tool: 'GetObjectVersionSource' },
+          { tool: 'ReadTransportObjects' },
+          { tool: 'DebugStartListener' },
+          { tool: 'DebugWait' },
+          { tool: 'DebugGetStack' },
+          { tool: 'DebugGetVariables' },
+          { tool: 'DebugStep' },
+          { tool: 'DebugStop' },
+          { tool: 'DebugSetStackPosition' },
+        ],
+      },
+      {
+        name: 'support-find-message-origin',
+        profile: 'support',
+        title: 'Find where an error message comes from',
+        task: 'Find the code that sends a message a user sees, and the condition under which it does: the text in its message class, the places that use its number, the check in front of each, and which of them is on the way the user took. A number put together at run time is not found in the source; a breakpoint on the message stops where it is sent, while the user repeats the step. A text with no class and number is searched in the source as it is written.',
+        arguments: [
+          {
+            name: 'message',
+            description:
+              'The message: its class and number, or its text as it is shown.',
+            required: true,
+          },
+          {
+            name: 'object',
+            description:
+              'Where it appears: the transaction, the report, the service or the package to look in.',
+            required: false,
+          },
+          {
+            name: 'purpose',
+            description:
+              'What you want to know, in your own words. Not given, the whole task is answered.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'GetMessageClassMessage' },
+          { tool: 'GetWhereUsed' },
+          { tool: 'SearchSource' },
+          { tool: 'GetTransaction' },
+          { tool: 'GetSqlQuery' },
+          { tool: 'SearchObject' },
+          { tool: 'GetObjectOutline' },
+          { tool: 'GetSourcePart' },
+          { tool: 'GetClass' },
+          { tool: 'GetLocalTypes' },
+          { tool: 'GetProgram' },
+          { tool: 'GetInclude' },
+          { tool: 'GetFunctionModule' },
+          { tool: 'GetFunctionInclude' },
+          { tool: 'GetEnhancements' },
+          { tool: 'DebugStartListener' },
+          { tool: 'DebugWait' },
+          { tool: 'DebugGetStack' },
+          { tool: 'DebugGetVariables' },
+          { tool: 'DebugStep' },
+          { tool: 'DebugStop' },
+          { tool: 'DebugSetBreakpoints' },
+          { tool: 'DebugSetStackPosition' },
+        ],
+        onlyWith: [
+          { tool: 'SearchSource' },
+          { tool: 'GetWhereUsed' },
+          { tool: 'DebugStartListener' },
+        ],
+      },
+      {
+        name: 'support-find-missing-authorization',
+        profile: 'support',
+        title: 'Find the authorization a user is missing',
+        task: 'Find out which authorization a user is refused for: the check in the code that fails, its authorization object, the fields and the values asked for, and what to ask the administrator for. No tool reads a recorded failed check: where the user has one (transaction SU53, an authorization trace), it is given in `message`. Without it, the checks on the way the user took and their values are found in the code; a breakpoint on the statement AUTHORITY-CHECK stops at each check while the user repeats the step; the variables show the values asked for, and after a step the return code. A CDS view filters rows by its access control and reports no failure; its access control is read as a version from its history, which may be older than the active one. Which roles hold the authorization and which the user has is read on premise where table data may be read. No role is changed.',
+        arguments: [
+          {
+            name: 'object',
+            description:
+              'What the user was refused: the transaction, the report, the service or the function, and the step.',
+            required: true,
+          },
+          {
+            name: 'message',
+            description:
+              'What was shown: the message, or the failed check as transaction SU53 or a trace names it.',
+            required: false,
+          },
+          {
+            name: 'user',
+            description: 'The SAP user who was refused.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'GetTransaction' },
+          { tool: 'SearchSource' },
+          { tool: 'GetWhereUsed' },
+          { tool: 'SearchObject' },
+          { tool: 'GetObjectOutline' },
+          { tool: 'GetSourcePart' },
+          { tool: 'GetClass' },
+          { tool: 'GetLocalTypes' },
+          { tool: 'GetProgram' },
+          { tool: 'GetInclude' },
+          { tool: 'GetFunctionModule' },
+          { tool: 'GetFunctionInclude' },
+          { tool: 'GetDdl' },
+          { tool: 'GetBehaviorDefinition' },
+          { tool: 'GetObjectVersions' },
+          { tool: 'GetObjectVersionSource' },
+          { tool: 'GetSqlQuery' },
+          { tool: 'RuntimeListFeeds' },
+          { tool: 'RuntimeGetDumpById' },
+          { tool: 'DebugStartListener' },
+          { tool: 'DebugWait' },
+          { tool: 'DebugGetStack' },
+          { tool: 'DebugGetVariables' },
+          { tool: 'DebugStep' },
+          { tool: 'DebugStop' },
+          { tool: 'DebugSetBreakpoints' },
         ],
       },
     ],
@@ -7942,305 +4465,103 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
     },
     prompts: [
       {
-        name: 'analytics-understand-development',
-        description:
-          "Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport. Step by step, with this server's tools.",
-        lead: 'The use case "Understand a development", for ',
-        subgroup: 'tools',
-        sets: ['core'],
-        page: 'usecase/analytics/understand-development',
-        requires: [],
-        arguments: [
-          {
-            name: 'object',
-            description:
-              'One report, class, function module, CDS or RAP object to explain, by type and name.',
-            required: false,
-            json: false,
-          },
-          {
-            name: 'package',
-            description: 'The package whose objects are documented.',
-            required: false,
-            json: false,
-            needs: [
-              {
-                kind: 'tool',
-                name: '`GetPackageContents`',
-                tool: 'GetPackageContents',
-              },
-            ],
-          },
-          {
-            name: 'transport',
-            description: 'The transport request whose objects are documented.',
-            required: false,
-            json: false,
-            needs: [
-              {
-                kind: 'tool',
-                name: '`ReadTransportObjects`',
-                tool: 'ReadTransportObjects',
-              },
-            ],
-          },
-        ],
-        oneOf: ['object', 'package', 'transport'],
-        readingClient: true,
-      },
-      {
-        name: 'analytics-change-impact',
-        description:
-          "List the users of an object or one of its parts, or assess what a change would affect. Step by step, with this server's tools.",
-        lead: 'The use case "Find usages and assess change impact", for ',
-        subgroup: 'tools',
-        sets: ['core'],
-        page: 'usecase/analytics/change-impact',
-        requires: [],
-        arguments: [
-          {
-            name: 'object',
-            description:
-              'The object whose usages or change impact to assess, by name.',
-            required: true,
-            json: false,
-          },
-          {
-            name: 'object_type',
-            description:
-              'Its type: class, interface, program, function module, table, data element, CDS view, …',
-            required: true,
-            json: false,
-          },
-          {
-            name: 'mode',
-            description:
-              'List usages only, or assess the impact of a proposed change.',
-            required: false,
-            json: false,
-          },
-          {
-            name: 'part',
-            description:
-              'One method or routine, when only the units that call it are wanted.',
-            required: false,
-            json: false,
-          },
-        ],
-        readingClient: true,
-      },
-      {
-        name: 'analytics-data-and-customizing',
-        description:
-          "Trace a field, a value or a client-dependent setting to its definition and source. Step by step, with this server's tools.",
-        lead: 'The use case "Investigate data and customizing", for ',
-        subgroup: 'tools',
-        sets: ['core'],
-        page: 'usecase/analytics/data-and-customizing',
-        requires: [],
-        arguments: [
-          {
-            name: 'subject',
-            description:
-              'The table, CDS entity, field or customizing setting to investigate, with the client and keys if known.',
-            required: true,
-            json: false,
-          },
-        ],
-      },
-      {
-        name: 'analytics-authorization-analysis',
-        description:
-          "Find ABAP authorization checks and CDS access controls, and identify the evidence needed to verify effective access. Step by step, with this server's tools.",
-        lead: 'The use case "Analyze authorization in ABAP and CDS", for ',
-        subgroup: 'tools',
-        sets: ['core'],
-        page: 'usecase/analytics/authorization-analysis',
-        requires: [],
-        arguments: [
-          {
-            name: 'scope',
-            description:
-              'The ABAP entry point, package, CDS entity or authorization object to investigate.',
-            required: true,
-            json: false,
-          },
-          {
-            name: 'operation',
-            description:
-              'The operation, user or business values for which access needs verification.',
-            required: false,
-            json: false,
-          },
-        ],
-      },
-      {
-        name: 'analytics-quality-and-readiness',
-        description:
-          "Run or read ABAP Test Cockpit checks, triage findings, and assess migration or clean-core readiness. Step by step, with this server's tools.",
-        lead: 'The use case "Assess quality and migration readiness", for ',
-        subgroup: 'tools',
-        sets: ['core'],
-        page: 'usecase/analytics/quality-and-readiness',
-        requires: [],
-        arguments: [
-          {
-            name: 'scope',
-            description:
-              'The objects or packages to assess, or the ATC worklist or display ID to review.',
-            required: true,
-            json: false,
-          },
-          {
-            name: 'target',
-            description:
-              'The target release or clean-core policy, and the check variant if known.',
-            required: false,
-            json: false,
-          },
-        ],
-      },
-      {
-        name: 'development-change-activate',
-        description:
-          "Create or change code and data definitions, check and activate them, and maintain class tests. Step by step, with this server's tools.",
-        lead: 'The use case "Change an object and activate it", for ',
-        subgroup: 'tools',
-        sets: ['core'],
-        page: 'usecase/development/change-activate',
-        requires: [],
-        arguments: [
-          {
-            name: 'object',
-            description:
-              'The object to change, by its type and name, and the change to make.',
-            required: true,
-            json: false,
-          },
-        ],
-      },
-      {
-        name: 'development-create-rap',
-        description:
-          "Create a RAP business object end to end: table, CDS views, behavior, service definition and binding, published. Step by step, with this server's tools.",
-        lead: 'The use case "Create a RAP business object and its service", for ',
-        subgroup: 'tools',
-        sets: ['core'],
-        page: 'usecase/development/create-rap',
-        requires: [],
-        arguments: [
-          {
-            name: 'business_object',
-            description:
-              'The business object to create: its name and the data it holds.',
-            required: true,
-            json: false,
-          },
-        ],
-      },
-      {
-        name: 'development-run-code',
-        description:
-          "Run a class, report, function module or sequence and read its output. Step by step, with this server's tools.",
-        lead: 'The use case "Run code", for ',
-        subgroup: 'tools',
-        sets: ['core'],
-        page: 'usecase/development/run-code',
-        requires: [],
-        arguments: [
-          {
-            name: 'object',
-            description:
-              'The class, report or function module to run, with its inputs, or the ordered sequence and its shared state.',
-            required: true,
-            json: false,
-          },
-        ],
-      },
-      {
-        name: 'development-prepare-transport',
-        description:
-          "Assemble or audit a transport request and its tasks, repository objects and customizing keys. Step by step, with this server's tools.",
-        lead: 'The use case "Prepare a transport for handoff", for ',
-        subgroup: 'tools',
-        sets: ['core'],
-        page: 'usecase/development/prepare-transport',
-        requires: [],
-        arguments: [
-          {
-            name: 'scope',
-            description:
-              'The transport request or task to audit, or the change to assemble with its target and owner.',
-            required: true,
-            json: false,
-          },
-        ],
-      },
-      {
-        name: 'support-debug',
-        description:
-          "Stop in running code and inspect it: breakpoints, listen, run, stack, variables. Step by step, with this server's tools.",
-        lead: 'The use case "Debug running code", for ',
-        subgroup: 'tools',
-        sets: ['core'],
-        page: 'usecase/support/debug',
-        requires: [],
-        arguments: [
-          {
-            name: 'object',
-            description:
-              'The code to stop in and the behavior to inspect, or the failing unit and inputs from the dump to reproduce.',
-            required: true,
-            json: false,
-          },
-        ],
-      },
-      {
-        name: 'support-diagnose-incident',
-        description:
-          "Correlate short dumps, application and job logs, system messages and Gateway errors to identify the failing component. Step by step, with this server's tools.",
-        lead: 'The use case "Diagnose an incident", for ',
-        subgroup: 'tools',
-        sets: ['core'],
-        page: 'usecase/support/diagnose-incident',
-        requires: [],
-        arguments: [
-          {
-            name: 'incident',
-            description:
-              'The incident to diagnose: its time, user and failing operation, with any known dump IDs, application log or job identifiers, system messages or Gateway errors.',
-            required: true,
-            json: false,
-          },
-        ],
-      },
-      {
-        name: 'support-trace-profile',
-        description:
-          "Profile a run: trace it, read the hit list, find the hot spots and their database accesses. Step by step, with this server's tools.",
-        lead: 'The use case "Find where a run spends its time", for ',
-        subgroup: 'tools',
-        sets: ['core'],
-        page: 'usecase/support/trace-profile',
-        requires: [],
-        arguments: [
-          {
-            name: 'object',
-            description:
-              'The class or report whose run is profiled, by its name.',
-            required: true,
-            json: false,
-          },
-        ],
-      },
-      {
         name: 'workaround-helper-class',
         description:
           "Run ABAP no tool runs (a function module, a report with selection values): create a helper class, run it, read its output. Step by step, with this server's tools.",
         lead: 'The use case "Run code no tool runs: a helper class", for ',
         subgroup: 'tools',
         sets: ['core'],
-        page: 'workaround/helper-class',
+        page: {
+          title: 'Run code no tool runs: a helper class',
+          requires: [
+            { kind: 'tool', name: '`CreateClass`', tool: 'CreateClass' },
+            { kind: 'tool', name: '`UpdateClass`', tool: 'UpdateClass' },
+            { kind: 'tool', name: '`ActivateClass`', tool: 'ActivateClass' },
+            {
+              kind: 'tool',
+              name: '`RuntimeRunClass`',
+              tool: 'RuntimeRunClass',
+            },
+          ],
+          steps: [
+            {
+              text: 'Create a class in a local package that implements if_oo_adt_classrun; write its main method to do the work and write the result with out->write( ). Name it so it is clearly a helper, and keep to released APIs on a cloud system.',
+              needs: [
+                { kind: 'tool', name: '`CreateClass`', tool: 'CreateClass' },
+                { kind: 'tool', name: '`UpdateClass`', tool: 'UpdateClass' },
+              ],
+              see: [
+                {
+                  kind: 'hint',
+                  name: '`mcp-abap://guide/tools/class-interface`',
+                  group: 'class-interface',
+                },
+              ],
+              callable: true,
+              ownCall: true,
+            },
+            {
+              text: 'Before the class selects from a table, read the table’s columns first; a guessed column fails the activation, and every retry is another run:',
+              needs: [
+                {
+                  kind: 'tool',
+                  name: '`GetDdicFields`',
+                  tool: 'GetDdicFields',
+                },
+              ],
+              callable: true,
+              ownCall: true,
+            },
+            {
+              text: 'Activate it, run it and read its console output.',
+              needs: [
+                {
+                  kind: 'tool',
+                  name: '`ActivateClass`',
+                  tool: 'ActivateClass',
+                },
+                {
+                  kind: 'tool',
+                  name: '`RuntimeRunClass`',
+                  tool: 'RuntimeRunClass',
+                },
+              ],
+              callable: true,
+              ownCall: true,
+            },
+            {
+              text: 'Do it all in one script and delete the class at the end, also when a step failed. Write the result as one line per value, or as JSON, so the script can parse it.',
+              needs: [
+                { kind: 'tool', name: '`RunScript`', tool: 'RunScript' },
+                { kind: 'tool', name: '`DeleteClass`', tool: 'DeleteClass' },
+              ],
+              inScript: true,
+            },
+            {
+              text: 'A worked example of all of this, which reads the code of a class enhancement:',
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-class-enhancement.js`',
+                  uri: 'mcp-abap://library/workaround/read-class-enhancement.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+            {
+              text: 'Do it all in one script. Write the result as one line per value, or as JSON, so the script can parse it. The class stays on the system: name it in the answer.',
+              needs: [{ kind: 'tool', name: '`RunScript`', tool: 'RunScript' }],
+              unless: [
+                { kind: 'tool', name: '`DeleteClass`', tool: 'DeleteClass' },
+              ],
+              inScript: true,
+            },
+            {
+              text: 'Mind what it does: the class runs as your user and its database changes and commits are real.',
+              callable: true,
+            },
+          ],
+        },
         requires: [],
         arguments: [
           {
@@ -8259,7 +4580,84 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The use case "Run several function modules, reports or classes in order", for ',
         subgroup: 'tools',
         sets: ['core'],
-        page: 'workaround/run-sequence',
+        page: {
+          title: 'Run several function modules, reports or classes in order',
+          requires: [
+            {
+              kind: 'anyOf',
+              of: [
+                {
+                  kind: 'tool',
+                  name: '`RuntimeRunClass`',
+                  tool: 'RuntimeRunClass',
+                },
+                {
+                  kind: 'tool',
+                  name: '`RuntimeRunProgram`',
+                  tool: 'RuntimeRunProgram',
+                },
+              ],
+            },
+          ],
+          steps: [
+            {
+              text: 'For independent class and report calls, use one script to run them in order, keep each output and stop at the first failure.',
+              needs: [
+                {
+                  kind: 'anyOf',
+                  of: [
+                    {
+                      kind: 'tool',
+                      name: '`RuntimeRunClass`',
+                      tool: 'RuntimeRunClass',
+                    },
+                    {
+                      kind: 'tool',
+                      name: '`RuntimeRunProgram`',
+                      tool: 'RuntimeRunProgram',
+                    },
+                  ],
+                },
+                { kind: 'tool', name: '`RunScript`', tool: 'RunScript' },
+              ],
+              see: [
+                {
+                  kind: 'tool',
+                  name: '`RuntimeRunClass`',
+                  tool: 'RuntimeRunClass',
+                },
+                {
+                  kind: 'tool',
+                  name: '`RuntimeRunProgram`',
+                  tool: 'RuntimeRunProgram',
+                },
+              ],
+              inScript: true,
+            },
+            {
+              text: 'Steps that must share state (one logical unit of work, memory, a function module and the commit after it): every run is its own session, so put the whole sequence in one helper class. Its main method calls the steps in order, commits once at the end if required, and writes each step’s result.',
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'A report with selection values (on premise): the helper class submits it with those values (SUBMIT … WITH … EXPORTING LIST TO MEMORY AND RETURN), reads the list back (LIST_FROM_MEMORY, LIST_TO_ASCI) and writes it.',
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+          ],
+        },
         requires: [],
         arguments: [
           {
@@ -8278,7 +4676,73 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The use case "Customizing that only standard logic answers", for ',
         subgroup: 'tools',
         sets: ['core'],
-        page: 'workaround/customizing',
+        page: {
+          title: 'Customizing that only standard logic answers',
+          requires: [
+            {
+              kind: 'workaround',
+              name: '`mcp-abap://guide/workaround/helper-class`',
+              page: 'helper-class',
+            },
+          ],
+          steps: [
+            {
+              text: 'This guide is for customizing values standard logic computes: call the function module from a helper class instead of rebuilding its logic from the customizing tables.',
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              see: [
+                {
+                  kind: 'hint',
+                  name: '`mcp-abap://guide/tools/ddic`',
+                  group: 'ddic',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: "Number ranges: the intervals of a number range object and each one's current level, with NUMBER_RANGE_INTERVAL_LIST.",
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'The factory calendar: whether a date is a working day, and the next one, with DATE_CONVERT_TO_FACTORYDATE.',
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: "Amounts in another currency at the system's exchange rates, with CONVERT_TO_LOCAL_CURRENCY.",
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'A cloud system has no SPRO: its configuration is in business configuration apps, not here.',
+              callable: true,
+            },
+          ],
+        },
         requires: [{ kind: 'system', system: 'onprem' }],
         arguments: [
           {
@@ -8297,7 +4761,81 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The use case "Read application logs and job logs", for ',
         subgroup: 'tools',
         sets: ['core'],
-        page: 'workaround/logs',
+        page: {
+          title: 'Read application logs and job logs',
+          requires: [
+            {
+              kind: 'workaround',
+              name: '`mcp-abap://guide/workaround/helper-class`',
+              page: 'helper-class',
+            },
+          ],
+          steps: [
+            {
+              text: 'Application log messages (SLG1) are stored compressed in a cluster, which the application log function modules read. The log headers are rows of BALHDR (by object, subobject, external number, date and user); a helper class reads the messages of a list of log numbers with one call of BAPI_APPLICATIONLOG_GETDETAIL, or loads the logs with BAL_DB_LOAD (found with BAL_DB_SEARCH) and reads each message with BAL_LOG_MSG_READ, and writes its text.',
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: "Background jobs (SM37): the jobs are rows of TBTCO (or BP_JOB_SELECT selects them); a helper class reads a job's log with BP_JOBLOG_READ (its name and count), and writes each line.",
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'Each in one script, which reads the log headers (BALHDR) and their messages and deletes any helper class it creates at the end:',
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-application-logs.js`',
+                  uri: 'mcp-abap://library/workaround/read-application-logs.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+            {
+              text: 'The same for background jobs (TBTCO) and their logs:',
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-job-logs.js`',
+                  uri: 'mcp-abap://library/workaround/read-job-logs.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+            {
+              text: 'Use the runtime feeds for short dumps, system messages and SAP Gateway errors. When the incident includes a short dump, note its ID and correlate its timestamp with the application or job log.',
+              needs: [
+                {
+                  kind: 'tool',
+                  name: '`RuntimeListFeeds`',
+                  tool: 'RuntimeListFeeds',
+                },
+              ],
+              see: [
+                {
+                  kind: 'hint',
+                  name: '`mcp-abap://guide/tools/runtime-trace`',
+                  group: 'runtime-trace',
+                },
+              ],
+              callable: true,
+              ownCall: true,
+            },
+          ],
+        },
         requires: [{ kind: 'system', system: 'onprem' }],
         arguments: [
           {
@@ -8316,7 +4854,62 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The use case "Read documentation, message long texts and SAPscript texts", for ',
         subgroup: 'tools',
         sets: ['core'],
-        page: 'workaround/texts',
+        page: {
+          title: 'Read documentation, message long texts and SAPscript texts',
+          requires: [
+            {
+              kind: 'workaround',
+              name: '`mcp-abap://guide/workaround/helper-class`',
+              page: 'helper-class',
+            },
+          ],
+          steps: [
+            {
+              text: "Documentation (a data element's, a function module's, a class's) and message long texts are SE61 documents: a document class (DE, FU, CL; NA for a message, its object the message class and number) and an object name. A helper class reads one with DOCU_GET; with version_active_or_last other than L it gives the newest active version, and nothing for a document that has none. Its rows are DOKHL (versions and state) and DOKTL (lines).",
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'SAPscript texts (object, name, ID, language; TEXT and ST for a standard text) are stored compressed: a helper class reads each with READ_TEXT, its header too. Their headers are rows of STXH, which a name pattern is looked up in.',
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'Each in one script, which reads the documents (DOKHL, DOKTL) line by line and deletes any helper class it creates at the end:',
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-documentation.js`',
+                  uri: 'mcp-abap://library/workaround/read-documentation.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+            {
+              text: 'The same for SAPscript texts (STXH and READ_TEXT):',
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-sapscript-texts.js`',
+                  uri: 'mcp-abap://library/workaround/read-sapscript-texts.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+          ],
+        },
         requires: [{ kind: 'system', system: 'onprem' }],
         arguments: [
           {
@@ -8335,7 +4928,52 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The use case "A table\'s field catalog: offsets, labels, fixed values", for ',
         subgroup: 'tools',
         sets: ['core'],
-        page: 'workaround/field-catalog',
+        page: {
+          title: "A table's field catalog: offsets, labels, fixed values",
+          requires: [
+            {
+              kind: 'workaround',
+              name: '`mcp-abap://guide/workaround/helper-class`',
+              page: 'helper-class',
+            },
+          ],
+          steps: [
+            {
+              text: "The field list of a table, a structure or a database view, its includes and appends resolved, has a tool of its own. Each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values come from DDIF_FIELDINFO_GET in a helper class: pass DO_NOT_WRITE = 'X', since without it the function module may write its text buffer; a field's fixed values with its name as LFIELDNAME.",
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              see: [
+                {
+                  kind: 'tool',
+                  name: '`GetDdicFields`',
+                  tool: 'GetDdicFields',
+                },
+                {
+                  kind: 'hint',
+                  name: '`mcp-abap://guide/tools/ddic`',
+                  group: 'ddic',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'All of this in one script, which reads the field lists side by side with its helper class and deletes the class at the end:',
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-field-catalog.js`',
+                  uri: 'mcp-abap://library/workaround/read-field-catalog.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+          ],
+        },
         requires: [{ kind: 'system', system: 'onprem' }],
         arguments: [
           {
@@ -8354,7 +4992,47 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The use case "The table keys a transport request carries", for ',
         subgroup: 'tools',
         sets: ['core'],
-        page: 'workaround/transport-keys',
+        page: {
+          title: 'The table keys a transport request carries',
+          requires: [
+            {
+              kind: 'workaround',
+              name: '`mcp-abap://guide/workaround/helper-class`',
+              page: 'helper-class',
+            },
+          ],
+          steps: [
+            {
+              text: "The transport tools name a request's table entries (TABU, CDAT, …) but not their keys. The keys are rows of E071K, a request's tasks rows of E070 (its parent request STRKORR); a helper class selects them.",
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              see: [
+                {
+                  kind: 'hint',
+                  name: '`mcp-abap://guide/tools/transport`',
+                  group: 'transport',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'All of this in one script, which reads the keys (E071K) of a request and its tasks (E070) and deletes any helper class it creates at the end:',
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-transport-keys.js`',
+                  uri: 'mcp-abap://library/workaround/read-transport-keys.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+          ],
+        },
         requires: [{ kind: 'system', system: 'onprem' }],
         arguments: [
           {
@@ -8373,7 +5051,92 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The use case "Read the version history ADT does not serve", for ',
         subgroup: 'tools',
         sets: ['core'],
-        page: 'workaround/version-history',
+        page: {
+          title: 'Read the version history ADT does not serve',
+          requires: [
+            {
+              kind: 'workaround',
+              name: '`mcp-abap://guide/workaround/helper-class`',
+              page: 'helper-class',
+            },
+          ],
+          steps: [
+            {
+              text: "On premise ADT lists a data element's and a domain's versions; SAP refuses those versions' content, and a package's too. A view, a message class and text elements have no version list there. A class enhancement has no history of its own there. Its two program includes hold the declarations and hooks (…E) and the method bodies (…EIMP). SAP keeps only the active form of those includes, so the enhancement's own older versions, and an enhancement of another subtype, are read here.",
+              callable: true,
+            },
+            {
+              text: 'Use the version tools for the history ADT serves. For `object_type: enhancement`, they list the versions of the two includes on premise. Read a listed version with `object_type: include`.',
+              needs: [
+                {
+                  kind: 'tool',
+                  name: '`GetObjectVersions`',
+                  tool: 'GetObjectVersions',
+                },
+                {
+                  kind: 'tool',
+                  name: '`GetObjectVersionSource`',
+                  tool: 'GetObjectVersionSource',
+                },
+                { kind: 'system', system: 'onprem' },
+              ],
+              callable: true,
+              ownCall: true,
+            },
+            {
+              text: 'No tool runs a function module: call the version function modules inside a temporary helper class, run it and delete it. SVRS_GET_VERSION_DIRECTORY_46 (objname, objtype; tables lversno_list of type VRSN, then version_list of type VRSD) lists the versions, 00000 the active one; SVRS_GET_REPS_FROM_OBJECT (object_name, object_type REPS, versno, 0 the active) or SVRS_GET_VERSION_REPS_40 reads one version of a program include into its table repos_tab.',
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: "An enhancement implementation: its version list is under object type ENHO and its name. Read one version, the active one or an older one, as SAP's own version compare does: CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA of its tool. A class enhancement's data (ENHCLASSMETHDATA) holds its attributes, its pre-, post- and overwrite methods and its new methods, and its method bodies (EIMP); CL_ENH_TOOL_CLASS=>GET_ENHINCINX_AND_EINCLUDE builds its E include (declarations and hooks) from that data and writes nothing. A hook implementation's GET_HOOK_IMPLS gives each implementation's spot, position and source. GET_DATA of a BAdI implementation (ENH_BADI_MAIN) holds its BAdIs, classes, flags and filter values; of an interface enhancement (ENHCLASSMETHDATA) its methods, attributes and events; of a function group enhancement (ENHFUGRDATA) the parameters it adds per function module; of a Web Dynpro enhancement (ENHWDYN) its controllers, their new code and its views. SAP keeps only the active form of the E and EIMP program includes.",
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              see: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-class-enhancement.js`',
+                  uri: 'mcp-abap://library/workaround/read-class-enhancement.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: "A data element or a domain: SVRS_GET_VERSION_DTED_40 (object_name, versno; tables dd04v_tab of type DD04V, dd04tv_tab of type DD04TV) and SVRS_GET_VERSION_DOMD_40 (tables dd01v_tab DD01V, dd01tv_tab DD01TV, dd07v_tab DD07V, dd07tv_tab DD07TV) read one version and write nothing; versno 00000 reads the active one from the dictionary, and NO_VERSION answers a version SAP does not keep or an object with no active form. DD04V holds the data element's domain, type, length, decimals, flags and its labels' lengths; DD04TV its description and short, medium, long and heading labels per language. DD01V holds the domain's type, length, decimals, conversion exit and value table; DD01TV its description per language; DD07V its fixed values and intervals by position; DD07TV their texts per language.",
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: "All of this in one script, which runs the function modules inside a temporary helper class in $TMP, deletes it at the end, lists a deleted object as no versions, and renders a data element's or a domain's version as text:",
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-version-history.js`',
+                  uri: 'mcp-abap://library/workaround/read-version-history.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+          ],
+        },
         requires: [{ kind: 'system', system: 'onprem' }],
         arguments: [
           {
@@ -8392,7 +5155,53 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The use case "Read a class enhancement", for ',
         subgroup: 'tools',
         sets: ['core'],
-        page: 'workaround/class-enhancement',
+        page: {
+          title: 'Read a class enhancement',
+          requires: [
+            {
+              kind: 'workaround',
+              name: '`mcp-abap://guide/workaround/helper-class`',
+              page: 'helper-class',
+            },
+          ],
+          steps: [
+            {
+              text: "ADT does not read a class enhancement's code. Its object (ENHO, subtype XH) is listed by the package, the where-used list and the object search, and its object properties answer; a read of the object itself fails (500, or 406 for every content type), it serves no source, and the enhancement list of the class answers none (measured on premise, 2026-12-16). Its code is in program includes named after it, padded with = to 30 characters: …E (its declarations and hooks), …EIMP (its method bodies) and one …EMnnn per method it adds.",
+              see: [
+                {
+                  kind: 'tool',
+                  name: '`GetPackageContents`',
+                  tool: 'GetPackageContents',
+                },
+                { kind: 'tool', name: '`GetWhereUsed`', tool: 'GetWhereUsed' },
+                { kind: 'tool', name: '`SearchObject`', tool: 'SearchObject' },
+              ],
+              callable: true,
+            },
+            {
+              text: 'A helper class finds the includes in TRDIR (the …E include and every one whose name continues it) and reads each with READ REPORT, writing every line out. To start from the class, its active class enhancements are rows of ENHOBJ (the class as the enhanced object) with ENHHEADER, tool CLASENH.',
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'All of this in one script, by the enhancement or by the class it enhances, which stores each include as a resource of its own and deletes its helper class at the end:',
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-class-enhancement.js`',
+                  uri: 'mcp-abap://library/workaround/read-class-enhancement.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+          ],
+        },
         requires: [{ kind: 'system', system: 'onprem' }],
         arguments: [
           {
@@ -8405,13 +5214,13 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
-        name: 'analytics-understand-development-script',
+        name: 'analysis-explain-development-script',
         description:
-          'Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport. One run of the library script understand-development.js.',
+          'Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport. One run of the library script explain-development.js.',
         lead: 'The use case "Understand a development", for ',
         subgroup: 'scripts',
         sets: ['core', 'tiny'],
-        page: 'usecase/analytics/understand-development',
+        page: { title: 'Understand a development', requires: [], steps: [] },
         requires: [
           { kind: 'codeRuns' },
           {
@@ -8430,7 +5239,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
           { kind: 'nestedRuns' },
         ],
-        script: 'mcp-abap://library/analytics/understand-development.js',
+        script: 'mcp-abap://library/analysis/explain-development.js',
         arguments: [],
         after: [
           {
@@ -8438,22 +5247,28 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             needs: [
               {
                 kind: 'script',
-                name: '`mcp-abap://library/analytics/excerpt.js`',
-                uri: 'mcp-abap://library/analytics/excerpt.js',
-                catalog: 'mcp-abap://library/analytics',
+                name: '`mcp-abap://library/analysis/excerpt.js`',
+                uri: 'mcp-abap://library/analysis/excerpt.js',
+                catalog: 'mcp-abap://library/analysis',
               },
             ],
           },
         ],
       },
       {
-        name: 'analytics-change-impact-script',
+        name: 'analysis-examine-change-script',
         description:
-          'List the users of an object or one of its parts, or assess what a change would affect. One run of the library script change-impact.js.',
+          'List the users of an object or one of its parts, or assess what a change would affect. One run of the library script examine-change.js.',
         lead: 'The use case "Find usages and assess change impact", for ',
         subgroup: 'scripts',
         sets: ['core', 'tiny'],
-        page: 'usecase/analytics/change-impact',
+        page: {
+          title: 'Find usages and assess change impact',
+          requires: [
+            { kind: 'tool', name: '`GetWhereUsed`', tool: 'GetWhereUsed' },
+          ],
+          steps: [],
+        },
         requires: [
           { kind: 'codeRuns' },
           {
@@ -8472,7 +5287,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
           { kind: 'nestedRuns' },
         ],
-        script: 'mcp-abap://library/analytics/change-impact.js',
+        script: 'mcp-abap://library/analysis/examine-change.js',
         arguments: [],
         after: [
           {
@@ -8480,9 +5295,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             needs: [
               {
                 kind: 'script',
-                name: '`mcp-abap://library/analytics/excerpt.js`',
-                uri: 'mcp-abap://library/analytics/excerpt.js',
-                catalog: 'mcp-abap://library/analytics',
+                name: '`mcp-abap://library/analysis/excerpt.js`',
+                uri: 'mcp-abap://library/analysis/excerpt.js',
+                catalog: 'mcp-abap://library/analysis',
               },
             ],
           },
@@ -8495,7 +5310,113 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The use case "Write a script of your own", for ',
         subgroup: 'scripts',
         sets: ['core', 'tiny'],
-        page: 'usecase/support/script-generation',
+        page: {
+          title: 'Write a script of your own',
+          requires: [
+            { kind: 'tool', name: '`RunScript`', tool: 'RunScript' },
+            { kind: 'codeRuns' },
+          ],
+          steps: [
+            {
+              text: 'Look for a library script that does the work first: the library catalogs list each with its args and what it returns. Run one that fits by its URI, and write a script of your own only for what none does.',
+              needs: [{ kind: 'library' }],
+              see: [
+                {
+                  kind: 'tool',
+                  name: '`ListResources`',
+                  tool: 'ListResources',
+                },
+                { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+                { kind: 'tool', name: '`RunScript`', tool: 'RunScript' },
+              ],
+              callable: true,
+            },
+            {
+              text: "Find the tools your script needs by action, object or use case, with the guides' tool search: it shows each tool with its call from a script. A script reaches every tool this server was started with, whatever your tool profile.",
+              see: [
+                { kind: 'scriptsGuide', name: '`mcp-abap://guide/scripts`' },
+              ],
+              callable: true,
+            },
+            {
+              text: "Compose library scripts in your script instead of writing their work again: run each by its URI with the run tool (a script runs scripts a level below itself), and name each in your script's header with `@runs`.",
+              needs: [{ kind: 'library' }, { kind: 'nestedRuns' }],
+              see: [{ kind: 'tool', name: '`RunScript`', tool: 'RunScript' }],
+            },
+            {
+              text: 'Make independent reads together inside the script: start them with `Promise.all`, as many at a time as `mcp.parallelCalls` allows; keep dependent calls in order.',
+              see: [
+                { kind: 'scriptsGuide', name: '`mcp-abap://guide/scripts`' },
+              ],
+              callable: true,
+            },
+            {
+              text: 'Store each result in a named resource and return the list of their URIs, each with a one-line description, instead of the data itself; the model reads only what it needs.',
+              see: [
+                {
+                  kind: 'tool',
+                  name: '`WriteResource`',
+                  tool: 'WriteResource',
+                },
+                {
+                  kind: 'tool',
+                  name: '`ListResources`',
+                  tool: 'ListResources',
+                },
+                { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+              ],
+              callable: true,
+            },
+            {
+              text: "Keep each run within your client's time limit for one call: a call cut by it stops its run. Split work that may take longer into stages, one run each, every stage storing in resources what the next one reads; a client that follows a run as a task takes one long run. A run started without waiting answers its handle at once: follow it by that handle, and stop it when it is no longer needed.",
+              see: [
+                { kind: 'tool', name: '`GetScriptRun`', tool: 'GetScriptRun' },
+                { kind: 'tool', name: '`StopScript`', tool: 'StopScript' },
+                { kind: 'scriptsGuide', name: '`mcp-abap://guide/scripts`' },
+              ],
+              callable: true,
+            },
+            {
+              text: 'Try the script on a small input first — one object, one narrow package —, then run it on the whole.',
+              see: [{ kind: 'tool', name: '`RunScript`', tool: 'RunScript' }],
+              callable: true,
+            },
+            {
+              text: 'The user starts the task and decides which scripts to keep. Save the code that worked as a script resource when the user chooses to keep it, and give them its URI. Reuse that code on related work, improve it with what you learn and run it again. Save the improved copy if the user chooses to keep it.',
+              needs: [
+                { kind: 'tool', name: '`RunScript`', tool: 'RunScript' },
+                { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+                {
+                  kind: 'anyOf',
+                  of: [
+                    {
+                      kind: 'tool',
+                      name: '`WriteScript`',
+                      tool: 'WriteScript',
+                    },
+                    {
+                      kind: 'tool',
+                      name: '`WriteResource`',
+                      tool: 'WriteResource',
+                    },
+                  ],
+                },
+              ],
+              see: [
+                { kind: 'tool', name: '`WriteScript`', tool: 'WriteScript' },
+                {
+                  kind: 'tool',
+                  name: '`WriteResource`',
+                  tool: 'WriteResource',
+                },
+              ],
+              callable: true,
+              ownCall: true,
+            },
+          ],
+          answer:
+            'What the script did, in its stages; the resources it stored, each with its URI and what it holds; what the user reads first; what stays open (objects not read, stages not run).',
+        },
         requires: [
           { kind: 'codeRuns' },
           {
@@ -8531,7 +5452,81 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The use case "Read application logs and job logs", for ',
         subgroup: 'scripts',
         sets: ['core', 'tiny'],
-        page: 'workaround/logs',
+        page: {
+          title: 'Read application logs and job logs',
+          requires: [
+            {
+              kind: 'workaround',
+              name: '`mcp-abap://guide/workaround/helper-class`',
+              page: 'helper-class',
+            },
+          ],
+          steps: [
+            {
+              text: 'Application log messages (SLG1) are stored compressed in a cluster, which the application log function modules read. The log headers are rows of BALHDR (by object, subobject, external number, date and user); a helper class reads the messages of a list of log numbers with one call of BAPI_APPLICATIONLOG_GETDETAIL, or loads the logs with BAL_DB_LOAD (found with BAL_DB_SEARCH) and reads each message with BAL_LOG_MSG_READ, and writes its text.',
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: "Background jobs (SM37): the jobs are rows of TBTCO (or BP_JOB_SELECT selects them); a helper class reads a job's log with BP_JOBLOG_READ (its name and count), and writes each line.",
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'Each in one script, which reads the log headers (BALHDR) and their messages and deletes any helper class it creates at the end:',
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-application-logs.js`',
+                  uri: 'mcp-abap://library/workaround/read-application-logs.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+            {
+              text: 'The same for background jobs (TBTCO) and their logs:',
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-job-logs.js`',
+                  uri: 'mcp-abap://library/workaround/read-job-logs.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+            {
+              text: 'Use the runtime feeds for short dumps, system messages and SAP Gateway errors. When the incident includes a short dump, note its ID and correlate its timestamp with the application or job log.',
+              needs: [
+                {
+                  kind: 'tool',
+                  name: '`RuntimeListFeeds`',
+                  tool: 'RuntimeListFeeds',
+                },
+              ],
+              see: [
+                {
+                  kind: 'hint',
+                  name: '`mcp-abap://guide/tools/runtime-trace`',
+                  group: 'runtime-trace',
+                },
+              ],
+              callable: true,
+              ownCall: true,
+            },
+          ],
+        },
         requires: [
           { kind: 'codeRuns' },
           {
@@ -8560,7 +5555,62 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The use case "Read documentation, message long texts and SAPscript texts", for ',
         subgroup: 'scripts',
         sets: ['core', 'tiny'],
-        page: 'workaround/texts',
+        page: {
+          title: 'Read documentation, message long texts and SAPscript texts',
+          requires: [
+            {
+              kind: 'workaround',
+              name: '`mcp-abap://guide/workaround/helper-class`',
+              page: 'helper-class',
+            },
+          ],
+          steps: [
+            {
+              text: "Documentation (a data element's, a function module's, a class's) and message long texts are SE61 documents: a document class (DE, FU, CL; NA for a message, its object the message class and number) and an object name. A helper class reads one with DOCU_GET; with version_active_or_last other than L it gives the newest active version, and nothing for a document that has none. Its rows are DOKHL (versions and state) and DOKTL (lines).",
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'SAPscript texts (object, name, ID, language; TEXT and ST for a standard text) are stored compressed: a helper class reads each with READ_TEXT, its header too. Their headers are rows of STXH, which a name pattern is looked up in.',
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'Each in one script, which reads the documents (DOKHL, DOKTL) line by line and deletes any helper class it creates at the end:',
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-documentation.js`',
+                  uri: 'mcp-abap://library/workaround/read-documentation.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+            {
+              text: 'The same for SAPscript texts (STXH and READ_TEXT):',
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-sapscript-texts.js`',
+                  uri: 'mcp-abap://library/workaround/read-sapscript-texts.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+          ],
+        },
         requires: [
           { kind: 'codeRuns' },
           {
@@ -8589,7 +5639,52 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The use case "A table\'s field catalog: offsets, labels, fixed values", for ',
         subgroup: 'scripts',
         sets: ['core', 'tiny'],
-        page: 'workaround/field-catalog',
+        page: {
+          title: "A table's field catalog: offsets, labels, fixed values",
+          requires: [
+            {
+              kind: 'workaround',
+              name: '`mcp-abap://guide/workaround/helper-class`',
+              page: 'helper-class',
+            },
+          ],
+          steps: [
+            {
+              text: "The field list of a table, a structure or a database view, its includes and appends resolved, has a tool of its own. Each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values come from DDIF_FIELDINFO_GET in a helper class: pass DO_NOT_WRITE = 'X', since without it the function module may write its text buffer; a field's fixed values with its name as LFIELDNAME.",
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              see: [
+                {
+                  kind: 'tool',
+                  name: '`GetDdicFields`',
+                  tool: 'GetDdicFields',
+                },
+                {
+                  kind: 'hint',
+                  name: '`mcp-abap://guide/tools/ddic`',
+                  group: 'ddic',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'All of this in one script, which reads the field lists side by side with its helper class and deletes the class at the end:',
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-field-catalog.js`',
+                  uri: 'mcp-abap://library/workaround/read-field-catalog.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+          ],
+        },
         requires: [
           { kind: 'codeRuns' },
           {
@@ -8618,7 +5713,47 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The use case "The table keys a transport request carries", for ',
         subgroup: 'scripts',
         sets: ['core', 'tiny'],
-        page: 'workaround/transport-keys',
+        page: {
+          title: 'The table keys a transport request carries',
+          requires: [
+            {
+              kind: 'workaround',
+              name: '`mcp-abap://guide/workaround/helper-class`',
+              page: 'helper-class',
+            },
+          ],
+          steps: [
+            {
+              text: "The transport tools name a request's table entries (TABU, CDAT, …) but not their keys. The keys are rows of E071K, a request's tasks rows of E070 (its parent request STRKORR); a helper class selects them.",
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              see: [
+                {
+                  kind: 'hint',
+                  name: '`mcp-abap://guide/tools/transport`',
+                  group: 'transport',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'All of this in one script, which reads the keys (E071K) of a request and its tasks (E070) and deletes any helper class it creates at the end:',
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-transport-keys.js`',
+                  uri: 'mcp-abap://library/workaround/read-transport-keys.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+          ],
+        },
         requires: [
           { kind: 'codeRuns' },
           {
@@ -8647,7 +5782,92 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The use case "Read the version history ADT does not serve", for ',
         subgroup: 'scripts',
         sets: ['core', 'tiny'],
-        page: 'workaround/version-history',
+        page: {
+          title: 'Read the version history ADT does not serve',
+          requires: [
+            {
+              kind: 'workaround',
+              name: '`mcp-abap://guide/workaround/helper-class`',
+              page: 'helper-class',
+            },
+          ],
+          steps: [
+            {
+              text: "On premise ADT lists a data element's and a domain's versions; SAP refuses those versions' content, and a package's too. A view, a message class and text elements have no version list there. A class enhancement has no history of its own there. Its two program includes hold the declarations and hooks (…E) and the method bodies (…EIMP). SAP keeps only the active form of those includes, so the enhancement's own older versions, and an enhancement of another subtype, are read here.",
+              callable: true,
+            },
+            {
+              text: 'Use the version tools for the history ADT serves. For `object_type: enhancement`, they list the versions of the two includes on premise. Read a listed version with `object_type: include`.',
+              needs: [
+                {
+                  kind: 'tool',
+                  name: '`GetObjectVersions`',
+                  tool: 'GetObjectVersions',
+                },
+                {
+                  kind: 'tool',
+                  name: '`GetObjectVersionSource`',
+                  tool: 'GetObjectVersionSource',
+                },
+                { kind: 'system', system: 'onprem' },
+              ],
+              callable: true,
+              ownCall: true,
+            },
+            {
+              text: 'No tool runs a function module: call the version function modules inside a temporary helper class, run it and delete it. SVRS_GET_VERSION_DIRECTORY_46 (objname, objtype; tables lversno_list of type VRSN, then version_list of type VRSD) lists the versions, 00000 the active one; SVRS_GET_REPS_FROM_OBJECT (object_name, object_type REPS, versno, 0 the active) or SVRS_GET_VERSION_REPS_40 reads one version of a program include into its table repos_tab.',
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: "An enhancement implementation: its version list is under object type ENHO and its name. Read one version, the active one or an older one, as SAP's own version compare does: CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA of its tool. A class enhancement's data (ENHCLASSMETHDATA) holds its attributes, its pre-, post- and overwrite methods and its new methods, and its method bodies (EIMP); CL_ENH_TOOL_CLASS=>GET_ENHINCINX_AND_EINCLUDE builds its E include (declarations and hooks) from that data and writes nothing. A hook implementation's GET_HOOK_IMPLS gives each implementation's spot, position and source. GET_DATA of a BAdI implementation (ENH_BADI_MAIN) holds its BAdIs, classes, flags and filter values; of an interface enhancement (ENHCLASSMETHDATA) its methods, attributes and events; of a function group enhancement (ENHFUGRDATA) the parameters it adds per function module; of a Web Dynpro enhancement (ENHWDYN) its controllers, their new code and its views. SAP keeps only the active form of the E and EIMP program includes.",
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              see: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-class-enhancement.js`',
+                  uri: 'mcp-abap://library/workaround/read-class-enhancement.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: "A data element or a domain: SVRS_GET_VERSION_DTED_40 (object_name, versno; tables dd04v_tab of type DD04V, dd04tv_tab of type DD04TV) and SVRS_GET_VERSION_DOMD_40 (tables dd01v_tab DD01V, dd01tv_tab DD01TV, dd07v_tab DD07V, dd07tv_tab DD07TV) read one version and write nothing; versno 00000 reads the active one from the dictionary, and NO_VERSION answers a version SAP does not keep or an object with no active form. DD04V holds the data element's domain, type, length, decimals, flags and its labels' lengths; DD04TV its description and short, medium, long and heading labels per language. DD01V holds the domain's type, length, decimals, conversion exit and value table; DD01TV its description per language; DD07V its fixed values and intervals by position; DD07TV their texts per language.",
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: "All of this in one script, which runs the function modules inside a temporary helper class in $TMP, deletes it at the end, lists a deleted object as no versions, and renders a data element's or a domain's version as text:",
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-version-history.js`',
+                  uri: 'mcp-abap://library/workaround/read-version-history.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+          ],
+        },
         requires: [
           { kind: 'codeRuns' },
           {
@@ -8676,7 +5896,53 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The use case "Read a class enhancement", for ',
         subgroup: 'scripts',
         sets: ['core', 'tiny'],
-        page: 'workaround/class-enhancement',
+        page: {
+          title: 'Read a class enhancement',
+          requires: [
+            {
+              kind: 'workaround',
+              name: '`mcp-abap://guide/workaround/helper-class`',
+              page: 'helper-class',
+            },
+          ],
+          steps: [
+            {
+              text: "ADT does not read a class enhancement's code. Its object (ENHO, subtype XH) is listed by the package, the where-used list and the object search, and its object properties answer; a read of the object itself fails (500, or 406 for every content type), it serves no source, and the enhancement list of the class answers none (measured on premise, 2026-12-16). Its code is in program includes named after it, padded with = to 30 characters: …E (its declarations and hooks), …EIMP (its method bodies) and one …EMnnn per method it adds.",
+              see: [
+                {
+                  kind: 'tool',
+                  name: '`GetPackageContents`',
+                  tool: 'GetPackageContents',
+                },
+                { kind: 'tool', name: '`GetWhereUsed`', tool: 'GetWhereUsed' },
+                { kind: 'tool', name: '`SearchObject`', tool: 'SearchObject' },
+              ],
+              callable: true,
+            },
+            {
+              text: 'A helper class finds the includes in TRDIR (the …E include and every one whose name continues it) and reads each with READ REPORT, writing every line out. To start from the class, its active class enhancements are rows of ENHOBJ (the class as the enhanced object) with ENHHEADER, tool CLASENH.',
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'All of this in one script, by the enhancement or by the class it enhances, which stores each include as a resource of its own and deletes its helper class at the end:',
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-class-enhancement.js`',
+                  uri: 'mcp-abap://library/workaround/read-class-enhancement.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+          ],
+        },
         requires: [
           { kind: 'codeRuns' },
           {
@@ -8701,9 +5967,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
     ],
     scriptPrompts: [
       {
-        name: 'analytics-corpus',
-        lead: 'The analytics script corpus, for ',
-        script: 'mcp-abap://library/analytics/corpus.js',
+        name: 'analysis-corpus',
+        lead: 'The analysis script corpus, for ',
+        script: 'mcp-abap://library/analysis/corpus.js',
         requires: [
           { kind: 'codeRuns' },
           {
@@ -8723,9 +5989,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
-        name: 'analytics-impact',
-        lead: 'The analytics script impact, for ',
-        script: 'mcp-abap://library/analytics/impact.js',
+        name: 'analysis-impact',
+        lead: 'The analysis script impact, for ',
+        script: 'mcp-abap://library/analysis/impact.js',
         requires: [
           { kind: 'codeRuns' },
           {
@@ -8745,9 +6011,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
-        name: 'analytics-development',
-        lead: 'The analytics script development, for ',
-        script: 'mcp-abap://library/analytics/development.js',
+        name: 'analysis-development',
+        lead: 'The analysis script development, for ',
+        script: 'mcp-abap://library/analysis/development.js',
         requires: [
           { kind: 'codeRuns' },
           {
@@ -8767,9 +6033,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
-        name: 'analytics-call-graph',
-        lead: 'The analytics script call-graph, for ',
-        script: 'mcp-abap://library/analytics/call-graph.js',
+        name: 'analysis-call-graph',
+        lead: 'The analysis script call-graph, for ',
+        script: 'mcp-abap://library/analysis/call-graph.js',
         requires: [
           { kind: 'codeRuns' },
           {
@@ -8789,9 +6055,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
-        name: 'analytics-dependency-graph',
-        lead: 'The analytics script dependency-graph, for ',
-        script: 'mcp-abap://library/analytics/dependency-graph.js',
+        name: 'analysis-dependency-graph',
+        lead: 'The analysis script dependency-graph, for ',
+        script: 'mcp-abap://library/analysis/dependency-graph.js',
         requires: [
           { kind: 'codeRuns' },
           {
@@ -8811,9 +6077,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
-        name: 'analytics-excerpt',
-        lead: 'The analytics script excerpt, for ',
-        script: 'mcp-abap://library/analytics/excerpt.js',
+        name: 'analysis-excerpt',
+        lead: 'The analysis script excerpt, for ',
+        script: 'mcp-abap://library/analysis/excerpt.js',
         requires: [
           { kind: 'codeRuns' },
           {
@@ -8833,9 +6099,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
-        name: 'analytics-classes',
-        lead: 'The analytics script classes, for ',
-        script: 'mcp-abap://library/analytics/classes.js',
+        name: 'analysis-classes',
+        lead: 'The analysis script classes, for ',
+        script: 'mcp-abap://library/analysis/classes.js',
         requires: [
           { kind: 'codeRuns' },
           {
@@ -9795,7287 +7061,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
     ],
     pages: [
       {
-        name: 'usecase/analytics/understand-development',
-        group: 'analytics',
-        description:
-          'Use case (analytics): Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport.',
-        title: 'Understand a development',
-        requires: [
-          {
-            kind: 'anyOf',
-            of: [
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `PROGRAM`',
-                tool: 'HandlerGet',
-                value: 'PROGRAM',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `CLASS`',
-                tool: 'HandlerGet',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `FUNCTION_MODULE`',
-                tool: 'HandlerGet',
-                value: 'FUNCTION_MODULE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `DDL`',
-                tool: 'HandlerGet',
-                value: 'DDL',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `BEHAVIOR_DEFINITION`',
-                tool: 'HandlerGet',
-                value: 'BEHAVIOR_DEFINITION',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `SERVICE_DEFINITION`',
-                tool: 'HandlerGet',
-                value: 'SERVICE_DEFINITION',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `SERVICE_BINDING`',
-                tool: 'HandlerGet',
-                value: 'SERVICE_BINDING',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `where_used`',
-                tool: 'HandlerSystem',
-                value: 'where_used',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `PACKAGE` part `contents`',
-                tool: 'HandlerGet',
-                value: 'PACKAGE',
-                part: { field: 'part', value: 'contents' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `TRANSPORT`',
-                tool: 'HandlerGet',
-                value: 'TRANSPORT',
-              },
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-          },
-        ],
-        steps: [
-          {
-            text: 'For package or transport documentation, start by identifying the objects in scope.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGet` `TRANSPORT`',
-                    tool: 'HandlerGet',
-                    value: 'TRANSPORT',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGet` `PACKAGE` part `contents`',
-                    tool: 'HandlerGet',
-                    value: 'PACKAGE',
-                    part: { field: 'part', value: 'contents' },
-                  },
-                ],
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `TRANSPORT`',
-                tool: 'HandlerGet',
-                value: 'TRANSPORT',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `PACKAGE` part `contents`',
-                tool: 'HandlerGet',
-                value: 'PACKAGE',
-                part: { field: 'part', value: 'contents' },
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/transport`',
-                group: 'transport',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/package`',
-                group: 'package',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For one report, class or function module, run the corpus with the object as its `root`. It collects its source and what it reaches, including a report’s includes and logical database. Read the overview and the resources for the units involved.',
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-          },
-          {
-            text: 'For documentation, run the corpus on the package or transport scope described in its catalog. Check which inventory entries the corpus did not read.',
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-          },
-          {
-            text: 'Use the call graph from the corpus index to follow the flow.',
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/call-graph.js`',
-                uri: 'mcp-abap://library/analytics/call-graph.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-          },
-          {
-            text: 'Use the dependency graph from the corpus index to see what the objects use and what uses them.',
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/dependency-graph.js`',
-                uri: 'mcp-abap://library/analytics/dependency-graph.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-          },
-          {
-            text: 'Take the lines that prove each claim with the excerpt script, from the corpus.',
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/excerpt.js`',
-                uri: 'mcp-abap://library/analytics/excerpt.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-          },
-          {
-            text: "Run the chain as one script of your own: it runs the library scripts in order, passes each one’s URI to the next, and returns only a short summary and the URIs. Inside it a tool answers `{ content: [{ text }] }`, its data the JSON in that text; a resource read answers `{ uri, mime_type, text, … }`, a JSON resource’s content the JSON in `text`; a run answers the run, the script’s value in `result`. So: `const data = (a) => JSON.parse(a.content[0].text);`, a resource `JSON.parse(data(await mcp.call('ReadResource', { uri })).text)`, a library script `data(await mcp.call('HandlerScriptRun', { script_uri, args })).result`.",
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-              { kind: 'nestedRuns' },
-            ],
-            see: [
-              { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
-              {
-                kind: 'tool',
-                name: '`HandlerScriptRun`',
-                tool: 'HandlerScriptRun',
-              },
-              { kind: 'scriptsGuide', name: '`mcp-abap://guide/scripts`' },
-            ],
-          },
-          {
-            text: 'Run the library scripts one by one, each with the URI the previous one answered.',
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-            unless: [{ kind: 'nestedRuns' }],
-          },
-          {
-            text: 'For a report, identify its units before reading: the event list and the form list name each event and form with its include and lines; the includes list names its includes; the outline names its dialog modules and local classes, and in a large program its counts by type and include orient you.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGetPartial` `PROGRAM` list `EVENTS`',
-                    tool: 'HandlerGetPartial',
-                    value: 'PROGRAM',
-                    part: { field: 'list', value: 'EVENTS' },
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGetPartial` `PROGRAM` list `FORMS`',
-                    tool: 'HandlerGetPartial',
-                    value: 'PROGRAM',
-                    part: { field: 'list', value: 'FORMS' },
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerRepository` `include_tree`',
-                    tool: 'HandlerRepository',
-                    value: 'include_tree',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGetPartial` `PROGRAM`',
-                    tool: 'HandlerGetPartial',
-                    value: 'PROGRAM',
-                  },
-                ],
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` list `EVENTS`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'list', value: 'EVENTS' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` list `FORMS`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'list', value: 'FORMS' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerRepository` `include_tree`',
-                tool: 'HandlerRepository',
-                value: 'include_tree',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/program-include`',
-                group: 'program-include',
-              },
-            ],
-            unless: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: "Follow the flow from the events (START-OF-SELECTION first) down the calls. Read each event, form or method by its name. The lists name these units and their lines. Each read returns one unit and its size. Use a line range for a large unit, or the outline's address and the part read for a dialog module or another unit without a named read. If you still do not know which unit holds a message or table write, search the program and its includes. The includes are objects of their own, reached by a mask of the name they share with the program or by each include’s name. Read around the matching lines. Read the whole program or include when the question needs all of it.",
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` read `EVENT_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'read', value: 'EVENT_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` read `FORM_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'read', value: 'FORM_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS` list `METHODS`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-                part: { field: 'list', value: 'METHODS' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS` read `METHOD_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-                part: { field: 'read', value: 'METHOD_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `INCLUDE`',
-                tool: 'HandlerGetPartial',
-                value: 'INCLUDE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `FUNCTION_MODULE`',
-                tool: 'HandlerGetPartial',
-                value: 'FUNCTION_MODULE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `search_source`',
-                tool: 'HandlerSystem',
-                value: 'search_source',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `INCLUDE`',
-                tool: 'HandlerGet',
-                value: 'INCLUDE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `PROGRAM`',
-                tool: 'HandlerGet',
-                value: 'PROGRAM',
-              },
-            ],
-            callable: true,
-          },
-          {
-            text: 'When the flow calls function modules: read each one it calls by its name — its parameters alone where they answer the question, else its source with its signature —, and the includes of its group that hold the global data it uses.',
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `FUNCTION_MODULE` read `FUNCTION_MODULE_SIGNATURE`',
-                tool: 'HandlerGetPartial',
-                value: 'FUNCTION_MODULE',
-                part: { field: 'read', value: 'FUNCTION_MODULE_SIGNATURE' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `FUNCTION_MODULE` read `FUNCTION_MODULE_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'FUNCTION_MODULE',
-                part: { field: 'read', value: 'FUNCTION_MODULE_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `FUNCTION_MODULE`',
-                tool: 'HandlerGet',
-                value: 'FUNCTION_MODULE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `FUNCTION_GROUP`',
-                tool: 'HandlerGetPartial',
-                value: 'FUNCTION_GROUP',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/function`',
-                group: 'function',
-              },
-            ],
-            callable: true,
-          },
-          {
-            text: 'For a class, read the definition and the interfaces it implements for the public contract. Read the class source when the whole implementation matters. Use the method list and bodies to follow the entry points and their collaborators.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGetPartial` `CLASS` read `CLASS_DEFINITION`',
-                    tool: 'HandlerGetPartial',
-                    value: 'CLASS',
-                    part: { field: 'read', value: 'CLASS_DEFINITION' },
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGet` `CLASS`',
-                    tool: 'HandlerGet',
-                    value: 'CLASS',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGetPartial` `CLASS` read `METHOD_BODY`',
-                    tool: 'HandlerGetPartial',
-                    value: 'CLASS',
-                    part: { field: 'read', value: 'METHOD_BODY' },
-                  },
-                ],
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS` read `CLASS_DEFINITION`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-                part: { field: 'read', value: 'CLASS_DEFINITION' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `CLASS`',
-                tool: 'HandlerGet',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `INTERFACE`',
-                tool: 'HandlerGet',
-                value: 'INTERFACE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS` list `METHODS`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-                part: { field: 'list', value: 'METHODS' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS` read `METHOD_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-                part: { field: 'read', value: 'METHOD_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/class-interface`',
-                group: 'class-interface',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Find out whether code outside the object runs inside it: the bindings of the program, include, class or function group that holds the flow list the active source code plug-ins added there. SAP’s own objects carry them too. A program’s or function group’s bindings leave out those of its includes: ask each include by its name, or give `include_nested` with the host. A function module’s are in neither: ask its own include, `L<group>U<number>`, the number from the field `INCLUDE` of the module’s `TFDIR` row.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGet` `PROGRAM` part `enhancements`',
-                    tool: 'HandlerGet',
-                    value: 'PROGRAM',
-                    part: { field: 'part', value: 'enhancements' },
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGet` `INCLUDE` part `enhancements`',
-                    tool: 'HandlerGet',
-                    value: 'INCLUDE',
-                    part: { field: 'part', value: 'enhancements' },
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGet` `CLASS` part `enhancements`',
-                    tool: 'HandlerGet',
-                    value: 'CLASS',
-                    part: { field: 'part', value: 'enhancements' },
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGet` `FUNCTION_GROUP` part `enhancements`',
-                    tool: 'HandlerGet',
-                    value: 'FUNCTION_GROUP',
-                    part: { field: 'part', value: 'enhancements' },
-                  },
-                ],
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `PROGRAM` part `enhancements`',
-                tool: 'HandlerGet',
-                value: 'PROGRAM',
-                part: { field: 'part', value: 'enhancements' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `INCLUDE` part `enhancements`',
-                tool: 'HandlerGet',
-                value: 'INCLUDE',
-                part: { field: 'part', value: 'enhancements' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `CLASS` part `enhancements`',
-                tool: 'HandlerGet',
-                value: 'CLASS',
-                part: { field: 'part', value: 'enhancements' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `FUNCTION_GROUP` part `enhancements`',
-                tool: 'HandlerGet',
-                value: 'FUNCTION_GROUP',
-                part: { field: 'part', value: 'enhancements' },
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Where a plug-in lies on the flow you explain, its source, read by its name, says what it changes there.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `ENHANCEMENT_IMPLEMENTATION`',
-                tool: 'HandlerGet',
-                value: 'ENHANCEMENT_IMPLEMENTATION',
-              },
-            ],
-            unless: [{ kind: 'system', system: 'cloud' }],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'The bindings of a class do not list its class enhancements (`ENHO`): these add methods, or run code before, after or in place of the class’s own methods. They are among the users of the class, and in the contents of the package that holds them. Name each one that matters, and say where its code was not read.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `where_used`',
-                tool: 'HandlerSystem',
-                value: 'where_used',
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `PACKAGE` part `contents`',
-                tool: 'HandlerGet',
-                value: 'PACKAGE',
-                part: { field: 'part', value: 'contents' },
-              },
-              {
-                kind: 'workaround',
-                name: '`mcp-abap://guide/workaround/class-enhancement`',
-                page: 'class-enhancement',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'The version list of a class enhancement (`object_type` `enhancement`, its name) names two includes: one holds its declarations and hooks, the other its method bodies. Read the active version of each with `object_type` `include`. The methods it adds may lie in includes of their own, which that list does not name.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerVersionHistory` `list`',
-                tool: 'HandlerVersionHistory',
-                value: 'list',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerVersionHistory` `source`',
-                tool: 'HandlerVersionHistory',
-                value: 'source',
-              },
-              { kind: 'system', system: 'onprem' },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Every include of a class enhancement, those of its added methods too, in one script, by the enhancement or by the class:',
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/workaround/read-class-enhancement.js`',
-                uri: 'mcp-abap://library/workaround/read-class-enhancement.js',
-                catalog: 'mcp-abap://library/workaround',
-              },
-            ],
-          },
-          {
-            text: 'Where the flow calls a BAdI, its enhancement spot names the BAdI definitions and their interfaces. The classes that implement such an interface are among its users.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `ENHANCEMENT_SPOT`',
-                tool: 'HandlerGet',
-                value: 'ENHANCEMENT_SPOT',
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `where_used`',
-                tool: 'HandlerSystem',
-                value: 'where_used',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For CDS, read the definition to trace its inputs, associations and exposed fields.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `DDL`',
-                tool: 'HandlerGet',
-                value: 'DDL',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For RAP behavior, read the behavior definition and its CDS entity. Follow the implementation class named in the definition and read the methods that implement the behavior you are explaining.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `BEHAVIOR_DEFINITION`',
-                tool: 'HandlerGet',
-                value: 'BEHAVIOR_DEFINITION',
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `DDL`',
-                tool: 'HandlerGet',
-                value: 'DDL',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `CLASS`',
-                tool: 'HandlerGet',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS` list `METHODS`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-                part: { field: 'list', value: 'METHODS' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS` read `METHOD_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-                part: { field: 'read', value: 'METHOD_BODY' },
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For RAP exposure, read the service binding and its service definition. Match the exposed entities and aliases back to the CDS views.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `SERVICE_BINDING`',
-                tool: 'HandlerGet',
-                value: 'SERVICE_BINDING',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `SERVICE_DEFINITION`',
-                tool: 'HandlerGet',
-                value: 'SERVICE_DEFINITION',
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `DDL`',
-                tool: 'HandlerGet',
-                value: 'DDL',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For unresolved CDS or RAP references, search the package for matching statements that name the entity or implementation.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `search_source`',
-                tool: 'HandlerSystem',
-                value: 'search_source',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Cite the available source and flag details that still need verification.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGet` `DDL`',
-                    tool: 'HandlerGet',
-                    value: 'DDL',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGet` `BEHAVIOR_DEFINITION`',
-                    tool: 'HandlerGet',
-                    value: 'BEHAVIOR_DEFINITION',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGet` `SERVICE_DEFINITION`',
-                    tool: 'HandlerGet',
-                    value: 'SERVICE_DEFINITION',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGet` `SERVICE_BINDING`',
-                    tool: 'HandlerGet',
-                    value: 'SERVICE_BINDING',
-                  },
-                ],
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For package or transport documentation, record the purpose, public entry points, dependencies and consumers per object. Use the function-group outline for the modules and shared includes, and the same unit reads for the classes and programs in the inventory.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGetPartial` `FUNCTION_GROUP`',
-                    tool: 'HandlerGetPartial',
-                    value: 'FUNCTION_GROUP',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGetPartial` `CLASS` list `METHODS`',
-                    tool: 'HandlerGetPartial',
-                    value: 'CLASS',
-                    part: { field: 'list', value: 'METHODS' },
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGetPartial` `PROGRAM` list `EVENTS`',
-                    tool: 'HandlerGetPartial',
-                    value: 'PROGRAM',
-                    part: { field: 'list', value: 'EVENTS' },
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGetPartial` `PROGRAM` list `FORMS`',
-                    tool: 'HandlerGetPartial',
-                    value: 'PROGRAM',
-                    part: { field: 'list', value: 'FORMS' },
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerSystem` `where_used`',
-                    tool: 'HandlerSystem',
-                    value: 'where_used',
-                  },
-                ],
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `FUNCTION_GROUP`',
-                tool: 'HandlerGetPartial',
-                value: 'FUNCTION_GROUP',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS` list `METHODS`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-                part: { field: 'list', value: 'METHODS' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` list `EVENTS`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'list', value: 'EVENTS' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` list `FORMS`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'list', value: 'FORMS' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS` read `METHOD_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-                part: { field: 'read', value: 'METHOD_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` read `EVENT_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'read', value: 'EVENT_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` read `FORM_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'read', value: 'FORM_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `FUNCTION_MODULE` read `FUNCTION_MODULE_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'FUNCTION_MODULE',
-                part: { field: 'read', value: 'FUNCTION_MODULE_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `where_used`',
-                tool: 'HandlerSystem',
-                value: 'where_used',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Use object-name search to resolve a name the code builds at run time. When the object is known, use its lists or outline to find the unit and read it by name. Search the source when you have text and do not know where it appears.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`HandlerSystem` `search_object`',
-                    tool: 'HandlerSystem',
-                    value: 'search_object',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerSystem` `search_source`',
-                    tool: 'HandlerSystem',
-                    value: 'search_source',
-                  },
-                ],
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `search_object`',
-                tool: 'HandlerSystem',
-                value: 'search_object',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `search_source`',
-                tool: 'HandlerSystem',
-                value: 'search_source',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Identify who starts the code and which objects use it. For a report, distinguish transaction entry points from program callers.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `where_used`',
-                tool: 'HandlerSystem',
-                value: 'where_used',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: "Only when the question asks what a parameter or a message means: read the program's selection texts and text symbols. The flow and the selection screen in the code answer the rest.",
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGet` `PROGRAM_TEXT_ELEMENTS`',
-                    tool: 'HandlerGet',
-                    value: 'PROGRAM_TEXT_ELEMENTS',
-                  },
-                ],
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `PROGRAM_TEXT_ELEMENTS`',
-                tool: 'HandlerGet',
-                value: 'PROGRAM_TEXT_ELEMENTS',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/program-include`',
-                group: 'program-include',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Check each dynamic-call candidate the corpus lists: its target is known only at run time and is in no graph; say what it may call.',
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-          },
-          {
-            text: "Only when the question asks for a table's fields: read the full field list of the tables the code reads and writes. The statements in the code name the fields the flow uses.",
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGet` `TABLE`',
-                    tool: 'HandlerGet',
-                    value: 'TABLE',
-                  },
-                ],
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `TABLE`',
-                tool: 'HandlerGet',
-                value: 'TABLE',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/ddic`',
-                group: 'ddic',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-        ],
-        answer:
-          'For one object, explain its purpose, inputs, flow, data, outputs and consumers. For a package or transport, give the inventory, the relationships between objects and what each contributes. Cite the object, unit and line behind each claim, and flag dynamic calls and sources still unread.',
-        tools: [
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `PROGRAM`',
-              tool: 'HandlerGet',
-              value: 'PROGRAM',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `CLASS`',
-              tool: 'HandlerGet',
-              value: 'CLASS',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `FUNCTION_MODULE`',
-              tool: 'HandlerGet',
-              value: 'FUNCTION_MODULE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `DDL`',
-              tool: 'HandlerGet',
-              value: 'DDL',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `BEHAVIOR_DEFINITION`',
-              tool: 'HandlerGet',
-              value: 'BEHAVIOR_DEFINITION',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `SERVICE_DEFINITION`',
-              tool: 'HandlerGet',
-              value: 'SERVICE_DEFINITION',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `SERVICE_BINDING`',
-              tool: 'HandlerGet',
-              value: 'SERVICE_BINDING',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerSystem` `where_used`',
-              tool: 'HandlerSystem',
-              value: 'where_used',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `PACKAGE` part `contents`',
-              tool: 'HandlerGet',
-              value: 'PACKAGE',
-              part: { field: 'part', value: 'contents' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `TRANSPORT`',
-              tool: 'HandlerGet',
-              value: 'TRANSPORT',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ReadResource`',
-              tool: 'ReadResource',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerScriptRun`',
-              tool: 'HandlerScriptRun',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM` list `EVENTS`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-              part: { field: 'list', value: 'EVENTS' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM` list `FORMS`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-              part: { field: 'list', value: 'FORMS' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerRepository` `include_tree`',
-              tool: 'HandlerRepository',
-              value: 'include_tree',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM` read `EVENT_BODY`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-              part: { field: 'read', value: 'EVENT_BODY' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM` read `FORM_BODY`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-              part: { field: 'read', value: 'FORM_BODY' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `CLASS` list `METHODS`',
-              tool: 'HandlerGetPartial',
-              value: 'CLASS',
-              part: { field: 'list', value: 'METHODS' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `CLASS` read `METHOD_BODY`',
-              tool: 'HandlerGetPartial',
-              value: 'CLASS',
-              part: { field: 'read', value: 'METHOD_BODY' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `CLASS`',
-              tool: 'HandlerGetPartial',
-              value: 'CLASS',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `INCLUDE`',
-              tool: 'HandlerGetPartial',
-              value: 'INCLUDE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `FUNCTION_MODULE`',
-              tool: 'HandlerGetPartial',
-              value: 'FUNCTION_MODULE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerSystem` `search_source`',
-              tool: 'HandlerSystem',
-              value: 'search_source',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `INCLUDE`',
-              tool: 'HandlerGet',
-              value: 'INCLUDE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `FUNCTION_MODULE` read `FUNCTION_MODULE_SIGNATURE`',
-              tool: 'HandlerGetPartial',
-              value: 'FUNCTION_MODULE',
-              part: { field: 'read', value: 'FUNCTION_MODULE_SIGNATURE' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `FUNCTION_MODULE` read `FUNCTION_MODULE_BODY`',
-              tool: 'HandlerGetPartial',
-              value: 'FUNCTION_MODULE',
-              part: { field: 'read', value: 'FUNCTION_MODULE_BODY' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `FUNCTION_GROUP`',
-              tool: 'HandlerGetPartial',
-              value: 'FUNCTION_GROUP',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `CLASS` read `CLASS_DEFINITION`',
-              tool: 'HandlerGetPartial',
-              value: 'CLASS',
-              part: { field: 'read', value: 'CLASS_DEFINITION' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `INTERFACE`',
-              tool: 'HandlerGet',
-              value: 'INTERFACE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `PROGRAM` part `enhancements`',
-              tool: 'HandlerGet',
-              value: 'PROGRAM',
-              part: { field: 'part', value: 'enhancements' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `INCLUDE` part `enhancements`',
-              tool: 'HandlerGet',
-              value: 'INCLUDE',
-              part: { field: 'part', value: 'enhancements' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `CLASS` part `enhancements`',
-              tool: 'HandlerGet',
-              value: 'CLASS',
-              part: { field: 'part', value: 'enhancements' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `FUNCTION_GROUP` part `enhancements`',
-              tool: 'HandlerGet',
-              value: 'FUNCTION_GROUP',
-              part: { field: 'part', value: 'enhancements' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `ENHANCEMENT_IMPLEMENTATION`',
-              tool: 'HandlerGet',
-              value: 'ENHANCEMENT_IMPLEMENTATION',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerVersionHistory` `list`',
-              tool: 'HandlerVersionHistory',
-              value: 'list',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerVersionHistory` `source`',
-              tool: 'HandlerVersionHistory',
-              value: 'source',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `ENHANCEMENT_SPOT`',
-              tool: 'HandlerGet',
-              value: 'ENHANCEMENT_SPOT',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerSystem` `search_object`',
-              tool: 'HandlerSystem',
-              value: 'search_object',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `PROGRAM_TEXT_ELEMENTS`',
-              tool: 'HandlerGet',
-              value: 'PROGRAM_TEXT_ELEMENTS',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `TABLE`',
-              tool: 'HandlerGet',
-              value: 'TABLE',
-            },
-          },
-        ],
-      },
-      {
-        name: 'usecase/analytics/change-impact',
-        group: 'analytics',
-        description:
-          'Use case (analytics): List the users of an object or one of its parts, or assess what a change would affect.',
-        title: 'Find usages and assess change impact',
-        requires: [
-          {
-            kind: 'tool',
-            name: '`HandlerSystem` `where_used`',
-            tool: 'HandlerSystem',
-            value: 'where_used',
-          },
-        ],
-        steps: [
-          {
-            text: 'List where the object is used. For a list-only request, group direct users by package and object type.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `where_used`',
-                tool: 'HandlerSystem',
-                value: 'where_used',
-              },
-            ],
-            unless: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/impact.js`',
-                uri: 'mcp-abap://library/analytics/impact.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For an impact assessment, run the corpus script from the object as its `root`, then the impact script on its index: the reverse dependency graph, every object that reaches the change, each use with its line — the where-used lists it reads are not read again by hand.',
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/impact.js`',
-                uri: 'mcp-abap://library/analytics/impact.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-          },
-          {
-            text: 'For an impact assessment, run the corpus script from the object as its `root`, then the call graph and the dependency graph from its index: they show which units reach the part that changes.',
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/call-graph.js`',
-                uri: 'mcp-abap://library/analytics/call-graph.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/dependency-graph.js`',
-                uri: 'mcp-abap://library/analytics/dependency-graph.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-            unless: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/impact.js`',
-                uri: 'mcp-abap://library/analytics/impact.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-          },
-          {
-            text: 'For the impact assessment, take the lines that prove each impact with the excerpt script, from the corpus.',
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/excerpt.js`',
-                uri: 'mcp-abap://library/analytics/excerpt.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-          },
-          {
-            text: "Run the chain as one script of your own: it runs the library scripts in order, passes each one’s URI to the next, and returns only a short summary and the URIs. Inside it a tool answers `{ content: [{ text }] }`, its data the JSON in that text; a resource read answers `{ uri, mime_type, text, … }`, a JSON resource’s content the JSON in `text`; a run answers the run, the script’s value in `result`. So: `const data = (a) => JSON.parse(a.content[0].text);`, a resource `JSON.parse(data(await mcp.call('ReadResource', { uri })).text)`, a library script `data(await mcp.call('HandlerScriptRun', { script_uri, args })).result`.",
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-              { kind: 'nestedRuns' },
-            ],
-            see: [
-              { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
-              {
-                kind: 'tool',
-                name: '`HandlerScriptRun`',
-                tool: 'HandlerScriptRun',
-              },
-              { kind: 'scriptsGuide', name: '`mcp-abap://guide/scripts`' },
-            ],
-          },
-          {
-            text: 'Run the library scripts one by one, each with the URI the previous one answered.',
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-            unless: [{ kind: 'nestedRuns' }],
-          },
-          {
-            text: 'Check the dynamic call candidates the corpus lists: where-used does not see a name held in a variable, and these are the calls whose target is known only at run time.',
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-          },
-          {
-            text: "For an impact assessment, where-used misses a name held in a variable. Search the object's own packages only for the name.",
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `search_source`',
-                tool: 'HandlerSystem',
-                value: 'search_source',
-              },
-            ],
-            unless: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: "For each user, consult the lists and outline first. They name the methods, events, forms and other units with their lines. Read the relevant method, event, form or function module by name. For a large unit, read a range of its lines. Use the part read with the outline's address for a unit without a named read. If you still do not know where the changed name appears, search the user's source. A program's includes are objects of their own, reached by a mask of the name they share with the program or by each include's name.",
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `search_source`',
-                tool: 'HandlerSystem',
-                value: 'search_source',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS` list `METHODS`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-                part: { field: 'list', value: 'METHODS' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` list `EVENTS`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'list', value: 'EVENTS' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` list `FORMS`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'list', value: 'FORMS' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS` read `METHOD_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-                part: { field: 'read', value: 'METHOD_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` read `EVENT_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'read', value: 'EVENT_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` read `FORM_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'read', value: 'FORM_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `FUNCTION_MODULE` read `FUNCTION_MODULE_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'FUNCTION_MODULE',
-                part: { field: 'read', value: 'FUNCTION_MODULE_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `FUNCTION_GROUP`',
-                tool: 'HandlerGetPartial',
-                value: 'FUNCTION_GROUP',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `INCLUDE`',
-                tool: 'HandlerGetPartial',
-                value: 'INCLUDE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `FUNCTION_MODULE`',
-                tool: 'HandlerGetPartial',
-                value: 'FUNCTION_MODULE',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/class-interface`',
-                group: 'class-interface',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/program-include`',
-                group: 'program-include',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/function`',
-                group: 'function',
-              },
-            ],
-            unless: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-            callable: true,
-          },
-          {
-            text: 'For an impact assessment, find out which enhancements run inside the object you change: the bindings of the program, include, class or function group list the active source code plug-ins added there. One at the place you change is affected, and it can change what your code does. A program’s or function group’s bindings leave out those of its includes: ask each include by its name, or give `include_nested` with the host. A function module’s are in neither: ask its own include, `L<group>U<number>`, the number from the field `INCLUDE` of the module’s `TFDIR` row.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGet` `PROGRAM` part `enhancements`',
-                    tool: 'HandlerGet',
-                    value: 'PROGRAM',
-                    part: { field: 'part', value: 'enhancements' },
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGet` `INCLUDE` part `enhancements`',
-                    tool: 'HandlerGet',
-                    value: 'INCLUDE',
-                    part: { field: 'part', value: 'enhancements' },
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGet` `CLASS` part `enhancements`',
-                    tool: 'HandlerGet',
-                    value: 'CLASS',
-                    part: { field: 'part', value: 'enhancements' },
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGet` `FUNCTION_GROUP` part `enhancements`',
-                    tool: 'HandlerGet',
-                    value: 'FUNCTION_GROUP',
-                    part: { field: 'part', value: 'enhancements' },
-                  },
-                ],
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `PROGRAM` part `enhancements`',
-                tool: 'HandlerGet',
-                value: 'PROGRAM',
-                part: { field: 'part', value: 'enhancements' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `INCLUDE` part `enhancements`',
-                tool: 'HandlerGet',
-                value: 'INCLUDE',
-                part: { field: 'part', value: 'enhancements' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `CLASS` part `enhancements`',
-                tool: 'HandlerGet',
-                value: 'CLASS',
-                part: { field: 'part', value: 'enhancements' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `FUNCTION_GROUP` part `enhancements`',
-                tool: 'HandlerGet',
-                value: 'FUNCTION_GROUP',
-                part: { field: 'part', value: 'enhancements' },
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'The source of a plug-in, read by its name, says which of the object’s data and units it relies on.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `ENHANCEMENT_IMPLEMENTATION`',
-                tool: 'HandlerGet',
-                value: 'ENHANCEMENT_IMPLEMENTATION',
-              },
-            ],
-            unless: [{ kind: 'system', system: 'cloud' }],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'When the change touches a BAdI, its enhancement spot names the BAdI definitions and their interfaces: the contract its implementing classes depend on.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `ENHANCEMENT_SPOT`',
-                tool: 'HandlerGet',
-                value: 'ENHANCEMENT_SPOT',
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `where_used`',
-                tool: 'HandlerSystem',
-                value: 'where_used',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'The bindings of a class do not list its class enhancements (`ENHO`): these add methods, or run code before, after or in place of the class’s own methods. They are among the users of the class, and in the contents of the package that holds them. Name each one that matters, and say where its code was not read.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `where_used`',
-                tool: 'HandlerSystem',
-                value: 'where_used',
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `PACKAGE` part `contents`',
-                tool: 'HandlerGet',
-                value: 'PACKAGE',
-                part: { field: 'part', value: 'contents' },
-              },
-              {
-                kind: 'workaround',
-                name: '`mcp-abap://guide/workaround/class-enhancement`',
-                page: 'class-enhancement',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'The version list of a class enhancement (`object_type` `enhancement`, its name) names two includes: one holds its declarations and hooks, the other its method bodies. Read the active version of each with `object_type` `include`. The methods it adds may lie in includes of their own, which that list does not name.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerVersionHistory` `list`',
-                tool: 'HandlerVersionHistory',
-                value: 'list',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerVersionHistory` `source`',
-                tool: 'HandlerVersionHistory',
-                value: 'source',
-              },
-              { kind: 'system', system: 'onprem' },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Every include of a class enhancement, those of its added methods too, in one script, by the enhancement or by the class:',
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/workaround/read-class-enhancement.js`',
-                uri: 'mcp-abap://library/workaround/read-class-enhancement.js',
-                catalog: 'mcp-abap://library/workaround',
-              },
-            ],
-          },
-          {
-            text: 'For a list-only request, use the where-used list to collect direct users and group them by package and object type.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `where_used`',
-                tool: 'HandlerSystem',
-                value: 'where_used',
-              },
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'script',
-                    name: '`mcp-abap://library/analytics/corpus.js`',
-                    uri: 'mcp-abap://library/analytics/corpus.js',
-                    catalog: 'mcp-abap://library/analytics',
-                  },
-                ],
-              },
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'script',
-                    name: '`mcp-abap://library/analytics/impact.js`',
-                    uri: 'mcp-abap://library/analytics/impact.js',
-                    catalog: 'mcp-abap://library/analytics',
-                  },
-                ],
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For a list of users across many objects, run the lists in one script and write the result to a resource.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `where_used`',
-                tool: 'HandlerSystem',
-                value: 'where_used',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerScriptRun`',
-                tool: 'HandlerScriptRun',
-              },
-              { kind: 'tool', name: '`WriteResource`', tool: 'WriteResource' },
-            ],
-            inScript: true,
-          },
-          {
-            text: 'To list users of one method or routine, narrow the users down: run the corpus script over them and the call graph from its index, and keep the units that call that part.',
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/call-graph.js`',
-                uri: 'mcp-abap://library/analytics/call-graph.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-          },
-          {
-            text: "To list users of one method or routine, use each user's lists and outline to find candidate calling units and their lines. Read them by name and keep the ones that call that part. Use the part read with the outline's address for a unit without a named read. Search the user's source if you still do not know where the method or routine name appears. A program's includes are objects of their own, reached by a mask of the name they share with the program or by each include's name.",
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `search_source`',
-                tool: 'HandlerSystem',
-                value: 'search_source',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS` list `METHODS`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-                part: { field: 'list', value: 'METHODS' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` list `EVENTS`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'list', value: 'EVENTS' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` list `FORMS`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'list', value: 'FORMS' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS` read `METHOD_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-                part: { field: 'read', value: 'METHOD_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` read `EVENT_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'read', value: 'EVENT_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` read `FORM_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'read', value: 'FORM_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `FUNCTION_MODULE` read `FUNCTION_MODULE_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'FUNCTION_MODULE',
-                part: { field: 'read', value: 'FUNCTION_MODULE_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `FUNCTION_GROUP`',
-                tool: 'HandlerGetPartial',
-                value: 'FUNCTION_GROUP',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `INCLUDE`',
-                tool: 'HandlerGetPartial',
-                value: 'INCLUDE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `FUNCTION_MODULE`',
-                tool: 'HandlerGetPartial',
-                value: 'FUNCTION_MODULE',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/class-interface`',
-                group: 'class-interface',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/program-include`',
-                group: 'program-include',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/function`',
-                group: 'function',
-              },
-            ],
-            unless: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/call-graph.js`',
-                uri: 'mcp-abap://library/analytics/call-graph.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-            callable: true,
-          },
-          {
-            text: 'For a dictionary object, follow its users up the chain, each by its where-used list: a domain reaches data elements, they reach structures, tables and views.',
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `where_used`',
-                tool: 'HandlerSystem',
-                value: 'where_used',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/ddic`',
-                group: 'ddic',
-              },
-            ],
-            callable: true,
-          },
-          {
-            text: "For a list-only request, search the object's own packages for dynamic uses of the name. Mark source matches as unconfirmed.",
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `search_source`',
-                tool: 'HandlerSystem',
-                value: 'search_source',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Resolve candidate object names with repository search. Read the owning package contents to confirm which candidates are in scope.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `search_object`',
-                tool: 'HandlerSystem',
-                value: 'search_object',
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `PACKAGE` part `contents`',
-                tool: 'HandlerGet',
-                value: 'PACKAGE',
-                part: { field: 'part', value: 'contents' },
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'When the impact depends on what changed, list the object versions and read the baseline source from its version content URI.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerVersionHistory` `list`',
-                tool: 'HandlerVersionHistory',
-                value: 'list',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerVersionHistory` `source`',
-                tool: 'HandlerVersionHistory',
-                value: 'source',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: "For an impact assessment, check the open transports for the object and its users: someone else's change may meet yours. List the relevant users’ open requests.",
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `transports`',
-                tool: 'HandlerSystem',
-                value: 'transports',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Read each candidate request or task and its object list. Match the entries to the changed object and its users to identify transport collisions.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `TRANSPORT` part `metadata`',
-                tool: 'HandlerGet',
-                value: 'TRANSPORT',
-                part: { field: 'part', value: 'metadata' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `TRANSPORT`',
-                tool: 'HandlerGet',
-                value: 'TRANSPORT',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-        ],
-        answer:
-          'For a list-only request, group users by package and object type with counts, name the calling units for a selected part, and list unconfirmed dynamic candidates separately. For an impact assessment, group affected objects by how they use the changed part, give the evidence and consequences, and name the tests, joint activations and open transport risks.',
-        tools: [
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerSystem` `where_used`',
-              tool: 'HandlerSystem',
-              value: 'where_used',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ReadResource`',
-              tool: 'ReadResource',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerScriptRun`',
-              tool: 'HandlerScriptRun',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerSystem` `search_source`',
-              tool: 'HandlerSystem',
-              value: 'search_source',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `CLASS` list `METHODS`',
-              tool: 'HandlerGetPartial',
-              value: 'CLASS',
-              part: { field: 'list', value: 'METHODS' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM` list `EVENTS`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-              part: { field: 'list', value: 'EVENTS' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM` list `FORMS`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-              part: { field: 'list', value: 'FORMS' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `CLASS` read `METHOD_BODY`',
-              tool: 'HandlerGetPartial',
-              value: 'CLASS',
-              part: { field: 'read', value: 'METHOD_BODY' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM` read `EVENT_BODY`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-              part: { field: 'read', value: 'EVENT_BODY' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM` read `FORM_BODY`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-              part: { field: 'read', value: 'FORM_BODY' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `FUNCTION_MODULE` read `FUNCTION_MODULE_BODY`',
-              tool: 'HandlerGetPartial',
-              value: 'FUNCTION_MODULE',
-              part: { field: 'read', value: 'FUNCTION_MODULE_BODY' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `CLASS`',
-              tool: 'HandlerGetPartial',
-              value: 'CLASS',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `FUNCTION_GROUP`',
-              tool: 'HandlerGetPartial',
-              value: 'FUNCTION_GROUP',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `INCLUDE`',
-              tool: 'HandlerGetPartial',
-              value: 'INCLUDE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `FUNCTION_MODULE`',
-              tool: 'HandlerGetPartial',
-              value: 'FUNCTION_MODULE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `PROGRAM` part `enhancements`',
-              tool: 'HandlerGet',
-              value: 'PROGRAM',
-              part: { field: 'part', value: 'enhancements' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `INCLUDE` part `enhancements`',
-              tool: 'HandlerGet',
-              value: 'INCLUDE',
-              part: { field: 'part', value: 'enhancements' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `CLASS` part `enhancements`',
-              tool: 'HandlerGet',
-              value: 'CLASS',
-              part: { field: 'part', value: 'enhancements' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `FUNCTION_GROUP` part `enhancements`',
-              tool: 'HandlerGet',
-              value: 'FUNCTION_GROUP',
-              part: { field: 'part', value: 'enhancements' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `ENHANCEMENT_IMPLEMENTATION`',
-              tool: 'HandlerGet',
-              value: 'ENHANCEMENT_IMPLEMENTATION',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `ENHANCEMENT_SPOT`',
-              tool: 'HandlerGet',
-              value: 'ENHANCEMENT_SPOT',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `PACKAGE` part `contents`',
-              tool: 'HandlerGet',
-              value: 'PACKAGE',
-              part: { field: 'part', value: 'contents' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerVersionHistory` `list`',
-              tool: 'HandlerVersionHistory',
-              value: 'list',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerVersionHistory` `source`',
-              tool: 'HandlerVersionHistory',
-              value: 'source',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`WriteResource`',
-              tool: 'WriteResource',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerSystem` `search_object`',
-              tool: 'HandlerSystem',
-              value: 'search_object',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerSystem` `transports`',
-              tool: 'HandlerSystem',
-              value: 'transports',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `TRANSPORT` part `metadata`',
-              tool: 'HandlerGet',
-              value: 'TRANSPORT',
-              part: { field: 'part', value: 'metadata' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `TRANSPORT`',
-              tool: 'HandlerGet',
-              value: 'TRANSPORT',
-            },
-          },
-        ],
-      },
-      {
-        name: 'usecase/analytics/data-and-customizing',
-        group: 'analytics',
-        description:
-          'Use case (analytics): Trace a field, a value or a client-dependent setting to its definition and source.',
-        title: 'Investigate data and customizing',
-        requires: [
-          {
-            kind: 'anyOf',
-            of: [
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `TABLE` part `fields`',
-                tool: 'HandlerGet',
-                value: 'TABLE',
-                part: { field: 'part', value: 'fields' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `STRUCTURE` part `fields`',
-                tool: 'HandlerGet',
-                value: 'STRUCTURE',
-                part: { field: 'part', value: 'fields' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `DDL`',
-                tool: 'HandlerGet',
-                value: 'DDL',
-              },
-            ],
-          },
-        ],
-        steps: [
-          {
-            text: 'Read the resolved fields of the table or structure. Follow the declared data element and domain for type, length and declared values. Record the keys, including the client field where present.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGet` `TABLE` part `fields`',
-                    tool: 'HandlerGet',
-                    value: 'TABLE',
-                    part: { field: 'part', value: 'fields' },
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGet` `STRUCTURE` part `fields`',
-                    tool: 'HandlerGet',
-                    value: 'STRUCTURE',
-                    part: { field: 'part', value: 'fields' },
-                  },
-                ],
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `TABLE` part `fields`',
-                tool: 'HandlerGet',
-                value: 'TABLE',
-                part: { field: 'part', value: 'fields' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `STRUCTURE` part `fields`',
-                tool: 'HandlerGet',
-                value: 'STRUCTURE',
-                part: { field: 'part', value: 'fields' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `TABLE`',
-                tool: 'HandlerGet',
-                value: 'TABLE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `STRUCTURE`',
-                tool: 'HandlerGet',
-                value: 'STRUCTURE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `DATA_ELEMENT`',
-                tool: 'HandlerGet',
-                value: 'DATA_ELEMENT',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `DOMAIN`',
-                tool: 'HandlerGet',
-                value: 'DOMAIN',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Read the CDS definition and each relevant input. Trace the requested field through aliases, joins, associations, expressions and filters to the underlying field or calculation.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `DDL`',
-                tool: 'HandlerGet',
-                value: 'DDL',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For lineage in application code, look up where the table or view is used. Search the relevant packages for the field or object name to locate the reads, writes and value transformations.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `where_used`',
-                tool: 'HandlerSystem',
-                value: 'where_used',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `search_source`',
-                tool: 'HandlerSystem',
-                value: 'search_source',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Read a bounded sample using the exact business and customizing keys. Select the fields needed to confirm the value and its joins. Record the SAP system and session client for client-dependent values.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerGetData`',
-                tool: 'HandlerGetData',
-                property: 'sql_query',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For a preview of one table or view, read a small sample of whole rows. Record the SAP system and session client for client-dependent values.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerGetData`',
-                tool: 'HandlerGetData',
-                property: 'object_name',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For field offsets, labels, check tables or fixed values still missing after the dictionary reads, follow the field-catalog workaround in a script. The script creates, activates and deletes a helper class on the SAP system.',
-            needs: [
-              {
-                kind: 'workaround',
-                name: '`mcp-abap://guide/workaround/field-catalog`',
-                page: 'field-catalog',
-              },
-            ],
-            inScript: true,
-          },
-          {
-            text: 'For settings computed by standard logic, such as factory-calendar dates and number range levels, follow the customizing workaround in a script. The script creates, activates and deletes a helper class on the SAP system.',
-            needs: [
-              {
-                kind: 'workaround',
-                name: '`mcp-abap://guide/workaround/customizing`',
-                page: 'customizing',
-              },
-              { kind: 'system', system: 'onprem' },
-            ],
-            inScript: true,
-          },
-        ],
-        answer:
-          'Give the field definition, the lineage with source lines, the selection keys, and the values observed in the stated system and client. Identify any metadata, computed values or client settings that still need evidence.',
-        tools: [
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `TABLE` part `fields`',
-              tool: 'HandlerGet',
-              value: 'TABLE',
-              part: { field: 'part', value: 'fields' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `STRUCTURE` part `fields`',
-              tool: 'HandlerGet',
-              value: 'STRUCTURE',
-              part: { field: 'part', value: 'fields' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `DDL`',
-              tool: 'HandlerGet',
-              value: 'DDL',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `TABLE`',
-              tool: 'HandlerGet',
-              value: 'TABLE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `STRUCTURE`',
-              tool: 'HandlerGet',
-              value: 'STRUCTURE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `DATA_ELEMENT`',
-              tool: 'HandlerGet',
-              value: 'DATA_ELEMENT',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `DOMAIN`',
-              tool: 'HandlerGet',
-              value: 'DOMAIN',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerSystem` `where_used`',
-              tool: 'HandlerSystem',
-              value: 'where_used',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerSystem` `search_source`',
-              tool: 'HandlerSystem',
-              value: 'search_source',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetData`',
-              tool: 'HandlerGetData',
-              property: 'sql_query',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetData`',
-              tool: 'HandlerGetData',
-              property: 'object_name',
-            },
-          },
-        ],
-      },
-      {
-        name: 'usecase/analytics/authorization-analysis',
-        group: 'analytics',
-        description:
-          'Use case (analytics): Find ABAP authorization checks and CDS access controls, and identify the evidence needed to verify effective access.',
-        title: 'Analyze authorization in ABAP and CDS',
-        requires: [
-          {
-            kind: 'anyOf',
-            of: [
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `search_source`',
-                tool: 'HandlerSystem',
-                value: 'search_source',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `where_used`',
-                tool: 'HandlerSystem',
-                value: 'where_used',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `search_object`',
-                tool: 'HandlerSystem',
-                value: 'search_object',
-              },
-            ],
-          },
-        ],
-        steps: [
-          {
-            text: 'Search the packages in scope for `AUTHORITY-CHECK` and the authorization object name. Include the called function groups, classes and program includes. Before reading, list the unit names: a program’s lists name its forms, events and includes, and a class’s list names its methods. Then read the units that hold the checks by name to trace the checked fields and values, the handling of `sy-subrc`, and the operation each check guards.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `search_source`',
-                tool: 'HandlerSystem',
-                value: 'search_source',
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` list `FORMS`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'list', value: 'FORMS' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` list `EVENTS`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'list', value: 'EVENTS' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS` list `METHODS`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-                part: { field: 'list', value: 'METHODS' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerRepository` `include_tree`',
-                tool: 'HandlerRepository',
-                value: 'include_tree',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `INCLUDE`',
-                tool: 'HandlerGetPartial',
-                value: 'INCLUDE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `FUNCTION_MODULE`',
-                tool: 'HandlerGetPartial',
-                value: 'FUNCTION_MODULE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS` read `METHOD_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-                part: { field: 'read', value: 'METHOD_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `FUNCTION_MODULE` read `FUNCTION_MODULE_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'FUNCTION_MODULE',
-                part: { field: 'read', value: 'FUNCTION_MODULE_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` read `EVENT_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'read', value: 'EVENT_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` read `FORM_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'read', value: 'FORM_BODY' },
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Use where-used on an authorization field (`AUTH`) to find code that uses the field. Check which object types the search covered. For one using object, request its usage lines with `in_object` where SAP serves them.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `where_used`',
-                tool: 'HandlerSystem',
-                value: 'where_used',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For CDS, search the package source for `@AccessControl.authorizationCheck` and read the relevant CDS definition. Search the repository for access-control objects (`DCLS/DL`) and relate the candidates to the entity using where-used evidence.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `search_source`',
-                tool: 'HandlerSystem',
-                value: 'search_source',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `DDL`',
-                tool: 'HandlerGet',
-                value: 'DDL',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `search_object`',
-                tool: 'HandlerSystem',
-                value: 'search_object',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `where_used`',
-                tool: 'HandlerSystem',
-                value: 'where_used',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'When the DCL definition is available in version history, list the access-control versions and read the relevant version by its content URI. Check the version before citing its grant conditions, field mappings and PFCG aspects.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerVersionHistory` `list`',
-                tool: 'HandlerVersionHistory',
-                value: 'list',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerVersionHistory` `source`',
-                tool: 'HandlerVersionHistory',
-                value: 'source',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'No tool of this server reads user roles or assignments directly. Where data tools are served, they may be able to read tables such as `AGR_USERS`. To confirm effective access, obtain the relevant role authorizations and assignments from an administrator, plus a test or authorization trace for the same user, client, entry point, operation and business values. Ask for the active DCL source if its rules could not be verified.',
-            callable: true,
-          },
-        ],
-        answer:
-          'Give each check or access-control rule with its object, source location, checked fields and values, and the operation or rows it governs. State what the code establishes and what evidence is still needed to confirm effective access.',
-        tools: [
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerSystem` `search_source`',
-              tool: 'HandlerSystem',
-              value: 'search_source',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerSystem` `where_used`',
-              tool: 'HandlerSystem',
-              value: 'where_used',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerSystem` `search_object`',
-              tool: 'HandlerSystem',
-              value: 'search_object',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM` list `FORMS`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-              part: { field: 'list', value: 'FORMS' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM` list `EVENTS`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-              part: { field: 'list', value: 'EVENTS' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `CLASS` list `METHODS`',
-              tool: 'HandlerGetPartial',
-              value: 'CLASS',
-              part: { field: 'list', value: 'METHODS' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerRepository` `include_tree`',
-              tool: 'HandlerRepository',
-              value: 'include_tree',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `CLASS`',
-              tool: 'HandlerGetPartial',
-              value: 'CLASS',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `INCLUDE`',
-              tool: 'HandlerGetPartial',
-              value: 'INCLUDE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `FUNCTION_MODULE`',
-              tool: 'HandlerGetPartial',
-              value: 'FUNCTION_MODULE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `CLASS` read `METHOD_BODY`',
-              tool: 'HandlerGetPartial',
-              value: 'CLASS',
-              part: { field: 'read', value: 'METHOD_BODY' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `FUNCTION_MODULE` read `FUNCTION_MODULE_BODY`',
-              tool: 'HandlerGetPartial',
-              value: 'FUNCTION_MODULE',
-              part: { field: 'read', value: 'FUNCTION_MODULE_BODY' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM` read `EVENT_BODY`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-              part: { field: 'read', value: 'EVENT_BODY' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM` read `FORM_BODY`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-              part: { field: 'read', value: 'FORM_BODY' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `DDL`',
-              tool: 'HandlerGet',
-              value: 'DDL',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerVersionHistory` `list`',
-              tool: 'HandlerVersionHistory',
-              value: 'list',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerVersionHistory` `source`',
-              tool: 'HandlerVersionHistory',
-              value: 'source',
-            },
-          },
-        ],
-      },
-      {
-        name: 'usecase/analytics/quality-and-readiness',
-        group: 'analytics',
-        description:
-          'Use case (analytics): Run or read ABAP Test Cockpit checks, triage findings, and assess migration or clean-core readiness.',
-        title: 'Assess quality and migration readiness',
-        requires: [
-          {
-            kind: 'anyOf',
-            of: [
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `atc_run`',
-                tool: 'HandlerSystem',
-                value: 'atc_run',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `atc_findings`',
-                tool: 'HandlerSystem',
-                value: 'atc_findings',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `atc_results`',
-                tool: 'HandlerSystem',
-                value: 'atc_results',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `atc_result`',
-                tool: 'HandlerSystem',
-                value: 'atc_result',
-              },
-            ],
-          },
-        ],
-        steps: [
-          {
-            text: 'For a fresh ATC assessment, identify the objects or packages and agree on the check variant for the target release or clean-core policy. Run that variant and keep the worklist ID and any limit on findings.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `atc_run`',
-                tool: 'HandlerSystem',
-                value: 'atc_run',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'If the run returned a run ID, check its status before drawing conclusions from the worklist.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `atc_status`',
-                tool: 'HandlerSystem',
-                value: 'atc_status',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Read the findings when you have a worklist ID, whether the run was started here or supplied by the user.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `atc_findings`',
-                tool: 'HandlerSystem',
-                value: 'atc_findings',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For a stored result, find the matching run by creator and age and note the display ID. Verify that the result covers the requested scope, variant and baseline before drawing conclusions.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `atc_results`',
-                tool: 'HandlerSystem',
-                value: 'atc_results',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Read the stored result by display ID and use its priorities and source locations to triage the findings.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `atc_result`',
-                tool: 'HandlerSystem',
-                value: 'atc_result',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Read the source at representative finding locations. Group findings by check and shared cause, and identify which ones block the target, such as a dependency on an unreleased API or a changed data model.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGetPartial` `CLASS`',
-                    tool: 'HandlerGetPartial',
-                    value: 'CLASS',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGetPartial` `PROGRAM`',
-                    tool: 'HandlerGetPartial',
-                    value: 'PROGRAM',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGetPartial` `INCLUDE`',
-                    tool: 'HandlerGetPartial',
-                    value: 'INCLUDE',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGetPartial` `FUNCTION_MODULE`',
-                    tool: 'HandlerGetPartial',
-                    value: 'FUNCTION_MODULE',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerGet` `DDL`',
-                    tool: 'HandlerGet',
-                    value: 'DDL',
-                  },
-                ],
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `INCLUDE`',
-                tool: 'HandlerGetPartial',
-                value: 'INCLUDE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `FUNCTION_MODULE`',
-                tool: 'HandlerGetPartial',
-                value: 'FUNCTION_MODULE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `DDL`',
-                tool: 'HandlerGet',
-                value: 'DDL',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-        ],
-        answer:
-          'Report the scope, variant, run or result ID, priorities, and remaining blockers with source evidence and remediation. State which target requirements the checks covered and where coverage, stale results or a findings cap limit the readiness assessment.',
-        tools: [
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerSystem` `atc_run`',
-              tool: 'HandlerSystem',
-              value: 'atc_run',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerSystem` `atc_findings`',
-              tool: 'HandlerSystem',
-              value: 'atc_findings',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerSystem` `atc_results`',
-              tool: 'HandlerSystem',
-              value: 'atc_results',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerSystem` `atc_result`',
-              tool: 'HandlerSystem',
-              value: 'atc_result',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerSystem` `atc_status`',
-              tool: 'HandlerSystem',
-              value: 'atc_status',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `CLASS`',
-              tool: 'HandlerGetPartial',
-              value: 'CLASS',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `INCLUDE`',
-              tool: 'HandlerGetPartial',
-              value: 'INCLUDE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `FUNCTION_MODULE`',
-              tool: 'HandlerGetPartial',
-              value: 'FUNCTION_MODULE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `DDL`',
-              tool: 'HandlerGet',
-              value: 'DDL',
-            },
-          },
-        ],
-      },
-      {
-        name: 'usecase/development/change-activate',
-        group: 'development',
-        description:
-          'Use case (development): Create or change code and data definitions, check and activate them, and maintain class tests.',
-        title: 'Change an object and activate it',
-        requires: [
-          {
-            kind: 'anyOf',
-            of: [
-              {
-                kind: 'tool',
-                name: '`HandlerCreate` `CLASS`',
-                tool: 'HandlerCreate',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerLock` `CLASS`',
-                tool: 'HandlerLock',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerUpdate` `CLASS`',
-                tool: 'HandlerUpdate',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCheckRun` `CLASS`',
-                tool: 'HandlerCheckRun',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCreate` `INTERFACE`',
-                tool: 'HandlerCreate',
-                value: 'INTERFACE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerLock` `INTERFACE`',
-                tool: 'HandlerLock',
-                value: 'INTERFACE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerUpdate` `INTERFACE`',
-                tool: 'HandlerUpdate',
-                value: 'INTERFACE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCheckRun` `INTERFACE`',
-                tool: 'HandlerCheckRun',
-                value: 'INTERFACE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCreate` `PROGRAM`',
-                tool: 'HandlerCreate',
-                value: 'PROGRAM',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerLock` `PROGRAM`',
-                tool: 'HandlerLock',
-                value: 'PROGRAM',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerUpdate` `PROGRAM`',
-                tool: 'HandlerUpdate',
-                value: 'PROGRAM',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCheckRun` `PROGRAM`',
-                tool: 'HandlerCheckRun',
-                value: 'PROGRAM',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCreate` `INCLUDE`',
-                tool: 'HandlerCreate',
-                value: 'INCLUDE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerLock` `INCLUDE`',
-                tool: 'HandlerLock',
-                value: 'INCLUDE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerUpdate` `INCLUDE`',
-                tool: 'HandlerUpdate',
-                value: 'INCLUDE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCreate` `FUNCTION_MODULE`',
-                tool: 'HandlerCreate',
-                value: 'FUNCTION_MODULE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerLock` `FUNCTION_MODULE`',
-                tool: 'HandlerLock',
-                value: 'FUNCTION_MODULE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerUpdate` `FUNCTION_MODULE`',
-                tool: 'HandlerUpdate',
-                value: 'FUNCTION_MODULE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCheckRun` `FUNCTION_MODULE`',
-                tool: 'HandlerCheckRun',
-                value: 'FUNCTION_MODULE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCreate` `TABLE`',
-                tool: 'HandlerCreate',
-                value: 'TABLE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerLock` `TABLE`',
-                tool: 'HandlerLock',
-                value: 'TABLE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerUpdate` `TABLE`',
-                tool: 'HandlerUpdate',
-                value: 'TABLE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCheckRun` `TABLE`',
-                tool: 'HandlerCheckRun',
-                value: 'TABLE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCreate` `STRUCTURE`',
-                tool: 'HandlerCreate',
-                value: 'STRUCTURE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerLock` `STRUCTURE`',
-                tool: 'HandlerLock',
-                value: 'STRUCTURE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerUpdate` `STRUCTURE`',
-                tool: 'HandlerUpdate',
-                value: 'STRUCTURE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCheckRun` `STRUCTURE`',
-                tool: 'HandlerCheckRun',
-                value: 'STRUCTURE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCreate` `DATA_ELEMENT`',
-                tool: 'HandlerCreate',
-                value: 'DATA_ELEMENT',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerLock` `DATA_ELEMENT`',
-                tool: 'HandlerLock',
-                value: 'DATA_ELEMENT',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerUpdate` `DATA_ELEMENT`',
-                tool: 'HandlerUpdate',
-                value: 'DATA_ELEMENT',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCheckRun` `DATA_ELEMENT`',
-                tool: 'HandlerCheckRun',
-                value: 'DATA_ELEMENT',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCreate` `DOMAIN`',
-                tool: 'HandlerCreate',
-                value: 'DOMAIN',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerLock` `DOMAIN`',
-                tool: 'HandlerLock',
-                value: 'DOMAIN',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerUpdate` `DOMAIN`',
-                tool: 'HandlerUpdate',
-                value: 'DOMAIN',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCheckRun` `DOMAIN`',
-                tool: 'HandlerCheckRun',
-                value: 'DOMAIN',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCreate` `DDL`',
-                tool: 'HandlerCreate',
-                value: 'DDL',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerLock` `DDL`',
-                tool: 'HandlerLock',
-                value: 'DDL',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerUpdate` `DDL`',
-                tool: 'HandlerUpdate',
-                value: 'DDL',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCheckRun` `DDL`',
-                tool: 'HandlerCheckRun',
-                value: 'DDL',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCreate` `BEHAVIOR_DEFINITION`',
-                tool: 'HandlerCreate',
-                value: 'BEHAVIOR_DEFINITION',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerLock` `BEHAVIOR_DEFINITION`',
-                tool: 'HandlerLock',
-                value: 'BEHAVIOR_DEFINITION',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerUpdate` `BEHAVIOR_DEFINITION`',
-                tool: 'HandlerUpdate',
-                value: 'BEHAVIOR_DEFINITION',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCheckRun` `BEHAVIOR_DEFINITION`',
-                tool: 'HandlerCheckRun',
-                value: 'BEHAVIOR_DEFINITION',
-              },
-            ],
-          },
-          { kind: 'tool', name: '`HandlerActivate`', tool: 'HandlerActivate' },
-          {
-            kind: 'anyOf',
-            of: [{ kind: 'tool', name: '`HandlerLock`', tool: 'HandlerLock' }],
-          },
-        ],
-        steps: [
-          {
-            text: "Read what changes by its name — a method's declaration or implementation, an event, a form, a function module's parameters or source, each alone (the lists name them with their lines; a large unit in a range of those lines) —, another part by its address with the part read, or the whole object where the change spans it; its group's tool hint says what is activated together.",
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS` list `METHODS`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-                part: { field: 'list', value: 'METHODS' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` list `EVENTS`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'list', value: 'EVENTS' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` list `FORMS`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'list', value: 'FORMS' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS` read `METHOD_DEFINITION`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-                part: { field: 'read', value: 'METHOD_DEFINITION' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS` read `METHOD_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-                part: { field: 'read', value: 'METHOD_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` read `EVENT_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'read', value: 'EVENT_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` read `FORM_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'read', value: 'FORM_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `FUNCTION_MODULE` read `FUNCTION_MODULE_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'FUNCTION_MODULE',
-                part: { field: 'read', value: 'FUNCTION_MODULE_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `FUNCTION_MODULE` read `FUNCTION_MODULE_SIGNATURE`',
-                tool: 'HandlerGetPartial',
-                value: 'FUNCTION_MODULE',
-                part: { field: 'read', value: 'FUNCTION_MODULE_SIGNATURE' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `INCLUDE`',
-                tool: 'HandlerGetPartial',
-                value: 'INCLUDE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `FUNCTION_MODULE`',
-                tool: 'HandlerGetPartial',
-                value: 'FUNCTION_MODULE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `CLASS`',
-                tool: 'HandlerGet',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `INTERFACE`',
-                tool: 'HandlerGet',
-                value: 'INTERFACE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `PROGRAM`',
-                tool: 'HandlerGet',
-                value: 'PROGRAM',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `INCLUDE`',
-                tool: 'HandlerGet',
-                value: 'INCLUDE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `FUNCTION_MODULE`',
-                tool: 'HandlerGet',
-                value: 'FUNCTION_MODULE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `DDL`',
-                tool: 'HandlerGet',
-                value: 'DDL',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `BEHAVIOR_DEFINITION`',
-                tool: 'HandlerGet',
-                value: 'BEHAVIOR_DEFINITION',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `TABLE`',
-                tool: 'HandlerGet',
-                value: 'TABLE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `STRUCTURE`',
-                tool: 'HandlerGet',
-                value: 'STRUCTURE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `DATA_ELEMENT`',
-                tool: 'HandlerGet',
-                value: 'DATA_ELEMENT',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `DOMAIN`',
-                tool: 'HandlerGet',
-                value: 'DOMAIN',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/class-interface`',
-                group: 'class-interface',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/program-include`',
-                group: 'program-include',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/function`',
-                group: 'function',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/cds`',
-                group: 'cds',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/ddic`',
-                group: 'ddic',
-              },
-            ],
-            callable: true,
-          },
-          {
-            text: 'Find an open transport request of the task, or create one; a local object needs none.',
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `transports`',
-                tool: 'HandlerSystem',
-                value: 'transports',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerTransport` `create_request`',
-                tool: 'HandlerTransport',
-                value: 'create_request',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/transport`',
-                group: 'transport',
-              },
-            ],
-            callable: true,
-          },
-          {
-            text: 'For a class, interface, program, include or function module, choose the create, update and check tools for its type. Check an include through its containing program or function group.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`HandlerCreate` `CLASS`',
-                    tool: 'HandlerCreate',
-                    value: 'CLASS',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerLock` `CLASS`',
-                    tool: 'HandlerLock',
-                    value: 'CLASS',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerUpdate` `CLASS`',
-                    tool: 'HandlerUpdate',
-                    value: 'CLASS',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerCheckRun` `CLASS`',
-                    tool: 'HandlerCheckRun',
-                    value: 'CLASS',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerCreate` `INTERFACE`',
-                    tool: 'HandlerCreate',
-                    value: 'INTERFACE',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerLock` `INTERFACE`',
-                    tool: 'HandlerLock',
-                    value: 'INTERFACE',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerUpdate` `INTERFACE`',
-                    tool: 'HandlerUpdate',
-                    value: 'INTERFACE',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerCheckRun` `INTERFACE`',
-                    tool: 'HandlerCheckRun',
-                    value: 'INTERFACE',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerCreate` `PROGRAM`',
-                    tool: 'HandlerCreate',
-                    value: 'PROGRAM',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerLock` `PROGRAM`',
-                    tool: 'HandlerLock',
-                    value: 'PROGRAM',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerUpdate` `PROGRAM`',
-                    tool: 'HandlerUpdate',
-                    value: 'PROGRAM',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerCheckRun` `PROGRAM`',
-                    tool: 'HandlerCheckRun',
-                    value: 'PROGRAM',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerCreate` `INCLUDE`',
-                    tool: 'HandlerCreate',
-                    value: 'INCLUDE',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerLock` `INCLUDE`',
-                    tool: 'HandlerLock',
-                    value: 'INCLUDE',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerUpdate` `INCLUDE`',
-                    tool: 'HandlerUpdate',
-                    value: 'INCLUDE',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerCreate` `FUNCTION_MODULE`',
-                    tool: 'HandlerCreate',
-                    value: 'FUNCTION_MODULE',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerLock` `FUNCTION_MODULE`',
-                    tool: 'HandlerLock',
-                    value: 'FUNCTION_MODULE',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerUpdate` `FUNCTION_MODULE`',
-                    tool: 'HandlerUpdate',
-                    value: 'FUNCTION_MODULE',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerCheckRun` `FUNCTION_MODULE`',
-                    tool: 'HandlerCheckRun',
-                    value: 'FUNCTION_MODULE',
-                  },
-                ],
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerCreate` `CLASS`',
-                tool: 'HandlerCreate',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerLock` `CLASS`',
-                tool: 'HandlerLock',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerUpdate` `CLASS`',
-                tool: 'HandlerUpdate',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCheckRun` `CLASS`',
-                tool: 'HandlerCheckRun',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCreate` `INTERFACE`',
-                tool: 'HandlerCreate',
-                value: 'INTERFACE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerLock` `INTERFACE`',
-                tool: 'HandlerLock',
-                value: 'INTERFACE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerUpdate` `INTERFACE`',
-                tool: 'HandlerUpdate',
-                value: 'INTERFACE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCheckRun` `INTERFACE`',
-                tool: 'HandlerCheckRun',
-                value: 'INTERFACE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCreate` `PROGRAM`',
-                tool: 'HandlerCreate',
-                value: 'PROGRAM',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerLock` `PROGRAM`',
-                tool: 'HandlerLock',
-                value: 'PROGRAM',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerUpdate` `PROGRAM`',
-                tool: 'HandlerUpdate',
-                value: 'PROGRAM',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCheckRun` `PROGRAM`',
-                tool: 'HandlerCheckRun',
-                value: 'PROGRAM',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCreate` `INCLUDE`',
-                tool: 'HandlerCreate',
-                value: 'INCLUDE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerLock` `INCLUDE`',
-                tool: 'HandlerLock',
-                value: 'INCLUDE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerUpdate` `INCLUDE`',
-                tool: 'HandlerUpdate',
-                value: 'INCLUDE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCreate` `FUNCTION_MODULE`',
-                tool: 'HandlerCreate',
-                value: 'FUNCTION_MODULE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerLock` `FUNCTION_MODULE`',
-                tool: 'HandlerLock',
-                value: 'FUNCTION_MODULE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerUpdate` `FUNCTION_MODULE`',
-                tool: 'HandlerUpdate',
-                value: 'FUNCTION_MODULE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCheckRun` `FUNCTION_MODULE`',
-                tool: 'HandlerCheckRun',
-                value: 'FUNCTION_MODULE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `INCLUDE` part `main_programs`',
-                tool: 'HandlerGet',
-                value: 'INCLUDE',
-                part: { field: 'part', value: 'main_programs' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCheckRun` `FUNCTION_GROUP`',
-                tool: 'HandlerCheckRun',
-                value: 'FUNCTION_GROUP',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For a table, structure, data element or domain, choose the create, update and check tools for its type.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`HandlerCreate` `TABLE`',
-                    tool: 'HandlerCreate',
-                    value: 'TABLE',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerLock` `TABLE`',
-                    tool: 'HandlerLock',
-                    value: 'TABLE',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerUpdate` `TABLE`',
-                    tool: 'HandlerUpdate',
-                    value: 'TABLE',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerCheckRun` `TABLE`',
-                    tool: 'HandlerCheckRun',
-                    value: 'TABLE',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerCreate` `STRUCTURE`',
-                    tool: 'HandlerCreate',
-                    value: 'STRUCTURE',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerLock` `STRUCTURE`',
-                    tool: 'HandlerLock',
-                    value: 'STRUCTURE',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerUpdate` `STRUCTURE`',
-                    tool: 'HandlerUpdate',
-                    value: 'STRUCTURE',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerCheckRun` `STRUCTURE`',
-                    tool: 'HandlerCheckRun',
-                    value: 'STRUCTURE',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerCreate` `DATA_ELEMENT`',
-                    tool: 'HandlerCreate',
-                    value: 'DATA_ELEMENT',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerLock` `DATA_ELEMENT`',
-                    tool: 'HandlerLock',
-                    value: 'DATA_ELEMENT',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerUpdate` `DATA_ELEMENT`',
-                    tool: 'HandlerUpdate',
-                    value: 'DATA_ELEMENT',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerCheckRun` `DATA_ELEMENT`',
-                    tool: 'HandlerCheckRun',
-                    value: 'DATA_ELEMENT',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerCreate` `DOMAIN`',
-                    tool: 'HandlerCreate',
-                    value: 'DOMAIN',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerLock` `DOMAIN`',
-                    tool: 'HandlerLock',
-                    value: 'DOMAIN',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerUpdate` `DOMAIN`',
-                    tool: 'HandlerUpdate',
-                    value: 'DOMAIN',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerCheckRun` `DOMAIN`',
-                    tool: 'HandlerCheckRun',
-                    value: 'DOMAIN',
-                  },
-                ],
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerCreate` `TABLE`',
-                tool: 'HandlerCreate',
-                value: 'TABLE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerLock` `TABLE`',
-                tool: 'HandlerLock',
-                value: 'TABLE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerUpdate` `TABLE`',
-                tool: 'HandlerUpdate',
-                value: 'TABLE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCheckRun` `TABLE`',
-                tool: 'HandlerCheckRun',
-                value: 'TABLE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCreate` `STRUCTURE`',
-                tool: 'HandlerCreate',
-                value: 'STRUCTURE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerLock` `STRUCTURE`',
-                tool: 'HandlerLock',
-                value: 'STRUCTURE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerUpdate` `STRUCTURE`',
-                tool: 'HandlerUpdate',
-                value: 'STRUCTURE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCheckRun` `STRUCTURE`',
-                tool: 'HandlerCheckRun',
-                value: 'STRUCTURE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCreate` `DATA_ELEMENT`',
-                tool: 'HandlerCreate',
-                value: 'DATA_ELEMENT',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerLock` `DATA_ELEMENT`',
-                tool: 'HandlerLock',
-                value: 'DATA_ELEMENT',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerUpdate` `DATA_ELEMENT`',
-                tool: 'HandlerUpdate',
-                value: 'DATA_ELEMENT',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCheckRun` `DATA_ELEMENT`',
-                tool: 'HandlerCheckRun',
-                value: 'DATA_ELEMENT',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCreate` `DOMAIN`',
-                tool: 'HandlerCreate',
-                value: 'DOMAIN',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerLock` `DOMAIN`',
-                tool: 'HandlerLock',
-                value: 'DOMAIN',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerUpdate` `DOMAIN`',
-                tool: 'HandlerUpdate',
-                value: 'DOMAIN',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCheckRun` `DOMAIN`',
-                tool: 'HandlerCheckRun',
-                value: 'DOMAIN',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For a CDS view or behavior definition, choose the create, update and check tools for its type.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`HandlerCreate` `DDL`',
-                    tool: 'HandlerCreate',
-                    value: 'DDL',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerLock` `DDL`',
-                    tool: 'HandlerLock',
-                    value: 'DDL',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerUpdate` `DDL`',
-                    tool: 'HandlerUpdate',
-                    value: 'DDL',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerCheckRun` `DDL`',
-                    tool: 'HandlerCheckRun',
-                    value: 'DDL',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerCreate` `BEHAVIOR_DEFINITION`',
-                    tool: 'HandlerCreate',
-                    value: 'BEHAVIOR_DEFINITION',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerLock` `BEHAVIOR_DEFINITION`',
-                    tool: 'HandlerLock',
-                    value: 'BEHAVIOR_DEFINITION',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerUpdate` `BEHAVIOR_DEFINITION`',
-                    tool: 'HandlerUpdate',
-                    value: 'BEHAVIOR_DEFINITION',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerCheckRun` `BEHAVIOR_DEFINITION`',
-                    tool: 'HandlerCheckRun',
-                    value: 'BEHAVIOR_DEFINITION',
-                  },
-                ],
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerCreate` `DDL`',
-                tool: 'HandlerCreate',
-                value: 'DDL',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerLock` `DDL`',
-                tool: 'HandlerLock',
-                value: 'DDL',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerUpdate` `DDL`',
-                tool: 'HandlerUpdate',
-                value: 'DDL',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCheckRun` `DDL`',
-                tool: 'HandlerCheckRun',
-                value: 'DDL',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCreate` `BEHAVIOR_DEFINITION`',
-                tool: 'HandlerCreate',
-                value: 'BEHAVIOR_DEFINITION',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerLock` `BEHAVIOR_DEFINITION`',
-                tool: 'HandlerLock',
-                value: 'BEHAVIOR_DEFINITION',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerUpdate` `BEHAVIOR_DEFINITION`',
-                tool: 'HandlerUpdate',
-                value: 'BEHAVIOR_DEFINITION',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCheckRun` `BEHAVIOR_DEFINITION`',
-                tool: 'HandlerCheckRun',
-                value: 'BEHAVIOR_DEFINITION',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Call by call: create the object if new, lock it, save with the lock handle, check the inactive version, and activate related objects together. Stop before activation if the write or check fails. Release the lock after success or failure.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerActivate`',
-                tool: 'HandlerActivate',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For the same create, write, check and activation sequence in one script, use the tools linked above and stop at the first failed operation.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerScriptRun`',
-                tool: 'HandlerScriptRun',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerActivate`',
-                tool: 'HandlerActivate',
-              },
-            ],
-            inScript: true,
-          },
-          {
-            text: 'Add or update local ABAP Unit tests of a class from their source. Lock the class, write the test source with that handle, release the lock and activate the class.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerUpdate` `UNIT_TEST`',
-                tool: 'HandlerUpdate',
-                value: 'UNIT_TEST',
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerUpdate` `UNIT_TEST`',
-                tool: 'HandlerUpdate',
-                value: 'UNIT_TEST',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerLock` `CLASS`',
-                tool: 'HandlerLock',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerActivate`',
-                tool: 'HandlerActivate',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Run the unit tests of what you changed and of its users, using the runner for each class, program or function module. If the run returns a test run ID, read its result by that ID.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerUnitTestRun`',
-                tool: 'HandlerUnitTestRun',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerUnitTestResult`',
-                tool: 'HandlerUnitTestResult',
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerUnitTestRun`',
-                tool: 'HandlerUnitTestRun',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerUnitTestRun`',
-                tool: 'HandlerUnitTestRun',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerUnitTestStatus`',
-                tool: 'HandlerUnitTestStatus',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-        ],
-        answer:
-          'What changed (object and part), the transport request, the check and activation results, the test results; on a failure, the failed step and its message as returned.',
-        tools: [
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerCreate` `CLASS`',
-              tool: 'HandlerCreate',
-              value: 'CLASS',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerLock` `CLASS`',
-              tool: 'HandlerLock',
-              value: 'CLASS',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerUpdate` `CLASS`',
-              tool: 'HandlerUpdate',
-              value: 'CLASS',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerCheckRun` `CLASS`',
-              tool: 'HandlerCheckRun',
-              value: 'CLASS',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerCreate` `INTERFACE`',
-              tool: 'HandlerCreate',
-              value: 'INTERFACE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerLock` `INTERFACE`',
-              tool: 'HandlerLock',
-              value: 'INTERFACE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerUpdate` `INTERFACE`',
-              tool: 'HandlerUpdate',
-              value: 'INTERFACE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerCheckRun` `INTERFACE`',
-              tool: 'HandlerCheckRun',
-              value: 'INTERFACE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerCreate` `PROGRAM`',
-              tool: 'HandlerCreate',
-              value: 'PROGRAM',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerLock` `PROGRAM`',
-              tool: 'HandlerLock',
-              value: 'PROGRAM',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerUpdate` `PROGRAM`',
-              tool: 'HandlerUpdate',
-              value: 'PROGRAM',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerCheckRun` `PROGRAM`',
-              tool: 'HandlerCheckRun',
-              value: 'PROGRAM',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerCreate` `INCLUDE`',
-              tool: 'HandlerCreate',
-              value: 'INCLUDE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerLock` `INCLUDE`',
-              tool: 'HandlerLock',
-              value: 'INCLUDE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerUpdate` `INCLUDE`',
-              tool: 'HandlerUpdate',
-              value: 'INCLUDE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerCreate` `FUNCTION_MODULE`',
-              tool: 'HandlerCreate',
-              value: 'FUNCTION_MODULE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerLock` `FUNCTION_MODULE`',
-              tool: 'HandlerLock',
-              value: 'FUNCTION_MODULE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerUpdate` `FUNCTION_MODULE`',
-              tool: 'HandlerUpdate',
-              value: 'FUNCTION_MODULE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerCheckRun` `FUNCTION_MODULE`',
-              tool: 'HandlerCheckRun',
-              value: 'FUNCTION_MODULE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerCreate` `TABLE`',
-              tool: 'HandlerCreate',
-              value: 'TABLE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerLock` `TABLE`',
-              tool: 'HandlerLock',
-              value: 'TABLE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerUpdate` `TABLE`',
-              tool: 'HandlerUpdate',
-              value: 'TABLE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerCheckRun` `TABLE`',
-              tool: 'HandlerCheckRun',
-              value: 'TABLE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerCreate` `STRUCTURE`',
-              tool: 'HandlerCreate',
-              value: 'STRUCTURE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerLock` `STRUCTURE`',
-              tool: 'HandlerLock',
-              value: 'STRUCTURE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerUpdate` `STRUCTURE`',
-              tool: 'HandlerUpdate',
-              value: 'STRUCTURE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerCheckRun` `STRUCTURE`',
-              tool: 'HandlerCheckRun',
-              value: 'STRUCTURE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerCreate` `DATA_ELEMENT`',
-              tool: 'HandlerCreate',
-              value: 'DATA_ELEMENT',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerLock` `DATA_ELEMENT`',
-              tool: 'HandlerLock',
-              value: 'DATA_ELEMENT',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerUpdate` `DATA_ELEMENT`',
-              tool: 'HandlerUpdate',
-              value: 'DATA_ELEMENT',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerCheckRun` `DATA_ELEMENT`',
-              tool: 'HandlerCheckRun',
-              value: 'DATA_ELEMENT',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerCreate` `DOMAIN`',
-              tool: 'HandlerCreate',
-              value: 'DOMAIN',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerLock` `DOMAIN`',
-              tool: 'HandlerLock',
-              value: 'DOMAIN',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerUpdate` `DOMAIN`',
-              tool: 'HandlerUpdate',
-              value: 'DOMAIN',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerCheckRun` `DOMAIN`',
-              tool: 'HandlerCheckRun',
-              value: 'DOMAIN',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerCreate` `DDL`',
-              tool: 'HandlerCreate',
-              value: 'DDL',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerLock` `DDL`',
-              tool: 'HandlerLock',
-              value: 'DDL',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerUpdate` `DDL`',
-              tool: 'HandlerUpdate',
-              value: 'DDL',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerCheckRun` `DDL`',
-              tool: 'HandlerCheckRun',
-              value: 'DDL',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerCreate` `BEHAVIOR_DEFINITION`',
-              tool: 'HandlerCreate',
-              value: 'BEHAVIOR_DEFINITION',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerLock` `BEHAVIOR_DEFINITION`',
-              tool: 'HandlerLock',
-              value: 'BEHAVIOR_DEFINITION',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerUpdate` `BEHAVIOR_DEFINITION`',
-              tool: 'HandlerUpdate',
-              value: 'BEHAVIOR_DEFINITION',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerCheckRun` `BEHAVIOR_DEFINITION`',
-              tool: 'HandlerCheckRun',
-              value: 'BEHAVIOR_DEFINITION',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerActivate`',
-              tool: 'HandlerActivate',
-            },
-          },
-          {
-            need: { kind: 'tool', name: '`HandlerLock`', tool: 'HandlerLock' },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `CLASS` list `METHODS`',
-              tool: 'HandlerGetPartial',
-              value: 'CLASS',
-              part: { field: 'list', value: 'METHODS' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM` list `EVENTS`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-              part: { field: 'list', value: 'EVENTS' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM` list `FORMS`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-              part: { field: 'list', value: 'FORMS' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `CLASS` read `METHOD_DEFINITION`',
-              tool: 'HandlerGetPartial',
-              value: 'CLASS',
-              part: { field: 'read', value: 'METHOD_DEFINITION' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `CLASS` read `METHOD_BODY`',
-              tool: 'HandlerGetPartial',
-              value: 'CLASS',
-              part: { field: 'read', value: 'METHOD_BODY' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM` read `EVENT_BODY`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-              part: { field: 'read', value: 'EVENT_BODY' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM` read `FORM_BODY`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-              part: { field: 'read', value: 'FORM_BODY' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `FUNCTION_MODULE` read `FUNCTION_MODULE_BODY`',
-              tool: 'HandlerGetPartial',
-              value: 'FUNCTION_MODULE',
-              part: { field: 'read', value: 'FUNCTION_MODULE_BODY' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `FUNCTION_MODULE` read `FUNCTION_MODULE_SIGNATURE`',
-              tool: 'HandlerGetPartial',
-              value: 'FUNCTION_MODULE',
-              part: { field: 'read', value: 'FUNCTION_MODULE_SIGNATURE' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `CLASS`',
-              tool: 'HandlerGetPartial',
-              value: 'CLASS',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `INCLUDE`',
-              tool: 'HandlerGetPartial',
-              value: 'INCLUDE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `FUNCTION_MODULE`',
-              tool: 'HandlerGetPartial',
-              value: 'FUNCTION_MODULE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `CLASS`',
-              tool: 'HandlerGet',
-              value: 'CLASS',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `INTERFACE`',
-              tool: 'HandlerGet',
-              value: 'INTERFACE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `PROGRAM`',
-              tool: 'HandlerGet',
-              value: 'PROGRAM',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `INCLUDE`',
-              tool: 'HandlerGet',
-              value: 'INCLUDE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `FUNCTION_MODULE`',
-              tool: 'HandlerGet',
-              value: 'FUNCTION_MODULE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `DDL`',
-              tool: 'HandlerGet',
-              value: 'DDL',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `BEHAVIOR_DEFINITION`',
-              tool: 'HandlerGet',
-              value: 'BEHAVIOR_DEFINITION',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `TABLE`',
-              tool: 'HandlerGet',
-              value: 'TABLE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `STRUCTURE`',
-              tool: 'HandlerGet',
-              value: 'STRUCTURE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `DATA_ELEMENT`',
-              tool: 'HandlerGet',
-              value: 'DATA_ELEMENT',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `DOMAIN`',
-              tool: 'HandlerGet',
-              value: 'DOMAIN',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerSystem` `transports`',
-              tool: 'HandlerSystem',
-              value: 'transports',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerTransport` `create_request`',
-              tool: 'HandlerTransport',
-              value: 'create_request',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `INCLUDE` part `main_programs`',
-              tool: 'HandlerGet',
-              value: 'INCLUDE',
-              part: { field: 'part', value: 'main_programs' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerCheckRun` `FUNCTION_GROUP`',
-              tool: 'HandlerCheckRun',
-              value: 'FUNCTION_GROUP',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerScriptRun`',
-              tool: 'HandlerScriptRun',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerUpdate` `UNIT_TEST`',
-              tool: 'HandlerUpdate',
-              value: 'UNIT_TEST',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerUnitTestRun`',
-              tool: 'HandlerUnitTestRun',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerUnitTestResult`',
-              tool: 'HandlerUnitTestResult',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerUnitTestStatus`',
-              tool: 'HandlerUnitTestStatus',
-            },
-          },
-        ],
-      },
-      {
-        name: 'usecase/development/create-rap',
-        group: 'development',
-        description:
-          'Use case (development): Create a RAP business object end to end: table, CDS views, behavior, service definition and binding, published.',
-        title: 'Create a RAP business object and its service',
-        requires: [
-          {
-            kind: 'tool',
-            name: '`HandlerCreate` `BEHAVIOR_DEFINITION`',
-            tool: 'HandlerCreate',
-            value: 'BEHAVIOR_DEFINITION',
-          },
-          {
-            kind: 'tool',
-            name: '`HandlerCreate` `SERVICE_DEFINITION`',
-            tool: 'HandlerCreate',
-            value: 'SERVICE_DEFINITION',
-          },
-          {
-            kind: 'tool',
-            name: '`HandlerCreate` `SERVICE_BINDING`',
-            tool: 'HandlerCreate',
-            value: 'SERVICE_BINDING',
-          },
-          { kind: 'tool', name: '`HandlerActivate`', tool: 'HandlerActivate' },
-        ],
-        steps: [
-          {
-            text: 'Find an open workbench request or create one. Use the same request for each transportable object.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`HandlerSystem` `transports`',
-                    tool: 'HandlerSystem',
-                    value: 'transports',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerTransport` `create_request`',
-                    tool: 'HandlerTransport',
-                    value: 'create_request',
-                  },
-                ],
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `transports`',
-                tool: 'HandlerSystem',
-                value: 'transports',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerTransport` `create_request`',
-                tool: 'HandlerTransport',
-                value: 'create_request',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Validate the names of the table and CDS views. Create the table, then lock it, write its DDL, unlock it and activate it. Create the views over it, then lock each, write its source and unlock it.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerCreate` `TABLE`',
-                tool: 'HandlerCreate',
-                value: 'TABLE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerUpdate` `TABLE`',
-                tool: 'HandlerUpdate',
-                value: 'TABLE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCreate` `DDL`',
-                tool: 'HandlerCreate',
-                value: 'DDL',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerUpdate` `DDL`',
-                tool: 'HandlerUpdate',
-                value: 'DDL',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerActivate`',
-                tool: 'HandlerActivate',
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerValidate` `TABLE`',
-                tool: 'HandlerValidate',
-                value: 'TABLE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerValidate` `DDL`',
-                tool: 'HandlerValidate',
-                value: 'DDL',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerLock` `TABLE`',
-                tool: 'HandlerLock',
-                value: 'TABLE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerLock` `DDL`',
-                tool: 'HandlerLock',
-                value: 'DDL',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Validate and create the behavior definition for the root CDS entity. Lock it, write its source and unlock it. Validate and create the behavior implementation class. Lock the pool as a class, write its main source as a class with `FOR BEHAVIOR OF` to bind it to the definition, then unlock it.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerCreate` `BEHAVIOR_DEFINITION`',
-                tool: 'HandlerCreate',
-                value: 'BEHAVIOR_DEFINITION',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerUpdate` `BEHAVIOR_DEFINITION`',
-                tool: 'HandlerUpdate',
-                value: 'BEHAVIOR_DEFINITION',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCreate` `BEHAVIOR_IMPLEMENTATION`',
-                tool: 'HandlerCreate',
-                value: 'BEHAVIOR_IMPLEMENTATION',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerUpdate` `CLASS`',
-                tool: 'HandlerUpdate',
-                value: 'CLASS',
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerValidate` `BEHAVIOR_DEFINITION`',
-                tool: 'HandlerValidate',
-                value: 'BEHAVIOR_DEFINITION',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerValidate` `BEHAVIOR_IMPLEMENTATION`',
-                tool: 'HandlerValidate',
-                value: 'BEHAVIOR_IMPLEMENTATION',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerLock` `BEHAVIOR_DEFINITION`',
-                tool: 'HandlerLock',
-                value: 'BEHAVIOR_DEFINITION',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerLock` `CLASS`',
-                tool: 'HandlerLock',
-                value: 'CLASS',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/ddic`',
-                group: 'ddic',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/cds`',
-                group: 'cds',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/rap`',
-                group: 'rap',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Activate the CDS views, the behavior definition and its class together in one activation.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerActivate`',
-                tool: 'HandlerActivate',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Create the service definition, then lock it, write the source that exposes the views, unlock it and activate it.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerCreate` `SERVICE_DEFINITION`',
-                tool: 'HandlerCreate',
-                value: 'SERVICE_DEFINITION',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerActivate`',
-                tool: 'HandlerActivate',
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerLock` `SERVICE_DEFINITION`',
-                tool: 'HandlerLock',
-                value: 'SERVICE_DEFINITION',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerUpdate` `SERVICE_DEFINITION`',
-                tool: 'HandlerUpdate',
-                value: 'SERVICE_DEFINITION',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'List the binding types and validate the binding. Create the binding for the service definition, then activate it.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerServiceBindingListTypes`',
-                tool: 'HandlerServiceBindingListTypes',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerValidate` `SERVICE_BINDING`',
-                tool: 'HandlerValidate',
-                value: 'SERVICE_BINDING',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerCreate` `SERVICE_BINDING`',
-                tool: 'HandlerCreate',
-                value: 'SERVICE_BINDING',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerActivate` `SERVICE_BINDING`',
-                tool: 'HandlerActivate',
-                value: 'SERVICE_BINDING',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Activation does not publish the service. Lock the binding, update it with publication state `published`, then unlock it.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerUpdate` `SERVICE_BINDING`',
-                tool: 'HandlerUpdate',
-                value: 'SERVICE_BINDING',
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerLock` `SERVICE_BINDING`',
-                tool: 'HandlerLock',
-                value: 'SERVICE_BINDING',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Read the service binding URL after publication.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `SERVICE_BINDING` part `urls`',
-                tool: 'HandlerGet',
-                value: 'SERVICE_BINDING',
-                part: { field: 'part', value: 'urls' },
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Use one script per stage for the sequence above. Stop at the first failure and report the messages returned by the failed operation.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerScriptRun`',
-                tool: 'HandlerScriptRun',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerActivate`',
-                tool: 'HandlerActivate',
-              },
-            ],
-            inScript: true,
-          },
-        ],
-        answer:
-          'The objects created, in order, with their activation result; the service binding, whether it is published, and its URL; on a failure, the stage, the object and the message as returned.',
-        tools: [
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerCreate` `BEHAVIOR_DEFINITION`',
-              tool: 'HandlerCreate',
-              value: 'BEHAVIOR_DEFINITION',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerCreate` `SERVICE_DEFINITION`',
-              tool: 'HandlerCreate',
-              value: 'SERVICE_DEFINITION',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerCreate` `SERVICE_BINDING`',
-              tool: 'HandlerCreate',
-              value: 'SERVICE_BINDING',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerActivate`',
-              tool: 'HandlerActivate',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerSystem` `transports`',
-              tool: 'HandlerSystem',
-              value: 'transports',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerTransport` `create_request`',
-              tool: 'HandlerTransport',
-              value: 'create_request',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerCreate` `TABLE`',
-              tool: 'HandlerCreate',
-              value: 'TABLE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerUpdate` `TABLE`',
-              tool: 'HandlerUpdate',
-              value: 'TABLE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerCreate` `DDL`',
-              tool: 'HandlerCreate',
-              value: 'DDL',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerUpdate` `DDL`',
-              tool: 'HandlerUpdate',
-              value: 'DDL',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerValidate` `TABLE`',
-              tool: 'HandlerValidate',
-              value: 'TABLE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerValidate` `DDL`',
-              tool: 'HandlerValidate',
-              value: 'DDL',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerLock` `TABLE`',
-              tool: 'HandlerLock',
-              value: 'TABLE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerLock` `DDL`',
-              tool: 'HandlerLock',
-              value: 'DDL',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerUpdate` `BEHAVIOR_DEFINITION`',
-              tool: 'HandlerUpdate',
-              value: 'BEHAVIOR_DEFINITION',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerCreate` `BEHAVIOR_IMPLEMENTATION`',
-              tool: 'HandlerCreate',
-              value: 'BEHAVIOR_IMPLEMENTATION',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerUpdate` `CLASS`',
-              tool: 'HandlerUpdate',
-              value: 'CLASS',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerValidate` `BEHAVIOR_DEFINITION`',
-              tool: 'HandlerValidate',
-              value: 'BEHAVIOR_DEFINITION',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerValidate` `BEHAVIOR_IMPLEMENTATION`',
-              tool: 'HandlerValidate',
-              value: 'BEHAVIOR_IMPLEMENTATION',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerLock` `BEHAVIOR_DEFINITION`',
-              tool: 'HandlerLock',
-              value: 'BEHAVIOR_DEFINITION',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerLock` `CLASS`',
-              tool: 'HandlerLock',
-              value: 'CLASS',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerLock` `SERVICE_DEFINITION`',
-              tool: 'HandlerLock',
-              value: 'SERVICE_DEFINITION',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerUpdate` `SERVICE_DEFINITION`',
-              tool: 'HandlerUpdate',
-              value: 'SERVICE_DEFINITION',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerServiceBindingListTypes`',
-              tool: 'HandlerServiceBindingListTypes',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerValidate` `SERVICE_BINDING`',
-              tool: 'HandlerValidate',
-              value: 'SERVICE_BINDING',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerActivate` `SERVICE_BINDING`',
-              tool: 'HandlerActivate',
-              value: 'SERVICE_BINDING',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerUpdate` `SERVICE_BINDING`',
-              tool: 'HandlerUpdate',
-              value: 'SERVICE_BINDING',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerLock` `SERVICE_BINDING`',
-              tool: 'HandlerLock',
-              value: 'SERVICE_BINDING',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `SERVICE_BINDING` part `urls`',
-              tool: 'HandlerGet',
-              value: 'SERVICE_BINDING',
-              part: { field: 'part', value: 'urls' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerScriptRun`',
-              tool: 'HandlerScriptRun',
-            },
-          },
-        ],
-      },
-      {
-        name: 'usecase/development/run-code',
-        group: 'development',
-        description:
-          'Use case (development): Run a class, report, function module or sequence and read its output.',
-        title: 'Run code',
-        requires: [
-          {
-            kind: 'anyOf',
-            of: [
-              {
-                kind: 'tool',
-                name: '`HandlerProfileRun` `CLASS`',
-                tool: 'HandlerProfileRun',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerProfileRun` `PROGRAM`',
-                tool: 'HandlerProfileRun',
-                value: 'PROGRAM',
-              },
-            ],
-          },
-        ],
-        steps: [
-          {
-            text: 'A class that implements if_oo_adt_classrun: run it and read its console output.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerProfileRun` `CLASS`',
-                tool: 'HandlerProfileRun',
-                value: 'CLASS',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'A report without selection values: run it and read its list output.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerProfileRun` `PROGRAM`',
-                tool: 'HandlerProfileRun',
-                value: 'PROGRAM',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For a function module or a report with selection values, use the helper class and pass the inputs there.',
-            needs: [
-              {
-                kind: 'workaround',
-                name: '`mcp-abap://guide/workaround/helper-class`',
-                page: 'helper-class',
-              },
-            ],
-            callable: true,
-          },
-          {
-            text: 'For a sequence, identify which calls share state or a commit, then follow the run-sequence workaround for that case.',
-            needs: [
-              {
-                kind: 'workaround',
-                name: '`mcp-abap://guide/workaround/run-sequence`',
-                page: 'run-sequence',
-              },
-            ],
-            callable: true,
-          },
-          {
-            text: 'When a run fails with a short dump, list the matching dumps and capture the ID.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerDumpList`',
-                tool: 'HandlerDumpList',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Read the matching dump by its ID to identify the exception and failing line.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerDumpView`',
-                tool: 'HandlerDumpView',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-        ],
-        answer:
-          'What ran, with which inputs; its output as returned, not reinterpreted; on a failure, the message or the dump ID.',
-        tools: [
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerProfileRun` `CLASS`',
-              tool: 'HandlerProfileRun',
-              value: 'CLASS',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerProfileRun` `PROGRAM`',
-              tool: 'HandlerProfileRun',
-              value: 'PROGRAM',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerDumpList`',
-              tool: 'HandlerDumpList',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerDumpView`',
-              tool: 'HandlerDumpView',
-            },
-          },
-        ],
-      },
-      {
-        name: 'usecase/development/prepare-transport',
-        group: 'development',
-        description:
-          'Use case (development): Assemble or audit a transport request and its tasks, repository objects and customizing keys.',
-        title: 'Prepare a transport for handoff',
-        requires: [
-          {
-            kind: 'tool',
-            name: '`HandlerGet` `TRANSPORT` part `metadata`',
-            tool: 'HandlerGet',
-            value: 'TRANSPORT',
-            part: { field: 'part', value: 'metadata' },
-          },
-          {
-            kind: 'tool',
-            name: '`HandlerGet` `TRANSPORT`',
-            tool: 'HandlerGet',
-            value: 'TRANSPORT',
-          },
-        ],
-        steps: [
-          {
-            text: 'Find the relevant user’s modifiable requests. Confirm the intended target and whether this change belongs in a workbench or customizing request.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerSystem` `transports`',
-                tool: 'HandlerSystem',
-                value: 'transports',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Read the request and task metadata and list their objects. Check status and ownership, identify the task that holds each entry, and compare the inventory with the intended change and its dependencies.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `TRANSPORT` part `metadata`',
-                tool: 'HandlerGet',
-                value: 'TRANSPORT',
-                part: { field: 'part', value: 'metadata' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `TRANSPORT`',
-                tool: 'HandlerGet',
-                value: 'TRANSPORT',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'When the user requests a new transport, create the request with the agreed type, target, description and task type. Record the request and initial task SAP returns.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerTransport` `create_request`',
-                tool: 'HandlerTransport',
-                value: 'create_request',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'When the user requests a separate task, create it under the request with the agreed owner and task type.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerTransport` `create_task`',
-                tool: 'HandlerTransport',
-                value: 'create_task',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Add agreed missing repository objects to the task by their object-directory type and name.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerTransport` `add_object`',
-                tool: 'HandlerTransport',
-                value: 'add_object',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Move agreed entries between tasks by their positions in the source task. Read the object lists again to verify the source and destination after the move.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerTransport` `move_objects`',
-                tool: 'HandlerTransport',
-                value: 'move_objects',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `TRANSPORT`',
-                tool: 'HandlerGet',
-                value: 'TRANSPORT',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'For table entries such as `TABU` or `CDAT`, use the transport-keys workaround to verify which table keys the request and its tasks carry. Flag generic keys and compare their scope with the intended client-dependent changes.',
-            needs: [
-              {
-                kind: 'workaround',
-                name: '`mcp-abap://guide/workaround/transport-keys`',
-                page: 'transport-keys',
-              },
-              { kind: 'system', system: 'onprem' },
-            ],
-            callable: true,
-          },
-        ],
-        answer:
-          'Give the request type, target, request and task IDs, owners, object inventory and verified customizing keys. Flag missing dependencies, open tasks and any keys still to verify before the release and import handoff.',
-        tools: [
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `TRANSPORT` part `metadata`',
-              tool: 'HandlerGet',
-              value: 'TRANSPORT',
-              part: { field: 'part', value: 'metadata' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `TRANSPORT`',
-              tool: 'HandlerGet',
-              value: 'TRANSPORT',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerSystem` `transports`',
-              tool: 'HandlerSystem',
-              value: 'transports',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerTransport` `create_request`',
-              tool: 'HandlerTransport',
-              value: 'create_request',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerTransport` `create_task`',
-              tool: 'HandlerTransport',
-              value: 'create_task',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerTransport` `add_object`',
-              tool: 'HandlerTransport',
-              value: 'add_object',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerTransport` `move_objects`',
-              tool: 'HandlerTransport',
-              value: 'move_objects',
-            },
-          },
-        ],
-      },
-      {
-        name: 'usecase/support/debug',
-        group: 'support',
-        description:
-          'Use case (support): Stop in running code and inspect it: breakpoints, listen, run, stack, variables.',
-        title: 'Debug running code',
-        requires: [
-          {
-            kind: 'hint',
-            name: '`mcp-abap://guide/tools/debugger`',
-            group: 'debugger',
-          },
-          {
-            kind: 'tool',
-            name: '`HandlerDebugBreakpoints`',
-            tool: 'HandlerDebugBreakpoints',
-          },
-          {
-            kind: 'tool',
-            name: '`HandlerDebugSession` `listen`',
-            tool: 'HandlerDebugSession',
-            value: 'listen',
-          },
-          {
-            kind: 'anyOf',
-            of: [
-              {
-                kind: 'tool',
-                name: '`HandlerDebugSession` `attach`',
-                tool: 'HandlerDebugSession',
-                value: 'attach',
-              },
-            ],
-          },
-        ],
-        steps: [
-          {
-            text: 'To reproduce a short dump in an environment where you can rerun the code, start with the failing unit, call stack and input values from the dump. Set a breakpoint before the failure and inspect the values as execution reaches it.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerDumpView`',
-                tool: 'HandlerDumpView',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerDebugBreakpoints`',
-                tool: 'HandlerDebugBreakpoints',
-              },
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'anyOf',
-                    of: [
-                      {
-                        kind: 'tool',
-                        name: '`HandlerProfileRun` `CLASS`',
-                        tool: 'HandlerProfileRun',
-                        value: 'CLASS',
-                      },
-                      {
-                        kind: 'tool',
-                        name: '`HandlerProfileRun` `PROGRAM`',
-                        tool: 'HandlerProfileRun',
-                        value: 'PROGRAM',
-                      },
-                    ],
-                  },
-                  {
-                    kind: 'workaround',
-                    name: '`mcp-abap://guide/workaround/helper-class`',
-                    page: 'helper-class',
-                  },
-                ],
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: "Find the lines to stop at: the lists give a class's methods and a program's events and forms with their include and lines; read the unit by its name to choose the statement — a unit no list names by its address with the part read, the outline naming it —; set the breakpoints there.",
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerDebugBreakpoints`',
-                tool: 'HandlerDebugBreakpoints',
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS` list `METHODS`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-                part: { field: 'list', value: 'METHODS' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` list `EVENTS`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'list', value: 'EVENTS' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` list `FORMS`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'list', value: 'FORMS' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS` read `METHOD_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-                part: { field: 'read', value: 'METHOD_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` read `EVENT_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'read', value: 'EVENT_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` read `FORM_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'read', value: 'FORM_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `FUNCTION_MODULE` read `FUNCTION_MODULE_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'FUNCTION_MODULE',
-                part: { field: 'read', value: 'FUNCTION_MODULE_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `FUNCTION_GROUP`',
-                tool: 'HandlerGetPartial',
-                value: 'FUNCTION_GROUP',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `INCLUDE`',
-                tool: 'HandlerGetPartial',
-                value: 'INCLUDE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `FUNCTION_MODULE`',
-                tool: 'HandlerGetPartial',
-                value: 'FUNCTION_MODULE',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'In one script: listen on one session and start the code on another, without awaiting it first. The listen answers a `debuggee_id`: attach to it, then read the stack and the variables that matter and step; end the debug state at the end.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerDebugSession` `listen`',
-                tool: 'HandlerDebugSession',
-                value: 'listen',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerDebugSession` `attach`',
-                tool: 'HandlerDebugSession',
-                value: 'attach',
-              },
-              { kind: 'sessionKeys', keys: 2 },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerProfileRun` `CLASS`',
-                tool: 'HandlerProfileRun',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerProfileRun` `PROGRAM`',
-                tool: 'HandlerProfileRun',
-                value: 'PROGRAM',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerDebugMaintain` `getStack`',
-                tool: 'HandlerDebugMaintain',
-                value: 'getStack',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerDebugMaintain` `getVariables`',
-                tool: 'HandlerDebugMaintain',
-                value: 'getVariables',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerDebugStep`',
-                tool: 'HandlerDebugStep',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerDebugSession` `end`',
-                tool: 'HandlerDebugSession',
-                value: 'end',
-              },
-              { kind: 'scriptsGuide', name: '`mcp-abap://guide/scripts`' },
-            ],
-            inScript: true,
-          },
-          {
-            text: 'Listen in one call or script, and start the code by a separate call or run, without awaiting it from the listening one: a script with one session key cannot run it beside the listen. The listen answers a `debuggee_id`: attach to it, then read the stack and the variables that matter and step; end the debug state at the end.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerDebugSession` `listen`',
-                tool: 'HandlerDebugSession',
-                value: 'listen',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerDebugSession` `attach`',
-                tool: 'HandlerDebugSession',
-                value: 'attach',
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerProfileRun` `CLASS`',
-                tool: 'HandlerProfileRun',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerProfileRun` `PROGRAM`',
-                tool: 'HandlerProfileRun',
-                value: 'PROGRAM',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerDebugMaintain` `getStack`',
-                tool: 'HandlerDebugMaintain',
-                value: 'getStack',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerDebugMaintain` `getVariables`',
-                tool: 'HandlerDebugMaintain',
-                value: 'getVariables',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerDebugStep`',
-                tool: 'HandlerDebugStep',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerDebugSession` `end`',
-                tool: 'HandlerDebugSession',
-                value: 'end',
-              },
-              { kind: 'scriptsGuide', name: '`mcp-abap://guide/scripts`' },
-            ],
-            unless: [{ kind: 'sessionKeys', keys: 2 }],
-            inScript: true,
-          },
-          {
-            text: 'Call by call: listen, and start the code by a separate call without awaiting the listen first. The listen answers a `debuggee_id`: attach to it, then read the stack and the variables that matter and step; end the debug state at the end.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerDebugSession` `listen`',
-                tool: 'HandlerDebugSession',
-                value: 'listen',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerDebugSession` `attach`',
-                tool: 'HandlerDebugSession',
-                value: 'attach',
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerProfileRun` `CLASS`',
-                tool: 'HandlerProfileRun',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerProfileRun` `PROGRAM`',
-                tool: 'HandlerProfileRun',
-                value: 'PROGRAM',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerDebugMaintain` `getStack`',
-                tool: 'HandlerDebugMaintain',
-                value: 'getStack',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerDebugMaintain` `getVariables`',
-                tool: 'HandlerDebugMaintain',
-                value: 'getVariables',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerDebugStep`',
-                tool: 'HandlerDebugStep',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerDebugSession` `end`',
-                tool: 'HandlerDebugSession',
-                value: 'end',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Start the code with the run tools, or with a helper class when there is no tool to start it.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'workaround',
-                    name: '`mcp-abap://guide/workaround/helper-class`',
-                    page: 'helper-class',
-                  },
-                ],
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerProfileRun` `CLASS`',
-                tool: 'HandlerProfileRun',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerProfileRun` `PROGRAM`',
-                tool: 'HandlerProfileRun',
-                value: 'PROGRAM',
-              },
-              {
-                kind: 'workaround',
-                name: '`mcp-abap://guide/workaround/helper-class`',
-                page: 'helper-class',
-              },
-            ],
-            callable: true,
-          },
-          {
-            text: 'Start the code with the run tools.',
-            needs: [
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`HandlerProfileRun` `CLASS`',
-                    tool: 'HandlerProfileRun',
-                    value: 'CLASS',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerProfileRun` `PROGRAM`',
-                    tool: 'HandlerProfileRun',
-                    value: 'PROGRAM',
-                  },
-                ],
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerProfileRun` `CLASS`',
-                tool: 'HandlerProfileRun',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerProfileRun` `PROGRAM`',
-                tool: 'HandlerProfileRun',
-                value: 'PROGRAM',
-              },
-            ],
-            unless: [
-              {
-                kind: 'workaround',
-                name: '`mcp-abap://guide/workaround/helper-class`',
-                page: 'helper-class',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-        ],
-        answer:
-          'Where the code stopped (unit and line), the call stack, the values that explain the behavior, and what they mean for the question.',
-        tools: [
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerDebugBreakpoints`',
-              tool: 'HandlerDebugBreakpoints',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerDebugSession` `listen`',
-              tool: 'HandlerDebugSession',
-              value: 'listen',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerDebugSession` `attach`',
-              tool: 'HandlerDebugSession',
-              value: 'attach',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerDumpView`',
-              tool: 'HandlerDumpView',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerProfileRun` `CLASS`',
-              tool: 'HandlerProfileRun',
-              value: 'CLASS',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerProfileRun` `PROGRAM`',
-              tool: 'HandlerProfileRun',
-              value: 'PROGRAM',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `CLASS` list `METHODS`',
-              tool: 'HandlerGetPartial',
-              value: 'CLASS',
-              part: { field: 'list', value: 'METHODS' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM` list `EVENTS`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-              part: { field: 'list', value: 'EVENTS' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM` list `FORMS`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-              part: { field: 'list', value: 'FORMS' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `CLASS` read `METHOD_BODY`',
-              tool: 'HandlerGetPartial',
-              value: 'CLASS',
-              part: { field: 'read', value: 'METHOD_BODY' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM` read `EVENT_BODY`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-              part: { field: 'read', value: 'EVENT_BODY' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM` read `FORM_BODY`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-              part: { field: 'read', value: 'FORM_BODY' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `FUNCTION_MODULE` read `FUNCTION_MODULE_BODY`',
-              tool: 'HandlerGetPartial',
-              value: 'FUNCTION_MODULE',
-              part: { field: 'read', value: 'FUNCTION_MODULE_BODY' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `CLASS`',
-              tool: 'HandlerGetPartial',
-              value: 'CLASS',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `FUNCTION_GROUP`',
-              tool: 'HandlerGetPartial',
-              value: 'FUNCTION_GROUP',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `INCLUDE`',
-              tool: 'HandlerGetPartial',
-              value: 'INCLUDE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `FUNCTION_MODULE`',
-              tool: 'HandlerGetPartial',
-              value: 'FUNCTION_MODULE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerDebugMaintain` `getStack`',
-              tool: 'HandlerDebugMaintain',
-              value: 'getStack',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerDebugMaintain` `getVariables`',
-              tool: 'HandlerDebugMaintain',
-              value: 'getVariables',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerDebugStep`',
-              tool: 'HandlerDebugStep',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerDebugSession` `end`',
-              tool: 'HandlerDebugSession',
-              value: 'end',
-            },
-          },
-        ],
-      },
-      {
-        name: 'usecase/support/diagnose-incident',
-        group: 'support',
-        description:
-          'Use case (support): Correlate short dumps, application and job logs, system messages and Gateway errors to identify the failing component.',
-        title: 'Diagnose an incident',
-        requires: [
-          {
-            kind: 'anyOf',
-            of: [
-              {
-                kind: 'tool',
-                name: '`HandlerDumpList`',
-                tool: 'HandlerDumpList',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerDumpView`',
-                tool: 'HandlerDumpView',
-              },
-              {
-                kind: 'workaround',
-                name: '`mcp-abap://guide/workaround/logs`',
-                page: 'logs',
-              },
-            ],
-          },
-        ],
-        steps: [
-          {
-            text: 'List the short dumps by user, time or program to identify the relevant dump.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerDumpList`',
-                tool: 'HandlerDumpList',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Read the relevant dump by its ID and record the exception, failing line and call stack.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerDumpView`',
-                tool: 'HandlerDumpView',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: "From the dump take the exception, the program, include and line, and the call stack; read the unit that holds that line and the stack's units by their names — a method, an event, a form, a function module, each alone —, another unit by its address with the part read, and a range of the include's lines where the stack names no unit.",
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS` read `METHOD_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-                part: { field: 'read', value: 'METHOD_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` read `EVENT_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'read', value: 'EVENT_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` read `FORM_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'read', value: 'FORM_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `FUNCTION_MODULE` read `FUNCTION_MODULE_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'FUNCTION_MODULE',
-                part: { field: 'read', value: 'FUNCTION_MODULE_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `INCLUDE`',
-                tool: 'HandlerGetPartial',
-                value: 'INCLUDE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `FUNCTION_MODULE`',
-                tool: 'HandlerGetPartial',
-                value: 'FUNCTION_MODULE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `INCLUDE`',
-                tool: 'HandlerGet',
-                value: 'INCLUDE',
-              },
-            ],
-            callable: true,
-          },
-          {
-            text: "When the cause is upstream, follow the callers: run the corpus script over the stack's objects and the call graph from its index.",
-            needs: [
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/corpus.js`',
-                uri: 'mcp-abap://library/analytics/corpus.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-              {
-                kind: 'script',
-                name: '`mcp-abap://library/analytics/call-graph.js`',
-                uri: 'mcp-abap://library/analytics/call-graph.js',
-                catalog: 'mcp-abap://library/analytics',
-              },
-            ],
-          },
-          {
-            text: 'For application logs (SLG1) or background job logs (SM37), use the logs workaround. Match by incident time and user, then by application object, external number or job name.',
-            needs: [
-              { kind: 'system', system: 'onprem' },
-              {
-                kind: 'workaround',
-                name: '`mcp-abap://guide/workaround/logs`',
-                page: 'logs',
-              },
-            ],
-            callable: true,
-          },
-          {
-            text: 'For a system message or a Gateway incident, set `feed_type` to `system_messages` or `gateway_errors` for the relevant time window.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerDumpList`',
-                tool: 'HandlerDumpList',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Correlate the available dump and log evidence with any system messages or Gateway errors. Match times, user, operation and component before drawing a causal link.',
-            callable: true,
-          },
-        ],
-        answer:
-          'Give the incident timeline, failing component and supporting dump or log entries. Explain the likely cause, any gaps in the evidence, and how to verify a proposed fix.',
-        tools: [
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerDumpList`',
-              tool: 'HandlerDumpList',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerDumpView`',
-              tool: 'HandlerDumpView',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `CLASS` read `METHOD_BODY`',
-              tool: 'HandlerGetPartial',
-              value: 'CLASS',
-              part: { field: 'read', value: 'METHOD_BODY' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM` read `EVENT_BODY`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-              part: { field: 'read', value: 'EVENT_BODY' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM` read `FORM_BODY`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-              part: { field: 'read', value: 'FORM_BODY' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `FUNCTION_MODULE` read `FUNCTION_MODULE_BODY`',
-              tool: 'HandlerGetPartial',
-              value: 'FUNCTION_MODULE',
-              part: { field: 'read', value: 'FUNCTION_MODULE_BODY' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `CLASS`',
-              tool: 'HandlerGetPartial',
-              value: 'CLASS',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `INCLUDE`',
-              tool: 'HandlerGetPartial',
-              value: 'INCLUDE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `FUNCTION_MODULE`',
-              tool: 'HandlerGetPartial',
-              value: 'FUNCTION_MODULE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `INCLUDE`',
-              tool: 'HandlerGet',
-              value: 'INCLUDE',
-            },
-          },
-        ],
-      },
-      {
-        name: 'usecase/support/trace-profile',
-        group: 'support',
-        description:
-          'Use case (support): Profile a run: trace it, read the hit list, find the hot spots and their database accesses.',
-        title: 'Find where a run spends its time',
-        requires: [
-          {
-            kind: 'anyOf',
-            of: [
-              {
-                kind: 'tool',
-                name: '`HandlerProfileRun` `CLASS`',
-                tool: 'HandlerProfileRun',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerProfileRun` `PROGRAM`',
-                tool: 'HandlerProfileRun',
-                value: 'PROGRAM',
-              },
-            ],
-          },
-          {
-            kind: 'tool',
-            name: '`HandlerProfileList`',
-            tool: 'HandlerProfileList',
-          },
-          {
-            kind: 'tool',
-            name: '`HandlerProfileView`',
-            tool: 'HandlerProfileView',
-          },
-        ],
-        steps: [
-          {
-            text: 'Schedule the trace parameters: the schedule answers a profiler id. Run the class or the report with that id; list the traces and take the newest of the object and your user; read its hit list first, then the statements and the database accesses of the top entries.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerProfileSchedule`',
-                tool: 'HandlerProfileSchedule',
-              },
-              {
-                kind: 'anyOf',
-                of: [
-                  {
-                    kind: 'tool',
-                    name: '`HandlerProfileRun` `CLASS`',
-                    tool: 'HandlerProfileRun',
-                    value: 'CLASS',
-                  },
-                  {
-                    kind: 'tool',
-                    name: '`HandlerProfileRun` `PROGRAM`',
-                    tool: 'HandlerProfileRun',
-                    value: 'PROGRAM',
-                  },
-                ],
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerProfileList`',
-                tool: 'HandlerProfileList',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerProfileView`',
-                tool: 'HandlerProfileView',
-              },
-            ],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerProfileRun` `CLASS`',
-                tool: 'HandlerProfileRun',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerProfileRun` `PROGRAM`',
-                tool: 'HandlerProfileRun',
-                value: 'PROGRAM',
-              },
-              {
-                kind: 'hint',
-                name: '`mcp-abap://guide/tools/runtime-trace`',
-                group: 'runtime-trace',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'If the ranked analysis leaves a hot spot unexplained, read the statements or database accesses for that trace with `mode: raw`.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerProfileView`',
-                tool: 'HandlerProfileView',
-              },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-          {
-            text: 'Read the top units by their names to see why they are slow — a method, an event, a form, a function module, each alone —, another unit by its address with the part read.',
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS` read `METHOD_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-                part: { field: 'read', value: 'METHOD_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` read `EVENT_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'read', value: 'EVENT_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM` read `FORM_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-                part: { field: 'read', value: 'FORM_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `FUNCTION_MODULE` read `FUNCTION_MODULE_BODY`',
-                tool: 'HandlerGetPartial',
-                value: 'FUNCTION_MODULE',
-                part: { field: 'read', value: 'FUNCTION_MODULE_BODY' },
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `CLASS`',
-                tool: 'HandlerGetPartial',
-                value: 'CLASS',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `PROGRAM`',
-                tool: 'HandlerGetPartial',
-                value: 'PROGRAM',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `INCLUDE`',
-                tool: 'HandlerGetPartial',
-                value: 'INCLUDE',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerGetPartial` `FUNCTION_MODULE`',
-                tool: 'HandlerGetPartial',
-                value: 'FUNCTION_MODULE',
-              },
-            ],
-            callable: true,
-          },
-        ],
-        answer:
-          'The top units by time with their share of the run; the database accesses (tables, counts, time); one proposed fix per hot spot, and the measurement that would confirm it.',
-        tools: [
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerProfileRun` `CLASS`',
-              tool: 'HandlerProfileRun',
-              value: 'CLASS',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerProfileRun` `PROGRAM`',
-              tool: 'HandlerProfileRun',
-              value: 'PROGRAM',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerProfileList`',
-              tool: 'HandlerProfileList',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerProfileView`',
-              tool: 'HandlerProfileView',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerProfileSchedule`',
-              tool: 'HandlerProfileSchedule',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `CLASS` read `METHOD_BODY`',
-              tool: 'HandlerGetPartial',
-              value: 'CLASS',
-              part: { field: 'read', value: 'METHOD_BODY' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM` read `EVENT_BODY`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-              part: { field: 'read', value: 'EVENT_BODY' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM` read `FORM_BODY`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-              part: { field: 'read', value: 'FORM_BODY' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `FUNCTION_MODULE` read `FUNCTION_MODULE_BODY`',
-              tool: 'HandlerGetPartial',
-              value: 'FUNCTION_MODULE',
-              part: { field: 'read', value: 'FUNCTION_MODULE_BODY' },
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `CLASS`',
-              tool: 'HandlerGetPartial',
-              value: 'CLASS',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `PROGRAM`',
-              tool: 'HandlerGetPartial',
-              value: 'PROGRAM',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `INCLUDE`',
-              tool: 'HandlerGetPartial',
-              value: 'INCLUDE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGetPartial` `FUNCTION_MODULE`',
-              tool: 'HandlerGetPartial',
-              value: 'FUNCTION_MODULE',
-            },
-          },
-        ],
-      },
-      {
-        name: 'usecase/support/script-generation',
-        group: 'support',
-        description:
-          'Use case (support): Write and run a script of your own where no library script does the work: reuse the library, read in parallel, store the results in resources.',
-        title: 'Write a script of your own',
-        requires: [
-          {
-            kind: 'tool',
-            name: '`HandlerScriptRun`',
-            tool: 'HandlerScriptRun',
-          },
-          { kind: 'codeRuns' },
-        ],
-        steps: [
-          {
-            text: 'Look for a library script that does the work first: the library catalogs list each with its args and what it returns. Run one that fits by its URI, and write a script of your own only for what none does.',
-            needs: [{ kind: 'library' }],
-            see: [
-              { kind: 'tool', name: '`ListResources`', tool: 'ListResources' },
-              { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
-              {
-                kind: 'tool',
-                name: '`HandlerScriptRun`',
-                tool: 'HandlerScriptRun',
-              },
-            ],
-            callable: true,
-          },
-          {
-            text: "Find the tools your script needs by action, object or use case, with the guides' tool search: it shows each tool with its call from a script. A script reaches every tool this server was started with, whatever your tool profile.",
-            see: [{ kind: 'scriptsGuide', name: '`mcp-abap://guide/scripts`' }],
-            callable: true,
-          },
-          {
-            text: "Compose library scripts in your script instead of writing their work again: run each by its URI with the run tool (a script runs scripts a level below itself), and name each in your script's header with `@runs`.",
-            needs: [{ kind: 'library' }, { kind: 'nestedRuns' }],
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerScriptRun`',
-                tool: 'HandlerScriptRun',
-              },
-            ],
-          },
-          {
-            text: 'Make independent reads together inside the script: start them with `Promise.all`, as many at a time as `mcp.parallelCalls` allows; keep dependent calls in order.',
-            see: [{ kind: 'scriptsGuide', name: '`mcp-abap://guide/scripts`' }],
-            callable: true,
-          },
-          {
-            text: 'Store each result in a named resource and return the list of their URIs, each with a one-line description, instead of the data itself; the model reads only what it needs.',
-            see: [
-              { kind: 'tool', name: '`WriteResource`', tool: 'WriteResource' },
-              { kind: 'tool', name: '`ListResources`', tool: 'ListResources' },
-              { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
-            ],
-            callable: true,
-          },
-          {
-            text: "Keep each run within your client's time limit for one call: a call cut by it stops its run. Split work that may take longer into stages, one run each, every stage storing in resources what the next one reads; a client that follows a run as a task takes one long run. A run started without waiting answers its handle at once: follow it by that handle, and stop it when it is no longer needed.",
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerScriptGet`',
-                tool: 'HandlerScriptGet',
-              },
-              {
-                kind: 'tool',
-                name: '`HandlerScriptStop`',
-                tool: 'HandlerScriptStop',
-              },
-              { kind: 'scriptsGuide', name: '`mcp-abap://guide/scripts`' },
-            ],
-            callable: true,
-          },
-          {
-            text: 'Try the script on a small input first — one object, one narrow package —, then run it on the whole.',
-            see: [
-              {
-                kind: 'tool',
-                name: '`HandlerScriptRun`',
-                tool: 'HandlerScriptRun',
-              },
-            ],
-            callable: true,
-          },
-          {
-            text: 'The user starts the task and decides which scripts to keep. Save the code that worked as a script resource when the user chooses to keep it, and give them its URI. Reuse that code on related work, improve it with what you learn and run it again. Save the improved copy if the user chooses to keep it.',
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerScriptRun`',
-                tool: 'HandlerScriptRun',
-              },
-              { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
-              {
-                kind: 'anyOf',
-                of: [
-                  { kind: 'tool', name: '`WriteScript`', tool: 'WriteScript' },
-                  {
-                    kind: 'tool',
-                    name: '`WriteResource`',
-                    tool: 'WriteResource',
-                  },
-                ],
-              },
-            ],
-            see: [
-              { kind: 'tool', name: '`WriteScript`', tool: 'WriteScript' },
-              { kind: 'tool', name: '`WriteResource`', tool: 'WriteResource' },
-            ],
-            callable: true,
-            ownCall: true,
-          },
-        ],
-        answer:
-          'What the script did, in its stages; the resources it stored, each with its URI and what it holds; what the user reads first; what stays open (objects not read, stages not run).',
-        tools: [
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerScriptRun`',
-              tool: 'HandlerScriptRun',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ListResources`',
-              tool: 'ListResources',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`ReadResource`',
-              tool: 'ReadResource',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`WriteResource`',
-              tool: 'WriteResource',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerScriptGet`',
-              tool: 'HandlerScriptGet',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerScriptStop`',
-              tool: 'HandlerScriptStop',
-            },
-          },
-          {
-            need: { kind: 'tool', name: '`WriteScript`', tool: 'WriteScript' },
-          },
-        ],
-      },
-      {
         name: 'workaround/helper-class',
         description:
           'Workaround: Run ABAP no tool runs (a function module, a report with selection values): create a helper class, run it, read its output.',
@@ -17234,71 +7219,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             callable: true,
           },
         ],
-        tools: [
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerCreate` `CLASS`',
-              tool: 'HandlerCreate',
-              value: 'CLASS',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerUpdate` `CLASS`',
-              tool: 'HandlerUpdate',
-              value: 'CLASS',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerActivate` `CLASS`',
-              tool: 'HandlerActivate',
-              value: 'CLASS',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerProfileRun` `CLASS`',
-              tool: 'HandlerProfileRun',
-              value: 'CLASS',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerLock` `CLASS`',
-              tool: 'HandlerLock',
-              value: 'CLASS',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `TABLE`',
-              tool: 'HandlerGet',
-              value: 'TABLE',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerScriptRun`',
-              tool: 'HandlerScriptRun',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerDelete` `CLASS`',
-              tool: 'HandlerDelete',
-              value: 'CLASS',
-            },
-          },
-        ],
       },
       {
         name: 'workaround/run-sequence',
@@ -17390,31 +7310,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             callable: true,
           },
         ],
-        tools: [
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerProfileRun` `CLASS`',
-              tool: 'HandlerProfileRun',
-              value: 'CLASS',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerProfileRun` `PROGRAM`',
-              tool: 'HandlerProfileRun',
-              value: 'PROGRAM',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerScriptRun`',
-              tool: 'HandlerScriptRun',
-            },
-          },
-        ],
       },
       {
         name: 'workaround/customizing',
@@ -17485,7 +7380,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             callable: true,
           },
         ],
-        tools: [],
       },
       {
         name: 'workaround/logs',
@@ -17564,15 +7458,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             ownCall: true,
           },
         ],
-        tools: [
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerDumpList`',
-              tool: 'HandlerDumpList',
-            },
-          },
-        ],
       },
       {
         name: 'workaround/texts',
@@ -17632,7 +7517,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             ],
           },
         ],
-        tools: [],
       },
       {
         name: 'workaround/field-catalog',
@@ -17683,16 +7567,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             ],
           },
         ],
-        tools: [
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `TABLE`',
-              tool: 'HandlerGet',
-              value: 'TABLE',
-            },
-          },
-        ],
       },
       {
         name: 'workaround/transport-keys',
@@ -17737,7 +7611,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             ],
           },
         ],
-        tools: [],
       },
       {
         name: 'workaround/version-history',
@@ -17829,24 +7702,6 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             ],
           },
         ],
-        tools: [
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerVersionHistory` `list`',
-              tool: 'HandlerVersionHistory',
-              value: 'list',
-            },
-          },
-          {
-            need: {
-              kind: 'tool',
-              name: '`HandlerVersionHistory` `source`',
-              tool: 'HandlerVersionHistory',
-              value: 'source',
-            },
-          },
-        ],
       },
       {
         name: 'workaround/class-enhancement',
@@ -17909,32 +7764,1312 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             ],
           },
         ],
-        tools: [
+      },
+    ],
+    useCases: [
+      {
+        name: 'analysis-explain-development',
+        profile: 'analysis',
+        title: 'Explain a development',
+        task: 'Explain a development, whatever it is: a report, a transaction, a class, a function module, a BAdI with its implementations, an enhancement (a source code plug-in or a class enhancement), a CDS view, a RAP application or an OData service. Say who uses it, what it reads and writes, its flow and what it calls; of a service, its entities, the views and the behavior behind them, the code that implements it and its URL. A transaction leads to its program on premise where table data may be read; elsewhere name the program. Of a BAdI, the classes that implement its interface are found; which of them an enhancement registers for it stands in the table BADI_IMPL, read on premise where table data may be read; whether that is active is not read. Enhancement source is read on premise only: of a plug-in; of a class enhancement its declarations, its hooks and the bodies of its methods there, while a method it adds to the class may stand in an include of its own, which the enhancement tools do not list and which is read by its name.',
+        arguments: [
           {
-            need: {
-              kind: 'tool',
-              name: '`HandlerGet` `PACKAGE` part `contents`',
-              tool: 'HandlerGet',
-              value: 'PACKAGE',
-              part: { field: 'part', value: 'contents' },
-            },
+            name: 'object',
+            description:
+              'What to explain, by its type and name: a program, a class, a BAdI, an enhancement, a view, a service binding or another object.',
+            required: true,
           },
           {
-            need: {
-              kind: 'tool',
-              name: '`HandlerSystem` `where_used`',
-              tool: 'HandlerSystem',
-              value: 'where_used',
-            },
+            name: 'purpose',
+            description:
+              'What you want to know, in your own words: how the total is computed, who uses it. Not given, the whole task is answered.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'HandlerSystem', value: 'search_object' },
+          { tool: 'HandlerRepository', value: 'transaction' },
+          { tool: 'HandlerGetData' },
+          { tool: 'HandlerSystem', value: 'package_tree' },
+          { tool: 'HandlerRepository', value: 'include_tree' },
+          { tool: 'HandlerGetPartial', value: 'PROGRAM' },
+          { tool: 'HandlerGet', value: 'PROGRAM' },
+          { tool: 'HandlerGet', value: 'INCLUDE' },
+          { tool: 'HandlerGet', value: 'PROGRAM_TEXT_ELEMENTS' },
+          { tool: 'HandlerGetPartial', value: 'CLASS' },
+          { tool: 'HandlerGet', value: 'CLASS' },
+          { tool: 'HandlerGet', value: 'LOCAL_DEFINITIONS' },
+          { tool: 'HandlerGet', value: 'LOCAL_TYPES' },
+          { tool: 'HandlerGet', value: 'LOCAL_TEST_CLASS' },
+          { tool: 'HandlerGet', value: 'INTERFACE' },
+          { tool: 'HandlerGet', value: 'FUNCTION_MODULE' },
+          { tool: 'HandlerGetPartial', value: 'FUNCTION_GROUP' },
+          { tool: 'HandlerGet', value: 'FUNCTION_GROUP' },
+          { tool: 'HandlerGet', value: 'TABLE' },
+          { tool: 'HandlerSystem', value: 'where_used' },
+          { tool: 'HandlerGet', value: 'SERVICE_BINDING' },
+          { tool: 'HandlerGet', value: 'SERVICE_DEFINITION' },
+          { tool: 'HandlerGet', value: 'DDL' },
+          { tool: 'HandlerGet', value: 'METADATA_EXTENSION' },
+          { tool: 'HandlerGet', value: 'BEHAVIOR_DEFINITION' },
+          { tool: 'HandlerGet', value: 'ENHANCEMENT_IMPLEMENTATION' },
+          { tool: 'HandlerVersionHistory', value: 'enhancement' },
+          { tool: 'HandlerVersionHistory', value: 'include' },
+          { tool: 'HandlerSystem', value: 'search_source' },
+          { tool: 'HandlerGet', value: 'ENHANCEMENT_SPOT' },
+        ],
+      },
+      {
+        name: 'analysis-examine-change',
+        profile: 'analysis',
+        title: 'Examine a change',
+        task: "Examine a change that is made, saved or only planned: of one object, of one object between two versions or since a date, or of a whole transport. Say why it was made, as far as the transport's text, its author and the versions tell; what it differs in; whether it is free of syntax errors; and what it has affected or will affect: the users of the object and the users of those, the lines that use it, the enhancements inside it, a change of it nobody has activated yet, an open transport of a developer you name. It covers a class, an interface, a program, an include, a function module, a CDS view, a behavior definition, a table or a structure; a program's saved change and the history of an include are read on premise only. A planned change is checked as a source that is not stored, where the check of its kind takes one; of the other kinds only the stored source is checked, and of an include alone nothing is. A stored ATC result is named with its date: it may be older than the change and may not name the object it covered. No test is run. The checks of a class, a CDS view and a structure take a source that is not stored.",
+        arguments: [
+          {
+            name: 'object',
+            description:
+              'The object the change is of, by its type and name, with the one method, routine or field if it is only that. With no version and no planned change given, its saved change is examined.',
+            required: false,
           },
           {
-            need: {
-              kind: 'tool',
-              name: '`HandlerSystem` `search_object`',
-              tool: 'HandlerSystem',
-              value: 'search_object',
-            },
+            name: 'transport',
+            description:
+              'The number of the request or task; or a developer, whose requests are listed and looked through: of the released ones those of the last 14 days.',
+            required: false,
           },
+          {
+            name: 'from',
+            description:
+              'For the object: the older version, or the date since which its changes are shown.',
+            required: false,
+          },
+          {
+            name: 'to',
+            description:
+              'For the object: the newer version or date; without it, the newest version in the list.',
+            required: false,
+          },
+          {
+            name: 'change',
+            description: 'The planned change, in words or as the new source.',
+            required: false,
+          },
+          {
+            name: 'purpose',
+            description:
+              'What you want to know, in your own words: why it was made, who is affected. Not given, the whole task is answered.',
+            required: false,
+          },
+        ],
+        oneOf: ['object', 'transport'],
+        calls: [
+          { tool: 'HandlerGet', value: 'CLASS' },
+          { tool: 'HandlerCheckRun', value: 'CLASS' },
+          { tool: 'HandlerSystem', value: 'where_used' },
+          { tool: 'HandlerGet', value: 'INTERFACE' },
+          { tool: 'HandlerCheckRun', value: 'INTERFACE' },
+          { tool: 'HandlerGet', value: 'PROGRAM' },
+          { tool: 'HandlerCheckRun', value: 'PROGRAM' },
+          { tool: 'HandlerGet', value: 'FUNCTION_MODULE' },
+          { tool: 'HandlerCheckRun', value: 'FUNCTION_MODULE' },
+          { tool: 'HandlerGet', value: 'DDL' },
+          { tool: 'HandlerCheckRun', value: 'DDL' },
+          { tool: 'HandlerGet', value: 'BEHAVIOR_DEFINITION' },
+          { tool: 'HandlerCheckRun', value: 'BEHAVIOR_DEFINITION' },
+          { tool: 'HandlerGet', value: 'TABLE' },
+          { tool: 'HandlerCheckRun', value: 'TABLE' },
+          { tool: 'HandlerGet', value: 'STRUCTURE' },
+          { tool: 'HandlerCheckRun', value: 'STRUCTURE' },
+          { tool: 'HandlerSystem', value: 'atc_results' },
+          { tool: 'HandlerSystem', value: 'atc_result' },
+          { tool: 'HandlerSystem', value: 'transports' },
+          { tool: 'HandlerGet', value: 'TRANSPORT' },
+          { tool: 'HandlerVersionHistory', value: 'class' },
+          { tool: 'HandlerVersionHistory', value: 'interface' },
+          { tool: 'HandlerVersionHistory', value: 'program' },
+          { tool: 'HandlerVersionHistory', value: 'include' },
+          { tool: 'HandlerVersionHistory', value: 'function_module' },
+          { tool: 'HandlerVersionHistory', value: 'ddl' },
+          { tool: 'HandlerVersionHistory', value: 'behavior_definition' },
+          { tool: 'HandlerVersionHistory', value: 'table' },
+          { tool: 'HandlerVersionHistory', value: 'structure' },
+          { tool: 'HandlerGetPartial', value: 'CLASS' },
+          { tool: 'HandlerSystem', value: 'search_source' },
+          { tool: 'HandlerGetPartial', value: 'PROGRAM' },
+          { tool: 'HandlerGet', value: 'DATA_ELEMENT' },
+          { tool: 'HandlerGet', value: 'INCLUDE' },
+          { tool: 'HandlerGet', value: 'LOCAL_DEFINITIONS' },
+          { tool: 'HandlerGet', value: 'LOCAL_TYPES' },
+          { tool: 'HandlerGet', value: 'LOCAL_MACROS' },
+          { tool: 'HandlerGet', value: 'LOCAL_TEST_CLASS' },
+        ],
+      },
+      {
+        name: 'analysis-write-specification',
+        profile: 'analysis',
+        title: 'Write a specification',
+        task: 'Write the functional or technical specification of an existing development: its purpose, selection, data, rules, messages, outputs and the source code plug-ins inside it, their source on premise only. A transaction leads to its program on premise where table data may be read; elsewhere name the program.',
+        arguments: [
+          {
+            name: 'object',
+            description:
+              'One object to specify, by its type and name: a transaction, a report, a class, a function module or a CDS view.',
+            required: false,
+          },
+          {
+            name: 'package',
+            description: 'The package whose development is specified.',
+            required: false,
+          },
+          {
+            name: 'transport',
+            description: 'The transport request whose objects are specified.',
+            required: false,
+          },
+          {
+            name: 'kind',
+            description: 'A functional or a technical specification.',
+            required: false,
+          },
+        ],
+        oneOf: ['object', 'package', 'transport'],
+        calls: [
+          { tool: 'HandlerSystem', value: 'package_tree' },
+          { tool: 'HandlerGet', value: 'TRANSPORT' },
+          { tool: 'HandlerGet', value: 'PROGRAM' },
+          { tool: 'HandlerRepository', value: 'include_tree' },
+          { tool: 'HandlerGet', value: 'INCLUDE' },
+          { tool: 'HandlerGet', value: 'CLASS' },
+          { tool: 'HandlerGet', value: 'FUNCTION_MODULE' },
+          { tool: 'HandlerGet', value: 'PROGRAM_TEXT_ELEMENTS' },
+          { tool: 'HandlerGet', value: 'MESSAGE_CLASS' },
+          { tool: 'HandlerGet', value: 'TABLE' },
+          { tool: 'HandlerGet', value: 'STRUCTURE' },
+          { tool: 'HandlerGet', value: 'TABLE_TYPE' },
+          { tool: 'HandlerGet', value: 'DATA_ELEMENT' },
+          { tool: 'HandlerGet', value: 'DOMAIN' },
+          { tool: 'HandlerGet', value: 'DDL' },
+          { tool: 'HandlerGet', value: 'ENHANCEMENT_IMPLEMENTATION' },
+          { tool: 'HandlerRepository', value: 'transaction' },
+          { tool: 'HandlerGetData' },
+          { tool: 'HandlerSystem', value: 'where_used' },
+        ],
+      },
+      {
+        name: 'analysis-find-business-rule',
+        profile: 'analysis',
+        title: 'Find a business rule',
+        task: 'Find where the code decides something known only by its effect: a message, a status, a customizing table or a term. Show the rule and the settings it reads. A message is found by its class and number; by its text alone only on premise, where table data may be read.',
+        arguments: [
+          {
+            name: 'effect',
+            description:
+              'What you know of the rule: a message with its class and number, or its text; a status value; a customizing table; or a term the code uses.',
+            required: true,
+          },
+          {
+            name: 'package',
+            description: 'The package whose source is searched.',
+            required: false,
+          },
+          {
+            name: 'object',
+            description: 'An object you suspect, by its type and name.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'HandlerGetData' },
+          { tool: 'HandlerGet', value: 'MESSAGE_CLASS' },
+          { tool: 'HandlerSystem', value: 'search_source' },
+          { tool: 'HandlerGet', value: 'DATA_ELEMENT' },
+          { tool: 'HandlerGet', value: 'DOMAIN' },
+          { tool: 'HandlerSystem', value: 'search_object' },
+          { tool: 'HandlerSystem', value: 'where_used' },
+          { tool: 'HandlerGetPartial', value: 'CLASS' },
+          { tool: 'HandlerGetPartial', value: 'FUNCTION_MODULE' },
+          { tool: 'HandlerGet', value: 'INCLUDE' },
+        ],
+        onlyWith: [
+          { tool: 'HandlerSystem', value: 'search_source' },
+          { tool: 'HandlerSystem', value: 'where_used' },
+        ],
+      },
+      {
+        name: 'analysis-find-enhancements',
+        profile: 'analysis',
+        title: 'Find the enhancements and BAdIs of a process',
+        task: 'List the customer code inside a standard process, starting at its transaction or program: the source code plug-ins, the enhancements of the classes it uses, the BAdIs it calls and the classes that implement their interfaces. A transaction leads to its program on premise where table data may be read; elsewhere name the program. Of a BAdI, the classes that implement its interface are found; which of them an enhancement registers for it stands in the table BADI_IMPL, read on premise where table data may be read; whether that is active is not read. Enhancement source is read on premise only: of a plug-in; of a class enhancement its declarations, its hooks and the bodies of its methods there, while a method it adds to the class may stand in an include of its own, which the enhancement tools do not list and which is read by its name.',
+        arguments: [
+          {
+            name: 'process',
+            description:
+              'The transaction or the program the process starts with.',
+            required: true,
+          },
+          {
+            name: 'package',
+            description:
+              'The package of the process whose source is searched for BAdI calls.',
+            required: false,
+          },
+          {
+            name: 'class',
+            description: 'A class of the process whose enhancements you want.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'HandlerRepository', value: 'transaction' },
+          { tool: 'HandlerGetData' },
+          { tool: 'HandlerSystem', value: 'package_tree' },
+          { tool: 'HandlerRepository', value: 'include_tree' },
+          { tool: 'HandlerGet', value: 'PROGRAM' },
+          { tool: 'HandlerGet', value: 'FUNCTION_GROUP' },
+          { tool: 'HandlerGet', value: 'ENHANCEMENT_IMPLEMENTATION' },
+          { tool: 'HandlerSystem', value: 'where_used' },
+          { tool: 'HandlerVersionHistory', value: 'enhancement' },
+          { tool: 'HandlerVersionHistory', value: 'include' },
+          { tool: 'HandlerSystem', value: 'search_source' },
+          { tool: 'HandlerSystem', value: 'search_object' },
+          { tool: 'HandlerGet', value: 'ENHANCEMENT_SPOT' },
+          { tool: 'HandlerGet', value: 'INTERFACE' },
+          { tool: 'HandlerGet', value: 'CLASS' },
+          { tool: 'HandlerGet', value: 'INCLUDE' },
+        ],
+        onlyWith: [
+          { tool: 'HandlerGet', value: 'PROGRAM' },
+          { tool: 'HandlerGet', value: 'ENHANCEMENT_IMPLEMENTATION' },
+          { tool: 'HandlerGet', value: 'ENHANCEMENT_SPOT' },
+          { tool: 'HandlerSystem', value: 'where_used' },
+        ],
+      },
+      {
+        name: 'analysis-trace-field',
+        profile: 'analysis',
+        title: 'Trace a field',
+        task: 'Follow a field of a table, a structure or a CDS view to its origin: its type and values, the views and structures that carry it, under the names they give it, and the code that fills it.',
+        arguments: [
+          {
+            name: 'field',
+            description:
+              'The field, with the table, structure or CDS view it belongs to.',
+            required: true,
+          },
+          {
+            name: 'package',
+            description:
+              'The package whose source is searched for the code that fills it.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'HandlerGet', value: 'TABLE' },
+          { tool: 'HandlerGet', value: 'STRUCTURE' },
+          { tool: 'HandlerGet', value: 'DATA_ELEMENT' },
+          { tool: 'HandlerGet', value: 'DOMAIN' },
+          { tool: 'HandlerSystem', value: 'where_used' },
+          { tool: 'HandlerGet', value: 'DDL' },
+          { tool: 'HandlerSystem', value: 'search_source' },
+          { tool: 'HandlerGetPartial', value: 'CLASS' },
+        ],
+      },
+      {
+        name: 'analysis-find-reusable-api',
+        profile: 'analysis',
+        title: 'Find a reusable API',
+        task: 'Find an existing class, interface, function module or CDS view that does what is needed: its signature, the types it takes, an example of its use and who uses it.',
+        arguments: [
+          {
+            name: 'need',
+            description:
+              'What the API is to do, in your own words, with the names or terms it may carry.',
+            required: true,
+          },
+          {
+            name: 'package',
+            description: 'A package to look in.',
+            required: false,
+          },
+          {
+            name: 'kind',
+            description:
+              'The kind you want: a class, an interface, a function module or a CDS view.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'HandlerSystem', value: 'search_object' },
+          { tool: 'HandlerSystem', value: 'package_tree' },
+          { tool: 'HandlerGetPartial', value: 'CLASS' },
+          { tool: 'HandlerGet', value: 'INTERFACE' },
+          { tool: 'HandlerGetPartial', value: 'FUNCTION_MODULE' },
+          { tool: 'HandlerGet', value: 'DDL' },
+          { tool: 'HandlerGet', value: 'STRUCTURE' },
+          { tool: 'HandlerGet', value: 'TABLE_TYPE' },
+          { tool: 'HandlerSystem', value: 'where_used' },
+        ],
+        onlyWith: [
+          { tool: 'HandlerSystem', value: 'search_object' },
+          { tool: 'HandlerSystem', value: 'package_tree' },
+        ],
+      },
+      {
+        name: 'analysis-package-overview',
+        profile: 'analysis',
+        title: 'Overview of a package',
+        task: 'Describe a package: its subpackages and objects, its transactions, reports and services, the main tables and classes and who uses them, and what of other packages the search of its source finds.',
+        arguments: [
+          {
+            name: 'package',
+            description: 'The package, by its name.',
+            required: true,
+          },
+          {
+            name: 'purpose',
+            description:
+              'What you want to know, in your own words: what it is for, who uses its tables. Not given, the whole task is answered.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'HandlerSystem', value: 'package_tree' },
+          { tool: 'HandlerGetPartial', value: 'CLASS' },
+          { tool: 'HandlerGet', value: 'PROGRAM' },
+          { tool: 'HandlerGetPartial', value: 'FUNCTION_GROUP' },
+          { tool: 'HandlerGet', value: 'TABLE' },
+          { tool: 'HandlerGet', value: 'DDL' },
+          { tool: 'HandlerGet', value: 'SERVICE_BINDING' },
+          { tool: 'HandlerSystem', value: 'where_used' },
+          { tool: 'HandlerSystem', value: 'search_source' },
+          { tool: 'HandlerSystem', value: 'search_object' },
+        ],
+        onlyWith: [
+          { tool: 'HandlerSystem', value: 'package_tree' },
+          { tool: 'HandlerSystem', value: 'search_object' },
+        ],
+      },
+      {
+        name: 'analysis-find-authorization-checks',
+        profile: 'analysis',
+        title: 'Which authorizations the code checks',
+        task: 'List the authorization objects and values a transaction, a report, a class, a function module or a CDS view checks, with the line of each check and what happens when it fails. A transaction leads to its program on premise where table data may be read; elsewhere name the program. The access control of a CDS view is found among the users of the view or in its package. It is read as a version from its history, which may be older than the active one.',
+        arguments: [
+          {
+            name: 'scope',
+            description:
+              'The transaction, report, class, function module, CDS view or package to look at.',
+            required: true,
+          },
+          {
+            name: 'authorization_object',
+            description: 'The one authorization object you are interested in.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'HandlerRepository', value: 'transaction' },
+          { tool: 'HandlerGetData' },
+          { tool: 'HandlerSystem', value: 'package_tree' },
+          { tool: 'HandlerSystem', value: 'search_source' },
+          { tool: 'HandlerRepository', value: 'include_tree' },
+          { tool: 'HandlerGet', value: 'INCLUDE' },
+          { tool: 'HandlerGetPartial', value: 'CLASS' },
+          { tool: 'HandlerGet', value: 'FUNCTION_MODULE' },
+          { tool: 'HandlerGet', value: 'DDL' },
+          { tool: 'HandlerSystem', value: 'where_used' },
+          { tool: 'HandlerVersionHistory', value: 'access_control' },
+        ],
+      },
+      {
+        name: 'analysis-check-data',
+        profile: 'analysis',
+        title: 'Check data against an assumption',
+        task: 'Check whether the stored data is as the code or a person assumes: count, sample or compare rows of tables and CDS views, knowing the keys, the types and the allowed values. The server reads table data only where it was started with its data tools.',
+        arguments: [
+          {
+            name: 'object',
+            description: 'The table or CDS view, with the field in question.',
+            required: true,
+          },
+          {
+            name: 'assumption',
+            description: 'What the data is assumed to be.',
+            required: true,
+          },
+          {
+            name: 'selection',
+            description: 'The client, keys or values that narrow the rows.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'HandlerSystem', value: 'search_object' },
+          { tool: 'HandlerGet', value: 'TABLE' },
+          { tool: 'HandlerGet', value: 'DATA_ELEMENT' },
+          { tool: 'HandlerGet', value: 'DOMAIN' },
+          { tool: 'HandlerGet', value: 'DDL' },
+          { tool: 'HandlerGetData' },
+        ],
+        onlyWith: [{ tool: 'HandlerGetData' }],
+      },
+      {
+        name: 'development-write-code',
+        profile: 'development',
+        title: 'Write or change code',
+        task: 'Write new ABAP code or change existing code, until it is active and does what is asked: a report, an ALV report too, with its includes, texts and messages; a class or an interface, with the local classes, types and macros of the class; a function module with its group and the includes of the group; the class of an existing BAdI implementation. Objects that belong together are activated together. Where the code misbehaves, the short dump and the debugger show why. A class that implements if_oo_adt_classrun runs, and on premise a report, without selection values; other code runs when such a class calls it. Programs and includes are created and changed on premise only. An include is checked with the program or function group it belongs to. No tool creates a screen or a GUI status. Of a BAdI, the classes that implement its interface are found; which of them an enhancement registers for it stands in the table BADI_IMPL, read on premise where table data may be read; elsewhere name the class. No tool changes that assignment. An existing include of a function group is changed, and none is created.',
+        arguments: [
+          {
+            name: 'request',
+            description:
+              'What the code has to do, or what has to change in it, in your own words.',
+            required: true,
+          },
+          {
+            name: 'object',
+            description:
+              'The report, class, interface, function module or BAdI class to change, or the name of the new one, by its type and name.',
+            required: false,
+          },
+          {
+            name: 'package',
+            description: 'The existing package new objects go into.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'HandlerSystem', value: 'search_object' },
+          { tool: 'HandlerGet', value: 'PACKAGE' },
+          { tool: 'HandlerSystem', value: 'search_source' },
+          { tool: 'HandlerSystem', value: 'where_used' },
+          { tool: 'HandlerGet', value: 'ENHANCEMENT_SPOT' },
+          { tool: 'HandlerRepository', value: 'include_tree' },
+          { tool: 'HandlerGet', value: 'TABLE' },
+          { tool: 'HandlerGetData' },
+          { tool: 'HandlerGet', value: 'PROGRAM' },
+          { tool: 'HandlerGetPartial', value: 'PROGRAM' },
+          { tool: 'HandlerCreate', value: 'PROGRAM' },
+          { tool: 'HandlerUpdate', value: 'PROGRAM' },
+          { tool: 'HandlerGet', value: 'INCLUDE' },
+          { tool: 'HandlerGetPartial', value: 'INCLUDE' },
+          { tool: 'HandlerCreate', value: 'INCLUDE' },
+          { tool: 'HandlerUpdate', value: 'INCLUDE' },
+          { tool: 'HandlerGet', value: 'PROGRAM_TEXT_ELEMENTS' },
+          { tool: 'HandlerUpdate', value: 'PROGRAM_TEXT_ELEMENTS' },
+          { tool: 'HandlerGet', value: 'CLASS_TEXT_ELEMENTS' },
+          { tool: 'HandlerUpdate', value: 'CLASS_TEXT_ELEMENTS' },
+          { tool: 'HandlerGet', value: 'FUNCTION_GROUP_TEXT_ELEMENTS' },
+          { tool: 'HandlerUpdate', value: 'FUNCTION_GROUP_TEXT_ELEMENTS' },
+          { tool: 'HandlerGet', value: 'MESSAGE_CLASS' },
+          { tool: 'HandlerGet', value: 'MESSAGE_CLASS_MESSAGE' },
+          { tool: 'HandlerCreate', value: 'MESSAGE_CLASS' },
+          { tool: 'HandlerUpdate', value: 'MESSAGE_CLASS_MESSAGE' },
+          { tool: 'HandlerGet', value: 'CLASS' },
+          { tool: 'HandlerGetPartial', value: 'CLASS' },
+          { tool: 'HandlerCreate', value: 'CLASS' },
+          { tool: 'HandlerLock', value: 'CLASS' },
+          { tool: 'HandlerUpdate', value: 'CLASS' },
+          { tool: 'HandlerUpdatePartial', value: 'CLASS' },
+          { tool: 'HandlerGet', value: 'LOCAL_DEFINITIONS' },
+          { tool: 'HandlerUpdate', value: 'LOCAL_DEFINITIONS' },
+          { tool: 'HandlerGet', value: 'LOCAL_TYPES' },
+          { tool: 'HandlerUpdate', value: 'LOCAL_TYPES' },
+          { tool: 'HandlerGet', value: 'LOCAL_MACROS' },
+          { tool: 'HandlerUpdate', value: 'LOCAL_MACROS' },
+          { tool: 'HandlerGet', value: 'INTERFACE' },
+          { tool: 'HandlerGetPartial', value: 'INTERFACE' },
+          { tool: 'HandlerCreate', value: 'INTERFACE' },
+          { tool: 'HandlerUpdate', value: 'INTERFACE' },
+          { tool: 'HandlerGet', value: 'FUNCTION_GROUP' },
+          { tool: 'HandlerGetPartial', value: 'FUNCTION_GROUP' },
+          { tool: 'HandlerCreate', value: 'FUNCTION_GROUP' },
+          { tool: 'HandlerUpdatePartial', value: 'FUNCTION_GROUP' },
+          { tool: 'HandlerGet', value: 'FUNCTION_MODULE' },
+          { tool: 'HandlerGetPartial', value: 'FUNCTION_MODULE' },
+          { tool: 'HandlerCreate', value: 'FUNCTION_MODULE' },
+          { tool: 'HandlerUpdate', value: 'FUNCTION_MODULE' },
+          { tool: 'HandlerCheckRun', value: 'CLASS' },
+          { tool: 'HandlerActivate' },
+          { tool: 'HandlerGet' },
+          { tool: 'HandlerProfileRun' },
+          { tool: 'HandlerDumpList' },
+          { tool: 'HandlerDumpView' },
+          { tool: 'HandlerDebugBreakpoints', value: 'setBreakpoints' },
+          { tool: 'HandlerDebugSession', value: 'listen' },
+          { tool: 'HandlerDebugSession', value: 'attach' },
+          { tool: 'HandlerDebugSession', value: 'setDebuggerSettings' },
+          { tool: 'HandlerDebugMaintain', value: 'getStack' },
+          { tool: 'HandlerDebugMaintain', value: 'getVariables' },
+          { tool: 'HandlerDebugStep', value: 'stepOver' },
+          { tool: 'HandlerDebugSession', value: 'end' },
+          { tool: 'HandlerSystem', value: 'transports' },
+          { tool: 'HandlerTransport', value: 'create_request' },
+        ],
+        onlyWith: [
+          { tool: 'HandlerUpdate', value: 'PROGRAM' },
+          { tool: 'HandlerUpdate', value: 'INCLUDE' },
+          { tool: 'HandlerUpdate', value: 'PROGRAM_TEXT_ELEMENTS' },
+          { tool: 'HandlerUpdate', value: 'CLASS_TEXT_ELEMENTS' },
+          { tool: 'HandlerUpdate', value: 'FUNCTION_GROUP_TEXT_ELEMENTS' },
+          { tool: 'HandlerUpdate', value: 'MESSAGE_CLASS_MESSAGE' },
+          { tool: 'HandlerUpdate', value: 'CLASS' },
+          { tool: 'HandlerUpdate', value: 'LOCAL_DEFINITIONS' },
+          { tool: 'HandlerUpdate', value: 'LOCAL_TYPES' },
+          { tool: 'HandlerUpdate', value: 'LOCAL_MACROS' },
+          { tool: 'HandlerUpdate', value: 'INTERFACE' },
+          { tool: 'HandlerUpdate', value: 'FUNCTION_MODULE' },
+          { tool: 'HandlerUpdatePartial', value: 'CLASS' },
+          { tool: 'HandlerUpdatePartial', value: 'FUNCTION_GROUP' },
+        ],
+      },
+      {
+        name: 'development-build-data-model',
+        profile: 'development',
+        title: 'Build or change a data model',
+        task: 'Build a data model or change one: domains, data elements, structures, tables with their technical settings, table types, and the CDS views over them. Objects that depend on each other are activated together. Where table data may be read, the stored rows show whether they bear the change. No tool creates a search help, a lock object or the access control of a CDS view. A domain, a data element and a table type are written as a whole metadata document: it is read, changed and sent back whole.',
+        arguments: [
+          {
+            name: 'request',
+            description:
+              'What the model has to hold, or what has to change in it, in your own words.',
+            required: true,
+          },
+          {
+            name: 'object',
+            description:
+              'The domain, data element, structure, table, table type or CDS view to change, or the name of the new one, by its type and name.',
+            required: false,
+          },
+          {
+            name: 'package',
+            description: 'The existing package new objects go into.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'HandlerSystem', value: 'search_object' },
+          { tool: 'HandlerGet', value: 'PACKAGE' },
+          { tool: 'HandlerSystem', value: 'where_used' },
+          { tool: 'HandlerGetData' },
+          { tool: 'HandlerGet', value: 'DOMAIN' },
+          { tool: 'HandlerCreate', value: 'DOMAIN' },
+          { tool: 'HandlerUpdate', value: 'DOMAIN' },
+          { tool: 'HandlerGet', value: 'DATA_ELEMENT' },
+          { tool: 'HandlerCreate', value: 'DATA_ELEMENT' },
+          { tool: 'HandlerUpdate', value: 'DATA_ELEMENT' },
+          { tool: 'HandlerGet', value: 'STRUCTURE' },
+          { tool: 'HandlerCreate', value: 'STRUCTURE' },
+          { tool: 'HandlerUpdate', value: 'STRUCTURE' },
+          { tool: 'HandlerGet', value: 'TABLE' },
+          { tool: 'HandlerCreate', value: 'TABLE' },
+          { tool: 'HandlerLock', value: 'TABLE' },
+          { tool: 'HandlerUpdate', value: 'TABLE' },
+          { tool: 'HandlerGet', value: 'TABLE_SETTINGS' },
+          { tool: 'HandlerUpdate', value: 'TABLE_SETTINGS' },
+          { tool: 'HandlerGet', value: 'TABLE_TYPE' },
+          { tool: 'HandlerCreate', value: 'TABLE_TYPE' },
+          { tool: 'HandlerUpdate', value: 'TABLE_TYPE' },
+          { tool: 'HandlerGet', value: 'DDL' },
+          { tool: 'HandlerCreate', value: 'DDL' },
+          { tool: 'HandlerUpdate', value: 'DDL' },
+          { tool: 'HandlerCheckRun', value: 'TABLE' },
+          { tool: 'HandlerActivate' },
+          { tool: 'HandlerGet' },
+          { tool: 'HandlerSystem', value: 'transports' },
+          { tool: 'HandlerTransport', value: 'create_request' },
+        ],
+        onlyWith: [
+          { tool: 'HandlerUpdate', value: 'DOMAIN' },
+          { tool: 'HandlerUpdate', value: 'DATA_ELEMENT' },
+          { tool: 'HandlerUpdate', value: 'STRUCTURE' },
+          { tool: 'HandlerUpdate', value: 'TABLE' },
+          { tool: 'HandlerUpdate', value: 'TABLE_SETTINGS' },
+          { tool: 'HandlerUpdate', value: 'TABLE_TYPE' },
+          { tool: 'HandlerUpdate', value: 'DDL' },
+        ],
+      },
+      {
+        name: 'development-build-service',
+        profile: 'development',
+        title: 'Build or change a RAP application or an OData service',
+        task: 'Build a RAP application or an OData service, or change one, for a user interface or as a Web API: its tables, its CDS views and their metadata extensions, the behavior definition and the class that implements it, the service definition and the service binding, up to the published service and its URL; where a calculation belongs into the database, an AMDP method in a class, with the CDS table function over it. Objects that depend on each other are activated together. The behavior is tried by a class that implements if_oo_adt_classrun, with the debugger where it misbehaves. No tool calls the operations of the service; only its metadata document is read, for the URL. What failed in a call is found among the short dumps and the Gateway errors. No tool creates the access control of a CDS view.',
+        arguments: [
+          {
+            name: 'request',
+            description:
+              'What the application or the service has to offer, or what has to change in it, in your own words, and whether it is for a user interface or a Web API.',
+            required: true,
+          },
+          {
+            name: 'object',
+            description:
+              'The view, behavior definition, service definition or service binding to change, or the name of the new one, by its type and name.',
+            required: false,
+          },
+          {
+            name: 'package',
+            description: 'The existing package new objects go into.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'HandlerSystem', value: 'search_object' },
+          { tool: 'HandlerSystem', value: 'where_used' },
+          { tool: 'HandlerGet', value: 'TABLE' },
+          { tool: 'HandlerCreate', value: 'TABLE' },
+          { tool: 'HandlerUpdate', value: 'TABLE' },
+          { tool: 'HandlerGet', value: 'DDL' },
+          { tool: 'HandlerCreate', value: 'DDL' },
+          { tool: 'HandlerUpdate', value: 'DDL' },
+          { tool: 'HandlerGet', value: 'METADATA_EXTENSION' },
+          { tool: 'HandlerCreate', value: 'METADATA_EXTENSION' },
+          { tool: 'HandlerUpdate', value: 'METADATA_EXTENSION' },
+          { tool: 'HandlerGet', value: 'BEHAVIOR_DEFINITION' },
+          { tool: 'HandlerCreate', value: 'BEHAVIOR_DEFINITION' },
+          { tool: 'HandlerLock', value: 'BEHAVIOR_DEFINITION' },
+          { tool: 'HandlerUpdate', value: 'BEHAVIOR_DEFINITION' },
+          { tool: 'HandlerGet', value: 'BEHAVIOR_IMPLEMENTATION' },
+          { tool: 'HandlerCreate', value: 'BEHAVIOR_IMPLEMENTATION' },
+          { tool: 'HandlerUpdate', value: 'BEHAVIOR_IMPLEMENTATION' },
+          { tool: 'HandlerGet', value: 'CLASS' },
+          { tool: 'HandlerCreate', value: 'CLASS' },
+          { tool: 'HandlerUpdate', value: 'CLASS' },
+          { tool: 'HandlerGet', value: 'SERVICE_DEFINITION' },
+          { tool: 'HandlerCreate', value: 'SERVICE_DEFINITION' },
+          { tool: 'HandlerUpdate', value: 'SERVICE_DEFINITION' },
+          { tool: 'HandlerServiceBindingListTypes' },
+          { tool: 'HandlerGet', value: 'SERVICE_BINDING' },
+          { tool: 'HandlerCreate', value: 'SERVICE_BINDING' },
+          { tool: 'HandlerUpdate', value: 'SERVICE_BINDING' },
+          { tool: 'HandlerCheckRun', value: 'BEHAVIOR_DEFINITION' },
+          { tool: 'HandlerActivate' },
+          { tool: 'HandlerGet' },
+          { tool: 'HandlerProfileRun' },
+          { tool: 'HandlerDumpList' },
+          { tool: 'HandlerDumpView' },
+          { tool: 'HandlerDebugBreakpoints', value: 'setBreakpoints' },
+          { tool: 'HandlerDebugSession', value: 'listen' },
+          { tool: 'HandlerDebugSession', value: 'attach' },
+          { tool: 'HandlerDebugSession', value: 'setDebuggerSettings' },
+          { tool: 'HandlerDebugMaintain', value: 'getStack' },
+          { tool: 'HandlerDebugMaintain', value: 'getVariables' },
+          { tool: 'HandlerDebugStep', value: 'stepOver' },
+          { tool: 'HandlerDebugSession', value: 'end' },
+          { tool: 'HandlerSystem', value: 'transports' },
+          { tool: 'HandlerTransport', value: 'create_request' },
+        ],
+        onlyWith: [
+          { tool: 'HandlerUpdate', value: 'TABLE' },
+          { tool: 'HandlerUpdate', value: 'DDL' },
+          { tool: 'HandlerUpdate', value: 'METADATA_EXTENSION' },
+          { tool: 'HandlerUpdate', value: 'BEHAVIOR_DEFINITION' },
+          { tool: 'HandlerUpdate', value: 'BEHAVIOR_IMPLEMENTATION' },
+          { tool: 'HandlerUpdate', value: 'CLASS' },
+          { tool: 'HandlerUpdate', value: 'SERVICE_DEFINITION' },
+          { tool: 'HandlerUpdate', value: 'SERVICE_BINDING' },
+        ],
+      },
+      {
+        name: 'development-test-code',
+        profile: 'development',
+        title: 'Write and run tests',
+        task: 'Write ABAP Unit tests for a class, a report, a function module or a CDS view, or change the ones there are; run them, of one object or of a whole package, and find out with the debugger why one fails. The tests of a class stand in its local test classes; those of a function module belong to its whole group and run with it. No tool creates the test include of a function group or the test class of a CDS view, but the ones there are can be changed; on premise an include is created for a report, which then has to be changed to name it.',
+        arguments: [
+          {
+            name: 'object',
+            description:
+              'What is tested, by its type and name: a class, a report, a function module, a CDS view or a package.',
+            required: true,
+          },
+          {
+            name: 'request',
+            description:
+              'What the tests have to prove, in your own words. Not given, the tests there are run.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'HandlerGet', value: 'CLASS' },
+          { tool: 'HandlerGet', value: 'LOCAL_TEST_CLASS' },
+          { tool: 'HandlerLock', value: 'CLASS' },
+          { tool: 'HandlerUpdate', value: 'LOCAL_TEST_CLASS' },
+          { tool: 'HandlerGet', value: 'PROGRAM' },
+          { tool: 'HandlerRepository', value: 'include_tree' },
+          { tool: 'HandlerGet', value: 'INCLUDE' },
+          { tool: 'HandlerCreate', value: 'INCLUDE' },
+          { tool: 'HandlerUpdate', value: 'PROGRAM' },
+          { tool: 'HandlerUpdate', value: 'INCLUDE' },
+          { tool: 'HandlerGet', value: 'FUNCTION_MODULE' },
+          { tool: 'HandlerGetPartial', value: 'FUNCTION_GROUP' },
+          { tool: 'HandlerUpdatePartial', value: 'FUNCTION_GROUP' },
+          { tool: 'HandlerGet', value: 'DDL' },
+          { tool: 'HandlerActivate' },
+          { tool: 'HandlerGet' },
+          { tool: 'HandlerUnitTestRun' },
+          { tool: 'HandlerUnitTestStatus' },
+          { tool: 'HandlerUnitTestResult' },
+          { tool: 'HandlerDebugBreakpoints', value: 'setBreakpoints' },
+          { tool: 'HandlerDebugSession', value: 'listen' },
+          { tool: 'HandlerDebugSession', value: 'attach' },
+          { tool: 'HandlerDebugSession', value: 'setDebuggerSettings' },
+          { tool: 'HandlerDebugMaintain', value: 'getStack' },
+          { tool: 'HandlerDebugMaintain', value: 'getVariables' },
+          { tool: 'HandlerDebugStep', value: 'stepOver' },
+          { tool: 'HandlerDebugSession', value: 'end' },
+          { tool: 'HandlerSystem', value: 'transports' },
+          { tool: 'HandlerTransport', value: 'create_request' },
+        ],
+        onlyWith: [
+          { tool: 'HandlerUpdate', value: 'LOCAL_TEST_CLASS' },
+          { tool: 'HandlerUpdate', value: 'PROGRAM' },
+          { tool: 'HandlerUpdate', value: 'INCLUDE' },
+          { tool: 'HandlerUpdatePartial', value: 'FUNCTION_GROUP' },
+          { tool: 'HandlerUnitTestRun' },
+        ],
+      },
+      {
+        name: 'development-fix-findings',
+        profile: 'development',
+        title: 'Correct what a check reports',
+        task: 'Correct what a check reports: the findings of ATC, from a new run over objects or a package or from a stored result, and the errors that keep changed objects inactive. The cause is corrected in the code, the view, the behavior definition or the table; objects that depend on each other are activated together, and a new check shows what is left. No tool asks for an exemption from an ATC finding or grants one.',
+        arguments: [
+          {
+            name: 'object',
+            description: 'The object to correct, by its type and name.',
+            required: false,
+          },
+          {
+            name: 'package',
+            description: 'The package whose objects are checked and corrected.',
+            required: false,
+          },
+          {
+            name: 'result',
+            description:
+              'The stored ATC result to work through, by its display ID.',
+            required: false,
+          },
+          {
+            name: 'variant',
+            description:
+              "The check variant of a new ATC run; without it, the system's own.",
+            required: false,
+          },
+        ],
+        oneOf: ['object', 'package', 'result'],
+        calls: [
+          { tool: 'HandlerSystem', value: 'atc_run' },
+          { tool: 'HandlerSystem', value: 'atc_status' },
+          { tool: 'HandlerSystem', value: 'atc_findings' },
+          { tool: 'HandlerSystem', value: 'atc_results' },
+          { tool: 'HandlerSystem', value: 'atc_result' },
+          { tool: 'HandlerRepository', value: 'inactive_objects' },
+          { tool: 'HandlerGet', value: 'CLASS' },
+          { tool: 'HandlerGetPartial', value: 'CLASS' },
+          { tool: 'HandlerLock', value: 'CLASS' },
+          { tool: 'HandlerUpdatePartial', value: 'CLASS' },
+          { tool: 'HandlerCheckRun', value: 'CLASS' },
+          { tool: 'HandlerGet', value: 'DDL' },
+          { tool: 'HandlerUpdate', value: 'DDL' },
+          { tool: 'HandlerGet', value: 'BEHAVIOR_DEFINITION' },
+          { tool: 'HandlerUpdate', value: 'BEHAVIOR_DEFINITION' },
+          { tool: 'HandlerGet', value: 'TABLE' },
+          { tool: 'HandlerUpdate', value: 'TABLE' },
+          { tool: 'HandlerSystem', value: 'where_used' },
+          { tool: 'HandlerActivate' },
+          { tool: 'HandlerGet' },
+          { tool: 'HandlerSystem', value: 'transports' },
+          { tool: 'HandlerTransport', value: 'create_request' },
+        ],
+        onlyWith: [
+          { tool: 'HandlerUpdate', value: 'DDL' },
+          { tool: 'HandlerUpdate', value: 'BEHAVIOR_DEFINITION' },
+          { tool: 'HandlerUpdate', value: 'TABLE' },
+          { tool: 'HandlerUpdatePartial', value: 'CLASS' },
+        ],
+      },
+      {
+        name: 'development-prepare-transport',
+        profile: 'development',
+        title: 'Prepare a transport',
+        task: 'Prepare a transport for its release: create the request, workbench or customizing, and the tasks of those who work on it; add the objects that belong to it, take out or move to another task what does not; and say what is missing: an object the change uses that no transport carries, an object not yet activated, a task still open. The log of the request says who added or took out what. No tool releases a request. The transport tools do not show the table keys a customizing entry records; they are rows of the table E071K, read on premise where table data may be read.',
+        arguments: [
+          {
+            name: 'transport',
+            description:
+              'The number of the request or task to prepare; without it, a new request is created.',
+            required: false,
+          },
+          {
+            name: 'objects',
+            description:
+              'The objects that belong to it, or the change they make.',
+            required: false,
+          },
+          {
+            name: 'description',
+            description: 'What a new request is for; it becomes its text.',
+            required: false,
+          },
+        ],
+        oneOf: ['transport', 'objects'],
+        calls: [
+          { tool: 'HandlerSystem', value: 'transports' },
+          { tool: 'HandlerGet', value: 'TRANSPORT' },
+          { tool: 'HandlerTransport', value: 'create_request' },
+          { tool: 'HandlerTransport', value: 'create_task' },
+          { tool: 'HandlerTransport', value: 'add_object' },
+          { tool: 'HandlerTransport', value: 'remove_object' },
+          { tool: 'HandlerTransport', value: 'move_objects' },
+          { tool: 'HandlerGetData' },
+          { tool: 'HandlerRepository', value: 'inactive_objects' },
+          { tool: 'HandlerSystem', value: 'search_object' },
+          { tool: 'HandlerSystem', value: 'where_used' },
+        ],
+        onlyWith: [
+          { tool: 'HandlerTransport', value: 'create_request' },
+          { tool: 'HandlerTransport', value: 'create_task' },
+          { tool: 'HandlerTransport', value: 'add_object' },
+          { tool: 'HandlerTransport', value: 'remove_object' },
+          { tool: 'HandlerTransport', value: 'move_objects' },
+        ],
+      },
+      {
+        name: 'development-restore-version',
+        profile: 'development',
+        title: 'Restore an earlier version',
+        task: "Bring an earlier version of an object back, active, as a new change of it. The object's history names each version by its date, its author and its transport, and shows what differs from the present one. It covers the source of a class, an interface, a program, an include, a function module, a CDS view, a metadata extension, a behavior definition, a service definition, a table or a structure; a program and an include are written on premise only.",
+        arguments: [
+          {
+            name: 'object',
+            description: 'The object, by its type and name.',
+            required: true,
+          },
+          {
+            name: 'version',
+            description:
+              'Which version comes back: a date, a transport, or the one before a change you describe.',
+            required: true,
+          },
+        ],
+        calls: [
+          { tool: 'HandlerVersionHistory', value: 'class' },
+          { tool: 'HandlerUpdate', value: 'CLASS' },
+          { tool: 'HandlerVersionHistory', value: 'interface' },
+          { tool: 'HandlerUpdate', value: 'INTERFACE' },
+          { tool: 'HandlerVersionHistory', value: 'program' },
+          { tool: 'HandlerUpdate', value: 'PROGRAM' },
+          { tool: 'HandlerVersionHistory', value: 'include' },
+          { tool: 'HandlerUpdate', value: 'INCLUDE' },
+          { tool: 'HandlerVersionHistory', value: 'function_module' },
+          { tool: 'HandlerUpdate', value: 'FUNCTION_MODULE' },
+          { tool: 'HandlerVersionHistory', value: 'ddl' },
+          { tool: 'HandlerUpdate', value: 'DDL' },
+          { tool: 'HandlerVersionHistory', value: 'metadata_extension' },
+          { tool: 'HandlerUpdate', value: 'METADATA_EXTENSION' },
+          { tool: 'HandlerVersionHistory', value: 'behavior_definition' },
+          { tool: 'HandlerUpdate', value: 'BEHAVIOR_DEFINITION' },
+          { tool: 'HandlerVersionHistory', value: 'service_definition' },
+          { tool: 'HandlerUpdate', value: 'SERVICE_DEFINITION' },
+          { tool: 'HandlerVersionHistory', value: 'table' },
+          { tool: 'HandlerUpdate', value: 'TABLE' },
+          { tool: 'HandlerVersionHistory', value: 'structure' },
+          { tool: 'HandlerUpdate', value: 'STRUCTURE' },
+          { tool: 'HandlerLock', value: 'CLASS' },
+          { tool: 'HandlerCheckRun', value: 'CLASS' },
+          { tool: 'HandlerActivate', value: 'CLASS' },
+          { tool: 'HandlerGet' },
+          { tool: 'HandlerSystem', value: 'transports' },
+          { tool: 'HandlerTransport', value: 'create_request' },
+        ],
+        onlyWith: [
+          { tool: 'HandlerUpdate', value: 'CLASS' },
+          { tool: 'HandlerUpdate', value: 'INTERFACE' },
+          { tool: 'HandlerUpdate', value: 'PROGRAM' },
+          { tool: 'HandlerUpdate', value: 'INCLUDE' },
+          { tool: 'HandlerUpdate', value: 'FUNCTION_MODULE' },
+          { tool: 'HandlerUpdate', value: 'DDL' },
+          { tool: 'HandlerUpdate', value: 'METADATA_EXTENSION' },
+          { tool: 'HandlerUpdate', value: 'BEHAVIOR_DEFINITION' },
+          { tool: 'HandlerUpdate', value: 'SERVICE_DEFINITION' },
+          { tool: 'HandlerUpdate', value: 'TABLE' },
+          { tool: 'HandlerUpdate', value: 'STRUCTURE' },
+        ],
+      },
+      {
+        name: 'development-delete-objects',
+        profile: 'development',
+        title: 'Delete objects',
+        task: 'Delete objects nobody needs any more, by a script, the users among them before what they use, and say what SAP refused to delete and why. It covers programs and includes on premise; classes, interfaces, function groups, function modules, message classes, domains, data elements, structures, tables, table types, CDS views, metadata extensions, behavior definitions and their classes, service definitions, service bindings and packages. What still has users outside the list is named and left, as far as the tools find them: a use by a name put together at run time, or kept in a table, is not found.',
+        arguments: [
+          {
+            name: 'objects',
+            description:
+              'What to delete: the objects by type and name, or the package they are in.',
+            required: true,
+          },
+          {
+            name: 'transport',
+            description:
+              'The request that records the deletions; a local object needs none.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'HandlerSystem', value: 'search_object', inScript: true },
+          { tool: 'HandlerSystem', value: 'where_used', inScript: true },
+          { tool: 'HandlerDeletionCheck', value: 'CLASS', inScript: true },
+          { tool: 'HandlerDelete', value: 'CLASS', inScript: true },
+        ],
+        onlyWith: [{ tool: 'HandlerDelete', value: 'CLASS', inScript: true }],
+      },
+      {
+        name: 'development-use-abapgit',
+        profile: 'development',
+        title: 'Work with abapGit',
+        task: 'Work with the abapGit repositories of a system, by a script: list the linked ones, look at a remote repository and link a package to it, pull its objects, see what changed here and there and push what you choose as a commit, switch to another branch or create it, on premise only, and end a link, which keeps the objects.',
+        arguments: [
+          {
+            name: 'request',
+            description:
+              'What to do: link, pull, push, switch the branch or end the link, and what for.',
+            required: true,
+          },
+          {
+            name: 'package',
+            description: 'The package the repository is linked to.',
+            required: false,
+          },
+          {
+            name: 'repository',
+            description:
+              'The HTTPS address of the remote repository, for a new link.',
+            required: false,
+          },
+          {
+            name: 'branch',
+            description:
+              'The branch; without it, the one the repository is linked on.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'HandlerAbapGitGet', value: 'repos', inScript: true },
+          { tool: 'HandlerAbapGitGet', value: 'external_repo', inScript: true },
+          { tool: 'HandlerAbapGit', value: 'link', inScript: true },
+          { tool: 'HandlerAbapGitGet', value: 'checks', inScript: true },
+          { tool: 'HandlerAbapGit', value: 'pull', inScript: true },
+          { tool: 'HandlerAbapGitGet', value: 'staging', inScript: true },
+          { tool: 'HandlerAbapGitGet', value: 'file', inScript: true },
+          { tool: 'HandlerAbapGit', value: 'push', inScript: true },
+          { tool: 'HandlerAbapGit', value: 'switch_branch', inScript: true },
+          { tool: 'HandlerAbapGit', value: 'unlink', inScript: true },
+        ],
+        onlyWith: [
+          { tool: 'HandlerAbapGit', value: 'link', inScript: true },
+          { tool: 'HandlerAbapGit', value: 'pull', inScript: true },
+          { tool: 'HandlerAbapGit', value: 'push', inScript: true },
+          { tool: 'HandlerAbapGit', value: 'switch_branch', inScript: true },
+          { tool: 'HandlerAbapGit', value: 'unlink', inScript: true },
+        ],
+      },
+      {
+        name: 'support-analyze-dump',
+        profile: 'support',
+        title: 'Analyze a short dump',
+        task: 'Find out why a program ended with a short dump: the runtime error or exception, the line it happened at, the calls that led there and the values that caused it, and what would prevent it. The formatted view of a dump holds the error, the call stack and the source around the line; what else the cause may lie in is read in the system: the code of the line and of its callers, the enhancements inside it, the versions of these objects. What the dump and the code do not show, the debugger does when the same run is repeated.',
+        arguments: [
+          {
+            name: 'dump',
+            description:
+              'The dump: its ID, or the user, the program and the time it happened at.',
+            required: true,
+          },
+          {
+            name: 'purpose',
+            description:
+              'What you want to know, in your own words. Not given, the whole task is answered.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'HandlerDumpList' },
+          { tool: 'HandlerDumpView' },
+          { tool: 'HandlerSystem', value: 'search_object' },
+          { tool: 'HandlerGetPartial', value: 'CLASS' },
+          { tool: 'HandlerGet', value: 'CLASS' },
+          { tool: 'HandlerGet', value: 'LOCAL_TYPES' },
+          { tool: 'HandlerGetPartial', value: 'PROGRAM' },
+          { tool: 'HandlerGet', value: 'PROGRAM' },
+          { tool: 'HandlerGet', value: 'INCLUDE' },
+          { tool: 'HandlerGetPartial', value: 'FUNCTION_MODULE' },
+          { tool: 'HandlerGet', value: 'FUNCTION_MODULE' },
+          { tool: 'HandlerGet', value: 'TABLE' },
+          { tool: 'HandlerSystem', value: 'where_used' },
+          { tool: 'HandlerVersionHistory', value: 'class' },
+          { tool: 'HandlerVersionHistory', value: 'program' },
+          { tool: 'HandlerVersionHistory', value: 'include' },
+          { tool: 'HandlerVersionHistory', value: 'function_module' },
+          { tool: 'HandlerGet', value: 'TRANSPORT' },
+          { tool: 'HandlerDebugBreakpoints', value: 'setBreakpoints' },
+          { tool: 'HandlerDebugSession', value: 'listen' },
+          { tool: 'HandlerDebugSession', value: 'attach' },
+          { tool: 'HandlerDebugSession', value: 'setDebuggerSettings' },
+          { tool: 'HandlerDebugMaintain', value: 'getStack' },
+          { tool: 'HandlerDebugMaintain', value: 'getVariables' },
+          { tool: 'HandlerDebugStep', value: 'stepOver' },
+          { tool: 'HandlerDebugSession', value: 'end' },
+          { tool: 'HandlerDebugStep', value: 'setStackPosition' },
+        ],
+        onlyWith: [{ tool: 'HandlerDumpView' }],
+      },
+      {
+        name: 'support-analyze-execution',
+        profile: 'support',
+        title: 'Analyze how a program runs',
+        task: 'Find out what a program does while it runs: why its result is wrong, where a value comes from and when it changes, why it is slow, why its memory grows, or what an AMDP method does in the database. The debugger shows the values of a run, by breakpoints, watchpoints, the stack, the variables and steps; where the user agrees, a variable is changed to try another way or the program is ended. A trace shows, where a debugger cannot be used too, what was called, in which order and how long it took, with the database accesses, and no values. A class that implements if_oo_adt_classrun is run, on premise also a report, without selection values, and either is traced when asked; of other code a trace already recorded is read, or the user starts it while the debugger listens. Memory and AMDP methods are examined by a script. A memory snapshot is made, and its content is read in SAP GUI or the development environment.',
+        arguments: [
+          {
+            name: 'purpose',
+            description:
+              'What you want to know, in your own words: why the total is wrong, when the status changes, why the run takes so long.',
+            required: true,
+          },
+          {
+            name: 'object',
+            description:
+              'What runs, by its type and name: a report, a class, a transaction, a function module or a service, and how it is started.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'HandlerRepository', value: 'transaction' },
+          { tool: 'HandlerGetData' },
+          { tool: 'HandlerSystem', value: 'search_object' },
+          { tool: 'HandlerGetPartial', value: 'CLASS' },
+          { tool: 'HandlerGet', value: 'CLASS' },
+          { tool: 'HandlerGet', value: 'LOCAL_TYPES' },
+          { tool: 'HandlerGetPartial', value: 'PROGRAM' },
+          { tool: 'HandlerGet', value: 'PROGRAM' },
+          { tool: 'HandlerGet', value: 'INCLUDE' },
+          { tool: 'HandlerGetPartial', value: 'FUNCTION_MODULE' },
+          { tool: 'HandlerGet', value: 'FUNCTION_MODULE' },
+          { tool: 'HandlerSystem', value: 'search_source' },
+          { tool: 'HandlerGet', value: 'TABLE' },
+          { tool: 'HandlerProfileSchedule' },
+          { tool: 'HandlerProfileRun' },
+          { tool: 'HandlerProfileList' },
+          { tool: 'HandlerProfileView' },
+          { tool: 'HandlerDebugBreakpoints', value: 'setBreakpoints' },
+          { tool: 'HandlerDebugSession', value: 'listen' },
+          { tool: 'HandlerDebugSession', value: 'attach' },
+          { tool: 'HandlerDebugSession', value: 'setDebuggerSettings' },
+          { tool: 'HandlerDebugMaintain', value: 'getStack' },
+          { tool: 'HandlerDebugMaintain', value: 'getVariables' },
+          { tool: 'HandlerDebugStep', value: 'stepOver' },
+          { tool: 'HandlerDebugSession', value: 'end' },
+          { tool: 'HandlerDebugStep', value: 'setStackPosition' },
+          { tool: 'HandlerDebugBreakpoints', value: 'createWatchpoint' },
+          { tool: 'HandlerDebugMaintain', value: 'setVariableValue' },
+          { tool: 'HandlerDebugSession', value: 'terminateDebuggee' },
+          {
+            tool: 'HandlerDebugMaintain',
+            value: 'getMemorySizes',
+            inScript: true,
+          },
+          {
+            tool: 'HandlerDebugMaintain',
+            value: 'createMemorySnapshot',
+            inScript: true,
+          },
+          { tool: 'HandlerDebugSession', value: 'start', inScript: true },
+          {
+            tool: 'HandlerDebugBreakpoints',
+            value: 'syncBreakpoints',
+            inScript: true,
+          },
+          { tool: 'HandlerDebugSession', value: 'getEvents', inScript: true },
+          {
+            tool: 'HandlerDebugMaintain',
+            value: 'getDataPreview',
+            inScript: true,
+          },
+          { tool: 'HandlerDebugSession', value: 'stop', inScript: true },
+        ],
+        onlyWith: [
+          { tool: 'HandlerDebugSession', value: 'listen' },
+          { tool: 'HandlerDebugSession', value: 'attach' },
+          { tool: 'HandlerDebugSession', value: 'setDebuggerSettings' },
+          { tool: 'HandlerDebugSession', value: 'end' },
+          { tool: 'HandlerDebugSession', value: 'terminateDebuggee' },
+          { tool: 'HandlerDebugSession', value: 'start', inScript: true },
+          { tool: 'HandlerDebugSession', value: 'getEvents', inScript: true },
+          { tool: 'HandlerDebugSession', value: 'stop', inScript: true },
+          { tool: 'HandlerProfileView' },
+        ],
+      },
+      {
+        name: 'support-analyze-failing-request',
+        profile: 'support',
+        title: 'Analyze a failing OData or RAP request',
+        task: 'Find out why a request to an OData service or a RAP application fails or answers wrong: what the Gateway error log and the short dumps say about it, which entity, view, behavior or method it reaches, and the line that refuses it. The service binding, its definition, its views, the behavior and the class behind it are read; what the log and the code do not show, the debugger does when the user sends the request again while it listens for that user. No tool sends the request; only the metadata document of the service is read, for its URL. The list of the Gateway errors is read; the detail of one error is read in SAP GUI.',
+        arguments: [
+          {
+            name: 'service',
+            description:
+              'The service, its binding or the URL of the request that fails.',
+            required: true,
+          },
+          {
+            name: 'error',
+            description:
+              'What was answered: the message, the HTTP status, the user and the time.',
+            required: false,
+          },
+          {
+            name: 'purpose',
+            description:
+              'What you want to know, in your own words. Not given, the whole task is answered.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'HandlerDumpList' },
+          { tool: 'HandlerDumpView' },
+          { tool: 'HandlerGet', value: 'SERVICE_BINDING' },
+          { tool: 'HandlerGet', value: 'SERVICE_DEFINITION' },
+          { tool: 'HandlerGet', value: 'DDL' },
+          { tool: 'HandlerGet', value: 'BEHAVIOR_DEFINITION' },
+          { tool: 'HandlerSystem', value: 'search_object' },
+          { tool: 'HandlerGetPartial', value: 'CLASS' },
+          { tool: 'HandlerGet', value: 'CLASS' },
+          { tool: 'HandlerGet', value: 'LOCAL_TYPES' },
+          { tool: 'HandlerSystem', value: 'where_used' },
+          { tool: 'HandlerVersionHistory', value: 'ddl' },
+          { tool: 'HandlerVersionHistory', value: 'behavior_definition' },
+          { tool: 'HandlerVersionHistory', value: 'class' },
+          { tool: 'HandlerVersionHistory', value: 'program' },
+          { tool: 'HandlerVersionHistory', value: 'include' },
+          { tool: 'HandlerVersionHistory', value: 'function_module' },
+          { tool: 'HandlerGet', value: 'TRANSPORT' },
+          { tool: 'HandlerDebugBreakpoints', value: 'setBreakpoints' },
+          { tool: 'HandlerDebugSession', value: 'listen' },
+          { tool: 'HandlerDebugSession', value: 'attach' },
+          { tool: 'HandlerDebugSession', value: 'setDebuggerSettings' },
+          { tool: 'HandlerDebugMaintain', value: 'getStack' },
+          { tool: 'HandlerDebugMaintain', value: 'getVariables' },
+          { tool: 'HandlerDebugStep', value: 'stepOver' },
+          { tool: 'HandlerDebugSession', value: 'end' },
+          { tool: 'HandlerDebugStep', value: 'setStackPosition' },
+        ],
+      },
+      {
+        name: 'support-find-message-origin',
+        profile: 'support',
+        title: 'Find where an error message comes from',
+        task: 'Find the code that sends a message a user sees, and the condition under which it does: the text in its message class, the places that use its number, the check in front of each, and which of them is on the way the user took. A number put together at run time is not found in the source; a breakpoint on the message stops where it is sent, while the user repeats the step. A text with no class and number is searched in the source as it is written.',
+        arguments: [
+          {
+            name: 'message',
+            description:
+              'The message: its class and number, or its text as it is shown.',
+            required: true,
+          },
+          {
+            name: 'object',
+            description:
+              'Where it appears: the transaction, the report, the service or the package to look in.',
+            required: false,
+          },
+          {
+            name: 'purpose',
+            description:
+              'What you want to know, in your own words. Not given, the whole task is answered.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'HandlerGet', value: 'MESSAGE_CLASS_MESSAGE' },
+          { tool: 'HandlerSystem', value: 'where_used' },
+          { tool: 'HandlerSystem', value: 'search_source' },
+          { tool: 'HandlerRepository', value: 'transaction' },
+          { tool: 'HandlerGetData' },
+          { tool: 'HandlerSystem', value: 'search_object' },
+          { tool: 'HandlerGetPartial', value: 'CLASS' },
+          { tool: 'HandlerGet', value: 'CLASS' },
+          { tool: 'HandlerGet', value: 'LOCAL_TYPES' },
+          { tool: 'HandlerGetPartial', value: 'PROGRAM' },
+          { tool: 'HandlerGet', value: 'PROGRAM' },
+          { tool: 'HandlerGet', value: 'INCLUDE' },
+          { tool: 'HandlerGetPartial', value: 'FUNCTION_MODULE' },
+          { tool: 'HandlerGet', value: 'FUNCTION_MODULE' },
+          { tool: 'HandlerDebugSession', value: 'listen' },
+          { tool: 'HandlerDebugSession', value: 'attach' },
+          { tool: 'HandlerDebugSession', value: 'setDebuggerSettings' },
+          { tool: 'HandlerDebugMaintain', value: 'getStack' },
+          { tool: 'HandlerDebugMaintain', value: 'getVariables' },
+          { tool: 'HandlerDebugStep', value: 'stepOver' },
+          { tool: 'HandlerDebugSession', value: 'end' },
+          { tool: 'HandlerDebugBreakpoints', value: 'setBreakpoints' },
+          { tool: 'HandlerDebugStep', value: 'setStackPosition' },
+        ],
+        onlyWith: [
+          { tool: 'HandlerSystem', value: 'search_source' },
+          { tool: 'HandlerSystem', value: 'where_used' },
+          { tool: 'HandlerDebugSession', value: 'listen' },
+        ],
+      },
+      {
+        name: 'support-find-missing-authorization',
+        profile: 'support',
+        title: 'Find the authorization a user is missing',
+        task: 'Find out which authorization a user is refused for: the check in the code that fails, its authorization object, the fields and the values asked for, and what to ask the administrator for. No tool reads a recorded failed check: where the user has one (transaction SU53, an authorization trace), it is given in `message`. Without it, the checks on the way the user took and their values are found in the code; a breakpoint on the statement AUTHORITY-CHECK stops at each check while the user repeats the step; the variables show the values asked for, and after a step the return code. A CDS view filters rows by its access control and reports no failure; its access control is read as a version from its history, which may be older than the active one. Which roles hold the authorization and which the user has is read on premise where table data may be read. No role is changed.',
+        arguments: [
+          {
+            name: 'object',
+            description:
+              'What the user was refused: the transaction, the report, the service or the function, and the step.',
+            required: true,
+          },
+          {
+            name: 'message',
+            description:
+              'What was shown: the message, or the failed check as transaction SU53 or a trace names it.',
+            required: false,
+          },
+          {
+            name: 'user',
+            description: 'The SAP user who was refused.',
+            required: false,
+          },
+        ],
+        calls: [
+          { tool: 'HandlerRepository', value: 'transaction' },
+          { tool: 'HandlerSystem', value: 'search_source' },
+          { tool: 'HandlerSystem', value: 'where_used' },
+          { tool: 'HandlerSystem', value: 'search_object' },
+          { tool: 'HandlerGetPartial', value: 'CLASS' },
+          { tool: 'HandlerGet', value: 'CLASS' },
+          { tool: 'HandlerGet', value: 'LOCAL_TYPES' },
+          { tool: 'HandlerGetPartial', value: 'PROGRAM' },
+          { tool: 'HandlerGet', value: 'PROGRAM' },
+          { tool: 'HandlerGet', value: 'INCLUDE' },
+          { tool: 'HandlerGetPartial', value: 'FUNCTION_MODULE' },
+          { tool: 'HandlerGet', value: 'FUNCTION_MODULE' },
+          { tool: 'HandlerGet', value: 'DDL' },
+          { tool: 'HandlerGet', value: 'BEHAVIOR_DEFINITION' },
+          { tool: 'HandlerVersionHistory', value: 'access_control' },
+          { tool: 'HandlerGetData' },
+          { tool: 'HandlerDumpList' },
+          { tool: 'HandlerDumpView' },
+          { tool: 'HandlerDebugSession', value: 'listen' },
+          { tool: 'HandlerDebugSession', value: 'attach' },
+          { tool: 'HandlerDebugSession', value: 'setDebuggerSettings' },
+          { tool: 'HandlerDebugMaintain', value: 'getStack' },
+          { tool: 'HandlerDebugMaintain', value: 'getVariables' },
+          { tool: 'HandlerDebugStep', value: 'stepOver' },
+          { tool: 'HandlerDebugSession', value: 'end' },
+          { tool: 'HandlerDebugBreakpoints', value: 'setBreakpoints' },
         ],
       },
     ],
@@ -19666,308 +10801,169 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
     },
     prompts: [
       {
-        name: 'analytics-understand-development',
-        description:
-          "Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport. Step by step, with this server's tools.",
-        lead: 'The use case "Understand a development", for ',
-        subgroup: 'tools',
-        sets: ['compact'],
-        page: 'usecase/analytics/understand-development',
-        requires: [],
-        arguments: [
-          {
-            name: 'object',
-            description:
-              'One report, class, function module, CDS or RAP object to explain, by type and name.',
-            required: false,
-            json: false,
-          },
-          {
-            name: 'package',
-            description: 'The package whose objects are documented.',
-            required: false,
-            json: false,
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `PACKAGE` part `contents`',
-                tool: 'HandlerGet',
-                value: 'PACKAGE',
-                part: { field: 'part', value: 'contents' },
-              },
-            ],
-          },
-          {
-            name: 'transport',
-            description: 'The transport request whose objects are documented.',
-            required: false,
-            json: false,
-            needs: [
-              {
-                kind: 'tool',
-                name: '`HandlerGet` `TRANSPORT`',
-                tool: 'HandlerGet',
-                value: 'TRANSPORT',
-              },
-            ],
-          },
-        ],
-        oneOf: ['object', 'package', 'transport'],
-        readingClient: true,
-      },
-      {
-        name: 'analytics-change-impact',
-        description:
-          "List the users of an object or one of its parts, or assess what a change would affect. Step by step, with this server's tools.",
-        lead: 'The use case "Find usages and assess change impact", for ',
-        subgroup: 'tools',
-        sets: ['compact'],
-        page: 'usecase/analytics/change-impact',
-        requires: [],
-        arguments: [
-          {
-            name: 'object',
-            description:
-              'The object whose usages or change impact to assess, by name.',
-            required: true,
-            json: false,
-          },
-          {
-            name: 'object_type',
-            description:
-              'Its type: class, interface, program, function module, table, data element, CDS view, …',
-            required: true,
-            json: false,
-          },
-          {
-            name: 'mode',
-            description:
-              'List usages only, or assess the impact of a proposed change.',
-            required: false,
-            json: false,
-          },
-          {
-            name: 'part',
-            description:
-              'One method or routine, when only the units that call it are wanted.',
-            required: false,
-            json: false,
-          },
-        ],
-        readingClient: true,
-      },
-      {
-        name: 'analytics-data-and-customizing',
-        description:
-          "Trace a field, a value or a client-dependent setting to its definition and source. Step by step, with this server's tools.",
-        lead: 'The use case "Investigate data and customizing", for ',
-        subgroup: 'tools',
-        sets: ['compact'],
-        page: 'usecase/analytics/data-and-customizing',
-        requires: [],
-        arguments: [
-          {
-            name: 'subject',
-            description:
-              'The table, CDS entity, field or customizing setting to investigate, with the client and keys if known.',
-            required: true,
-            json: false,
-          },
-        ],
-      },
-      {
-        name: 'analytics-authorization-analysis',
-        description:
-          "Find ABAP authorization checks and CDS access controls, and identify the evidence needed to verify effective access. Step by step, with this server's tools.",
-        lead: 'The use case "Analyze authorization in ABAP and CDS", for ',
-        subgroup: 'tools',
-        sets: ['compact'],
-        page: 'usecase/analytics/authorization-analysis',
-        requires: [],
-        arguments: [
-          {
-            name: 'scope',
-            description:
-              'The ABAP entry point, package, CDS entity or authorization object to investigate.',
-            required: true,
-            json: false,
-          },
-          {
-            name: 'operation',
-            description:
-              'The operation, user or business values for which access needs verification.',
-            required: false,
-            json: false,
-          },
-        ],
-      },
-      {
-        name: 'analytics-quality-and-readiness',
-        description:
-          "Run or read ABAP Test Cockpit checks, triage findings, and assess migration or clean-core readiness. Step by step, with this server's tools.",
-        lead: 'The use case "Assess quality and migration readiness", for ',
-        subgroup: 'tools',
-        sets: ['compact'],
-        page: 'usecase/analytics/quality-and-readiness',
-        requires: [],
-        arguments: [
-          {
-            name: 'scope',
-            description:
-              'The objects or packages to assess, or the ATC worklist or display ID to review.',
-            required: true,
-            json: false,
-          },
-          {
-            name: 'target',
-            description:
-              'The target release or clean-core policy, and the check variant if known.',
-            required: false,
-            json: false,
-          },
-        ],
-      },
-      {
-        name: 'development-change-activate',
-        description:
-          "Create or change code and data definitions, check and activate them, and maintain class tests. Step by step, with this server's tools.",
-        lead: 'The use case "Change an object and activate it", for ',
-        subgroup: 'tools',
-        sets: ['compact'],
-        page: 'usecase/development/change-activate',
-        requires: [],
-        arguments: [
-          {
-            name: 'object',
-            description:
-              'The object to change, by its type and name, and the change to make.',
-            required: true,
-            json: false,
-          },
-        ],
-      },
-      {
-        name: 'development-create-rap',
-        description:
-          "Create a RAP business object end to end: table, CDS views, behavior, service definition and binding, published. Step by step, with this server's tools.",
-        lead: 'The use case "Create a RAP business object and its service", for ',
-        subgroup: 'tools',
-        sets: ['compact'],
-        page: 'usecase/development/create-rap',
-        requires: [],
-        arguments: [
-          {
-            name: 'business_object',
-            description:
-              'The business object to create: its name and the data it holds.',
-            required: true,
-            json: false,
-          },
-        ],
-      },
-      {
-        name: 'development-run-code',
-        description:
-          "Run a class, report, function module or sequence and read its output. Step by step, with this server's tools.",
-        lead: 'The use case "Run code", for ',
-        subgroup: 'tools',
-        sets: ['compact'],
-        page: 'usecase/development/run-code',
-        requires: [],
-        arguments: [
-          {
-            name: 'object',
-            description:
-              'The class, report or function module to run, with its inputs, or the ordered sequence and its shared state.',
-            required: true,
-            json: false,
-          },
-        ],
-      },
-      {
-        name: 'development-prepare-transport',
-        description:
-          "Assemble or audit a transport request and its tasks, repository objects and customizing keys. Step by step, with this server's tools.",
-        lead: 'The use case "Prepare a transport for handoff", for ',
-        subgroup: 'tools',
-        sets: ['compact'],
-        page: 'usecase/development/prepare-transport',
-        requires: [],
-        arguments: [
-          {
-            name: 'scope',
-            description:
-              'The transport request or task to audit, or the change to assemble with its target and owner.',
-            required: true,
-            json: false,
-          },
-        ],
-      },
-      {
-        name: 'support-debug',
-        description:
-          "Stop in running code and inspect it: breakpoints, listen, run, stack, variables. Step by step, with this server's tools.",
-        lead: 'The use case "Debug running code", for ',
-        subgroup: 'tools',
-        sets: ['compact'],
-        page: 'usecase/support/debug',
-        requires: [],
-        arguments: [
-          {
-            name: 'object',
-            description:
-              'The code to stop in and the behavior to inspect, or the failing unit and inputs from the dump to reproduce.',
-            required: true,
-            json: false,
-          },
-        ],
-      },
-      {
-        name: 'support-diagnose-incident',
-        description:
-          "Correlate short dumps, application and job logs, system messages and Gateway errors to identify the failing component. Step by step, with this server's tools.",
-        lead: 'The use case "Diagnose an incident", for ',
-        subgroup: 'tools',
-        sets: ['compact'],
-        page: 'usecase/support/diagnose-incident',
-        requires: [],
-        arguments: [
-          {
-            name: 'incident',
-            description:
-              'The incident to diagnose: its time, user and failing operation, with any known dump IDs, application log or job identifiers, system messages or Gateway errors.',
-            required: true,
-            json: false,
-          },
-        ],
-      },
-      {
-        name: 'support-trace-profile',
-        description:
-          "Profile a run: trace it, read the hit list, find the hot spots and their database accesses. Step by step, with this server's tools.",
-        lead: 'The use case "Find where a run spends its time", for ',
-        subgroup: 'tools',
-        sets: ['compact'],
-        page: 'usecase/support/trace-profile',
-        requires: [],
-        arguments: [
-          {
-            name: 'object',
-            description:
-              'The class or report whose run is profiled, by its name.',
-            required: true,
-            json: false,
-          },
-        ],
-      },
-      {
         name: 'workaround-helper-class',
         description:
           "Run ABAP no tool runs (a function module, a report with selection values): create a helper class, run it, read its output. Step by step, with this server's tools.",
         lead: 'The use case "Run code no tool runs: a helper class", for ',
         subgroup: 'tools',
         sets: ['compact'],
-        page: 'workaround/helper-class',
+        page: {
+          title: 'Run code no tool runs: a helper class',
+          requires: [
+            {
+              kind: 'tool',
+              name: '`HandlerCreate` `CLASS`',
+              tool: 'HandlerCreate',
+              value: 'CLASS',
+            },
+            {
+              kind: 'tool',
+              name: '`HandlerUpdate` `CLASS`',
+              tool: 'HandlerUpdate',
+              value: 'CLASS',
+            },
+            {
+              kind: 'tool',
+              name: '`HandlerActivate` `CLASS`',
+              tool: 'HandlerActivate',
+              value: 'CLASS',
+            },
+            {
+              kind: 'tool',
+              name: '`HandlerProfileRun` `CLASS`',
+              tool: 'HandlerProfileRun',
+              value: 'CLASS',
+            },
+            {
+              kind: 'anyOf',
+              of: [
+                {
+                  kind: 'tool',
+                  name: '`HandlerLock` `CLASS`',
+                  tool: 'HandlerLock',
+                  value: 'CLASS',
+                },
+              ],
+            },
+          ],
+          steps: [
+            {
+              text: 'Create a class in a local package that implements if_oo_adt_classrun; lock it, write its main method with the lock handle to do the work and write the result with out->write( ), and unlock it. Name it so it is clearly a helper, and keep to released APIs on a cloud system.',
+              needs: [
+                {
+                  kind: 'tool',
+                  name: '`HandlerCreate` `CLASS`',
+                  tool: 'HandlerCreate',
+                  value: 'CLASS',
+                },
+                {
+                  kind: 'tool',
+                  name: '`HandlerLock` `CLASS`',
+                  tool: 'HandlerLock',
+                  value: 'CLASS',
+                },
+                {
+                  kind: 'tool',
+                  name: '`HandlerUpdate` `CLASS`',
+                  tool: 'HandlerUpdate',
+                  value: 'CLASS',
+                },
+              ],
+              see: [
+                {
+                  kind: 'hint',
+                  name: '`mcp-abap://guide/tools/class-interface`',
+                  group: 'class-interface',
+                },
+              ],
+              callable: true,
+              ownCall: true,
+            },
+            {
+              text: 'Before the class selects from a table, read the table’s columns first (part fields); a guessed column fails the activation, and every retry is another run:',
+              needs: [
+                {
+                  kind: 'tool',
+                  name: '`HandlerGet` `TABLE`',
+                  tool: 'HandlerGet',
+                  value: 'TABLE',
+                },
+              ],
+              callable: true,
+              ownCall: true,
+            },
+            {
+              text: 'Activate it, run it and read its console output.',
+              needs: [
+                {
+                  kind: 'tool',
+                  name: '`HandlerActivate` `CLASS`',
+                  tool: 'HandlerActivate',
+                  value: 'CLASS',
+                },
+                {
+                  kind: 'tool',
+                  name: '`HandlerProfileRun` `CLASS`',
+                  tool: 'HandlerProfileRun',
+                  value: 'CLASS',
+                },
+              ],
+              callable: true,
+              ownCall: true,
+            },
+            {
+              text: 'Do it all in one script and delete the class at the end, also when a step failed. Write the result as one line per value, or as JSON, so the script can parse it.',
+              needs: [
+                {
+                  kind: 'tool',
+                  name: '`HandlerScriptRun`',
+                  tool: 'HandlerScriptRun',
+                },
+                {
+                  kind: 'tool',
+                  name: '`HandlerDelete` `CLASS`',
+                  tool: 'HandlerDelete',
+                  value: 'CLASS',
+                },
+              ],
+              inScript: true,
+            },
+            {
+              text: 'A worked example of all of this, which reads the code of a class enhancement:',
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-class-enhancement.js`',
+                  uri: 'mcp-abap://library/workaround/read-class-enhancement.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+            {
+              text: 'Do it all in one script. Write the result as one line per value, or as JSON, so the script can parse it. The class stays on the system: name it in the answer.',
+              needs: [
+                {
+                  kind: 'tool',
+                  name: '`HandlerScriptRun`',
+                  tool: 'HandlerScriptRun',
+                },
+              ],
+              unless: [
+                {
+                  kind: 'tool',
+                  name: '`HandlerDelete` `CLASS`',
+                  tool: 'HandlerDelete',
+                  value: 'CLASS',
+                },
+              ],
+              inScript: true,
+            },
+            {
+              text: 'Mind what it does: the class runs as your user and its database changes and commits are real.',
+              callable: true,
+            },
+          ],
+        },
         requires: [],
         arguments: [
           {
@@ -19986,7 +10982,94 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The use case "Run several function modules, reports or classes in order", for ',
         subgroup: 'tools',
         sets: ['compact'],
-        page: 'workaround/run-sequence',
+        page: {
+          title: 'Run several function modules, reports or classes in order',
+          requires: [
+            {
+              kind: 'anyOf',
+              of: [
+                {
+                  kind: 'tool',
+                  name: '`HandlerProfileRun` `CLASS`',
+                  tool: 'HandlerProfileRun',
+                  value: 'CLASS',
+                },
+                {
+                  kind: 'tool',
+                  name: '`HandlerProfileRun` `PROGRAM`',
+                  tool: 'HandlerProfileRun',
+                  value: 'PROGRAM',
+                },
+              ],
+            },
+          ],
+          steps: [
+            {
+              text: 'For independent class and report calls, use one script to run them in order, keep each output and stop at the first failure.',
+              needs: [
+                {
+                  kind: 'anyOf',
+                  of: [
+                    {
+                      kind: 'tool',
+                      name: '`HandlerProfileRun` `CLASS`',
+                      tool: 'HandlerProfileRun',
+                      value: 'CLASS',
+                    },
+                    {
+                      kind: 'tool',
+                      name: '`HandlerProfileRun` `PROGRAM`',
+                      tool: 'HandlerProfileRun',
+                      value: 'PROGRAM',
+                    },
+                  ],
+                },
+                {
+                  kind: 'tool',
+                  name: '`HandlerScriptRun`',
+                  tool: 'HandlerScriptRun',
+                },
+              ],
+              see: [
+                {
+                  kind: 'tool',
+                  name: '`HandlerProfileRun` `CLASS`',
+                  tool: 'HandlerProfileRun',
+                  value: 'CLASS',
+                },
+                {
+                  kind: 'tool',
+                  name: '`HandlerProfileRun` `PROGRAM`',
+                  tool: 'HandlerProfileRun',
+                  value: 'PROGRAM',
+                },
+              ],
+              inScript: true,
+            },
+            {
+              text: 'Steps that must share state (one logical unit of work, memory, a function module and the commit after it): every run is its own session, so put the whole sequence in one helper class. Its main method calls the steps in order, commits once at the end if required, and writes each step’s result.',
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'A report with selection values (on premise): the helper class submits it with those values (SUBMIT … WITH … EXPORTING LIST TO MEMORY AND RETURN), reads the list back (LIST_FROM_MEMORY, LIST_TO_ASCI) and writes it.',
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+          ],
+        },
         requires: [],
         arguments: [
           {
@@ -20005,7 +11088,73 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The use case "Customizing that only standard logic answers", for ',
         subgroup: 'tools',
         sets: ['compact'],
-        page: 'workaround/customizing',
+        page: {
+          title: 'Customizing that only standard logic answers',
+          requires: [
+            {
+              kind: 'workaround',
+              name: '`mcp-abap://guide/workaround/helper-class`',
+              page: 'helper-class',
+            },
+          ],
+          steps: [
+            {
+              text: 'This guide is for customizing values standard logic computes: call the function module from a helper class instead of rebuilding its logic from the customizing tables.',
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              see: [
+                {
+                  kind: 'hint',
+                  name: '`mcp-abap://guide/tools/ddic`',
+                  group: 'ddic',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: "Number ranges: the intervals of a number range object and each one's current level, with NUMBER_RANGE_INTERVAL_LIST.",
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'The factory calendar: whether a date is a working day, and the next one, with DATE_CONVERT_TO_FACTORYDATE.',
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: "Amounts in another currency at the system's exchange rates, with CONVERT_TO_LOCAL_CURRENCY.",
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'A cloud system has no SPRO: its configuration is in business configuration apps, not here.',
+              callable: true,
+            },
+          ],
+        },
         requires: [{ kind: 'system', system: 'onprem' }],
         arguments: [
           {
@@ -20024,7 +11173,81 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The use case "Read application logs and job logs", for ',
         subgroup: 'tools',
         sets: ['compact'],
-        page: 'workaround/logs',
+        page: {
+          title: 'Read application logs and job logs',
+          requires: [
+            {
+              kind: 'workaround',
+              name: '`mcp-abap://guide/workaround/helper-class`',
+              page: 'helper-class',
+            },
+          ],
+          steps: [
+            {
+              text: 'Application log messages (SLG1) are stored compressed in a cluster, which the application log function modules read. The log headers are rows of BALHDR (by object, subobject, external number, date and user); a helper class reads the messages of a list of log numbers with one call of BAPI_APPLICATIONLOG_GETDETAIL, or loads the logs with BAL_DB_LOAD (found with BAL_DB_SEARCH) and reads each message with BAL_LOG_MSG_READ, and writes its text.',
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: "Background jobs (SM37): the jobs are rows of TBTCO (or BP_JOB_SELECT selects them); a helper class reads a job's log with BP_JOBLOG_READ (its name and count), and writes each line.",
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'Each in one script, which reads the log headers (BALHDR) and their messages and deletes any helper class it creates at the end:',
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-application-logs.js`',
+                  uri: 'mcp-abap://library/workaround/read-application-logs.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+            {
+              text: 'The same for background jobs (TBTCO) and their logs:',
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-job-logs.js`',
+                  uri: 'mcp-abap://library/workaround/read-job-logs.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+            {
+              text: 'Use the runtime feeds for short dumps, system messages and SAP Gateway errors. When the incident includes a short dump, note its ID and correlate its timestamp with the application or job log.',
+              needs: [
+                {
+                  kind: 'tool',
+                  name: '`HandlerDumpList`',
+                  tool: 'HandlerDumpList',
+                },
+              ],
+              see: [
+                {
+                  kind: 'hint',
+                  name: '`mcp-abap://guide/tools/runtime-trace`',
+                  group: 'runtime-trace',
+                },
+              ],
+              callable: true,
+              ownCall: true,
+            },
+          ],
+        },
         requires: [{ kind: 'system', system: 'onprem' }],
         arguments: [
           {
@@ -20043,7 +11266,62 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The use case "Read documentation, message long texts and SAPscript texts", for ',
         subgroup: 'tools',
         sets: ['compact'],
-        page: 'workaround/texts',
+        page: {
+          title: 'Read documentation, message long texts and SAPscript texts',
+          requires: [
+            {
+              kind: 'workaround',
+              name: '`mcp-abap://guide/workaround/helper-class`',
+              page: 'helper-class',
+            },
+          ],
+          steps: [
+            {
+              text: "Documentation (a data element's, a function module's, a class's) and message long texts are SE61 documents: a document class (DE, FU, CL; NA for a message, its object the message class and number) and an object name. A helper class reads one with DOCU_GET; with version_active_or_last other than L it gives the newest active version, and nothing for a document that has none. Its rows are DOKHL (versions and state) and DOKTL (lines).",
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'SAPscript texts (object, name, ID, language; TEXT and ST for a standard text) are stored compressed: a helper class reads each with READ_TEXT, its header too. Their headers are rows of STXH, which a name pattern is looked up in.',
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'Each in one script, which reads the documents (DOKHL, DOKTL) line by line and deletes any helper class it creates at the end:',
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-documentation.js`',
+                  uri: 'mcp-abap://library/workaround/read-documentation.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+            {
+              text: 'The same for SAPscript texts (STXH and READ_TEXT):',
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-sapscript-texts.js`',
+                  uri: 'mcp-abap://library/workaround/read-sapscript-texts.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+          ],
+        },
         requires: [{ kind: 'system', system: 'onprem' }],
         arguments: [
           {
@@ -20062,7 +11340,53 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The use case "A table\'s field catalog: offsets, labels, fixed values", for ',
         subgroup: 'tools',
         sets: ['compact'],
-        page: 'workaround/field-catalog',
+        page: {
+          title: "A table's field catalog: offsets, labels, fixed values",
+          requires: [
+            {
+              kind: 'workaround',
+              name: '`mcp-abap://guide/workaround/helper-class`',
+              page: 'helper-class',
+            },
+          ],
+          steps: [
+            {
+              text: "The field list of a table, a structure or a database view, its includes and appends resolved, has a tool of its own. Each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values come from DDIF_FIELDINFO_GET in a helper class: pass DO_NOT_WRITE = 'X', since without it the function module may write its text buffer; a field's fixed values with its name as LFIELDNAME.",
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              see: [
+                {
+                  kind: 'tool',
+                  name: '`HandlerGet` `TABLE`',
+                  tool: 'HandlerGet',
+                  value: 'TABLE',
+                },
+                {
+                  kind: 'hint',
+                  name: '`mcp-abap://guide/tools/ddic`',
+                  group: 'ddic',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'All of this in one script, which reads the field lists side by side with its helper class and deletes the class at the end:',
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-field-catalog.js`',
+                  uri: 'mcp-abap://library/workaround/read-field-catalog.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+          ],
+        },
         requires: [{ kind: 'system', system: 'onprem' }],
         arguments: [
           {
@@ -20081,7 +11405,47 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The use case "The table keys a transport request carries", for ',
         subgroup: 'tools',
         sets: ['compact'],
-        page: 'workaround/transport-keys',
+        page: {
+          title: 'The table keys a transport request carries',
+          requires: [
+            {
+              kind: 'workaround',
+              name: '`mcp-abap://guide/workaround/helper-class`',
+              page: 'helper-class',
+            },
+          ],
+          steps: [
+            {
+              text: "The transport tools name a request's table entries (TABU, CDAT, …) but not their keys. The keys are rows of E071K, a request's tasks rows of E070 (its parent request STRKORR); a helper class selects them.",
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              see: [
+                {
+                  kind: 'hint',
+                  name: '`mcp-abap://guide/tools/transport`',
+                  group: 'transport',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'All of this in one script, which reads the keys (E071K) of a request and its tasks (E070) and deletes any helper class it creates at the end:',
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-transport-keys.js`',
+                  uri: 'mcp-abap://library/workaround/read-transport-keys.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+          ],
+        },
         requires: [{ kind: 'system', system: 'onprem' }],
         arguments: [
           {
@@ -20100,7 +11464,94 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The use case "Read the version history ADT does not serve", for ',
         subgroup: 'tools',
         sets: ['compact'],
-        page: 'workaround/version-history',
+        page: {
+          title: 'Read the version history ADT does not serve',
+          requires: [
+            {
+              kind: 'workaround',
+              name: '`mcp-abap://guide/workaround/helper-class`',
+              page: 'helper-class',
+            },
+          ],
+          steps: [
+            {
+              text: "On premise ADT lists a data element's and a domain's versions; SAP refuses those versions' content, and a package's too. A view, a message class and text elements have no version list there. A class enhancement has no history of its own there. Its two program includes hold the declarations and hooks (…E) and the method bodies (…EIMP). SAP keeps only the active form of those includes, so the enhancement's own older versions, and an enhancement of another subtype, are read here.",
+              callable: true,
+            },
+            {
+              text: 'Use the version tools for the history ADT serves. For `object_type: enhancement`, they list the versions of the two includes on premise. Read a listed version with `object_type: include`.',
+              needs: [
+                {
+                  kind: 'tool',
+                  name: '`HandlerVersionHistory` `list`',
+                  tool: 'HandlerVersionHistory',
+                  value: 'list',
+                },
+                {
+                  kind: 'tool',
+                  name: '`HandlerVersionHistory` `source`',
+                  tool: 'HandlerVersionHistory',
+                  value: 'source',
+                },
+                { kind: 'system', system: 'onprem' },
+              ],
+              callable: true,
+              ownCall: true,
+            },
+            {
+              text: 'No tool runs a function module: call the version function modules inside a temporary helper class, run it and delete it. SVRS_GET_VERSION_DIRECTORY_46 (objname, objtype; tables lversno_list of type VRSN, then version_list of type VRSD) lists the versions, 00000 the active one; SVRS_GET_REPS_FROM_OBJECT (object_name, object_type REPS, versno, 0 the active) or SVRS_GET_VERSION_REPS_40 reads one version of a program include into its table repos_tab.',
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: "An enhancement implementation: its version list is under object type ENHO and its name. Read one version, the active one or an older one, as SAP's own version compare does: CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA of its tool. A class enhancement's data (ENHCLASSMETHDATA) holds its attributes, its pre-, post- and overwrite methods and its new methods, and its method bodies (EIMP); CL_ENH_TOOL_CLASS=>GET_ENHINCINX_AND_EINCLUDE builds its E include (declarations and hooks) from that data and writes nothing. A hook implementation's GET_HOOK_IMPLS gives each implementation's spot, position and source. GET_DATA of a BAdI implementation (ENH_BADI_MAIN) holds its BAdIs, classes, flags and filter values; of an interface enhancement (ENHCLASSMETHDATA) its methods, attributes and events; of a function group enhancement (ENHFUGRDATA) the parameters it adds per function module; of a Web Dynpro enhancement (ENHWDYN) its controllers, their new code and its views. SAP keeps only the active form of the E and EIMP program includes.",
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              see: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-class-enhancement.js`',
+                  uri: 'mcp-abap://library/workaround/read-class-enhancement.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: "A data element or a domain: SVRS_GET_VERSION_DTED_40 (object_name, versno; tables dd04v_tab of type DD04V, dd04tv_tab of type DD04TV) and SVRS_GET_VERSION_DOMD_40 (tables dd01v_tab DD01V, dd01tv_tab DD01TV, dd07v_tab DD07V, dd07tv_tab DD07TV) read one version and write nothing; versno 00000 reads the active one from the dictionary, and NO_VERSION answers a version SAP does not keep or an object with no active form. DD04V holds the data element's domain, type, length, decimals, flags and its labels' lengths; DD04TV its description and short, medium, long and heading labels per language. DD01V holds the domain's type, length, decimals, conversion exit and value table; DD01TV its description per language; DD07V its fixed values and intervals by position; DD07TV their texts per language.",
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: "All of this in one script, which runs the function modules inside a temporary helper class in $TMP, deletes it at the end, lists a deleted object as no versions, and renders a data element's or a domain's version as text:",
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-version-history.js`',
+                  uri: 'mcp-abap://library/workaround/read-version-history.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+          ],
+        },
         requires: [{ kind: 'system', system: 'onprem' }],
         arguments: [
           {
@@ -20119,7 +11570,65 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The use case "Read a class enhancement", for ',
         subgroup: 'tools',
         sets: ['compact'],
-        page: 'workaround/class-enhancement',
+        page: {
+          title: 'Read a class enhancement',
+          requires: [
+            {
+              kind: 'workaround',
+              name: '`mcp-abap://guide/workaround/helper-class`',
+              page: 'helper-class',
+            },
+          ],
+          steps: [
+            {
+              text: "ADT does not read a class enhancement's code. Its object (ENHO, subtype XH) is listed by the package, the where-used list and the object search, and its object properties answer; a read of the object itself fails (500, or 406 for every content type), it serves no source, and the enhancement list of the class answers none (measured on premise, 2026-12-16). Its code is in program includes named after it, padded with = to 30 characters: …E (its declarations and hooks), …EIMP (its method bodies) and one …EMnnn per method it adds.",
+              see: [
+                {
+                  kind: 'tool',
+                  name: '`HandlerGet` `PACKAGE` part `contents`',
+                  tool: 'HandlerGet',
+                  value: 'PACKAGE',
+                  part: { field: 'part', value: 'contents' },
+                },
+                {
+                  kind: 'tool',
+                  name: '`HandlerSystem` `where_used`',
+                  tool: 'HandlerSystem',
+                  value: 'where_used',
+                },
+                {
+                  kind: 'tool',
+                  name: '`HandlerSystem` `search_object`',
+                  tool: 'HandlerSystem',
+                  value: 'search_object',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'A helper class finds the includes in TRDIR (the …E include and every one whose name continues it) and reads each with READ REPORT, writing every line out. To start from the class, its active class enhancements are rows of ENHOBJ (the class as the enhanced object) with ENHHEADER, tool CLASENH.',
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'All of this in one script, by the enhancement or by the class it enhances, which stores each include as a resource of its own and deletes its helper class at the end:',
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-class-enhancement.js`',
+                  uri: 'mcp-abap://library/workaround/read-class-enhancement.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+          ],
+        },
         requires: [{ kind: 'system', system: 'onprem' }],
         arguments: [
           {
@@ -20132,13 +11641,13 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
-        name: 'analytics-understand-development-script',
+        name: 'analysis-explain-development-script',
         description:
-          'Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport. One run of the library script understand-development.js.',
+          'Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport. One run of the library script explain-development.js.',
         lead: 'The use case "Understand a development", for ',
         subgroup: 'scripts',
         sets: ['compact'],
-        page: 'usecase/analytics/understand-development',
+        page: { title: 'Understand a development', requires: [], steps: [] },
         requires: [
           { kind: 'codeRuns' },
           {
@@ -20157,7 +11666,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
           { kind: 'nestedRuns' },
         ],
-        script: 'mcp-abap://library/analytics/understand-development.js',
+        script: 'mcp-abap://library/analysis/explain-development.js',
         arguments: [],
         after: [
           {
@@ -20165,22 +11674,33 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             needs: [
               {
                 kind: 'script',
-                name: '`mcp-abap://library/analytics/excerpt.js`',
-                uri: 'mcp-abap://library/analytics/excerpt.js',
-                catalog: 'mcp-abap://library/analytics',
+                name: '`mcp-abap://library/analysis/excerpt.js`',
+                uri: 'mcp-abap://library/analysis/excerpt.js',
+                catalog: 'mcp-abap://library/analysis',
               },
             ],
           },
         ],
       },
       {
-        name: 'analytics-change-impact-script',
+        name: 'analysis-examine-change-script',
         description:
-          'List the users of an object or one of its parts, or assess what a change would affect. One run of the library script change-impact.js.',
+          'List the users of an object or one of its parts, or assess what a change would affect. One run of the library script examine-change.js.',
         lead: 'The use case "Find usages and assess change impact", for ',
         subgroup: 'scripts',
         sets: ['compact'],
-        page: 'usecase/analytics/change-impact',
+        page: {
+          title: 'Find usages and assess change impact',
+          requires: [
+            {
+              kind: 'tool',
+              name: '`HandlerSystem` `where_used`',
+              tool: 'HandlerSystem',
+              value: 'where_used',
+            },
+          ],
+          steps: [],
+        },
         requires: [
           { kind: 'codeRuns' },
           {
@@ -20199,7 +11719,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
           { kind: 'nestedRuns' },
         ],
-        script: 'mcp-abap://library/analytics/change-impact.js',
+        script: 'mcp-abap://library/analysis/examine-change.js',
         arguments: [],
         after: [
           {
@@ -20207,9 +11727,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             needs: [
               {
                 kind: 'script',
-                name: '`mcp-abap://library/analytics/excerpt.js`',
-                uri: 'mcp-abap://library/analytics/excerpt.js',
-                catalog: 'mcp-abap://library/analytics',
+                name: '`mcp-abap://library/analysis/excerpt.js`',
+                uri: 'mcp-abap://library/analysis/excerpt.js',
+                catalog: 'mcp-abap://library/analysis',
               },
             ],
           },
@@ -20222,7 +11742,145 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The use case "Write a script of your own", for ',
         subgroup: 'scripts',
         sets: ['compact'],
-        page: 'usecase/support/script-generation',
+        page: {
+          title: 'Write a script of your own',
+          requires: [
+            {
+              kind: 'tool',
+              name: '`HandlerScriptRun`',
+              tool: 'HandlerScriptRun',
+            },
+            { kind: 'codeRuns' },
+          ],
+          steps: [
+            {
+              text: 'Look for a library script that does the work first: the library catalogs list each with its args and what it returns. Run one that fits by its URI, and write a script of your own only for what none does.',
+              needs: [{ kind: 'library' }],
+              see: [
+                {
+                  kind: 'tool',
+                  name: '`ListResources`',
+                  tool: 'ListResources',
+                },
+                { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+                {
+                  kind: 'tool',
+                  name: '`HandlerScriptRun`',
+                  tool: 'HandlerScriptRun',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: "Find the tools your script needs by action, object or use case, with the guides' tool search: it shows each tool with its call from a script. A script reaches every tool this server was started with, whatever your tool profile.",
+              see: [
+                { kind: 'scriptsGuide', name: '`mcp-abap://guide/scripts`' },
+              ],
+              callable: true,
+            },
+            {
+              text: "Compose library scripts in your script instead of writing their work again: run each by its URI with the run tool (a script runs scripts a level below itself), and name each in your script's header with `@runs`.",
+              needs: [{ kind: 'library' }, { kind: 'nestedRuns' }],
+              see: [
+                {
+                  kind: 'tool',
+                  name: '`HandlerScriptRun`',
+                  tool: 'HandlerScriptRun',
+                },
+              ],
+            },
+            {
+              text: 'Make independent reads together inside the script: start them with `Promise.all`, as many at a time as `mcp.parallelCalls` allows; keep dependent calls in order.',
+              see: [
+                { kind: 'scriptsGuide', name: '`mcp-abap://guide/scripts`' },
+              ],
+              callable: true,
+            },
+            {
+              text: 'Store each result in a named resource and return the list of their URIs, each with a one-line description, instead of the data itself; the model reads only what it needs.',
+              see: [
+                {
+                  kind: 'tool',
+                  name: '`WriteResource`',
+                  tool: 'WriteResource',
+                },
+                {
+                  kind: 'tool',
+                  name: '`ListResources`',
+                  tool: 'ListResources',
+                },
+                { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+              ],
+              callable: true,
+            },
+            {
+              text: "Keep each run within your client's time limit for one call: a call cut by it stops its run. Split work that may take longer into stages, one run each, every stage storing in resources what the next one reads; a client that follows a run as a task takes one long run. A run started without waiting answers its handle at once: follow it by that handle, and stop it when it is no longer needed.",
+              see: [
+                {
+                  kind: 'tool',
+                  name: '`HandlerScriptGet`',
+                  tool: 'HandlerScriptGet',
+                },
+                {
+                  kind: 'tool',
+                  name: '`HandlerScriptStop`',
+                  tool: 'HandlerScriptStop',
+                },
+                { kind: 'scriptsGuide', name: '`mcp-abap://guide/scripts`' },
+              ],
+              callable: true,
+            },
+            {
+              text: 'Try the script on a small input first — one object, one narrow package —, then run it on the whole.',
+              see: [
+                {
+                  kind: 'tool',
+                  name: '`HandlerScriptRun`',
+                  tool: 'HandlerScriptRun',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'The user starts the task and decides which scripts to keep. Save the code that worked as a script resource when the user chooses to keep it, and give them its URI. Reuse that code on related work, improve it with what you learn and run it again. Save the improved copy if the user chooses to keep it.',
+              needs: [
+                {
+                  kind: 'tool',
+                  name: '`HandlerScriptRun`',
+                  tool: 'HandlerScriptRun',
+                },
+                { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+                {
+                  kind: 'anyOf',
+                  of: [
+                    {
+                      kind: 'tool',
+                      name: '`WriteScript`',
+                      tool: 'WriteScript',
+                    },
+                    {
+                      kind: 'tool',
+                      name: '`WriteResource`',
+                      tool: 'WriteResource',
+                    },
+                  ],
+                },
+              ],
+              see: [
+                { kind: 'tool', name: '`WriteScript`', tool: 'WriteScript' },
+                {
+                  kind: 'tool',
+                  name: '`WriteResource`',
+                  tool: 'WriteResource',
+                },
+              ],
+              callable: true,
+              ownCall: true,
+            },
+          ],
+          answer:
+            'What the script did, in its stages; the resources it stored, each with its URI and what it holds; what the user reads first; what stays open (objects not read, stages not run).',
+        },
         requires: [
           { kind: 'codeRuns' },
           {
@@ -20258,7 +11916,81 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The use case "Read application logs and job logs", for ',
         subgroup: 'scripts',
         sets: ['compact'],
-        page: 'workaround/logs',
+        page: {
+          title: 'Read application logs and job logs',
+          requires: [
+            {
+              kind: 'workaround',
+              name: '`mcp-abap://guide/workaround/helper-class`',
+              page: 'helper-class',
+            },
+          ],
+          steps: [
+            {
+              text: 'Application log messages (SLG1) are stored compressed in a cluster, which the application log function modules read. The log headers are rows of BALHDR (by object, subobject, external number, date and user); a helper class reads the messages of a list of log numbers with one call of BAPI_APPLICATIONLOG_GETDETAIL, or loads the logs with BAL_DB_LOAD (found with BAL_DB_SEARCH) and reads each message with BAL_LOG_MSG_READ, and writes its text.',
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: "Background jobs (SM37): the jobs are rows of TBTCO (or BP_JOB_SELECT selects them); a helper class reads a job's log with BP_JOBLOG_READ (its name and count), and writes each line.",
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'Each in one script, which reads the log headers (BALHDR) and their messages and deletes any helper class it creates at the end:',
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-application-logs.js`',
+                  uri: 'mcp-abap://library/workaround/read-application-logs.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+            {
+              text: 'The same for background jobs (TBTCO) and their logs:',
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-job-logs.js`',
+                  uri: 'mcp-abap://library/workaround/read-job-logs.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+            {
+              text: 'Use the runtime feeds for short dumps, system messages and SAP Gateway errors. When the incident includes a short dump, note its ID and correlate its timestamp with the application or job log.',
+              needs: [
+                {
+                  kind: 'tool',
+                  name: '`HandlerDumpList`',
+                  tool: 'HandlerDumpList',
+                },
+              ],
+              see: [
+                {
+                  kind: 'hint',
+                  name: '`mcp-abap://guide/tools/runtime-trace`',
+                  group: 'runtime-trace',
+                },
+              ],
+              callable: true,
+              ownCall: true,
+            },
+          ],
+        },
         requires: [
           { kind: 'codeRuns' },
           {
@@ -20287,7 +12019,62 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The use case "Read documentation, message long texts and SAPscript texts", for ',
         subgroup: 'scripts',
         sets: ['compact'],
-        page: 'workaround/texts',
+        page: {
+          title: 'Read documentation, message long texts and SAPscript texts',
+          requires: [
+            {
+              kind: 'workaround',
+              name: '`mcp-abap://guide/workaround/helper-class`',
+              page: 'helper-class',
+            },
+          ],
+          steps: [
+            {
+              text: "Documentation (a data element's, a function module's, a class's) and message long texts are SE61 documents: a document class (DE, FU, CL; NA for a message, its object the message class and number) and an object name. A helper class reads one with DOCU_GET; with version_active_or_last other than L it gives the newest active version, and nothing for a document that has none. Its rows are DOKHL (versions and state) and DOKTL (lines).",
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'SAPscript texts (object, name, ID, language; TEXT and ST for a standard text) are stored compressed: a helper class reads each with READ_TEXT, its header too. Their headers are rows of STXH, which a name pattern is looked up in.',
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'Each in one script, which reads the documents (DOKHL, DOKTL) line by line and deletes any helper class it creates at the end:',
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-documentation.js`',
+                  uri: 'mcp-abap://library/workaround/read-documentation.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+            {
+              text: 'The same for SAPscript texts (STXH and READ_TEXT):',
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-sapscript-texts.js`',
+                  uri: 'mcp-abap://library/workaround/read-sapscript-texts.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+          ],
+        },
         requires: [
           { kind: 'codeRuns' },
           {
@@ -20316,7 +12103,53 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The use case "A table\'s field catalog: offsets, labels, fixed values", for ',
         subgroup: 'scripts',
         sets: ['compact'],
-        page: 'workaround/field-catalog',
+        page: {
+          title: "A table's field catalog: offsets, labels, fixed values",
+          requires: [
+            {
+              kind: 'workaround',
+              name: '`mcp-abap://guide/workaround/helper-class`',
+              page: 'helper-class',
+            },
+          ],
+          steps: [
+            {
+              text: "The field list of a table, a structure or a database view, its includes and appends resolved, has a tool of its own. Each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values come from DDIF_FIELDINFO_GET in a helper class: pass DO_NOT_WRITE = 'X', since without it the function module may write its text buffer; a field's fixed values with its name as LFIELDNAME.",
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              see: [
+                {
+                  kind: 'tool',
+                  name: '`HandlerGet` `TABLE`',
+                  tool: 'HandlerGet',
+                  value: 'TABLE',
+                },
+                {
+                  kind: 'hint',
+                  name: '`mcp-abap://guide/tools/ddic`',
+                  group: 'ddic',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'All of this in one script, which reads the field lists side by side with its helper class and deletes the class at the end:',
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-field-catalog.js`',
+                  uri: 'mcp-abap://library/workaround/read-field-catalog.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+          ],
+        },
         requires: [
           { kind: 'codeRuns' },
           {
@@ -20345,7 +12178,47 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The use case "The table keys a transport request carries", for ',
         subgroup: 'scripts',
         sets: ['compact'],
-        page: 'workaround/transport-keys',
+        page: {
+          title: 'The table keys a transport request carries',
+          requires: [
+            {
+              kind: 'workaround',
+              name: '`mcp-abap://guide/workaround/helper-class`',
+              page: 'helper-class',
+            },
+          ],
+          steps: [
+            {
+              text: "The transport tools name a request's table entries (TABU, CDAT, …) but not their keys. The keys are rows of E071K, a request's tasks rows of E070 (its parent request STRKORR); a helper class selects them.",
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              see: [
+                {
+                  kind: 'hint',
+                  name: '`mcp-abap://guide/tools/transport`',
+                  group: 'transport',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'All of this in one script, which reads the keys (E071K) of a request and its tasks (E070) and deletes any helper class it creates at the end:',
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-transport-keys.js`',
+                  uri: 'mcp-abap://library/workaround/read-transport-keys.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+          ],
+        },
         requires: [
           { kind: 'codeRuns' },
           {
@@ -20374,7 +12247,94 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The use case "Read the version history ADT does not serve", for ',
         subgroup: 'scripts',
         sets: ['compact'],
-        page: 'workaround/version-history',
+        page: {
+          title: 'Read the version history ADT does not serve',
+          requires: [
+            {
+              kind: 'workaround',
+              name: '`mcp-abap://guide/workaround/helper-class`',
+              page: 'helper-class',
+            },
+          ],
+          steps: [
+            {
+              text: "On premise ADT lists a data element's and a domain's versions; SAP refuses those versions' content, and a package's too. A view, a message class and text elements have no version list there. A class enhancement has no history of its own there. Its two program includes hold the declarations and hooks (…E) and the method bodies (…EIMP). SAP keeps only the active form of those includes, so the enhancement's own older versions, and an enhancement of another subtype, are read here.",
+              callable: true,
+            },
+            {
+              text: 'Use the version tools for the history ADT serves. For `object_type: enhancement`, they list the versions of the two includes on premise. Read a listed version with `object_type: include`.',
+              needs: [
+                {
+                  kind: 'tool',
+                  name: '`HandlerVersionHistory` `list`',
+                  tool: 'HandlerVersionHistory',
+                  value: 'list',
+                },
+                {
+                  kind: 'tool',
+                  name: '`HandlerVersionHistory` `source`',
+                  tool: 'HandlerVersionHistory',
+                  value: 'source',
+                },
+                { kind: 'system', system: 'onprem' },
+              ],
+              callable: true,
+              ownCall: true,
+            },
+            {
+              text: 'No tool runs a function module: call the version function modules inside a temporary helper class, run it and delete it. SVRS_GET_VERSION_DIRECTORY_46 (objname, objtype; tables lversno_list of type VRSN, then version_list of type VRSD) lists the versions, 00000 the active one; SVRS_GET_REPS_FROM_OBJECT (object_name, object_type REPS, versno, 0 the active) or SVRS_GET_VERSION_REPS_40 reads one version of a program include into its table repos_tab.',
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: "An enhancement implementation: its version list is under object type ENHO and its name. Read one version, the active one or an older one, as SAP's own version compare does: CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA of its tool. A class enhancement's data (ENHCLASSMETHDATA) holds its attributes, its pre-, post- and overwrite methods and its new methods, and its method bodies (EIMP); CL_ENH_TOOL_CLASS=>GET_ENHINCINX_AND_EINCLUDE builds its E include (declarations and hooks) from that data and writes nothing. A hook implementation's GET_HOOK_IMPLS gives each implementation's spot, position and source. GET_DATA of a BAdI implementation (ENH_BADI_MAIN) holds its BAdIs, classes, flags and filter values; of an interface enhancement (ENHCLASSMETHDATA) its methods, attributes and events; of a function group enhancement (ENHFUGRDATA) the parameters it adds per function module; of a Web Dynpro enhancement (ENHWDYN) its controllers, their new code and its views. SAP keeps only the active form of the E and EIMP program includes.",
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              see: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-class-enhancement.js`',
+                  uri: 'mcp-abap://library/workaround/read-class-enhancement.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: "A data element or a domain: SVRS_GET_VERSION_DTED_40 (object_name, versno; tables dd04v_tab of type DD04V, dd04tv_tab of type DD04TV) and SVRS_GET_VERSION_DOMD_40 (tables dd01v_tab DD01V, dd01tv_tab DD01TV, dd07v_tab DD07V, dd07tv_tab DD07TV) read one version and write nothing; versno 00000 reads the active one from the dictionary, and NO_VERSION answers a version SAP does not keep or an object with no active form. DD04V holds the data element's domain, type, length, decimals, flags and its labels' lengths; DD04TV its description and short, medium, long and heading labels per language. DD01V holds the domain's type, length, decimals, conversion exit and value table; DD01TV its description per language; DD07V its fixed values and intervals by position; DD07TV their texts per language.",
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: "All of this in one script, which runs the function modules inside a temporary helper class in $TMP, deletes it at the end, lists a deleted object as no versions, and renders a data element's or a domain's version as text:",
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-version-history.js`',
+                  uri: 'mcp-abap://library/workaround/read-version-history.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+          ],
+        },
         requires: [
           { kind: 'codeRuns' },
           {
@@ -20403,7 +12363,65 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The use case "Read a class enhancement", for ',
         subgroup: 'scripts',
         sets: ['compact'],
-        page: 'workaround/class-enhancement',
+        page: {
+          title: 'Read a class enhancement',
+          requires: [
+            {
+              kind: 'workaround',
+              name: '`mcp-abap://guide/workaround/helper-class`',
+              page: 'helper-class',
+            },
+          ],
+          steps: [
+            {
+              text: "ADT does not read a class enhancement's code. Its object (ENHO, subtype XH) is listed by the package, the where-used list and the object search, and its object properties answer; a read of the object itself fails (500, or 406 for every content type), it serves no source, and the enhancement list of the class answers none (measured on premise, 2026-12-16). Its code is in program includes named after it, padded with = to 30 characters: …E (its declarations and hooks), …EIMP (its method bodies) and one …EMnnn per method it adds.",
+              see: [
+                {
+                  kind: 'tool',
+                  name: '`HandlerGet` `PACKAGE` part `contents`',
+                  tool: 'HandlerGet',
+                  value: 'PACKAGE',
+                  part: { field: 'part', value: 'contents' },
+                },
+                {
+                  kind: 'tool',
+                  name: '`HandlerSystem` `where_used`',
+                  tool: 'HandlerSystem',
+                  value: 'where_used',
+                },
+                {
+                  kind: 'tool',
+                  name: '`HandlerSystem` `search_object`',
+                  tool: 'HandlerSystem',
+                  value: 'search_object',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'A helper class finds the includes in TRDIR (the …E include and every one whose name continues it) and reads each with READ REPORT, writing every line out. To start from the class, its active class enhancements are rows of ENHOBJ (the class as the enhanced object) with ENHHEADER, tool CLASENH.',
+              needs: [
+                {
+                  kind: 'workaround',
+                  name: '`mcp-abap://guide/workaround/helper-class`',
+                  page: 'helper-class',
+                },
+              ],
+              callable: true,
+            },
+            {
+              text: 'All of this in one script, by the enhancement or by the class it enhances, which stores each include as a resource of its own and deletes its helper class at the end:',
+              needs: [
+                {
+                  kind: 'script',
+                  name: '`mcp-abap://library/workaround/read-class-enhancement.js`',
+                  uri: 'mcp-abap://library/workaround/read-class-enhancement.js',
+                  catalog: 'mcp-abap://library/workaround',
+                },
+              ],
+            },
+          ],
+        },
         requires: [
           { kind: 'codeRuns' },
           {
@@ -20428,9 +12446,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
     ],
     scriptPrompts: [
       {
-        name: 'analytics-corpus',
-        lead: 'The analytics script corpus, for ',
-        script: 'mcp-abap://library/analytics/corpus.js',
+        name: 'analysis-corpus',
+        lead: 'The analysis script corpus, for ',
+        script: 'mcp-abap://library/analysis/corpus.js',
         requires: [
           { kind: 'codeRuns' },
           {
@@ -20450,9 +12468,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
-        name: 'analytics-impact',
-        lead: 'The analytics script impact, for ',
-        script: 'mcp-abap://library/analytics/impact.js',
+        name: 'analysis-impact',
+        lead: 'The analysis script impact, for ',
+        script: 'mcp-abap://library/analysis/impact.js',
         requires: [
           { kind: 'codeRuns' },
           {
@@ -20472,9 +12490,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
-        name: 'analytics-development',
-        lead: 'The analytics script development, for ',
-        script: 'mcp-abap://library/analytics/development.js',
+        name: 'analysis-development',
+        lead: 'The analysis script development, for ',
+        script: 'mcp-abap://library/analysis/development.js',
         requires: [
           { kind: 'codeRuns' },
           {
@@ -20494,9 +12512,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
-        name: 'analytics-call-graph',
-        lead: 'The analytics script call-graph, for ',
-        script: 'mcp-abap://library/analytics/call-graph.js',
+        name: 'analysis-call-graph',
+        lead: 'The analysis script call-graph, for ',
+        script: 'mcp-abap://library/analysis/call-graph.js',
         requires: [
           { kind: 'codeRuns' },
           {
@@ -20516,9 +12534,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
-        name: 'analytics-dependency-graph',
-        lead: 'The analytics script dependency-graph, for ',
-        script: 'mcp-abap://library/analytics/dependency-graph.js',
+        name: 'analysis-dependency-graph',
+        lead: 'The analysis script dependency-graph, for ',
+        script: 'mcp-abap://library/analysis/dependency-graph.js',
         requires: [
           { kind: 'codeRuns' },
           {
@@ -20538,9 +12556,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
-        name: 'analytics-excerpt',
-        lead: 'The analytics script excerpt, for ',
-        script: 'mcp-abap://library/analytics/excerpt.js',
+        name: 'analysis-excerpt',
+        lead: 'The analysis script excerpt, for ',
+        script: 'mcp-abap://library/analysis/excerpt.js',
         requires: [
           { kind: 'codeRuns' },
           {
@@ -20560,9 +12578,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
-        name: 'analytics-classes',
-        lead: 'The analytics script classes, for ',
-        script: 'mcp-abap://library/analytics/classes.js',
+        name: 'analysis-classes',
+        lead: 'The analysis script classes, for ',
+        script: 'mcp-abap://library/analysis/classes.js',
         requires: [
           { kind: 'codeRuns' },
           {

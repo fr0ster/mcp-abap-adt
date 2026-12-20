@@ -50,22 +50,6 @@ const TOOL_HINTS = [
   'tools/scripts-resources',
 ];
 
-const USE_CASES = [
-  'usecase/analytics/understand-development',
-  'usecase/analytics/change-impact',
-  'usecase/analytics/data-and-customizing',
-  'usecase/analytics/authorization-analysis',
-  'usecase/analytics/quality-and-readiness',
-  'usecase/development/change-activate',
-  'usecase/development/create-rap',
-  'usecase/development/run-code',
-  'usecase/development/prepare-transport',
-  'usecase/support/debug',
-  'usecase/support/diagnose-incident',
-  'usecase/support/trace-profile',
-  'usecase/support/script-generation',
-];
-
 const WORKAROUNDS = [
   'workaround/helper-class',
   'workaround/run-sequence',
@@ -90,23 +74,7 @@ const EVERYTHING = [
   'tool-search',
   ...CLIENT_PAGES,
   ...TOOL_HINTS,
-  ...USE_CASES,
   ...WORKAROUNDS,
-];
-
-/** The analytics use cases, the reading support pages and the hints a read-only server keeps. */
-const READ_ONLY_PAGES = [
-  'usecase/analytics/understand-development',
-  'usecase/analytics/change-impact',
-  'usecase/analytics/data-and-customizing',
-  'usecase/analytics/authorization-analysis',
-  'usecase/analytics/quality-and-readiness',
-  'usecase/development/run-code',
-  'usecase/development/prepare-transport',
-  'usecase/support/debug',
-  'usecase/support/diagnose-incident',
-  'usecase/support/trace-profile',
-  'usecase/support/script-generation',
 ];
 
 /** The workaround of the set `ro`: calls run in order, no helper class. */
@@ -131,10 +99,6 @@ describe('the inventory of spec §7', () => {
     for (const heading of [
       '## Start here',
       '## Tool hints',
-      '## Use cases',
-      '### analytics',
-      '### development',
-      '### support',
       '## Workarounds',
       '## Script library',
     ]) {
@@ -143,7 +107,7 @@ describe('the inventory of spec §7', () => {
     for (const name of EVERYTHING.slice(1)) {
       assert.ok(index.includes(`- \`${PREFIX}${name}\``), name);
     }
-    assert.ok(index.includes('- `mcp-abap://library/analytics`'), index);
+    assert.ok(index.includes('- `mcp-abap://library/analysis`'), index);
   });
 
   it('all client hints are served even when a view offers only resource reads', async () => {
@@ -166,7 +130,6 @@ describe('a read-only server', () => {
       'tool-search',
       ...CLIENT_PAGES,
       ...TOOL_HINTS,
-      ...READ_ONLY_PAGES,
       ...RO_WORKAROUNDS,
     ]);
   });
@@ -178,7 +141,6 @@ describe('a read-only server', () => {
       'tool-search',
       ...CLIENT_PAGES,
       ...TOOL_HINTS,
-      ...READ_ONLY_PAGES,
       ...RO_WORKAROUNDS,
     ]);
   });
@@ -203,30 +165,7 @@ describe('an allow list', () => {
       ...CLIENT_PAGES,
       'tools/search',
       'tools/scripts-resources',
-      'usecase/analytics/understand-development',
-      'usecase/analytics/change-impact',
-      'usecase/analytics/authorization-analysis',
-      'usecase/support/script-generation',
     ]);
-  });
-});
-
-describe('authorization analysis', () => {
-  it('finds authorization objects in source and uses AUTH where-used for fields', async () => {
-    const page = textOf(
-      await core({ allowed: ['SearchSource', 'GetWhereUsed'] }),
-      'usecase/analytics/authorization-analysis',
-    );
-    const steps = page.split('\n');
-    const source = steps.find((line) => line.startsWith('1. '));
-    const whereUsed = steps.find((line) => line.startsWith('2. '));
-    assert.ok(
-      source?.includes('`AUTHORITY-CHECK` and the authorization object name'),
-    );
-    assert.ok(source?.includes('`SearchSource`'));
-    assert.ok(whereUsed?.includes('authorization field (`AUTH`)'));
-    assert.ok(whereUsed?.includes('code that uses the field'));
-    assert.ok(whereUsed?.includes('`GetWhereUsed`'));
   });
 });
 
@@ -294,7 +233,6 @@ describe('a compact schema left with one value (`const`)', () => {
     const text = textOf(view, 'tools/search');
     assert.ok(text.includes('- action: `where_used`'), text);
     assert.ok(text.includes("`HandlerSystem({ action: 'where_used',"), text);
-    assert.ok(served(view).includes('usecase/analytics/change-impact'));
   });
 
   it('with HandlerProfileRun CLASS denied: the report run stays, no class example', async () => {
@@ -307,9 +245,6 @@ describe('a compact schema left with one value (`const`)', () => {
       hint,
     );
     assert.equal(hint.includes("target_type: 'CLASS'"), false, hint);
-    const run = textOf(view, 'usecase/development/run-code');
-    assert.ok(run.includes('A report without selection values'), run);
-    assert.equal(run.includes('if_oo_adt_classrun'), false, run);
   });
 });
 
@@ -325,82 +260,10 @@ describe('a step whose tool is gone is removed whole', () => {
     assert.ok(text.includes('The class stays on the system'), text);
   });
 
-  it('a change names the lock on compact only', async () => {
-    const coreText = textOf(
-      await core(),
-      'usecase/development/change-activate',
-    );
-    assert.equal(coreText.includes('lock'), false, coreText);
-    const compactText = textOf(
-      await compact(),
-      'usecase/development/change-activate',
-    );
-    assert.ok(compactText.includes('`HandlerLock`'), compactText);
-  });
-
   it('no compact change without the lock', async () => {
     const view = await compact({ denied: ['HandlerLock'] });
     const pages = served(view);
-    assert.equal(pages.includes('usecase/development/change-activate'), false);
     assert.equal(pages.includes('workaround/helper-class'), false);
-  });
-
-  it('understand-development reads a called module’s group includes where they are listed: compact’s partial read of the group, never its metadata read (review, 2026-12-16)', async () => {
-    const text = textOf(
-      await compact(),
-      'usecase/analytics/understand-development',
-    );
-    const line =
-      text
-        .split('\n')
-        .find((each) => each.includes('calls function modules')) ?? '';
-    assert.ok(line.includes('`HandlerGetPartial` `FUNCTION_GROUP`'), line);
-    assert.equal(line.includes('`HandlerGet` `FUNCTION_GROUP`'), false, line);
-    const coreText = textOf(
-      await core(),
-      'usecase/analytics/understand-development',
-    );
-    assert.ok(coreText.includes('`ListFunctionGroupIncludes`'), coreText);
-  });
-
-  it('the understand-development fallback where the corpus script is hidden', async () => {
-    const open = textOf(
-      await core(),
-      'usecase/analytics/understand-development',
-    );
-    assert.ok(open.includes('Use the call graph'), open);
-    const text = textOf(
-      await core({ denied: ['GetObjectOutline'] }),
-      'usecase/analytics/understand-development',
-    );
-    assert.equal(text.includes('index'), false, text);
-    assert.equal(text.includes('corpus'), false, text);
-    assert.ok(text.includes('For a report, identify its units'), text);
-    assert.ok(text.includes('`GetIncludesList`'), text);
-    // Units read by name, places found by a search in the object (owner,
-    // 2026-12-16); the lists first to learn the names, then the unit reads
-    // by name, the whole reads kept (granular reads, owner 2026-12-17).
-    const lines = text.split('\n');
-    const structure =
-      lines.find((line) => line.includes('For a report, identify its units')) ??
-      '';
-    for (const name of ['`ListProgramEvents`', '`ListProgramForms`']) {
-      assert.ok(structure.includes(name), structure);
-    }
-    const flow = lines.find((line) => line.includes('Follow the flow')) ?? '';
-    assert.ok(flow.includes('by its name'), flow);
-    for (const name of [
-      '`GetEventBody`',
-      '`GetFormBody`',
-      '`ListClassMethods`',
-      '`GetMethodBody`',
-      '`GetSourcePart`',
-      '`SearchSource`',
-      '`GetProgram`',
-      '`GetInclude`',
-    ]) {
-      assert.ok(flow.includes(name), `${name}\n${flow}`);
-    }
   });
 });
 
@@ -411,60 +274,6 @@ describe('prerequisites', () => {
     const index = textOf(view, 'index');
     assert.equal(index.includes('scripts guide'), false, index);
     assert.equal(index.includes(`${PREFIX}scripts\``), false, index);
-  });
-
-  it('the debug use case attaches on compact, and is gone without attach', async () => {
-    const text = textOf(await compact(), 'usecase/support/debug');
-    assert.ok(text.includes('`debuggee_id`'), text);
-    assert.ok(text.includes('attach'), text);
-    const view = await compact({ denied: ['HandlerDebugSession.attach'] });
-    assert.equal(served(view).includes('usecase/support/debug'), false);
-  });
-
-  it('profiling on core runs with profile: true and schedules nothing apart', async () => {
-    const text = textOf(await core(), 'usecase/support/trace-profile');
-    assert.ok(text.includes('`profile: true`'), text);
-    assert.equal(text.toLowerCase().includes('schedule the'), false, text);
-    const compactText = textOf(
-      await compact(),
-      'usecase/support/trace-profile',
-    );
-    assert.ok(compactText.includes(`${PREFIX}tools/runtime-trace`));
-    // Compact schedules apart: its step names the order's tools (owner, 2026-12-16).
-    for (const tool of [
-      'HandlerProfileSchedule',
-      'HandlerProfileRun',
-      'HandlerProfileList',
-      'HandlerProfileView',
-    ]) {
-      assert.ok(compactText.includes(`\`${tool}\``), compactText);
-    }
-    assert.equal(compactText.includes('profile: true'), false, compactText);
-    assert.equal(text.includes(`${PREFIX}tools/runtime-trace`), false, text);
-  });
-
-  it('RAP: activation and publication are separate steps', async () => {
-    for (const view of [await core(), await compact()]) {
-      const text = textOf(view, 'usecase/development/create-rap');
-      const lines = text.split('\n');
-      const activate = lines.findIndex((line) =>
-        line.includes(
-          view.setKind === 'compact'
-            ? '`HandlerActivate` `SERVICE_BINDING`'
-            : '`ActivateServiceBinding`',
-        ),
-      );
-      const publish = lines.findIndex(
-        (line) =>
-          line.includes('`published`') &&
-          line.includes(
-            view.setKind === 'compact'
-              ? '`HandlerUpdate` `SERVICE_BINDING`'
-              : '`UpdateServiceBinding`',
-          ),
-      );
-      assert.ok(activate >= 0 && publish > activate, text);
-    }
   });
 });
 
@@ -490,22 +299,14 @@ describe('fix round 2', () => {
     }
   });
 
-  it('with one session key, the debugger is not a one-script recipe', async () => {
+  it('with one session key, the scripts guide shows no second session', async () => {
     for (const view of [
       await core({ parallelCalls: 1 }),
       await compact({ parallelCalls: 1 }),
     ]) {
-      const text = textOf(view, 'usecase/support/debug');
-      assert.equal(text.includes('In one script'), false, text);
-      assert.ok(text.includes('separate call or run'), text);
       const scripts = textOf(view, 'scripts');
       assert.equal(scripts.includes('on another session'), false, scripts);
     }
-    const two = textOf(
-      await core({ parallelCalls: 2 }),
-      'usecase/support/debug',
-    );
-    assert.ok(two.includes('In one script'), two);
   });
 });
 
@@ -518,7 +319,7 @@ describe('the index: how to find what you need', () => {
     return index.slice(start, end === -1 ? undefined : end);
   }
 
-  it('heads the index and names the use cases, the tool search and the library', async () => {
+  it('heads the index and names the guide tools, the tool search and the library', async () => {
     const index = textOf(await core(), 'index');
     assert.ok(
       index.indexOf('## How to find what you need') <
@@ -527,10 +328,8 @@ describe('the index: how to find what you need', () => {
     );
     const section = sectionOf(index);
     for (const piece of [
-      '`mcp-abap://guide/usecase/<group>/<name>`',
       '`ListResources`',
-      '`query: "impact"`',
-      '`query: "debug"`',
+      '`query`',
       '`mcp-abap://guide/tool-search`',
       '`mcp-abap://library/<group>`',
     ]) {
@@ -562,8 +361,7 @@ describe('the index: how to find what you need', () => {
       ],
     });
     const section = sectionOf(textOf(allowed, 'index'));
-    assert.ok(section.includes('`query: "impact"`'), section);
-    assert.equal(section.includes('debug'), false, section);
+    assert.ok(section.includes('`query`'), section);
     const tiny = sectionOf(
       textOf(await core({ denied: ['DescribeByList'] }), 'index'),
     );

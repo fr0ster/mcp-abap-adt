@@ -130,12 +130,13 @@ export {
   runtimeDirectory,
   sapAnswerOf,
 } from '../lib/leftoverSessions/index.js';
+export { promptKitOf } from '../lib/prompts/kit.js';
 /**
  * What a provider's prompts (`ResourceProvider.prompts`) are built of: the
  * clients a launch is named for, a prompt's arguments and its instruction.
  */
-export type { AnalyticsClient } from '../lib/prompts/analytics.js';
-export { promptKitOf } from '../lib/prompts/kit.js';
+export type { PromptClient } from '../lib/prompts/launch.js';
+/** The text of a prompt, in XML sections: the shipped use cases' and a user's own are written by it. */
 export { type PromptTextParts, promptText } from '../lib/prompts/promptText.js';
 export type {
   PromptArgumentsSchema,
@@ -185,6 +186,8 @@ export {
   type Frontmatter,
   readFrontmatter,
 } from '../lib/resources/frontmatter.js';
+/** The tool that reads a resource, a provider's included, by its URI. */
+export { READ_RESOURCE } from '../lib/resources/group.js';
 /**
  * The guide tools (FindGuide, ReadGuide, FindTool): what a provider offers
  * as guidance pages (`guidePages`) and tool cards (`toolCards`).
@@ -198,6 +201,7 @@ export {
   type GuidePage,
   READ_GUIDE,
   type ToolCard,
+  type ToolTask,
 } from '../lib/resources/guideTools.js';
 /**
  * The resource store's contract (spec §2.2, §3), keyed by the long
@@ -284,14 +288,20 @@ export {
   resourceTools,
 } from '../lib/resources/port.js';
 export {
+  type InstructionProfile,
   type InstructionScope,
   matchesQuery,
+  NO_PROFILES,
   type PromptKit,
   type ProvidedPrompt,
   type ProvidedResource,
   type ProviderEntry,
+  profileReached,
   providedWhenRead,
   type ResourceProvider,
+  type ServedAfterSwitch,
+  type ServedProfiles,
+  statedProfile,
 } from '../lib/resources/providers.js';
 /**
  * Resource providers (spec §1): read-only resources a server serves beside

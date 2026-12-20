@@ -53,9 +53,9 @@ compact tool set, onprem an ECC or S/4HANA system, cloud SAP BTP ABAP Cloud. Wha
 - **SAP authorization stays the boundary**: every call runs as the connected SAP user, and the restrictions only take away — [Security](SECURITY.md).
 
 **Work with agents**
-- **MCP prompts**: with the guides, the prompt catalog — a prompt per use case and workaround, with the tools or as one script run, under the profile `tiny` the script runs alone — that a client shows as slash commands; with `--tool-prompts=on` (off by default since 26.6.0) also nine operation prompts — `create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used`, `transport` — each answering the tools to call in order, on onprem and cloud — [MCP Prompts](docs/user-guide/PROMPTS.md).
+- **MCP prompts**: with the guides, the prompt catalog — a prompt per use case, which states its goal and the profile it needs, per workaround and per library script — that a client shows as slash commands; with `--tool-prompts=on` (off by default since 26.6.0) also nine operation prompts — `create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used`, `transport` — each answering the tools to call in order, on onprem and cloud — [MCP Prompts](docs/user-guide/PROMPTS.md).
 - **Guides and the script library** (new in 26.6.0): every binary serves guides on what to call and how (`mcp-abap://guide/…`) and a library of ready scripts the model runs by their URI (`mcp-abap://library/…`), found through `ListResources` and the server's instructions; `--script-library=off` hides the library and `--guides=off` the guides — [Guides and the script library](docs/user-guide/GUIDES_AND_LIBRARY.md).
-- **Tool profiles** (new in 26.6.0) select the tools named in a task guide's steps and the tools that support its routes. Start with `--profile analytics/understand-development`, for example. The set and the access lists govern what scripts can call. [Tool profiles](docs/user-guide/ACCESS_RESTRICTIONS.md#tool-profiles).
+- **Tool profiles** (new in 26.6.0) select the tools of one kind of work: `analysis`, `development` or `support`. Start with `--profile analysis`, for example. The set and the access lists govern what scripts can call. [Tool profiles](docs/user-guide/ACCESS_RESTRICTIONS.md#tool-profiles).
 - **Terse answers**: every tool answers what the next call needs — TSV for a list, every row answered — and `detail` (`terse`, `medium`, `full`, `raw`) chooses the reading before the call — [Answers](#answers).
 - **Batch mode**: record independent calls and send them to SAP together in one ADT batch request (compact binaries) — [Batch Mode](docs/user-guide/BATCH_MODE.md).
 - **Read envelopes** (**new in 25.0.0**): collect independent read calls under an `envelope_handle` and send them to SAP together (core binaries) — [Envelopes in the core binaries](docs/user-guide/BATCH_MODE.md#envelopes-in-the-core-binaries).
@@ -190,7 +190,7 @@ the obligations of a server that service never runs.
 | [`@mcp-abap-adt/server-runtime`](https://www.npmjs.com/package/@mcp-abap-adt/server-runtime) | AGPL-3.0-only | The launch code of every server: the stdio and Streamable HTTP launchers and servers, and the destination layer. **No command of its own**: every server package depends on it, so it is installed with each server; you never install it yourself. |
 | [`@mcp-abap-adt/background-runs-memory`](https://www.npmjs.com/package/@mcp-abap-adt/background-runs-memory) | Apache-2.0 | The in-memory store of background runs (`IBackgroundRuns` of the library): the servers' store, for an embedder that keeps runs in its process. Every server package depends on it. |
 | [`@mcp-abap-adt/script-runs`](https://www.npmjs.com/package/@mcp-abap-adt/script-runs) | Apache-2.0 | Script runs (new in 26.2.0): the runner of a model's JavaScript program over QuickJS in a child process, and the in-memory store of runs (`IScriptRuns` of the library). Every server package depends on it; an embedder installs it only to offer scripts. Installs on Node 22 like the servers; scripts run on Node 22.13 or later. |
-| [`@mcp-abap-adt/guides`](https://www.npmjs.com/package/@mcp-abap-adt/guides) | Apache-2.0 | The guides (`mcp-abap://guide/…`): one resource provider serving an index by layer, the script hint, the tool-search index, tool hints by object class, use cases and workaround guides, each following the server's access configuration. See [Guides and the script library](docs/user-guide/GUIDES_AND_LIBRARY.md#the-guides). |
+| [`@mcp-abap-adt/guides`](https://www.npmjs.com/package/@mcp-abap-adt/guides) | Apache-2.0 | The guides (`mcp-abap://guide/…`): one resource provider serving an index by layer, the script hint, the tool-search index, tool hints by object class and workaround guides, each following the server's access configuration. See [Guides and the script library](docs/user-guide/GUIDES_AND_LIBRARY.md#the-guides). |
 | [`@mcp-abap-adt/script-library`](https://www.npmjs.com/package/@mcp-abap-adt/script-library) | Apache-2.0 | The script library (`mcp-abap://library/…`): one resource provider serving ready scripts in a core and a compact version, run by their URI, and one catalog per group; a script is shown only where every tool it calls is a script's on that server. See [its README](script-library/README.md). |
 | [`@mcp-abap-adt/responsible-rules`](https://www.npmjs.com/package/@mcp-abap-adt/responsible-rules) | Apache-2.0 | The rules that name a call's responsible, user and system from `systeminformation` (`SystemContextRules` of the library), and the system type the binaries require. Every server package passes them; the library applies none, so an embedder opts in. |
 | [`@mcp-abap-adt/compact-readonly-entries`](https://www.npmjs.com/package/@mcp-abap-adt/compact-readonly-entries), [`compact-modify`](https://www.npmjs.com/package/@mcp-abap-adt/compact-modify) | Apache-2.0 | The compact tools as libraries, split into the half that changes nothing and the half that writes (`compact-readonly-entries` was `compact-readonly` before 19.0.0). |
@@ -226,7 +226,7 @@ object, and the model works through scripts.
 
 ```bash
 mcp-abap-adt --mcp=TRIAL --system-type=cloud --set rw                               # development objects may be changed
-mcp-abap-adt --mcp=TRIAL --system-type=cloud --profile analytics/change-impact      # the tools of one task
+mcp-abap-adt --mcp=TRIAL --system-type=cloud --profile analysis                     # the tools of one kind of work
 mcp-abap-adt --mcp=TRIAL --system-type=cloud --set rw --profile full                # every tool in the model's list
 ```
 
@@ -267,13 +267,15 @@ See [Handler Exporter](docs/architecture/HANDLER_EXPORTER.md) for the options, a
 
 ## Use Cases
 
-The guides provide twelve task pages with matching profiles.
+The profiles `analysis`, `development` and `support` hold the tools of 24 use cases, and the prompt catalog has a prompt for each.
 
-- **Analytics** — understand a development, assess change impact, investigate data and customizing,
-  analyze authorization, and assess quality and migration readiness.
-- **Development** — change and activate objects, create a RAP business object and service, run code,
-  and prepare a transport.
-- **Support** — debug running code, diagnose an incident, and trace and profile a run.
+- **Analysis** — explain a development, examine a change, write a specification, find where a business rule
+  is decided, the enhancements of a process, a reusable API or the authorization checks, trace a field,
+  describe a package, and check stored data.
+- **Development** — write or change code, build a data model or a RAP service, test code, correct what a
+  check reports, prepare a transport, restore an earlier version, delete objects, and work with abapGit.
+- **Support** — analyze a short dump, a running program or a failing request, and find where a message
+  comes from or which authorization a user is missing.
 
 See the [profile names, scopes and availability](docs/user-guide/ACCESS_RESTRICTIONS.md#tool-profiles).
 
@@ -505,13 +507,13 @@ its tools serve on the system kind; a denied tool or value removes its `object_t
 and a prompt with none left is not listed. [PROMPTS.md](docs/user-guide/PROMPTS.md) lists the
 prompts and values per binary and kind.
 
-With the guides, the prompt catalog follows the nine (or stands alone, the default): per use case and workaround of the guides a
-tools prompt (`analytics-change-impact`: the steps with the tools the model calls) and, where the
-page has a library script, a scripts prompt (`analytics-change-impact-script`: one run of the
-script, its `client` argument picking how the long run is launched), and one prompt per analytics
-script (`analytics-corpus`, …), each listed only where what it needs is served. The profile `tiny` offers the
-catalog's scripts prompts. Where profile switching is available, the catalog also offers
-`choose-profile`. With `--guides off`, operation prompts still follow `--tool-prompts`. See
+With the guides, the prompt catalog follows the nine (or stands alone, the default): a prompt per use
+case (`analysis-examine-change`: the goal, your values and the profile whose tools reach it), per workaround a
+tools prompt (`workaround-logs`: the steps with the tools the model calls) and, where it has a library script, a
+scripts prompt (`workaround-logs-script`: one run of the script, its `client` argument picking how the long run is
+launched), and one prompt per analysis script (`analysis-corpus`, …), each listed only where what it needs is
+served. The profile `tiny` offers all but the workarounds' tools prompts. Where profile switching is available, the
+catalog also offers `choose-profile`. With `--guides off`, operation prompts still follow `--tool-prompts`. See
 [The prompt catalog](docs/user-guide/PROMPTS.md#the-prompt-catalog).
 
 One example per family. `/get class ZCL_DEMO` on a full binary answers:

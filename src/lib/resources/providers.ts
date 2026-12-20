@@ -10,10 +10,7 @@
  */
 import type { LibraryScriptInterface } from '../description/librarySection.js';
 import type { JsonValue } from '../json.js';
-import type {
-  ANALYTICS_CLIENTS,
-  AnalyticsClient,
-} from '../prompts/analytics.js';
+import type { PROMPT_CLIENTS, PromptClient } from '../prompts/launch.js';
 import type {
   PromptArgumentsSchema,
   PromptInstruction,
@@ -36,6 +33,60 @@ export interface ProviderEntry {
   readonly mime_type: string;
 }
 
+/** The tool profiles of a server, as a prompt names them. */
+export interface ServedProfiles {
+  /** The profile in use; `undefined`: none, every tool of the server is served. */
+  readonly inUse: string | undefined;
+  /** The profiles `UseProfile` takes; none where it is not served. */
+  readonly switchable: readonly string[];
+  /** What the model is served after a switch to one of them ({@link ServedAfterSwitch}). */
+  readonly serves: ServedAfterSwitch;
+}
+
+/**
+ * Whether the model is served `tool` (on compact with the dispatch value
+ * `value`, where one is given) after a switch to `profile`, the server's
+ * restrictions applied; `false` for a profile no switch takes.
+ */
+export type ServedAfterSwitch = (
+  profile: string,
+  tool: string,
+  value?: string,
+) => boolean;
+
+/** A server that names no profile and switches to none. */
+export const NO_PROFILES: ServedProfiles = Object.freeze({
+  inUse: undefined,
+  switchable: [],
+  serves: () => false,
+});
+
+/**
+ * Whether a prompt whose goal needs `profile` is listed, ours and a user's
+ * own alike: it is in use, or a switch takes it; every one where the server
+ * names no profile and so serves every tool.
+ */
+export function profileReached(
+  { inUse, switchable }: Pick<ServedProfiles, 'inUse' | 'switchable'>,
+  profile: string,
+): boolean {
+  return (
+    inUse === profile ||
+    switchable.includes(profile) ||
+    (inUse === undefined && switchable.length === 0)
+  );
+}
+
+/** `profile` as a prompt's text names it; `undefined` where no profile is in use: every tool is served, and none is named. */
+export function statedProfile(
+  { inUse }: Pick<ServedProfiles, 'inUse'>,
+  profile: string,
+): { readonly name: string; readonly inUse: boolean } | undefined {
+  return inUse === undefined
+    ? undefined
+    : { name: profile, inUse: inUse === profile };
+}
+
 /**
  * What lib hands a provider's prompts (`ResourceProvider.prompts`): the
  * view, and the launch words and argument helpers a prompt that runs a
@@ -44,34 +95,22 @@ export interface ProviderEntry {
  */
 export interface PromptKit {
   readonly view: ProviderView;
+  /** The tool profiles of the server: a prompt names the one its goal needs. */
+  readonly profiles: ServedProfiles;
   /** Whether every listed tool declares `state_handle` (`PromptSource.stateHandle`). */
   readonly stateHandle: boolean;
   /** The MCP clients a prompt names a launch for. */
-  readonly clients: typeof ANALYTICS_CLIENTS;
+  readonly clients: typeof PROMPT_CLIENTS;
   /** The required `client` argument: its words, the clients, their completion. */
   readonly clientArgument: () => PromptArgumentsSchema[string];
   /** How the run is launched for `client` (`launchParagraph(client, stateHandle)`). */
-  readonly launchParagraph: (client: AnalyticsClient) => string;
-  /**
-   * The required `client` argument of a prompt whose model reads a corpus
-   * with the set's tools: which client, so whether the reading goes to
-   * subagents.
-   */
-  readonly readingClientArgument: () => PromptArgumentsSchema[string];
-  /**
-   * The subagent route for `client` of such a prompt
-   * (`subagentRouteParagraph(client, stateHandle)`): the corpus determined
-   * by the main agent, its reading handed to subagents in the same session,
-   * the report composed from their evidence lines; `undefined` for a client
-   * whose text has none (claude, other).
-   */
-  readonly subagentRoute: (client: AnalyticsClient) => string | undefined;
+  readonly launchParagraph: (client: PromptClient) => string;
   /**
    * How the runs of a script the model writes itself fit `client`
    * (`scriptRunParagraph(client)`): one long run as a task, or stages that
    * each fit the client's per-tool time limit.
    */
-  readonly scriptRun: (client: AnalyticsClient) => string;
+  readonly scriptRun: (client: PromptClient) => string;
   /** What is asked after the run: the stored resources read. */
   readonly readParagraph: string;
   /** What is asked of each step: its reason, said first. */
@@ -82,7 +121,7 @@ export interface PromptKit {
   readonly client: (
     name: string,
     args: Readonly<Record<string, string | undefined>>,
-  ) => AnalyticsClient;
+  ) => PromptClient;
   /** A string argument described by `description`, required or optional. */
   readonly argument: (
     description: string,
@@ -105,17 +144,26 @@ export interface ProvidedPrompt {
   ): PromptInstruction;
 }
 
+/** The tool profile a server starts with, as its instructions name it. */
+export interface InstructionProfile {
+  readonly name: string;
+  /** Its one-line purpose; `undefined` for a profile that states none. */
+  readonly purpose: string | undefined;
+}
+
 /**
  * What the server's instructions may point to (owner, 2026-12-16: never a
  * route or a tool for something switched off), known when the server is
- * constructed: whether the model is served a script run, and, under a
- * tool profile, the guide page the work starts from.
+ * constructed: whether the model is served a script run, and the tool
+ * profile it starts with.
  */
 export interface InstructionScope {
   /** The model's run tool (`RunScript`, compact `HandlerScriptRun`) is served. */
   readonly scriptRuns: boolean;
-  /** The guide page to start from (a profile's page); absent: the use cases in general. */
-  readonly startPage?: string | undefined;
+  /** The profile of the start; absent: every tool is served. */
+  readonly profile?: InstructionProfile | undefined;
+  /** Whether `UseProfile` is served, to switch that profile; a `BaseMcpServer` states it from its `profileSwitch`. */
+  readonly profileSwitch?: boolean | undefined;
 }
 
 /** A provider's resource as it is read: its entry and its text. */

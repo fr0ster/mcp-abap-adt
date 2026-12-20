@@ -21,14 +21,14 @@ For stdio, the client starts the server itself: `mcp-abap-adt` (or `mcp-abap-adt
 
 **Which tools the client gets** is chosen in the same arguments. Without a word of it the server starts with
 `--set ro --profile tiny`: it changes no development object, and the model works through scripts. Add `--set rw` to let
-it change them, and `--profile full` or a task's name for another list, for example:
+it change them, and `--profile full`, `analysis`, `development` or `support` for another list, for example:
 
 ```json
 {
   "mcpServers": {
     "abap": {
       "command": "mcp-abap-adt",
-      "args": ["--mcp=<destination>", "--system-type=onprem", "--set=rw", "--profile=development/change-activate"]
+      "args": ["--mcp=<destination>", "--system-type=onprem", "--set=rw", "--profile=development"]
     }
   }
 }
@@ -418,7 +418,7 @@ The `SAP_SYSTEM_TYPE` environment variable controls which tools are available an
 
 **Why this matters:** Different SAP environments support different ADT endpoints. The server takes the tools it registers, their enums and the object types each argument accepts from the ADT type table of the stated system type (`@mcp-abap-adt/interfaces-adt`'s `ADT_TYPES_ONPREM`, `ADT_TYPES_CLOUD`), and builds the client of that system type. For example, a program is created, changed and activated on `onprem` only; on `cloud` it is read, checked and unit-tested (SAP's programs).
 
-**On `legacy`:** no tool declares that environment, so a server started with `SAP_SYSTEM_TYPE=legacy` offers none. Support for legacy systems is parked on the `parked/legacy-support` branch until it can be tried against a live one — it was declared on 142 tools and had never been run against such a system, which is a claim rather than a fact.
+**On `legacy`:** no tool that reads or changes development objects declares that environment, so a server started with `SAP_SYSTEM_TYPE=legacy` offers none of them. What names no environment is still listed: the abapGit tools (core `ListAbapGitRepos`, `CheckAbapGitRepo`, `GetAbapGitFile`, `LinkAbapGitRepo`, … ; compact `HandlerAbapGitGet`, `HandlerAbapGit`), not tried on such a system either, and the script, resource, background-run, leftover-session and compact batch tools. Support for legacy systems is parked on the `parked/legacy-support` branch until it can be tried against a live one — it was declared on 142 tools and had never been run against such a system, which is a claim rather than a fact.
 
 **Without it** `mcp-abap-adt` does not start a destination (exit `1`, naming the parameter), `mcp-abap-adt-http` and `mcp-abap-adt-compact-http` do not start (exit `1` before anything listens; no request header states the kind). A value other than the three is refused the same way. `HandlerExporter` requires none (see below). Inspection-only stdio (no destination) needs it too: it lists the tools of that kind's table, and without it the start is refused (exit `1`) — there is no default.
 
@@ -670,8 +670,8 @@ A destination with browser login renews its token itself: with the refresh token
 ## MCP Prompts in clients
 
 Every binary lists MCP prompts (`prompts/list`) beside its tools: with the guides, the prompt
-catalog — a prompt per use case and workaround, with the tools (`analytics-change-impact`) or as
-one script run (`analytics-change-impact-script`, `analytics-corpus`, …), whose `client` argument
+catalog — a prompt per use case (`analysis-examine-change`) and workaround (`workaround-logs`), and the ones that launch
+one script run (`analysis-examine-change-script`, `analysis-corpus`, …), whose `client` argument
 picks how the long run is launched ([MCP Prompts](PROMPTS.md#the-prompt-catalog)); and, with
 `--tool-prompts=on` (off by default since 26.6.0), the operation prompts `create`, `get`,
 `update`, `delete`, `activate`, `check`, `unit_test`, `where_used` and `transport` before it

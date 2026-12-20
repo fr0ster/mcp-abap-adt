@@ -68,11 +68,22 @@ import {
   outputSchemaField,
 } from '../structuredAnswers/compact';
 import { byVariant } from '../variantDefinition';
-import { isMessageClassType } from './compactObjectTypes';
+import {
+  type CompactObjectType,
+  isMessageClassType,
+} from './compactObjectTypes';
 import { exampleCodes, type Left, leftOf, listed, when } from './memberTexts';
 import { ownArgumentsRule } from './messageArguments';
-import { isEnhancementHost } from './readParts';
-import { isSourcelessName, SOURCELESS } from './sourceless';
+import {
+  COMPACT_ACTION_LOG_MEMBERS,
+  COMPACT_CONTENTS_MEMBERS,
+  COMPACT_FIELDS_MEMBERS,
+  COMPACT_METADATA_MEMBERS,
+  COMPACT_SIZE_MEMBERS,
+  COMPACT_URL_MEMBERS,
+  isEnhancementHost,
+} from './readParts';
+import { isSourceless, isSourcelessName, SOURCELESS } from './sourceless';
 
 /**
  * A compact tool's `object_type`: the members it routes on its variant (a
@@ -468,8 +479,83 @@ const READ_PARTS = [
   'size',
 ] as const;
 
-const READ_PART_WORDS =
-  'The part to read: source (the source alone), metadata (the ADT metadata document alone), urls (the service and preview URLs), contents (the objects a package holds), fields (the full field list of a table or structure, includes and appends resolved, one call); each object type answers the parts it has, and a part outside them is answered with the list of its parts. Three parts read the repository by ADT address: object_structure (the repository tree of an object, such as a CDS view: its nodes and theirs; object_adt_type*, object_name*), node_structure (object_adt_type*, object_name*, node_id, with_short_descriptions) and virtual_folders (object_search_pattern, preselection, facet_order, with_versions, ignore_short_descriptions). Two parts read an activation run by run_id*: activation_status (its status) and activation_results (the messages it produced). Size returns the source address, bytes, lines, source_hash and etag without its text.';
+/** The parts that read an object by its ADT type code and name. */
+const CODED_PART_WORDS =
+  'object_structure (the repository tree of an object, such as a CDS view: its nodes and theirs; object_adt_type*, object_name*), node_structure (object_adt_type*, object_name*, node_id, with_short_descriptions)';
+
+/** The part that reads the repository by a search of its own. */
+const FOLDER_PART_WORDS =
+  'virtual_folders (object_search_pattern, preselection, facet_order, with_versions, ignore_short_descriptions).';
+
+/** What a narrowed HandlerGet can still read a part of. */
+interface PartsLeft {
+  /** The objects named by `object_type`. */
+  readonly members: readonly ReadMember[];
+  /** An object named by its ADT code. */
+  readonly codes: boolean;
+}
+
+/** Whether a type of `members` is among the ones a part reads. */
+function anyOf(
+  members: readonly ReadMember[],
+  read: readonly CompactObjectType[],
+): boolean {
+  return members.some((member) => read.includes(member));
+}
+
+/** The parts of an object named by its type, with what each reads, where one of `members` has it. */
+const NAMED_PART_WORDS = [
+  ['source', 'source (the source alone)'],
+  ['metadata', 'metadata (the ADT metadata document alone)'],
+  ['urls', 'urls (the service and preview URLs)'],
+  ['contents', 'contents (the objects a package holds)'],
+  [
+    'fields',
+    'fields (the full field list of a table or structure, includes and appends resolved, one call)',
+  ],
+] as const;
+
+/** Whether one of `members` answers `part`, a part of an object named by its type. */
+function hasNamedPart(
+  members: readonly ReadMember[],
+  part: (typeof NAMED_PART_WORDS)[number][0] | 'size',
+): boolean {
+  switch (part) {
+    case 'source':
+      return members.some((member) => !isSourceless(member));
+    case 'metadata':
+      return anyOf(members, COMPACT_METADATA_MEMBERS);
+    case 'urls':
+      return anyOf(members, COMPACT_URL_MEMBERS);
+    case 'contents':
+      return anyOf(members, COMPACT_CONTENTS_MEMBERS);
+    case 'fields':
+      return anyOf(members, COMPACT_FIELDS_MEMBERS);
+    case 'size':
+      return anyOf(members, COMPACT_SIZE_MEMBERS);
+  }
+}
+
+/** The parts `part` lists, in words, where what `left` says can be read. */
+function readPartWords({ members, codes }: PartsLeft): string {
+  const named = NAMED_PART_WORDS.filter(([part]) =>
+    hasNamedPart(members, part),
+  ).map(([, words]) => words);
+  return [
+    named.length > 0
+      ? `The part to read: ${named.join(', ')}; each object type answers the parts it has, and a part outside them is answered with the list of its parts.`
+      : 'The part to read.',
+    codes
+      ? `Three parts read the repository by ADT address: ${CODED_PART_WORDS} and ${FOLDER_PART_WORDS}`
+      : `One part reads the repository by ADT address: ${FOLDER_PART_WORDS}`,
+    'Two parts read an activation run by run_id*: activation_status (its status) and activation_results (the messages it produced).',
+    ...(hasNamedPart(members, 'size')
+      ? [
+          'Size returns the source address, bytes, lines, source_hash and etag without its text.',
+        ]
+      : []),
+  ].join(' ');
+}
 
 /** What an absent part reads, naming the types with no source that are offered. */
 function absentPartWords(types: readonly string[]): string {
@@ -484,7 +570,9 @@ function absentPartWords(types: readonly string[]): string {
 const readPartSchema = z
   .enum(READ_PARTS)
   .optional()
-  .describe(`${READ_PART_WORDS} ${absentPartWords([...SOURCELESS])}`);
+  .describe(
+    `${readPartWords({ members: COMPACT_READ.onprem, codes: true })} ${absentPartWords([...SOURCELESS])}`,
+  );
 
 /** The read types a background read applies to, as its description lists them. */
 const BACKGROUND_READS = [
@@ -584,7 +672,9 @@ const GET_PROPERTIES = {
   enhancement_spot: z
     .string()
     .optional()
-    .describe('Name of the enhancement spot.'),
+    .describe(
+      'Name of the enhancement spot. The classes that implement its BAdI are among the users of the interface of the BAdI.',
+    ),
   type_group_name: z
     .string()
     .optional()
@@ -719,7 +809,8 @@ function readPartFor(
   draftTypes: readonly ReadMember[],
   enhancementHosts: readonly ReadMember[],
   actionLog: readonly ReadMember[],
-  scoped?: { readonly names: boolean; readonly codes: boolean },
+  codes: boolean,
+  allowUnnamed: boolean,
 ) {
   const extra = [
     ...(enhancementHosts.length > 0 ? (['enhancements'] as const) : []),
@@ -728,23 +819,34 @@ function readPartFor(
     ...(draftTypes.length > 0 ? (['draft'] as const) : []),
   ];
   const choices = [...READ_PARTS, ...extra];
-  if (scoped !== undefined) {
-    const parts = z.enum(
-      choices.filter((part) => {
-        switch (part) {
-          case 'object_structure':
-          case 'node_structure':
-            return scoped.codes;
-          case 'virtual_folders':
-          case 'activation_status':
-          case 'activation_results':
-            return false;
-          default:
-            return scoped.names;
-        }
-      }),
-    );
-    return parts
+  const serves = (part: (typeof choices)[number]): boolean => {
+    switch (part) {
+      case 'object_structure':
+      case 'node_structure':
+        return codes;
+      case 'virtual_folders':
+      case 'activation_status':
+      case 'activation_results':
+        return allowUnnamed;
+      case 'source':
+      case 'metadata':
+      case 'urls':
+      case 'contents':
+      case 'fields':
+      case 'size':
+        return hasNamedPart(members, part);
+      // Each is among the choices where a type that has it is left.
+      case 'enhancements':
+      case 'action_log':
+      case 'main_programs':
+      case 'draft':
+        return true;
+    }
+  };
+  const served = choices.filter(serves);
+  if (!allowUnnamed) {
+    return z
+      .enum(served)
       .optional()
       .describe(
         'The part served for an explicitly allowed object type or ADT code.',
@@ -758,7 +860,7 @@ function readPartFor(
       : []),
     ...(enhancementHosts.length > 0
       ? [
-          `enhancements (${enhancementHosts.join(', ')}): active plug-in bindings; supports multiple hosts and nested includes.`,
+          `enhancements (${enhancementHosts.join(', ')}): active plug-in bindings; supports multiple hosts and nested includes.${when(enhancementHosts.includes('CLASS'), ' A class enhancement (ENHO/XH) is not listed: it is among the users of the class.')}`,
         ]
       : []),
     ...(mainPrograms.length > 0
@@ -773,9 +875,15 @@ function readPartFor(
       : []),
   ];
   return z
-    .enum(choices)
+    .enum(served)
     .optional()
-    .describe([READ_PART_WORDS, absentPartWords(members), ...words].join(' '));
+    .describe(
+      [
+        readPartWords({ members, codes }),
+        ...(members.length > 0 ? [absentPartWords(members)] : []),
+        ...words,
+      ].join(' '),
+    );
 }
 
 /** Arguments for an enhancement host read, whichever host it reads. */
@@ -981,10 +1089,11 @@ export function compactGetSchemaWithNamesFor<
       mainPrograms,
       draftTypes,
       members.filter(isEnhancementHost),
-      members.filter((member) => member === 'TRANSPORT'),
-      allowUnnamed
-        ? undefined
-        : { names: members.length > 0, codes: codes?.length !== 0 },
+      members.filter((member) =>
+        COMPACT_ACTION_LOG_MEMBERS.some((each) => each === member),
+      ),
+      codes?.length !== 0,
+      allowUnnamed,
     ),
     ...codeArgument,
   });
@@ -1016,7 +1125,8 @@ export function compactGetSchemaWithoutNamesFor(
       draftTypes,
       [],
       [],
-      allowUnnamed ? undefined : { names: false, codes: codes?.length !== 0 },
+      codes?.length !== 0,
+      allowUnnamed,
     ),
     ...codeArgument,
   });
@@ -1445,6 +1555,7 @@ function updateTexts(left: Left) {
     lock_handle: `The lock handle of the object (for a class include, of the class): the write is sent under it.${when(ownLocks.length > 0, ` Required, except for ${listed(ownLocks)}, whose update takes its own locks.`)}`,
     source_code: `The content written: the source${when(metadata.length > 0, `, or for ${listed(metadata)} the whole metadata document`)}.`,
     ddl_code: `Complete DDL source code (for ${left.of<UpdateMember>(['TABLE', 'STRUCTURE']).join('/')} update).`,
+    implementation_code: `Behavior implementation methods source code.${when(left.has('CLASS'), ' The main source of the behavior pool is written as CLASS.')}`,
     test_class_source: `ABAP source of the local test classes (${listed(left.of<UpdateMember>(['UNIT_TEST', 'CDS_UNIT_TEST']))} update).`,
   };
 }
@@ -2528,8 +2639,18 @@ export const COMPACT_LOCK_TAKES = takesOf<
 /** HandlerLock's fields for `members`, before its rule. */
 function lockObject<const M extends readonly LockMember[]>(members: M) {
   const lifecycle = lifecycleObjectSchema(members);
+  // Both members lock the one class: said where both are left.
+  const pool =
+    members.some((member) => member === 'BEHAVIOR_IMPLEMENTATION') &&
+    members.some((member) => member === 'CLASS');
+  const typeWords = `Object type. ${supported(members)}`;
   const properties = {
     ...lifecycle,
+    object_type: lifecycle.object_type.describe(
+      pool
+        ? `${typeWords} The lock of a BEHAVIOR_IMPLEMENTATION is that of its CLASS.`
+        : typeWords,
+    ),
     // A function include is named alone, its group beside it.
     object_name: members.some((member) => member === 'FUNCTION_INCLUDE')
       ? lifecycle.object_name.describe(
@@ -3065,7 +3186,7 @@ function systemProperties(
         said(actions, {
           search_object: "object name or mask (e.g. 'MARA*').",
           where_used:
-            "name of the object (with object_type), a function module as 'GROUP|FM_NAME' or its name alone.",
+            "name of the object (with object_type), a function module as 'GROUP|FM_NAME' or its name alone; a use by a name held in a variable is not listed.",
         }),
       ),
     object_type: z

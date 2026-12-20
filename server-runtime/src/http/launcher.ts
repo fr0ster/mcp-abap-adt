@@ -221,8 +221,8 @@ export async function launch(
     deps.exit(1);
     return undefined;
   }
-  // --set and --profile, resolved once: an unknown profile, a task the set
-  // cannot carry out, or one that leaves the set no tool stops the start.
+  // --set and --profile, resolved once: an unknown profile, or one that
+  // leaves the set no tool, stops the start.
   const start = launcherStart(
     config,
     toolSet,
@@ -310,17 +310,14 @@ export async function launch(
     resourceProviders: launcherResourceProviders(config),
     // The operation prompts only with --tool-prompts=on.
     toolPrompts: config.toolPrompts === true,
-    // Under a profile, only its page's prompts of the catalog.
+    // Under a profile, only its prompts of the catalog.
     ...(start.prompts !== undefined && { providerPrompts: start.prompts }),
-    startPage: start.startPage,
+    profile: start.profile,
     // UseProfile and choose-profile, within the launch's bound.
     profileRules,
     // The own prompts beside them, read from the store at each request.
     ...(resources.own !== undefined && {
-      ownPrompts: new OwnPromptsHost({
-        store: resources.own.store,
-        profileInUse: start.profile,
-      }),
+      ownPrompts: new OwnPromptsHost({ store: resources.own.store }),
     }),
     ...(start.profileSwitch !== undefined && {
       profileSwitch: start.profileSwitch,

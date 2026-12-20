@@ -1,0 +1,1452 @@
+/**
+ * The profiles made from use cases and clusters (`src/makeProfiles.ts`):
+ * the committed lists are what the sources make, every tool of both families
+ * has its place in the clusters, every example call fits its tool's
+ * registered schema, and each rule of the making refuses what breaks it.
+ *
+ * Runs in the unit suite: nothing leaves the process.
+ */
+import assert from 'node:assert/strict';
+import { afterEach, describe, it } from 'node:test';
+import { COMPACT_ACTIVATE_ROUTES } from '@mcp-abap-adt/lib/compact-shared';
+import { toolFields } from '@mcp-abap-adt/lib/embeddable';
+import { toolFamily } from '../../../scripts/lib/toolFamilies';
+import { silentLogger } from '../../../src/__tests__/helpers/lowToCompact';
+import { setSystemContext } from '../../../src/__tests__/helpers/processSystemContext';
+import { recordingConnection } from '../../../src/__tests__/helpers/recordingConnection';
+import { registryOf } from '../../../src/__tests__/helpers/tinySets';
+import { toolAccess } from '../../../src/lib/access/toolAccess';
+import {
+  profileOffers,
+  toolProfileOf,
+} from '../../../src/lib/access/toolProfile';
+import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
+import {
+  argumentsRefusalOf,
+  type ToolDefinition,
+} from '../../../src/lib/handlers/interfaces';
+import { noConnectionContext } from '../../../src/lib/handlers/registry/expositionRegistry';
+import { declareSystemKind } from '../../../src/lib/systemKind';
+import { COMPACT_CLUSTERS } from '../clusters/compact';
+import { CORE_CLUSTERS } from '../clusters/core';
+import type { FamilyClusters } from '../clusters/types';
+import {
+  checkCalls,
+  checkClusters,
+  checkWhole,
+  type Family,
+  grantOf,
+  makeProfile,
+  makeProfiles,
+  uncalledMembers,
+} from '../makeProfiles';
+import type { UseCaseProfile } from '../profileNames';
+import { PROFILE_PIECES } from '../profilePieces';
+import { servedTools } from '../profiles';
+import { SHIPPED_USE_CASES } from '../useCases';
+import type { UseCase, UseCaseCall } from '../useCases/types';
+import { compactSet, TOOL_SETS, viewOf } from './views';
+
+afterEach(() => {
+  resetProcessLatchForTests();
+  setSystemContext({ responsible: undefined });
+});
+
+const SYSTEM_KINDS = ['onprem', 'cloud'] as const;
+
+const DEVELOPMENT = SHIPPED_USE_CASES.filter(
+  ({ group }) => group === 'development',
+);
+
+const SUPPORT = SHIPPED_USE_CASES.filter(({ group }) => group === 'support');
+
+const REGENERATE =
+  'guides/src/profilePieces.ts differs from its sources: run `npm run pieces:generate` and commit the result';
+
+const FAMILIES = [
+  { name: 'core', family: toolFamily('core'), clusters: CORE_CLUSTERS },
+  {
+    name: 'compact',
+    family: toolFamily('compact'),
+    clusters: COMPACT_CLUSTERS,
+  },
+] as const;
+const [CORE, COMPACT] = FAMILIES;
+
+/** A use case of `group` with `calls` in the family `name` and none in the other. */
+function useCaseOf(
+  group: UseCaseProfile,
+  name: Family,
+  calls: readonly UseCaseCall[],
+): UseCase {
+  return {
+    name: 'a-test-goal',
+    title: 'A test goal',
+    group,
+    task: 'Reach the goal.',
+    arguments: [],
+    core: name === 'core' ? calls : [],
+    compact: name === 'compact' ? calls : [],
+  };
+}
+
+/** The profile of `group` made from one use case with `calls`. */
+function madeOf(
+  of: (typeof FAMILIES)[number],
+  group: UseCaseProfile,
+  calls: readonly UseCaseCall[],
+): readonly string[] {
+  const made = makeProfile(
+    of.family,
+    of.clusters,
+    [useCaseOf(group, of.name, calls)],
+    group,
+  );
+  assert.ok(made);
+  return made;
+}
+
+/** What `definition` refuses of `call`, on each kind of system the call is for. */
+function argumentFaults(
+  useCase: UseCase,
+  { tool, args, system }: UseCaseCall,
+  definition: ToolDefinition | undefined,
+): readonly string[] {
+  assert.ok(definition, `${useCase.name}: ${tool}`);
+  const systems = system === undefined ? SYSTEM_KINDS : [system];
+  return systems.flatMap((variant) => {
+    const refusal = argumentsRefusalOf(definition, { ...args }, variant);
+    return refusal === undefined
+      ? []
+      : [
+          `${useCase.name}: ${tool} on ${variant} ${JSON.stringify(args)}: ${JSON.stringify(refusal)}`,
+        ];
+  });
+}
+
+/** A read of a table: what a compact profile that activates needs to read the run's result. */
+const READ_TABLE: UseCaseCall = {
+  tool: 'HandlerGet',
+  args: { object_type: 'TABLE', table_name: 'ZDEMO_TAB' },
+};
+
+/** What `run` fails with. */
+function failureOf(run: () => unknown): string {
+  try {
+    run();
+  } catch (error) {
+    assert.ok(error instanceof Error);
+    return error.message;
+  }
+  assert.fail('nothing was refused');
+}
+
+describe('the committed profiles', () => {
+  for (const { name, family, clusters } of FAMILIES) {
+    it(`${name}: are what the use cases and clusters make`, () => {
+      assert.deepEqual(
+        PROFILE_PIECES[name],
+        makeProfiles(family, clusters, SHIPPED_USE_CASES),
+        REGENERATE,
+      );
+    });
+
+    it(`${name}: analysis holds reads alone`, () => {
+      const analysis = PROFILE_PIECES[name].analysis;
+      assert.ok(analysis);
+      assert.deepEqual(
+        analysis.filter((member) => !family.reads.has(member)),
+        [],
+      );
+    });
+  }
+});
+
+describe('the shipped use cases', () => {
+  it('are the 10 of analysis, the 9 of development and the 5 of support, each with a name of its own and calls on both families', () => {
+    assert.equal(
+      SHIPPED_USE_CASES.filter(({ group }) => group === 'analysis').length,
+      10,
+    );
+    assert.deepEqual(
+      DEVELOPMENT.map(({ name }) => name),
+      [
+        'write-code',
+        'build-data-model',
+        'build-service',
+        'test-code',
+        'fix-findings',
+        'prepare-transport',
+        'restore-version',
+        'delete-objects',
+        'use-abapgit',
+      ],
+    );
+    assert.deepEqual(
+      SUPPORT.map(({ name }) => name),
+      [
+        'analyze-dump',
+        'analyze-execution',
+        'analyze-failing-request',
+        'find-message-origin',
+        'find-missing-authorization',
+      ],
+    );
+    assert.equal(
+      new Set(SHIPPED_USE_CASES.map(({ name }) => name)).size,
+      SHIPPED_USE_CASES.length,
+    );
+    for (const { name, core, compact } of SHIPPED_USE_CASES) {
+      assert.ok(core.length > 0 && compact.length > 0, name);
+    }
+  });
+
+  for (const { name } of FAMILIES) {
+    for (const [served, transport] of [name, `${name}-ro`].flatMap((set) =>
+      (['stdio', 'http'] as const).map((each) => [set, each] as const),
+    )) {
+      it(`${served}, ${transport}: every call's arguments pass its tool's registered schema on each kind of system it is for`, () => {
+        const set = TOOL_SETS[served];
+        assert.ok(set);
+        const definitions = new Map<string, ToolDefinition>();
+        for (const group of registryOf(set, transport, {
+          dataTools: true,
+        }).getHandlerGroups()) {
+          for (const { toolDefinition } of group.getHandlers()) {
+            definitions.set(toolDefinition.name, toolDefinition);
+          }
+        }
+        assert.deepEqual(
+          SHIPPED_USE_CASES.filter(
+            // The set ro serves the reads, and analysis is made of them.
+            ({ group }) => served === name || group === 'analysis',
+          ).flatMap((useCase) =>
+            useCase[name].flatMap((call) =>
+              argumentFaults(useCase, call, definitions.get(call.tool)),
+            ),
+          ),
+          [],
+        );
+        // A call only one kind of system takes is refused where it does not say so.
+        const history: UseCaseCall =
+          name === 'core'
+            ? {
+                tool: 'GetObjectVersions',
+                args: { object_type: 'include', object_name: 'ZDEMO_F01' },
+              }
+            : {
+                tool: 'HandlerVersionHistory',
+                args: {
+                  action: 'list',
+                  object_type: 'include',
+                  object_name: 'ZDEMO_F01',
+                },
+              };
+        const definition = definitions.get(history.tool);
+        const useCase = useCaseOf('analysis', name, [history]);
+        const [fault, ...more] = argumentFaults(useCase, history, definition);
+        assert.deepEqual(more, []);
+        assert.ok(
+          fault?.startsWith(`a-test-goal: ${history.tool} on cloud`),
+          fault,
+        );
+        assert.deepEqual(
+          argumentFaults(useCase, { ...history, system: 'onprem' }, definition),
+          [],
+        );
+      });
+    }
+  }
+
+  /** What its server gives a call beside the connection: the debugger, the held locks, abapGit's admission. */
+  const beside = (tool: string): boolean =>
+    tool.includes('Debug') ||
+    tool.includes('AbapGit') ||
+    tool === 'HandlerLock';
+
+  /** Whether `value` holds a placeholder, `<…>`, at any depth. */
+  const placeholder = (value: unknown): boolean =>
+    JSON.stringify(value).includes('"<');
+
+  for (const { name } of FAMILIES) {
+    it(`${name}: every call without a placeholder is sent to the system, each object by its own name`, async () => {
+      setSystemContext({ responsible: 'DEVELOPER' });
+      const set = TOOL_SETS[name];
+      assert.ok(set);
+      const entries = new Map(
+        registryOf(set, 'http', { dataTools: true })
+          .getHandlerGroups()
+          .flatMap((group) => group.getHandlers())
+          .map((entry) => [entry.toolDefinition.name, entry] as const),
+      );
+      const faults: string[] = [];
+      let sent = 0;
+      for (const useCase of SHIPPED_USE_CASES) {
+        for (const { tool, args, system } of useCase[name]) {
+          if (placeholder(args) || beside(tool)) continue;
+          const connection = recordingConnection();
+          declareSystemKind(connection, system ?? 'onprem');
+          const entry = entries.get(tool);
+          assert.ok(entry, tool);
+          await entry
+            .call({ connection, logger: silentLogger }, { ...args })
+            .catch(() => undefined);
+          const asked = connection.requests.map((request) =>
+            decodeURIComponent(
+              `${request.url} ${JSON.stringify(request.params ?? null)}`,
+            ),
+          );
+          if (asked.length === 0 || asked.some((each) => each.includes('|'))) {
+            faults.push(
+              `${useCase.name}: ${tool} ${JSON.stringify(args)}: ${asked.join('; ')}`,
+            );
+          }
+          sent += asked.length;
+        }
+      }
+      assert.deepEqual(faults, []);
+      assert.ok(sent > 100, `${sent} requests`);
+    });
+  }
+
+  it('state what their prompts take: each argument once, one at least, none of `oneOf` required', () => {
+    for (const { name, arguments: taken, oneOf } of SHIPPED_USE_CASES) {
+      const names = taken.map((argument) => argument.name);
+      assert.ok(names.length > 0, name);
+      assert.equal(new Set(names).size, names.length, name);
+      for (const { description } of taken) assert.ok(description.length > 0);
+      const required = taken.filter((argument) => argument.required);
+      // A prompt with nothing given would have no goal.
+      assert.ok(required.length > 0 || (oneOf?.length ?? 0) > 1, name);
+      for (const each of oneOf ?? []) {
+        assert.ok(names.includes(each), `${name}: ${each}`);
+        assert.ok(
+          required.every((argument) => argument.name !== each),
+          `${name}: ${each}`,
+        );
+      }
+    }
+  });
+
+  it('call a tool once, and again on compact only with a value of its own', () => {
+    for (const { name: family, family: tools } of FAMILIES) {
+      for (const useCase of SHIPPED_USE_CASES) {
+        const grants = useCase[family].map((call) =>
+          grantOf(tools, useCase, call),
+        );
+        assert.equal(
+          new Set(grants).size,
+          grants.length,
+          `${family}: ${useCase.name}`,
+        );
+      }
+    }
+  });
+});
+
+describe('the use cases of development', () => {
+  /** The grants its use cases call in the family, a script's calls apart. */
+  const called = (
+    { name, family }: (typeof FAMILIES)[number],
+    useCase: UseCase,
+  ): ReadonlySet<string> =>
+    new Set(
+      useCase[name]
+        .filter(({ inScript }) => inScript !== true)
+        .map((call) => grantOf(family, useCase, call)),
+    );
+  const profileOf = (name: Family): readonly string[] => {
+    const made = PROFILE_PIECES[name].development;
+    assert.ok(made);
+    return made;
+  };
+
+  it('writing code, building a data model and a service are asked for in words, the object and the package as wished', () => {
+    for (const { name, arguments: taken } of DEVELOPMENT.slice(0, 3)) {
+      assert.deepEqual(
+        taken.map((argument) => [argument.name, argument.required]),
+        [
+          ['request', true],
+          ['object', false],
+          ['package', false],
+        ],
+        name,
+      );
+    }
+  });
+
+  it('a deletion and abapGit go by script, and no other use case grants their writes', () => {
+    for (const useCase of DEVELOPMENT) {
+      const byScript = ['delete-objects', 'use-abapgit'].includes(useCase.name);
+      for (const { name } of FAMILIES) {
+        if (byScript) {
+          assert.ok(
+            useCase[name].every(({ inScript }) => inScript === true),
+            `${name}: ${useCase.name}`,
+          );
+        }
+      }
+    }
+    for (const { name } of FAMILIES) {
+      assert.deepEqual(
+        profileOf(name).filter(
+          (grant) =>
+            grant.startsWith('Delete') ||
+            grant.startsWith('HandlerDelet') ||
+            grant.includes('AbapGit'),
+        ),
+        [],
+        name,
+      );
+    }
+  });
+
+  for (const of of FAMILIES) {
+    const core = of.name === 'core';
+
+    it(`${of.name}: what runs the code written has the debugger beside it`, () => {
+      const [runs, debug] = core
+        ? [
+            ['RuntimeRunClass', 'RunAbapUnit'],
+            ['DebugStartListener', 'DebugGetVariables', 'DebugStep'],
+          ]
+        : [
+            ['HandlerProfileRun', 'HandlerUnitTestRun'],
+            [
+              'HandlerDebugSession.listen',
+              'HandlerDebugMaintain.getVariables',
+              'HandlerDebugStep.stepOver',
+            ],
+          ];
+      const running = DEVELOPMENT.filter((useCase) => {
+        const grants = called(of, useCase);
+        return runs.some((run) => grants.has(run));
+      });
+      assert.ok(running.length > 0);
+      for (const useCase of running) {
+        const grants = called(of, useCase);
+        for (const tool of debug) {
+          assert.ok(grants.has(tool), `${useCase.name}: ${tool}`);
+        }
+      }
+    });
+
+    it(`${of.name}: what it changes it reads, by the same kind`, () => {
+      const made = profileOf(of.name);
+      const reads = made.flatMap((grant) => {
+        if (grant.startsWith('HandlerUpdatePartial.')) {
+          return [grant.replace('HandlerUpdatePartial', 'HandlerGetPartial')];
+        }
+        if (grant.startsWith('HandlerUpdate.')) {
+          return [grant.replace('HandlerUpdate', 'HandlerGet')];
+        }
+        return grant.startsWith('Update')
+          ? [grant.replace('Update', 'Get')]
+          : [];
+      });
+      assert.ok(reads.length > 20);
+      assert.deepEqual(
+        reads.filter((read) => !made.includes(read)),
+        [],
+      );
+    });
+
+    it(`${of.name}: holds what its clusters missed`, () => {
+      const made = profileOf(of.name);
+      assert.deepEqual(
+        (core
+          ? [
+              'CheckMetadataExtension',
+              'CheckTableType',
+              'CheckDataElement',
+              'CheckDomain',
+              'DebugDeleteBreakpoint',
+            ]
+          : [
+              'HandlerUpdate.LOCAL_MACROS',
+              'HandlerUpdatePartial.INTERFACE',
+              'HandlerUpdatePartial.FUNCTION_MODULE',
+              'HandlerCheckRun.METADATA_EXTENSION',
+              'HandlerCheckRun.FUNCTION_GROUP',
+              'HandlerActivate.BEHAVIOR_IMPLEMENTATION',
+            ]
+        ).filter((grant) => !made.includes(grant)),
+        [],
+      );
+    });
+
+    it(`${of.name}: under ro it reads, runs, tests, checks and debugs, and locks nothing`, async () => {
+      const ro = TOOL_SETS[`${of.name}-ro`];
+      assert.ok(ro);
+      for (const transport of ['stdio', 'http'] as const) {
+        const under = servedTools(
+          await viewOf(ro, { transport }),
+          profileOf(of.name),
+        );
+        assert.deepEqual(
+          under.filter((grant) => !of.family.underRo.has(grant)),
+          [],
+        );
+        assert.deepEqual(
+          under.filter((grant) => grant.startsWith('HandlerLock')),
+          [],
+        );
+        for (const kept of core
+          ? [
+              'GetClass',
+              'RuntimeRunClass',
+              'RunAbapUnit',
+              'GetUnitTestResult',
+              'RunATC',
+              'GetATCFindings',
+              'DebugStartListener',
+              'DebugStop',
+            ]
+          : [
+              'HandlerGet.CLASS',
+              'HandlerProfileRun',
+              'HandlerUnitTestRun',
+              'HandlerUnitTestResult',
+              'HandlerSystem.atc_run',
+              'HandlerSystem.atc_findings',
+              'HandlerDebugSession.listen',
+              'HandlerDebugSession.end',
+            ]) {
+          assert.ok(under.includes(kept), `${transport}: ${kept}`);
+        }
+      }
+    });
+  }
+
+  it('compact: a use case that activates, by its own call or by what its write brings, reads the result of the run', () => {
+    let activating = 0;
+    for (const useCase of DEVELOPMENT) {
+      const { name, compact } = useCase;
+      const called = compact
+        .filter(({ inScript }) => inScript !== true)
+        .map((call) => grantOf(COMPACT.family, useCase, call));
+      const held = COMPACT.clusters.clusters
+        .filter(({ members }) => members.some((each) => called.includes(each)))
+        .flatMap(({ members }) => members);
+      if (
+        ![...called, ...held].some((each) => each.startsWith('HandlerActivate'))
+      ) {
+        continue;
+      }
+      activating += 1;
+      assert.ok(
+        compact.some(
+          ({ tool, args }) =>
+            tool === 'HandlerGet' && args.part === 'activation_results',
+        ),
+        name,
+      );
+    }
+    assert.ok(activating >= 4);
+  });
+});
+
+describe('the use cases of support', () => {
+  it('take what the fault is known by, and the purpose where the task alone is no goal', () => {
+    assert.deepEqual(
+      SUPPORT.map(({ name, arguments: taken }) => [
+        name,
+        taken.filter(({ required }) => required).map((each) => each.name),
+        taken.some((each) => each.name === 'purpose'),
+      ]),
+      [
+        ['analyze-dump', ['dump'], true],
+        ['analyze-execution', ['purpose'], true],
+        ['analyze-failing-request', ['service'], true],
+        ['find-message-origin', ['message'], true],
+        ['find-missing-authorization', ['object'], false],
+      ],
+    );
+  });
+
+  for (const { name, clusters, family } of FAMILIES) {
+    const core = name === 'core';
+    const grants = new Set(PROFILE_PIECES[name].support);
+
+    it(`${name}: every one has the debugger, and the profile what no other holds`, () => {
+      const stop = core ? 'DebugStartListener' : 'HandlerDebugSession.listen';
+      for (const useCase of SUPPORT) {
+        assert.ok(
+          useCase[name].some((call) => grantOf(family, useCase, call) === stop),
+          useCase.name,
+        );
+      }
+      for (const member of clusters.supportOnly) {
+        assert.ok(grants.has(member), member);
+      }
+    });
+
+    it(`${name}: memory and AMDP go by script, named and not granted`, () => {
+      const scripted = SUPPORT.flatMap((useCase) =>
+        useCase[name]
+          .filter(({ inScript }) => inScript === true)
+          .map((call) => grantOf(family, useCase, call)),
+      );
+      for (const member of core
+        ? ['MemorySnapshotDelta', 'AmdpDebugGetTable']
+        : [
+            'HandlerDebugMaintain.createMemorySnapshot',
+            'HandlerDebugMaintain.getDataPreview',
+          ]) {
+        assert.ok(scripted.includes(member), member);
+      }
+      assert.deepEqual(
+        scripted.filter((member) => grants.has(member)),
+        [],
+      );
+    });
+
+    it(`${name}: it runs and traces what it examines, and holds no write`, () => {
+      for (const member of core
+        ? [
+            'RuntimeRunClass',
+            'RuntimeRunProgram',
+            'RuntimeAnalyzeProfilerTrace',
+            'RuntimeGetGatewayErrorLog',
+          ]
+        : [
+            'HandlerProfileSchedule',
+            'HandlerProfileRun',
+            'HandlerProfileView',
+            'HandlerDumpView',
+          ]) {
+        assert.ok(grants.has(member), member);
+      }
+      assert.deepEqual(
+        [...grants].filter((member) => !family.underRo.has(member)),
+        [],
+      );
+    });
+  }
+});
+
+describe('what compact development writes it activates', () => {
+  /** The code each kind is activated by beside the ones its name stands for. */
+  const BESIDE: Readonly<Record<string, readonly string[]>> = {
+    // SAP regenerates the main program when an include of the group changes.
+    FUNCTION_INCLUDE: ['FUGR/I', 'FUGR/F'],
+    // Written under the lock of the class, the settings under the table's.
+    TABLE_SETTINGS: ['TABL/DT'],
+  };
+  const madeCompactDevelopment = (): readonly string[] => {
+    const made = PROFILE_PIECES.compact.development;
+    assert.ok(made);
+    return made;
+  };
+  const codes = new Map<string, string>(
+    Object.entries(COMPACT_ACTIVATE_ROUTES),
+  );
+
+  for (const variant of SYSTEM_KINDS) {
+    it(`${variant}: the list with the codes of every kind it locks is taken`, () => {
+      const launch = COMPACT.family.launches.find(
+        ({ set, systemType }) => set === 'rw' && systemType === variant,
+      );
+      assert.ok(launch);
+      const allow = madeCompactDevelopment().filter((each) =>
+        launch.members.has(each),
+      );
+      const locked = allow
+        .filter((each) => each.startsWith('HandlerLock.'))
+        .map((each) => each.slice('HandlerLock.'.length));
+      assert.ok(locked.includes('FUNCTION_INCLUDE'));
+      for (const kind of locked) {
+        const opened = BESIDE[kind] ?? [codes.get(kind) ?? kind];
+        for (const code of opened) {
+          assert.ok(
+            profileOffers({ allow }, 'HandlerActivate', code),
+            `${kind}: ${code}`,
+          );
+        }
+      }
+    });
+
+    it(`${variant}: an include of a function group goes out with the main program and the group`, async () => {
+      const profile = toolProfileOf(
+        'development',
+        { allow: madeCompactDevelopment() },
+        'a test',
+      );
+      const entry = toolAccess([], {}, { profile })
+        .forModel(
+          compactSet.groups(noConnectionContext(), 'stdio', {
+            dataTools: true,
+          }),
+        )
+        .flatMap((group) => group.getHandlers())
+        .find(
+          ({ toolDefinition }) => toolDefinition.name === 'HandlerActivate',
+        );
+      assert.ok(entry);
+      const connection = recordingConnection([
+        {
+          status: 202,
+          headers: { location: '/sap/bc/adt/activation/runs/RUN0001' },
+        },
+      ]);
+      declareSystemKind(connection, variant);
+      await entry.call(
+        { connection, logger: silentLogger },
+        {
+          objects: [
+            { name: 'LZDEMOT99', type: 'FUGR/I', parentName: 'ZDEMO' },
+            { name: 'ZDEMO', type: 'FUGR/F' },
+            { name: 'SAPLZDEMO', type: 'FUGR/I', parentName: 'ZDEMO' },
+          ],
+        },
+      );
+      const sent = connection.requests.find(({ method }) => method === 'POST');
+      const body = String(sent?.data).toLowerCase();
+      for (const address of [
+        '/functions/groups/zdemo/includes/lzdemot99"',
+        '/functions/groups/zdemo/includes/saplzdemo"',
+        '/functions/groups/zdemo"',
+      ]) {
+        assert.ok(body.includes(address), `${address} in ${body}`);
+      }
+    });
+  }
+});
+
+describe('the clusters', () => {
+  for (const { name, family, clusters } of FAMILIES) {
+    it(`${name}: every tool is in one cluster or stands alone`, () => {
+      checkClusters(family, clusters);
+    });
+
+    it(`${name}: a new tool in neither is refused by its name`, () => {
+      const withNew = {
+        ...family,
+        members: new Set([...family.members, 'ReadSomethingNew']),
+      };
+      assert.equal(
+        failureOf(() => checkClusters(withNew, clusters)),
+        `ReadSomethingNew of ${name} is in no cluster and not among the tools alone`,
+      );
+    });
+
+    it(`${name}: a tool in two places is refused with both`, () => {
+      const [first] = clusters.clusters;
+      const [member] = first?.members ?? [];
+      assert.ok(first && member);
+      const twice: FamilyClusters = {
+        ...clusters,
+        clusters: [
+          ...clusters.clusters,
+          {
+            name: 'twice',
+            members: [member],
+            writes: family.underRo.has(member) ? [] : [member],
+          },
+        ],
+      };
+      assert.equal(
+        failureOf(() => checkClusters(family, twice)),
+        `${member} is in two places: the cluster ${first.name} and the cluster twice`,
+      );
+      assert.equal(
+        failureOf(() =>
+          checkClusters(family, {
+            ...clusters,
+            alone: [...clusters.alone, member],
+          }),
+        ),
+        `${member} is in two places: the cluster ${first.name} and the tools alone`,
+      );
+    });
+
+    it(`${name}: a name the family has not is refused`, () => {
+      assert.equal(
+        failureOf(() =>
+          checkClusters(family, {
+            ...clusters,
+            alone: [...clusters.alone, 'NoSuchTool'],
+          }),
+        ),
+        `the tools alone names NoSuchTool, which ${name} has not`,
+      );
+    });
+
+    it(`${name}: the writes of a cluster are what the set ro leaves out`, () => {
+      const [first, ...others] = clusters.clusters;
+      const [write] = first?.writes ?? [];
+      const read = first?.members.find(
+        (member) => first.writes?.includes(member) === false,
+      );
+      assert.ok(first && write && read);
+      const faults = failureOf(() =>
+        checkClusters(family, {
+          ...clusters,
+          clusters: [
+            {
+              ...first,
+              writes: [
+                ...(first.writes ?? []).filter((each) => each !== write),
+                read,
+              ],
+            },
+            ...others,
+          ],
+        }),
+      );
+      assert.ok(
+        faults.includes(
+          `the cluster ${first.name} has not ${write} among its writes, and the set ro does not serve it`,
+        ),
+        faults,
+      );
+      assert.ok(
+        faults.includes(
+          `the cluster ${first.name} has ${read} among its writes, and the set ro serves it`,
+        ),
+        faults,
+      );
+    });
+  }
+});
+
+describe('a cluster on each launch', () => {
+  const program = COMPACT.clusters.clusters.find(
+    ({ name }) => name === 'change-program',
+  );
+  const withProgram = (
+    changed: Partial<(typeof COMPACT_CLUSTERS.clusters)[number]>,
+  ): FamilyClusters => ({
+    ...COMPACT.clusters,
+    clusters: COMPACT.clusters.clusters.map((cluster) =>
+      cluster === program ? { ...cluster, ...changed } : cluster,
+    ),
+  });
+
+  it('is refused where one kind of system serves a part of it and the cluster does not say so', () => {
+    assert.ok(program?.onprem);
+    const silent = withProgram({ onprem: [] });
+    assert.equal(
+      failureOf(() => checkClusters(COMPACT.family, silent)),
+      `the cluster change-program is served in part on cloud stdio rw, cloud http rw; missing: ${program.onprem.join(', ')}`,
+    );
+    // A profile would be left the same part there.
+    assert.equal(
+      failureOf(() =>
+        checkWhole(COMPACT.family, silent, 'development', program.members),
+      ),
+      `the profile development holds a part of the cluster change-program of compact on cloud stdio rw, cloud http rw; missing: ${program.onprem.join(', ')}`,
+    );
+    checkWhole(
+      COMPACT.family,
+      COMPACT.clusters,
+      'development',
+      program.members,
+    );
+  });
+
+  it('is refused where it calls a member on-premise that cloud serves', () => {
+    assert.ok(program?.onprem);
+    assert.equal(
+      failureOf(() =>
+        checkClusters(COMPACT.family, withProgram({ onprem: program.members })),
+      ),
+      'the cluster change-program has HandlerCheckRun.PROGRAM among its onprem, and cloud serves it',
+    );
+  });
+
+  it('the settings of a table come with its activation', () => {
+    assert.deepEqual(
+      madeOf(COMPACT, 'development', [
+        {
+          tool: 'HandlerUpdate',
+          args: { object_type: 'TABLE_SETTINGS', table_name: 'ZDEMO_TAB' },
+        },
+        READ_TABLE,
+      ]),
+      [
+        'HandlerActivate.TABLE',
+        'HandlerCheckRun.TABLE',
+        'HandlerGet.TABLE',
+        'HandlerLock.TABLE',
+        'HandlerLock.TABLE_SETTINGS',
+        'HandlerUpdate.TABLE',
+        'HandlerUpdate.TABLE_SETTINGS',
+      ],
+    );
+  });
+});
+
+describe('a legacy system', () => {
+  for (const { name, family } of FAMILIES) {
+    it(`${name}: is a launch, serving fewer tools, and a call missing there is no fault`, () => {
+      const legacy = family.launches.filter(
+        ({ systemType }) => systemType === 'legacy',
+      );
+      assert.equal(legacy.length, 4);
+      const read = name === 'core' ? 'GetClass' : 'HandlerGet.CLASS';
+      assert.ok(legacy.every(({ members }) => !members.has(read)));
+      checkCalls(family, SHIPPED_USE_CASES);
+    });
+
+    it(`${name}: a cluster served in part there is refused`, () => {
+      const cluster = { name: 'half', members: ['ReadResource'] };
+      const read = name === 'core' ? 'GetClass' : 'HandlerGet.CLASS';
+      assert.equal(
+        failureOf(() =>
+          checkWhole(
+            family,
+            {
+              clusters: [{ ...cluster, members: ['ReadResource', read] }],
+              alone: [],
+              supportOnly: [],
+              runs: [],
+            },
+            'analysis',
+            ['ReadResource', read],
+          ),
+        ),
+        `the profile analysis holds a part of the cluster half of ${name} on legacy stdio rw, legacy http rw, legacy stdio ro, legacy http ro; missing: ${read}`,
+      );
+    });
+  }
+});
+
+describe('a call on each launch', () => {
+  it('of analysis is asked under the set ro too', () => {
+    const activate: UseCaseCall = { tool: 'ActivateClass', args: {} };
+    assert.equal(
+      failureOf(() =>
+        checkCalls(CORE.family, [useCaseOf('analysis', 'core', [activate])]),
+      ),
+      'the use case a-test-goal calls ActivateClass, which is not served on onprem stdio ro, cloud stdio ro, onprem http ro, cloud http ro',
+    );
+    checkCalls(CORE.family, [useCaseOf('development', 'core', [activate])]);
+  });
+
+  it('is refused where a kind of system does not serve it and it does not say so', () => {
+    const lock: UseCaseCall = {
+      tool: 'HandlerLock',
+      args: { object_type: 'PROGRAM', object_name: 'ZDEMO' },
+    };
+    const made = (call: UseCaseCall) => () =>
+      makeProfiles(COMPACT.family, COMPACT.clusters, [
+        useCaseOf('development', 'compact', [call, READ_TABLE]),
+      ]);
+    assert.equal(
+      failureOf(made(lock)),
+      'the use case a-test-goal calls HandlerLock.PROGRAM, which is not served on cloud stdio rw, cloud http rw',
+    );
+    assert.ok(made({ ...lock, system: 'onprem' })());
+  });
+});
+
+describe('a compact call that names no value of its tool', () => {
+  const RESULT: UseCaseCall = {
+    tool: 'HandlerGet',
+    args: { part: 'activation_results', run_id: 'RUN1' },
+  };
+  const LIST: UseCaseCall = {
+    tool: 'HandlerActivate',
+    args: { objects: [{ name: 'ZDEMO_TAB', type: 'TABL/DT' }] },
+  };
+  const UPDATE: UseCaseCall = {
+    tool: 'HandlerUpdate',
+    args: { object_type: 'TABLE', table_name: 'ZDEMO_TAB' },
+  };
+
+  it('is accepted, and grants nothing beside the values the profile holds', () => {
+    assert.deepEqual(
+      madeOf(COMPACT, 'development', [UPDATE, READ_TABLE, LIST, RESULT]),
+      madeOf(COMPACT, 'development', [UPDATE, READ_TABLE]),
+    );
+    checkCalls(COMPACT.family, [
+      useCaseOf('development', 'compact', [LIST, RESULT]),
+    ]);
+  });
+
+  it('is refused where the profile holds no value of the tool', () => {
+    assert.equal(
+      failureOf(() => madeOf(COMPACT, 'development', [RESULT])),
+      'the use case a-test-goal calls HandlerGet with no value, and development holds no value of it',
+    );
+  });
+
+  it('is refused where it names an ADT code the profile does not open, with the code', () => {
+    const list = (type: string, system?: 'onprem'): UseCaseCall => ({
+      tool: 'HandlerActivate',
+      args: {
+        objects: [
+          { name: 'ZDEMO_TAB', type: 'TABL/DT' },
+          { name: 'ZDEMO', type },
+        ],
+      },
+      ...(system === undefined ? {} : { system }),
+    });
+    const single: UseCaseCall = {
+      tool: 'HandlerActivate',
+      args: { object_name: 'ZCL_DEMO', object_adt_type: 'CLAS/OC' },
+    };
+    const everywhere =
+      'onprem stdio rw, cloud stdio rw, onprem http rw, cloud http rw';
+    for (const call of [list('CLAS/OC'), single]) {
+      assert.equal(
+        failureOf(() =>
+          madeOf(COMPACT, 'development', [UPDATE, READ_TABLE, call]),
+        ),
+        `the use case a-test-goal calls HandlerActivate for CLAS/OC, which development does not open on ${everywhere}`,
+      );
+    }
+    // A program is activated on premise only, and the call has to say so.
+    const program: UseCaseCall = {
+      tool: 'HandlerUpdate',
+      args: { object_type: 'PROGRAM', program_name: 'ZDEMO' },
+      system: 'onprem',
+    };
+    const calls = [UPDATE, READ_TABLE, program];
+    assert.equal(
+      failureOf(() =>
+        madeOf(COMPACT, 'development', [...calls, list('PROG/P')]),
+      ),
+      'the use case a-test-goal calls HandlerActivate for PROG/P, which development does not open on cloud stdio rw, cloud http rw',
+    );
+    assert.ok(
+      madeOf(COMPACT, 'development', [...calls, list('PROG/P', 'onprem')]),
+    );
+  });
+
+  it('is read as the handler reads it: the list, then the code, then the name', () => {
+    const classes: UseCaseCall = {
+      tool: 'HandlerUpdate',
+      args: { object_type: 'CLASS', class_name: 'ZCL_DEMO' },
+    };
+    const single = { object_name: 'ZCL_DEMO', object_type: 'CLASS' };
+    for (const args of [
+      { ...single, objects: [{ name: 'ZDEMO_DOM', type: 'DOMA/DD' }] },
+      { ...single, object_adt_type: 'DOMA/DD' },
+    ]) {
+      assert.match(
+        failureOf(() =>
+          madeOf(COMPACT, 'development', [
+            UPDATE,
+            READ_TABLE,
+            classes,
+            { tool: 'HandlerActivate', args },
+          ]),
+        ),
+        /HandlerActivate for DOMA\/DD, which development does not open/,
+      );
+      // The name beside them decides nothing, so it grants nothing.
+      assert.match(
+        failureOf(() =>
+          madeOf(COMPACT, 'development', [
+            UPDATE,
+            READ_TABLE,
+            { tool: 'HandlerActivate', args },
+          ]),
+        ),
+        /DOMA\/DD/,
+      );
+    }
+    assert.ok(
+      madeOf(COMPACT, 'development', [
+        UPDATE,
+        READ_TABLE,
+        classes,
+        { tool: 'HandlerActivate', args: { ...single, objects: [] } },
+      ]),
+    );
+  });
+
+  it('is refused where the name of a kind stands in the place of a code', () => {
+    for (const args of [
+      { objects: [{ name: 'ZDEMO_TAB', type: 'TABLE' }] },
+      { object_name: 'ZDEMO_TAB', object_adt_type: 'TABLE' },
+    ]) {
+      assert.equal(
+        failureOf(() =>
+          madeOf(COMPACT, 'development', [
+            UPDATE,
+            READ_TABLE,
+            { tool: 'HandlerActivate', args },
+          ]),
+        ),
+        'the use case a-test-goal calls HandlerActivate for TABLE, which is no ADT code it activates',
+      );
+    }
+  });
+
+  it('an activation without the tool that reads its result is refused', () => {
+    assert.equal(
+      failureOf(() => madeOf(COMPACT, 'development', [UPDATE])),
+      'the profile development holds HandlerActivate and no value of HandlerGet, which reads its result',
+    );
+  });
+
+  it('a server serves both under a profile that holds a value of the tool', async () => {
+    const compact = TOOL_SETS.compact;
+    assert.ok(compact);
+    const view = await viewOf(compact, {
+      profile: toolProfileOf(
+        'mine',
+        { allow: ['HandlerGet.TABLE', 'HandlerActivate.TABLE'] },
+        'a test',
+      ),
+    });
+    for (const [tool, field] of [
+      ['HandlerGet', 'part'],
+      ['HandlerActivate', 'objects'],
+    ] as const) {
+      const listed = view.modelTools.get(tool);
+      assert.ok(listed && toolFields(listed).has(field), tool);
+    }
+  });
+});
+
+describe('interfering with a running program', () => {
+  const CALLS: Readonly<Record<Family, readonly UseCaseCall[]>> = {
+    core: [
+      { tool: 'DebugSetVariable', args: {} },
+      { tool: 'DebugTerminate', args: {} },
+    ],
+    compact: [
+      { tool: 'HandlerDebugMaintain', args: { operation: 'setVariableValue' } },
+      { tool: 'HandlerDebugSession', args: { operation: 'terminateDebuggee' } },
+    ],
+  };
+  for (const of of FAMILIES) {
+    it(`${of.name}: support calls it, development is refused`, () => {
+      const { supportOnly } = of.clusters;
+      assert.deepEqual(madeOf(of, 'support', CALLS[of.name]), [...supportOnly]);
+      for (const [index, call] of CALLS[of.name].entries()) {
+        assert.equal(
+          failureOf(() => madeOf(of, 'development', [call])),
+          `the use case a-test-goal calls ${supportOnly[index]}, which development does not grant: to interfere with a running program belongs to support`,
+        );
+      }
+    });
+
+    it(`${of.name}: a script of development or analysis does not do it either`, () => {
+      const [call] = CALLS[of.name];
+      const [member] = of.clusters.supportOnly;
+      assert.ok(call && member);
+      for (const group of ['development', 'analysis'] as const) {
+        assert.equal(
+          failureOf(() => madeOf(of, group, [{ ...call, inScript: true }])),
+          `the use case a-test-goal calls ${member} in a script, which ${group} does not do: to interfere with a running program belongs to support`,
+        );
+      }
+      assert.deepEqual(
+        madeOf(of, 'support', [{ ...call, inScript: true }]),
+        [],
+      );
+    });
+
+    it(`${of.name}: no cluster brings it to development`, () => {
+      const [member] = of.clusters.supportOnly;
+      assert.ok(member);
+      const read = of.name === 'core' ? 'GetClass' : 'HandlerGet.CLASS';
+      const wide: FamilyClusters = {
+        ...of.clusters,
+        clusters: [{ name: 'too-wide', members: [read, member] }],
+      };
+      assert.equal(
+        failureOf(() =>
+          makeProfile(
+            of.family,
+            wide,
+            [
+              useCaseOf('development', of.name, [
+                of.name === 'core'
+                  ? { tool: 'GetClass', args: {} }
+                  : { tool: 'HandlerGet', args: { object_type: 'CLASS' } },
+              ]),
+            ],
+            'development',
+          ),
+        ),
+        `the use case a-test-goal calls ${read}, whose cluster too-wide brings ${member}, which development does not grant: to interfere with a running program belongs to support`,
+      );
+      const grants = new Set(
+        of.clusters.clusters.flatMap(({ members }) => members),
+      );
+      assert.deepEqual(
+        of.clusters.supportOnly.filter((each) => grants.has(each)),
+        [],
+      );
+    });
+  }
+});
+
+describe('making a profile', () => {
+  it('a call brings its cluster whole, on compact by tool and value', () => {
+    assert.deepEqual(
+      madeOf(CORE, 'development', [
+        { tool: 'UpdateClass', args: { class_name: 'ZCL_DEMO' } },
+        { tool: 'GetProgram', args: { program_name: 'ZDEMO' } },
+      ]),
+      ['CheckClass', 'GetProgram', 'UpdateClass'],
+    );
+    assert.deepEqual(
+      madeOf(COMPACT, 'development', [
+        {
+          tool: 'HandlerUpdate',
+          args: { object_type: 'DDL', ddl_name: 'ZI_DEMO' },
+        },
+        READ_TABLE,
+        {
+          tool: 'HandlerSystem',
+          args: { action: 'search_object', object_name: 'Z*' },
+        },
+      ]),
+      [
+        'HandlerActivate.DDL',
+        'HandlerCheckRun.DDL',
+        'HandlerGet.TABLE',
+        'HandlerLock.DDL',
+        'HandlerSystem.search_object',
+        'HandlerUpdate.DDL',
+      ],
+    );
+  });
+
+  it('analysis and support leave the writing part of a cluster out', () => {
+    for (const group of ['analysis', 'support'] as const) {
+      assert.deepEqual(
+        madeOf(COMPACT, group, [
+          {
+            tool: 'HandlerCheckRun',
+            args: { object_type: 'CLASS', object_name: 'ZCL_DEMO' },
+          },
+        ]),
+        ['HandlerCheckRun.CLASS'],
+        group,
+      );
+    }
+  });
+
+  it('a call its profile must not grant is refused', () => {
+    assert.equal(
+      failureOf(() =>
+        madeOf(CORE, 'support', [
+          { tool: 'DeleteClass', args: { class_name: 'ZCL_DEMO' } },
+        ]),
+      ),
+      'the use case a-test-goal calls DeleteClass, which support does not grant: it changes no development object',
+    );
+    // A run changes no object, and is no read.
+    const run: UseCaseCall = {
+      tool: 'RunAbapUnit',
+      args: { class_name: 'ZCL_DEMO' },
+    };
+    assert.ok(madeOf(CORE, 'support', [run]).includes('RunAbapUnit'));
+    assert.equal(
+      failureOf(() => madeOf(CORE, 'analysis', [run])),
+      'the use case a-test-goal calls RunAbapUnit, which analysis does not grant: it only reads',
+    );
+  });
+
+  it('a read whose cluster brings a tool that is no read is refused for analysis', () => {
+    const reading = [...CORE.family.reads].find((member) =>
+      CORE.clusters.clusters.some(
+        ({ members, writes }) =>
+          members.includes(member) &&
+          members.some(
+            (other) =>
+              !CORE.family.reads.has(other) && writes?.includes(other) !== true,
+          ),
+      ),
+    );
+    assert.ok(reading);
+    const refused = failureOf(() =>
+      madeOf(CORE, 'analysis', [{ tool: reading, args: {} }]),
+    );
+    assert.ok(
+      refused.startsWith(
+        `the use case a-test-goal calls ${reading}, whose cluster `,
+      ),
+      refused,
+    );
+  });
+
+  it('a part of a cluster is refused with the profile, the cluster and the missing members', () => {
+    assert.equal(
+      failureOf(() =>
+        checkWhole(COMPACT.family, COMPACT.clusters, 'development', [
+          'HandlerLock.DDL',
+          'HandlerCheckRun.DDL',
+          'HandlerGet.DDL',
+        ]),
+      ),
+      'the profile development holds a part of the cluster change-ddl of compact on onprem stdio rw, cloud stdio rw, onprem http rw, cloud http rw; missing: HandlerUpdate.DDL, HandlerActivate.DDL',
+    );
+    // What `ro` leaves out is the writing part: the rest has to be whole there too.
+    assert.equal(
+      failureOf(() =>
+        checkWhole(CORE.family, CORE.clusters, 'analysis', ['RunATC']),
+      ),
+      'the profile analysis holds a part of the cluster run-atc of core on onprem stdio rw, cloud stdio rw, onprem http rw, cloud http rw, onprem stdio ro, cloud stdio ro, onprem http ro, cloud http ro; missing: GetATCRunStatus, GetATCFindings',
+    );
+    // A lock without its write is no writing part of analysis to leave out.
+    checkWhole(COMPACT.family, COMPACT.clusters, 'analysis', [
+      'HandlerCheckRun.DDL',
+    ]);
+  });
+
+  it('a member no use case calls is listed for review, a script’s call counted', () => {
+    const atc: UseCaseCall = { tool: 'RunATC', args: {} };
+    const useCase = (calls: readonly UseCaseCall[]): UseCase =>
+      useCaseOf('analysis', 'core', calls);
+    assert.deepEqual(
+      uncalledMembers(CORE.family, CORE.clusters, [useCase([atc])]),
+      [{ cluster: 'run-atc', members: ['GetATCRunStatus', 'GetATCFindings'] }],
+    );
+    assert.deepEqual(
+      uncalledMembers(CORE.family, CORE.clusters, [
+        useCase([atc, { tool: 'GetATCRunStatus', args: {}, inScript: true }]),
+      ]),
+      [{ cluster: 'run-atc', members: ['GetATCFindings'] }],
+    );
+  });
+
+  it('a script’s call grants nothing, and has to exist', () => {
+    assert.deepEqual(
+      madeOf(CORE, 'development', [
+        { tool: 'GetClass', args: { class_name: 'ZCL_DEMO' } },
+        {
+          tool: 'DeleteClass',
+          args: { class_name: 'ZCL_DEMO' },
+          inScript: true,
+        },
+      ]),
+      ['GetClass'],
+    );
+    assert.equal(
+      failureOf(() =>
+        madeOf(CORE, 'development', [
+          { tool: 'NoSuchTool', args: {}, inScript: true },
+        ]),
+      ),
+      'the use case a-test-goal calls NoSuchTool, which core has not',
+    );
+  });
+
+  it('a call to a tool or a value the family has not is refused with the use case', () => {
+    for (const { name, family, clusters } of FAMILIES) {
+      assert.equal(
+        failureOf(() =>
+          makeProfiles(family, clusters, [
+            useCaseOf('development', name, [{ tool: 'NoSuchTool', args: {} }]),
+          ]),
+        ),
+        `the use case a-test-goal calls NoSuchTool, which ${name} has not`,
+      );
+    }
+    for (const [args, words] of [
+      [{ action: 'nothing' }, '"nothing"'],
+      [{}, 'missing'],
+    ] as const) {
+      assert.equal(
+        failureOf(() =>
+          madeOf(COMPACT, 'analysis', [{ tool: 'HandlerSystem', args }]),
+        ),
+        `the use case a-test-goal calls HandlerSystem with action ${words}, which compact has not`,
+      );
+    }
+  });
+
+  it('a profile with no use case is not made', () => {
+    assert.deepEqual(makeProfiles(CORE.family, CORE.clusters, []), {});
+  });
+});
+
+describe('what a server picks from the finished lists', () => {
+  it('a value its tool does not offer there is left out, the others stay', async () => {
+    const set = TOOL_SETS.compact;
+    assert.ok(set);
+    assert.deepEqual(
+      servedTools(await viewOf(set, { denied: ['HandlerGet.CLASS'] }), [
+        'HandlerGet.CLASS',
+        'HandlerGet.DDL',
+        'HandlerGetData',
+      ]),
+      ['HandlerGet.DDL', 'HandlerGetData'],
+    );
+  });
+});
+
+describe('a development profile under ro', () => {
+  const CALLS: Readonly<Record<Family, readonly UseCaseCall[]>> = {
+    core: [
+      { tool: 'GetClass', args: {} },
+      { tool: 'CreateClass', args: {} },
+      { tool: 'UpdateClass', args: {} },
+      { tool: 'ActivateObjects', args: {} },
+      { tool: 'RunAbapUnit', args: {} },
+      { tool: 'RunATC', args: {} },
+      { tool: 'DebugSetBreakpoints', args: {} },
+    ],
+    compact: [
+      { tool: 'HandlerGet', args: { object_type: 'CLASS' } },
+      { tool: 'HandlerCreate', args: { object_type: 'CLASS' } },
+      { tool: 'HandlerUpdate', args: { object_type: 'CLASS' } },
+      { tool: 'HandlerUnitTestRun', args: {} },
+      { tool: 'HandlerSystem', args: { action: 'atc_run' } },
+      {
+        tool: 'HandlerDebugBreakpoints',
+        args: { operation: 'setBreakpoints' },
+      },
+    ],
+  };
+
+  for (const of of FAMILIES) {
+    it(`${of.name}: keeps unit tests, ATC, the debugger and the reads, and no write`, async () => {
+      const tools = madeOf(of, 'development', CALLS[of.name]);
+      const rw = TOOL_SETS[of.name];
+      const ro = TOOL_SETS[`${of.name}-ro`];
+      assert.ok(rw && ro);
+      assert.deepEqual(servedTools(await viewOf(rw), tools), tools);
+      const under = servedTools(await viewOf(ro), tools);
+      const writes = of.clusters.clusters.flatMap(
+        (cluster) => cluster.writes ?? [],
+      );
+      const creates =
+        of.name === 'core' ? 'CreateClass' : 'HandlerCreate.CLASS';
+      assert.ok(tools.includes(creates));
+      assert.deepEqual(
+        tools.filter((tool) => !under.includes(tool)),
+        tools.filter(
+          (tool) =>
+            writes.includes(tool) ||
+            tool === creates ||
+            tool === 'ActivateObjects',
+        ),
+      );
+      for (const kept of of.name === 'core'
+        ? [
+            'GetClass',
+            'CheckClass',
+            'RunAbapUnit',
+            'GetUnitTestResult',
+            'RunATC',
+            'GetATCFindings',
+            'DebugStartListener',
+            'DebugGetVariables',
+            'DebugStep',
+          ]
+        : [
+            'HandlerGet.CLASS',
+            'HandlerCheckRun.CLASS',
+            'HandlerUnitTestRun',
+            'HandlerUnitTestResult',
+            'HandlerSystem.atc_run',
+            'HandlerSystem.atc_findings',
+            'HandlerDebugSession.listen',
+            'HandlerDebugMaintain.getVariables',
+            'HandlerDebugStep.stepInto',
+          ]) {
+        assert.ok(under.includes(kept), kept);
+      }
+    });
+  }
+});

@@ -22,7 +22,7 @@ const FULL = [
   ' * @calls GetPackageContents',
   ' * @calls [GetSqlQuery]',
   ' * @set core',
-  ' * @group analytics',
+  ' * @group analysis',
   ' */',
   "const answer = await mcp.call('GetClass', { class_name: 'X' });",
 ].join('\n');
@@ -61,7 +61,7 @@ describe('parseHeader', () => {
     assert.deepEqual(header.runs, []);
     assert.equal('kind' in header, false);
     assert.equal(header.set, 'core');
-    assert.equal(header.group, 'analytics');
+    assert.equal(header.group, 'analysis');
   });
 
   it('reads @kind, a @calls value and @runs', () => {
@@ -71,8 +71,8 @@ describe('parseHeader', () => {
         [
           ' * @calls HandlerCreate CLASS',
           ' * @calls GetClass',
-          ' * @runs analytics/corpus',
-          ' * @runs analytics/call-graph',
+          ' * @runs analysis/corpus',
+          ' * @runs analysis/call-graph',
           ' * @kind onprem',
           '',
         ].join('\n'),
@@ -84,7 +84,7 @@ describe('parseHeader', () => {
       { tool: 'GetClass' },
       { tool: 'GetPackageContents' },
     ]);
-    assert.deepEqual(header.runs, ['analytics/corpus', 'analytics/call-graph']);
+    assert.deepEqual(header.runs, ['analysis/corpus', 'analysis/call-graph']);
     assert.equal(header.kind, 'onprem');
     const cloud = parseHeader(
       FULL.replace('@set core', '@kind cloud\n * @set core'),

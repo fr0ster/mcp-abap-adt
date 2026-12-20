@@ -1,5 +1,5 @@
 /**
- * What the suites of the work the analytics scripts run side by side share:
+ * What the suites of the work the analysis scripts run side by side share:
  * the scripts' code, predicates that pick a recorded call by what it reads,
  * a fixture server that answers some calls late, and the check that a run
  * with sixteen keys answers as a run with one key does.
@@ -14,7 +14,7 @@ import { shippedLibrary } from '../index';
 import {
   DEVELOPMENT_TRANSPORT,
   FixtureServer,
-} from './fixtures/analyticsCorpus';
+} from './fixtures/analysisCorpus';
 import { canonical, canonicalResources, runScript } from './quickjsRun';
 
 export const SETS = ['core', 'compact'] as const;
@@ -23,13 +23,13 @@ export type SetName = (typeof SETS)[number];
 export const ROOT = { type: 'PROG', name: 'ZROOT' };
 export const DEVELOPMENT = { transports: [DEVELOPMENT_TRANSPORT] };
 
-/** The shipped code of `analytics/<set>/<name>.js`. */
+/** The shipped code of `analysis/<set>/<name>.js`. */
 export function codeOf(set: SetName, name: string): string {
   const script = shippedLibrary().scripts.find(
     (each) =>
-      each.group === 'analytics' && each.set === set && each.name === name,
+      each.group === 'analysis' && each.set === set && each.name === name,
   );
-  assert.ok(script !== undefined, `analytics/${set}/${name}.js is shipped`);
+  assert.ok(script !== undefined, `analysis/${set}/${name}.js is shipped`);
   return script.code;
 }
 

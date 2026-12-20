@@ -18,7 +18,8 @@
     "outDir": "./dist",
     "paths": {
       "@mcp-abap-adt/lib/compact-shared": ["../dist/lib/compact/index.d.ts"],
-      "@mcp-abap-adt/lib/embeddable": ["../dist/embeddable/index.d.ts"]
+      "@mcp-abap-adt/lib/embeddable": ["../dist/embeddable/index.d.ts"],
+      "@mcp-abap-adt/lib/tool-set": ["../dist/lib/toolSet.d.ts"]
     }
   },
   "include": ["src/**/*"],

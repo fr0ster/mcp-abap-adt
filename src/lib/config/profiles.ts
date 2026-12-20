@@ -1,7 +1,7 @@
 /**
  * Named tool profiles in a launch configuration (named tool profiles
  * design, 2026-12-16): `--profile` / `MCP_PROFILE` / YAML `profile` selects
- * one profile, shipped (the guides', one per use-case page)
+ * one profile, shipped (the guides', one per group of use cases)
  * or the configuration's own, YAML `profiles`:
  *
  * ```yaml
@@ -52,6 +52,9 @@ export const PROFILE_PURPOSE = 'purpose';
  */
 export const TINY_PROFILE = 'tiny';
 
+/** The tool that switches the model's tools to another profile. */
+export const USE_PROFILE = 'UseProfile';
+
 /** The profile `full`: every tool of the set, and no profile switch. */
 export const FULL_PROFILE = 'full';
 
@@ -60,11 +63,10 @@ export const DEFAULT_PROFILE = TINY_PROFILE;
 
 /**
  * `--profile` / `MCP_PROFILE` / YAML `profile`: what the model sees within
- * the set (`--set`) — `tiny`, `full`, a task by its guide page
- * (`analytics/understand-development`, `support/debug`), one of YAML
- * `profiles` or one kept as a global resource. Not given: `tiny`. An unknown name, a task the set cannot
- * carry out, or a profile that leaves the set no tool stops the start (the
- * launcher's `launcherStart`).
+ * the set (`--set`) — `tiny`, `full`, a kind of work (`analysis`,
+ * `development`, `support`), one of YAML `profiles` or one kept as a global
+ * resource. Not given: `tiny`. An unknown name, or a profile that leaves the
+ * set no tool, stops the start (the launcher's `launcherStart`).
  */
 export const PROFILE_ROW: Parameter = {
   key: 'profile',
@@ -74,7 +76,7 @@ export const PROFILE_ROW: Parameter = {
   kind: 'string',
   valueHint: '=<name>',
   section: 'OPTIONS',
-  help: 'What the model is shown within the set (--set) and the restrictions; scripts reach the whole set under any profile. tiny: scripts, guides, resources and UseProfile, which switches the profile. full: every tool of the set and no switching; a long tool list makes it harder for a model to choose, so prefer tiny or a task. A task: the tools its guide page needs (analytics/understand-development, support/debug, …). Or a profile of your own: the config file’s, or one kept as a global resource. Not given: tiny. An unknown name, a task the set cannot carry out, or a profile that leaves the model no tool stops the start.',
+  help: 'What the model is shown within the set (--set) and the restrictions; scripts reach the whole set under any profile. tiny: scripts, guides, resources and UseProfile, which switches the profile. full: every tool of the set and no switching; a long tool list makes it harder for a model to choose, so prefer tiny or a kind of work. analysis: read and understand, nothing changed. development: create, change, run and test. support: find a fault. Or a profile of your own: the config file’s, or one kept as a global resource. Not given: tiny. An unknown name, or a profile that leaves the model no tool, stops the start.',
 };
 
 /** The form the list of the custom profile `name` is read from. */

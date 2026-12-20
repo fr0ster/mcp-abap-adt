@@ -38,7 +38,7 @@ export interface Links {
 /** Whether `caller` has the tool `need` asks for, its registered schema offering what the need asks of it. */
 export function toolServed(
   view: ProviderView,
-  need: ToolNeed,
+  need: Omit<ToolNeed, 'kind' | 'name'>,
   caller?: Caller,
 ): boolean {
   const { value, property, part } = need;
@@ -206,17 +206,6 @@ export function pageText(links: Links, page: PagePiece): string | undefined {
       : ['', '## The answer', '', page.answer]),
     '',
   ].join('\n');
-}
-
-/** The tools `page` names, served, each by its name alone (FindTool's use-case facet). */
-export function toolsNamed(links: Links, page: PagePiece): string[] {
-  const names = new Set<string>();
-  for (const { need, caller } of page.tools) {
-    if (toolServed(links.view, need, caller ?? links.caller)) {
-      names.add(need.tool);
-    }
-  }
-  return [...names];
 }
 
 /** Whether `need`, served, gives a caller something to take: a tool, a tool hint or a workaround (an `anyOf`'s, a `caller`'s included). */

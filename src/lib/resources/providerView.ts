@@ -316,7 +316,7 @@ export function offersValue(tool: ViewTool, value: string): boolean {
  * tag every tool that changes nothing in the system carries and no other
  * does (`descriptionsFunctional.test.ts`, `readOnlyPlacement.test.ts`). The
  * one classification of a tool as a read or a write — the guides' profiles
- * of the analytics and support pages grant a tool hint's reads alone.
+ * of the analysis and support pages grant a tool hint's reads alone.
  */
 export function isReadTool(tool: ViewTool): boolean {
   return opensWithTag(tool.description, 'read-only');

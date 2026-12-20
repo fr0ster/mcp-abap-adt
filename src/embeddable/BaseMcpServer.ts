@@ -48,6 +48,7 @@ import {
   CHOOSE_PROFILE_DESCRIPTION,
   CHOOSE_PROFILE_FAILED_WORDS,
   chooseProfileText,
+  offersSwitch,
   type ProfileInForce,
   profileRefusedWords,
   SWITCH_INTERNAL_ERROR_WORDS,
@@ -302,14 +303,19 @@ import {
 import type { ProfileRules } from '../lib/resources/ownProfiles.js';
 import {
   faultyPromptWords,
+  type PlacedPrompt,
   storedPrompts,
 } from '../lib/resources/ownPrompts.js';
 import type { OwnPromptsHost } from '../lib/resources/ownPromptsHost.js';
 import { type ResourceTools, resourceTools } from '../lib/resources/port.js';
-import type {
-  InstructionScope,
-  ProvidedPrompt,
-  ResourceProvider,
+import {
+  type InstructionScope,
+  NO_PROFILES,
+  type ProvidedPrompt,
+  profileReached,
+  type ResourceProvider,
+  type ServedProfiles,
+  statedProfile,
 } from '../lib/resources/providers.js';
 import {
   type ProviderSetKind,
@@ -826,9 +832,10 @@ export abstract class BaseMcpServer extends McpServer {
   private unfollowOwnPrompts: (() => void) | undefined;
   /** Whether `UseProfile` is registered (`serveProfileSwitch`). */
   private profileSwitchServed = false;
-  /** The profile served now; `undefined`: none named (no start profile, no switch yet). */
+  /** The profile a switch serves now; `undefined`: none named (no start profile, no switch yet). */
   private currentProfile: ProfileInForce | undefined;
-
+  /** The profile the host states it serves (`instructionScope`): the one in use where there is no switch. */
+  private readonly startProfile: string | undefined;
   /** A switch runs, from its read of the store to its answer (`useProfile`). */
   private switchRunning = false;
   /**
@@ -1357,9 +1364,9 @@ export abstract class BaseMcpServer extends McpServer {
     /**
      * What the instructions may point to, fixed at construction (owner,
      * 2026-12-16: never a route or a tool for something switched off):
-     * whether the model is served a script run, and a tool profile's start
-     * page. Absent: a run is named where the instance has an owner of
-     * script runs (`scriptRunOwner`), no start page.
+     * whether the model is served a script run, and the tool profile of the
+     * start. Absent: a run is named where the instance has an owner of
+     * script runs (`scriptRunOwner`), no profile.
      */
     instructionScope?: InstructionScope | undefined;
     /**
@@ -1417,8 +1424,13 @@ export abstract class BaseMcpServer extends McpServer {
     const instructions = instructionsFor(
       setKind,
       options.resourceProviders ?? [],
-      options.instructionScope ?? {
-        scriptRuns: options.scriptRunOwner !== undefined,
+      {
+        ...(options.instructionScope ?? {
+          scriptRuns: options.scriptRunOwner !== undefined,
+        }),
+        profileSwitch:
+          options.profileSwitch !== undefined &&
+          offersSwitch(options.profileSwitch),
       },
     );
     super(serverInfo, { instructions });
@@ -1550,6 +1562,9 @@ export abstract class BaseMcpServer extends McpServer {
     this.toolPromptsServed = options.toolPrompts === true;
     this.providerPromptNames = options.providerPrompts;
     this.profileSwitch = options.profileSwitch;
+    // Without a switch the profile is the one the host states it serves.
+    this.startProfile = options.instructionScope?.profile?.name;
+    this.currentProfile = options.profileSwitch?.initial;
     this.profileRules = options.profileRules ?? defaultProfileRules(setKind);
     this.ownPrompts =
       options.prompts === false ? undefined : options.ownPrompts;
@@ -3282,6 +3297,11 @@ export abstract class BaseMcpServer extends McpServer {
       providers: this.resourceProviders,
       view: this.providerView(),
       stateHandle: this.stateHandleArgument,
+      profiles: {
+        inUse: this.profileInUse(),
+        switchable: this.profileSwitch?.fixed ?? [],
+        serves: this.profileSwitch?.serves ?? NO_PROFILES.serves,
+      },
     };
   }
 
@@ -3312,13 +3332,12 @@ export abstract class BaseMcpServer extends McpServer {
   private serveProfileSwitch(): void {
     const profiles = this.profileSwitch;
     if (profiles === undefined) return;
-    if (profiles.fixed.length === 0 && !profiles.takesStored) return;
+    if (!offersSwitch(profiles)) return;
     if (this.scriptSiteTools === undefined) {
       this.scriptSiteTools = new Map(this.siteTools);
       this.scriptAbapGitSchemas = new Map(this.abapGitSchemas);
       this.scriptViewTools = new Map(this.modelViewTools);
     }
-    this.currentProfile = profiles.initial;
     this.profileSwitchServed = true;
     this.declareSwitchCapabilities(profiles);
     this.registerSwitchEntries(profiles);
@@ -3334,7 +3353,7 @@ export abstract class BaseMcpServer extends McpServer {
    * prompt holding a completable argument (every closed argument of the
    * prompts, `completion.ts`), which a narrow start may not list. Where a
    * switch may list such a prompt — the operation prompts are served, or a
-   * profile's page names prompts — one is registered here and removed at
+   * profile lists prompts — one is registered here and removed at
    * once: the SDK keeps its `completion/complete` handler, which answers
    * every prompt listed later. Nothing where a switch lists no prompt.
    */
@@ -3573,11 +3592,12 @@ export abstract class BaseMcpServer extends McpServer {
       const toolsBefore = this.modelListing();
       const promptsBefore = this.promptListing();
       const served = this.servedRecipe;
+      const inForce = this.currentProfile;
       let refusal: string | undefined;
       this.listsQuiet = true;
       try {
         try {
-          this.registerModelProfile(profile, profiles);
+          this.registerModelProfile(profile, { name, shows }, profiles);
         } catch {
           // What the failed registration held of a tool it did not get
           // to register, forgotten; then what was served before,
@@ -3586,7 +3606,7 @@ export abstract class BaseMcpServer extends McpServer {
           this.forgetUnregisteredModelTools();
           try {
             if (served !== undefined) {
-              this.registerModelProfile(served, profiles);
+              this.registerModelProfile(served, inForce, profiles);
             }
             refusal = switchFailedWords(name);
             this.logger.warn(
@@ -3606,10 +3626,7 @@ export abstract class BaseMcpServer extends McpServer {
       } finally {
         this.listsQuiet = false;
       }
-      if (refusal === undefined) {
-        this.currentProfile = { name, shows };
-        this.servedRecipe = profile;
-      }
+      if (refusal === undefined) this.servedRecipe = profile;
       if (this.modelListing() !== toolsBefore) {
         announced = this.announceListChange('tools');
       }
@@ -3707,14 +3724,15 @@ export abstract class BaseMcpServer extends McpServer {
   /**
    * Every model tool registered through the call site removed, and
    * `profile`'s registered for the model as a start with it registers
-   * them (`registerHandlers`): its groups and the groups the server adds
-   * beside them under its filter, the library section, its page's
+   * them (`registerHandlers`), `inForce` the profile in use from then on: its groups and the groups the server adds
+   * beside them under its filter, the library section, its
    * prompts, the guide tools from the view now; then `UseProfile` and
    * `choose-profile` again, after them. The script's map is not touched
    * (`[]`: no script view of its own here).
    */
   private registerModelProfile(
     profile: SwitchedProfile,
+    inForce: ProfileInForce | undefined,
     profiles: ToolProfileSwitch,
   ): void {
     for (const [name, registered] of this.modelToolsRegistered) {
@@ -3728,6 +3746,8 @@ export abstract class BaseMcpServer extends McpServer {
     this.modelToolsRegistered.clear();
     this.modelListings.clear();
     this.promptTools.length = 0;
+    // Before its prompts are listed: they name the profile in use.
+    this.currentProfile = inForce;
     this.switchedAccess = { may: profile.may, ceiling: profile.ceiling };
     // The view is this instance's own from here on, and so is what it serves.
     this.selections = new StartSelections();
@@ -3851,17 +3871,25 @@ export abstract class BaseMcpServer extends McpServer {
     const host = this.ownPrompts;
     if (host === undefined) return { prompts: [], faulty: [] };
     const key = this.callSessionKey();
-    const ask = () => storedPrompts(host.store, key, this.profileRules);
+    const ask = async () => {
+      const { prompts, faulty } = await storedPrompts(
+        host.store,
+        key,
+        this.profileRules,
+      );
+      const reached = await this.reachedProfiles(prompts, key);
+      return {
+        prompts: prompts.filter(
+          ({ prompt: { profile } }) =>
+            profile === undefined || profileReached(reached, profile),
+        ),
+        faulty,
+      };
+    };
     try {
-      const kept = await (key === undefined
+      return await (key === undefined
         ? ask()
         : this.liveSessionKeys.operate(key, ask));
-      return {
-        prompts: kept.prompts.filter(({ prompt }) =>
-          this.offersProfile(prompt.profile),
-        ),
-        faulty: kept.faulty,
-      };
     } catch (error) {
       this.logger.error('the own prompts could not be read');
       return {
@@ -3873,18 +3901,33 @@ export abstract class BaseMcpServer extends McpServer {
 
   /** The tool profile in use, by name. */
   private profileInUse(): string | undefined {
-    return this.profileSwitchServed
-      ? this.currentProfile?.name
-      : this.ownPrompts?.profileInUse;
+    return this.profileSwitch === undefined
+      ? this.startProfile
+      : this.currentProfile?.name;
   }
 
-  /** Whether a prompt of `profile` is offered: where no switch is served, only the profile in use is reached. */
-  private offersProfile(profile: string | undefined): boolean {
-    return (
-      profile === undefined ||
-      this.profileSwitchServed ||
-      profile === this.profileInUse()
-    );
+  /**
+   * The profiles the own `prompts` are listed by, as the server's are
+   * (`profileReached`): the one in use and those a switch takes now. The
+   * stored ones are asked for only where a prompt names one.
+   */
+  private async reachedProfiles(
+    prompts: readonly PlacedPrompt[],
+    key: SessionKey | undefined,
+  ): Promise<Pick<ServedProfiles, 'inUse' | 'switchable'>> {
+    const inUse = this.profileInUse();
+    const profiles = this.profileSwitchServed ? this.profileSwitch : undefined;
+    if (profiles === undefined) return { inUse, switchable: [] };
+    const fixed = { inUse, switchable: profiles.fixed };
+    return prompts.every(
+      ({ prompt: { profile } }) =>
+        profile === undefined || profileReached(fixed, profile),
+    )
+      ? fixed
+      : {
+          inUse,
+          switchable: (await profiles.offered(key)).map(({ name }) => name),
+        };
   }
 
   private async listedOwnPrompts(): Promise<readonly Prompt[]> {
@@ -3947,10 +3990,10 @@ export abstract class BaseMcpServer extends McpServer {
               profile:
                 prompt.profile === undefined
                   ? undefined
-                  : {
-                      name: prompt.profile,
-                      inUse: prompt.profile === this.profileInUse(),
-                    },
+                  : statedProfile(
+                      { inUse: this.profileInUse() },
+                      prompt.profile,
+                    ),
               guides: prompt.guides,
             }),
           },
@@ -4524,10 +4567,10 @@ export abstract class BaseMcpServer extends McpServer {
     const listed = this.providerPromptNames;
     this.providedPrompts = this.selections.prompts
       .take(facts, () => {
-        const kit = promptKitOf(facts.view, facts.stateHandle);
+        const kit = promptKitOf(facts.view, facts.stateHandle, facts.profiles);
         return offering.flatMap((provider) => provider.prompts?.(kit) ?? []);
       })
-      // Under a profile, its page's prompts alone.
+      // Under a profile, its prompts alone.
       .filter((prompt) => listed === undefined || listed.has(prompt.name));
     this.registerProvidedPromptsAgain();
   }

@@ -7,23 +7,21 @@
  *   the profiles a switch offers — from the one set chosen here, so nothing
  *   a start or a switch serves reaches past it.
  * - The profile, `--profile` (`tiny` when not given): what the model sees
- *   within the set. `tiny`, `full`, a task derived from its guide page in
- *   the set's view (the guides' `shippedProfiles`), one of the config
- *   file's own (YAML `profiles`), or one kept as a resource no session owns.
+ *   within the set. `tiny`, `full`, a kind of work made from its use cases,
+ *   in the set's view (the guides' `shippedProfiles`: under `ro` without its
+ *   writing tools), one of the config file's own (YAML `profiles`), or one
+ *   kept as a resource no session owns.
  *
- * Both are resolved once, at start: an unknown profile, a task the set
- * cannot carry out or a profile that leaves the set no tool stops the start,
- * in words naming the profile and the reason. So does any fault of the
- * user's own profiles, the selected one or not, and of the restrictions'
- * action lists: all in one message ({@link refuseActionFaults},
- * {@link storedAtStart}). No fallback.
+ * Both are resolved once, at start: an unknown profile or one that leaves
+ * the set no tool stops the start, in words naming the profile and the
+ * reason. So does any fault of the user's own profiles, the selected one or
+ * not, and of the restrictions' action lists: all in one message
+ * ({@link refuseActionFaults}, {@link storedAtStart}). No fallback.
  */
 import {
   isGuidePage,
-  profilePageUri,
   profilePromptNames,
   profilePurpose,
-  profileWrites,
   SHIPPED_PROFILE_NAMES,
   SHIPPED_PROMPT_NAMES,
   shippedProfiles,
@@ -52,6 +50,7 @@ import {
 import {
   type AccessRestrictions,
   familyNames,
+  type InstructionProfile,
   keptAgainstLists,
   nothingServedWords,
   type ProfileRules,
@@ -76,10 +75,7 @@ import {
   toolProfileOf,
   toolSetNameOf,
 } from '@mcp-abap-adt/lib/tool-set';
-import {
-  isLibraryCatalog,
-  scriptLibraryProvider,
-} from '@mcp-abap-adt/script-library';
+import { isLibraryCatalog } from '@mcp-abap-adt/script-library';
 import type { LauncherOwnStore } from './scriptRuns.js';
 
 /** What a launcher reads for its set and profile: the two parameters, the file's own profiles, the library switch. */
@@ -102,16 +98,14 @@ export function launcherSet(
 /** What a start serves the model within its set; or why it does not start. */
 export type LauncherStart =
   | {
-      /** The profile it serves, by name. */
-      readonly profile: string;
-      /** The access options of the profile: `tiny`'s ceiling, a task's or a custom profile, none for `full`. */
+      /** The access options of the profile: `tiny`'s ceiling, a shipped or a custom profile, none for `full`. */
       readonly options: ToolAccessOptions | undefined;
       /** The start log's lines: the set and the profile in force; under `tiny`, the tools kept although a list names them. */
       readonly startLines: readonly string[];
-      /** The provider prompts listed: the profile page's (none for a custom profile); `undefined`: all. */
+      /** The provider prompts listed: those of every shipped use case, which ask for the switch, and the profile's scripts'; `undefined`: all. */
       readonly prompts: ReadonlySet<string> | undefined;
-      /** The guide page the instructions start from: a task's; none else. */
-      readonly startPage: string | undefined;
+      /** The profile the instructions name; none under `full`, which serves every tool. */
+      readonly profile: InstructionProfile | undefined;
       /** `UseProfile` and `choose-profile`; none under `full`. */
       readonly profileSwitch: ToolProfileSwitch | undefined;
     }
@@ -316,7 +310,7 @@ async function judged(
   }
 }
 
-/** `tiny`'s line in the `choose-profile` prompt. */
+/** `tiny`'s purpose, in one line. */
 const TINY_PURPOSE =
   'Scripts, guides and resources: the model works through scripts, which reach the tools of this server its access lists leave them.';
 
@@ -362,38 +356,22 @@ export function launcherStart(
   stored?: StoredAtStart | undefined,
 ): LauncherStart {
   const custom = settings.profiles ?? new Map<string, ToolProfile>();
-  const setName = toolSetNameOf(set);
   const name = settings.profile ?? DEFAULT_PROFILE;
   const startLine = startLineOf(
-    setName,
+    toolSetNameOf(set),
     name,
     settings.set === undefined && settings.profile === undefined,
   );
   if (name === FULL_PROFILE) {
     return {
-      profile: name,
       options: undefined,
       startLines: [startLine],
       prompts: undefined,
-      startPage: undefined,
+      profile: undefined,
       profileSwitch: undefined,
     };
   }
-  if (setName === 'ro' && profileWrites(name)) {
-    return refused(
-      name,
-      'the set ro cannot carry this task out: it changes development objects; start with --set rw',
-    );
-  }
-  const profiles = profilesOf(
-    settings,
-    custom,
-    set,
-    transport,
-    served,
-    host,
-    setName,
-  );
+  const profiles = profilesOf(custom, set, transport, served, host);
   // Found in this order: shipped, the config file's, stored.
   const kept = stored?.profiles.find((each) => each.profile.name === name);
   const options =
@@ -435,12 +413,17 @@ export function launcherStart(
     name === TINY_PROFILE
       ? keptAgainstLists(set, transport, served, beside, options, lists)
       : [];
+  const purposeOf = (each: string): string | undefined =>
+    each !== TINY_PROFILE
+      ? (custom.get(each)?.purpose ?? profilePurpose(each))
+      : host.scriptRuns
+        ? TINY_PURPOSE
+        : TINY_WITHOUT_RUNS;
   return {
-    profile: name,
     options,
     startLines: [startLine, ...fixedToolsLine(fixed)],
     prompts: promptsOf(name),
-    startPage: profilePageUri(name),
+    profile: { name, purpose: kept?.profile.purpose ?? purposeOf(name) },
     profileSwitch: profileSwitchOf(
       set,
       transport,
@@ -451,43 +434,36 @@ export function launcherStart(
       profiles,
       {
         prompts: promptsOf,
-        purpose: (each) =>
-          each !== TINY_PROFILE
-            ? (custom.get(each)?.purpose ?? profilePurpose(each))
-            : host.scriptRuns
-              ? TINY_PURPOSE
-              : TINY_WITHOUT_RUNS,
+        purpose: purposeOf,
+        shipped: (each) => !custom.has(each),
       },
       stored,
     ),
   };
 }
 
-/** The provider prompts of the profile `name`: all under `tiny`, none of a custom profile, which has no page. */
+/** The provider prompts of the profile `name`, which a start with it serves `UseProfile` beside: all under `tiny`. */
 function promptsOf(name: string): ReadonlySet<string> | undefined {
-  return name === TINY_PROFILE ? undefined : new Set(profilePromptNames(name));
+  return name === TINY_PROFILE
+    ? undefined
+    : new Set(profilePromptNames(name, true));
 }
 
 /**
  * Every profile a start of `set` may serve but `full`, each by the options
- * it is served under: the tasks the set can carry out, in the guides'
- * order, the config file's own, and `tiny`.
+ * it is served under: the shipped ones, in the guides' order, the config
+ * file's own, and `tiny`.
  */
 function profilesOf(
-  settings: LauncherProfileSettings,
   custom: ReadonlyMap<string, ToolProfile>,
   set: ToolSet,
   transport: ServedTransport,
   served: ServedTools,
   host: SetViewHost,
-  setName: ToolSetName,
 ): ReadonlyMap<string, ToolAccessOptions> {
-  const library =
-    settings.scriptLibrary === false ? undefined : scriptLibraryProvider();
   const profiles = new Map<string, ToolAccessOptions>();
   const view = setProviderView(set, transport, served, host);
-  for (const [name, grants] of shippedProfiles(view, library)) {
-    if (setName === 'ro' && profileWrites(name)) continue;
+  for (const [name, grants] of shippedProfiles(view)) {
     profiles.set(name, {
       profile: toolProfileOf(name, grants, `tool profile ${name}`),
     });

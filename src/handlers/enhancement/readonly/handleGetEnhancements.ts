@@ -1141,7 +1141,9 @@ export const TOOL_DEFINITION = {
     object_type: z
       .string()
       .optional()
-      .describe('[read-only] Type of the ABAP object'),
+      .describe(
+        '[read-only] Type of the ABAP object. A class enhancement (ENHO/XH) is not listed: it is among the users of the class.',
+      ),
     objects: z
       .array(
         z.object({

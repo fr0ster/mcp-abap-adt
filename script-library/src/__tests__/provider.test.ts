@@ -116,7 +116,7 @@ describe('the script library: what a view serves', () => {
         }) ?? [];
       assert.equal(lines.length, 2);
       for (const piece of [
-        'mcp-abap://library/analytics/corpus.js',
+        'mcp-abap://library/analysis/corpus.js',
         '`root`',
         'call-graph.js',
         'excerpt.js',
@@ -611,10 +611,10 @@ describe('the script library: the system kind, a dispatch value and the scripts 
       assert.equal(library.read(uriOf('workaround', name), view), undefined);
     }
     assert.equal(library.read(`${LIBRARY_PREFIX}workaround`, view), undefined);
-    // The analytics catalog is still served and names no workaround.
-    const analytics = library.read(`${LIBRARY_PREFIX}analytics`, view);
-    assert.ok(analytics !== undefined);
-    assert.equal(analytics.text.includes('workaround'), false);
+    // The analysis catalog is still served and names no workaround.
+    const analysis = library.read(`${LIBRARY_PREFIX}analysis`, view);
+    assert.ok(analysis !== undefined);
+    assert.equal(analysis.text.includes('workaround'), false);
     const { client, stand: s } = await clientFor({ ...served, library });
     try {
       const uri = uriOf('workaround', workarounds[0] ?? '');
@@ -687,7 +687,7 @@ describe('the script library: the system kind, a dispatch value and the scripts 
     }
   });
 
-  /** A fixture script of `analytics` that runs the scripts `runs` by their URI. */
+  /** A fixture script of `analysis` that runs the scripts `runs` by their URI. */
   function composer(name: string, runs: readonly string[]): LibraryScript {
     const code = [
       '/**',
@@ -698,23 +698,23 @@ describe('the script library: the system kind, a dispatch value and the scripts 
       ' * @calls RunScript',
       ...runs.map((path) => ` * @runs ${path}`),
       ' * @set core',
-      ' * @group analytics',
+      ' * @group analysis',
       ' */',
-      "await mcp.call('RunScript', { script_uri: 'mcp-abap://library/analytics/corpus.js' });",
+      "await mcp.call('RunScript', { script_uri: 'mcp-abap://library/analysis/corpus.js' });",
     ].join('\n');
     const header = parseHeader(code);
     assert.ok(!('problems' in header), JSON.stringify(header));
-    return { group: 'analytics', set: 'core', name, header, code };
+    return { group: 'analysis', set: 'core', name, header, code };
   }
 
   it('@runs: visible where each script it runs is and a script may run a script, hidden otherwise', async () => {
-    const composing = composer('composing', ['analytics/corpus']);
+    const composing = composer('composing', ['analysis/corpus']);
     const own = scriptLibraryProvider({
       scripts: [...shipped.scripts, composing],
       useTexts: shipped.useTexts,
     });
-    const uri = uriOf('analytics', 'composing');
-    const corpus = uriOf('analytics', 'corpus');
+    const uri = uriOf('analysis', 'composing');
+    const corpus = uriOf('analysis', 'corpus');
     const open = await viewOf({ nestingDepth: 1 });
     assert.ok(own.read(uri, open) !== undefined, 'served where all can run');
     // Nesting depth 0: a script may not run a script.
@@ -726,19 +726,15 @@ describe('the script library: the system kind, a dispatch value and the scripts 
     assert.equal(own.read(corpus, noCorpus), undefined);
     assert.equal(own.read(uri, noCorpus), undefined);
     // A script it names that the library does not hold, or a cycle: hidden.
-    const missing = composer('missing', ['analytics/nothing']);
-    const cycleA = composer('cycle-a', ['analytics/cycle-b']);
-    const cycleB = composer('cycle-b', ['analytics/cycle-a']);
+    const missing = composer('missing', ['analysis/nothing']);
+    const cycleA = composer('cycle-a', ['analysis/cycle-b']);
+    const cycleB = composer('cycle-b', ['analysis/cycle-a']);
     const broken = scriptLibraryProvider({
       scripts: [...shipped.scripts, missing, cycleA, cycleB],
       useTexts: shipped.useTexts,
     });
     for (const name of ['missing', 'cycle-a', 'cycle-b']) {
-      assert.equal(
-        broken.read(uriOf('analytics', name), open),
-        undefined,
-        name,
-      );
+      assert.equal(broken.read(uriOf('analysis', name), open), undefined, name);
     }
   });
 });

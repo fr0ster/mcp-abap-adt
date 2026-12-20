@@ -186,6 +186,28 @@ describe('instructions at initialize', () => {
 });
 
 describe('instructionsFor', () => {
+  it('names the profile in use and its purpose after the opening line; nothing where none is', () => {
+    const after = (
+      profile?: { name: string; purpose: string | undefined },
+      profileSwitch = true,
+    ) =>
+      instructionsFor('core', [], { scriptRuns: true, profile, profileSwitch })
+        .split('\n')
+        .slice(1);
+    assert.deepEqual(after({ name: 'support', purpose: 'Find a fault.' }), [
+      'Your tools are those of the tool profile "support". Find a fault. UseProfile switches them to another kind of work.',
+    ]);
+    assert.deepEqual(after({ name: 'mine', purpose: undefined }), [
+      'Your tools are those of the tool profile "mine". UseProfile switches them to another kind of work.',
+    ]);
+    assert.deepEqual(after(), []);
+    // Without the switch its tool is not named.
+    assert.deepEqual(
+      after({ name: 'support', purpose: 'Find a fault.' }, false),
+      ['Your tools are those of the tool profile "support". Find a fault.'],
+    );
+  });
+
   it('joins the opening line and the lines of every provider, in order', () => {
     const first = providerWithLines();
     const second: ResourceProvider = {

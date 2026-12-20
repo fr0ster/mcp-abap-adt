@@ -1,0 +1,1853 @@
+/**
+ * The fixture corpus of the analysis suites: a package `ZFIX_PKG` holding
+ * two classes, a program and a table, served by a fake of the tools the
+ * analysis scripts call — core (`GetPackageContents`, `GetObjectOutline`,
+ * `GetSourcePart`) and compact (`HandlerGet` `contents`,
+ * `HandlerGetPartial`), and the resource tools over a store in memory.
+ *
+ * - `ZCL_FIX_A=>RUN` calls `ZCL_FIX_B=>RUN`;
+ * - `ZFIX_P`'s `START-OF-SELECTION` calls its FORM `F1` by `PERFORM f1`
+ *   and a function module by a name in a variable (`CALL FUNCTION lv_name`).
+ *
+ * Beside the package, read by an object list:
+ * - `ZFIX_Q`, whose `START-OF-SELECTION` holds dynamic calls (a PERFORM in
+ *   a program held in a variable, a method name held in a variable, a
+ *   chain of a dynamic and a literal function call), a call inside a string
+ *   template and a `SUBMIT` of a program that shares its name with the
+ *   class `ZDEST`;
+ * - `ZFIX_R`, whose two event blocks cross INCLUDEs: one read whole, one
+ *   with an INCLUDE SAP did not answer (`complete: false`).
+ *
+ * The answers carry what the scripts read of the real tools' structured
+ * answers (`structuredContent.answer`, `kind: 'answer'`, its `data`), the
+ * expanded parts as `handleGetSourcePart` shapes them.
+ * Made-up names only.
+ *
+ * Given a connection, the fake answers the outline and parts reads with the
+ * served tool entries over it instead (`servedEntries`).
+ */
+import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  type JsonValue,
+  type McpResult,
+  readParentMessage,
+} from '../../../../script-runs/src/runner/wire';
+import { servedEntries } from '../../../../src/__tests__/helpers/servedEntries';
+
+/** A piece of an expanded part: lines of an include, or an INCLUDE not read. */
+export type FixtureSegment =
+  | {
+      readonly kind: 'source';
+      readonly include: string;
+      readonly firstLine: number;
+      readonly text: string;
+    }
+  | {
+      readonly kind: 'gap';
+      readonly include: string;
+      readonly line: number;
+      readonly name: string;
+    };
+
+/** One unit of code: what its outline element and its part answer. */
+export interface FixtureUnit {
+  /** An expanded part's pieces, in reading order; its `text` is their source joined. */
+  readonly segments?: readonly FixtureSegment[];
+  readonly type: string;
+  readonly name: string;
+  readonly scope: readonly string[];
+  readonly side?: 'definition' | 'implementation';
+  readonly occurrence?: number;
+  readonly ref: string;
+  readonly firstLine: number;
+  readonly text: string;
+}
+
+export interface FixtureObject {
+  readonly type: 'CLAS/OC' | 'PROG/P' | 'FUGR/F';
+  readonly compact: 'CLASS' | 'PROGRAM' | 'FUNCTION_GROUP';
+  readonly name: string;
+  readonly include: string;
+  readonly units: readonly FixtureUnit[];
+  readonly declarations: readonly string[];
+  /** A program's logical database, named in its metadata. */
+  readonly logicalDatabase?: string;
+  /** Its package; absent, the fixture package. */
+  readonly package?: string;
+  /** Includes the outline lists (not units): a TOP include's declarations among them. */
+  readonly includes?: readonly {
+    readonly name: string;
+    readonly include: string;
+    readonly text: string;
+  }[];
+}
+
+const A_RUN = ['  METHOD run.', '    zcl_fix_b=>run( ).', '  ENDMETHOD.'].join(
+  '\n',
+);
+const B_RUN = ['  METHOD run.', "    WRITE 'b'.", '  ENDMETHOD.'].join('\n');
+const P_START = [
+  'START-OF-SELECTION.',
+  '  DATA lv_name TYPE string.',
+  "  lv_name = 'Z_FIX_FM'.",
+  '  PERFORM f1.',
+  '  CALL FUNCTION lv_name.',
+].join('\n');
+const P_F1 = ['FORM f1.', "  WRITE 'f1'.", 'ENDFORM.'].join('\n');
+
+/** The objects of the package that have code, in the package's order. */
+export const OBJECTS: readonly FixtureObject[] = [
+  {
+    type: 'CLAS/OC',
+    compact: 'CLASS',
+    name: 'ZCL_FIX_A',
+    include: '/sap/bc/adt/oo/classes/zcl_fix_a/source/main',
+    declarations: ['METHODS run.'],
+    units: [
+      {
+        type: 'CLAS/OM',
+        name: 'RUN',
+        scope: ['ZCL_FIX_A'],
+        side: 'definition',
+        ref: 'ref-a-run-definition',
+        firstLine: 4,
+        text: '    METHODS run.',
+      },
+      {
+        type: 'CLAS/OM',
+        name: 'RUN',
+        scope: ['ZCL_FIX_A'],
+        side: 'implementation',
+        ref: 'ref-a-run',
+        firstLine: 9,
+        text: A_RUN,
+      },
+    ],
+  },
+  {
+    type: 'CLAS/OC',
+    compact: 'CLASS',
+    name: 'ZCL_FIX_B',
+    include: '/sap/bc/adt/oo/classes/zcl_fix_b/source/main',
+    declarations: ['CLASS-METHODS run.'],
+    units: [
+      {
+        type: 'CLAS/OM',
+        name: 'RUN',
+        scope: ['ZCL_FIX_B'],
+        side: 'implementation',
+        ref: 'ref-b-run',
+        firstLine: 9,
+        text: B_RUN,
+      },
+    ],
+  },
+  {
+    type: 'PROG/P',
+    compact: 'PROGRAM',
+    name: 'ZFIX_P',
+    include: '/sap/bc/adt/programs/programs/zfix_p/source/main',
+    declarations: ['FORM f1.'],
+    units: [
+      {
+        type: 'PROG/PE',
+        name: 'START-OF-SELECTION',
+        scope: [],
+        occurrence: 1,
+        ref: 'ref-p-start',
+        firstLine: 3,
+        text: P_START,
+      },
+      {
+        type: 'PROG/PU',
+        name: 'F1',
+        scope: [],
+        ref: 'ref-p-f1',
+        firstLine: 10,
+        text: P_F1,
+      },
+    ],
+  },
+];
+
+const Q_INCLUDE = '/sap/bc/adt/programs/programs/zfix_q/source/main';
+const Q_START = [
+  'START-OF-SELECTION.',
+  '  PERFORM f1 IN PROGRAM (lv_program) IF FOUND.',
+  '  CALL METHOD zcl_target=>(lv_method) EXPORTING iv_input = zcl_helper=>value( ).',
+  '  CALL FUNCTION:',
+  '    lv_func,',
+  "    'Z_STATIC'.",
+  '  lv_text = |{ zcl_hidden=>run( ) }|.',
+  '  SUBMIT zdest AND RETURN.',
+  '  CALL FUNCTION lv_fm EXPORTING iv = |{ zcl_template=>value( ) }|.',
+].join('\n');
+
+/** The line of `'Z_STATIC'` in ZFIX_Q's START-OF-SELECTION: a chain member on its own line. */
+export const Q_STATIC_LINE = 6;
+
+const R_MAIN = '/sap/bc/adt/programs/programs/zfix_r/source/main';
+const R_TOP = '/sap/bc/adt/programs/includes/zfix_r_top/source/main';
+const R_SUB = '/sap/bc/adt/programs/includes/zfix_r_sub/source/main';
+const R_START: readonly FixtureSegment[] = [
+  {
+    kind: 'source',
+    include: R_MAIN,
+    firstLine: 4,
+    text: 'START-OF-SELECTION.\n  INCLUDE zfix_r_top.',
+  },
+  {
+    kind: 'source',
+    include: R_TOP,
+    firstLine: 1,
+    text: "  WRITE 'top'.\n  SUBMIT (lv_report).",
+  },
+];
+const R_END: readonly FixtureSegment[] = [
+  {
+    kind: 'source',
+    include: R_MAIN,
+    firstLine: 8,
+    text: 'END-OF-SELECTION.\n  INCLUDE zfix_r_sub.',
+  },
+  { kind: 'gap', include: R_MAIN, line: 9, name: 'ZFIX_R_SUB' },
+];
+const joined = (segments: readonly FixtureSegment[]): string =>
+  segments
+    .flatMap((each) => (each.kind === 'source' ? [each.text] : []))
+    .join('\n');
+
+/** The objects read by an object list only: the dynamic calls, the type clash, the INCLUDEs. */
+export const LISTED: readonly FixtureObject[] = [
+  {
+    type: 'PROG/P',
+    compact: 'PROGRAM',
+    name: 'ZFIX_Q',
+    include: Q_INCLUDE,
+    declarations: ['FORM f1.'],
+    units: [
+      {
+        type: 'PROG/PE',
+        name: 'START-OF-SELECTION',
+        scope: [],
+        occurrence: 1,
+        ref: 'ref-q-start',
+        firstLine: 3,
+        text: Q_START,
+      },
+      {
+        type: 'PROG/PU',
+        name: 'F1',
+        scope: [],
+        ref: 'ref-q-f1',
+        firstLine: 12,
+        text: P_F1,
+      },
+    ],
+  },
+  {
+    type: 'CLAS/OC',
+    compact: 'CLASS',
+    name: 'ZDEST',
+    include: '/sap/bc/adt/oo/classes/zdest/source/main',
+    declarations: ['METHODS run.'],
+    units: [
+      {
+        type: 'CLAS/OM',
+        name: 'RUN',
+        scope: ['ZDEST'],
+        side: 'implementation',
+        ref: 'ref-dest-run',
+        firstLine: 9,
+        text: B_RUN,
+      },
+    ],
+  },
+  {
+    type: 'PROG/P',
+    compact: 'PROGRAM',
+    name: 'ZFIX_R',
+    include: R_MAIN,
+    declarations: [],
+    units: [
+      {
+        type: 'PROG/PE',
+        name: 'START-OF-SELECTION',
+        scope: [],
+        occurrence: 1,
+        ref: 'ref-r-start',
+        firstLine: 4,
+        text: joined(R_START),
+        segments: R_START,
+      },
+      {
+        type: 'PROG/PE',
+        name: 'END-OF-SELECTION',
+        scope: [],
+        occurrence: 1,
+        ref: 'ref-r-end',
+        firstLine: 8,
+        text: joined(R_END),
+        segments: R_END,
+      },
+    ],
+  },
+];
+
+export { R_MAIN, R_SUB, R_TOP };
+
+/** One unit of code an object of the walk holds, at `firstLine` 3 of its include. */
+function only(
+  type: string,
+  name: string,
+  scope: readonly string[],
+  text: string,
+): FixtureUnit {
+  return {
+    type,
+    name,
+    scope,
+    ...(type.endsWith('/OM') ? { side: 'implementation' as const } : {}),
+    ...(type.endsWith('/PE') ? { occurrence: 1 } : {}),
+    ref: `ref-${name.toLowerCase()}-${scope.join('-').toLowerCase()}`,
+    firstLine: 3,
+    text,
+  };
+}
+
+/** `object` in `name`. */
+function inPackage(name: string, object: FixtureObject): FixtureObject {
+  return { ...object, package: name };
+}
+
+/** `object` with one more unit. */
+function withUnit(object: FixtureObject, unit: FixtureUnit): FixtureObject {
+  return { ...object, units: [...object.units, unit] };
+}
+
+/** An object of the walk: one unit. */
+function walked(
+  type: 'CLAS/OC' | 'PROG/P' | 'FUGR/F',
+  name: string,
+  unit: FixtureUnit,
+  logicalDatabase?: string,
+): FixtureObject {
+  const compact =
+    type === 'CLAS/OC'
+      ? 'CLASS'
+      : type === 'PROG/P'
+        ? 'PROGRAM'
+        : 'FUNCTION_GROUP';
+  return {
+    type,
+    compact,
+    name,
+    include: `/sap/bc/adt/${name.toLowerCase()}/source/main`,
+    declarations: [],
+    units: [unit],
+    ...(logicalDatabase === undefined ? {} : { logicalDatabase }),
+  };
+}
+
+/** The TOP include of `ZFG`: its types and constants. */
+export const TOP_TEXT = [
+  'FUNCTION-POOL zfg.',
+  'TYPES ty_totals TYPE p LENGTH 15 DECIMALS 2.',
+  "CONSTANTS con_leaf TYPE c VALUE 'L'.",
+].join('\n');
+
+/**
+ * The walk from the report `ZROOT`: it calls the function module `Z_FM`
+ * (group `ZFG`), `PERFORM f IN PROGRAM zother` and `SUBMIT zsub`, and two
+ * dynamic calls; its logical database is `ZLDB` (program `SAPDBZLDB`).
+ * `ZOTHER`'s FORM submits `ZSUB` again and the missing `ZMISSING`; `ZSUB`
+ * calls `ZCL_X=>RUN` and performs back into `ZROOT`; `ZCL_X=>RUN` calls
+ * `ZCL_DEEP=>GO`, three hops from the root.
+ */
+export const WALK: readonly FixtureObject[] = [
+  withUnit(
+    walked(
+      'PROG/P',
+      'ZROOT',
+      only(
+        'PROG/PE',
+        'START-OF-SELECTION',
+        [],
+        [
+          'START-OF-SELECTION.',
+          "  CALL FUNCTION 'Z_FM'.",
+          '  zcl_nowhere=>run( ).',
+          '  PERFORM f IN PROGRAM zother.',
+          '  SUBMIT zsub AND RETURN.',
+          '  CALL FUNCTION lv_dynamic.',
+          '  SUBMIT (lv_report).',
+        ].join('\n'),
+      ),
+      'ZLDB',
+    ),
+    only(
+      'PROG/PE',
+      'GET PERNR',
+      [],
+      ['GET pernr.', "  WRITE 'node'."].join('\n'),
+    ),
+  ),
+  {
+    ...walked(
+      'FUGR/F',
+      'ZFG',
+      only(
+        'FUGR/FF',
+        'Z_FM',
+        [],
+        ['FUNCTION z_fm.', "  WRITE 'fm'.", 'ENDFUNCTION.'].join('\n'),
+      ),
+    ),
+    package: 'ZFIX_SUB',
+    includes: [
+      {
+        name: 'LZFGTOP',
+        include:
+          '/sap/bc/adt/functions/groups/zfg/includes/lzfgtop/source/main',
+        text: TOP_TEXT,
+      },
+    ],
+  },
+  inPackage(
+    'ZOTHER_PKG',
+    walked(
+      'PROG/P',
+      'ZOTHER',
+      only(
+        'PROG/PU',
+        'F',
+        [],
+        ['FORM f.', '  SUBMIT zsub AND RETURN.', 'ENDFORM.'].join('\n'),
+      ),
+    ),
+  ),
+  walked(
+    'PROG/P',
+    'ZSUB',
+    only(
+      'PROG/PE',
+      'START-OF-SELECTION',
+      [],
+      [
+        'START-OF-SELECTION.',
+        '  zcl_x=>run( ).',
+        '  PERFORM back IN PROGRAM zroot.',
+        '  SUBMIT zmissing AND RETURN.',
+      ].join('\n'),
+    ),
+  ),
+  inPackage(
+    'SAP_LDB',
+    withUnit(
+      walked(
+        'PROG/P',
+        'SAPDBZLDB',
+        only(
+          'PROG/PE',
+          'START-OF-SELECTION',
+          [],
+          ['START-OF-SELECTION.', "  WRITE 'ldb'."].join('\n'),
+        ),
+      ),
+      only(
+        'PROG/PU',
+        'PUT_PERNR',
+        [],
+        ['FORM put_pernr.', '  PUT pernr.', 'ENDFORM.'].join('\n'),
+      ),
+    ),
+  ),
+  walked(
+    'CLAS/OC',
+    'ZCL_X',
+    only(
+      'CLAS/OM',
+      'RUN',
+      ['ZCL_X'],
+      [
+        '  METHOD run.',
+        '    zcl_deep=>go( ).',
+        '    cl_std_x=>go( ).',
+        '  ENDMETHOD.',
+      ].join('\n'),
+    ),
+  ),
+  inPackage(
+    'ZOTHER_PKG',
+    walked(
+      'CLAS/OC',
+      'ZCL_DEEP',
+      only(
+        'CLAS/OM',
+        'GO',
+        ['ZCL_DEEP'],
+        ['  METHOD go.', '    zcl_deeper=>go( ).', '  ENDMETHOD.'].join('\n'),
+      ),
+    ),
+  ),
+  inPackage(
+    'ZOTHER_PKG',
+    walked(
+      'CLAS/OC',
+      'ZCL_DEEPER',
+      only(
+        'CLAS/OM',
+        'GO',
+        ['ZCL_DEEPER'],
+        ['  METHOD go.', "    WRITE 'deeper'.", '  ENDMETHOD.'].join('\n'),
+      ),
+    ),
+  ),
+  inPackage(
+    'SAP_STD',
+    walked(
+      'CLAS/OC',
+      'CL_STD_X',
+      only(
+        'CLAS/OM',
+        'GO',
+        ['CL_STD_X'],
+        ['  METHOD go.', '    cl_std_y=>go( ).', '  ENDMETHOD.'].join('\n'),
+      ),
+    ),
+  ),
+  // A report that performs into SAPLSTD, the main program of the standard
+  // function group STD.
+  walked(
+    'PROG/P',
+    'ZROOT_GRP',
+    only(
+      'PROG/PE',
+      'START-OF-SELECTION',
+      [],
+      ['START-OF-SELECTION.', '  PERFORM f IN PROGRAM saplstd.'].join('\n'),
+    ),
+  ),
+  inPackage(
+    'SAP_STD',
+    walked(
+      'FUGR/F',
+      'STD',
+      only(
+        'FUGR/FF',
+        'STD_FM',
+        [],
+        ['FUNCTION std_fm.', "  WRITE 'std'.", 'ENDFUNCTION.'].join('\n'),
+      ),
+    ),
+  ),
+  // A standard report: its logical database is ZLDB; it calls Z_FM and
+  // performs into RSTDSIB, a report of its own package, which submits ZSUB.
+  inPackage(
+    'SAP_STD',
+    walked(
+      'PROG/P',
+      'RSTDROOT',
+      only(
+        'PROG/PE',
+        'START-OF-SELECTION',
+        [],
+        [
+          'START-OF-SELECTION.',
+          "  CALL FUNCTION 'Z_FM'.",
+          '  PERFORM f IN PROGRAM rstdsib.',
+        ].join('\n'),
+      ),
+      'ZLDB',
+    ),
+  ),
+  inPackage(
+    'SAP_STD',
+    walked(
+      'PROG/P',
+      'RSTDSIB',
+      only(
+        'PROG/PU',
+        'F',
+        [],
+        ['FORM f.', '  SUBMIT zsub AND RETURN.', 'ENDFORM.'].join('\n'),
+      ),
+    ),
+  ),
+];
+
+/** The units the corpus reads: every one but a method's definition. */
+export const CODE_UNITS: readonly {
+  readonly object: FixtureObject;
+  readonly unit: FixtureUnit;
+}[] = OBJECTS.flatMap((object) =>
+  object.units
+    .filter((unit) => unit.side !== 'definition')
+    .map((unit) => ({ object, unit })),
+);
+
+export const PACKAGE = 'ZFIX_PKG';
+
+/** The line of the dynamic call, in the program's include. */
+export const DYNAMIC_LINE = 7;
+
+/** One call the fake answered: when its turn began and ended, on the fake's clock. */
+export interface RecordedCall {
+  readonly name: string;
+  readonly args: JsonValue;
+  readonly session: number;
+  readonly start: number;
+  end: number;
+}
+
+/** A resource the fake's store holds. */
+export interface StoredResource {
+  readonly uri: string;
+  readonly text: string;
+  readonly description: string | undefined;
+  readonly mimeType: string | undefined;
+}
+
+/** A JSON object's member, or `undefined` for anything else. */
+function member(value: JsonValue, key: string): JsonValue | undefined {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return undefined;
+  }
+  return value[key];
+}
+
+function text(value: JsonValue, key: string): string | undefined {
+  const found = member(value, key);
+  return typeof found === 'string' ? found : undefined;
+}
+
+function answered(data: { [key: string]: JsonValue }): McpResult {
+  return {
+    content: [{ type: 'text', text: JSON.stringify(data) }],
+    structuredContent: { answer: { kind: 'answer', data } },
+  };
+}
+
+function plain(data: { [key: string]: JsonValue }): McpResult {
+  return { content: [{ type: 'text', text: JSON.stringify(data) }] };
+}
+
+function refused(words: string): McpResult {
+  return { content: [{ type: 'text', text: words }], isError: true };
+}
+
+function packageContents(): McpResult {
+  const items: JsonValue[] = [
+    ...OBJECTS.map((object) => ({
+      object_type: object.type,
+      object_name: object.name,
+      package: PACKAGE,
+      parent: null,
+      role: 'result',
+      is_package: false,
+    })),
+    {
+      object_type: 'TABL/DT',
+      object_name: 'ZFIX_T',
+      package: PACKAGE,
+      parent: null,
+      role: 'result',
+      is_package: false,
+    },
+  ];
+  return answered({
+    packages: [
+      {
+        package_name: PACKAGE,
+        items,
+        totals: { objects: items.length },
+        errors: [],
+      },
+    ],
+    errors: [],
+  });
+}
+
+function objectNamed(name: string | undefined): FixtureObject | undefined {
+  return [...OBJECTS, ...LISTED, ...WALK].find(
+    (object) => object.name === name,
+  );
+}
+
+/** An expanded part as `handleGetSourcePart` shapes it: a gap SAP refused carries its error. */
+function expanded(
+  object: FixtureObject,
+  unit: FixtureUnit,
+  segments: readonly FixtureSegment[],
+  index: number,
+): JsonValue {
+  return {
+    kind: 'expanded',
+    target_index: index,
+    address: {
+      type: unit.type,
+      name: unit.name,
+      include: object.include,
+      scope: [...unit.scope],
+      side: 'implementation',
+    },
+    header: unit.name,
+    complete: segments.every((each) => each.kind === 'source'),
+    segments: segments.map((each) =>
+      each.kind === 'source'
+        ? {
+            kind: 'source',
+            include: each.include,
+            first_line: each.firstLine,
+            last_line: each.firstLine + each.text.split('\n').length - 1,
+            text: each.text,
+          }
+        : {
+            kind: 'gap',
+            include: each.include,
+            line: each.line,
+            name: each.name,
+            reason: 'sap',
+            error: {
+              object_type: 'PROG/I',
+              object_name: each.name,
+              code: 'ExceptionResourceNotFound',
+              message: 'the include does not exist',
+              target_index: index,
+            },
+          },
+    ),
+  };
+}
+
+function outline(object: FixtureObject): McpResult {
+  const includes: JsonValue[] = (object.includes ?? []).map((include) => ({
+    type: `${object.type.slice(0, 4)}/I`,
+    name: include.name,
+    scope: [],
+    include: include.include,
+    readable: false,
+  }));
+  const units: JsonValue[] = object.units.map((unit) => ({
+    type: unit.type,
+    name: unit.name,
+    scope: [...unit.scope],
+    include: object.include,
+    readable: true,
+    first_line: unit.firstLine,
+    last_line: unit.firstLine + unit.text.split('\n').length - 1,
+    address: {
+      type: unit.type,
+      name: unit.name,
+      include: object.include,
+      scope: [...unit.scope],
+      side: unit.side ?? 'implementation',
+      ...(unit.occurrence === undefined ? {} : { occurrence: unit.occurrence }),
+    },
+    ref: unit.ref,
+  }));
+  const elements = [...includes, ...units];
+  return answered({
+    object: { object_type: object.type, object_name: object.name },
+    version: 'active',
+    view: 'parts',
+    elements,
+    interfaces: object.declarations.map((declaration, id) => ({
+      id,
+      kind: 'statement',
+      include: object.include,
+      first_line: 1,
+      last_line: 1,
+      source_hash: null,
+      text: declaration,
+    })),
+    errors: [],
+  });
+}
+
+function sourceParts(object: FixtureObject, targets: JsonValue): McpResult {
+  if (!Array.isArray(targets)) return refused('targets: an array');
+  const parts: JsonValue[] = [];
+  targets.forEach((target, index) => {
+    // A target by ref, or by the address the parts view gave (the corpus
+    // reads by address: a short ref costs an outline read).
+    const address = member(target, 'address');
+    const unit = object.units.find((each) =>
+      address === undefined
+        ? each.ref === text(target, 'ref')
+        : text(address, 'type') === each.type &&
+          text(address, 'name') === each.name &&
+          (text(address, 'side') ?? 'implementation') ===
+            (each.side ?? 'implementation') &&
+          member(address, 'occurrence') === each.occurrence,
+    );
+    if (unit === undefined) return;
+    if (unit.segments !== undefined) {
+      parts.push(expanded(object, unit, unit.segments, index));
+      return;
+    }
+    parts.push({
+      kind: 'part',
+      target_index: index,
+      include: object.include,
+      first_line: unit.firstLine,
+      last_line: unit.firstLine + unit.text.split('\n').length - 1,
+      line_count: unit.text.split('\n').length,
+      source_hash: null,
+      shares: 'none',
+      text: unit.text,
+      address: {
+        type: unit.type,
+        name: unit.name,
+        include: object.include,
+        scope: [...unit.scope],
+        side: unit.side ?? 'implementation',
+      },
+    });
+  });
+  return answered({
+    object: { object_type: object.type, object_name: object.name },
+    version: 'active',
+    parts,
+    errors: [],
+  });
+}
+
+/**
+ * The fake server: answers each tool the analysis scripts call, keeps the
+ * resources written, and refuses any other tool or object.
+ */
+/** Whether the tool's structured answer follows `detail` (terse: the text only). */
+function followsDetail(name: string, args: JsonValue): boolean {
+  switch (name) {
+    case 'GetWhereUsed':
+    case 'GetPackageContents':
+    case 'SearchObject':
+    case 'GetNodeStructureLow':
+      return true;
+    case 'HandlerSystem':
+      return (
+        text(args, 'action') === 'where_used' ||
+        text(args, 'action') === 'search_object'
+      );
+    case 'HandlerGet':
+      return (
+        text(args, 'object_type') === 'PACKAGE' &&
+        text(args, 'part') === 'contents'
+      );
+    default:
+      return false;
+  }
+}
+
+export class FixtureServer {
+  readonly calls: RecordedCall[] = [];
+  readonly resources = new Map<string, StoredResource>();
+  private next = 1;
+
+  /** Whether the SQL read is served (`--enable-data-tools`): off by default. */
+  sql = false;
+
+  /** With `connection`, the outline and parts reads are the served entries' over it. */
+  constructor(private readonly connection?: IAbapConnection) {}
+
+  /**
+   * The answer as the server gives it: a structured tool that takes `detail`
+   * answers its text's answer in the structured channel at `terse` (the
+   * default) — `{ text }` — and at `medium` — the medium text's JSON, here a
+   * stand-in no script reads —, and the typed reading only at `full`, its
+   * text rendered from it.
+   */
+  async answer(name: string, args: JsonValue): Promise<McpResult> {
+    const result = await this.typed(name, args);
+    if (result.isError === true || !followsDetail(name, args)) return result;
+    const detail = text(args, 'detail');
+    if (detail === 'full' || detail === 'raw') return result;
+    if (detail === 'medium') {
+      const medium = { medium: true };
+      return {
+        content: [{ type: 'text', text: JSON.stringify(medium) }],
+        structuredContent: {
+          answer: { kind: 'answer', detail: 'medium', data: medium },
+        },
+      };
+    }
+    const terse = 'object_type\tobject_name\tpackage\n';
+    return {
+      content: [{ type: 'text', text: terse }],
+      structuredContent: {
+        answer: { kind: 'answer', detail: 'terse', data: { text: terse } },
+      },
+    };
+  }
+
+  private async typed(name: string, args: JsonValue): Promise<McpResult> {
+    if (this.connection !== undefined && HANDLED.has(name)) {
+      return handled(name, args, this.connection);
+    }
+    switch (name) {
+      case 'GetPackageContents':
+        if (member(args, 'package_names') !== undefined) {
+          return hierarchyContents(member(args, 'package_names'));
+        }
+        return text(args, 'package_name') === PACKAGE
+          ? packageContents()
+          : refused('no such package');
+      case 'HandlerGet':
+        if (
+          text(args, 'object_type') === 'PROGRAM' &&
+          text(args, 'part') === 'metadata'
+        ) {
+          return metadataOf(
+            text(args, 'program_name'),
+            this.connection !== undefined,
+          );
+        }
+        if (
+          text(args, 'object_type') === 'PACKAGE' &&
+          text(args, 'part') === 'metadata'
+        ) {
+          return packageOf(text(args, 'package_name'));
+        }
+        if (text(args, 'part') === 'enhancements') {
+          return enhancementsOf(
+            COMPACT_HOSTS[text(args, 'object_type') ?? ''],
+            text(args, 'object_name'),
+          );
+        }
+        if (text(args, 'object_type') === 'ENHANCEMENT_IMPLEMENTATION') {
+          return enhancementImplOf(text(args, 'enhancement_name'), 'enhoxhh');
+        }
+        if (text(args, 'object_type') === 'INCLUDE') {
+          return includeOf(text(args, 'include_name'), true);
+        }
+        if (text(args, 'object_type') === 'TRANSPORT') {
+          return transportOf(text(args, 'transport_number'));
+        }
+        if (
+          text(args, 'object_type') === 'PACKAGE' &&
+          text(args, 'part') === 'contents' &&
+          member(args, 'package_names') !== undefined
+        ) {
+          return hierarchyContents(member(args, 'package_names'));
+        }
+        return text(args, 'object_type') === 'PACKAGE' &&
+          text(args, 'part') === 'contents' &&
+          text(args, 'package_name') === PACKAGE
+          ? packageContents()
+          : refused('HandlerGet: not served by the fixture');
+      case 'GetProgram':
+        return text(args, 'part') === 'metadata'
+          ? metadataOf(
+              text(args, 'program_name'),
+              this.connection !== undefined,
+            )
+          : refused('GetProgram: the fixture serves the metadata only');
+      case 'GetEnhancements':
+        return enhancementsOf(
+          CORE_HOSTS[text(args, 'object_type') ?? ''],
+          text(args, 'object_name'),
+        );
+      case 'GetPackage':
+        return packageOf(text(args, 'package_name'));
+      case 'GetObjectVersions':
+        return versionsOf(text(args, 'object_name'));
+      case 'GetInclude':
+        return includeOf(text(args, 'include_name'), false);
+      case 'ReadTransportObjects':
+        return transportOf(text(args, 'transport_number'));
+      case 'SearchObject':
+        return searched(args);
+      case 'GetWhereUsed':
+        return whereUsed(args);
+      case 'DescribeByList':
+        return described(args);
+      case 'HandlerSystem':
+        if (text(args, 'action') === 'where_used') return whereUsed(args);
+        return text(args, 'action') === 'search_object'
+          ? searched(args)
+          : refused(
+              'HandlerSystem: the fixture serves search_object and where_used only',
+            );
+      case 'GetObjectOutline':
+      case 'HandlerGetPartial':
+      case 'GetSourcePart': {
+        const object = objectNamed(text(args, 'object_name'));
+        const type = text(args, 'object_type');
+        const wanted =
+          name === 'HandlerGetPartial' ? object?.compact : object?.type;
+        if (object === undefined || type !== wanted) {
+          return refused(`${name}: no such object`);
+        }
+        const targets = member(args, 'targets');
+        if (targets !== undefined) {
+          return name === 'GetObjectOutline'
+            ? refused('GetObjectOutline: no targets')
+            : sourceParts(object, targets);
+        }
+        if (name === 'GetSourcePart') return refused('targets required');
+        return text(args, 'view') === 'parts'
+          ? outline(object)
+          : refused('the fixture serves the parts view only');
+      }
+      case 'WriteResource': {
+        const body = text(args, 'text');
+        if (body === undefined) return refused('text required');
+        const uri = `mcp-abap://resource/fixture-${this.next}`;
+        this.next += 1;
+        this.resources.set(uri, {
+          uri,
+          text: body,
+          description: text(args, 'description'),
+          mimeType: text(args, 'mime_type'),
+        });
+        return plain({
+          uri,
+          kind: text(args, 'kind') ?? 'transfer',
+          scope: 'session',
+          bytes: Buffer.byteLength(body, 'utf8'),
+        });
+      }
+      case 'GetEnhancementImpl':
+        return enhancementImplOf(
+          text(args, 'enhancement_name'),
+          text(args, 'enhancement_spot'),
+        );
+      case 'GetSqlQuery':
+      case 'HandlerGetData':
+        if (!this.sql) {
+          return refused(`MCP error -32602: Tool ${name} not found`);
+        }
+        // At its default detail the read answers a table as text, not
+        // JSON (measured live): the scripts ask for medium.
+        return text(args, 'detail') === 'medium'
+          ? sqlOf(text(args, 'sql_query'))
+          : { content: [{ type: 'text', text: '# SQL\n| TRKORR |' }] };
+      case 'ReadResource': {
+        const stored = this.resources.get(text(args, 'uri') ?? '');
+        if (stored === undefined) return refused('resource_not_available');
+        return plain({
+          uri: stored.uri,
+          ...(stored.description === undefined
+            ? {}
+            : { description: stored.description }),
+          kind: 'transfer',
+          scope: 'session',
+          mime_type: stored.mimeType ?? 'text/plain',
+          bytes: Buffer.byteLength(stored.text, 'utf8'),
+          text: stored.text,
+        });
+      }
+      default:
+        return refused(`${name}: not a tool of the fixture`);
+    }
+  }
+
+  /** The resource whose description is `description`; it must be one. */
+  described(description: string): StoredResource | undefined {
+    return [...this.resources.values()].find(
+      (resource) => resource.description === description,
+    );
+  }
+}
+
+/** The reads the served entries answer when the fake is given a connection. */
+const HANDLED: ReadonlySet<string> = new Set([
+  'GetObjectOutline',
+  'GetSourcePart',
+  'HandlerGetPartial',
+]);
+
+/** The served entry `name`'s answer to `args` over `connection`, as a script receives it. */
+async function handled(
+  name: string,
+  args: JsonValue,
+  connection: IAbapConnection,
+): Promise<McpResult> {
+  const entry = servedEntries('onprem').get(name);
+  if (
+    entry === undefined ||
+    args === null ||
+    typeof args !== 'object' ||
+    Array.isArray(args)
+  ) {
+    return refused(`${name}: not served`);
+  }
+  const result = await entry.call({ connection }, args);
+  const plain: unknown = JSON.parse(JSON.stringify(result));
+  const message = readParentMessage({ type: 'answer', id: 1, result: plain });
+  if (message?.type !== 'answer') {
+    throw new Error(
+      `${name} answered no MCP result: ${JSON.stringify(result)}`,
+    );
+  }
+  return message.result;
+}
+
+/** A program's metadata document, its logical database named where it has one. */
+function metadataOf(name: string | undefined, anyProgram = false): McpResult {
+  const found = objectNamed(name);
+  const object: FixtureObject | undefined =
+    found ??
+    (anyProgram && name !== undefined
+      ? walked('PROG/P', name.toUpperCase(), only('PROG/PE', 'X', [], ''))
+      : undefined);
+  if (object === undefined || object.type !== 'PROG/P') {
+    return refused('no such program');
+  }
+  const database =
+    object.logicalDatabase === undefined
+      ? ''
+      : `<program:logicalDatabase program:selectionScreen="903"><program:ref adtcore:name="${object.logicalDatabase}"/></program:logicalDatabase>`;
+  const metadata = `<?xml version="1.0" encoding="utf-8"?><program:abapProgram xmlns:program="http://www.sap.com/adt/programs/programs" xmlns:adtcore="http://www.sap.com/adt/core" adtcore:name="${object.name}" adtcore:type="PROG/P">${database}</program:abapProgram>`;
+  const body = JSON.stringify({
+    success: true,
+    program_name: object.name,
+    part: 'metadata',
+    metadata,
+  });
+  return { content: [{ type: 'text', text: body }] };
+}
+
+/** A search by exact name: the function module of a group, or an object of the walk. */
+function searched(args: JsonValue): McpResult {
+  const name = (text(args, 'object_name') ?? '').toUpperCase();
+  const items: JsonValue[] = [];
+  for (const hit of hitsOf(name)) {
+    if (hit.type === 'PROG/I' || hit.type.startsWith('ENHO')) {
+      items.push({
+        object_type: hit.type,
+        object_name: hit.name,
+        package: hit.package,
+        parent: null,
+        role: 'result',
+        description: hit.name,
+      });
+    }
+  }
+  for (const object of [...OBJECTS, ...LISTED, ...WALK]) {
+    if (object.name === name) {
+      items.push({
+        object_type: object.type,
+        object_name: object.name,
+        package: object.package ?? PACKAGE,
+        parent: null,
+        role: 'result',
+        description: object.name,
+      });
+    }
+    for (const unit of object.units) {
+      if (unit.type === 'FUGR/FF' && unit.name === name) {
+        items.push({
+          object_type: 'FUGR/FF',
+          object_name: unit.name,
+          package: object.package ?? PACKAGE,
+          parent: null,
+          uri: `/sap/bc/adt/functions/groups/${object.name.toLowerCase()}/fmodules/${unit.name.toLowerCase()}`,
+          role: 'result',
+          description: unit.name,
+        });
+      }
+    }
+  }
+  return answered({
+    query: { object_name: name },
+    items,
+    totals: { objects: items.length },
+    errors: [],
+  });
+}
+
+/** The hits of `name`, as the search finds them: objects of that name, and function modules. */
+function hitsOf(
+  name: string,
+): { type: string; name: string; uri: string; package: string }[] {
+  const hits: { type: string; name: string; uri: string; package: string }[] =
+    [];
+  if (name === 'RSTD_INC') {
+    hits.push({
+      type: 'PROG/I',
+      name,
+      uri: '/sap/bc/adt/programs/includes/rstd_inc',
+      package: 'SAP_STD',
+    });
+  }
+  if (name === 'ZENH_PKG') {
+    hits.push({
+      type: 'ENHO/XHH',
+      name,
+      uri: '/sap/bc/adt/enhancements/enhoxhh/zenh_pkg',
+      package: 'ZFIX_SUB',
+    });
+  }
+  for (const enhancement of ENHANCEMENTS) {
+    if (enhancement.name === name) {
+      hits.push({
+        type: 'ENHO/XHH',
+        name,
+        uri: `/sap/bc/adt/enhancements/enhoxhh/${name.toLowerCase()}`,
+        package: enhancement.package,
+      });
+    }
+  }
+  for (const object of [...OBJECTS, ...LISTED, ...WALK]) {
+    if (object.name === name) {
+      hits.push({
+        type: object.type,
+        name: object.name,
+        uri: object.include,
+        package: object.package ?? PACKAGE,
+      });
+    }
+    for (const unit of object.units) {
+      if (unit.type === 'FUGR/FF' && unit.name === name) {
+        hits.push({
+          type: 'FUGR/FF',
+          name: unit.name,
+          package: object.package ?? PACKAGE,
+          uri: `/sap/bc/adt/functions/groups/${object.name.toLowerCase()}/fmodules/${unit.name.toLowerCase()}`,
+        });
+      }
+    }
+  }
+  return hits;
+}
+
+/**
+ * DescribeByList at detail medium, as the live system answers it: one text
+ * entry per object asked, `{ name, results: [ the parsed search document ] }`,
+ * the hits under `adtcore:objectReferences` / `adtcore:objectReference`.
+ */
+function described(args: JsonValue): McpResult {
+  const objects = member(args, 'objects');
+  if (!Array.isArray(objects)) return refused('objects required');
+  return {
+    content: objects.map((each) => {
+      const name = (text(each, 'name') ?? '').toUpperCase();
+      const references = hitsOf(name).map((hit) => ({
+        '@': {
+          'adtcore:uri': hit.uri,
+          'adtcore:type': hit.type,
+          'adtcore:name': hit.name,
+          'adtcore:packageName': hit.package,
+        },
+      }));
+      const document =
+        references.length === 0
+          ? { '@': { 'xmlns:adtcore': 'http://www.sap.com/adt/core' } }
+          : {
+              'adtcore:objectReference': references,
+              '@': { 'xmlns:adtcore': 'http://www.sap.com/adt/core' },
+            };
+      return {
+        type: 'text',
+        text: JSON.stringify({
+          name,
+          results: [
+            {
+              '?xml': { '@': { version: '1.0', encoding: 'utf-8' } },
+              'adtcore:objectReferences': document,
+            },
+          ],
+        }),
+      };
+    }),
+  };
+}
+
+/** A JSON text answer: its text alone, as a route with no structured form answers. */
+function textAnswer(body: { [key: string]: JsonValue }): McpResult {
+  return { content: [{ type: 'text', text: JSON.stringify(body) }] };
+}
+
+/**
+ * A standard include the development modified: the Modification Assistant's
+ * marked blocks — an INSERT, a REPLACE (the old line kept as a comment) and
+ * a DELETE of the development's request; an INSERT of a request not in the
+ * system (a trace of a patch), one of another development's request, and
+ * one of a task of the development's request.
+ */
+export const MODIFIED_TEXT = [
+  '* standard include',
+  '*{   INSERT         ZFXK900003         1',
+  '  zcl_fix_b=>run( ).',
+  '*}   INSERT',
+  "  WRITE 'standard'.",
+  '*{   REPLACE        ZFXK900003         2',
+  "*\\  WRITE 'old'.",
+  "  WRITE 'new'.",
+  '*}   REPLACE',
+  '*{   DELETE         ZFXK900003         3',
+  "*  WRITE 'gone'.",
+  '*}   DELETE',
+  '*{   INSERT         ZFXK999999         1',
+  "  WRITE 'a patch'.",
+  '*}   INSERT',
+  '*{   INSERT         ZFXK999998         1',
+  "  WRITE 'another development'.",
+  '*}   INSERT',
+  '*{   INSERT         ZFXK900004         1',
+  "  WRITE 'a task of the development'.",
+  '*}   INSERT',
+].join('\n');
+
+/** A request of a note's corrections: standard objects only, none marked. */
+export const NOTE_TRANSPORT = 'ZFXK900005';
+
+/** The requests E070 holds, each with its parent request ('' for a request). */
+const REQUESTS: Readonly<Record<string, string>> = {
+  ZFXK900005: '',
+  ZFXK900001: '',
+  ZFXK900002: 'ZFXK900001',
+  ZFXK900003: '',
+  ZFXK900004: 'ZFXK900003',
+  ZFXK999998: '',
+};
+
+/** The enhancement implementations' tools (ENHHEADER) and what each names (ENHOBJ). */
+const ENHANCEMENT_ROWS: Readonly<
+  Record<
+    string,
+    {
+      tool: string;
+      objects: readonly [string, string, string][];
+      badis?: readonly [string, string][];
+    }
+  >
+> = {
+  ZENH_LDB: { tool: 'HOOK_IMPL', objects: [['PROG', 'SAPDBZLDB', 'REDO']] },
+  ZENH_HOOK: {
+    tool: 'HOOK_IMPL',
+    objects: [
+      ['FUGR', 'ZFG', 'REDO'],
+      ['REPS', 'LZFGU01', 'REDI'],
+    ],
+  },
+  ZENH_BADI: {
+    tool: 'BADI_IMPL',
+    objects: [
+      ['CLAS', 'ZCL_FIX_B', 'USEO'],
+      ['ENHS', 'ZES_FIX', 'EXTO'],
+    ],
+    badis: [['ZBADI_FIX', 'ZCL_FIX_B']],
+  },
+  ZENH_PKG: {
+    tool: 'CLASENH',
+    objects: [
+      ['CLAS', 'CL_STD_X', 'RDEF'],
+      ['INTF', 'IF_STD_X', 'USEO'],
+    ],
+  },
+};
+
+/**
+ * An SQL read of the fixture's tables: E070, ENHHEADER and ENHOBJ, by the
+ * names between the parentheses of its IN; read by plain code. Any other
+ * query is refused.
+ */
+function sqlOf(query: string | undefined): McpResult {
+  const lower = (query ?? '').toLowerCase();
+  const open = lower.indexOf('(');
+  const close = lower.indexOf(')', open);
+  if (open === -1 || close === -1) return refused('an IN list is expected');
+  const names = (query ?? '')
+    .slice(open + 1, close)
+    .split(',')
+    .map((each) => each.trim())
+    .map((each) => each.slice(1, -1));
+  let rows: JsonValue[];
+  if (lower.includes(' from e070 ')) {
+    rows = names
+      .filter((name) => REQUESTS[name] !== undefined)
+      .map((name) => ({ TRKORR: name, STRKORR: REQUESTS[name] ?? '' }));
+  } else if (lower.includes(' from enhheader ')) {
+    rows = names.flatMap((name) => {
+      const row = ENHANCEMENT_ROWS[name];
+      return row === undefined
+        ? []
+        : [{ ENHNAME: name, ENHTOOLTYPE: row.tool }];
+    });
+  } else if (lower.includes(' from enhobj ')) {
+    rows = names.flatMap((name) =>
+      (ENHANCEMENT_ROWS[name]?.objects ?? []).map(([type, object, usage]) => ({
+        ENHNAME: name,
+        OBJ_TYPE: type,
+        OBJ_NAME: object,
+        ELEMUSAGE: usage,
+      })),
+    );
+  } else if (lower.includes(' from badi_impl ')) {
+    rows = names.flatMap((name) =>
+      (ENHANCEMENT_ROWS[name]?.badis ?? []).map(([badi, owner]) => ({
+        ENHNAME: name,
+        BADI_NAME: badi,
+        CLASS_NAME: owner,
+      })),
+    );
+  } else {
+    return refused('not a table of the fixture');
+  }
+  return textAnswer({ sql_query: query ?? '', total_rows: rows.length, rows });
+}
+
+/**
+ * An include's source, found among the objects' includes: on core the code
+ * alone, as GetInclude answers at its default detail (measured live); on
+ * compact a JSON text.
+ */
+function includeOf(name: string | undefined, compact: boolean): McpResult {
+  const plain = includeText(name);
+  if (!compact && plain !== undefined) {
+    return { content: [{ type: 'text', text: plain }] };
+  }
+  return includeJson(name);
+}
+
+/** An include's code, or undefined for none. */
+/** A note's correction of a standard include: no Modification Assistant marks. */
+export const NOTE_TEXT = ['* corrected by a note', "  WRITE 'corrected'."].join(
+  '\n',
+);
+
+/** The standard includes the requests carry, by name: their sources. */
+const STANDARD_SOURCES: Readonly<Record<string, string>> = {
+  RSTD_INC: MODIFIED_TEXT,
+  RSTD_NOTE: NOTE_TEXT,
+};
+
+function includeText(name: string | undefined): string | undefined {
+  const standard = STANDARD_SOURCES[name?.toUpperCase() ?? ''];
+  if (standard !== undefined) return standard;
+  for (const object of [...OBJECTS, ...LISTED, ...WALK]) {
+    for (const include of object.includes ?? []) {
+      if (include.name === name?.toUpperCase()) return include.text;
+    }
+  }
+  return undefined;
+}
+
+/** An include's source as a JSON text. */
+function includeJson(name: string | undefined): McpResult {
+  const standard = STANDARD_SOURCES[name?.toUpperCase() ?? ''];
+  if (standard !== undefined) {
+    return textAnswer({
+      success: true,
+      include_name: name?.toUpperCase() ?? '',
+      version: 'active',
+      part: 'source',
+      source: standard,
+    });
+  }
+  for (const object of [...OBJECTS, ...LISTED, ...WALK]) {
+    for (const include of object.includes ?? []) {
+      if (include.name === name?.toUpperCase()) {
+        return textAnswer({
+          success: true,
+          include_name: include.name,
+          version: 'active',
+          part: 'source',
+          source: include.text,
+        });
+      }
+    }
+  }
+  return refused('no such include');
+}
+
+/** The transport request of the fixture: a development across the corpus. */
+export const TRANSPORT = 'ZFXK900001';
+
+/** Its entries, as ReadTransportObjects answers them at detail medium. */
+function transportOf(number: string | undefined): McpResult {
+  if (number === DEVELOPMENT_TRANSPORT) {
+    return textAnswer({
+      success: true,
+      transport_number: number,
+      count: 4,
+      objects: [
+        { pgmid: 'R3TR', type: 'CLAS', name: 'ZCL_DEEP', position: null },
+        { pgmid: 'R3TR', type: 'CLAS', name: 'CL_STD_X', position: null },
+        { pgmid: 'LIMU', type: 'REPS', name: 'RSTD_INC', position: null },
+        { pgmid: 'R3TR', type: 'ENHO', name: 'ZENH_LDB', position: null },
+      ],
+    });
+  }
+  if (number === NOTE_TRANSPORT) {
+    return textAnswer({
+      success: true,
+      transport_number: number,
+      count: 3,
+      objects: [
+        { pgmid: 'LIMU', type: 'REPS', name: 'RSTD_NOTE', position: null },
+        {
+          pgmid: 'LIMU',
+          type: 'METH',
+          name: `${'CL_STD_X'.padEnd(30, ' ')}RUN`,
+          position: null,
+        },
+        { pgmid: 'LIMU', type: 'FUNC', name: 'STD_FM', position: null },
+      ],
+    });
+  }
+  if (number === 'ZFXK999998' || number === 'ZFXK900004') {
+    return textAnswer({
+      success: true,
+      transport_number: number,
+      count: 0,
+      objects: [],
+    });
+  }
+  if (number !== TRANSPORT) return refused('no such transport');
+  const entry = (pgmid: string, type: string, name: string): JsonValue => ({
+    pgmid,
+    type,
+    name,
+    position: null,
+    task: 'ZFXK900002',
+  });
+  const objects: JsonValue[] = [
+    entry('R3TR', 'PROG', 'ZFIX_P'),
+    entry('LIMU', 'METH', `${'ZCL_FIX_A'.padEnd(30, ' ')}RUN`),
+    entry('LIMU', 'FUNC', 'Z_FM'),
+    entry('R3TR', 'TABL', 'ZFIX_T'),
+    entry('LIMU', 'REPS', 'ZFIX_P_TOP'),
+  ];
+  return textAnswer({
+    success: true,
+    transport_number: TRANSPORT,
+    count: objects.length,
+    objects,
+  });
+}
+
+/** One use of a target, as where-used answers it: the using object and the lines it is on. */
+interface FixtureUse {
+  readonly user: {
+    readonly object_type: string;
+    readonly object_name: string;
+    readonly parent_name?: string;
+  };
+  /** The user's package; absent, the fixture package. */
+  readonly package?: string;
+  readonly sites: readonly {
+    readonly include: string;
+    readonly line: number;
+    readonly code: string;
+  }[];
+}
+
+const A_INCLUDE = '/sap/bc/adt/oo/classes/zcl_fix_a/source/main';
+const USE_A = '/sap/bc/adt/programs/programs/zuse_a/source/main';
+const USE_TOP = '/sap/bc/adt/programs/programs/zuse_top/source/main';
+
+/**
+ * Who uses what, by `TYPE NAME` of the target (a function module as
+ * GROUP|FM): `ZCL_FIX_A` uses `ZCL_FIX_B`; the program `ZUSE_A` uses
+ * `ZCL_FIX_A`; `ZUSE_TOP` submits `ZUSE_A`; `ZROOT` calls `Z_FM`.
+ */
+export const USES: Readonly<Record<string, readonly FixtureUse[]>> = {
+  'CLAS/OC ZCL_FIX_B': [
+    {
+      user: { object_type: 'CLAS/OC', object_name: 'ZCL_FIX_A' },
+      sites: [{ include: A_INCLUDE, line: 10, code: 'zcl_fix_b=>run( ).' }],
+    },
+  ],
+  'CLAS/OC ZCL_FIX_A': [
+    {
+      user: { object_type: 'PROG/P', object_name: 'ZUSE_A' },
+      package: 'ZEXT_PKG',
+      sites: [{ include: USE_A, line: 4, code: 'zcl_fix_a=>run( ).' }],
+    },
+  ],
+  'PROG/P ZUSE_A': [
+    {
+      user: { object_type: 'PROG/P', object_name: 'ZUSE_TOP' },
+      sites: [{ include: USE_TOP, line: 7, code: 'SUBMIT zuse_a AND RETURN.' }],
+    },
+  ],
+  'FUGR/FF ZFG|Z_FM': [
+    {
+      user: { object_type: 'PROG/P', object_name: 'ZROOT' },
+      sites: [
+        {
+          include: '/sap/bc/adt/zroot/source/main',
+          line: 4,
+          code: "CALL FUNCTION 'Z_FM'.",
+        },
+      ],
+    },
+  ],
+};
+
+/** A use's record, as where-used answers it. */
+function useRecord(
+  use: FixtureUse,
+  site?: FixtureUse['sites'][number],
+): JsonValue {
+  return {
+    object_type: use.user.object_type,
+    object_name: use.user.object_name,
+    package: use.package ?? PACKAGE,
+    parent: null,
+    role: 'result',
+    usage_information: 'gradeDirect,includeProductive',
+    ...(site === undefined
+      ? {}
+      : {
+          code: site.code,
+          snippet: {
+            uri: `${site.include}#start=${site.line},5;end=${site.line},20`,
+            content: `  ${site.code}`,
+            matches: '5-20,gradeDirect',
+          },
+        }),
+  };
+}
+
+/**
+ * Where-used, as GetWhereUsed (and compact HandlerSystem where_used)
+ * answers it: `objects` read together, each a query of its users; with
+ * `in_object`, the one target's uses inside that object, each on its line.
+ * A function module is named GROUP|FM; its plain name is refused.
+ */
+function whereUsed(args: JsonValue): McpResult {
+  const objects = member(args, 'objects');
+  const targets: { type: string; name: string }[] = Array.isArray(objects)
+    ? objects.map((each) => ({
+        type: text(each, 'object_type') ?? '',
+        name: text(each, 'object_name') ?? '',
+      }))
+    : [
+        {
+          type: text(args, 'object_type') ?? '',
+          name: text(args, 'object_name') ?? '',
+        },
+      ];
+  for (const target of targets) {
+    if (target.type === 'FUGR/FF' && !target.name.includes('|')) {
+      return refused(
+        'For function modules the name MUST be in the form GROUP|FM_NAME',
+      );
+    }
+  }
+  const inside = member(args, 'in_object');
+  const queries: JsonValue[] = targets.map((target) => {
+    const uses = USES[`${target.type} ${target.name}`] ?? [];
+    const items =
+      inside === undefined
+        ? uses.map((use) => useRecord(use))
+        : uses
+            .filter(
+              (use) => use.user.object_name === text(inside, 'object_name'),
+            )
+            .flatMap((use) => use.sites.map((site) => useRecord(use, site)));
+    return {
+      target: {
+        object_type: target.type,
+        object_name: target.name,
+        package: null,
+      },
+      items,
+      totals: { objects: items.length },
+      errors: [],
+    };
+  });
+  return answered({ queries, errors: [] });
+}
+
+/**
+ * The packages: the structure package ZFIX_STRUCT above the main package
+ * ZFIX_MAIN, which holds ZFIX_PKG and ZFIX_SUB — the development's
+ * hierarchy. ZOTHER_PKG, ZEXT_PKG and the standard SAP_* packages are
+ * outside it.
+ */
+const PACKAGES: Readonly<
+  Record<string, { type: string; super?: string; subs: readonly string[] }>
+> = {
+  ZFIX_STRUCT: { type: 'structure', subs: ['ZFIX_MAIN'] },
+  ZFIX_MAIN: {
+    type: 'main',
+    super: 'ZFIX_STRUCT',
+    subs: ['ZFIX_PKG', 'ZFIX_SUB'],
+  },
+  ZFIX_PKG: { type: 'development', super: 'ZFIX_MAIN', subs: [] },
+  ZFIX_SUB: { type: 'development', super: 'ZFIX_MAIN', subs: [] },
+  ZOTHER_PKG: { type: 'development', subs: [] },
+  ZEXT_PKG: { type: 'development', subs: [] },
+  SAP_LDB: { type: 'development', subs: [] },
+  SAP_STD: { type: 'development', subs: [] },
+};
+
+/** A package's metadata, as GetPackage answers it at detail medium. */
+function packageOf(name: string | undefined): McpResult {
+  const facts = PACKAGES[name ?? ''];
+  if (facts === undefined) return refused('no such package');
+  return textAnswer({
+    success: true,
+    metadata: {
+      name: name ?? '',
+      package_type: facts.type,
+      ...(facts.super === undefined ? {} : { super_package: facts.super }),
+      sub_packages: facts.subs.map((sub) => ({
+        name: sub,
+        description: sub,
+      })),
+    },
+  });
+}
+
+/** The request the development's root was changed in: it also holds ZCL_DEEP and, locked with it, the standard CL_STD_X. */
+export const DEVELOPMENT_TRANSPORT = 'ZFXK900003';
+
+/** The root's version history (GetObjectVersions, detail medium): its request. */
+function versionsOf(name: string | undefined): McpResult {
+  if (name !== 'ZROOT') {
+    return textAnswer({
+      object_type: 'program',
+      object_name: name ?? '',
+      versions: [],
+    });
+  }
+  return textAnswer({
+    object_type: 'program',
+    object_name: 'ZROOT',
+    versions: [
+      {
+        versionId: '00001',
+        author: 'DEVELOPER',
+        transportRequest: DEVELOPMENT_TRANSPORT,
+      },
+    ],
+  });
+}
+
+/** The object type a host's `object_type` names, per set. */
+const CORE_HOSTS: Readonly<Record<string, string>> = {
+  program: 'PROG/P',
+  class: 'CLAS/OC',
+  function_group: 'FUGR/F',
+};
+const COMPACT_HOSTS: Readonly<Record<string, string>> = {
+  PROGRAM: 'PROG/P',
+  CLASS: 'CLAS/OC',
+  FUNCTION_GROUP: 'FUGR/F',
+};
+
+/**
+ * The enhancement implementations hooking the standard program SAPDBZLDB:
+ * ZENH_LDB, in the development's request; ZENH_FOREIGN, in a package
+ * outside the development and in none of its requests. The standard function
+ * group STD carries two of the development's packages whose sources its
+ * bindings leave out: ZENH_BARE, read by its name, and ZENH_LOST, which no
+ * read answers.
+ */
+const ENHANCEMENTS: readonly {
+  readonly name: string;
+  readonly host: string;
+  readonly package: string;
+  readonly source?: string;
+}[] = [
+  { name: 'ZENH_BARE', host: 'STD', package: 'ZFIX_SUB' },
+  { name: 'ZENH_LOST', host: 'STD', package: 'ZFIX_SUB' },
+  {
+    name: 'ZENH_LDB',
+    host: 'SAPDBZLDB',
+    package: 'ZOTHER_PKG',
+    source: "  CALL FUNCTION 'Z_FM'.",
+  },
+  {
+    name: 'ZENH_FOREIGN',
+    host: 'SAPDBZLDB',
+    package: 'ZOTHER_PKG',
+    source: "  WRITE 'foreign'.",
+  },
+];
+
+/**
+ * GetEnhancements at detail medium: an object's enhancement implementations,
+ * each with its source where the document carries one. The object must be of
+ * the type asked: a function group asked as a program is none.
+ */
+function enhancementsOf(
+  type: string | undefined,
+  name: string | undefined,
+): McpResult {
+  if (type === undefined || objectNamed(name)?.type !== type) {
+    return refused(`${name ?? ''}: no such object of that type`);
+  }
+  const enhancements = ENHANCEMENTS.filter((each) => each.host === name).map(
+    (each) => ({
+      name: each.name,
+      type: 'ENHO',
+      ...(each.source === undefined ? {} : { sourceCode: each.source }),
+    }),
+  );
+  return textAnswer({
+    object_name: name ?? '',
+    object_type: 'program',
+    detailed: false,
+    total_enhancements: enhancements.length,
+    enhancements,
+  });
+}
+
+/**
+ * Several packages' contents read together (`package_names`): what the
+ * development's hierarchy holds besides its code — ZFIX_SUB holds the
+ * enhancement implementation ZENH_PKG.
+ */
+const SUB_ENHANCEMENTS: readonly [string, string][] = [
+  ['ENHO/XHH', 'ZENH_PKG'],
+  ['ENHO/XHH', 'ZENH_HOOK'],
+  ['ENHO/XHB', 'ZENH_BADI'],
+];
+
+/**
+ * GetEnhancementImpl under `enhoxhh`: a source code plugin's code by its
+ * name; a class enhancement and a BAdI implementation have none to read
+ * (measured live).
+ */
+function enhancementImplOf(
+  name: string | undefined,
+  spot: string | undefined,
+): McpResult {
+  if (spot !== 'enhoxhh')
+    return refused(`${name ?? ''}: read it with enhancement_spot "enhoxhh"`);
+  const source = HOOK_SOURCES[name ?? ''];
+  if (source === undefined) return refused(`${name ?? ''}: no source to read`);
+  return plain({
+    enhancement_spot: 'enhoxhh',
+    enhancement_name: name ?? '',
+    source_code: source,
+  });
+}
+
+/** The source code plugins GetEnhancementImpl reads, by name. */
+const HOOK_SOURCES: Readonly<Record<string, string>> = {
+  ZENH_BARE: "  WRITE 'bare'.",
+  ZENH_HOOK: '  zcl_fix_a=>run( ).',
+  ZENH_LDB: "  CALL FUNCTION 'Z_FM'.",
+};
+
+function hierarchyContents(names: JsonValue | undefined): McpResult {
+  if (!Array.isArray(names)) return refused('package_names: a list');
+  return answered({
+    packages: names.map((name) => ({
+      package_name: String(name),
+      items:
+        name === 'ZFIX_SUB'
+          ? SUB_ENHANCEMENTS.map(([type, enhancement]) => ({
+              object_type: type,
+              object_name: enhancement,
+              package: 'ZFIX_SUB',
+              parent: null,
+              role: 'result',
+              is_package: false,
+            }))
+          : [],
+      totals: { objects: name === 'ZFIX_SUB' ? SUB_ENHANCEMENTS.length : 0 },
+      errors: [],
+    })),
+    errors: [],
+  });
+}

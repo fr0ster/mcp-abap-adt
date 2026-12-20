@@ -1,0 +1,3034 @@
+/**
+ * The use cases of `development`: classes of tasks of somebody who writes and
+ * changes development objects. The calls say which tools a task needs, each
+ * with one example its handler takes; what a call needs beside it (its lock,
+ * check and activation) comes with its cluster (`clusters/`). Creating and
+ * changing, and the kinds of object, stand in `task`, and the model decides
+ * how to go. A name in an argument is an example; a value in angle brackets
+ * comes from an earlier answer or is what the model writes.
+ */
+import { COMPACT_ACTIVATE_ROUTES as ADT_CODES } from '@mcp-abap-adt/lib/compact-shared';
+import {
+  CLASS_MAIN,
+  COMPACT_DEBUG,
+  COMPACT_DUMPS,
+  CORE_DEBUG,
+  CORE_DUMPS,
+} from './calls.js';
+import type { DescribedArgument, UseCase, UseCaseCall } from './types.js';
+
+/** An open transport of the developer, or a new one. */
+const CORE_TRANSPORT: readonly UseCaseCall[] = [
+  { tool: 'ListTransports', args: { user: 'DEVELOPER' } },
+  { tool: 'CreateTransport', args: { description: 'Demo change' } },
+];
+const COMPACT_TRANSPORT: readonly UseCaseCall[] = [
+  {
+    tool: 'HandlerSystem',
+    args: { action: 'transports', user: 'DEVELOPER' },
+  },
+  {
+    tool: 'HandlerTransport',
+    args: { action: 'create_request', description: 'Demo change' },
+  },
+];
+
+/** What an activation of several objects answered, by its run. */
+const ACTIVATION_RESULT: UseCaseCall = {
+  tool: 'HandlerGet',
+  args: { part: 'activation_results', run_id: '<run_id of the activation>' },
+};
+
+/** What is written, and where: the arguments of the use cases that build or change. */
+const wanted = (
+  request: string,
+  object: string,
+): readonly DescribedArgument[] => [
+  { name: 'request', description: request, required: true },
+  { name: 'object', description: object, required: false },
+  {
+    name: 'package',
+    description: 'The existing package new objects go into.',
+    required: false,
+  },
+];
+
+export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
+  {
+    name: 'write-code',
+    title: 'Write or change code',
+    group: 'development',
+    task: 'Write new ABAP code or change existing code, until it is active and does what is asked: a report, an ALV report too, with its includes, texts and messages; a class or an interface, with the local classes, types and macros of the class; a function module with its group and the includes of the group; the class of an existing BAdI implementation. Objects that belong together are activated together. Where the code misbehaves, the short dump and the debugger show why. A class that implements if_oo_adt_classrun runs, and on premise a report, without selection values; other code runs when such a class calls it. Programs and includes are created and changed on premise only. An include is checked with the program or function group it belongs to. No tool creates a screen or a GUI status. Of a BAdI, the classes that implement its interface are found; which of them an enhancement registers for it stands in the table BADI_IMPL, read on premise where table data may be read; elsewhere name the class. No tool changes that assignment.',
+    also: {
+      compact:
+        'An existing include of a function group is changed, and none is created.',
+    },
+    arguments: wanted(
+      'What the code has to do, or what has to change in it, in your own words.',
+      'The report, class, interface, function module or BAdI class to change, or the name of the new one, by its type and name.',
+    ),
+    onlyWith: {
+      core: [
+        'UpdateClass',
+        'UpdateInterface',
+        'UpdateProgram',
+        'UpdateInclude',
+        'UpdateFunctionModule',
+        'UpdateFunctionInclude',
+        'UpdateSourcePart',
+      ],
+      compact: ['HandlerUpdate', 'HandlerUpdatePartial'],
+    },
+    core: [
+      { tool: 'SearchObject', args: { object_name: 'ZDEMO*' } },
+      { tool: 'GetPackage', args: { package_name: 'ZDEMO' } },
+      {
+        tool: 'SearchSource',
+        args: { query: 'cl_salv_table', packages: ['ZDEMO'] },
+      },
+      {
+        tool: 'GetWhereUsed',
+        args: { object_name: 'ZCL_DEMO', object_type: 'class' },
+      },
+      { tool: 'GetEnhancementSpot', args: { enhancement_spot: 'ZDEMO_SPOT' } },
+      {
+        tool: 'GetObjectOutline',
+        args: { object_type: ADT_CODES.CLASS, object_name: 'ZCL_DEMO' },
+      },
+      {
+        tool: 'GetSourcePart',
+        args: {
+          object_type: ADT_CODES.CLASS,
+          object_name: 'ZCL_DEMO',
+          targets: [{ ref: '<ref from the outline>' }],
+        },
+      },
+      {
+        tool: 'GetIncludesList',
+        args: { object_type: ADT_CODES.PROGRAM, object_name: 'ZDEMO' },
+      },
+      {
+        tool: 'GetObjectDraft',
+        args: { object_type: 'CLASS', object_name: 'ZCL_DEMO' },
+      },
+      { tool: 'GetDdicFields', args: { object_name: 'ZDEMO_TAB' } },
+      {
+        tool: 'GetSqlQuery',
+        args: {
+          sql_query:
+            'SELECT status, COUNT( * ) AS cnt FROM zdemo_tab GROUP BY status',
+          row_number: 100,
+        },
+        when: 'the result is compared with the stored data, where table data may be read',
+      },
+      { tool: 'GetProgram', args: { program_name: 'ZDEMO' } },
+      {
+        tool: 'CreateProgram',
+        args: {
+          program_name: 'ZDEMO',
+          description: 'Demo report',
+          package_name: 'ZDEMO',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'UpdateProgram',
+        args: {
+          program_name: 'ZDEMO',
+          source_code: '<the whole source>',
+          activate: false,
+        },
+        system: 'onprem',
+      },
+      { tool: 'GetInclude', args: { include_name: 'ZDEMO_F01' } },
+      {
+        tool: 'CreateInclude',
+        args: {
+          include_name: 'ZDEMO_F01',
+          description: 'Demo routines',
+          package_name: 'ZDEMO',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'UpdateInclude',
+        args: {
+          include_name: 'ZDEMO_F01',
+          source_code: '<the whole source>',
+          activate: false,
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'GetTextElements',
+        args: { object_kind: 'class', object_name: 'ZCL_DEMO' },
+      },
+      {
+        tool: 'UpdateTextElements',
+        args: {
+          object_kind: 'class',
+          object_name: 'ZCL_DEMO',
+          symbols: [{ key: '001', text: 'Total', max_length: 20 }],
+          activate: true,
+        },
+      },
+      { tool: 'GetMessageClass', args: { message_class_name: 'ZDEMO' } },
+      {
+        tool: 'GetMessageClassMessage',
+        args: { message_class_name: 'ZDEMO', msgno: '001' },
+      },
+      {
+        tool: 'CreateMessageClass',
+        args: {
+          message_class_name: 'ZDEMO',
+          description: 'Demo messages',
+          package_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'UpdateMessageClassMessage',
+        args: {
+          message_class_name: 'ZDEMO',
+          msgno: '001',
+          msgtext: 'Order &1 was not found',
+        },
+      },
+      { tool: 'GetClass', args: { class_name: 'ZCL_DEMO' } },
+      {
+        tool: 'CreateClass',
+        args: {
+          class_name: 'ZCL_DEMO',
+          description: 'Demo class',
+          package_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'UpdateClass',
+        args: {
+          class_name: 'ZCL_DEMO',
+          source_code: '<the whole source>',
+          activate: false,
+        },
+      },
+      {
+        tool: 'UpdateSourcePart',
+        args: {
+          object_type: ADT_CODES.CLASS,
+          object_name: 'ZCL_DEMO',
+          include: '<include of the part read>',
+          source_hash: '<source_hash of the part read>',
+          edits: [
+            {
+              relative_to: 'part',
+              first_line: 10,
+              last_line: 20,
+              diff: '<unified diff of the part>',
+            },
+          ],
+          activate: false,
+        },
+      },
+      { tool: 'GetLocalDefinitions', args: { class_name: 'ZCL_DEMO' } },
+      {
+        tool: 'UpdateLocalDefinitions',
+        args: {
+          class_name: 'ZCL_DEMO',
+          definitions_code: '<the whole include>',
+        },
+      },
+      { tool: 'GetLocalTypes', args: { class_name: 'ZCL_DEMO' } },
+      {
+        tool: 'UpdateLocalTypes',
+        args: {
+          class_name: 'ZCL_DEMO',
+          local_types_code: '<the whole include>',
+        },
+      },
+      { tool: 'GetLocalMacros', args: { class_name: 'ZCL_DEMO' } },
+      {
+        tool: 'UpdateLocalMacros',
+        args: { class_name: 'ZCL_DEMO', macros_code: '<the whole include>' },
+      },
+      { tool: 'GetInterface', args: { interface_name: 'ZIF_DEMO' } },
+      {
+        tool: 'CreateInterface',
+        args: {
+          interface_name: 'ZIF_DEMO',
+          description: 'Demo interface',
+          package_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'UpdateInterface',
+        args: {
+          interface_name: 'ZIF_DEMO',
+          source_code: '<the whole source>',
+          activate: false,
+        },
+      },
+      { tool: 'GetFunctionGroup', args: { function_group_name: 'ZDEMO' } },
+      {
+        tool: 'CreateFunctionGroup',
+        args: {
+          function_group_name: 'ZDEMO',
+          description: 'Demo functions',
+          package_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'GetFunctionModule',
+        args: {
+          function_module_name: 'Z_DEMO',
+          function_group_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'CreateFunctionModule',
+        args: {
+          function_group_name: 'ZDEMO',
+          function_module_name: 'Z_DEMO',
+          description: 'Demo function',
+        },
+      },
+      {
+        tool: 'UpdateFunctionModule',
+        args: {
+          function_group_name: 'ZDEMO',
+          function_module_name: 'Z_DEMO',
+          source_code: '<the whole source>',
+          activate: false,
+        },
+      },
+      {
+        tool: 'GetFunctionInclude',
+        args: { function_group_name: 'ZDEMO', include_name: 'LZDEMOTOP' },
+      },
+      {
+        tool: 'CreateFunctionInclude',
+        args: {
+          function_group_name: 'ZDEMO',
+          include_name: 'LZDEMOF01',
+          description: 'Demo routines',
+        },
+      },
+      {
+        tool: 'UpdateFunctionInclude',
+        args: {
+          function_group_name: 'ZDEMO',
+          include_name: 'LZDEMOF01',
+          source_code: '<the whole source>',
+          activate: false,
+        },
+      },
+      {
+        tool: 'CheckClass',
+        args: { class_name: 'ZCL_DEMO', version: 'inactive' },
+      },
+      {
+        tool: 'ActivateObjects',
+        args: {
+          objects: [
+            { name: 'ZIF_DEMO', type: ADT_CODES.INTERFACE },
+            { name: 'ZCL_DEMO', type: ADT_CODES.CLASS },
+          ],
+        },
+      },
+      { tool: 'RuntimeRunClass', args: { class_name: 'ZCL_DEMO' } },
+      {
+        tool: 'RuntimeRunProgram',
+        args: { program_name: 'ZDEMO' },
+        system: 'onprem',
+      },
+      ...CORE_DUMPS,
+      ...CORE_DEBUG,
+      ...CORE_TRANSPORT,
+    ],
+    compact: [
+      {
+        tool: 'HandlerSystem',
+        args: { action: 'search_object', object_name: 'ZDEMO*' },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'PACKAGE', package_name: 'ZDEMO' },
+      },
+      {
+        tool: 'HandlerSystem',
+        args: {
+          action: 'search_source',
+          query: 'cl_salv_table',
+          packages: ['ZDEMO'],
+        },
+      },
+      {
+        tool: 'HandlerSystem',
+        args: {
+          action: 'where_used',
+          object_name: 'ZCL_DEMO',
+          object_type: 'class',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'ENHANCEMENT_SPOT',
+          enhancement_spot: 'ZDEMO_SPOT',
+        },
+      },
+      {
+        tool: 'HandlerRepository',
+        args: {
+          action: 'include_tree',
+          object_type: ADT_CODES.PROGRAM,
+          object_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'TABLE',
+          table_name: 'ZDEMO_TAB',
+          part: 'fields',
+        },
+      },
+      {
+        tool: 'HandlerGetData',
+        args: {
+          sql_query:
+            'SELECT status, COUNT( * ) AS cnt FROM zdemo_tab GROUP BY status',
+          max_rows: 100,
+        },
+        when: 'the result is compared with the stored data, where table data may be read',
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'PROGRAM', program_name: 'ZDEMO' },
+      },
+      {
+        tool: 'HandlerGetPartial',
+        args: { object_type: 'PROGRAM', object_name: 'ZDEMO', list: 'FORMS' },
+      },
+      {
+        tool: 'HandlerCreate',
+        args: {
+          object_type: 'PROGRAM',
+          program_name: 'ZDEMO',
+          description: 'Demo report',
+          package_name: 'ZDEMO',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'PROGRAM',
+          program_name: 'ZDEMO',
+          source_code: '<the whole source>',
+          lock_handle: '<lock_handle>',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'INCLUDE', include_name: 'ZDEMO_F01' },
+      },
+      {
+        tool: 'HandlerGetPartial',
+        args: { object_type: 'INCLUDE', object_name: 'ZDEMO_F01' },
+      },
+      {
+        tool: 'HandlerCreate',
+        args: {
+          object_type: 'INCLUDE',
+          include_name: 'ZDEMO_F01',
+          description: 'Demo routines',
+          package_name: 'ZDEMO',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'INCLUDE',
+          include_name: 'ZDEMO_F01',
+          source_code: '<the whole source>',
+          lock_handle: '<lock_handle>',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'PROGRAM_TEXT_ELEMENTS', program_name: 'ZDEMO' },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'PROGRAM_TEXT_ELEMENTS',
+          program_name: 'ZDEMO',
+          selections: [{ name: 'P_DATE', text: 'Date' }],
+          lock_handle: '<lock_handle>',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'CLASS_TEXT_ELEMENTS', class_name: 'ZCL_DEMO' },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'CLASS_TEXT_ELEMENTS',
+          class_name: 'ZCL_DEMO',
+          symbols: [{ key: '001', text: 'Total', max_length: 20 }],
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'FUNCTION_GROUP_TEXT_ELEMENTS',
+          function_group_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'FUNCTION_GROUP_TEXT_ELEMENTS',
+          function_group_name: 'ZDEMO',
+          symbols: [{ key: '001', text: 'Total', max_length: 20 }],
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'MESSAGE_CLASS', message_class_name: 'ZDEMO' },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'MESSAGE_CLASS_MESSAGE',
+          message_class_name: 'ZDEMO',
+          msgno: '001',
+        },
+      },
+      {
+        tool: 'HandlerCreate',
+        args: {
+          object_type: 'MESSAGE_CLASS',
+          message_class_name: 'ZDEMO',
+          description: 'Demo messages',
+          package_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'MESSAGE_CLASS_MESSAGE',
+          message_class_name: 'ZDEMO',
+          msgno: '001',
+          msgtext: 'Order &1 was not found',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'CLASS', class_name: 'ZCL_DEMO' },
+      },
+      {
+        tool: 'HandlerGetPartial',
+        args: {
+          object_type: 'CLASS',
+          object_name: 'ZCL_DEMO',
+          read: 'METHOD_BODY',
+          name: 'RUN',
+        },
+      },
+      {
+        tool: 'HandlerCreate',
+        args: {
+          object_type: 'CLASS',
+          class_name: 'ZCL_DEMO',
+          description: 'Demo class',
+          package_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'HandlerLock',
+        args: { object_type: 'CLASS', object_name: 'ZCL_DEMO' },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'CLASS',
+          class_name: 'ZCL_DEMO',
+          source_code: '<the whole source>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerUpdatePartial',
+        args: {
+          object_type: 'CLASS',
+          object_name: 'ZCL_DEMO',
+          include: '<include of the part read>',
+          source_hash: '<source_hash of the part read>',
+          edits: [
+            {
+              relative_to: 'part',
+              first_line: 10,
+              last_line: 20,
+              diff: '<unified diff of the part>',
+            },
+          ],
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'LOCAL_DEFINITIONS', class_name: 'ZCL_DEMO' },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'LOCAL_DEFINITIONS',
+          class_name: 'ZCL_DEMO',
+          definitions_code: '<the whole include>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'LOCAL_TYPES', class_name: 'ZCL_DEMO' },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'LOCAL_TYPES',
+          class_name: 'ZCL_DEMO',
+          local_types_code: '<the whole include>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'LOCAL_MACROS', class_name: 'ZCL_DEMO' },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'LOCAL_MACROS',
+          class_name: 'ZCL_DEMO',
+          macros_code: '<the whole include>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'INTERFACE', interface_name: 'ZIF_DEMO' },
+      },
+      {
+        tool: 'HandlerGetPartial',
+        args: { object_type: 'INTERFACE', object_name: 'ZIF_DEMO' },
+      },
+      {
+        tool: 'HandlerCreate',
+        args: {
+          object_type: 'INTERFACE',
+          interface_name: 'ZIF_DEMO',
+          description: 'Demo interface',
+          package_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'INTERFACE',
+          interface_name: 'ZIF_DEMO',
+          source_code: '<the whole source>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'FUNCTION_GROUP', function_group_name: 'ZDEMO' },
+      },
+      {
+        tool: 'HandlerGetPartial',
+        args: { object_type: 'FUNCTION_GROUP', object_name: 'ZDEMO' },
+      },
+      {
+        tool: 'HandlerCreate',
+        args: {
+          object_type: 'FUNCTION_GROUP',
+          function_group_name: 'ZDEMO',
+          description: 'Demo functions',
+          package_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'HandlerUpdatePartial',
+        args: {
+          object_type: 'FUNCTION_GROUP',
+          object_name: 'ZDEMO',
+          include: '<include of the part read>',
+          source_hash: '<source_hash of the part read>',
+          edits: [
+            {
+              relative_to: 'include',
+              diff: '<unified diff of the include>',
+            },
+          ],
+          lock_handle: '<lock_handle of the include>',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'FUNCTION_MODULE',
+          function_module_name: 'Z_DEMO',
+          function_group_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'HandlerGetPartial',
+        args: {
+          object_type: 'FUNCTION_MODULE',
+          object_name: 'Z_DEMO',
+          function_group_name: 'ZDEMO',
+          read: 'FUNCTION_MODULE_SIGNATURE',
+        },
+      },
+      {
+        tool: 'HandlerCreate',
+        args: {
+          object_type: 'FUNCTION_MODULE',
+          function_module_name: 'Z_DEMO',
+          function_group_name: 'ZDEMO',
+          description: 'Demo function',
+        },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'FUNCTION_MODULE',
+          function_module_name: 'Z_DEMO',
+          function_group_name: 'ZDEMO',
+          source_code: '<the whole source>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerCheckRun',
+        args: {
+          object_type: 'CLASS',
+          object_name: 'ZCL_DEMO',
+          version: 'inactive',
+        },
+      },
+      {
+        tool: 'HandlerActivate',
+        args: {
+          objects: [
+            { name: 'ZIF_DEMO', type: ADT_CODES.INTERFACE },
+            { name: 'ZCL_DEMO', type: ADT_CODES.CLASS },
+          ],
+        },
+      },
+      ACTIVATION_RESULT,
+      {
+        tool: 'HandlerProfileRun',
+        args: { target_type: 'CLASS', class_name: 'ZCL_DEMO' },
+      },
+      ...COMPACT_DUMPS,
+      ...COMPACT_DEBUG,
+      ...COMPACT_TRANSPORT,
+    ],
+  },
+  {
+    name: 'build-data-model',
+    title: 'Build or change a data model',
+    group: 'development',
+    task: 'Build a data model or change one: domains, data elements, structures, tables with their technical settings, table types, and the CDS views over them. Objects that depend on each other are activated together. Where table data may be read, the stored rows show whether they bear the change. No tool creates a search help, a lock object or the access control of a CDS view.',
+    also: {
+      compact:
+        'A domain, a data element and a table type are written as a whole metadata document: it is read, changed and sent back whole.',
+    },
+    arguments: wanted(
+      'What the model has to hold, or what has to change in it, in your own words.',
+      'The domain, data element, structure, table, table type or CDS view to change, or the name of the new one, by its type and name.',
+    ),
+    onlyWith: {
+      core: [
+        'UpdateDomain',
+        'UpdateDataElement',
+        'UpdateStructure',
+        'UpdateTable',
+        'UpdateTableType',
+        'UpdateDdl',
+      ],
+      compact: ['HandlerUpdate'],
+    },
+    core: [
+      {
+        tool: 'SearchObject',
+        args: { object_name: 'ZDEMO*', object_type: 'table' },
+      },
+      { tool: 'GetPackage', args: { package_name: 'ZDEMO' } },
+      {
+        tool: 'GetWhereUsed',
+        args: { object_name: 'ZDEMO_TAB', object_type: 'table' },
+      },
+      { tool: 'GetDdicFields', args: { object_name: 'ZDEMO_TAB' } },
+      {
+        tool: 'GetSqlQuery',
+        args: {
+          sql_query: 'SELECT COUNT( * ) AS cnt FROM zdemo_tab',
+          row_number: 1,
+        },
+        when: 'a table that holds data, where table data may be read',
+      },
+      { tool: 'GetDomain', args: { domain_name: 'ZDEMO_DOM' } },
+      {
+        tool: 'CreateDomain',
+        args: {
+          domain_name: 'ZDEMO_DOM',
+          description: 'Demo status',
+          package_name: 'ZDEMO',
+          datatype: 'CHAR',
+          length: 1,
+          fixed_values: [{ low: 'A', text: 'Active' }],
+          activate: false,
+        },
+      },
+      {
+        tool: 'UpdateDomain',
+        args: {
+          domain_name: 'ZDEMO_DOM',
+          package_name: 'ZDEMO',
+          datatype: 'CHAR',
+          length: 2,
+          activate: false,
+        },
+      },
+      { tool: 'GetDataElement', args: { data_element_name: 'ZDEMO_DTEL' } },
+      {
+        tool: 'CreateDataElement',
+        args: {
+          data_element_name: 'ZDEMO_DTEL',
+          description: 'Demo status',
+          package_name: 'ZDEMO',
+          type_kind: 'domain',
+          type_name: 'ZDEMO_DOM',
+        },
+      },
+      {
+        tool: 'UpdateDataElement',
+        args: {
+          data_element_name: 'ZDEMO_DTEL',
+          package_name: 'ZDEMO',
+          type_kind: 'domain',
+          type_name: 'ZDEMO_DOM',
+          field_label_short: 'Status',
+          activate: false,
+        },
+      },
+      { tool: 'GetStructure', args: { structure_name: 'ZDEMO_S' } },
+      {
+        tool: 'CreateStructure',
+        args: {
+          structure_name: 'ZDEMO_S',
+          description: 'Demo structure',
+          package_name: 'ZDEMO',
+          fields: [{ name: 'STATUS', data_element: 'ZDEMO_DTEL' }],
+        },
+      },
+      {
+        tool: 'UpdateStructure',
+        args: {
+          structure_name: 'ZDEMO_S',
+          ddl_code: '<the whole source>',
+          activate: false,
+        },
+      },
+      { tool: 'GetTable', args: { table_name: 'ZDEMO_TAB' } },
+      {
+        tool: 'CreateTable',
+        args: {
+          table_name: 'ZDEMO_TAB',
+          description: 'Demo table',
+          package_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'UpdateTable',
+        args: {
+          table_name: 'ZDEMO_TAB',
+          ddl_code: '<the whole source>',
+          activate: false,
+        },
+      },
+      { tool: 'GetTableSettings', args: { table_name: 'ZDEMO_TAB' } },
+      {
+        tool: 'UpdateTableSettings',
+        args: {
+          table_name: 'ZDEMO_TAB',
+          data_class: 'APPL1',
+          size_category: '1',
+          activate: false,
+        },
+      },
+      { tool: 'GetTableType', args: { table_type_name: 'ZDEMO_TT' } },
+      {
+        tool: 'CreateTableType',
+        args: {
+          table_type_name: 'ZDEMO_TT',
+          description: 'Demo table type',
+          package_name: 'ZDEMO',
+          row_type_kind: 'dictionaryType',
+          row_type_name: 'ZDEMO_S',
+        },
+      },
+      {
+        tool: 'UpdateTableType',
+        args: {
+          table_type_name: 'ZDEMO_TT',
+          access_type: 'sorted',
+          activate: false,
+        },
+      },
+      { tool: 'GetDdl', args: { ddl_name: 'ZI_DEMO' } },
+      {
+        tool: 'CreateDdl',
+        args: {
+          ddl_name: 'ZI_DEMO',
+          description: 'Demo view',
+          package_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'UpdateDdl',
+        args: {
+          ddl_name: 'ZI_DEMO',
+          ddl_source: '<the whole source>',
+          activate: false,
+        },
+      },
+      {
+        tool: 'CheckTable',
+        args: { table_name: 'ZDEMO_TAB', version: 'inactive' },
+      },
+      {
+        tool: 'ActivateObjects',
+        args: {
+          objects: [
+            { name: 'ZDEMO_DOM', type: ADT_CODES.DOMAIN },
+            { name: 'ZDEMO_DTEL', type: ADT_CODES.DATA_ELEMENT },
+            { name: 'ZDEMO_TAB', type: ADT_CODES.TABLE },
+          ],
+        },
+      },
+      ...CORE_TRANSPORT,
+    ],
+    compact: [
+      {
+        tool: 'HandlerSystem',
+        args: {
+          action: 'search_object',
+          object_name: 'ZDEMO*',
+          object_type: 'table',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'PACKAGE', package_name: 'ZDEMO' },
+      },
+      {
+        tool: 'HandlerSystem',
+        args: {
+          action: 'where_used',
+          object_name: 'ZDEMO_TAB',
+          object_type: 'table',
+        },
+      },
+      {
+        tool: 'HandlerGetData',
+        args: {
+          sql_query: 'SELECT COUNT( * ) AS cnt FROM zdemo_tab',
+          max_rows: 1,
+        },
+        when: 'a table that holds data, where table data may be read',
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'DOMAIN',
+          domain_name: 'ZDEMO_DOM',
+          part: 'metadata',
+        },
+      },
+      {
+        tool: 'HandlerCreate',
+        args: {
+          object_type: 'DOMAIN',
+          domain_name: 'ZDEMO_DOM',
+          description: 'Demo status',
+          package_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'DOMAIN',
+          domain_name: 'ZDEMO_DOM',
+          source_code: '<the whole metadata document>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'DATA_ELEMENT',
+          data_element_name: 'ZDEMO_DTEL',
+          part: 'metadata',
+        },
+      },
+      {
+        tool: 'HandlerCreate',
+        args: {
+          object_type: 'DATA_ELEMENT',
+          data_element_name: 'ZDEMO_DTEL',
+          description: 'Demo status',
+          package_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'DATA_ELEMENT',
+          data_element_name: 'ZDEMO_DTEL',
+          source_code: '<the whole metadata document>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'STRUCTURE', structure_name: 'ZDEMO_S' },
+      },
+      {
+        tool: 'HandlerCreate',
+        args: {
+          object_type: 'STRUCTURE',
+          structure_name: 'ZDEMO_S',
+          description: 'Demo structure',
+          package_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'STRUCTURE',
+          structure_name: 'ZDEMO_S',
+          ddl_code: '<the whole source>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'TABLE', table_name: 'ZDEMO_TAB' },
+      },
+      {
+        tool: 'HandlerCreate',
+        args: {
+          object_type: 'TABLE',
+          table_name: 'ZDEMO_TAB',
+          description: 'Demo table',
+          package_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'HandlerLock',
+        args: { object_type: 'TABLE', object_name: 'ZDEMO_TAB' },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'TABLE',
+          table_name: 'ZDEMO_TAB',
+          ddl_code: '<the whole source>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'TABLE_SETTINGS', table_name: 'ZDEMO_TAB' },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'TABLE_SETTINGS',
+          table_name: 'ZDEMO_TAB',
+          data_class: 'APPL1',
+          size_category: '1',
+          lock_handle: '<lock_handle of the settings>',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'TABLE_TYPE',
+          table_type_name: 'ZDEMO_TT',
+          part: 'metadata',
+        },
+      },
+      {
+        tool: 'HandlerCreate',
+        args: {
+          object_type: 'TABLE_TYPE',
+          table_type_name: 'ZDEMO_TT',
+          description: 'Demo table type',
+          package_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'TABLE_TYPE',
+          table_type_name: 'ZDEMO_TT',
+          source_code: '<the whole metadata document>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'DDL', ddl_name: 'ZI_DEMO' },
+      },
+      {
+        tool: 'HandlerCreate',
+        args: {
+          object_type: 'DDL',
+          ddl_name: 'ZI_DEMO',
+          description: 'Demo view',
+          package_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'DDL',
+          ddl_name: 'ZI_DEMO',
+          ddl_source: '<the whole source>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerCheckRun',
+        args: {
+          object_type: 'TABLE',
+          object_name: 'ZDEMO_TAB',
+          version: 'inactive',
+        },
+      },
+      {
+        tool: 'HandlerActivate',
+        args: {
+          objects: [
+            { name: 'ZDEMO_DOM', type: ADT_CODES.DOMAIN },
+            { name: 'ZDEMO_DTEL', type: ADT_CODES.DATA_ELEMENT },
+            { name: 'ZDEMO_TAB', type: ADT_CODES.TABLE },
+          ],
+        },
+      },
+      ACTIVATION_RESULT,
+      ...COMPACT_TRANSPORT,
+    ],
+  },
+  {
+    name: 'build-service',
+    title: 'Build or change a RAP application or an OData service',
+    group: 'development',
+    task: 'Build a RAP application or an OData service, or change one, for a user interface or as a Web API: its tables, its CDS views and their metadata extensions, the behavior definition and the class that implements it, the service definition and the service binding, up to the published service and its URL; where a calculation belongs into the database, an AMDP method in a class, with the CDS table function over it. Objects that depend on each other are activated together. The behavior is tried by a class that implements if_oo_adt_classrun, with the debugger where it misbehaves. No tool calls the operations of the service; only its metadata document is read, for the URL. What failed in a call is found among the short dumps and the Gateway errors. No tool creates the access control of a CDS view.',
+    arguments: wanted(
+      'What the application or the service has to offer, or what has to change in it, in your own words, and whether it is for a user interface or a Web API.',
+      'The view, behavior definition, service definition or service binding to change, or the name of the new one, by its type and name.',
+    ),
+    onlyWith: {
+      core: [
+        'UpdateDdl',
+        'UpdateBehaviorDefinition',
+        'UpdateServiceDefinition',
+        'UpdateServiceBinding',
+      ],
+      compact: ['HandlerUpdate'],
+    },
+    core: [
+      { tool: 'SearchObject', args: { object_name: 'ZDEMO*' } },
+      {
+        tool: 'GetWhereUsed',
+        args: { object_name: 'ZI_DEMO', object_type: 'view' },
+      },
+      { tool: 'GetTable', args: { table_name: 'ZDEMO_TAB' } },
+      {
+        tool: 'CreateTable',
+        args: {
+          table_name: 'ZDEMO_TAB',
+          description: 'Demo table',
+          package_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'UpdateTable',
+        args: {
+          table_name: 'ZDEMO_TAB',
+          ddl_code: '<the whole source>',
+          activate: false,
+        },
+      },
+      { tool: 'GetDdl', args: { ddl_name: 'ZI_DEMO' } },
+      {
+        tool: 'CreateDdl',
+        args: {
+          ddl_name: 'ZI_DEMO',
+          description: 'Demo view',
+          package_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'UpdateDdl',
+        args: {
+          ddl_name: 'ZI_DEMO',
+          ddl_source: '<the whole source>',
+          activate: false,
+        },
+      },
+      {
+        tool: 'GetMetadataExtension',
+        args: { metadata_extension_name: 'ZC_DEMO' },
+      },
+      {
+        tool: 'CreateMetadataExtension',
+        args: {
+          name: 'ZC_DEMO',
+          description: 'Demo annotations',
+          package_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'UpdateMetadataExtension',
+        args: {
+          name: 'ZC_DEMO',
+          source_code: '<the whole source>',
+          activate: false,
+        },
+      },
+      {
+        tool: 'GetBehaviorDefinition',
+        args: { behavior_definition_name: 'ZI_DEMO' },
+      },
+      {
+        tool: 'CreateBehaviorDefinition',
+        args: {
+          name: 'ZI_DEMO',
+          description: 'Demo behavior',
+          package_name: 'ZDEMO',
+          root_entity: 'ZI_DEMO',
+          implementation_type: 'Managed',
+        },
+      },
+      {
+        tool: 'UpdateBehaviorDefinition',
+        args: {
+          name: 'ZI_DEMO',
+          source_code: '<the whole source>',
+          activate: false,
+        },
+      },
+      {
+        tool: 'GetBehaviorImplementation',
+        args: { behavior_implementation_name: 'ZBP_I_DEMO' },
+      },
+      {
+        tool: 'CreateBehaviorImplementation',
+        args: {
+          class_name: 'ZBP_I_DEMO',
+          behavior_definition: 'ZI_DEMO',
+          description: 'Demo behavior',
+          package_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'UpdateBehaviorImplementation',
+        args: {
+          class_name: 'ZBP_I_DEMO',
+          behavior_definition: 'ZI_DEMO',
+          implementation_code: '<the whole include>',
+          activate: false,
+        },
+      },
+      { tool: 'GetClass', args: { class_name: 'ZCL_DEMO_AMDP' } },
+      {
+        tool: 'CreateClass',
+        args: {
+          class_name: 'ZCL_DEMO_AMDP',
+          description: 'Demo AMDP',
+          package_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'UpdateClass',
+        args: {
+          class_name: 'ZBP_I_DEMO',
+          source_code: '<the whole source>',
+          activate: false,
+        },
+      },
+      {
+        tool: 'GetServiceDefinition',
+        args: { service_definition_name: 'ZUI_DEMO' },
+      },
+      {
+        tool: 'CreateServiceDefinition',
+        args: {
+          service_definition_name: 'ZUI_DEMO',
+          description: 'Demo service',
+          package_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'UpdateServiceDefinition',
+        args: {
+          service_definition_name: 'ZUI_DEMO',
+          source_code: '<the whole source>',
+          activate: true,
+        },
+      },
+      { tool: 'ListServiceBindingTypes', args: {} },
+      {
+        tool: 'GetServiceBinding',
+        args: { service_binding_name: 'ZUI_DEMO_O4' },
+      },
+      {
+        tool: 'CreateServiceBinding',
+        args: {
+          service_binding_name: 'ZUI_DEMO_O4',
+          service_definition_name: 'ZUI_DEMO',
+          description: 'Demo service',
+          package_name: 'ZDEMO',
+          binding_variant: 'ODATA_V4_UI',
+          activate: true,
+        },
+      },
+      {
+        tool: 'UpdateServiceBinding',
+        args: {
+          service_binding_name: 'ZUI_DEMO_O4',
+          desired_publication_state: 'published',
+          service_name: 'ZUI_DEMO_O4',
+          binding_variant: 'ODATA_V4_UI',
+        },
+      },
+      {
+        tool: 'GetServiceBindingPreviewUrl',
+        args: { service_binding_name: 'ZUI_DEMO_O4' },
+      },
+      {
+        tool: 'CheckBehaviorDefinition',
+        args: { name: 'ZI_DEMO', version: 'inactive' },
+      },
+      {
+        tool: 'ActivateObjects',
+        args: {
+          objects: [
+            { name: 'ZI_DEMO', type: ADT_CODES.DDL },
+            { name: 'ZI_DEMO', type: ADT_CODES.BEHAVIOR_DEFINITION },
+            { name: 'ZBP_I_DEMO', type: ADT_CODES.BEHAVIOR_IMPLEMENTATION },
+          ],
+        },
+      },
+      { tool: 'RuntimeRunClass', args: { class_name: 'ZCL_DEMO' } },
+      ...CORE_DUMPS,
+      ...CORE_DEBUG,
+      ...CORE_TRANSPORT,
+    ],
+    compact: [
+      {
+        tool: 'HandlerSystem',
+        args: { action: 'search_object', object_name: 'ZDEMO*' },
+      },
+      {
+        tool: 'HandlerSystem',
+        args: {
+          action: 'where_used',
+          object_name: 'ZI_DEMO',
+          object_type: 'view',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'TABLE', table_name: 'ZDEMO_TAB' },
+      },
+      {
+        tool: 'HandlerCreate',
+        args: {
+          object_type: 'TABLE',
+          table_name: 'ZDEMO_TAB',
+          description: 'Demo table',
+          package_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'TABLE',
+          table_name: 'ZDEMO_TAB',
+          ddl_code: '<the whole source>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'DDL', ddl_name: 'ZI_DEMO' },
+      },
+      {
+        tool: 'HandlerCreate',
+        args: {
+          object_type: 'DDL',
+          ddl_name: 'ZI_DEMO',
+          description: 'Demo view',
+          package_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'DDL',
+          ddl_name: 'ZI_DEMO',
+          ddl_source: '<the whole source>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'METADATA_EXTENSION',
+          metadata_extension_name: 'ZC_DEMO',
+        },
+      },
+      {
+        tool: 'HandlerCreate',
+        args: {
+          object_type: 'METADATA_EXTENSION',
+          name: 'ZC_DEMO',
+          description: 'Demo annotations',
+          package_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'METADATA_EXTENSION',
+          name: 'ZC_DEMO',
+          source_code: '<the whole source>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'BEHAVIOR_DEFINITION',
+          behavior_definition_name: 'ZI_DEMO',
+        },
+      },
+      {
+        tool: 'HandlerCreate',
+        args: {
+          object_type: 'BEHAVIOR_DEFINITION',
+          name: 'ZI_DEMO',
+          description: 'Demo behavior',
+          package_name: 'ZDEMO',
+          implementation_type: 'Managed',
+        },
+      },
+      {
+        tool: 'HandlerLock',
+        args: { object_type: 'BEHAVIOR_DEFINITION', object_name: 'ZI_DEMO' },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'BEHAVIOR_DEFINITION',
+          name: 'ZI_DEMO',
+          source_code: '<the whole source>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'BEHAVIOR_IMPLEMENTATION',
+          behavior_implementation_name: 'ZBP_I_DEMO',
+        },
+      },
+      {
+        tool: 'HandlerCreate',
+        args: {
+          object_type: 'BEHAVIOR_IMPLEMENTATION',
+          class_name: 'ZBP_I_DEMO',
+          behavior_definition: 'ZI_DEMO',
+          description: 'Demo behavior',
+          package_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'BEHAVIOR_IMPLEMENTATION',
+          class_name: 'ZBP_I_DEMO',
+          implementation_code: '<the whole include>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'CLASS', class_name: 'ZCL_DEMO_AMDP' },
+      },
+      {
+        tool: 'HandlerCreate',
+        args: {
+          object_type: 'CLASS',
+          class_name: 'ZCL_DEMO_AMDP',
+          description: 'Demo AMDP',
+          package_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'CLASS',
+          class_name: 'ZBP_I_DEMO',
+          source_code: '<the whole source>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'SERVICE_DEFINITION',
+          service_definition_name: 'ZUI_DEMO',
+        },
+      },
+      {
+        tool: 'HandlerCreate',
+        args: {
+          object_type: 'SERVICE_DEFINITION',
+          service_definition_name: 'ZUI_DEMO',
+          description: 'Demo service',
+          package_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'SERVICE_DEFINITION',
+          service_definition_name: 'ZUI_DEMO',
+          source_code: '<the whole source>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      { tool: 'HandlerServiceBindingListTypes', args: {} },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'SERVICE_BINDING',
+          service_binding_name: 'ZUI_DEMO_O4',
+          part: 'urls',
+        },
+      },
+      {
+        tool: 'HandlerCreate',
+        args: {
+          object_type: 'SERVICE_BINDING',
+          service_binding_name: 'ZUI_DEMO_O4',
+          service_definition_name: 'ZUI_DEMO',
+          description: 'Demo service',
+          package_name: 'ZDEMO',
+          binding_variant: 'ODATA_V4_UI',
+        },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'SERVICE_BINDING',
+          service_binding_name: 'ZUI_DEMO_O4',
+          desired_publication_state: 'published',
+          binding_variant: 'ODATA_V4_UI',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerCheckRun',
+        args: {
+          object_type: 'BEHAVIOR_DEFINITION',
+          object_name: 'ZI_DEMO',
+          version: 'inactive',
+        },
+      },
+      {
+        tool: 'HandlerActivate',
+        args: {
+          objects: [
+            { name: 'ZI_DEMO', type: ADT_CODES.DDL },
+            { name: 'ZI_DEMO', type: ADT_CODES.BEHAVIOR_DEFINITION },
+            { name: 'ZBP_I_DEMO', type: ADT_CODES.BEHAVIOR_IMPLEMENTATION },
+          ],
+        },
+      },
+      ACTIVATION_RESULT,
+      {
+        tool: 'HandlerProfileRun',
+        args: { target_type: 'CLASS', class_name: 'ZCL_DEMO' },
+      },
+      ...COMPACT_DUMPS,
+      ...COMPACT_DEBUG,
+      ...COMPACT_TRANSPORT,
+    ],
+  },
+  {
+    name: 'test-code',
+    title: 'Write and run tests',
+    group: 'development',
+    task: 'Write ABAP Unit tests for a class, a report, a function module or a CDS view, or change the ones there are; run them, of one object or of a whole package, and find out with the debugger why one fails. The tests of a class stand in its local test classes; those of a function module belong to its whole group and run with it.',
+    also: {
+      core: 'The test include of a report or of a function group, and the test class of a CDS view, are created by a script; that of a report only on premise.',
+      compact:
+        'No tool creates the test include of a function group or the test class of a CDS view, but the ones there are can be changed; on premise an include is created for a report, which then has to be changed to name it.',
+    },
+    arguments: [
+      {
+        name: 'object',
+        description:
+          'What is tested, by its type and name: a class, a report, a function module, a CDS view or a package.',
+        required: true,
+      },
+      {
+        name: 'request',
+        description:
+          'What the tests have to prove, in your own words. Not given, the tests there are run.',
+        required: false,
+      },
+    ],
+    onlyWith: {
+      core: [
+        'UpdateLocalTestClass',
+        'UpdateInclude',
+        'UpdateFunctionInclude',
+        'RunAbapUnit',
+      ],
+      compact: ['HandlerUpdate', 'HandlerUpdatePartial', 'HandlerUnitTestRun'],
+    },
+    core: [
+      { tool: 'GetClass', args: { class_name: 'ZCL_DEMO' } },
+      { tool: 'GetLocalTestClass', args: { class_name: 'ZCL_DEMO' } },
+      {
+        tool: 'UpdateLocalTestClass',
+        args: {
+          class_name: 'ZCL_DEMO',
+          test_class_code: '<the whole include>',
+        },
+      },
+      { tool: 'GetProgram', args: { program_name: 'ZDEMO' } },
+      {
+        tool: 'GetIncludesList',
+        args: { object_type: ADT_CODES.PROGRAM, object_name: 'ZDEMO' },
+      },
+      { tool: 'GetInclude', args: { include_name: 'ZDEMO_T99' } },
+      {
+        tool: 'UpdateInclude',
+        args: {
+          include_name: 'ZDEMO_T99',
+          source_code: '<the whole source>',
+          activate: false,
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'GetFunctionModule',
+        args: { function_module_name: 'Z_DEMO', function_group_name: 'ZDEMO' },
+      },
+      {
+        tool: 'GetFunctionInclude',
+        args: { function_group_name: 'ZDEMO', include_name: 'LZDEMOT99' },
+      },
+      {
+        tool: 'UpdateFunctionInclude',
+        args: {
+          function_group_name: 'ZDEMO',
+          include_name: 'LZDEMOT99',
+          source_code: '<the whole source>',
+          activate: false,
+        },
+      },
+      { tool: 'GetDdl', args: { ddl_name: 'ZI_DEMO' } },
+      {
+        tool: 'CreateProgramUnitTest',
+        args: {
+          program_name: 'ZDEMO',
+          test_class_source: '<the test classes>',
+        },
+        inScript: true,
+        system: 'onprem',
+      },
+      {
+        tool: 'CreateFunctionGroupUnitTest',
+        args: {
+          function_group_name: 'ZDEMO',
+          test_class_source: '<the test classes>',
+        },
+        inScript: true,
+      },
+      {
+        tool: 'CreateCdsUnitTest',
+        args: {
+          cds_view_name: 'ZI_DEMO',
+          class_name: 'ZCL_DEMO_TEST',
+          package_name: 'ZDEMO',
+          test_class_source: '<the test classes>',
+        },
+        inScript: true,
+      },
+      {
+        tool: 'ActivateObjects',
+        args: { objects: [{ name: 'ZCL_DEMO', type: ADT_CODES.CLASS }] },
+      },
+      {
+        tool: 'RunAbapUnit',
+        args: {
+          target: { kind: 'object', name: 'ZCL_DEMO', type: CLASS_MAIN },
+        },
+      },
+      { tool: 'GetUnitTestResult', args: { run_id: '<run_id>' } },
+      ...CORE_DEBUG,
+      ...CORE_TRANSPORT,
+    ],
+    compact: [
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'CLASS', class_name: 'ZCL_DEMO' },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'LOCAL_TEST_CLASS', class_name: 'ZCL_DEMO' },
+      },
+      {
+        tool: 'HandlerLock',
+        args: { object_type: 'CLASS', object_name: 'ZCL_DEMO' },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'LOCAL_TEST_CLASS',
+          class_name: 'ZCL_DEMO',
+          test_class_code: '<the whole include>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'PROGRAM', program_name: 'ZDEMO' },
+      },
+      {
+        tool: 'HandlerRepository',
+        args: {
+          action: 'include_tree',
+          object_type: ADT_CODES.PROGRAM,
+          object_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'INCLUDE', include_name: 'ZDEMO_T99' },
+      },
+      {
+        tool: 'HandlerCreate',
+        args: {
+          object_type: 'INCLUDE',
+          include_name: 'ZDEMO_T99',
+          description: 'Tests of the report',
+          package_name: 'ZDEMO',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'PROGRAM',
+          program_name: 'ZDEMO',
+          source_code: '<the whole source, the include named in it>',
+          lock_handle: '<lock_handle>',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'INCLUDE',
+          include_name: 'ZDEMO_T99',
+          source_code: '<the whole source>',
+          lock_handle: '<lock_handle>',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'FUNCTION_MODULE',
+          function_module_name: 'Z_DEMO',
+          function_group_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'HandlerGetPartial',
+        args: { object_type: 'FUNCTION_GROUP', object_name: 'ZDEMO' },
+      },
+      {
+        tool: 'HandlerUpdatePartial',
+        args: {
+          object_type: 'FUNCTION_GROUP',
+          object_name: 'ZDEMO',
+          include: '<include of the part read>',
+          source_hash: '<source_hash of the part read>',
+          edits: [
+            {
+              relative_to: 'include',
+              diff: '<unified diff of the include>',
+            },
+          ],
+          lock_handle: '<lock_handle of the include>',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'DDL', ddl_name: 'ZI_DEMO' },
+      },
+      {
+        tool: 'HandlerActivate',
+        args: { objects: [{ name: 'ZCL_DEMO', type: ADT_CODES.CLASS }] },
+      },
+      ACTIVATION_RESULT,
+      {
+        tool: 'HandlerUnitTestRun',
+        args: {
+          target: { kind: 'object', name: 'ZCL_DEMO', type: CLASS_MAIN },
+        },
+      },
+      { tool: 'HandlerUnitTestStatus', args: { run_id: '<run_id>' } },
+      { tool: 'HandlerUnitTestResult', args: { run_id: '<run_id>' } },
+      ...COMPACT_DEBUG,
+      ...COMPACT_TRANSPORT,
+    ],
+  },
+  {
+    name: 'fix-findings',
+    title: 'Correct what a check reports',
+    group: 'development',
+    task: 'Correct what a check reports: the findings of ATC, from a new run over objects or a package or from a stored result, and the errors that keep changed objects inactive. The cause is corrected in the code, the view, the behavior definition or the table; objects that depend on each other are activated together, and a new check shows what is left. No tool asks for an exemption from an ATC finding or grants one.',
+    arguments: [
+      {
+        name: 'object',
+        description: 'The object to correct, by its type and name.',
+        required: false,
+      },
+      {
+        name: 'package',
+        description: 'The package whose objects are checked and corrected.',
+        required: false,
+      },
+      {
+        name: 'result',
+        description:
+          'The stored ATC result to work through, by its display ID.',
+        required: false,
+      },
+      {
+        name: 'variant',
+        description:
+          "The check variant of a new ATC run; without it, the system's own.",
+        required: false,
+      },
+    ],
+    oneOf: ['object', 'package', 'result'],
+    onlyWith: {
+      core: [
+        'UpdateSourcePart',
+        'UpdateDdl',
+        'UpdateBehaviorDefinition',
+        'UpdateTable',
+      ],
+      compact: ['HandlerUpdate', 'HandlerUpdatePartial'],
+    },
+    core: [
+      {
+        tool: 'RunATC',
+        args: { objects: [{ name: 'ZDEMO', type: 'package' }] },
+      },
+      { tool: 'GetATCRunStatus', args: { run_id: '<run_id>' } },
+      { tool: 'GetATCFindings', args: { worklist_id: '<worklist_id>' } },
+      { tool: 'ListATCResults', args: { created_by: '*' } },
+      {
+        tool: 'GetATCResult',
+        args: { display_id: '<display_id from the list>' },
+      },
+      { tool: 'GetInactiveObjects', args: {} },
+      {
+        tool: 'GetObjectDraft',
+        args: { object_type: 'CLASS', object_name: 'ZCL_DEMO' },
+      },
+      {
+        tool: 'GetObjectOutline',
+        args: { object_type: ADT_CODES.CLASS, object_name: 'ZCL_DEMO' },
+      },
+      {
+        tool: 'GetSourcePart',
+        args: {
+          object_type: ADT_CODES.CLASS,
+          object_name: 'ZCL_DEMO',
+          targets: [{ ref: '<ref from the outline>' }],
+        },
+      },
+      {
+        tool: 'UpdateSourcePart',
+        args: {
+          object_type: ADT_CODES.CLASS,
+          object_name: 'ZCL_DEMO',
+          include: '<include of the part read>',
+          source_hash: '<source_hash of the part read>',
+          edits: [
+            {
+              relative_to: 'part',
+              first_line: 10,
+              last_line: 20,
+              diff: '<unified diff of the part>',
+            },
+          ],
+          activate: false,
+        },
+      },
+      {
+        tool: 'CheckClass',
+        args: { class_name: 'ZCL_DEMO', version: 'inactive' },
+      },
+      { tool: 'GetDdl', args: { ddl_name: 'ZI_DEMO' } },
+      {
+        tool: 'UpdateDdl',
+        args: {
+          ddl_name: 'ZI_DEMO',
+          ddl_source: '<the whole source>',
+          activate: false,
+        },
+      },
+      {
+        tool: 'GetBehaviorDefinition',
+        args: { behavior_definition_name: 'ZI_DEMO' },
+      },
+      {
+        tool: 'UpdateBehaviorDefinition',
+        args: {
+          name: 'ZI_DEMO',
+          source_code: '<the whole source>',
+          activate: false,
+        },
+      },
+      { tool: 'GetTable', args: { table_name: 'ZDEMO_TAB' } },
+      {
+        tool: 'UpdateTable',
+        args: {
+          table_name: 'ZDEMO_TAB',
+          ddl_code: '<the whole source>',
+          activate: false,
+        },
+      },
+      {
+        tool: 'GetWhereUsed',
+        args: { object_name: 'ZCL_DEMO', object_type: 'class' },
+      },
+      {
+        tool: 'ActivateObjects',
+        args: {
+          objects: [
+            { name: 'ZDEMO_TAB', type: ADT_CODES.TABLE },
+            { name: 'ZI_DEMO', type: ADT_CODES.DDL },
+            { name: 'ZCL_DEMO', type: ADT_CODES.CLASS },
+          ],
+        },
+      },
+      ...CORE_TRANSPORT,
+    ],
+    compact: [
+      {
+        tool: 'HandlerSystem',
+        args: {
+          action: 'atc_run',
+          atc_objects: [{ name: 'ZDEMO', type: 'package' }],
+        },
+      },
+      {
+        tool: 'HandlerSystem',
+        args: { action: 'atc_status', run_id: '<run_id>' },
+      },
+      {
+        tool: 'HandlerSystem',
+        args: { action: 'atc_findings', worklist_id: '<worklist_id>' },
+      },
+      {
+        tool: 'HandlerSystem',
+        args: { action: 'atc_results', created_by: '*' },
+      },
+      {
+        tool: 'HandlerSystem',
+        args: {
+          action: 'atc_result',
+          display_id: '<display_id from the list>',
+        },
+      },
+      { tool: 'HandlerRepository', args: { action: 'inactive_objects' } },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'CLASS',
+          class_name: 'ZCL_DEMO',
+          part: 'draft',
+        },
+      },
+      {
+        tool: 'HandlerGetPartial',
+        args: {
+          object_type: 'CLASS',
+          object_name: 'ZCL_DEMO',
+          read: 'METHOD_BODY',
+          name: 'RUN',
+        },
+      },
+      {
+        tool: 'HandlerLock',
+        args: { object_type: 'CLASS', object_name: 'ZCL_DEMO' },
+      },
+      {
+        tool: 'HandlerUpdatePartial',
+        args: {
+          object_type: 'CLASS',
+          object_name: 'ZCL_DEMO',
+          include: '<include of the part read>',
+          source_hash: '<source_hash of the part read>',
+          edits: [
+            {
+              relative_to: 'part',
+              first_line: 10,
+              last_line: 20,
+              diff: '<unified diff of the part>',
+            },
+          ],
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerCheckRun',
+        args: {
+          object_type: 'CLASS',
+          object_name: 'ZCL_DEMO',
+          version: 'inactive',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'DDL', ddl_name: 'ZI_DEMO' },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'DDL',
+          ddl_name: 'ZI_DEMO',
+          ddl_source: '<the whole source>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
+          object_type: 'BEHAVIOR_DEFINITION',
+          behavior_definition_name: 'ZI_DEMO',
+        },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'BEHAVIOR_DEFINITION',
+          name: 'ZI_DEMO',
+          source_code: '<the whole source>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'TABLE', table_name: 'ZDEMO_TAB' },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'TABLE',
+          table_name: 'ZDEMO_TAB',
+          ddl_code: '<the whole source>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerSystem',
+        args: {
+          action: 'where_used',
+          object_name: 'ZCL_DEMO',
+          object_type: 'class',
+        },
+      },
+      {
+        tool: 'HandlerActivate',
+        args: {
+          objects: [
+            { name: 'ZDEMO_TAB', type: ADT_CODES.TABLE },
+            { name: 'ZI_DEMO', type: ADT_CODES.DDL },
+            { name: 'ZCL_DEMO', type: ADT_CODES.CLASS },
+          ],
+        },
+      },
+      ACTIVATION_RESULT,
+      ...COMPACT_TRANSPORT,
+    ],
+  },
+  {
+    name: 'prepare-transport',
+    title: 'Prepare a transport',
+    group: 'development',
+    task: 'Prepare a transport for its release: create the request, workbench or customizing, and the tasks of those who work on it; add the objects that belong to it, take out or move to another task what does not; and say what is missing: an object the change uses that no transport carries, an object not yet activated, a task still open. The log of the request says who added or took out what. No tool releases a request. The transport tools do not show the table keys a customizing entry records; they are rows of the table E071K, read on premise where table data may be read.',
+    arguments: [
+      {
+        name: 'transport',
+        description:
+          'The number of the request or task to prepare; without it, a new request is created.',
+        required: false,
+      },
+      {
+        name: 'objects',
+        description: 'The objects that belong to it, or the change they make.',
+        required: false,
+      },
+      {
+        name: 'description',
+        description: 'What a new request is for; it becomes its text.',
+        required: false,
+      },
+    ],
+    oneOf: ['transport', 'objects'],
+    onlyWith: {
+      core: [
+        'CreateTransport',
+        'AddTransportObject',
+        'RemoveTransportObject',
+        'MoveTransportObjects',
+      ],
+      compact: ['HandlerTransport'],
+    },
+    core: [
+      { tool: 'ListTransports', args: { user: 'DEVELOPER' } },
+      { tool: 'GetTransport', args: { transport_number: 'DEVK900001' } },
+      {
+        tool: 'ReadTransportObjects',
+        args: { transport_number: 'DEVK900001' },
+      },
+      {
+        tool: 'ReadTransportActionLog',
+        args: { transport_number: 'DEVK900001' },
+      },
+      {
+        tool: 'CreateTransport',
+        args: { transport_type: 'workbench', description: 'Demo change' },
+      },
+      {
+        tool: 'CreateTransportTask',
+        args: { transport_number: 'DEVK900001', target_user: 'DEVELOPER' },
+      },
+      {
+        tool: 'AddTransportObject',
+        args: {
+          transport_number: '<task number>',
+          object_name: 'ZCL_DEMO',
+          object_type: CLASS_MAIN,
+        },
+      },
+      {
+        tool: 'RemoveTransportObject',
+        args: {
+          transport_number: '<task number>',
+          object_name: 'ZCL_DEMO',
+          object_type: CLASS_MAIN,
+          position: '<position from the object list>',
+        },
+      },
+      {
+        tool: 'MoveTransportObjects',
+        args: {
+          transport_number: '<task number>',
+          target_number: '<other task number>',
+          objects: [
+            {
+              object_name: 'ZCL_DEMO',
+              object_type: CLASS_MAIN,
+              position: '<position from the object list>',
+            },
+          ],
+        },
+      },
+      {
+        tool: 'GetSqlQuery',
+        args: {
+          sql_query:
+            "SELECT objname, tabkey FROM e071k WHERE trkorr = 'DEVK900002'",
+          row_number: 100,
+        },
+        when: 'a customizing entry, where table data may be read',
+        system: 'onprem',
+      },
+      { tool: 'GetInactiveObjects', args: {} },
+      { tool: 'SearchObject', args: { object_name: 'ZDEMO*' } },
+      {
+        tool: 'GetWhereUsed',
+        args: { object_name: 'ZCL_DEMO', object_type: 'class' },
+      },
+    ],
+    compact: [
+      {
+        tool: 'HandlerSystem',
+        args: { action: 'transports', user: 'DEVELOPER' },
+      },
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'TRANSPORT', transport_number: 'DEVK900001' },
+      },
+      {
+        tool: 'HandlerTransport',
+        args: {
+          action: 'create_request',
+          transport_type: 'workbench',
+          description: 'Demo change',
+        },
+      },
+      {
+        tool: 'HandlerTransport',
+        args: {
+          action: 'create_task',
+          transport_number: 'DEVK900001',
+          target_user: 'DEVELOPER',
+        },
+      },
+      {
+        tool: 'HandlerTransport',
+        args: {
+          action: 'add_object',
+          transport_number: '<task number>',
+          object_name: 'ZCL_DEMO',
+          object_type: CLASS_MAIN,
+        },
+      },
+      {
+        tool: 'HandlerTransport',
+        args: {
+          action: 'remove_object',
+          transport_number: '<task number>',
+          object_name: 'ZCL_DEMO',
+          object_type: CLASS_MAIN,
+          position: '<position from the object list>',
+        },
+      },
+      {
+        tool: 'HandlerTransport',
+        args: {
+          action: 'move_objects',
+          transport_number: '<task number>',
+          target_number: '<other task number>',
+          objects: [
+            {
+              object_name: 'ZCL_DEMO',
+              object_type: CLASS_MAIN,
+              position: '<position from the object list>',
+            },
+          ],
+        },
+      },
+      {
+        tool: 'HandlerGetData',
+        args: {
+          sql_query:
+            "SELECT objname, tabkey FROM e071k WHERE trkorr = 'DEVK900002'",
+          max_rows: 100,
+        },
+        when: 'a customizing entry, where table data may be read',
+        system: 'onprem',
+      },
+      { tool: 'HandlerRepository', args: { action: 'inactive_objects' } },
+      {
+        tool: 'HandlerSystem',
+        args: { action: 'search_object', object_name: 'ZDEMO*' },
+      },
+      {
+        tool: 'HandlerSystem',
+        args: {
+          action: 'where_used',
+          object_name: 'ZCL_DEMO',
+          object_type: 'class',
+        },
+      },
+    ],
+  },
+  {
+    name: 'restore-version',
+    title: 'Restore an earlier version',
+    group: 'development',
+    task: "Bring an earlier version of an object back, active, as a new change of it. The object's history names each version by its date, its author and its transport, and shows what differs from the present one. It covers the source of a class, an interface, a program, an include, a function module, a CDS view, a metadata extension, a behavior definition, a service definition, a table or a structure; a program and an include are written on premise only.",
+    arguments: [
+      {
+        name: 'object',
+        description: 'The object, by its type and name.',
+        required: true,
+      },
+      {
+        name: 'version',
+        description:
+          'Which version comes back: a date, a transport, or the one before a change you describe.',
+        required: true,
+      },
+    ],
+    onlyWith: {
+      core: [
+        'UpdateClass',
+        'UpdateInterface',
+        'UpdateProgram',
+        'UpdateInclude',
+        'UpdateFunctionModule',
+        'UpdateDdl',
+        'UpdateTable',
+        'UpdateStructure',
+      ],
+      compact: ['HandlerUpdate'],
+    },
+    core: [
+      {
+        tool: 'GetObjectVersions',
+        args: { object_type: 'class', object_name: 'ZCL_DEMO' },
+      },
+      {
+        tool: 'GetObjectVersionDiff',
+        args: {
+          object_type: 'class',
+          content_uri_from: '<older content_uri from the list>',
+          content_uri_to: '<newer content_uri from the list>',
+        },
+      },
+      {
+        tool: 'GetObjectVersionSource',
+        args: {
+          object_type: 'class',
+          content_uri: '<content_uri from the list>',
+        },
+      },
+      {
+        tool: 'UpdateClass',
+        args: {
+          class_name: 'ZCL_DEMO',
+          source_code: '<the whole source of the earlier version>',
+          activate: false,
+        },
+      },
+      {
+        tool: 'UpdateInterface',
+        args: {
+          interface_name: 'ZIF_DEMO',
+          source_code: '<the whole source of the earlier version>',
+          activate: false,
+        },
+      },
+      {
+        tool: 'UpdateProgram',
+        args: {
+          program_name: 'ZDEMO',
+          source_code: '<the whole source of the earlier version>',
+          activate: false,
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'UpdateInclude',
+        args: {
+          include_name: 'ZDEMO_F01',
+          source_code: '<the whole source of the earlier version>',
+          activate: false,
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'UpdateFunctionModule',
+        args: {
+          function_group_name: 'ZDEMO',
+          function_module_name: 'Z_DEMO',
+          source_code: '<the whole source of the earlier version>',
+          activate: false,
+        },
+      },
+      {
+        tool: 'UpdateDdl',
+        args: {
+          ddl_name: 'ZI_DEMO',
+          ddl_source: '<the whole source of the earlier version>',
+          activate: false,
+        },
+      },
+      {
+        tool: 'UpdateMetadataExtension',
+        args: {
+          name: 'ZC_DEMO',
+          source_code: '<the whole source of the earlier version>',
+          activate: false,
+        },
+      },
+      {
+        tool: 'UpdateBehaviorDefinition',
+        args: {
+          name: 'ZI_DEMO',
+          source_code: '<the whole source of the earlier version>',
+          activate: false,
+        },
+      },
+      {
+        tool: 'UpdateServiceDefinition',
+        args: {
+          service_definition_name: 'ZUI_DEMO',
+          source_code: '<the whole source of the earlier version>',
+          activate: false,
+        },
+      },
+      {
+        tool: 'UpdateTable',
+        args: {
+          table_name: 'ZDEMO_TAB',
+          ddl_code: '<the whole source of the earlier version>',
+          activate: false,
+        },
+      },
+      {
+        tool: 'UpdateStructure',
+        args: {
+          structure_name: 'ZDEMO_S',
+          ddl_code: '<the whole source of the earlier version>',
+          activate: false,
+        },
+      },
+      {
+        tool: 'CheckClass',
+        args: { class_name: 'ZCL_DEMO', version: 'inactive' },
+      },
+      {
+        tool: 'ActivateObjects',
+        args: { objects: [{ name: 'ZCL_DEMO', type: ADT_CODES.CLASS }] },
+      },
+      ...CORE_TRANSPORT,
+    ],
+    compact: [
+      {
+        tool: 'HandlerVersionHistory',
+        args: { action: 'list', object_type: 'class', object_name: 'ZCL_DEMO' },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'CLASS',
+          class_name: 'ZCL_DEMO',
+          source_code: '<the whole source of the earlier version>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerVersionHistory',
+        args: {
+          action: 'list',
+          object_type: 'interface',
+          object_name: 'ZIF_DEMO',
+        },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'INTERFACE',
+          interface_name: 'ZIF_DEMO',
+          source_code: '<the whole source of the earlier version>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerVersionHistory',
+        args: { action: 'list', object_type: 'program', object_name: 'ZDEMO' },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'PROGRAM',
+          program_name: 'ZDEMO',
+          source_code: '<the whole source of the earlier version>',
+          lock_handle: '<lock_handle>',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerVersionHistory',
+        args: {
+          action: 'list',
+          object_type: 'include',
+          object_name: 'ZDEMO_F01',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'INCLUDE',
+          include_name: 'ZDEMO_F01',
+          source_code: '<the whole source of the earlier version>',
+          lock_handle: '<lock_handle>',
+        },
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerVersionHistory',
+        args: {
+          action: 'list',
+          object_type: 'function_module',
+          object_name: 'Z_DEMO',
+          function_group_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'FUNCTION_MODULE',
+          function_group_name: 'ZDEMO',
+          function_module_name: 'Z_DEMO',
+          source_code: '<the whole source of the earlier version>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerVersionHistory',
+        args: { action: 'list', object_type: 'ddl', object_name: 'ZI_DEMO' },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'DDL',
+          ddl_name: 'ZI_DEMO',
+          ddl_source: '<the whole source of the earlier version>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerVersionHistory',
+        args: {
+          action: 'list',
+          object_type: 'metadata_extension',
+          object_name: 'ZC_DEMO',
+        },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'METADATA_EXTENSION',
+          name: 'ZC_DEMO',
+          source_code: '<the whole source of the earlier version>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerVersionHistory',
+        args: {
+          action: 'list',
+          object_type: 'behavior_definition',
+          object_name: 'ZI_DEMO',
+        },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'BEHAVIOR_DEFINITION',
+          name: 'ZI_DEMO',
+          source_code: '<the whole source of the earlier version>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerVersionHistory',
+        args: {
+          action: 'list',
+          object_type: 'service_definition',
+          object_name: 'ZUI_DEMO',
+        },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'SERVICE_DEFINITION',
+          service_definition_name: 'ZUI_DEMO',
+          source_code: '<the whole source of the earlier version>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerVersionHistory',
+        args: {
+          action: 'list',
+          object_type: 'table',
+          object_name: 'ZDEMO_TAB',
+        },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'TABLE',
+          table_name: 'ZDEMO_TAB',
+          ddl_code: '<the whole source of the earlier version>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerVersionHistory',
+        args: {
+          action: 'list',
+          object_type: 'structure',
+          object_name: 'ZDEMO_S',
+        },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'STRUCTURE',
+          structure_name: 'ZDEMO_S',
+          ddl_code: '<the whole source of the earlier version>',
+          lock_handle: '<lock_handle>',
+        },
+      },
+      {
+        tool: 'HandlerLock',
+        args: { object_type: 'CLASS', object_name: 'ZCL_DEMO' },
+      },
+      {
+        tool: 'HandlerCheckRun',
+        args: {
+          object_type: 'CLASS',
+          object_name: 'ZCL_DEMO',
+          version: 'inactive',
+        },
+      },
+      {
+        tool: 'HandlerActivate',
+        args: { object_type: 'CLASS', object_name: 'ZCL_DEMO' },
+      },
+      ACTIVATION_RESULT,
+      ...COMPACT_TRANSPORT,
+    ],
+  },
+  {
+    name: 'delete-objects',
+    title: 'Delete objects',
+    group: 'development',
+    task: 'Delete objects nobody needs any more, by a script, the users among them before what they use, and say what SAP refused to delete and why. It covers programs and includes on premise; classes, interfaces, function groups, function modules, message classes, domains, data elements, structures, tables, table types, CDS views, metadata extensions, behavior definitions and their classes, service definitions, service bindings and packages. What still has users outside the list is named and left, as far as the tools find them: a use by a name put together at run time, or kept in a table, is not found.',
+    also: { core: 'The includes of function groups are deleted too.' },
+    arguments: [
+      {
+        name: 'objects',
+        description:
+          'What to delete: the objects by type and name, or the package they are in.',
+        required: true,
+      },
+      {
+        name: 'transport',
+        description:
+          'The request that records the deletions; a local object needs none.',
+        required: false,
+      },
+    ],
+    onlyWith: {
+      core: [
+        'DeleteBehaviorDefinition',
+        'DeleteBehaviorImplementation',
+        'DeleteClass',
+        'DeleteDataElement',
+        'DeleteDdl',
+        'DeleteDomain',
+        'DeleteFunctionGroup',
+        'DeleteFunctionInclude',
+        'DeleteFunctionModule',
+        'DeleteInclude',
+        'DeleteInterface',
+        'DeleteMessageClass',
+        'DeleteMetadataExtension',
+        'DeletePackage',
+        'DeleteProgram',
+        'DeleteServiceBinding',
+        'DeleteServiceDefinition',
+        'DeleteStructure',
+        'DeleteTable',
+        'DeleteTableType',
+      ],
+      compact: ['HandlerDelete'],
+    },
+    core: [
+      { tool: 'SearchObject', args: { object_name: 'ZDEMO*' }, inScript: true },
+      {
+        tool: 'GetWhereUsed',
+        args: { object_name: 'ZCL_DEMO', object_type: 'class' },
+        inScript: true,
+      },
+      { tool: 'DeleteClass', args: { class_name: 'ZCL_DEMO' }, inScript: true },
+      {
+        tool: 'DeleteInterface',
+        args: { interface_name: 'ZIF_DEMO' },
+        inScript: true,
+      },
+      {
+        tool: 'DeleteProgram',
+        args: { program_name: 'ZDEMO' },
+        inScript: true,
+        system: 'onprem',
+      },
+      {
+        tool: 'DeleteInclude',
+        args: { include_name: 'ZDEMO_F01' },
+        inScript: true,
+        system: 'onprem',
+      },
+      {
+        tool: 'DeleteFunctionGroup',
+        args: { function_group_name: 'ZDEMO' },
+        inScript: true,
+      },
+      {
+        tool: 'DeleteFunctionModule',
+        args: { function_group_name: 'ZDEMO', function_module_name: 'Z_DEMO' },
+        inScript: true,
+      },
+      {
+        tool: 'DeleteFunctionInclude',
+        args: { function_group_name: 'ZDEMO', include_name: 'LZDEMOF01' },
+        inScript: true,
+      },
+      {
+        tool: 'DeleteMessageClass',
+        args: { message_class_name: 'ZDEMO' },
+        inScript: true,
+      },
+      {
+        tool: 'DeleteDomain',
+        args: { domain_name: 'ZDEMO_DOM' },
+        inScript: true,
+      },
+      {
+        tool: 'DeleteDataElement',
+        args: { data_element_name: 'ZDEMO_DTEL' },
+        inScript: true,
+      },
+      {
+        tool: 'DeleteStructure',
+        args: { structure_name: 'ZDEMO_S' },
+        inScript: true,
+      },
+      {
+        tool: 'DeleteTable',
+        args: { table_name: 'ZDEMO_TAB' },
+        inScript: true,
+      },
+      {
+        tool: 'DeleteTableType',
+        args: { table_type_name: 'ZDEMO_TT' },
+        inScript: true,
+      },
+      { tool: 'DeleteDdl', args: { ddl_name: 'ZI_DEMO' }, inScript: true },
+      {
+        tool: 'DeleteMetadataExtension',
+        args: { metadata_extension_name: 'ZC_DEMO' },
+        inScript: true,
+      },
+      {
+        tool: 'DeleteBehaviorDefinition',
+        args: { behavior_definition_name: 'ZI_DEMO' },
+        inScript: true,
+      },
+      {
+        tool: 'DeleteBehaviorImplementation',
+        args: { behavior_implementation_name: 'ZBP_I_DEMO' },
+        inScript: true,
+      },
+      {
+        tool: 'DeleteServiceDefinition',
+        args: { service_definition_name: 'ZUI_DEMO' },
+        inScript: true,
+      },
+      {
+        tool: 'DeleteServiceBinding',
+        args: { service_binding_name: 'ZUI_DEMO_O4' },
+        inScript: true,
+      },
+      {
+        tool: 'DeletePackage',
+        args: { package_name: 'ZDEMO' },
+        inScript: true,
+      },
+    ],
+    compact: [
+      {
+        tool: 'HandlerSystem',
+        args: { action: 'search_object', object_name: 'ZDEMO*' },
+        inScript: true,
+      },
+      {
+        tool: 'HandlerSystem',
+        args: {
+          action: 'where_used',
+          object_name: 'ZCL_DEMO',
+          object_type: 'class',
+        },
+        inScript: true,
+      },
+      {
+        tool: 'HandlerDeletionCheck',
+        args: { object_type: 'CLASS', object_name: 'ZCL_DEMO' },
+        inScript: true,
+      },
+      {
+        tool: 'HandlerDelete',
+        args: { object_type: 'CLASS', class_name: 'ZCL_DEMO' },
+        inScript: true,
+      },
+    ],
+  },
+  {
+    name: 'use-abapgit',
+    title: 'Work with abapGit',
+    group: 'development',
+    task: 'Work with the abapGit repositories of a system, by a script: list the linked ones, look at a remote repository and link a package to it, pull its objects, see what changed here and there and push what you choose as a commit, switch to another branch or create it, on premise only, and end a link, which keeps the objects.',
+    arguments: [
+      {
+        name: 'request',
+        description:
+          'What to do: link, pull, push, switch the branch or end the link, and what for.',
+        required: true,
+      },
+      {
+        name: 'package',
+        description: 'The package the repository is linked to.',
+        required: false,
+      },
+      {
+        name: 'repository',
+        description:
+          'The HTTPS address of the remote repository, for a new link.',
+        required: false,
+      },
+      {
+        name: 'branch',
+        description:
+          'The branch; without it, the one the repository is linked on.',
+        required: false,
+      },
+    ],
+    onlyWith: {
+      core: [
+        'LinkAbapGitRepo',
+        'PullAbapGitRepo',
+        'PushAbapGitRepo',
+        'SwitchAbapGitBranch',
+        'UnlinkAbapGitRepo',
+      ],
+      compact: ['HandlerAbapGit'],
+    },
+    core: [
+      { tool: 'ListAbapGitRepos', args: {}, inScript: true },
+      {
+        tool: 'CheckAbapGitExternalRepo',
+        args: { url: 'https://git.example.com/demo.git' },
+        inScript: true,
+      },
+      {
+        tool: 'LinkAbapGitRepo',
+        args: {
+          package_name: 'ZDEMO',
+          url: 'https://git.example.com/demo.git',
+          branch: 'refs/heads/main',
+        },
+        inScript: true,
+      },
+      {
+        tool: 'CheckAbapGitRepo',
+        args: { repository_key: '<repository key>' },
+        inScript: true,
+      },
+      {
+        tool: 'PullAbapGitRepo',
+        args: { repository_key: '<repository key>' },
+        inScript: true,
+      },
+      {
+        tool: 'GetAbapGitStaging',
+        args: { repository_key: '<repository key>', detail: 'medium' },
+        inScript: true,
+      },
+      {
+        tool: 'GetAbapGitFile',
+        args: {
+          repository_key: '<repository key>',
+          filename: '<file name>',
+          version: 'remote',
+        },
+        inScript: true,
+      },
+      {
+        tool: 'PushAbapGitRepo',
+        args: {
+          repository_key: '<repository key>',
+          objects: [
+            {
+              wbkey: '<wbkey>',
+              version: '<version>',
+              uri: '<uri>',
+              type: '<type>',
+              name: '<name>',
+              package_name: 'ZDEMO',
+              files: [
+                {
+                  name: '<file name>',
+                  path: '<path>',
+                  local_state: '<local state>',
+                  remote_state: '<remote state>',
+                },
+              ],
+            },
+          ],
+          comment: 'Demo change',
+          author: { name: '<name>', email: '<e-mail address>' },
+          committer: { name: '<name>', email: '<e-mail address>' },
+        },
+        inScript: true,
+      },
+      {
+        tool: 'SwitchAbapGitBranch',
+        args: {
+          repository_key: '<repository key>',
+          branch: 'refs/heads/feature',
+          create: true,
+        },
+        inScript: true,
+        system: 'onprem',
+      },
+      {
+        tool: 'UnlinkAbapGitRepo',
+        args: { repository_key: '<repository key>' },
+        inScript: true,
+      },
+    ],
+    compact: [
+      { tool: 'HandlerAbapGitGet', args: { action: 'repos' }, inScript: true },
+      {
+        tool: 'HandlerAbapGitGet',
+        args: {
+          action: 'external_repo',
+          url: 'https://git.example.com/demo.git',
+        },
+        inScript: true,
+      },
+      {
+        tool: 'HandlerAbapGit',
+        args: {
+          action: 'link',
+          package_name: 'ZDEMO',
+          url: 'https://git.example.com/demo.git',
+          branch: 'refs/heads/main',
+        },
+        inScript: true,
+      },
+      {
+        tool: 'HandlerAbapGitGet',
+        args: { action: 'checks', repository_key: '<repository key>' },
+        inScript: true,
+      },
+      {
+        tool: 'HandlerAbapGit',
+        args: { action: 'pull', repository_key: '<repository key>' },
+        inScript: true,
+      },
+      {
+        tool: 'HandlerAbapGitGet',
+        args: {
+          action: 'staging',
+          repository_key: '<repository key>',
+          detail: 'medium',
+        },
+        inScript: true,
+      },
+      {
+        tool: 'HandlerAbapGitGet',
+        args: {
+          action: 'file',
+          repository_key: '<repository key>',
+          filename: '<file name>',
+          version: 'remote',
+        },
+        inScript: true,
+      },
+      {
+        tool: 'HandlerAbapGit',
+        args: {
+          action: 'push',
+          repository_key: '<repository key>',
+          objects: [
+            {
+              wbkey: '<wbkey>',
+              version: '<version>',
+              uri: '<uri>',
+              type: '<type>',
+              name: '<name>',
+              package_name: 'ZDEMO',
+              files: [
+                {
+                  name: '<file name>',
+                  path: '<path>',
+                  local_state: '<local state>',
+                  remote_state: '<remote state>',
+                },
+              ],
+            },
+          ],
+          comment: 'Demo change',
+          author: { name: '<name>', email: '<e-mail address>' },
+          committer: { name: '<name>', email: '<e-mail address>' },
+        },
+        inScript: true,
+      },
+      {
+        tool: 'HandlerAbapGit',
+        args: {
+          action: 'switch_branch',
+          repository_key: '<repository key>',
+          branch: 'refs/heads/feature',
+          create: true,
+        },
+        inScript: true,
+        system: 'onprem',
+      },
+      {
+        tool: 'HandlerAbapGit',
+        args: { action: 'unlink', repository_key: '<repository key>' },
+        inScript: true,
+      },
+    ],
+  },
+];

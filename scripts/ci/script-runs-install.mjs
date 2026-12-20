@@ -25,7 +25,7 @@
 //    sessions, and ends `done` with each answer where it belongs. The
 //    launcher's own binary answers `--version`.
 // 5. Starts that binary from the install over stdio (no destination) and
-//    reads `mcp-abap://guide/index` and `mcp-abap://library/analytics` with
+//    reads `mcp-abap://guide/index` and `mcp-abap://library/analysis` with
 //    the protocol's own `resources/read`: the guides and the script library
 //    the runtime registers came with the install and answer.
 //
@@ -173,7 +173,7 @@ child.on('exit', (code, signal) => {
 `;
 
 /** The URIs the launcher from the install must read, natively. */
-const PROVIDED = ['mcp-abap://guide/index', 'mcp-abap://library/analytics'];
+const PROVIDED = ['mcp-abap://guide/index', 'mcp-abap://library/analysis'];
 
 /**
  * Starts `bin` over stdio in `work` and reads each of `PROVIDED` with

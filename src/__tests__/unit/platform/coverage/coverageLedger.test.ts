@@ -198,12 +198,6 @@ describe('the coverage ledger guard', () => {
           'on the onprem system named by abapgit.check_repo_fault_system, whose abapGit cannot answer it: ZCL_ABAPGIT_RES_REPO_CHECKS ends in SYNTAX_ERROR (no value for the mandatory IV_SERVICE at L53, measured 2026-11-22); there the live case asserts that refusal whole, 500 with no T100 key, and on any other system it must answer — the ledger cannot name a system, so this row stands for every onprem run',
       },
       {
-        key: 'HandlerActivate#PROGRAM_TEXT_ELEMENTS',
-        kind: 'cloud',
-        reason:
-          "ABAP Cloud holds no program of the customer's: its text elements are never written there, so none is left inactive to activate",
-      },
-      {
         key: 'HandlerScriptRuns',
         kind: 'cloud',
         reason:

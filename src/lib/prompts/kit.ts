@@ -6,36 +6,42 @@
  */
 import * as z from 'zod';
 import { parseJson } from '../json.js';
-import type { PromptKit } from '../resources/providers.js';
-import type { ProviderView } from '../resources/providerView.js';
 import {
-  ANALYTICS_CLIENTS,
+  NO_PROFILES,
+  type PromptKit,
+  type ServedProfiles,
+} from '../resources/providers.js';
+import type { ProviderView } from '../resources/providerView.js';
+import { jsonLiteral } from './instruction.js';
+import {
   clientArgument,
   clientOf,
   EXPLAIN_PARAGRAPH,
   launchParagraph,
+  PROMPT_CLIENTS,
   READ_PARAGRAPH,
-  readingClientArgument,
   scriptRunParagraph,
-  subagentRouteParagraph,
-} from './analytics.js';
-import { jsonLiteral } from './instruction.js';
+} from './launch.js';
 import { promptRefusal } from './refusals.js';
 
-/** The kit of `view`, its launch words for a server whose tools declare `state_handle` where `stateHandle`. */
+/**
+ * The kit of `view`, its launch words for a server whose tools declare
+ * `state_handle` where `stateHandle`; `profiles`: the profile in use and
+ * those `UseProfile` takes (absent: neither).
+ */
 export function promptKitOf(
   view: ProviderView,
   stateHandle: boolean,
+  profiles: ServedProfiles = NO_PROFILES,
 ): PromptKit {
   return {
     view,
+    profiles,
     stateHandle,
-    clients: ANALYTICS_CLIENTS,
+    clients: PROMPT_CLIENTS,
     clientArgument,
     launchParagraph: (client) => launchParagraph(client, stateHandle),
-    readingClientArgument,
     scriptRun: scriptRunParagraph,
-    subagentRoute: (client) => subagentRouteParagraph(client, stateHandle),
     readParagraph: READ_PARAGRAPH,
     explainParagraph: EXPLAIN_PARAGRAPH,
     refuse: (words) => {

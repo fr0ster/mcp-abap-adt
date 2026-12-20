@@ -23,6 +23,13 @@ import {
   type ToolAccess,
   toolAccess,
 } from '../../../lib/access/toolAccess';
+import { toolProfileOf } from '../../../lib/access/toolProfile';
+import {
+  COMPACT_ACTIVATE,
+  COMPACT_ACTIVATE_ROUTES,
+  COMPACT_READ,
+  type ProjectionVariant,
+} from '../../../lib/adtProjections';
 import { CompactScriptRunHandlersGroup } from '../../../lib/compact/scriptRuns/group';
 import { readAccessRestrictions } from '../../../lib/config/accessRestrictions';
 import { BaseHandlerGroup } from '../../../lib/handlers/base/BaseHandlerGroup';
@@ -113,6 +120,7 @@ interface Lists {
   readonly deny?: readonly string[];
   readonly defaultAction?: 'allow' | 'deny';
   readonly modelCeiling?: ReadonlySet<string>;
+  readonly profile?: readonly string[];
 }
 
 function accessOf(lists: Lists): ToolAccess {
@@ -132,14 +140,318 @@ function accessOf(lists: Lists): ToolAccess {
       : { defaultAction: lists.defaultAction }),
     ...(scriptOnly === undefined ? {} : { scriptOnlyActions: scriptOnly }),
   };
-  return toolAccess(
-    denied,
-    policy,
-    lists.modelCeiling === undefined
+  return toolAccess(denied, policy, {
+    ...(lists.modelCeiling === undefined
       ? {}
-      : { modelCeiling: lists.modelCeiling },
-  );
+      : { modelCeiling: lists.modelCeiling }),
+    ...(lists.profile === undefined
+      ? {}
+      : { profile: toolProfileOf('mine', { allow: lists.profile }, 'mine') }),
+  });
 }
+
+describe('a compact call that names no value, under a profile', () => {
+  const RESULT = { part: 'activation_results', run_id: 'RUN0001' };
+  const LIST = {
+    objects: [
+      { name: 'ZI_DEMO', type: 'DDLS/DF' },
+      { name: 'ZCL_DEMO', type: 'CLAS/OC' },
+    ],
+  };
+
+  /** What `lists` let the model send with one call: its method and path, or the refusal. */
+  async function sent(
+    lists: Lists,
+    tool: string,
+    args: Readonly<Record<string, unknown>>,
+  ): Promise<string> {
+    const entry = entryIn(accessOf(lists).forModel(compactGroups()), tool);
+    if (entry === undefined) return 'no tool';
+    const connection = recordingConnection([
+      tool === 'HandlerActivate'
+        ? {
+            status: 202,
+            headers: { location: '/sap/bc/adt/activation/runs/RUN0001' },
+          }
+        : {
+            data: '<chkl:messages xmlns:chkl="http://www.sap.com/abapxml/checklist"/>',
+          },
+    ]);
+    declareSystemKind(connection, 'onprem');
+    try {
+      await entry.call({ connection, logger: silentLogger }, { ...args });
+    } catch (error) {
+      assert.ok(error instanceof Error);
+      assert.equal(connection.requests.length, 0);
+      return 'refused';
+    }
+    const [request] = connection.requests;
+    assert.ok(request);
+    const [path] = request.url.split('?');
+    return `${request.method} ${path}`;
+  }
+
+  const READS = 'GET /sap/bc/adt/activation/results/RUN0001';
+  const ACTIVATES = 'POST /sap/bc/adt/activation/runs';
+
+  it('is served where the profile holds a value of the tool', async () => {
+    const profile = [
+      'HandlerGet.CLASS',
+      'HandlerActivate.CLASS',
+      'HandlerActivate.DDL',
+    ];
+    assert.equal(await sent({ profile }, 'HandlerGet', RESULT), READS);
+    assert.equal(await sent({ profile }, 'HandlerActivate', LIST), ACTIVATES);
+    // A value the profile does not hold stays closed.
+    assert.equal(
+      await sent({ profile }, 'HandlerGet', {
+        object_type: 'PROGRAM',
+        program_name: 'ZDEMO',
+      }),
+      'refused',
+    );
+  });
+
+  it('is not served where the profile holds none', async () => {
+    const profile = ['HandlerSystem.search_object'];
+    assert.equal(await sent({ profile }, 'HandlerGet', RESULT), 'no tool');
+    assert.equal(await sent({ profile }, 'HandlerActivate', LIST), 'no tool');
+  });
+
+  const single = (type: string) => ({
+    object_name: 'ZDEMO',
+    object_adt_type: type,
+  });
+  const listed = (type: string) => ({ objects: [{ name: 'ZDEMO', type }] });
+
+  it('an activation names the codes of the values held and the codes held, no other', async () => {
+    const profile = ['HandlerActivate.PACKAGE', 'HandlerActivate.DCLS/DL'];
+    for (const form of [single, listed]) {
+      for (const code of ['DEVC/K', 'DCLS/DL']) {
+        assert.equal(
+          await sent({ profile }, 'HandlerActivate', form(code)),
+          ACTIVATES,
+          code,
+        );
+      }
+      for (const code of ['DDLS/DF', 'CLAS/OC', 'XSLT/VT']) {
+        assert.equal(
+          await sent({ profile }, 'HandlerActivate', form(code)),
+          'refused',
+          code,
+        );
+      }
+    }
+    // One of the list that is not held refuses the list.
+    assert.equal(
+      await sent({ profile }, 'HandlerActivate', {
+        objects: [...listed('DEVC/K').objects, ...listed('CLAS/OC').objects],
+      }),
+      'refused',
+    );
+  });
+
+  /** The codes the schema of `HandlerActivate` lists under `profile`, in each form. */
+  function codesListed(profile: readonly string[], variant: ProjectionVariant) {
+    const entry = entryOf(
+      accessOf({ profile }).forModel(compactGroups()),
+      'HandlerActivate',
+    );
+    // One code alone is listed as a constant.
+    const codes = z.union([
+      z.object({ enum: z.array(z.string()) }).transform((each) => each.enum),
+      z.object({ const: z.string() }).transform((each) => [each.const]),
+    ]);
+    const schema = z.object({
+      properties: z.object({
+        object_adt_type: codes,
+        objects: z.object({
+          items: z.object({
+            properties: z.object({
+              type: codes,
+            }),
+          }),
+        }),
+      }),
+    });
+    const { properties } = schema.parse(
+      z.toJSONSchema(schemaOn(entry.toolDefinition, variant), { io: 'input' }),
+    );
+    const one = properties.object_adt_type;
+    assert.deepEqual(properties.objects.items.properties.type, one);
+    return new Set(one);
+  }
+
+  it('the schema lists the same codes', () => {
+    assert.deepEqual(
+      codesListed(
+        ['HandlerActivate.PACKAGE', 'HandlerActivate.DCLS/DL'],
+        'onprem',
+      ),
+      new Set(['DEVC/K', 'DCLS/DL']),
+    );
+    // One held value of two with the same code opens it.
+    for (const value of ['CLASS', 'BEHAVIOR_IMPLEMENTATION']) {
+      assert.deepEqual(
+        codesListed([`HandlerActivate.${value}`], 'onprem'),
+        new Set(['CLAS/OC']),
+        value,
+      );
+    }
+  });
+
+  it('a profile with every value has all their codes, and they go out', async () => {
+    for (const variant of ['onprem', 'cloud'] as const) {
+      const values = COMPACT_ACTIVATE[variant];
+      const profile = values.map((value) => `HandlerActivate.${value}`);
+      assert.deepEqual(
+        codesListed(profile, variant),
+        new Set(values.map((value) => COMPACT_ACTIVATE_ROUTES[value])),
+      );
+    }
+    const all = COMPACT_ACTIVATE.onprem;
+    const profile = all.map((value) => `HandlerActivate.${value}`);
+    // Two codes are named with their function group.
+    for (const value of all.filter(
+      (each) => each !== 'FUNCTION_MODULE' && each !== 'FUNCTION_GROUP',
+    )) {
+      const code = COMPACT_ACTIVATE_ROUTES[value];
+      const answer = await sent({ profile }, 'HandlerActivate', {
+        objects: [
+          { name: 'ZDEMO', type: code },
+          { name: 'ZDEMO2', type: code },
+        ],
+      });
+      assert.equal(answer, ACTIVATES, code);
+    }
+  });
+
+  it('the restrictions stay the bound: a denied code, and an allow list, which opens what it names', async () => {
+    const profile = ['HandlerGet.CLASS', 'HandlerActivate.CLASS'];
+    assert.equal(
+      await sent(
+        { profile, deny: ['HandlerActivate.CLAS/OC'] },
+        'HandlerActivate',
+        listed('CLAS/OC'),
+      ),
+      'refused',
+    );
+    for (const lists of [{ allow: profile }, { allow: profile, profile }]) {
+      assert.equal(await sent(lists, 'HandlerGet', RESULT), 'refused');
+      assert.equal(
+        await sent(lists, 'HandlerActivate', listed('CLAS/OC')),
+        'refused',
+      );
+    }
+  });
+});
+
+describe('a profile that holds less than the restrictions allow', () => {
+  const activates = (profile: readonly string[], value: string) =>
+    accessOf({
+      allow: ['HandlerActivate.CLASS', 'HandlerActivate.TABL/DT'],
+      profile,
+    }).may('model', 'HandlerActivate', value);
+
+  it('keeps the codes it does not hold closed', async () => {
+    const profile = ['HandlerActivate.CLASS'];
+    assert.equal(activates(profile, 'TABL/DT'), false);
+    assert.equal(
+      activates([...profile, 'HandlerActivate.TABL/DT'], 'TABL/DT'),
+      true,
+    );
+    const entry = entryOf(
+      accessOf({
+        allow: ['HandlerActivate.CLASS', 'HandlerActivate.TABL/DT'],
+        profile,
+      }).forModel(compactGroups()),
+      'HandlerActivate',
+    );
+    const connection = recordingConnection();
+    declareSystemKind(connection, 'onprem');
+    await assert.rejects(() =>
+      entry.call(
+        { connection, logger: silentLogger },
+        { objects: [{ name: 'ZDEMO_TAB', type: 'TABL/DT' }] },
+      ),
+    );
+    assert.equal(connection.requests.length, 0);
+  });
+
+  it('keeps the parts that name no object closed where it holds a code alone', async () => {
+    const entry = entryOf(
+      accessOf({
+        deny: ['HandlerGet.TABLE'],
+        profile: ['HandlerGet.DDLS/DF'],
+      }).forModel(compactGroups()),
+      'HandlerGet',
+    );
+    const connection = recordingConnection();
+    declareSystemKind(connection, 'onprem');
+    await assert.rejects(() =>
+      entry.call(
+        { connection, logger: silentLogger },
+        { part: 'activation_results', run_id: 'RUN0001' },
+      ),
+    );
+    assert.equal(connection.requests.length, 0);
+  });
+});
+
+describe('the parts a narrowed HandlerGet lists', () => {
+  const ADDRESSED = ['object_structure', 'node_structure'];
+  const RUNS = ['virtual_folders', 'activation_status', 'activation_results'];
+  const OBJECTS = ['source', 'metadata', 'size'];
+
+  function partOf(lists: Lists) {
+    const entry = entryOf(
+      accessOf(lists).forModel(compactGroups()),
+      'HandlerGet',
+    );
+    return z
+      .object({
+        properties: z.object({
+          part: z.object({
+            enum: z.array(z.string()),
+            description: z.string(),
+          }),
+        }),
+      })
+      .parse(
+        z.toJSONSchema(schemaOn(entry.toolDefinition, 'onprem'), {
+          io: 'input',
+        }),
+      ).properties.part;
+  }
+
+  it('are the ones it can serve, in its words too', () => {
+    for (const [lists, served, closed] of [
+      [{ profile: ['HandlerGet.CLASS'] }, [...OBJECTS, ...RUNS], ADDRESSED],
+      [
+        { profile: ['HandlerGet.CLASS', 'HandlerGet.CLAS/OC'] },
+        [...OBJECTS, ...RUNS, ...ADDRESSED],
+        [],
+      ],
+      [{ deny: ['HandlerGet.TABLE'] }, [...OBJECTS, ...RUNS, ...ADDRESSED], []],
+      [
+        { deny: COMPACT_READ.onprem.map((value) => `HandlerGet.${value}`) },
+        [...RUNS, ...ADDRESSED],
+        OBJECTS,
+      ],
+    ] as const) {
+      const part = partOf(lists);
+      for (const each of served) assert.ok(part.enum.includes(each), each);
+      for (const each of closed) assert.ok(!part.enum.includes(each), each);
+      for (const each of ADDRESSED) {
+        assert.equal(
+          part.description.includes(each),
+          part.enum.includes(each),
+          each,
+        );
+      }
+    }
+  });
+});
 
 describe('Compact enhancement host access', () => {
   const groupDocument =

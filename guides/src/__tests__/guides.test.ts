@@ -107,10 +107,7 @@ describe('the tool hints', () => {
   it('answer nothing for a URI outside the guides', async () => {
     const view = await core();
     assert.equal(provider.read(uriOf('tools/no-such-group'), view), undefined);
-    assert.equal(
-      provider.read('mcp-abap://library/analytics', view),
-      undefined,
-    );
+    assert.equal(provider.read('mcp-abap://library/analysis', view), undefined);
   });
 });
 
@@ -460,16 +457,17 @@ describe('the instruction lines', () => {
     for (const setKind of ['core', 'compact'] as const) {
       const lines =
         provider.instructionLines?.(setKind, { scriptRuns: true }) ?? [];
-      assert.equal(lines.length, 6);
-      assert.ok(
-        lines[0]?.startsWith('Start here, before any other tool call:'),
+      assert.ok(lines[0]?.startsWith("Know an object's structure"));
+      const index = lines.find((each) =>
+        each.includes('mcp-abap://guide/index'),
       );
-      assert.ok(lines[0]?.includes('mcp-abap://guide/index'));
-      assert.ok(lines[1]?.includes('mcp-abap://guide/index'));
-      assert.ok(lines[1]?.includes('use cases'));
-      assert.ok(lines[2]?.includes('mcp-abap://guide/scripts'));
+      assert.ok(index?.includes('tool hints by object class, workarounds'));
+      assert.ok(
+        lines.some((each) => each.includes('mcp-abap://guide/scripts')),
+      );
+      const clients = lines.find((each) => each.includes('guide/clients/'));
       for (const client of ['codex', 'claude-code', 'antigravity']) {
-        assert.ok(lines[3]?.includes(`mcp-abap://guide/clients/${client}`));
+        assert.ok(clients?.includes(`mcp-abap://guide/clients/${client}`));
       }
     }
   });

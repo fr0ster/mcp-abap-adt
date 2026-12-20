@@ -140,11 +140,11 @@ describe('BaseMcpServer lists the prompts', () => {
       assert.deepEqual(names.slice(0, OPERATIONS.length), OPERATIONS);
       const provided = names.slice(OPERATIONS.length);
       assert.ok(
-        provided.includes('analytics-understand-development'),
+        provided.includes('analysis-explain-development'),
         names.join(),
       );
-      assert.ok(provided.includes('analytics-understand-development-script'));
-      assert.ok(provided.includes('analytics-corpus'));
+      assert.ok(provided.includes('analysis-explain-development-script'));
+      assert.ok(provided.includes('analysis-corpus'));
       assert.deepEqual(
         provided.filter((name) => OPERATIONS.includes(name)),
         [],
@@ -210,7 +210,7 @@ describe('BaseMcpServer lists the prompts', () => {
         { systemType: 'onprem', backgroundRuns: true },
       );
       for (const prompt of alone.prompts.filter(
-        ({ name }) => !name.startsWith('analytics-'),
+        ({ name }) => !name.startsWith('analysis-'),
       )) {
         const joined = server.prompts.find(({ name }) => name === prompt.name);
         assert.ok(joined, `${prompt.name} stays listed`);
@@ -391,9 +391,9 @@ describe("the server's prompt source equals the helper's", () => {
 const exportedRegistry = (exporter: HandlerExporter) =>
   exporter.createRegistry();
 
-/** The operation prompts of `names`: the analytics prompts left out. */
+/** The operation prompts of `names`: the analysis prompts left out. */
 const operationPrompts = (names: readonly string[]): string[] =>
-  names.filter((name) => !name.startsWith('analytics-'));
+  names.filter((name) => !name.startsWith('analysis-'));
 
 /** The arguments a prompt's closed set is completed for. */
 const CLOSED_ARGUMENTS = ['object_type', 'action'];
@@ -410,10 +410,10 @@ async function answers(client: Client) {
     const closed = prompt.arguments?.find(({ name }) =>
       CLOSED_ARGUMENTS.includes(name),
     );
-    // An analytics prompt with the partial reads alone takes no closed
+    // An analysis prompt with the partial reads alone takes no closed
     // argument: one text, its required arguments filled.
     assert.ok(
-      closed !== undefined || prompt.name.startsWith('analytics-'),
+      closed !== undefined || prompt.name.startsWith('analysis-'),
       `${prompt.name} takes a closed argument`,
     );
     const values =

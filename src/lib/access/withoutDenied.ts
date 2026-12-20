@@ -182,6 +182,8 @@ interface LeftOn {
   readonly codes: readonly string[] | undefined;
   /** The actions left, where the tool's actions are narrowed (HandlerLock). */
   readonly actions: readonly string[] | undefined;
+  /** Whether a call that names no value is left. */
+  readonly unnamed: boolean;
   /** Whether nothing callable is left on the variant. */
   readonly empty: boolean;
   readonly allowsPair?: (type: string, action: string) => boolean;
@@ -191,6 +193,8 @@ interface Selection {
   readonly fallback: boolean;
   readonly denied: DeniedActions;
   readonly allowed: DeniedActions;
+  /** A profile's: its values bring the tool's calls that name none. */
+  readonly profile: boolean;
   /**
    * A second selection a value must pass too (a profile's, spec of named
    * tool profiles §5): the intersection, never the union.
@@ -203,6 +207,54 @@ function fallbackOf(selection: Selection): boolean {
   return (
     selection.fallback &&
     (selection.within === undefined || fallbackOf(selection.within))
+  );
+}
+
+/**
+ * Whether `selection` opens the calls of `narrowing` that name no value, on
+ * `variant`: where what nothing names is open, and in a profile that holds a
+ * value of the tool there. A restriction's allow list opens what it names.
+ */
+function opensUnnamed(
+  narrowing: Narrowing,
+  variant: ProjectionVariant,
+  selection: Selection,
+): boolean {
+  return (
+    (selection.fallback ||
+      (selection.profile &&
+        narrowing.unnamed === true &&
+        narrowing
+          .values(variant)
+          .some((value) => selects(selection.allowed, [value])))) &&
+    (selection.within === undefined ||
+      opensUnnamed(narrowing, variant, selection.within))
+  );
+}
+
+/**
+ * Whether `selection` keeps the ADT code `code`: where it keeps the code as
+ * any value, and in a profile that holds a value the code stands for.
+ */
+function allowsCode(
+  narrowing: Narrowing,
+  variant: ProjectionVariant,
+  selection: Selection,
+  code: string,
+): boolean {
+  const { within, ...own } = selection;
+  const held =
+    selection.profile &&
+    narrowing
+      .values(variant)
+      .some(
+        (value) =>
+          narrowing.codeOf?.(variant, value) === code &&
+          selects(selection.allowed, [value]),
+      );
+  return (
+    (held || allows(own, code)) &&
+    (within === undefined || allowsCode(narrowing, variant, within, code))
   );
 }
 
@@ -246,17 +298,18 @@ function leftOn(
     all.some((value) => allowsPair(value, action)),
   );
   const allCodes = narrowing.codes?.(variant);
-  const codes = allCodes?.filter((code) => allows(selection, code));
+  const codes = allCodes?.filter((code) =>
+    allowsCode(narrowing, variant, selection, code),
+  );
+  const unnamed = opensUnnamed(narrowing, variant, selection);
   const keepsUnnamed =
     fallbackOf(selection) &&
     (narrowing.tool === 'HandlerGet' || narrowing.tool === 'HandlerGetData');
   return {
     values,
-    codes:
-      fallbackOf(selection) && codes?.length === allCodes?.length
-        ? undefined
-        : codes,
+    codes: unnamed && codes?.length === allCodes?.length ? undefined : codes,
     actions,
+    unnamed,
     empty: !keepsUnnamed && values.length === 0 && (codes?.length ?? 0) === 0,
     ...(allActions === undefined ? {} : { allowsPair }),
   };
@@ -372,7 +425,7 @@ function narrowed(
       left.values,
       left.codes,
       left.actions,
-      fallbackOf(selection),
+      left.unnamed,
       left.allowsPair,
     );
     let inputSchema = withRulesOf(
@@ -492,6 +545,8 @@ export interface ViewRules {
    * Always `false` in the script view.
    */
   readonly scriptOnlyGiven: boolean;
+  /** Whether the rules are a profile's, not the restrictions'. */
+  readonly profile: boolean;
 }
 
 /** A view's rules with the derived denials and the closed rows computed once. */
@@ -635,11 +690,16 @@ function rulesVerdictOf(view: PreparedView, name: string): Verdict {
   return {
     kind: 'narrowed',
     narrowing,
-    selection: { fallback, denied, allowed },
+    selection: { fallback, denied, allowed, profile: rules.profile },
   };
 }
 
-const EVERY_VALUE: Selection = { fallback: true, denied: [], allowed: [] };
+const EVERY_VALUE: Selection = {
+  fallback: true,
+  denied: [],
+  allowed: [],
+  profile: false,
+};
 
 /**
  * Whether `view` keeps the tool `name` (with `value`, whether its narrowed

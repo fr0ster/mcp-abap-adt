@@ -8,18 +8,14 @@ import type { IResourceStore } from './index.js';
 
 export interface OwnPromptsHostOptions {
   readonly store: IResourceStore;
-  /** The tool profile every instance starts with, by name; absent: none. */
-  readonly profileInUse?: string | undefined;
 }
 
 export class OwnPromptsHost {
   readonly store: IResourceStore;
-  readonly profileInUse: string | undefined;
   private readonly followers = new Set<() => void>();
 
   constructor(options: OwnPromptsHostOptions) {
     this.store = options.store;
-    this.profileInUse = options.profileInUse;
   }
 
   /** Tells `follower` of each change another one makes; answers the unsubscribe. */

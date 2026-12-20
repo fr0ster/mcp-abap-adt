@@ -46,6 +46,27 @@ export const COMPACT_SIZE_MEMBERS = [
   'STRUCTURE',
 ] as const satisfies readonly CompactObjectType[];
 
+/** The types with service and preview URLs to read (`part: 'urls'`). */
+export const COMPACT_URL_MEMBERS = [
+  'SERVICE_BINDING',
+] as const satisfies readonly CompactObjectType[];
+
+/** The types that hold objects to list (`part: 'contents'`). */
+export const COMPACT_CONTENTS_MEMBERS = [
+  'PACKAGE',
+] as const satisfies readonly CompactObjectType[];
+
+/** The types with a resolved field list (`part: 'fields'`). */
+export const COMPACT_FIELDS_MEMBERS = [
+  'TABLE',
+  'STRUCTURE',
+] as const satisfies readonly CompactObjectType[];
+
+/** The types with a log of events (`part: 'action_log'`). */
+export const COMPACT_ACTION_LOG_MEMBERS = [
+  'TRANSPORT',
+] as const satisfies readonly CompactObjectType[];
+
 /** Objects whose enhancement bindings HandlerGet can read. */
 export const COMPACT_ENHANCEMENT_HOSTS = [
   'PROGRAM',

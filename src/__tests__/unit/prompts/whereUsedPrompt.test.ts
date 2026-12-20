@@ -105,12 +105,12 @@ describe('the texts (spec §2.4)', () => {
     [
       'core',
       coreOnprem,
-      "object_name: Name of the ABAP object (with object_type; or give objects). A function module as 'GROUP|FM_NAME' (function group, pipe, module) or its name alone: then the group the repository search names.",
+      "object_name: Name of the ABAP object (with object_type; or give objects). A function module as 'GROUP|FM_NAME' (function group, pipe, module) or its name alone: then the group the repository search names. A static list: a use by a name held in a variable is not listed.",
     ],
     [
       'compact',
       compactOnprem,
-      "object_name: search_object: object name or mask (e.g. 'MARA*'). where_used: name of the object (with object_type), a function module as 'GROUP|FM_NAME' or its name alone.",
+      "object_name: search_object: object name or mask (e.g. 'MARA*'). where_used: name of the object (with object_type), a function module as 'GROUP|FM_NAME' or its name alone; a use by a name held in a variable is not listed.",
     ],
   ] as const) {
     it(`${family} function_module quotes the listed object_name description`, () => {

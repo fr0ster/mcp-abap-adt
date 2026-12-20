@@ -4,9 +4,10 @@
  * - **Test 1.** The prompts every binary lists per declared system type
  *   (`onprem`, `cloud`, `legacy`, none) and what their arguments complete
  *   equal `tests/fixtures/tools/listed-prompts.json`: lib's operation
- *   prompts, then the guides' catalog. Legacy lists none: no operation
- *   prompt, no catalog prompt with a tool to take, and no scripts prompt
- *   (no code runs there).
+ *   prompts, then the guides' catalog. Legacy lists one, the use case that
+ *   works with abapGit, whose tools alone it serves, and none under `ro`: no
+ *   operation prompt, no other use case or workaround with a tool to take,
+ *   and no scripts prompt (no code runs there).
  *   `WRITE_LISTED_PROMPTS=1 npm test -- src/__tests__/unit/prompts/promptListing.test.ts`
  *   writes it first (refused under CI).
  * - **Test 2.** One `prompts/get` per prompt and value of its closed argument
@@ -29,6 +30,7 @@ import * as path from 'node:path';
 import { after, before, describe, it, mock } from 'node:test';
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { getCompleter } from '@modelcontextprotocol/sdk/server/completable.js';
+import { SHIPPED_USE_CASES } from '../../../../guides/src/useCases';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { EMPTIED_INCLUDE_TYPES } from '../../../lib/compact/compactSchemas';
 import type { ServedTransport } from '../../../lib/config/binaries';
@@ -66,6 +68,12 @@ const FIXTURES = path.join(
   'tools',
 );
 const LISTED_PROMPTS = path.join(FIXTURES, 'listed-prompts.json');
+
+/** The prompts of the shipped use cases, and the one a legacy system can carry out. */
+const USE_CASES = SHIPPED_USE_CASES.map(
+  ({ group, name }) => `${group}-${name}`,
+);
+const ABAPGIT = 'development-use-abapgit';
 
 const LISTED_TYPES: readonly DeclaredType[] = [
   'onprem',
@@ -212,36 +220,49 @@ describe('the prompts each binary lists and answers (WRITE_LISTED_PROMPTS=1 rewr
     );
   });
 
-  it('test 1: every binary is listed on every kind; legacy lists no prompt, the tiny binaries the scripts prompts alone, the others some', () => {
+  it('test 1: every binary is listed on every kind; legacy lists the abapGit use case alone, the tiny binaries the use cases and the scripts prompts, the others some', () => {
     for (const systemType of LISTED_TYPES) {
       const of = listings.filter((each) => each.systemType === systemType);
       assert.equal(new Set(of.map(({ bin }) => bin)).size, 12);
       for (const { bin, prompts, toolSet } of of) {
-        // Legacy lists no prompt: no operation prompt; no catalog tools
-        // prompt, none of its steps having a tool to take (no tool declares
-        // legacy); and no scripts prompt, since no code runs there (owner,
-        // 2026-12-15).
-        if (systemType === 'legacy') assert.deepEqual(prompts, [], bin);
+        const label = `${systemType} ${bin}`;
+        // Legacy: no operation prompt, no other goal within reach (no other
+        // tool declares legacy) and no scripts prompt, since no code runs
+        // there (owner, 2026-12-15).
+        if (systemType === 'legacy') {
+          assert.ok(
+            prompts.every(({ prompt }) => prompt.name === ABAPGIT),
+            label,
+          );
+          continue;
+        }
+        assert.ok(prompts.length > 0, label);
         // A tiny binary's model sees no tool an operation prompt's steps
-        // call, nor a tools prompt's; it sees RunScript, which the
-        // catalog's scripts prompts run.
-        else if (profileOf(toolSet) !== undefined) {
-          assert.ok(prompts.length > 0, `${systemType} ${bin}`);
-          for (const { prompt } of prompts) {
-            assert.ok(
-              prompt.name.endsWith('-script') ||
-                prompt.name.startsWith('analytics-'),
-              `${systemType} ${bin} ${prompt.name}`,
-            );
-            assert.equal(
-              prompt.arguments?.[0]?.name,
-              'client',
-              `${bin} ${prompt.name}`,
-            );
-          }
-        } else assert.ok(prompts.length > 0, `${systemType} ${bin}`);
+        // call, nor a workaround's tools prompt; it sees RunScript, which the
+        // catalog's scripts prompts run, and UseProfile, which a use case's
+        // prompt asks for.
+        if (profileOf(toolSet) === undefined) continue;
+        for (const { prompt } of prompts) {
+          if (USE_CASES.includes(prompt.name)) continue;
+          assert.ok(
+            prompt.name.endsWith('-script') ||
+              prompt.name.startsWith('analysis-'),
+            `${label} ${prompt.name}`,
+          );
+          assert.equal(
+            prompt.arguments?.[0]?.name,
+            'client',
+            `${bin} ${prompt.name}`,
+          );
+        }
       }
     }
+    assert.ok(
+      listings.some(
+        ({ systemType, prompts }) =>
+          systemType === 'legacy' && prompts.length === 1,
+      ),
+    );
   });
 
   it('test 2: every text names tools, each listed by its binary', () => {

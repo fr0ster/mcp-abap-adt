@@ -15,9 +15,13 @@
  */
 
 import {
+  type COMPACT_ACTION_LOG_MEMBERS,
+  type COMPACT_CONTENTS_MEMBERS,
+  type COMPACT_FIELDS_MEMBERS,
   COMPACT_MAIN_PROGRAMS,
   type COMPACT_METADATA_MEMBERS,
   COMPACT_SIZE_MEMBERS,
+  type COMPACT_URL_MEMBERS,
   type CompactObjectType,
   type CompactRoute,
   dispatchCompact,
@@ -95,7 +99,7 @@ export const compactUrlRoutes: Partial<
     READ_DEFINITIONS.GetServiceBindingPreviewUrl,
     handleGetServiceBindingPreviewUrl,
   ),
-};
+} satisfies Record<(typeof COMPACT_URL_MEMBERS)[number], CompactRoute>;
 
 export const compactActionLogRoutes: Partial<
   Record<CompactObjectType, CompactRoute>
@@ -104,7 +108,7 @@ export const compactActionLogRoutes: Partial<
     READ_DEFINITIONS.ReadTransportActionLog,
     handleReadTransportActionLog,
   ),
-};
+} satisfies Record<(typeof COMPACT_ACTION_LOG_MEMBERS)[number], CompactRoute>;
 
 /** GetPackageContents' entry: the contents part reads through it. */
 const packageContents = defineTool(
@@ -118,7 +122,7 @@ export const compactContentsRoutes: Partial<
   // GetPackageContents' answer at the level asked (compact parity): every
   // member, nothing cut.
   PACKAGE: packageContents,
-};
+} satisfies Record<(typeof COMPACT_CONTENTS_MEMBERS)[number], CompactRoute>;
 
 /** GetDdicFields' entry: the fields part reads through it. */
 const ddicFields = defineTool(
@@ -156,7 +160,7 @@ export const compactFieldsRoutes: Partial<
   // info read (GetDdicFields).
   TABLE: fieldsRoute('TABLE'),
   STRUCTURE: fieldsRoute('STRUCTURE'),
-};
+} satisfies Record<(typeof COMPACT_FIELDS_MEMBERS)[number], CompactRoute>;
 
 /** A system type of `COMPACT_MAIN_PROGRAMS`. */
 type MainProgramsVariant = keyof typeof COMPACT_MAIN_PROGRAMS;

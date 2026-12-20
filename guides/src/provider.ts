@@ -5,8 +5,6 @@
  *   `scripts` (the script hint), `tool-search` and `clients/<name>`;
  * - the tool hints, `tools/<group>`, by object class, the same groups on
  *   every server kind;
- * - the use cases, `usecase/<group>/<name>`, grouped like the script
- *   library;
  * - the workaround guides, `workaround/<name>`.
  *
  * The words are finished pieces (`guidePieces.ts`, generated at build):
@@ -14,7 +12,7 @@
  * decision the dispatcher enforces, so a denied tool is neither listed nor
  * described, and a guide with nothing left is neither listed nor read. A
  * listing names its guides and puts no page together; a page is put
- * together when it is read. A use case names a library script only where the script
+ * together when it is read. A page names a library script only where the script
  * library the host registers beside the guides serves it.
  */
 import {
@@ -32,6 +30,7 @@ import {
   providedWhenRead,
   type ResourceProvider,
   type ToolCard,
+  type ToolTask,
   toolFields,
   type ViewTool,
 } from '@mcp-abap-adt/lib/embeddable';
@@ -39,7 +38,12 @@ import type { ToolGroup } from './groups.js';
 import { CLIENT_PIECES, GUIDE_PIECES } from './guidePieces.js';
 import { scriptsGuide, scriptsGuideServed } from './hint.js';
 import { GUIDE_PREFIX } from './needs.js';
-import type { GuidePieces, HintPiece, ToolPiece } from './pieces.js';
+import type {
+  GuidePieces,
+  HintPiece,
+  ListedPage,
+  ToolPiece,
+} from './pieces.js';
 import { providedPrompts } from './prompts.js';
 import {
   adviceOf,
@@ -54,7 +58,7 @@ import {
   type Links,
   pageServed,
   pageText,
-  toolsNamed,
+  toolServed,
 } from './select.js';
 import { actionsOf, objectsOf } from './toolFacets.js';
 import { toolPage } from './toolPage.js';
@@ -65,25 +69,23 @@ const MIME_TYPE = 'text/markdown';
 export interface GuidesOptions {
   /**
    * The script library the host registers beside the guides (the same
-   * provider): a use case names a library script, and the index a catalog,
+   * provider): a page names a library script, and the index a catalog,
    * only where it serves them. Absent, no library is named.
    */
   readonly library?: ResourceProvider | undefined;
 }
 
 /** The layer a guide belongs to, as the index heads it. */
-type Layer = 'start' | 'tools' | 'usecase' | 'workaround';
+type Layer = 'start' | 'tools' | 'workaround';
 
 /** One guide: how it is listed, whether a view serves it and its text there. */
 interface Guide {
   readonly name: string;
   readonly layer: Layer;
-  /** A use case's group, under which the index lists it. */
-  readonly group?: string | undefined;
   /** Its title, as FindGuide answers it. */
   readonly title: string;
-  /** Its group as FindGuide answers it: a use case's, a hint's object class. */
-  readonly pageGroup?: string | undefined;
+  /** Its group as FindGuide answers it: a hint's object class. */
+  readonly group?: string | undefined;
   readonly description: string;
   /** The size of its text, where it is the same in every view. */
   readonly bytes?: number;
@@ -256,6 +258,18 @@ export function linksOf(
   return links;
 }
 
+/** A workaround as a guide. */
+function pageGuide(page: ListedPage): Guide {
+  return {
+    name: page.name,
+    layer: 'workaround',
+    title: page.title,
+    description: page.description,
+    served: (links) => pageServed(links, page),
+    text: (links) => pageText(links, page) ?? '',
+  };
+}
+
 /** Every guide of a set but the index, in listing order. */
 function contentGuides({ hints, pages }: GuidePieces): Guide[] {
   return [
@@ -290,24 +304,13 @@ function contentGuides({ hints, pages }: GuidePieces): Guide[] {
         name: hint.name,
         layer: 'tools',
         title: hint.title,
-        pageGroup: hint.group,
+        group: hint.group,
         description: hint.description,
         served: (links) => links.hint(hint.group),
         text: (links) => hintText(links, hint),
       }),
     ),
-    ...pages.map(
-      (page): Guide => ({
-        name: page.name,
-        layer: page.group === undefined ? 'workaround' : 'usecase',
-        group: page.group,
-        title: page.title,
-        pageGroup: page.group,
-        description: page.description,
-        served: (links) => pageServed(links, page),
-        text: (links) => pageText(links, page) ?? '',
-      }),
-    ),
+    ...pages.map(pageGuide),
   ];
 }
 
@@ -350,13 +353,12 @@ function guideResource(links: Links, guide: Guide): ProvidedResource {
 }
 
 /** The layers in the index's order. */
-const LAYERS: readonly Layer[] = ['start', 'tools', 'usecase', 'workaround'];
+const LAYERS: readonly Layer[] = ['start', 'tools', 'workaround'];
 
 /** The index's heading of each layer. */
 const LAYER_HEADINGS: Readonly<Record<Layer, string>> = {
   start: 'Start here',
   tools: 'Tool hints: how to work with the tools of one object class',
-  usecase: 'Use cases: ready advice for a typical task',
   workaround: 'Workarounds: what no tool does, and how a script does it',
 };
 
@@ -379,44 +381,22 @@ function findingLines(
   catalogs: readonly ProviderEntry[],
 ): string[] {
   const shown = (name: string) => guides.some((each) => each.name === name);
-  const useCases = guides.some((each) => each.layer === 'usecase');
-  const hints = guides.some((each) => each.layer === 'tools');
+  const pages = guides.some((each) => each.layer !== 'start');
   const list = view.modelTools.has('ListResources');
   // The guide tools, where the model has them, before the listing.
   const findGuide = view.modelTools.has('FindGuide');
   const findTool = view.modelTools.has('FindTool');
-  // A `query` word only where a page it finds is served.
-  const words = [
-    ...(shown('usecase/analytics/change-impact') ? ['impact'] : []),
-    ...(shown('usecase/support/debug') ? ['debug'] : []),
-  ];
   const items: string[] = [];
-  if (useCases) {
-    const search = findGuide
-      ? ` Find it with \`FindGuide\` and \`query\` words from the task${
-          words.length === 0
-            ? ''
-            : ` (${words.map((word) => `\`query: "${word}"\``).join(', ')})`
-        }, and read it with ${view.modelTools.has('ReadGuide') ? '`ReadGuide`' : 'its URI'}.`
-      : list
-        ? ` Find it with \`ListResources\` and \`query\` words from the task${
-            words.length === 0
-              ? ''
-              : ` (${words.map((word) => `\`query: "${word}"\``).join(', ')})`
-          }: the words are matched in the URI and the description.`
-        : '';
+  if (pages && (findGuide || list)) {
     items.push(
-      `Start from the task: read the use case nearest to it (\`${GUIDE_PREFIX}usecase/<group>/<name>\`).${search}`,
+      findGuide
+        ? `To find a tool hint, a workaround or a script catalog, ask \`FindGuide\` with words from the task, and read it with ${view.modelTools.has('ReadGuide') ? '`ReadGuide`' : 'its URI'}.`
+        : 'To find a tool hint or a workaround, ask `ListResources` with `query` words from the task: the words are matched in the URI and the description.',
     );
-    if (hints) {
-      items.push(
-        'A use case names the tools of its steps; the tool hints it links say how each object class is built, read and changed.',
-      );
-    }
   }
   if (findTool) {
     items.push(
-      'To pick a tool for a step, ask `FindTool` by action, object, use case or a few words: it answers each tool with what it is for and the hint that lists it.',
+      'To pick a tool for a step, ask `FindTool` by action, object or a few words of the task: it answers each tool with what it is for and the hint that lists it.',
     );
   } else if (shown('tool-search')) {
     items.push(
@@ -460,12 +440,8 @@ function indexText(
     );
   const intro = [
     ...(has('start', 'scripts') ? ['Start with the scripts guide.'] : []),
-    ...(has('usecase')
-      ? [
-          catalogs.length > 0
-            ? 'Pick the use case nearest your task: it says which library script to start with, names the tools of its steps and links the tool hints and workarounds it builds on.'
-            : 'Pick the use case nearest your task: it names the tools of its steps and links the tool hints and workarounds it builds on.',
-        ]
+    ...(has('tools')
+      ? ['A tool hint says how one object class is built, read and changed.']
       : []),
     ...(view.modelTools.has('ReadResource')
       ? ['Read each with ReadResource.']
@@ -480,20 +456,14 @@ function indexText(
     const own = guides.filter((each) => each.layer === layer);
     if (own.length === 0) continue;
     lines.push('', `## ${LAYER_HEADINGS[layer]}`, '');
-    let group: string | undefined;
-    for (const guide of own) {
-      if (guide.group !== undefined && guide.group !== group) {
-        if (group !== undefined) lines.push('');
-        lines.push(`### ${guide.group}`, '');
-        group = guide.group;
-      }
-      lines.push(
+    lines.push(
+      ...own.map((guide) =>
         indexLine({
           uri: `${GUIDE_PREFIX}${guide.name}`,
           description: guide.description,
         }),
-      );
-    }
+      ),
+    );
   }
   if (catalogs.length > 0) {
     lines.push(
@@ -697,16 +667,30 @@ function once<T>(make: () => T): () => T {
   };
 }
 
+/** The use cases with a call of `name` that is served, by the model or a script, each with the values so called. */
+function tasksOf(view: ProviderView, name: string): ToolTask[] {
+  return piecesOf(view).useCases.flatMap(({ title, task, calls }) => {
+    const made = calls.filter(
+      (call) => call.tool === name && toolServed(view, call),
+    );
+    return made.length === 0
+      ? []
+      : [
+          {
+            title,
+            words: `${title}. ${task}`,
+            values: made.flatMap(({ value }) => value ?? []),
+          },
+        ];
+  });
+}
+
 /**
- * `tool` as FindTool finds it. Its facets — what it does, what it works
- * on, the use cases that name it — are in the tool's listing; the rest is
- * looked up when a call asks for it.
+ * `tool` as FindTool finds it. Its facets — what it does and what it works
+ * on — are in the tool's listing; the rest is looked up when a call asks
+ * for it.
  */
-function cardOf(
-  links: Links,
-  tool: ViewTool,
-  usecases: readonly string[],
-): ToolCard {
+function cardOf(links: Links, tool: ViewTool): ToolCard {
   const { view, library } = links;
   const { name } = tool;
   const piece = toolPieceOf(view, name);
@@ -741,7 +725,9 @@ function cardOf(
         ? piece.actions
         : meant(view, name, 'action', piece.actionsByValue),
     objects: typed.length > 0 ? typed : piece.objects,
-    usecases,
+    get tasks() {
+      return tasksOf(view, name);
+    },
     get purpose() {
       const { description } = tool;
       return firstSentence(
@@ -782,31 +768,21 @@ function cardOf(
 
 /**
  * The tools FindTool finds in `view`: every tool the model or a script may
- * call but the guide tools, each with its facets, the use cases that name
- * it and what a call answers of it ({@link cardOf}).
+ * call but the guide tools, each with its facets, the use cases that call
+ * it, in their words, and what a call answers of it ({@link cardOf}).
  */
 function toolCardsOf(
   view: ProviderView,
   library: ResourceProvider | undefined,
 ): ToolCard[] {
   const links = linksOf(view, library);
-  const named = new Map<string, string[]>();
-  for (const page of piecesOf(view).pages) {
-    if (page.group === undefined || !pageServed(links, page)) continue;
-    const usecase = page.name.slice('usecase/'.length);
-    for (const name of toolsNamed(links, page)) {
-      const usecases = named.get(name);
-      if (usecases === undefined) named.set(name, [usecase]);
-      else usecases.push(usecase);
-    }
-  }
   const cards: ToolCard[] = [];
   const seen = new Set<string>();
   for (const tools of [view.modelTools, view.scriptTools]) {
     for (const [name, tool] of tools) {
       if (seen.has(name) || GUIDE_TOOL_NAMES.includes(name)) continue;
       seen.add(name);
-      cards.push(cardOf(links, tool, named.get(name) ?? []));
+      cards.push(cardOf(links, tool));
     }
   }
   return cards;
@@ -856,7 +832,7 @@ export function guidesProvider(options: GuidesOptions = {}): ResourceProvider {
   ): ProvidedResource =>
     resourceOf(
       'index',
-      'Guides index: the guides of this server by layer — tool hints, use cases, workarounds — and the script library.',
+      'Guides index: the guides of this server by layer — tool hints, workarounds — and the script library.',
       () =>
         indexText(
           view,
@@ -892,7 +868,7 @@ export function guidesProvider(options: GuidesOptions = {}): ResourceProvider {
         (guide): GuidePage => ({
           uri: `${GUIDE_PREFIX}${guide.name}`,
           kind: guide.layer === 'start' ? 'scripts' : guide.layer,
-          ...(guide.pageGroup === undefined ? {} : { group: guide.pageGroup }),
+          ...(guide.group === undefined ? {} : { group: guide.group }),
           title: guide.title,
           description: guide.description,
         }),
@@ -926,8 +902,7 @@ export function guidesProvider(options: GuidesOptions = {}): ResourceProvider {
     list,
     guidePages,
     toolCards: (view) => toolCardsOf(view, library),
-    // The prompt catalog: a prompt per use case and subgroup, from these
-    // pages, after lib's operation prompts.
+    // The prompt catalog, after lib's operation prompts.
     prompts: (kit) => providedPrompts(linksOf(kit.view, library), kit),
     read: (uri, view) => {
       if (!uri.startsWith(GUIDE_PREFIX)) return undefined;
@@ -951,27 +926,23 @@ export function guidesProvider(options: GuidesOptions = {}): ResourceProvider {
       // Fixed at construction, before any access view: generic where a
       // tool may be denied ("where served"), naming pages that always
       // exist beside the guides; no script, run or library where the
-      // model is served no run (owner, 2026-12-16), and under a profile
-      // its own page.
+      // model is served no run (owner, 2026-12-16).
       const scripts = scope.scriptRuns && library !== undefined;
-      const start =
-        scope.startPage === undefined
-          ? `read the use case of the task with ReadResource — ${GUIDE_PREFIX}usecase/analytics/understand-development (understanding an object or documenting a package or transport), ${GUIDE_PREFIX}usecase/analytics/change-impact (the impact of a change), the others in ${GUIDE_PREFIX}index —,`
-          : `read ${scope.startPage} with ReadResource — the page this server's tools were chosen for —,`;
       return [
-        `Start here, before any other tool call: ${start} even where you can call every tool yourself${
-          scripts
-            ? ', and for an analysis the catalog of ready scripts, mcp-abap://library/analytics'
-            : ''
-        }; then follow ${scope.startPage === undefined ? "the use case's" : "the page's"} steps, which name the tools each one takes. Know an object's structure before you read it; read whole what you must understand, a single unit where the question is about that unit.`,
-        `Guides: ${GUIDE_PREFIX}index lists them by layer — use cases for typical tasks, tool hints by object class, workarounds for what no tool does.`,
+        "Know an object's structure before you read it; read whole what you must understand, a single unit where the question is about that unit.",
+        ...(scripts
+          ? [
+              'For an analysis, see first whether a ready script does it: mcp-abap://library/analysis lists them.',
+            ]
+          : []),
+        `Guides: ${GUIDE_PREFIX}index lists them by layer — tool hints by object class, workarounds for what no tool does.`,
         ...(scope.scriptRuns
           ? [
               `Read ${GUIDE_PREFIX}scripts next: it names the way to work here, scripts (${run}) before direct tool calls.`,
             ]
           : []),
         `Read the hint for your MCP client. ${CLIENT_PIECES.map(({ name }) => `${GUIDE_PREFIX}${name}`).join(', ')}.`,
-        `To find guidance: start from the use case nearest the task (FindGuide finds it from words of the task, where served; else ListResources with query); it names the tools of its steps, and the tool hints it links say how each object class is built, read and changed; find a tool by action, object or use case with FindTool, where served, or with ${GUIDE_PREFIX}tool-search${
+        `To find guidance, ask FindGuide with words of the task, where served, else ListResources with query: a tool hint says how one object class is built, read and changed; find a tool by action, object or words of the task with FindTool, where served, or with ${GUIDE_PREFIX}tool-search${
           scripts
             ? '; the ready scripts are in the library catalogs, mcp-abap://library/<group>'
             : ''

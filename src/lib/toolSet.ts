@@ -156,6 +156,7 @@ import {
 } from './resources/ownProfiles';
 import type { PromptRules } from './resources/ownPrompts';
 import {
+  offersValue,
   type ProviderView,
   providerViewOf,
   type ViewTool,
@@ -177,6 +178,7 @@ import { statedCodeRuns, statedSystemKind } from './systemKind';
 export type { AccessRestrictions } from './access/accessLists';
 export type { ToolProfileSwitch } from './access/profileSwitch';
 export { USE_PROFILE } from './access/profileSwitch';
+export { profileOffers } from './access/toolProfile';
 export {
   BINARIES,
   type Binary,
@@ -191,6 +193,7 @@ export {
 export type { ToolSetName } from './config/toolSetName';
 export type { ProfileRules } from './resources/ownProfiles';
 export type { PromptRules } from './resources/ownPrompts';
+export type { InstructionProfile } from './resources/providers';
 export {
   type ProfileGrants,
   type ToolAccessOptions,
@@ -444,8 +447,8 @@ ${listed(ro)}
 ${listed(rw)}
 
   --profile=tiny (the default): script runs, guides, resources, and UseProfile
-  to switch. --profile=full: every tool of the set. A task, such as
-  support/debug: the tools its guide page needs.
+  to switch. --profile=full: every tool of the set.
+  --profile=analysis, development or support: the tools of that work.
 
   ${what}: ${install(transport, other)}
 
@@ -1145,10 +1148,10 @@ export interface SetViewHost {
 }
 
 /**
- * The provider view of `toolSet` on `transport` before any restriction or
- * profile: what the set serves the model and
- * a script (`scriptEligible`, where script runs are served), each tool
- * with its schema on the stated system kind, and the host's run bounds.
+ * The provider view of `toolSet` on `transport` under `restrictions` and
+ * `profile`; with neither, before any restriction or profile: what the set
+ * serves the model and a script (`scriptEligible`, where script runs are
+ * served), each tool with its schema on the stated system kind, and the host's run bounds.
  * What a launcher derives the shipped tool profiles from (the guides'
  * `shippedProfiles`) before it builds its registry; the guide tools, which
  * a server adds from its providers, are not in it.
@@ -1158,8 +1161,10 @@ export function setProviderView(
   transport: ServedTransport,
   served: ServedTools,
   host: SetViewHost,
+  restrictions: AccessRestrictions = { deniedActions: [], lists: {} },
+  profile?: ToolAccessOptions,
 ): ProviderView {
-  const access = toolAccess([]);
+  const access = toolAccess(restrictions.deniedActions, restrictions, profile);
   const systemKind = statedSystemKind(host.systemType);
   const groups = [
     ...toolSet.groups(noConnectionContext(), transport, served),
@@ -1360,8 +1365,9 @@ const switchDenied = (restrictions: AccessRestrictions): boolean =>
  * (`profileTools`; `tiny` keeps its own whatever they say); the start's
  * own is always offered, so the model can switch back. Its groups and access
  * decision are those of a start with it under the same restrictions, so a
- * switch never reaches past them. `pages`: each profile's page's prompts
- * (`undefined`: all the providers offer) and one-line purpose.
+ * switch never reaches past them. `listed`: each profile's prompts
+ * (`undefined`: all the providers offer), and of a profile of `profiles` its
+ * one-line purpose and whether the server ships it.
  *
  * `stored`: the own profiles kept as resources, read from the store at each
  * question (`storedOwn`), after the others: a faulty one, and one that has
@@ -1380,9 +1386,10 @@ export function profileSwitchOf(
     | { readonly name: string; readonly options: ToolAccessOptions }
     | undefined,
   profiles: ReadonlyMap<string, ToolAccessOptions>,
-  pages: {
+  listed: {
     readonly prompts: (name: string) => ReadonlySet<string> | undefined;
     readonly purpose: (name: string) => string | undefined;
+    readonly shipped: (name: string) => boolean;
   },
   stored?: StoredProfiles | undefined,
 ): ToolProfileSwitch | undefined {
@@ -1392,7 +1399,6 @@ export function profileSwitchOf(
   const targetOf = (
     name: string,
     options: ToolAccessOptions,
-    prompts: ReadonlySet<string> | undefined,
     purpose: string | undefined,
   ): SwitchTarget => {
     const registry = registryOf(
@@ -1413,16 +1419,35 @@ export function profileSwitchOf(
           registry.filterImplicitGroups?.(implicit) ?? implicit,
         may: registry.accessMay(),
         ceiling: registry.hasModelCeiling(),
-        prompts,
+        prompts: listed.prompts(name),
       },
     };
   };
   const fixed = new Map<string, SwitchTarget>();
+  const systemKind = statedSystemKind(beside.systemType);
+  /** The set's tools each of them leaves the model, with their narrowed schemas. */
+  const serving = new Map<string, ReadonlyMap<string, ViewTool>>();
   for (const [name, options] of profiles) {
-    if (toolsOf(options).size === 0 && name !== start?.name) continue;
-    fixed.set(
+    const tools = toolsOf(options);
+    if (tools.size === 0 && name !== start?.name) continue;
+    const target = targetOf(name, options, listed.purpose(name));
+    fixed.set(name, target);
+    serving.set(
       name,
-      targetOf(name, options, pages.prompts(name), pages.purpose(name)),
+      new Map(
+        target.profile.groups
+          .flatMap((group) => group.getHandlers())
+          .filter(({ toolDefinition }) => tools.has(toolDefinition.name))
+          .map(({ toolDefinition }) => [
+            toolDefinition.name,
+            viewToolOf(
+              toolDefinition.name,
+              toolDefinition.description,
+              schemaOn(toolDefinition, systemKind),
+              {},
+            ),
+          ]),
+      ),
     );
   }
   const source =
@@ -1445,14 +1470,16 @@ export function profileSwitchOf(
       ...[...fixed.values()].map(({ name, purpose }) => ({
         name,
         purpose,
-        stored: false,
+        origin: listed.shipped(name)
+          ? ('shipped' as const)
+          : ('configured' as const),
       })),
       ...(await reached(key)).profiles
         .filter((each) => toolsOf(storedProfileOptions(each)).size > 0)
         .map(({ profile: { name, purpose } }) => ({
           name,
           purpose,
-          stored: true,
+          origin: 'stored' as const,
         })),
     ],
     target: async (key, name) => {
@@ -1472,8 +1499,14 @@ export function profileSwitchOf(
         const reason = nothingServedWords(allowed, toolsOf({}));
         return { refusal: `Tool profile "${name}": ${reason}` };
       }
-      // No guide page, so none of the pages' prompts.
-      return targetOf(name, options, new Set(), found.profile.purpose);
+      return targetOf(name, options, found.profile.purpose);
+    },
+    serves: (profile, tool, value) => {
+      const listing = serving.get(profile)?.get(tool);
+      return (
+        listing !== undefined &&
+        (value === undefined || offersValue(listing, value))
+      );
     },
   };
 }

@@ -567,8 +567,8 @@ describe('the description states the function, the same on every binary', () => 
 
 describe('abapPrompts', () => {
   it('lists the prompts a binary serves, in the order of the operations', () => {
-    // The analytics prompts follow the operations (their own suite).
-    const operation = (name: string) => !name.startsWith('analytics-');
+    // The analysis prompts follow the operations (their own suite).
+    const operation = (name: string) => !name.startsWith('analysis-');
     assert.deepEqual(
       abapPrompts(coreOnprem)
         .map(({ name }) => name)

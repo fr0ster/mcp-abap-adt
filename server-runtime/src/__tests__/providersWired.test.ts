@@ -6,14 +6,14 @@
  * HTTP):
  *
  * - `ListResources` lists `mcp-abap://guide/index` and, with the library,
- *   `mcp-abap://library/analytics`; initialize carries `instructions`.
- * - With the library, `mcp-abap://library/analytics/corpus.js` is read by
+ *   `mcp-abap://library/analysis`; initialize carries `instructions`.
+ * - With the library, `mcp-abap://library/analysis/corpus.js` is read by
  *   `ReadResource`, run by its URI with the set's run tool (`RunScript`,
  *   compact `HandlerScriptRun`) and run from a script. Run with no args,
  *   the script ends with its own error about them: a run, not a refusal.
  *   On tiny-http each call goes in a long session (`SessionOpen`), its
  *   handle passed with the parent run.
- * - The guides name a library script (the understand-development use case names
+ * - The guides name a library script (the explain-development use case names
  *   the corpus script) only where the launcher registers the library.
  * - Switched off, the library is not listed, and the same URI answers
  *   `resource_not_available` to `ReadResource`, to the run tool and to a run
@@ -61,9 +61,9 @@ import { readCoreConfig } from '../stdio/config/coreParameters';
 import { launch as launchStdio } from '../stdio/launcher';
 
 const GUIDE_INDEX = 'mcp-abap://guide/index';
-const CATALOG = 'mcp-abap://library/analytics';
-const CORPUS = 'mcp-abap://library/analytics/corpus.js';
-const EXPLAIN = 'mcp-abap://guide/usecase/analytics/understand-development';
+const CATALOG = 'mcp-abap://library/analysis';
+const CORPUS = 'mcp-abap://library/analysis/corpus.js';
+const HELPER_CLASS = 'mcp-abap://guide/workaround/helper-class';
 /**
  * The run tool's refusal when the corpus script is given no args: they
  * are checked against its typed `@input` before anything starts.
@@ -357,9 +357,12 @@ for (const binary of BINARIES) {
         assert.ok(read.text.includes('@script corpus'), read.text);
 
         // The guides name the library the launcher registers beside them.
-        const useCase = await served.call('ReadResource', { uri: EXPLAIN });
-        assert.equal(useCase.isError, false, useCase.text);
-        assert.ok(useCase.text.includes(CORPUS), useCase.text);
+        const page = await served.call('ReadResource', { uri: HELPER_CLASS });
+        assert.equal(page.isError, false, page.text);
+        assert.ok(
+          page.text.includes('mcp-abap://library/workaround/'),
+          page.text,
+        );
 
         const direct = await runDirect(served, binary.run);
         assert.equal(direct.isError, true, direct.text);
@@ -400,12 +403,12 @@ for (const binary of BINARIES) {
           uris.join(' '),
         );
 
-        const useCase = await served.call('ReadResource', { uri: EXPLAIN });
-        assert.equal(useCase.isError, false, useCase.text);
+        const page = await served.call('ReadResource', { uri: HELPER_CLASS });
+        assert.equal(page.isError, false, page.text);
         assert.equal(
-          useCase.text.includes('mcp-abap://library'),
+          page.text.includes('mcp-abap://library'),
           false,
-          useCase.text,
+          page.text,
         );
 
         const read = await served.call('ReadResource', { uri: CORPUS });

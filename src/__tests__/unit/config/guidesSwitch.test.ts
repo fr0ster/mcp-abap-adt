@@ -368,7 +368,7 @@ describe('--guides=off: nothing of the guides is listed, read or found', () => {
         arguments: {},
       });
       const text = JSON.stringify(answer);
-      assert.ok(text.includes('mcp-abap://library/analytics'), text);
+      assert.ok(text.includes('mcp-abap://library/analysis'), text);
       assert.equal(text.includes('mcp-abap://guide'), false, text);
     } finally {
       await client.close();

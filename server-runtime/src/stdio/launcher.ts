@@ -944,8 +944,8 @@ async function launchStdio(
     return;
   }
 
-  // --set and --profile, resolved once: an unknown profile, a task the set
-  // cannot carry out, or one that leaves the set no tool stops the start.
+  // --set and --profile, resolved once: an unknown profile, or one that
+  // leaves the set no tool, stops the start.
   const start = launcherStart(
     config,
     toolSet,
@@ -1138,17 +1138,14 @@ async function launchStdio(
       profileRules,
       // The own prompts beside them, read from the store at each request.
       ...(resources.own !== undefined && {
-        ownPrompts: new OwnPromptsHost({
-          store: resources.own.store,
-          profileInUse: start.profile,
-        }),
+        ownPrompts: new OwnPromptsHost({ store: resources.own.store }),
       }),
       ...(start.profileSwitch !== undefined && {
         profileSwitch: start.profileSwitch,
       }),
-      // Under a profile, only its page's prompts of the catalog.
+      // Under a profile, only its prompts of the catalog.
       ...(start.prompts !== undefined && { providerPrompts: start.prompts }),
-      startPage: start.startPage,
+      profile: start.profile,
       // SearchSource's strategies: the shipped ones (DO22, DO24).
       sapAnswerStrategy: skipSapAnswers,
       lineMatchStrategy: substringLineMatch,

@@ -92,6 +92,8 @@ describe('onprem', () => {
 describe('cloud', () => {
   pinCases([
     {
+      // The cloud offers no activation of a program's text elements: nothing
+      // writes them there. Refused at the boundary, nothing sent.
       tool: 'HandlerActivate',
       variant: 'cloud',
       stand: 'recording',
@@ -99,18 +101,8 @@ describe('cloud', () => {
         object_type: 'PROGRAM_TEXT_ELEMENTS',
         object_name: 'ZMCP_PIN_TP',
       },
-      answers: runAnswers(),
-      expected: [
-        {
-          method: 'POST',
-          url: '/sap/bc/adt/activation/runs?method=activate&preauditRequested=true',
-          headers: {
-            Accept: 'application/xml',
-            'Content-Type': 'application/xml',
-          },
-          body: '<?xml version="1.0" encoding="UTF-8"?><adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">\n  <adtcore:objectReference adtcore:uri="/sap/bc/adt/textelements/programs/zmcp_pin_tp" adtcore:type="PROG/PX" adtcore:name="ZMCP_PIN_TP"/>\n</adtcore:objectReferences>',
-        },
-      ],
+      refusal: 'thrown',
+      expected: 'nothing-sent',
     },
     {
       tool: 'HandlerActivate',

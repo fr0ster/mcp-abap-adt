@@ -4,9 +4,9 @@
  * describes its pages (`guidePages`) and the tools it can tell about
  * (`toolCards`) from the server's view; the server registers these three
  * tools once its other tools are registered and the view is built, so
- * each schema lists only what this server serves (the kinds, the use
- * cases, the facets). FindGuide and ReadGuide answer through the resource
- * port, as ListResources and ReadResource do on the same pages.
+ * each schema lists only what this server serves (the facets). FindGuide
+ * and ReadGuide answer through the resource port, as ListResources and
+ * ReadResource do on the same pages.
  *
  * Beside the providers' pages stand the user's own guides, kept as
  * resources of kind `guide`: the store is asked at each call, under the
@@ -44,7 +44,6 @@ export const GUIDE_TOOL_NAMES: readonly string[] = [
 
 /** What a guide page is about. */
 export const GUIDE_KINDS = [
-  'usecase',
   'tools',
   'workaround',
   'library',
@@ -54,23 +53,8 @@ export const GUIDE_KINDS = [
 
 export type GuideKind = (typeof GUIDE_KINDS)[number];
 
-/** What each kind holds, as FindGuide's schema says it. */
-const KIND_WORDS: Readonly<Record<GuideKind, string>> = {
-  usecase:
-    'ready advice for a typical task: which library script to start with, what to read next with the tools its steps name, how to shape the answer',
-  tools:
-    'a tool hint for one object class: its method, what each tool answers and how large, its pitfalls',
-  workaround: 'what no tool does, and how a script does it',
-  library:
-    'a catalog of ready scripts, each with its args and what it returns, run by its URI',
-  scripts: 'how to work here: the index, the tool search, scripts first',
-  tool: 'the arguments and the result of a tool only scripts call',
-};
-
-/** The kind an own guide is found and read with. */
+/** The kind an own guide is answered with. */
 const OWN_KIND = 'own';
-
-const OWN_KIND_WORDS = "the user's own guides, kept as resources";
 
 /** What `FindGuide` says beside the shipped pages where the store could not be read. */
 export const OWN_GUIDES_UNREAD_WORDS =
@@ -81,7 +65,7 @@ export interface GuidePage {
   /** The page's resource URI: ReadGuide and ReadResource read it. */
   readonly uri: string;
   readonly kind: GuideKind;
-  /** The page's group: a use case's (`analytics`), a hint's object class. */
+  /** The page's group: a hint's object class, a library catalog's name. */
   readonly group?: string | undefined;
   readonly title: string;
   /** Its listing description, as ListResources lists it. */
@@ -104,6 +88,15 @@ interface ToolRoute {
   readonly script_only?: boolean | undefined;
 }
 
+/** A task a tool is called for, as far as the tool is served for it. */
+export interface ToolTask {
+  readonly title: string;
+  /** The task in its own words. */
+  readonly words: string;
+  /** The values the task calls the tool with, those served; none where it dispatches on none. */
+  readonly values: readonly string[];
+}
+
 export interface ToolCard {
   readonly name: string;
   /** The tool hint group it is listed in first. */
@@ -112,8 +105,8 @@ export interface ToolCard {
   readonly actions: readonly string[];
   /** What it works on: class, program, table, … */
   readonly objects: readonly string[];
-  /** The use cases that name it, `<group>/<name>`. */
-  readonly usecases: readonly string[];
+  /** The tasks it is called for: a search no tool's own words answer finds it by one of them. */
+  readonly tasks: readonly ToolTask[];
   /** Its purpose: the first sentence of its description. */
   readonly purpose: string;
   /** What its schema and description do not say: when another tool or a library script serves better, its pitfalls. */
@@ -171,12 +164,14 @@ const PAGE_SHAPE = {
   kind: z
     .string()
     .describe(
-      "What the page is about: usecase, tools, workaround, library or scripts; own: the user's own guide.",
+      "What the page is about: tools, workaround, library, scripts or tool; own: the user's own guide.",
     ),
   group: z
     .string()
     .optional()
-    .describe("The page's group: a use case's, a tool hint's object class."),
+    .describe(
+      "The page's group: a tool hint's object class, a library catalog's name.",
+    ),
   title: z.string().describe("The page's title."),
   description: z
     .string()
@@ -189,6 +184,12 @@ const CARD_SHAPE = {
   actions: z.array(z.string()).describe('What it does.'),
   objects: z.array(z.string()).describe('What it works on.'),
   purpose: z.string().describe('What it is for.'),
+  task: z
+    .object({ title: z.string(), values: z.array(z.string()).optional() })
+    .optional()
+    .describe(
+      'Where the words are of a task: the task it serves, and the values it is called with for it.',
+    ),
   route: z
     .object({
       field: z.string(),
@@ -288,35 +289,12 @@ async function unlessUnread<T>(ask: () => Promise<T>): Promise<T | undefined> {
  * cannot be read takes nothing from the pages: the answer's `note` says so.
  */
 function findGuide(pages: readonly GuidePage[], own: boolean): HandlerEntry {
-  const pageKinds = GUIDE_KINDS.filter((kind) =>
-    pages.some((page) => page.kind === kind),
-  );
-  const kinds = [
-    ...pageKinds.map((kind) => ({ kind, words: KIND_WORDS[kind] })),
-    ...(own ? [{ kind: OWN_KIND, words: OWN_KIND_WORDS }] : []),
-  ];
-  const useCases = pages
-    .filter((page) => page.kind === 'usecase')
-    .map((page) => {
-      const tail = page.uri.slice(
-        page.uri.indexOf('usecase/') + 'usecase/'.length,
-      );
-      return tail;
-    });
-  const kindEnum = enumOf(kinds.map(({ kind }) => kind));
   const queryWords = [
     `Words from the task, each matched in a page’s URI or description${own ? ', or in the name or description of an own guide' : ''}; every word must occur, case does not matter.`,
-    'Examples: "impact", "debug", "explain report", "dump".',
-    ...(useCases.length === 0
-      ? []
-      : [`Use cases on this server: ${useCases.join(', ')}.`]),
+    'Examples: "impact", "class", "job log", "dump".',
   ].join(' ');
-  const kindWords = `What to find: ${kinds.map(({ kind, words }) => `${kind} (${words})`).join('; ')}.`;
   const inputSchema = z.object({
     query: z.string().optional().describe(queryWords),
-    ...(kindEnum === undefined
-      ? {}
-      : { kind: kindEnum.optional().describe(kindWords) }),
   });
   return defineTool(
     {
@@ -324,7 +302,7 @@ function findGuide(pages: readonly GuidePage[], own: boolean): HandlerEntry {
       description: toolDescription({
         tag: 'read-only',
         purpose: purpose(
-          'Finds the guidance for a multi-step task — use cases, tool hints, workarounds and ready library scripts this server offers — from words of the task.',
+          'Finds the guidance for a multi-step task — tool hints, workarounds and ready library scripts this server offers — from words of the task.',
         ),
       }),
       inputSchema,
@@ -350,20 +328,16 @@ function findGuide(pages: readonly GuidePage[], own: boolean): HandlerEntry {
       const resources = port(context);
       const all = await unlessUnread(() => resources.list());
       const listed = all ?? resources.listProvided();
-      const kind: unknown = Reflect.get(args, 'kind');
       const matches = pages.filter(
         (page) =>
-          (typeof kind !== 'string' || page.kind === kind) &&
           listed.some(
             (entry) =>
               entry.uri === page.uri && matchesQuery(entry, args.query),
-          ) &&
-          matchesQuery(page, args.query),
+          ) && matchesQuery(page, args.query),
       );
-      const guides =
-        own && (typeof kind !== 'string' || kind === OWN_KIND)
-          ? all && (await unlessUnread(() => ownGuides(resources, all)))
-          : [];
+      const guides = own
+        ? all && (await unlessUnread(() => ownGuides(resources, all)))
+        : [];
       return jsonAnswer({
         matches: [
           ...matches.map((page) => ({
@@ -406,7 +380,7 @@ function readGuide(pages: readonly GuidePage[]): HandlerEntry | undefined {
       description: toolDescription({
         tag: 'read-only',
         purpose: purpose(
-          "Reads one guide page this server offers: a use case, a tool hint, a workaround, a library catalog, a script-only tool's schema or the user's own guide.",
+          "Reads one guide page this server offers: a tool hint, a workaround, a library catalog, a script-only tool's schema or the user's own guide.",
         ),
       }),
       inputSchema: z.object({
@@ -421,7 +395,7 @@ function readGuide(pages: readonly GuidePage[]): HandlerEntry | undefined {
         kind: z
           .string()
           .describe(
-            "What it is about: usecase, tools, workaround, library, scripts or tool; own: the user's own guide.",
+            "What it is about: tools, workaround, library, scripts or tool; own: the user's own guide.",
           ),
         text: z.string().describe("The page's text, Markdown."),
       }),
@@ -473,7 +447,6 @@ function findTool(cards: readonly ToolCard[]): HandlerEntry | undefined {
   if (cards.length === 0) return undefined;
   const actions = enumOf(distinct(cards, (card) => card.actions));
   const objects = enumOf(distinct(cards, (card) => card.objects));
-  const usecases = enumOf(distinct(cards, (card) => card.usecases));
   const inputSchema = z
     .object({
       ...(actions === undefined
@@ -494,23 +467,16 @@ function findTool(cards: readonly ToolCard[]): HandlerEntry | undefined {
                 'What the tool works on, e.g. class, program, table, package.',
               ),
           }),
-      ...(usecases === undefined
-        ? {}
-        : {
-            usecase: usecases
-              .optional()
-              .describe('A use case: the tools it names.'),
-          }),
       query: z
         .string()
         .optional()
         .describe(
-          'Words matched in a tool’s name, keywords, purpose, advice or available modes, e.g. "where used", "FORM_BODY".',
+          'Words matched in a tool’s name, keywords, purpose, advice or available modes, e.g. "where used", "FORM_BODY"; where no tool has them all, in the tasks the tools are for, e.g. "why dump", "business rule".',
         ),
     })
     .refine(
       (args) => Object.values(args).some((value) => value !== undefined),
-      { message: 'Give at least one of action, object, usecase, query' },
+      { message: 'Give at least one of action, object, query' },
     );
   return defineTool(
     {
@@ -518,7 +484,7 @@ function findTool(cards: readonly ToolCard[]): HandlerEntry | undefined {
       description: toolDescription({
         tag: 'read-only',
         purpose: purpose(
-          "Finds the tools this server serves by action, object, use case or a few words, with each tool's purpose and tool hint, and a script-only tool's call.",
+          "Finds the tools this server serves by action, object or a few words of the task, with each tool's purpose and tool hint, and a script-only tool's call.",
         ),
       }),
       inputSchema,
@@ -533,37 +499,39 @@ function findTool(cards: readonly ToolCard[]): HandlerEntry | undefined {
       };
       const action = facet('action');
       const object = facet('object');
-      const usecase = facet('usecase');
       const query = facet('query');
-      const matches = cards.flatMap((card) => {
-        if (
-          (action !== undefined && !card.actions.includes(action)) ||
-          (object !== undefined && !card.objects.includes(object)) ||
-          (usecase !== undefined && !card.usecases.includes(usecase))
-        ) {
-          return [];
-        }
-        const route = routeOf(card, action, query);
+      const offered = cards.filter(
+        (card) =>
+          (action === undefined || card.actions.includes(action)) &&
+          (object === undefined || card.objects.includes(object)),
+      );
+      /** `card` as it is answered; none where `words` are not its own. */
+      const answered = (
+        card: ToolCard,
+        words: string | undefined,
+        task?: ToolTask,
+      ) => {
+        const route = routeOf(card, action, words);
         const hints = card.hints ?? [card];
         const routeHint = hints.find((hint) => hint.group === route?.group);
         const queryHint =
-          query === undefined
+          words === undefined
             ? undefined
             : hints.find(
                 (hint) =>
                   hint.advice !== undefined &&
-                  matchesQuery({ uri: '', description: hint.advice }, query),
+                  matchesQuery({ uri: '', description: hint.advice }, words),
               );
         if (
-          query !== undefined &&
-          routeOf(card, undefined, query) === undefined &&
+          words !== undefined &&
+          routeOf(card, undefined, words) === undefined &&
           queryHint === undefined &&
           !matchesQuery(
             {
               uri: `${card.name} ${card.keywords.join(' ')}`,
               description: card.purpose,
             },
-            query,
+            words,
           )
         )
           return [];
@@ -576,6 +544,16 @@ function findTool(cards: readonly ToolCard[]): HandlerEntry | undefined {
             actions: [...card.actions],
             objects: [...card.objects],
             purpose: card.purpose,
+            ...(task === undefined
+              ? {}
+              : {
+                  task: {
+                    title: task.title,
+                    ...(task.values.length === 0
+                      ? {}
+                      : { values: [...task.values] }),
+                  },
+                }),
             ...(route === undefined
               ? {}
               : {
@@ -598,7 +576,18 @@ function findTool(cards: readonly ToolCard[]): HandlerEntry | undefined {
               : { schema_uri: card.schema_uri }),
           },
         ];
-      });
+      };
+      const own = offered.flatMap((card) => answered(card, query));
+      // No tool has the words: those called for a task that does.
+      const matches =
+        own.length > 0 || query === undefined
+          ? own
+          : offered.flatMap((card) => {
+              const task = card.tasks.find(({ words }) =>
+                matchesQuery({ uri: '', description: words }, query),
+              );
+              return task === undefined ? [] : answered(card, undefined, task);
+            });
       return jsonAnswer({ matches });
     },
   );

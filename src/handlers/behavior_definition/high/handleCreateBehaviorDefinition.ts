@@ -73,7 +73,9 @@ export const TOOL_DEFINITION = {
     activate: z
       .boolean()
       .optional()
-      .describe('Activate after creation. Default: true'),
+      .describe(
+        'Activate after creation. Default: true; false where its views and class follow, to activate them together.',
+      ),
     master_language: z
       .string()
       .optional()

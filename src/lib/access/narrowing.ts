@@ -14,6 +14,7 @@
 import {
   ACTIVATION_CODES,
   COMPACT_ACTIVATE,
+  COMPACT_ACTIVATE_ROUTES,
   COMPACT_CHECK,
   COMPACT_CREATE,
   COMPACT_DELETE,
@@ -27,6 +28,7 @@ import {
   TABLE_CODES,
   VERSIONED_KINDS,
 } from '../adtProjections';
+import { acceptedOf } from '../adtTypeCode';
 import {
   ABAPGIT_GET_ON,
   ABAPGIT_WRITE_ON,
@@ -126,6 +128,17 @@ export interface Narrowing {
    * tool is left out.
    */
   readonly actions?: readonly string[];
+  /**
+   * Whether the tool reads a part that names no object (HandlerGet's
+   * activation run): a profile that holds a value of the tool serves it.
+   */
+  readonly unnamed?: true;
+  /**
+   * The ADT code `value` stands for, where a call may name its objects by
+   * code instead (HandlerActivate's list): a profile that holds the value
+   * serves its code.
+   */
+  codeOf?(variant: ProjectionVariant, value: string): string | undefined;
   servesPair?(
     variant: ProjectionVariant,
     type: string,
@@ -201,6 +214,10 @@ const NARROWING_LIST: readonly Narrowing[] = [
     tool: 'HandlerActivate',
     values: (variant) => COMPACT_ACTIVATE[variant],
     codes: (variant) => ACTIVATION_CODES[variant],
+    codeOf(variant, value) {
+      const member = acceptedOf(value, COMPACT_ACTIVATE[variant]);
+      return member === undefined ? undefined : COMPACT_ACTIVATE_ROUTES[member];
+    },
     definition(variant, values, codes) {
       const members = keptOf(COMPACT_ACTIVATE[variant], values);
       return {
@@ -260,6 +277,7 @@ const NARROWING_LIST: readonly Narrowing[] = [
   },
   {
     tool: 'HandlerGet',
+    unnamed: true,
     values: (variant) => COMPACT_READ[variant],
     codes: (variant) => TABLE_CODES[variant],
     definition(variant, values, codes, _actions, allowUnnamed) {

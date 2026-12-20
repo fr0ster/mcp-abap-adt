@@ -5,7 +5,7 @@ Generated from the tool definitions the server builds (not from docs).
 The high-level tools of `mcp-abap-adt`, `-http` and `-sse`.
 
 - Level: High-Level
-- Total tools: 206
+- Total tools: 207
 
 ## Structured answers
 
@@ -211,6 +211,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [GetStructure](#getstructure-high-level-structure)
     - [UpdateStructure](#updatestructure-high-level-structure)
   - [System](#high-level-system)
+    - [CallRfc](#callrfc-high-level-system)
     - [GetPackageTree](#getpackagetree-high-level-system)
     - [RuntimeCreateProfilerTraceParameters](#runtimecreateprofilertraceparameters-high-level-system)
     - [RuntimeRunClass](#runtimerunclass-high-level-system)
@@ -2857,6 +2858,18 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 <a id="high-level-system"></a>
 ### High-Level / System
 
+<a id="callrfc-high-level-system"></a>
+#### CallRfc (High-Level / System)
+**Description:** Calls an operator-allowed remote-enabled SAP function module (FUGR) on the active RFC destination.
+
+**Source:** `src/handlers/system/high/handleCallRfc.ts`
+
+**Parameters:**
+- `function_module` (string, required) - Exact RFC-enabled function module name.
+- `parameters` (object, required) - Named importing, changing and table parameters of the function module.
+
+---
+
 <a id="getpackagetree-high-level-system"></a>
 #### GetPackageTree (High-Level / System)
 **Description:** [read-only] Reads the whole hierarchy of one or more ABAP packages (DEVC): each package with its subpackages and their objects, down to the last level. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.
@@ -3684,4 +3697,4 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 On `mcp-abap-adt-http` (Streamable HTTP) every tool declares one more, optional argument, `state_handle` (string): "The state_handle SessionOpen (compact HandlerSession open) answered: the call runs inside that long session, on the server instance that holds its state. Without it the call runs on a new instance, and a call that would create state (a lock, a batch, a debug session, a read envelope, a resource, a run) is refused." A tool whose own schema declares `state_handle` (the debugger tools) keeps its own declaration, required where it is required. No stdio or SSE binary declares it; the parameters listed per tool on this page are the stdio ones, without it.
 
-*Last updated: 2026-12-13*
+*Last updated: 2026-12-20*

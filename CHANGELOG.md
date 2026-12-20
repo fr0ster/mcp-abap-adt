@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`CallRfc`** lets QuickJS scripts call a remote-enabled function module on the active on-premise RFC destination. The Core set admits exact names from `MCP_RFC_ALLOWED_FUNCTIONS`, and the SAP user needs authorization for each one. A script supplies the module name and its own parameters through `mcp.call`.
 - **`RunScripts` (compact `HandlerScriptRuns`): several scripts in parallel inside one call** (2026-12-12). `runs` is a list of `RunScript`-style items (`script` or `script_uri`, `args`); the call answers once every script has ended, `{ runs: [...] }` in input order, no handles. The scripts take no place of the session's run limit, are not recorded in the host's store, and `GetScriptRun` / `StopScript` do not see them.
   - An unreadable `script_uri` refuses the call whole, naming the item's index, counted from 0 (`runs[0]` is the first item). The call runs up to its bound at once and starts the rest in input order as scripts end.
   - The bound: `--script-runs-parallel` / `MCP_SCRIPT_RUNS_PARALLEL` / YAML `script-runs.parallel` / lib `scriptRunsParallel` on `ScriptRunOwner`; default 16, apart from `parallelCalls`.

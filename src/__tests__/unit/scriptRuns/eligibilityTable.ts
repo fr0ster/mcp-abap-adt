@@ -34,6 +34,7 @@ export const ADMITTED: ReadonlySet<string> = new Set([
   'AmdpDebugStart',
   'AmdpDebugStep',
   'AmdpDebugStop',
+  'CallRfc',
   'AmdpDebugWait',
   'CheckAbapGitExternalRepo',
   'CheckAbapGitRepo',

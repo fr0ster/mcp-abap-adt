@@ -1,4 +1,5 @@
 // Per-type activate handlers (reused from low-level)
+
 import {
   TOOL_DEFINITION as CheckBehaviorDefinition_Tool,
   handleCheckBehaviorDefinition,
@@ -470,6 +471,10 @@ import {
   TOOL_DEFINITION as ActivateStructure_Tool,
   handleActivateStructure,
 } from '../../../handlers/structure/low/handleActivateStructure';
+import {
+  TOOL_DEFINITION as CallRfc_Tool,
+  handleCallRfc,
+} from '../../../handlers/system/high/handleCallRfc';
 import {
   TOOL_DEFINITION as CheckTable_Tool,
   handleCheckTable,
@@ -957,6 +962,7 @@ export class HighLevelHandlersGroup extends BaseHandlerGroup {
       defineTool(UpdateInclude_Tool, handleUpdateInclude),
       defineTool(UpdateIncludeMetadata_Tool, handleUpdateIncludeMetadata),
       defineTool(UpdateSourcePart_Tool, handleUpdateSourcePart),
+      defineTool(CallRfc_Tool, handleCallRfc),
       defineTool(DeleteInclude_Tool, handleDeleteInclude),
       defineTool(CreateTypeGroup_Tool, handleCreateTypeGroup),
       defineTool(UpdateTypeGroup_Tool, handleUpdateTypeGroup),

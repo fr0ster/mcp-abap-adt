@@ -549,6 +549,26 @@ something that is not a tool answer`; the run goes on in both. Only text content
 from an application's tool; an optional JSON-object `structuredContent` is retained alongside
 them. The strategy is not asked about these calls.
 
+### Reading an SO10 text over RFC
+
+In the Core set, `CallRfc` takes the function module and its parameters from
+the script. This example assumes the current destination uses RFC and the
+operator has allowed `RFC_READ_TEXT`. [RFC Setup](../installation/RFC_SETUP.md#native-rfc-calls-from-a-script)
+
+```js
+const reply = await mcp.call('CallRfc', {
+  function_module: 'RFC_READ_TEXT',
+  parameters: {
+    TEXT_LINES: [{ TDOBJECT: 'TEXT', TDID: 'ST', TDNAME: args.text, TDSPRAS: args.language }],
+  },
+});
+if (reply.isError) throw Error(reply.content[0].text);
+const { TEXT_LINES, MESSAGES = [] } = JSON.parse(reply.content[0].text);
+const failure = MESSAGES.find(({ TYPE }) => ['A', 'E', 'X'].includes(TYPE));
+if (failure) throw Error(`${failure.TYPE} ${failure.ID} ${failure.NUMBER}`);
+return TEXT_LINES;
+```
+
 ### Values that cross: the JSON rule
 
 The arguments of every call and the script's result cross as JSON, by one rule: what

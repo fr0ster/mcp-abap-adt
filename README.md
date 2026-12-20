@@ -321,6 +321,10 @@ object the program reads as its global `args` (`{}` when absent), so one saved s
 many inputs.
 See [Script runs](docs/user-guide/SCRIPT_RUNS.md).
 
+For on-premise RFC destinations, the Core set lets a script select and call a
+remote-enabled function module through `CallRfc`. The operator grants exact
+function names with `MCP_RFC_ALLOWED_FUNCTIONS`. See [RFC Setup](docs/installation/RFC_SETUP.md#native-rfc-calls-from-a-script).
+
 An application embedding the library (`@mcp-abap-adt/lib`) serves script runs on every channel it
 exposes since 26.3.0 — `getHandlerEntries()`, `registerOnServer()` and a server instance — by one
 `HandlerExporter` option, `scriptRuns`, and may let a script call its own tools, decided for each

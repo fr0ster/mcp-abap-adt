@@ -154,6 +154,26 @@ SAP_RESPONSIBLE=<your ABAP user>
 4. The address is the one the destination states: the application server (`SAP_ASHOST`, `SAP_SYSNR`), or the message server (`SAP_MSHOST` with `SAP_MSSERV` or `SAP_SYSID`, and `SAP_GROUP`), which chooses the application server; the client and the language are the logon's
 5. The RFC module is loaded when the first RFC connection opens, not at startup
 
+## Native RFC calls from a script
+
+The Core tool set includes `CallRfc` for on-premise systems. Start the standard
+MCP executable with an RFC destination and `--connection-type=rfc`. Set
+`MCP_RFC_ALLOWED_FUNCTIONS` in the server process environment to a comma-separated
+list of exact function module names, such as `RFC_READ_TEXT`. An unset or empty
+list refuses every call. SAP applies the destination user's RFC authorization to
+each module in addition to authorization for the ADT transport function
+`SADT_REST_RFC_ENDPOINT`. `--deny-actions=CallRfc` removes access through both
+the MCP API and `mcp.call`. Use `--script-only-actions=CallRfc` to expose it
+only to `RunScript`.
+
+`CallRfc` opens a short conversation on the active destination with its existing
+credential. It passes the script's `function_module` and named `parameters`
+to the SAP NW RFC SDK and returns the JSON-compatible outputs. Each call owns a
+conversation, which the host closes when the call ends. A destination using
+HTTP receives `native_rfc_required`. Use a single function module for work that
+needs to complete in one ABAP session.
+See [the RunScript example](../user-guide/SCRIPT_RUNS.md#reading-an-so10-text-over-rfc).
+
 ## Known limitation: a package cannot be changed by the session that created or changed it
 
 Over RFC every call goes through one ABAP session, and a package created or

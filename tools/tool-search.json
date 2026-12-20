@@ -4365,6 +4365,17 @@
     ],
     "semantic": "List the SM02 system messages announced to users."
   },
+  "CallRfc": {
+    "keywords": [
+      "RFC",
+      "remote function call",
+      "function module",
+      "SAP NetWeaver RFC SDK",
+      "RFC_READ_TEXT",
+      "RunScript"
+    ],
+    "semantic": "Call an operator-allowed remote-enabled ABAP function module on the active RFC destination with named parameters."
+  },
   "RuntimeRunClass": {
     "keywords": [
       "run class",

@@ -4,9 +4,9 @@ Generated from the tool definitions the server builds (not from docs).
 
 ## Summary
 
-- Total tools: 379
+- Total tools: 380
 - Read-only tools: 138
-- High-level tools: 206
+- High-level tools: 207
 - Debug tools: 33
 - Session tools: 2
 
@@ -401,6 +401,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
     - [GetStructure](#getstructure-high-level-structure)
     - [UpdateStructure](#updatestructure-high-level-structure)
   - [System](#high-level-system)
+    - [CallRfc](#callrfc-high-level-system)
     - [GetPackageTree](#getpackagetree-high-level-system)
     - [RuntimeCreateProfilerTraceParameters](#runtimecreateprofilertraceparameters-high-level-system)
     - [RuntimeRunClass](#runtimerunclass-high-level-system)
@@ -5195,6 +5196,18 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 <a id="high-level-system"></a>
 ### High-Level / System
 
+<a id="callrfc-high-level-system"></a>
+#### CallRfc (High-Level / System)
+**Description:** Calls an operator-allowed remote-enabled SAP function module (FUGR) on the active RFC destination.
+
+**Source:** `src/handlers/system/high/handleCallRfc.ts`
+
+**Parameters:**
+- `function_module` (string, required) - Exact RFC-enabled function module name.
+- `parameters` (object, required) - Named importing, changing and table parameters of the function module.
+
+---
+
 <a id="getpackagetree-high-level-system"></a>
 #### GetPackageTree (High-Level / System)
 **Description:** [read-only] Reads the whole hierarchy of one or more ABAP packages (DEVC): each package with its subpackages and their objects, down to the last level. Runs on an ABAP session of its own; by default its result comes back in the call. With background true the run goes on after the call, and its result comes back under the run_handle the call gives.
@@ -6517,4 +6530,4 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
-*Last updated: 2026-12-13*
+*Last updated: 2026-12-20*

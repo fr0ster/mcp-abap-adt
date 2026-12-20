@@ -739,6 +739,82 @@ describe('code-facts.js: the fields of the tables', () => {
   );
 });
 
+describe('code-facts.js: the writes the code alone does not prove', () => {
+  inBoth(
+    'the dictionary is asked once per table: one it has is of the database, one it did not answer for stays unproven with SAP’s words',
+    async (set) => {
+      const sap = new SapServer({
+        fields: {
+          BKPF: [{ name: 'WAERS', type: 'cuky', length: 5 }],
+          ZT_ONLY: [],
+        },
+      });
+      const { rows, gaps, sapGaps } = await factsOf(
+        set,
+        program(
+          'REPORT zcf_main.',
+          'MODIFY bkpf FROM wa.',
+          'DELETE zt_int FROM wa.',
+          'MODIFY bkpf FROM wa.',
+          'DELETE zt_int FROM wa.',
+          'WRITE bkpf-waers.',
+          'WRITE zt_int-x.',
+          'SELECT waers FROM zt_db INTO TABLE @lt.',
+          'MODIFY zt_db FROM wa.',
+          'DELETE zt_only FROM wa.',
+        ),
+        [],
+        sap,
+      );
+      assert.deepEqual(
+        rows('data').map((row) => [
+          row.line,
+          row.access,
+          row.table,
+          row.unproven ?? false,
+        ]),
+        [
+          [2, 'modify', 'BKPF', false],
+          [3, 'delete', 'ZT_INT', true],
+          [4, 'modify', 'BKPF', false],
+          [5, 'delete', 'ZT_INT', true],
+          [8, 'read', 'ZT_DB', false],
+          [9, 'modify', 'ZT_DB', true],
+          [10, 'delete', 'ZT_ONLY', false],
+        ],
+      );
+      const words =
+        'ZT_INT is not declared as a variable in the code read: a table of the database, or an internal table declared where the corpus has no code; the dictionary did not answer for it: ZT_INT is a DDLS/STOB, not a database table, structure or database view.';
+      const refused = (table: string) =>
+        `${table} is a DDLS/STOB, not a database table, structure or database view.`;
+      assert.deepEqual(pick(gaps, 'code', 'line', 'message'), [
+        { code: 'write_unproven', line: 3, message: words },
+        { code: 'write_unproven', line: 5, message: words },
+        {
+          code: 'write_unproven',
+          line: 9,
+          message: `ZT_DB is not declared as a variable in the code read: a table of the database, or an internal table declared where the corpus has no code; the dictionary did not answer for it: ${refused('ZT_DB')}`,
+        },
+      ]);
+      // A field of a table the dictionary has is a row; of one it did not answer for, none and no gap,
+      // but where the code reads that table, the field is a row with its gap.
+      assert.deepEqual(named(rows('fields')), [
+        'BKPF-WAERS: 6 by name',
+        'ZT_DB-WAERS: 8 SELECT',
+      ]);
+      assert.deepEqual(pick(sapGaps, 'code', 'target'), [
+        { code: 'fields_unread', target: 'ZT_DB' },
+      ]);
+      assert.deepEqual([...sap.asked].sort(), [
+        'fields BKPF',
+        'fields ZT_DB',
+        'fields ZT_INT',
+        'fields ZT_ONLY',
+      ]);
+    },
+  );
+});
+
 describe('code-facts.js: the corpus’s gaps', () => {
   inBoth('are told in SAP’s words', async (set) => {
     const failure = failureText('Class ZCL_A does not exist');

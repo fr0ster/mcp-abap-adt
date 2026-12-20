@@ -3767,6 +3767,9 @@ function row(table, { at, unit, where, text, macro, tokens = [] }, columns, plac
 /** The gap a row stands for: its place and why. */
 const gapAt = ({ where, text }, code, message) => gaps.push({ ...where, statement: text, code, message });
 
+/** The writes the code alone cannot prove to be of the database: { made, gap }, the row and its gap. The dictionary is asked. */
+const unprovenWrites = [];
+
 // ---- whose variable a name is ----------------------------------------------------------------------
 
 /** The class a method's unit belongs to, and the method: its part \`CLASS=>METHOD\`, or \`METHOD\` of the object's own class. */
@@ -4010,8 +4013,11 @@ for (const statement of statements) {
       const isVariable = isVariableOf(at, unit, columns.table);
       if (!isVariable) {
         const isTable = fact.workAreas.has(columns.table) || hostOf(unit)?.workAreas.has(columns.table) === true;
-        row('data', statement, { ...columns, ...(isTable ? {} : { unproven: true }) });
-        if (!isTable) gapAt(statement, 'write_unproven', \`\${columns.table} is not declared as a variable in the code read: a table of the database, or an internal table declared where the corpus has no code\`);
+        const made = row('data', statement, { ...columns, ...(isTable ? {} : { unproven: true }) });
+        if (!isTable) {
+          gapAt(statement, 'write_unproven', \`\${columns.table} is not declared as a variable in the code read: a table of the database, or an internal table declared where the corpus has no code\`);
+          unprovenWrites.push({ made, gap: gaps.at(-1) });
+        }
       }
     }
   }
@@ -4145,6 +4151,10 @@ const placeIn = ({ object, unit, include, line }) => ({ object, unit, include, l
 
 /** The tables and views of the \`data\`, whose fields the code may name. */
 const databaseTables = new Set(rowsOf.data.filter((each) => each.table !== null && !each.unproven).map((each) => each.table));
+/** The names unproven writes name: the dictionary says whether each is a table of the database. */
+const unprovenTables = new Set(unprovenWrites.map(({ made }) => made.table));
+/** The tables whose fields the code may name, those the dictionary is asked about too. */
+const candidateTables = new Set([...databaseTables, ...unprovenTables]);
 
 /** Each column the code names, with its place; \`candidates\`, the tables it may belong to. */
 const mentions = [];
@@ -4159,7 +4169,7 @@ for (const statement of statements) {
   };
   const first = word(tokens, 0);
   const write = first === 'UPDATE' || first === 'DELETE' ? writeOf(tokens, depths) : undefined;
-  const writes = write !== undefined && write.cluster !== true && databaseTables.has(write.table) ? write.table : undefined;
+  const writes = write !== undefined && write.cluster !== true && candidateTables.has(write.table) ? write.table : undefined;
   if (writes !== undefined || tokens.some((token) => token.word && token.v === 'SELECT')) {
     for (const { at: place, clause, of, scopes, ...column } of columnsIn(tokens, depths, writes)) {
       let levels = scopes;
@@ -4178,7 +4188,7 @@ for (const statement of statements) {
     if (cut < 1 || token.v.includes('~') || (token.glued && ['->', '=>'].includes(tokens[place - 1]?.v))) return;
     const table = token.v.slice(0, cut);
     const [name] = token.v.slice(cut + 1).split('-');
-    if (name !== '' && databaseTables.has(table) && !isVariableOf(at, unit, table)) add(token, 'by name', { name, levels: [[table]] });
+    if (name !== '' && candidateTables.has(table) && !isVariableOf(at, unit, table)) add(token, 'by name', { name, levels: [[table]] });
   });
 }
 
@@ -4195,7 +4205,8 @@ for (const { made, part } of textRows) {
 }
 const numbered = rowsOf.messages.filter((each) => each.class !== null && each.number !== null);
 const classesWanted = [...new Set(numbered.map((each) => each.class))];
-const tablesWanted = [...new Set(mentions.filter((each) => each.name !== null).flatMap((each) => each.levels.flat()).filter((table) => databaseTables.has(table)))];
+// Each table once: those whose fields the code names, then those only an unproven write names.
+const tablesWanted = [...new Set([...mentions.filter((each) => each.name !== null).flatMap((each) => each.levels.flat()).filter((table) => candidateTables.has(table)), ...unprovenTables])];
 const reads = [
   ...[...textsWanted].map(([of, { kind, name, parts }]) => ({ what: 'texts', of, ...READS.texts(kind, name, ['symbols', 'selections'].filter((part) => parts.has(part))) })),
   ...classesWanted.map((of) => ({ what: 'messages', of, ...READS.messages(of) })),
@@ -4283,6 +4294,21 @@ for (const made of numbered) {
 const dictionary = new Map([...fieldsOf].map(([table, { read }]) => [table, new Map((read?.fields ?? []).map((each, at) => [each.name, { ...each, at }]))]));
 const isRead = (table) => fieldsOf.get(table)?.read !== undefined;
 
+// An unproven write whose table the dictionary has is one of the database;
+// one it did not answer for stays unproven, its gap with SAP's words.
+const unconfirmed = (table) => unprovenTables.has(table) && !databaseTables.has(table) && !isRead(table);
+for (const { made, gap } of unprovenWrites) {
+  if (isRead(made.table)) {
+    delete made.unproven;
+    gaps.splice(gaps.indexOf(gap), 1);
+  } else gap.message = \`\${gap.message}; the dictionary did not answer for it: \${fieldsOf.get(made.table).failed}\`;
+}
+/** The names of fields of the tables the code names: a table the dictionary did not confirm is none of them. */
+const fieldMentions = mentions.flatMap((each) => {
+  const levels = each.levels.map((level) => level.filter((table) => !unconfirmed(table)));
+  return each.levels.flat().length > 0 && levels.flat().length === 0 ? [] : [{ ...each, levels }];
+});
+
 /**
  * The tables a column belongs to: those of the innermost query that has it;
  * where none has, those of it that were not read. \`tables\` none where the
@@ -4304,7 +4330,7 @@ function ownersOf({ name, levels }) {
 
 /** The rows of the fields, by table and field: { row, told }, the places it has. */
 const fieldRows = new Map();
-for (const mention of mentions) {
+for (const mention of fieldMentions) {
   const { tables, unknown } = ownersOf(mention);
   const { name, place } = mention;
   const add = (table, more) => {
@@ -16997,6 +17023,9 @@ function row(table, { at, unit, where, text, macro, tokens = [] }, columns, plac
 /** The gap a row stands for: its place and why. */
 const gapAt = ({ where, text }, code, message) => gaps.push({ ...where, statement: text, code, message });
 
+/** The writes the code alone cannot prove to be of the database: { made, gap }, the row and its gap. The dictionary is asked. */
+const unprovenWrites = [];
+
 // ---- whose variable a name is ----------------------------------------------------------------------
 
 /** The class a method's unit belongs to, and the method: its part \`CLASS=>METHOD\`, or \`METHOD\` of the object's own class. */
@@ -17240,8 +17269,11 @@ for (const statement of statements) {
       const isVariable = isVariableOf(at, unit, columns.table);
       if (!isVariable) {
         const isTable = fact.workAreas.has(columns.table) || hostOf(unit)?.workAreas.has(columns.table) === true;
-        row('data', statement, { ...columns, ...(isTable ? {} : { unproven: true }) });
-        if (!isTable) gapAt(statement, 'write_unproven', \`\${columns.table} is not declared as a variable in the code read: a table of the database, or an internal table declared where the corpus has no code\`);
+        const made = row('data', statement, { ...columns, ...(isTable ? {} : { unproven: true }) });
+        if (!isTable) {
+          gapAt(statement, 'write_unproven', \`\${columns.table} is not declared as a variable in the code read: a table of the database, or an internal table declared where the corpus has no code\`);
+          unprovenWrites.push({ made, gap: gaps.at(-1) });
+        }
       }
     }
   }
@@ -17375,6 +17407,10 @@ const placeIn = ({ object, unit, include, line }) => ({ object, unit, include, l
 
 /** The tables and views of the \`data\`, whose fields the code may name. */
 const databaseTables = new Set(rowsOf.data.filter((each) => each.table !== null && !each.unproven).map((each) => each.table));
+/** The names unproven writes name: the dictionary says whether each is a table of the database. */
+const unprovenTables = new Set(unprovenWrites.map(({ made }) => made.table));
+/** The tables whose fields the code may name, those the dictionary is asked about too. */
+const candidateTables = new Set([...databaseTables, ...unprovenTables]);
 
 /** Each column the code names, with its place; \`candidates\`, the tables it may belong to. */
 const mentions = [];
@@ -17389,7 +17425,7 @@ for (const statement of statements) {
   };
   const first = word(tokens, 0);
   const write = first === 'UPDATE' || first === 'DELETE' ? writeOf(tokens, depths) : undefined;
-  const writes = write !== undefined && write.cluster !== true && databaseTables.has(write.table) ? write.table : undefined;
+  const writes = write !== undefined && write.cluster !== true && candidateTables.has(write.table) ? write.table : undefined;
   if (writes !== undefined || tokens.some((token) => token.word && token.v === 'SELECT')) {
     for (const { at: place, clause, of, scopes, ...column } of columnsIn(tokens, depths, writes)) {
       let levels = scopes;
@@ -17408,7 +17444,7 @@ for (const statement of statements) {
     if (cut < 1 || token.v.includes('~') || (token.glued && ['->', '=>'].includes(tokens[place - 1]?.v))) return;
     const table = token.v.slice(0, cut);
     const [name] = token.v.slice(cut + 1).split('-');
-    if (name !== '' && databaseTables.has(table) && !isVariableOf(at, unit, table)) add(token, 'by name', { name, levels: [[table]] });
+    if (name !== '' && candidateTables.has(table) && !isVariableOf(at, unit, table)) add(token, 'by name', { name, levels: [[table]] });
   });
 }
 
@@ -17425,7 +17461,8 @@ for (const { made, part } of textRows) {
 }
 const numbered = rowsOf.messages.filter((each) => each.class !== null && each.number !== null);
 const classesWanted = [...new Set(numbered.map((each) => each.class))];
-const tablesWanted = [...new Set(mentions.filter((each) => each.name !== null).flatMap((each) => each.levels.flat()).filter((table) => databaseTables.has(table)))];
+// Each table once: those whose fields the code names, then those only an unproven write names.
+const tablesWanted = [...new Set([...mentions.filter((each) => each.name !== null).flatMap((each) => each.levels.flat()).filter((table) => candidateTables.has(table)), ...unprovenTables])];
 const reads = [
   ...[...textsWanted].map(([of, { kind, name, parts }]) => ({ what: 'texts', of, ...READS.texts(kind, name, ['symbols', 'selections'].filter((part) => parts.has(part))) })),
   ...classesWanted.map((of) => ({ what: 'messages', of, ...READS.messages(of) })),
@@ -17513,6 +17550,21 @@ for (const made of numbered) {
 const dictionary = new Map([...fieldsOf].map(([table, { read }]) => [table, new Map((read?.fields ?? []).map((each, at) => [each.name, { ...each, at }]))]));
 const isRead = (table) => fieldsOf.get(table)?.read !== undefined;
 
+// An unproven write whose table the dictionary has is one of the database;
+// one it did not answer for stays unproven, its gap with SAP's words.
+const unconfirmed = (table) => unprovenTables.has(table) && !databaseTables.has(table) && !isRead(table);
+for (const { made, gap } of unprovenWrites) {
+  if (isRead(made.table)) {
+    delete made.unproven;
+    gaps.splice(gaps.indexOf(gap), 1);
+  } else gap.message = \`\${gap.message}; the dictionary did not answer for it: \${fieldsOf.get(made.table).failed}\`;
+}
+/** The names of fields of the tables the code names: a table the dictionary did not confirm is none of them. */
+const fieldMentions = mentions.flatMap((each) => {
+  const levels = each.levels.map((level) => level.filter((table) => !unconfirmed(table)));
+  return each.levels.flat().length > 0 && levels.flat().length === 0 ? [] : [{ ...each, levels }];
+});
+
 /**
  * The tables a column belongs to: those of the innermost query that has it;
  * where none has, those of it that were not read. \`tables\` none where the
@@ -17534,7 +17586,7 @@ function ownersOf({ name, levels }) {
 
 /** The rows of the fields, by table and field: { row, told }, the places it has. */
 const fieldRows = new Map();
-for (const mention of mentions) {
+for (const mention of fieldMentions) {
   const { tables, unknown } = ownersOf(mention);
   const { name, place } = mention;
   const add = (table, more) => {
@@ -35952,8 +36004,11 @@ outline no unit holds. A row of a line the development modified in a standard ob
   screen out of a text symbol is a row of kind \`screen text\`;
 - \`data\` — each table or view with its \`access\`: \`read\` (after \`FROM\` and every \`JOIN\`, subqueries
   too), \`insert\`, \`update\`, \`modify\`, \`delete\`; \`cluster\` for a data cluster. A statement on an
-  internal table is none. \`unproven\` marks a write whose words serve both (\`MODIFY x FROM wa\`) and
-  whose name the code read does not declare;
+  internal table is none. \`unproven\` marks a write whose words serve both (\`MODIFY x FROM wa\`),
+  whose name the code read does not declare and which the dictionary does not confirm: each such
+  name is asked of the dictionary once, with the fields; one it has is a table of the database, the
+  write a row as any other, and one it does not answer for stays \`unproven\`, its gap with SAP's
+  words, and no field is listed for it;
 - \`fields\` — a row is a field the code names of those tables, not a statement: \`table\`, \`field\`,
   \`description\`, \`data_element\`, \`type\`, \`length\`, \`decimals\`, \`key\` as the dictionary has them, and
   \`places\`, each with its object, unit, include, line and \`clause\` (\`SELECT\`, \`ON\`, \`WHERE\`, \`SET\`,

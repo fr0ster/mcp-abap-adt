@@ -672,8 +672,11 @@ outline no unit holds. A row of a line the development modified in a standard ob
   screen out of a text symbol is a row of kind `screen text`;
 - `data` — each table or view with its `access`: `read` (after `FROM` and every `JOIN`, subqueries
   too), `insert`, `update`, `modify`, `delete`; `cluster` for a data cluster. A statement on an
-  internal table is none. `unproven` marks a write whose words serve both (`MODIFY x FROM wa`) and
-  whose name the code read does not declare;
+  internal table is none. `unproven` marks a write whose words serve both (`MODIFY x FROM wa`),
+  whose name the code read does not declare and which the dictionary does not confirm: each such
+  name is asked of the dictionary once, with the fields; one it has is a table of the database, the
+  write a row as any other, and one it does not answer for stays `unproven`, its gap with SAP's
+  words, and no field is listed for it;
 - `fields` — a row is a field the code names of those tables, not a statement: `table`, `field`,
   `description`, `data_element`, `type`, `length`, `decimals`, `key` as the dictionary has them, and
   `places`, each with its object, unit, include, line and `clause` (`SELECT`, `ON`, `WHERE`, `SET`,

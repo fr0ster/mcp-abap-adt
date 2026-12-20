@@ -608,7 +608,7 @@ describe('the YAML template and validation come from the table', () => {
     // RunScripts' bound and the readOnlyHint list: one row each.
     assert.deepStrictEqual(
       Object.keys(parsed['script-runs'] as object).sort(),
-      ['nesting-depth', 'parallel', 'parallel-calls'],
+      ['nesting-depth', 'parallel', 'parallel-calls', 'rfc-allow-file'],
     );
     assert.deepStrictEqual(Object.keys(parsed.annotations as object), [
       'read-only-hint',

@@ -49,6 +49,7 @@ export function scriptRunOwner(
     parallelCalls?: number | undefined;
     scriptRunsParallel?: number | undefined;
     scriptNestingDepth?: number | undefined;
+    rfcModules?: readonly string[] | undefined;
   } = {},
 ): ScriptRunOwner | undefined {
   if (!scriptRunsSupported()) return undefined;
@@ -59,5 +60,6 @@ export function scriptRunOwner(
     parallelCalls: options.parallelCalls,
     scriptRunsParallel: options.scriptRunsParallel,
     scriptNestingDepth: options.scriptNestingDepth,
+    rfcModules: options.rfcModules,
   });
 }

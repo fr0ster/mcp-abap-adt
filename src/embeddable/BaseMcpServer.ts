@@ -298,6 +298,7 @@ import {
   type ProviderView,
   providerViewOf,
   redescribed,
+  rfcViewOf,
   type ViewTool,
   viewToolOf,
 } from '../lib/resources/providerView.js';
@@ -600,6 +601,8 @@ export abstract class BaseMcpServer extends McpServer {
    * every call that takes a connection is refused `system_type_required`.
    */
   protected readonly systemType?: SapEnvironment | undefined;
+  /** The connection type the host states (`connectionType` option); absent, none. */
+  private readonly statedConnectionType: 'http' | 'rfc' | undefined;
   /** What the instance's `systemContext` option states, as a destination would. */
   private readonly instanceSystemContext: DestinationSystemContext | undefined;
   /** The access-check strategy the host gave; `undefined`: none. */
@@ -1126,6 +1129,17 @@ export abstract class BaseMcpServer extends McpServer {
      */
     scriptRunOwner?: ScriptRunOwner | undefined;
     /**
+     * The connection type of the destination the instance serves, as the
+     * host states it (`http` or `rfc`): a library script that needs RFC
+     * (`@rfc`) is listed only on `rfc`, and only with its modules on the
+     * owner's allow list (`ScriptRunOwner.rfcModules`). Absent: the
+     * instance's connection context states it — its source's
+     * `connectionType`, an injected connection's `getConfig()` — and where
+     * neither does, such a script is not listed; a run's `mcp.rfcCall`
+     * reads its own connection either way.
+     */
+    connectionType?: 'http' | 'rfc' | undefined;
+    /**
      * Not read since 26.5.1: a script run belongs to the long session that
      * started it (its session key), never to a principal or a SAP user.
      *
@@ -1595,6 +1609,7 @@ export abstract class BaseMcpServer extends McpServer {
       (options.systemTypeFromEnvironment === false
         ? undefined
         : statedEnvironment(process.env.SAP_SYSTEM_TYPE));
+    this.statedConnectionType = options.connectionType;
     this.instanceSystemContext = destinationContextOf(options.systemContext);
     this.systemContextResolver = options.systemContextResolver ?? null;
     this.systemContextRules = options.systemContextRules ?? null;
@@ -1987,7 +2002,26 @@ export abstract class BaseMcpServer extends McpServer {
    */
   protected setConnectionContext(context: ConnectionContext): void {
     systemContextFromConfiguration();
+    const before = this.connectionType();
     this.connectionContext = context;
+    // The listing follows the connection type: a context of another one
+    // builds the view again.
+    if (this.connectionType() !== before) this.builtProviderView = undefined;
+  }
+
+  /**
+   * The transport of the instance's connections: the host's statement, else
+   * its context's — a source's `connectionType`, an injected connection's
+   * `getConfig()` (`http` when it states none); `undefined` with neither.
+   */
+  private connectionType(): 'http' | 'rfc' | undefined {
+    if (this.statedConnectionType !== undefined) {
+      return this.statedConnectionType;
+    }
+    const context = this.connectionContext;
+    if (context === null) return undefined;
+    if (context.kind === 'built') return context.source.connectionType;
+    return context.connection.getConfig?.().connectionType ?? 'http';
   }
 
   /**
@@ -4934,6 +4968,7 @@ export abstract class BaseMcpServer extends McpServer {
       // The kind this instance states; none stated, none.
       systemKind: statedSystemKind(this.statedSystemType()),
       codeRuns: statedCodeRuns(this.statedSystemType()),
+      rfc: rfcViewOf(this.connectionType(), owner?.rfcModules),
     });
     this.builtProviderView = view;
     return view;

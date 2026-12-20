@@ -196,6 +196,7 @@ function visibleUnder(
         (call.value === undefined || offersValue(tool, call.value))
       );
     }) &&
+    rfcReady(header.rfc, view) &&
     (header.runs.length === 0 || uriRunnable(view, 'script')) &&
     header.runs.every((path) => {
       const run = scripts.find(
@@ -205,6 +206,21 @@ function visibleUnder(
       return run !== undefined && visibleUnder(run, view, scripts, inner);
     }) &&
     (uriRunnable(view, 'model') || uriRunnable(view, 'script'))
+  );
+}
+
+/**
+ * Whether the function modules a script needs (`@rfc`) can be called on the
+ * view: none needed, or an RFC destination stated with every one on the
+ * operator's allow list.
+ */
+function rfcReady(modules: readonly string[], view: ProviderView): boolean {
+  if (modules.length === 0) return true;
+  const rfc = view.rfc;
+  return (
+    rfc !== undefined &&
+    rfc.connected &&
+    modules.every((module) => rfc.modules.has(module))
   );
 }
 
@@ -325,6 +341,11 @@ function scriptBlock(script: LibraryScript, section: string): string {
       : [`- Give: ${alternatives.join(', or ')}`]),
     ...returnsLines(header.script.output),
     `- Calls: ${header.calls.map((call) => (call.value === undefined ? `\`${call.tool}\`` : `\`${call.tool}\` \`${call.value}\``)).join(', ')}`,
+    ...(header.rfc.length === 0
+      ? []
+      : [
+          `- Calls over RFC (mcp.rfcCall): ${header.rfc.map((module) => `\`${module}\``).join(', ')}`,
+        ]),
   ].join('\n');
 }
 
@@ -362,6 +383,26 @@ function whenServed(
       ];
 }
 
+/**
+ * The function modules a script calls only where allowed, those the view
+ * allows on an RFC destination: the script does without the others.
+ */
+function rfcWhenAllowed(
+  modules: readonly string[],
+  view: ProviderView,
+): readonly string[] {
+  const rfc = view.rfc;
+  const allowed =
+    rfc === undefined || !rfc.connected
+      ? []
+      : modules.filter((module) => rfc.modules.has(module));
+  return allowed.length === 0
+    ? []
+    : [
+        `- Also calls over RFC, where allowed: ${allowed.map((module) => `\`${module}\``).join(', ')}`,
+      ];
+}
+
 /** A script of the library with its words. */
 export interface WordedScript extends LibraryScript {
   readonly pieces: ScriptPieces;
@@ -387,6 +428,7 @@ export function renderCatalog(
     ...scripts.flatMap(({ header, pieces }) => [
       pieces.block,
       ...whenServed(header.callsWhenServed, view),
+      ...rfcWhenAllowed(header.rfcWhenAllowed, view),
       pieces.run[caller],
       '',
     ]),

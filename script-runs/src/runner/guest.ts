@@ -64,8 +64,15 @@ class Guest {
           message.argsText,
           message.parallelCalls,
           message.recordedPpid,
+          message.rfcText,
         );
-      } else if (!this.pump?.answer(message.id, message.resultText)) {
+      } else if (
+        !this.pump?.answer(
+          message.id,
+          message.resultText,
+          message.kind === 'rfc-answer' ? 'rfc' : 'call',
+        )
+      ) {
         this.fault({ cause: 'ipc' });
       }
     } catch (thrown) {
@@ -95,6 +102,7 @@ class Guest {
     argsText: string,
     parallelCalls: number,
     recordedPpid: number,
+    rfcText: string,
   ): void {
     this.recordedPpid = recordedPpid;
     this.pump = new ScriptPump(
@@ -128,7 +136,7 @@ class Guest {
       },
       parallelCalls,
     );
-    this.pump.start(script, argsText);
+    this.pump.start(script, argsText, rfcText);
   }
 
   private fault(fault: RunnerFault): void {

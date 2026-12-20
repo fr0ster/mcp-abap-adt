@@ -91,6 +91,7 @@ import { NO_PROFILES, type ResourceProvider } from '../resources/providers.js';
 import {
   type ProviderView,
   providerViewOf,
+  rfcViewOf,
   type ViewTool,
   viewToolOf,
 } from '../resources/providerView.js';
@@ -629,6 +630,15 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
   systemType?: SapEnvironment;
 
   /**
+   * The connection type of the destination the exporter's paths serve
+   * (`http` or `rfc`), as the embedder states it: a library script that
+   * needs RFC (`@rfc`) is listed only on `rfc`, with its modules on the
+   * script-run owner's allow list (`rfcModules`). Absent: such a script is
+   * not listed; a run's `mcp.rfcCall` reads its own connection either way.
+   */
+  connectionType?: 'http' | 'rfc' | undefined;
+
+  /**
    * Asks the connection's system for the responsible person and master
    * system before each wrapped handler runs, once per connection: an
    * answer naming the user is the information. A credential failure (a
@@ -756,6 +766,7 @@ export class HandlerExporter {
   private readonly systemContextResolver: SystemContextResolver | null;
   private readonly systemContextRules: SystemContextRules | null;
   private readonly systemType: SapEnvironment | undefined;
+  private readonly connectionType: 'http' | 'rfc' | undefined;
   private readonly sapAnswerStrategy: SapAnswerStrategy | undefined;
   private readonly lineMatchStrategy: LineMatchStrategy | undefined;
   private readonly codeAnalyzer: CodeAnalyzerFactory | undefined;
@@ -812,6 +823,7 @@ export class HandlerExporter {
         : requestsInFlightOf(options.requestsInFlight, 'requestsInFlight');
     this.sqlLineBreak = options?.sqlLineBreak;
     this.systemType = options?.systemType;
+    this.connectionType = options?.connectionType;
     this.systemContextResolver = options?.systemContextResolver ?? null;
     this.systemContextRules = options?.systemContextRules ?? null;
     this.access =
@@ -1143,6 +1155,7 @@ export class HandlerExporter {
       // The kind this exporter states (`systemType`); none stated, none.
       systemKind: variant,
       codeRuns: statedCodeRuns(this.systemType),
+      rfc: rfcViewOf(this.connectionType, owner?.rfcModules),
     });
   }
 

@@ -90,6 +90,9 @@ export async function runScript(
     { JSException: engine.JSException },
     {
       sendCall: (message) => {
+        if (message.type !== 'call') {
+          throw new Error('a library script made an RFC call');
+        }
         const queue = queues.get(message.session) ?? [];
         queue.push(message);
         queues.set(message.session, queue);

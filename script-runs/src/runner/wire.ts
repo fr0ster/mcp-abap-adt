@@ -26,6 +26,27 @@ export type McpResult = { readonly [key: string]: JsonValue } & {
 /** A JSON object: the script's `args`. */
 export type JsonObject = { [key: string]: JsonValue };
 
+/** What `mcp.rfc` tells a script: an RFC connection, and the allowed function modules. */
+export type RfcStatus = {
+  readonly connected: boolean;
+  readonly modules: string[];
+};
+
+/**
+ * The answer to an `rfc` call: its outputs (JSON, a binary field as
+ * `{ "$base64": text }`), or its failure — `reason` and `message` always,
+ * the RFC error's fields where it had them. The guest rejects the call with
+ * an `Error` carrying the failure's members.
+ */
+export type RfcAnswer =
+  | { readonly outputs: JsonObject }
+  | {
+      readonly error: JsonObject & {
+        readonly reason: string;
+        readonly message: string;
+      };
+    };
+
 /** Parent → child. */
 export type ParentToChild =
   | {
@@ -35,11 +56,18 @@ export type ParentToChild =
       readonly args?: JsonObject;
       /** How many calls the runner keeps in flight at once: a whole number, at least 1. */
       readonly parallelCalls: number;
+      /** What `mcp.rfc` tells the script; absent, no RFC connection and no module allowed. */
+      readonly rfc?: RfcStatus;
     }
   | {
       readonly type: 'answer';
       readonly id: number;
       readonly result: McpResult;
+    }
+  | {
+      readonly type: 'rfc-answer';
+      readonly id: number;
+      readonly answer: RfcAnswer;
     };
 
 /** What a run's failure carries. */
@@ -98,6 +126,14 @@ export type ChildToParent =
       readonly log: string[];
     }
   | {
+      /** `mcp.rfcCall(module, parameters)`: numbered and bound as the calls are. */
+      readonly type: 'rfc';
+      readonly id: number;
+      readonly module: string;
+      readonly parameters: JsonObject;
+      readonly log: string[];
+    }
+  | {
       readonly type: 'done';
       readonly result?: JsonValue;
       readonly log: string[];
@@ -117,6 +153,14 @@ export const MALFORMED_MESSAGE =
 /** The fixed words of a malformed third argument of `mcp.call`. */
 export const CALL_OPTIONS_REFUSAL =
   "mcp.call's third argument must be an object { session: n } with n a whole number of at least 0";
+
+/** The fixed words of a malformed first argument of `mcp.rfcCall`. */
+export const RFC_MODULE_REFUSAL =
+  "mcp.rfcCall's first argument must be the function module's name, a string";
+
+/** The fixed words of a malformed second argument of `mcp.rfcCall`. */
+export const RFC_PARAMETERS_REFUSAL =
+  "mcp.rfcCall's second argument must be a JSON object of the module's parameters";
 
 /** The fixed words of a fault of the runner itself, outside the script. */
 export const RUNNER_FAULT = 'the script runner failed outside the script';
@@ -220,6 +264,32 @@ function isMcpResult(value: unknown): value is McpResult {
   );
 }
 
+/** What `mcp.rfc` tells: `connected` a boolean, `modules` strings, no other key. */
+function isRfcStatus(value: unknown): value is RfcStatus {
+  if (!isRecord(value) || !hasExactKeys(value, ['connected', 'modules'])) {
+    return false;
+  }
+  const { connected, modules } = value;
+  return (
+    typeof connected === 'boolean' &&
+    Array.isArray(modules) &&
+    modules.every((name: unknown) => typeof name === 'string')
+  );
+}
+
+/** An `rfc` call's answer: `{ outputs }` a JSON object, or `{ error }` one with a string `reason` and `message`. */
+function isRfcAnswer(value: unknown): value is RfcAnswer {
+  if (!isRecord(value)) return false;
+  if (hasExactKeys(value, ['outputs'])) return isJsonObject(value.outputs);
+  if (!hasExactKeys(value, ['error'])) return false;
+  const { error } = value;
+  return (
+    isJsonObject(error) &&
+    typeof error.reason === 'string' &&
+    typeof error.message === 'string'
+  );
+}
+
 /** A bound of calls in flight: a whole number, at least 1. */
 function isBound(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
@@ -233,16 +303,36 @@ function isBound(value: unknown): value is number {
 export function readParentMessage(raw: unknown): ParentToChild | undefined {
   if (!isRecord(raw)) return undefined;
   if (raw.type === 'start') {
-    const { script, args, parallelCalls } = raw;
-    if (typeof script !== 'string' || !isBound(parallelCalls)) return undefined;
-    if (args === undefined) {
-      return hasExactKeys(raw, ['type', 'script', 'parallelCalls'])
-        ? { type: 'start', script, parallelCalls }
-        : undefined;
+    const { script, args, parallelCalls, rfc } = raw;
+    if (
+      typeof script !== 'string' ||
+      !isBound(parallelCalls) ||
+      (rfc !== undefined && !isRfcStatus(rfc))
+    ) {
+      return undefined;
     }
-    return hasExactKeys(raw, ['type', 'script', 'args', 'parallelCalls']) &&
-      isJsonObject(args)
-      ? { type: 'start', script, args, parallelCalls }
+    const keys = [
+      'type',
+      'script',
+      'parallelCalls',
+      ...(args === undefined ? [] : ['args']),
+      ...(rfc === undefined ? [] : ['rfc']),
+    ];
+    if (!hasExactKeys(raw, keys)) return undefined;
+    if (args !== undefined && !isJsonObject(args)) return undefined;
+    return {
+      type: 'start',
+      script,
+      ...(args === undefined ? {} : { args }),
+      parallelCalls,
+      ...(rfc === undefined ? {} : { rfc }),
+    };
+  }
+  if (raw.type === 'rfc-answer') {
+    if (!hasExactKeys(raw, ['type', 'id', 'answer'])) return undefined;
+    const { id, answer } = raw;
+    return isCallId(id) && isRfcAnswer(answer)
+      ? { type: 'rfc-answer', id, answer }
       : undefined;
   }
   if (raw.type === 'answer') {
@@ -298,6 +388,18 @@ export function readChildMessage(raw: unknown): ChildToParent | undefined {
         isSession(session) &&
         isLog(log)
         ? { type: 'call', id, name, args, session, log }
+        : undefined;
+    }
+    case 'rfc': {
+      if (!hasExactKeys(raw, ['type', 'id', 'module', 'parameters', 'log'])) {
+        return undefined;
+      }
+      const { id, module, parameters, log } = raw;
+      return isCallId(id) &&
+        typeof module === 'string' &&
+        isJsonObject(parameters) &&
+        isLog(log)
+        ? { type: 'rfc', id, module, parameters, log }
         : undefined;
     }
     case 'done': {

@@ -142,6 +142,12 @@ export interface IServerConfig {
    * script run a script. Absent: 1.
    */
   scriptNestingDepth?: number | undefined;
+  /**
+   * The YAML file of the function modules a script may call with
+   * `mcp.rfcCall` (`--rfc-allow-file`, `MCP_RFC_ALLOW_FILE`, YAML
+   * `script-runs.rfc-allow-file`); absent, none is called.
+   */
+  rfcAllowFile?: string | undefined;
 
   /**
    * Whether the script library is served beside the guides

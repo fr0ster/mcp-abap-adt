@@ -154,6 +154,40 @@ SAP_RESPONSIBLE=<your ABAP user>
 4. The address is the one the destination states: the application server (`SAP_ASHOST`, `SAP_SYSNR`), or the message server (`SAP_MSHOST` with `SAP_MSSERV` or `SAP_SYSID`, and `SAP_GROUP`), which chooses the application server; the client and the language are the logon's
 5. The RFC module is loaded when the first RFC connection opens, not at startup
 
+## Calling function modules from a script
+
+On an RFC destination a script run calls a remote-enabled function module with
+`mcp.rfcCall(module, parameters)` ([Script runs](../user-guide/SCRIPT_RUNS.md#rfc-calls-from-a-script));
+it is no MCP tool. The operator decides which modules: a YAML file of exact names, given at the
+start.
+
+```yaml
+# rfc-allow.yaml
+modules:
+  - RFC_READ_TEXT
+  - STFC_CONNECTION
+```
+
+| Form | |
+|---|---|
+| `--rfc-allow-file=<path>` | The command line. |
+| `MCP_RFC_ALLOW_FILE` | The environment. |
+| `script-runs.rfc-allow-file` | The YAML configuration (`--conf`). |
+| `rfcModules` on `ScriptRunOwner` | The library: the names themselves; `readRfcAllowFile(path)` reads the file form. |
+
+- The file holds one key, `modules`, a list of names of 1 to 30 characters of `A`–`Z`, `0`–`9`,
+  `_` and `/`; a pattern (`RFC_*`) is no name. A file that cannot be read, holds anything else, or
+  names anything but a function module stops the start, naming the entry. An empty list is allowed.
+- **No file, or a module not on it: nothing is called.** There is no deny list and no separate
+  list for reads and writes: the server cannot tell what a module does, so a module that changes
+  data is simply not put on the list.
+- SAP checks the destination user's RFC authorization (`S_RFC`) for each module, in addition to
+  the authorization the ADT transport needs (`SADT_REST_RFC_ENDPOINT`).
+- Each script run opens one conversation of its own at its first call, logged on with the
+  destination's credential, apart from the run's ADT sessions and their locks, and closes it when
+  the run ends.
+- On an HTTP destination `mcp.rfcCall` answers `rfc_not_connected`; `mcp.rfc.connected` is `false`.
+
 ## Known limitation: a package cannot be changed by the session that created or changed it
 
 Over RFC every call goes through one ABAP session, and a package created or

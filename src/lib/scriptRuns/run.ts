@@ -77,6 +77,13 @@ import {
 } from '../ownedConnections';
 import type { HeldLockEntry } from '../state/heldLocks';
 import type { ScriptRunAnswer, ScriptRunListing } from './contract';
+import {
+  type RfcAnswer,
+  type RfcOpener,
+  type RfcStatus,
+  type RunRfc,
+  rfcRefusal,
+} from './rfc';
 import type { SessionScriptRuns } from './sessionRuns';
 
 /** Who stopped a run. */
@@ -91,11 +98,19 @@ export type RunnerParentMessage =
       readonly args?: JsonObject;
       /** How many of the script's calls the runner keeps in flight at once. */
       readonly parallelCalls: number;
+      /** What `mcp.rfc` tells the script: an RFC connection, and the allowed modules. */
+      readonly rfc: RfcStatus;
     }
   | {
       readonly type: 'answer';
       readonly id: number;
       readonly result: CallAnswer;
+    }
+  | {
+      /** The answer to an `rfc` call: its outputs, or its failure. */
+      readonly type: 'rfc-answer';
+      readonly id: number;
+      readonly answer: RfcAnswer;
     };
 
 /**
@@ -125,6 +140,14 @@ export type RunnerChildMessage =
       readonly args: JsonValue;
       /** The session the call runs on: a whole number, at least 0. */
       readonly session: number;
+      readonly log: string[];
+    }
+  | {
+      /** `mcp.rfcCall(module, parameters)`: in the same order and bound as the calls. */
+      readonly type: 'rfc';
+      readonly id: number;
+      readonly module: string;
+      readonly parameters: JsonObject;
       readonly log: string[];
     }
   | {
@@ -228,6 +251,13 @@ export interface RunContext {
   heldLocks(): RunLocks;
   /** Where the run's own lines go (a runner fault's cause); none, nothing is logged. */
   readonly logger?: Logger | undefined;
+  /**
+   * The opener of the run's RFC conversation, from its main connection
+   * (`connection`, opened at the start); `undefined` where that connection
+   * is no RFC one. Absent: `rfcOpenerOf` — the destination the server built
+   * the connection for.
+   */
+  rfcOpener?(connection: IAbapConnection): RfcOpener | undefined;
 }
 
 /** What a run needs of its owner. */
@@ -237,6 +267,8 @@ export interface RunOwnerPort {
   readonly liveChildren: Set<RunnerChild>;
   /** How many of a run's calls may be in flight at once: a whole number of at least 1. */
   readonly parallelCalls: number;
+  /** The function modules a script may call with `mcp.rfcCall`. */
+  readonly rfcModules: readonly string[];
   now(): Date;
   /** The store kept the run's terminal record: the owner lets it go. */
   kept(run: ScriptRun): void;
@@ -316,6 +348,10 @@ export const LOCK_NOT_RELEASED_WORDS =
 export const DEBUGGER_NOT_ENDED_WORDS =
   "the run's debugger could not be ended completely; what is left ends with the run's logoff, or stays on the system until its listener is stopped";
 
+/** Cleanup (a''): the run's RFC conversation could not be closed. */
+export const RFC_NOT_CLOSED_WORDS =
+  "the run's RFC conversation could not be closed: SAP ends it by its own timeout";
+
 /** Cleanup (c): the run's state could not be let go. */
 export const STATE_NOT_DISPOSED_WORDS =
   "the run's state and held locks could not be let go";
@@ -385,6 +421,8 @@ export class ScriptRun {
     | ((outcome: 'ready' | 'gone' | 'malformed') => void)
     | undefined;
   private context: RunContext | undefined;
+  /** The run's RFC (`mcp.rfcCall`), set at the start once its connection is known. */
+  private rfc: RunRfc | undefined;
   private terminal: ScriptRunAnswer | undefined;
   private storeFailure: string | undefined;
   private readonly unregister: () => void;
@@ -571,6 +609,11 @@ export class ScriptRun {
     return ready;
   }
 
+  /** The run's RFC, its connection known (step 3): what `mcp.rfc` tells and where `mcp.rfcCall` goes. */
+  attachRfc(rfc: RunRfc): void {
+    this.rfc = rfc;
+  }
+
   /** Step 5 done: the run is committed. */
   commit(): void {
     this.committed = true;
@@ -592,6 +635,10 @@ export class ScriptRun {
         script,
         ...(args !== undefined ? { args } : {}),
         parallelCalls: this.port.parallelCalls,
+        rfc: this.rfc?.status() ?? {
+          connected: false,
+          modules: [...this.port.rfcModules],
+        },
       },
       START_NOT_SENT_WORDS,
     );
@@ -698,6 +745,7 @@ export class ScriptRun {
     }
     switch (message.type) {
       case 'call':
+      case 'rfc':
         this.called(message);
         return;
       case 'done':
@@ -746,8 +794,10 @@ export class ScriptRun {
     }
   }
 
-  /** A `call`: up to the bound in flight, ids in order; dropped after the call latch. */
-  private called(message: Extract<RunnerChildMessage, { type: 'call' }>): void {
+  /** A `call` or an `rfc`: up to the bound in flight, ids in order; dropped after the call latch. */
+  private called(
+    message: Extract<RunnerChildMessage, { type: 'call' | 'rfc' }>,
+  ): void {
     if (this.callLatched) return;
     if (
       this.inFlight.size >= this.port.parallelCalls ||
@@ -774,6 +824,10 @@ export class ScriptRun {
     const controller = new AbortController();
     const id = message.id;
     this.inFlight.set(id, controller);
+    if (message.type === 'rfc') {
+      this.rfcCalled(message, controller);
+      return;
+    }
     void (async () => {
       let answer: CallAnswer;
       try {
@@ -797,6 +851,44 @@ export class ScriptRun {
         this.afterScriptEnd();
       }
       // Stopping or in cleanup: the late answer is ignored.
+    })();
+  }
+
+  /**
+   * An `rfc` call, `controller` its place in flight: on the run's RFC
+   * conversation (`RunRfc`), in the order made. A run whose connection is no
+   * RFC one answers `rfc_not_connected`; a stop aborts a call not yet sent,
+   * and the answer of one already sent is dropped as any late answer is.
+   */
+  private rfcCalled(
+    message: Extract<RunnerChildMessage, { type: 'rfc' }>,
+    controller: AbortController,
+  ): void {
+    const id = message.id;
+    const rfc = this.rfc;
+    void (async () => {
+      let answer: RfcAnswer;
+      try {
+        answer =
+          rfc === undefined
+            ? rfcRefusal('rfc_not_connected')
+            : await rfc.call(
+                message.module,
+                message.parameters,
+                controller.signal,
+              );
+      } catch {
+        answer = {
+          error: { reason: 'rfc_call_failed', message: DISPATCH_FAILED_WORDS },
+        };
+      }
+      if (this.inFlight.get(id) !== controller) return;
+      this.inFlight.delete(id);
+      if (this.phase === 'running') {
+        this.sendToChild({ type: 'rfc-answer', id, answer });
+      } else if (this.phase === 'finishing' && this.inFlight.size === 0) {
+        this.afterScriptEnd();
+      }
     })();
   }
 
@@ -948,6 +1040,15 @@ export class ScriptRun {
       failures.push(DEBUGGER_NOT_ENDED_WORDS);
     }
     if (!(await this.childEnded())) failures.push(CHILD_NOT_ENDED_WORDS);
+    // The run's RFC conversation, once the call running on it (if any)
+    // ended on SAP: its answer is dropped, no further call is sent.
+    try {
+      if (this.rfc !== undefined && !(await this.rfc.close())) {
+        failures.push(RFC_NOT_CLOSED_WORDS);
+      }
+    } catch {
+      failures.push(RFC_NOT_CLOSED_WORDS);
+    }
     await ending;
     // A lock the script left is released in its own session before that
     // session's logoff: an object may stay inactive, never locked. Each

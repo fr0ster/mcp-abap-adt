@@ -43,9 +43,12 @@ export type MainToGuest =
       readonly parallelCalls: number;
       /** The server's pid, recorded by the main thread at its start. */
       readonly recordedPpid: number;
+      /** What `mcp.rfc` tells, as JSON text. */
+      readonly rfcText: string;
     }
   | {
-      readonly kind: 'answer';
+      /** A tool call's answer (`answer`) or an `rfc` call's (`rfc-answer`), as JSON text. */
+      readonly kind: 'answer' | 'rfc-answer';
       readonly id: number;
       readonly resultText: string;
     };
@@ -53,7 +56,7 @@ export type MainToGuest =
 /** Worker → main thread. */
 export type GuestToMain =
   | { readonly kind: 'ready' }
-  /** A `call` or the run's end (`done` / `failed`), as JSON text. */
+  /** A `call`, an `rfc` call or the run's end (`done` / `failed`), as JSON text. */
   | { readonly kind: 'call' | 'end'; readonly text: string }
   /**
    * A fault of the runner in the worker: fixed words, the lines not yet

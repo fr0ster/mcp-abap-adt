@@ -24,6 +24,7 @@ type ConnectionContext = (
 ) & { sessionId: string; metadata?: Record<string, unknown> };
 
 interface ConnectionSource {
+  connectionType?: 'http' | 'rfc'; // known before any request: lists `@rfc` scripts (26.6.0)
   resolve(signal: AbortSignal): Promise<{
     settings: SapConfig;          // URL, client, auth type, connection type: no secret
     credential: SourcedCredential; // what the connector presents: its `provider`

@@ -197,6 +197,7 @@ export async function launch(
     parallelCalls: config.scriptParallelCalls,
     scriptRunsParallel: config.scriptRunsParallel,
     scriptNestingDepth: config.scriptNestingDepth,
+    rfcAllowFile: config.rfcAllowFile,
   });
   // The resource directory cannot be used: told with the configuration's
   // faults in one message, and the start stops.

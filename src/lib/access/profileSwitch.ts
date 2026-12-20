@@ -343,6 +343,10 @@ export function switchNotUndoneWords(name: string): string {
   return `the switch to tool profile "${name}" failed, and the tools served before could not be restored: switch to a profile again`;
 }
 
+/** The words of a switch called while another one of the same server instance runs. */
+export const SWITCH_RUNNING_WORDS =
+  'another switch of the tool profile is running; nothing was changed: call UseProfile again after that one has answered';
+
 /** The words of a switch that failed for a reason never stated, what is served now not known. */
 export const SWITCH_INTERNAL_ERROR_WORDS =
   'internal error: the tool profile could not be switched; list the tools to see what is served now';

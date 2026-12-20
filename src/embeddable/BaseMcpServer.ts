@@ -51,6 +51,7 @@ import {
   type ProfileInForce,
   profileRefusedWords,
   SWITCH_INTERNAL_ERROR_WORDS,
+  SWITCH_RUNNING_WORDS,
   type SwitchedProfile,
   type SwitchRoutes,
   switchFailedWords,
@@ -827,6 +828,9 @@ export abstract class BaseMcpServer extends McpServer {
   private profileSwitchServed = false;
   /** The profile served now; `undefined`: none named (no start profile, no switch yet). */
   private currentProfile: ProfileInForce | undefined;
+
+  /** A switch runs, from its read of the store to its answer (`useProfile`). */
+  private switchRunning = false;
   /**
    * What the model's registration serves now, as a switch registers it
    * (`registerModelProfile`): the start's (`registerHandlers`), then each
@@ -3476,7 +3480,7 @@ export abstract class BaseMcpServer extends McpServer {
             useProfileAnswer(
               outcome,
               outcome.tools,
-              outcome.routes,
+              this.switchRoutes(),
               outcome.announced,
             ),
           ),
@@ -3495,12 +3499,16 @@ export abstract class BaseMcpServer extends McpServer {
    * any of it throws, what was served before is registered again, nothing
    * is announced, and the answer is a `refusal`, as it is for a name the
    * switch does not take. Else it answers the profile and the model's tools
-   * now, by name, and how they are reached. Where serving the lists before
+   * now, by name. Where serving the lists before
    * fails too, the refusal says so and the next switch registers again. An
    * announcement that fails undoes nothing: the rest are made, and the
    * answer says so (`announced`). A
    * store that cannot be read, a session that ended meanwhile and a
    * cancelled `signal` reject, nothing changed.
+   *
+   * One switch of an instance runs at a time: another called meanwhile is
+   * refused at once, nothing read or registered, and the running one goes
+   * on as if alone.
    */
   async useProfile(
     name: string,
@@ -3510,25 +3518,41 @@ export abstract class BaseMcpServer extends McpServer {
         readonly name: string;
         readonly purpose?: string | undefined;
         readonly tools: readonly string[];
-        /** How the tools are reached, as of this switch. */
-        readonly routes: SwitchRoutes;
         /** Whether everyone who follows the lists was told of their change. */
         readonly announced: boolean;
       }
     | { readonly refusal: string }
   > {
+    if (this.switchRunning) return { refusal: SWITCH_RUNNING_WORDS };
+    this.switchRunning = true;
+    try {
+      return await this.switchProfile(name, signal);
+    } finally {
+      this.switchRunning = false;
+    }
+  }
+
+  /** The one switch that runs (`useProfile`). */
+  private async switchProfile(
+    name: string,
+    signal: AbortSignal | undefined,
+  ): ReturnType<typeof this.useProfile> {
     const profiles = this.profileSwitch;
     if (profiles === undefined) {
       return { refusal: unknownProfileWords(name, []) };
     }
     const key = this.callSessionKey();
-    const target = await this.askSwitch(
+    const asked = this.askSwitch(
       key,
       async () =>
         (await profiles.target(key, name)) ?? {
           names: (await profiles.offered(key)).map((each) => each.name),
         },
     );
+    // A cancelled switch does not wait for the store: the next may run.
+    const target = await (signal === undefined
+      ? asked
+      : raceRequestSignal(asked, signal));
     if (target === undefined) return { refusal: switchFailedWords(name) };
     // Checked in the turn that registers: no session ends between the two.
     this.requireLive(key);
@@ -3598,7 +3622,6 @@ export abstract class BaseMcpServer extends McpServer {
       name,
       purpose,
       tools: [...this.modelToolsRegistered.keys(), USE_PROFILE],
-      routes: this.switchRoutes(),
       announced,
     };
   }

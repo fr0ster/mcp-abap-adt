@@ -73,6 +73,7 @@ import {
   LISTS_NOT_ANNOUNCED_WORDS,
   notReloadedWords,
   SWITCH_INTERNAL_ERROR_WORDS,
+  SWITCH_RUNNING_WORDS,
   switchFailedWords,
   switchNeedsLongSessionWords,
   switchNotUndoneWords,
@@ -1294,7 +1295,7 @@ describe('choose-profile', () => {
   });
 });
 
-// ------------------------------------------------ two switches at once --
+// -------------------------------------- a switch while another one runs --
 
 const parseUri = (result: unknown): string =>
   z.object({ uri: z.string() }).parse(JSON.parse(textOf(result))).uri;
@@ -1302,7 +1303,7 @@ const parseUri = (result: unknown): string =>
 const parseAnswer = (result: unknown) =>
   SwitchAnswer.parse(JSON.parse(textOf(result)));
 
-/** The session store's listing, held from `hold` to `release`; `asked` once it waits. */
+/** The session store's listing, held from `hold` (or rejecting from `fail`) to `release`; `asked` once it waits. */
 function gatedList() {
   let come: () => void = () => undefined;
   let release: () => void = () => undefined;
@@ -1332,7 +1333,15 @@ function gatedList() {
         release = resolve;
       });
     },
-    release: () => release(),
+    release: () => {
+      release();
+      gate = undefined;
+    },
+    /** Every listing rejects until the `release`. */
+    fail: () => {
+      gate = Promise.reject(new Error('no store'));
+      gate.catch(() => undefined);
+    },
   };
 }
 
@@ -1481,17 +1490,17 @@ describe('UseProfile on the 2026-07-28 era (stdio)', () => {
     });
   }
 
-  it('two switches at once: each answer speaks of its own profile, and the first is not held past the second', async () => {
-    const { raw, end } = await modernStdio();
-    const gate = gatedList();
-    try {
+  describe('a switch while another one runs', () => {
+    /**
+     * A client whose session keeps `narrow` and `wide`, the store's next
+     * listing held. The requests so far: 1 discover, 2 and 3 the writes.
+     */
+    async function gated() {
+      const { raw, end } = await modernStdio();
+      const gate = gatedList();
       await storeTwo((name, args) =>
         raw.request('tools/call', { ...MODERN_META, name, arguments: args }),
       );
-      void raw.request('subscriptions/listen', {
-        ...MODERN_META,
-        notifications: { toolsListChanged: true },
-      });
       gate.hold();
       const use = (name: string) =>
         raw.request('tools/call', {
@@ -1499,33 +1508,126 @@ describe('UseProfile on the 2026-07-28 era (stdio)', () => {
           name: USE_PROFILE,
           arguments: { name },
         });
-      const first = use('narrow');
-      await gate.asked;
-      const second = use('wide');
-      await turns();
-      gate.release();
-      let answeredFirst = false;
-      void first.then(() => {
-        answeredFirst = true;
-      });
-      await until(() => answeredFirst, 'the first answer');
-      const answer = parseAnswer(resultOf(await first));
-      assert.equal(answer.profile, 'narrow');
-      assert.ok(answer.tools.includes('GetClass'));
-      assert.equal(answer.if_not_offered.includes('RunScript'), false);
-      assert.ok(methodsOf(raw, 'notifications/tools/list_changed').length > 0);
-      await raw.request('tools/list', MODERN_META);
-      const last = parseAnswer(resultOf(await second));
-      assert.equal(last.profile, 'wide');
-      assert.ok(last.if_not_offered.includes('RunScript'));
-      await turns();
-      // 1 discover, 2 and 3 the writes, 4 the listen (open, so unanswered),
-      // 5 and 6 the switches, 7 the re-list: each answered once.
-      assert.deepEqual(answeredIds(raw), [1, 2, 3, 5, 6, 7]);
-    } finally {
-      gate.release();
-      await end();
+      const listed = async (): Promise<readonly string[]> =>
+        z
+          .object({ tools: z.array(z.object({ name: z.string() })) })
+          .parse(resultOf(await raw.request('tools/list', MODERN_META)))
+          .tools.map((tool) => tool.name)
+          .sort();
+      return {
+        raw,
+        gate,
+        use,
+        listed,
+        /** `name` is switched to now, and is what the model is listed. */
+        works: async (name: string) => {
+          const answer = parseAnswer(resultOf(await use(name)));
+          assert.equal(answer.profile, name);
+          assert.deepEqual(await listed(), [...answer.tools].sort());
+        },
+        stop: async () => {
+          gate.release();
+          await end();
+        },
+      };
     }
+
+    const refusedAsRunning = (message: JSONRPCMessage) => {
+      const result = resultOf(message);
+      assert.equal(result.isError, true);
+      assert.equal(textOf(result), SWITCH_RUNNING_WORDS);
+    };
+
+    it('is refused at once; the first is in force and speaks of itself; then a new call works', async () => {
+      const { raw, gate, use, listed, works, stop } = await gated();
+      try {
+        const before = await listed();
+        const first = use('narrow');
+        await gate.asked;
+        // Answered while the store is still held.
+        refusedAsRunning(await use(SMALL));
+        assert.deepEqual(await listed(), before);
+        gate.release();
+        const answer = parseAnswer(resultOf(await first));
+        assert.equal(answer.profile, 'narrow');
+        assert.ok(answer.tools.includes('GetClass'));
+        assert.equal(answer.if_not_offered.includes('RunScript'), false);
+        assert.deepEqual(await listed(), [...answer.tools].sort());
+        await works(SMALL);
+        assert.equal(answeredIds(raw).length, new Set(answeredIds(raw)).size);
+      } finally {
+        await stop();
+      }
+    });
+
+    it('with a listen open the first is not held past the refused one, and is told once', async () => {
+      const { raw, gate, use, stop } = await gated();
+      try {
+        void raw.request('subscriptions/listen', {
+          ...MODERN_META,
+          notifications: { toolsListChanged: true },
+        });
+        const first = use('narrow');
+        await gate.asked;
+        refusedAsRunning(await use('wide'));
+        gate.release();
+        // No re-list is sent: the second request alone releases it.
+        assert.equal(parseAnswer(resultOf(await first)).profile, 'narrow');
+        assert.equal(
+          methodsOf(raw, 'notifications/tools/list_changed').length,
+          1,
+        );
+        await turns();
+        assert.deepEqual(answeredIds(raw), [1, 2, 3, 5, 6]);
+      } finally {
+        await stop();
+      }
+    });
+
+    it('a refused switch frees the next', async () => {
+      const { gate, use, works, stop } = await gated();
+      try {
+        const first = use('none-such');
+        await gate.asked;
+        refusedAsRunning(await use(SMALL));
+        gate.release();
+        assert.ok(textOf(resultOf(await first)).includes('none-such'));
+        await works(SMALL);
+      } finally {
+        await stop();
+      }
+    });
+
+    it('a failed switch frees the next', async () => {
+      const { gate, use, works, stop } = await gated();
+      try {
+        gate.fail();
+        const result = resultOf(await use('narrow'));
+        assert.equal(result.isError, true);
+        assert.ok(textOf(result).includes('resource storage is unavailable'));
+        gate.release();
+        await works('wide');
+      } finally {
+        await stop();
+      }
+    });
+
+    it('a cancelled switch frees the next at once, the store still held, and changes nothing', async () => {
+      const { raw, gate, use, listed, works, stop } = await gated();
+      try {
+        void use('narrow');
+        await gate.asked;
+        await raw.notify('notifications/cancelled', { requestId: 4 });
+        await works(SMALL);
+        const inForce = await listed();
+        gate.release();
+        await turns();
+        assert.equal(answered(raw, 4), false);
+        assert.deepEqual(await listed(), inForce);
+      } finally {
+        await stop();
+      }
+    });
   });
 
   it('a cancelled held answer is never sent', async () => {

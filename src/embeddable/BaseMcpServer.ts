@@ -330,6 +330,7 @@ import {
   type StartFacts,
   StartSelections,
 } from '../lib/resources/startSelections.js';
+import { schemaFields, type ToolFields } from '../lib/schemaFields.js';
 import {
   detachedContext,
   type ScriptRunSnapshot,
@@ -4426,6 +4427,7 @@ export abstract class BaseMcpServer extends McpServer {
       tool.listed.description,
       name,
       sentenced && !runsBesideBatch(name),
+      schemaFields(tool.withHandle),
     );
     return tool.enveloping === undefined
       ? served
@@ -6349,7 +6351,8 @@ function destinationContextOf(
 
 /**
  * The description a tool is served with: where the server records batches,
- * its batch sentence too. An assembled description gets it as its
+ * its batch sentence too, in the values `fields` — those of the schema it is
+ * served with — offers. An assembled description gets it as its
  * `batchable` note, assembled again — so what is served is exactly an
  * assembled text (plan step 10.1); one not yet assembled has it appended,
  * as before (until its group of step 10.7 moves it).
@@ -6358,14 +6361,15 @@ export function servedDescription(
   description: string,
   tool: string,
   batched: boolean,
+  fields?: ToolFields,
 ): string {
   if (!batched) return description;
   const parts = partsOfDescription(description);
   return parts === undefined
-    ? withBatchSentence(description, tool)
+    ? withBatchSentence(description, tool, fields)
     : toolDescription({
         ...parts,
-        notes: [...(parts.notes ?? []), batchable(tool)],
+        notes: [...(parts.notes ?? []), batchable(tool, fields)],
       });
 }
 

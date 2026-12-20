@@ -5,6 +5,7 @@
 
 import { batchSentence, envelopeSentence } from '../batch/sentence';
 import { LONG_TOOL_ADVICE } from '../longTools';
+import type { ToolFields } from '../schemaFields';
 import { ELEMENT_TYPES } from '../sourceParts/elementTypes';
 
 /** Only this module mints a note. */
@@ -207,13 +208,16 @@ export function isScriptRunsParallel(note: Note): boolean {
   return callBoundNotes.has(note);
 }
 
-/** Whether and how `tool` runs in batch mode. */
-export function batchable(tool: string): Note {
-  return new Note(minted, batchSentence(tool));
+/** Whether and how `tool` runs in batch mode, in the values `fields` offers: those of the schema it is served with. */
+export function batchable(tool: string, fields?: ToolFields): Note {
+  return new Note(minted, batchSentence(tool, fields));
 }
 
-/** Whether and how `tool` is recorded into a read envelope: its note, or none for a tool no core entry admits. */
-export function envelopable(tool: string): Note | undefined {
-  const sentence = envelopeSentence(tool);
+/** Whether and how `tool` is recorded into a read envelope, in the values `fields` offers: its note, or none for a tool no core entry admits. */
+export function envelopable(
+  tool: string,
+  fields?: ToolFields,
+): Note | undefined {
+  const sentence = envelopeSentence(tool, fields);
   return sentence === undefined ? undefined : new Note(minted, sentence);
 }

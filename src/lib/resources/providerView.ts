@@ -10,9 +10,17 @@ import * as z from 'zod';
 import type { Caller } from '../access/toolAccess.js';
 import { opensWithTag } from '../description/toolDescription.js';
 import type { SearchMeta } from '../listedTool.js';
+import {
+  listedFields,
+  memberOf,
+  registeredFields,
+  type ToolFields,
+} from '../schemaFields.js';
 import type { AbapSystemKind } from '../systemKind.js';
 import { TOOL_SEARCH_META_KEY } from '../toolSearch/index.js';
 import { READ_RESOURCE } from './group.js';
+
+export type { ToolFields } from '../schemaFields.js';
 
 /** One tool as a path registers and dispatches it. */
 export interface ViewTool {
@@ -39,71 +47,6 @@ export interface ViewTool {
    * from outside the type system, read with checks.
    */
   readonly outputSchema?: unknown;
-}
-
-/** `value`'s member `key`, when `value` is an object. */
-function memberOf(value: unknown, key: string): unknown {
-  return typeof value === 'object' && value !== null
-    ? Reflect.get(value, key)
-    : undefined;
-}
-
-/** The strings a listed property offers: its `enum`, or its `const` (zod writes a one-value enum as one); none for neither. */
-function offeredBy(property: unknown): readonly string[] {
-  const single = memberOf(property, 'const');
-  if (typeof single === 'string') return [single];
-  const values: unknown = memberOf(property, 'enum');
-  return Array.isArray(values)
-    ? values.filter(
-        (value: unknown): value is string => typeof value === 'string',
-      )
-    : [];
-}
-
-/** What a tool's input schema says of its fields, asked one field at a time. */
-export interface ToolFields {
-  /** Whether the schema has the property `field`. */
-  has(field: string): boolean;
-  /** The values `field` offers: its `enum`, or its `const`; none for a field with neither. */
-  values(field: string): readonly string[];
-}
-
-/**
- * The values each registered property offers, read once per property: a
- * schema is never changed after it is made — a narrowed one is another
- * object —, so every server and every view that registers the property
- * reads the same answer, and nothing of a view is kept here.
- */
-const offeredValues = new WeakMap<z.core.$ZodType, readonly string[]>();
-
-/** {@link ToolFields} of a schema as it is registered, without listing the whole of it. */
-function registeredFields(
-  shape: Readonly<Record<string, z.core.$ZodType>>,
-): ToolFields {
-  return {
-    has: (field) => Object.hasOwn(shape, field),
-    values: (field) => {
-      const property = Object.hasOwn(shape, field) ? shape[field] : undefined;
-      if (property === undefined) return [];
-      const known = offeredValues.get(property);
-      if (known !== undefined) return known;
-      const values = Object.freeze(
-        offeredBy(z.toJSONSchema(property, { target: 'draft-7', io: 'input' })),
-      );
-      offeredValues.set(property, values);
-      return values;
-    },
-  };
-}
-
-/** {@link ToolFields} of a JSON schema: a value from outside the type system, read with checks. */
-function listedFields(schema: () => unknown): ToolFields {
-  const property = (field: string) =>
-    memberOf(memberOf(schema(), 'properties'), field);
-  return {
-    has: (field) => property(field) !== undefined,
-    values: (field) => offeredBy(property(field)),
-  };
 }
 
 /** The fields of the tools {@link viewToolOf} made. */

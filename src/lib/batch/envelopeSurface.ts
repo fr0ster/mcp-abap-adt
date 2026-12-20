@@ -9,21 +9,23 @@
 import type * as z from 'zod';
 import { partsOfDescription, toolDescription } from '../description';
 import { envelopable } from '../description/notes';
+import { schemaFields, type ToolFields } from '../schemaFields';
 import { envelopeSchemaOf } from './envelopeTools';
 import { envelopeSentence } from './sentence';
 
 /**
  * `description` with its envelope note appended when the tool is admitted
- * into an envelope: a note, so the served text stays an assembled
+ * into an envelope, in the values `fields` offers: a note, so the served text stays an assembled
  * description. Unchanged otherwise.
  */
 export function envelopedDescription(
   description: string,
   tool: string,
   admitted: boolean,
+  fields?: ToolFields,
 ): string {
   if (!admitted) return description;
-  const note = envelopable(tool);
+  const note = envelopable(tool, fields);
   if (note === undefined) return description;
   const parts = partsOfDescription(description);
   return parts === undefined
@@ -39,7 +41,12 @@ export function envelopeSurfaceOf(tool: {
 }): { description: string; inputSchema: z.ZodObject } {
   const admitted = envelopeSentence(tool.name) !== undefined;
   return {
-    description: envelopedDescription(tool.description, tool.name, admitted),
+    description: envelopedDescription(
+      tool.description,
+      tool.name,
+      admitted,
+      schemaFields(tool.inputSchema),
+    ),
     inputSchema: envelopeSchemaOf(tool.inputSchema, admitted),
   };
 }

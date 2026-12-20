@@ -1,9 +1,12 @@
 /**
  * Calls more than one group's use cases make: the debugger beside a run, the
- * errors a run left, several reads in one request, and a list of names
- * described at once.
+ * errors a run left, several reads in one request, a list of names
+ * described at once, and the versions of an object.
  */
-import type { TableMainOf } from '@mcp-abap-adt/lib/compact-shared';
+import {
+  type TableMainOf,
+  VERSIONED_KINDS,
+} from '@mcp-abap-adt/lib/compact-shared';
 import type { UseCaseCall } from './types.js';
 
 /** A class's main type, as a breakpoint, a test run and a transport entry name it. */
@@ -18,6 +21,15 @@ export const CORE_DEBUG: readonly UseCaseCall[] = [
         { object_type: CLASS_MAIN, object_name: 'ZCL_DEMO', line: 25 },
       ],
     },
+  },
+  {
+    tool: 'DebugTakeOverListener',
+    args: {
+      breakpoints: [
+        { object_type: CLASS_MAIN, object_name: 'ZCL_DEMO', line: 25 },
+      ],
+    },
+    when: 'another debugger already listens for the same user',
   },
   { tool: 'DebugWait', args: { state_handle: '<state_handle>' } },
   { tool: 'DebugGetStack', args: { state_handle: '<state_handle>' } },
@@ -169,3 +181,53 @@ export const COMPACT_DESCRIBE: UseCaseCall = {
     objects: [{ name: 'ZCL_DEMO', type: 'class' }, { name: 'ZDEMO' }],
   },
 };
+
+/** A kind of object that keeps versions, as compact names it. */
+type VersionedKind = (typeof VERSIONED_KINDS.onprem)[number];
+
+/** An object of each kind that keeps versions. */
+const VERSIONED: Readonly<Record<VersionedKind, string>> = {
+  class: 'ZCL_DEMO',
+  interface: 'ZIF_DEMO',
+  program: 'ZDEMO',
+  include: 'ZDEMO_F01',
+  function_group: 'ZDEMO',
+  function_module: 'ZDEMO|Z_DEMO',
+  type_group: 'ZDEMO',
+  ddl: 'ZI_DEMO',
+  access_control: 'ZI_DEMO',
+  metadata_extension: 'ZI_DEMO',
+  behavior_definition: 'ZI_DEMO',
+  service_definition: 'ZUI_DEMO',
+  service_binding: 'ZUI_DEMO_O4',
+  table: 'ZDEMO_TAB',
+  structure: 'ZDEMO_S',
+  table_type: 'ZDEMO_TT',
+  data_element: 'ZDEMO_DTEL',
+  domain: 'ZDEMO_DOM',
+  enhancement: 'ZDEMO_ENH',
+  transformation: 'ZDEMO_ST',
+};
+
+/** The kinds that keep versions on cloud too. */
+const VERSIONED_ON_CLOUD: ReadonlySet<string> = new Set(VERSIONED_KINDS.cloud);
+
+/**
+ * The versions of an object of every kind that keeps them, `but` those the
+ * use case names itself: core's one tool takes them all, compact is granted
+ * each by its kind.
+ */
+export const compactVersions = (
+  but: readonly VersionedKind[] = [],
+): readonly UseCaseCall[] =>
+  VERSIONED_KINDS.onprem
+    .filter((kind) => !but.includes(kind))
+    .map((kind) => ({
+      tool: 'HandlerVersionHistory',
+      args: {
+        action: 'list',
+        object_type: kind,
+        object_name: VERSIONED[kind],
+      },
+      ...(VERSIONED_ON_CLOUD.has(kind) ? {} : { system: 'onprem' }),
+    }));

@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **More reads in the profiles** (2026-12-20, owner).
+  - Core `analysis` and `development`: `GetMainPrograms`, the programs an include is checked with, `GetAbapKeywordDocumentation` and `GetTypeGroup`; `development` also `GetPackageTree`.
+  - Core `development` and `support`: `DebugTakeOverListener`, for when another debugger listens for the same user. Compact's `listen` has `take_over`.
+  - Compact `analysis` and `development`: `HandlerSystem` `keyword_documentation` and `HandlerGet` `TYPE_GROUP`. Compact `development`: `HandlerUpdate` `CDS_UNIT_TEST`, the test class of a CDS view.
+  - Compact `analysis`, `development` and `support`: `HandlerVersionHistory` for every kind that keeps versions, as core's `GetObjectVersions` has it.
+
+- **The batch sentence of a description names what is served** (2026-12-20, owner). On a read or a change a batch records for some arguments only, it lists the object types, parts and actions this server offers for that tool, under the profile and the restrictions in force. Before, it listed those of the full set, such as `PACKAGE` where the profile has none. The envelope sentence on core follows the same rule. What a batch records is unchanged.
+
 - **The batches and the description of a list of names are in the profiles** (2026-12-20, owner). `analysis`, `development` and `support` list the batch read: `CreateReadEnvelope`, `ExecuteReadEnvelope`, `ListReadEnvelopes` and `DiscardReadEnvelope`, on compact `HandlerBatch`. The reads it takes say so in their descriptions there. The three also list `DescribeByList`, on compact `HandlerRepository` `describe`. `development` and `support` list the debugger's own batch, `DebugBatchBegin`, `DebugBatchEnd` and `DebugBatchAnswers`, on compact `HandlerDebugBatch`. `tiny` is unchanged. A batch tool alone lists no prompt of a use case.
 
 - **A change of a stored text checks the place first** (2026-12-20). Before anything is discarded, the prompts have the model check that the store takes a text of that kind in the old one's scope; where it does not, nothing is discarded and the user is told.

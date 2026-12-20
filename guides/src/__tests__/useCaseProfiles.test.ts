@@ -8,7 +8,10 @@
  */
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { COMPACT_ACTIVATE_ROUTES } from '@mcp-abap-adt/lib/compact-shared';
+import {
+  COMPACT_ACTIVATE_ROUTES,
+  VERSIONED_KINDS,
+} from '@mcp-abap-adt/lib/compact-shared';
 import { toolFields } from '@mcp-abap-adt/lib/embeddable';
 import { toolFamily } from '../../../scripts/lib/toolFamilies';
 import { silentLogger } from '../../../src/__tests__/helpers/lowToCompact';
@@ -391,6 +394,112 @@ describe('what an example and a narrowed schema say to the model', () => {
   });
 });
 
+describe('what a profile holds on one family it holds on the other', () => {
+  const grantsOf = (
+    family: Family,
+    group: 'analysis' | 'development' | 'support',
+  ): readonly string[] => {
+    const made = PROFILE_PIECES[family][group];
+    assert.ok(made, group);
+    return made;
+  };
+
+  it('a profile with the version history on core has it on compact for every kind', () => {
+    for (const group of ['analysis', 'development', 'support'] as const) {
+      assert.ok(grantsOf('core', group).includes('GetObjectVersions'), group);
+      assert.deepEqual(
+        VERSIONED_KINDS.onprem.filter(
+          (kind) =>
+            !grantsOf('compact', group).includes(
+              `HandlerVersionHistory.${kind}`,
+            ),
+        ),
+        [],
+        group,
+      );
+    }
+  });
+
+  it('the main programs of an include, the objects of a package, the keyword documentation and type groups are read', () => {
+    for (const [group, core, compact] of [
+      [
+        'analysis',
+        [
+          'GetMainPrograms',
+          'GetPackageTree',
+          'GetAbapKeywordDocumentation',
+          'GetTypeGroup',
+        ],
+        [
+          'HandlerGet.INCLUDE',
+          'HandlerSystem.package_tree',
+          'HandlerSystem.keyword_documentation',
+          'HandlerGet.TYPE_GROUP',
+        ],
+      ],
+      [
+        'development',
+        [
+          'GetMainPrograms',
+          'GetPackageTree',
+          'GetAbapKeywordDocumentation',
+          'GetTypeGroup',
+        ],
+        [
+          'HandlerGet.INCLUDE',
+          'HandlerGet.PACKAGE',
+          'HandlerSystem.keyword_documentation',
+          'HandlerGet.TYPE_GROUP',
+          'HandlerUpdate.CDS_UNIT_TEST',
+        ],
+      ],
+    ] as const) {
+      for (const [family, expected] of [
+        ['core', core],
+        ['compact', compact],
+      ] as const) {
+        const made = grantsOf(family, group);
+        assert.deepEqual(
+          expected.filter((grant) => !made.includes(grant)),
+          [],
+          `${family}: ${group}`,
+        );
+      }
+    }
+  });
+
+  it('a listener is taken over wherever one is started', () => {
+    for (const group of ['development', 'support'] as const) {
+      assert.ok(
+        grantsOf('core', group).includes('DebugTakeOverListener'),
+        group,
+      );
+    }
+    assert.ok(!grantsOf('core', 'analysis').includes('DebugTakeOverListener'));
+  });
+
+  it('creating and changing a package, and leftover sessions, stay out', () => {
+    for (const family of ['core', 'compact'] as const) {
+      for (const group of ['analysis', 'development', 'support'] as const) {
+        assert.deepEqual(
+          grantsOf(family, group).filter(
+            (grant) =>
+              grant.includes('Leftover') ||
+              [
+                'CreatePackage',
+                'UpdatePackage',
+                'HandlerCreate.PACKAGE',
+                'HandlerUpdate.PACKAGE',
+              ].includes(grant),
+          ),
+          [],
+          `${family}: ${group}`,
+        );
+      }
+    }
+  });
+});
+
 describe('the use cases of development', () => {
   /** The grants its use cases call in the family, a script's calls apart. */
   const called = (
@@ -483,6 +592,10 @@ describe('the use cases of development', () => {
       const reads = made.flatMap((grant) => {
         if (grant.startsWith('HandlerUpdatePartial.')) {
           return [grant.replace('HandlerUpdatePartial', 'HandlerGetPartial')];
+        }
+        // The test class of a CDS view is read as a class's local test class is.
+        if (grant === 'HandlerUpdate.CDS_UNIT_TEST') {
+          return ['HandlerGet.LOCAL_TEST_CLASS'];
         }
         if (grant.startsWith('HandlerUpdate.')) {
           return [grant.replace('HandlerUpdate', 'HandlerGet')];

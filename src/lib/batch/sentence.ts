@@ -8,11 +8,17 @@
  * tool recorded only for some arguments (the table's `when` and
  * `connection`, rendered into words), or a tool that runs outside batch
  * mode. The words name no batch tool, so every set uses the same ones.
+ *
+ * Given the fields of the schema the tool is served with, the sentence names
+ * only the values that schema offers: the schema already follows the variant,
+ * the profile and the restrictions, so nothing here reads them again.
  */
 import { SOURCELESS } from '../compact/sourceless.js';
+import type { ToolFields } from '../schemaFields.js';
 import {
   absentReadsAs,
   type BatchEntry,
+  type BatchSet,
   batchEntries,
   type WhenRule,
 } from './eligibility';
@@ -37,8 +43,74 @@ export function recordableWhenSentence(when: string): string {
  */
 export const OUTSIDE_BATCH_SENTENCE = 'Runs outside batch mode.';
 
-const listed = (values: string[]): string =>
+const listed = (values: readonly string[]): string =>
   values.length === 1 ? values[0] : values.join(', ');
+
+/**
+ * Of `values`, those the argument offers in the served schema; all of them
+ * where no schema is given or the argument lists no values (a free text).
+ */
+function offeredOf<T extends string>(
+  values: readonly T[],
+  argument: string,
+  member: string | undefined,
+  fields: ToolFields | undefined,
+): readonly T[] {
+  const offered = fields?.values(argument, member) ?? [];
+  if (offered.length === 0) return values;
+  const named = new Set(offered.map((value) => value.toUpperCase()));
+  return values.filter((value) => named.has(value.toUpperCase()));
+}
+
+/**
+ * `entry` with the values the served schema offers: `undefined` where a rule
+ * asks for a value it offers none of, or for an argument it does not take, so
+ * no call the caller can make is admitted; a rule that only excludes what it
+ * does not offer falls away.
+ */
+function servedEntry(
+  entry: BatchEntry,
+  fields: ToolFields | undefined,
+): BatchEntry | undefined {
+  if (fields === undefined || entry.when === undefined) return entry;
+  const when: WhenRule = [];
+  for (const { equals, notEquals, ...rule } of entry.when) {
+    if (!fields.has(rule.argument)) {
+      if (equals !== undefined || rule.present === true) return undefined;
+      continue;
+    }
+    const among = (values: readonly string[]) => [
+      ...offeredOf(values, rule.argument, rule.field, fields),
+    ];
+    const asked = equals === undefined ? undefined : among(equals);
+    if (asked?.length === 0) return undefined;
+    const excluded = notEquals === undefined ? [] : among(notEquals);
+    if (
+      asked === undefined &&
+      excluded.length === 0 &&
+      rule.present === undefined
+    ) {
+      continue;
+    }
+    when.push({
+      ...rule,
+      ...(asked === undefined ? {} : { equals: asked }),
+      ...(excluded.length === 0 ? {} : { notEquals: excluded }),
+    });
+  }
+  return { ...entry, when };
+}
+
+/** The entries `tool`'s sentence names in `set`, each as the served schema leaves it. */
+function servedEntries(
+  tool: string,
+  set: BatchSet,
+  fields: ToolFields | undefined,
+): BatchEntry[] {
+  return batchEntries()
+    .filter((entry) => entry.tool === tool && entry.set === set)
+    .flatMap((entry) => servedEntry(entry, fields) ?? []);
+}
 
 /**
  * The words saying that an absent argument reads as one of `values`:
@@ -49,11 +121,15 @@ function absentWords(
   tool: string,
   name: string,
   values: readonly string[],
+  fields: ToolFields | undefined,
 ): string {
   const named = (value: string): boolean =>
     values.some((v) => v.toUpperCase() === value.toUpperCase());
   if (tool === 'HandlerGet' && name === 'part' && named('metadata')) {
-    return ` (absent reads as metadata for ${listed([...SOURCELESS])})`;
+    const types = offeredOf([...SOURCELESS], 'object_type', undefined, fields);
+    return types.length === 0
+      ? ''
+      : ` (absent reads as metadata for ${listed(types)})`;
   }
   const absent = absentReadsAs(tool, name);
   return absent !== undefined && named(absent)
@@ -62,7 +138,11 @@ function absentWords(
 }
 
 /** One rule of an entry, in words. */
-function ruleWords(tool: string, rule: WhenRule[number]): string[] {
+function ruleWords(
+  tool: string,
+  rule: WhenRule[number],
+  fields: ToolFields | undefined,
+): string[] {
   const words: string[] = [];
   const name =
     rule.field === undefined
@@ -71,7 +151,7 @@ function ruleWords(tool: string, rule: WhenRule[number]): string[] {
   if (rule.present === true) words.push(`${name} is given`);
   if (rule.present === false) words.push(`${name} is absent`);
   if (rule.equals !== undefined) {
-    const fallback = absentWords(tool, name, rule.equals);
+    const fallback = absentWords(tool, name, rule.equals, fields);
     words.push(
       rule.equals.length === 1
         ? `${name} is ${rule.equals[0]}${fallback}`
@@ -92,9 +172,9 @@ function ruleWords(tool: string, rule: WhenRule[number]): string[] {
  * One entry's arguments and connection, in words — `''` for an entry that
  * admits every call (the eligibility page renders the table with it).
  */
-export function entryWords(entry: BatchEntry): string {
+export function entryWords(entry: BatchEntry, fields?: ToolFields): string {
   const rules = (entry.when ?? []).flatMap((rule) =>
-    ruleWords(entry.tool, rule),
+    ruleWords(entry.tool, rule, fields),
   );
   if (entry.connection === 'http') rules.push('the connection is HTTP');
   return rules.join(' and ');
@@ -103,25 +183,35 @@ export function entryWords(entry: BatchEntry): string {
 /**
  * The sentence `tool`'s description ends with: recordable for every call,
  * recordable for some arguments (which, from its entries, in words), or —
- * for a tool the eligibility table does not list — run outside batch mode.
+ * for a tool the eligibility table does not list, or none of whose calls
+ * `fields`, those of the schema it is served with, lets a caller record —
+ * run outside batch mode.
  */
-export function batchSentence(tool: string): string {
-  const entries = batchEntries().filter(
-    (entry) => entry.tool === tool && entry.set === 'compact',
-  );
+export function batchSentence(tool: string, fields?: ToolFields): string {
+  const entries = servedEntries(tool, 'compact', fields);
   if (entries.length === 0) return OUTSIDE_BATCH_SENTENCE;
-  const always = entries.some(
-    (entry) =>
-      (entry.when === undefined || entry.when.length === 0) &&
-      entry.connection === undefined,
-  );
-  if (always) return RECORDABLE_SENTENCE;
-  return recordableWhenSentence(entries.map(entryWords).join('; or '));
+  return entries.some(admitsEvery)
+    ? RECORDABLE_SENTENCE
+    : recordableWhenSentence(formsOf(entries, fields));
 }
 
+/** Whether `entry` admits every call of its tool. */
+const admitsEvery = ({ when, connection }: BatchEntry): boolean =>
+  (when === undefined || when.length === 0) && connection === undefined;
+
+/** The forms `entries` admit, in words. */
+const formsOf = (
+  entries: readonly BatchEntry[],
+  fields: ToolFields | undefined,
+): string => entries.map((entry) => entryWords(entry, fields)).join('; or ');
+
 /** `description` with `tool`'s batch sentence appended. */
-export function withBatchSentence(description: string, tool: string): string {
-  const sentence = batchSentence(tool);
+export function withBatchSentence(
+  description: string,
+  tool: string,
+  fields?: ToolFields,
+): string {
+  const sentence = batchSentence(tool, fields);
   const trimmed = description.trimEnd();
   return trimmed.length === 0 ? sentence : `${trimmed} ${sentence}`;
 }
@@ -141,26 +231,23 @@ export function envelopeWhenSentence(when: string): string {
 /**
  * The envelope sentence `tool`'s description ends with: from its core
  * entries, the always form or the "When …" form; `undefined` for a tool no
- * core entry names — a core tool an envelope does not record carries none.
+ * core entry names — a core tool an envelope does not record carries none —
+ * and where `fields`, those of the schema it is served with, leaves none.
  */
-export function envelopeSentence(tool: string): string | undefined {
-  return envelopeSentenceOf(
-    batchEntries().filter(
-      (entry) => entry.tool === tool && entry.set === 'core',
-    ),
-  );
+export function envelopeSentence(
+  tool: string,
+  fields?: ToolFields,
+): string | undefined {
+  return envelopeSentenceOf(servedEntries(tool, 'core', fields), fields);
 }
 
 /** The envelope sentence of the core entries of one tool, `undefined` for none. */
 export function envelopeSentenceOf(
   entries: readonly BatchEntry[],
+  fields?: ToolFields,
 ): string | undefined {
   if (entries.length === 0) return undefined;
-  const always = entries.some(
-    (entry) =>
-      (entry.when === undefined || entry.when.length === 0) &&
-      entry.connection === undefined,
-  );
-  if (always) return ENVELOPE_SENTENCE;
-  return envelopeWhenSentence(entries.map(entryWords).join('; or '));
+  return entries.some(admitsEvery)
+    ? ENVELOPE_SENTENCE
+    : envelopeWhenSentence(formsOf(entries, fields));
 }

@@ -490,7 +490,9 @@ instance's connection in its turn, holds it for the whole `execute()`, and every
 builds its answer from what SAP answered; batch mode ends whatever fails. Where the instance has a
 batch owner and its set serves `HandlerBatch` (an entry marked `communicationBatch`), every tool's description, as registered, ends with one sentence (`src/lib/batch/sentence.ts`)
 saying how a call of it behaves in batch mode: "Recordable: …", "When <arguments>, recordable: …"
-(the arguments in words, from the table's `when` and `connection`) or "Runs outside batch mode.". See [Batch Mode](../user-guide/BATCH_MODE.md).
+(the arguments in words, from the table's `when` and `connection`) or "Runs outside batch mode.". It names only the values
+the tool's own served schema offers (`src/lib/schemaFields.ts`), so it follows the variant, the profile and the
+restrictions without reading them; the envelope sentence of the core sets is built the same way. See [Batch Mode](../user-guide/BATCH_MODE.md).
 
 #### Transport Servers
 

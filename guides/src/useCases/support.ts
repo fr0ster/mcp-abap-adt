@@ -16,6 +16,7 @@ import {
   CORE_DEBUG,
   CORE_DESCRIBE,
   CORE_DUMPS,
+  compactVersions,
 } from './calls.js';
 import type { DescribedArgument, UseCase, UseCaseCall } from './types.js';
 
@@ -168,27 +169,7 @@ const CORE_CHANGES: readonly UseCaseCall[] = [
   },
 ];
 const COMPACT_CHANGES: readonly UseCaseCall[] = [
-  {
-    tool: 'HandlerVersionHistory',
-    args: { action: 'list', object_type: 'class', object_name: 'ZCL_DEMO' },
-  },
-  {
-    tool: 'HandlerVersionHistory',
-    args: { action: 'list', object_type: 'program', object_name: 'ZDEMO' },
-  },
-  {
-    tool: 'HandlerVersionHistory',
-    args: { action: 'list', object_type: 'include', object_name: 'ZDEMO_F01' },
-    system: 'onprem',
-  },
-  {
-    tool: 'HandlerVersionHistory',
-    args: {
-      action: 'list',
-      object_type: 'function_module',
-      object_name: 'ZDEMO|Z_DEMO',
-    },
-  },
+  ...compactVersions(),
   {
     tool: 'HandlerGet',
     args: { object_type: 'TRANSPORT', transport_number: 'DEVK900002' },
@@ -684,18 +665,6 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
           action: 'where_used',
           object_name: 'ZI_DEMO',
           object_type: 'view',
-        },
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: { action: 'list', object_type: 'ddl', object_name: 'ZI_DEMO' },
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'list',
-          object_type: 'behavior_definition',
-          object_name: 'ZI_DEMO',
         },
       },
       ...COMPACT_CHANGES,

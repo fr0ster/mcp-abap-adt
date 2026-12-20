@@ -30,7 +30,8 @@ Batch mode is the compact binaries', on every transport and in both sets: one to
 `HandlerBatch` (`action: 'begin' | 'end' | 'answers'`). The full binaries serve none. In a compact
 binary every other tool's description ends with one sentence saying how a call of it behaves in
 batch mode: recordable, recordable for the arguments it names, or
-run outside batch mode — see
+run outside batch mode. It names only the object types and actions this server lists for the tool,
+under the profile and the restrictions in force — see
 [Batch Mode](BATCH_MODE.md).
 
 The core binaries (both sets, every transport) serve the read envelopes in the

@@ -27,12 +27,14 @@ import {
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import * as z from 'zod';
 import { readHttpConfig } from '../../../../server-runtime/src/http/config/httpParameters';
 import { launch as launchHttp } from '../../../../server-runtime/src/http/launcher';
 import { readCoreConfig } from '../../../../server-runtime/src/stdio/config/coreParameters';
 import { launch as launchStdio } from '../../../../server-runtime/src/stdio/launcher';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
+import { batchEntries } from '../../../lib/batch/eligibility';
 import {
   ENVELOPE_SENTENCE,
   RECORDABLE_SENTENCE,
@@ -82,6 +84,48 @@ const READ = {
     sentence: RECORDABLE_SENTENCE.slice('Recordable'.length),
   },
 } as const;
+const Schema = z.object({
+  properties: z.record(
+    z.string(),
+    z.object({
+      enum: z.array(z.string()).optional(),
+      const: z.string().optional(),
+    }),
+  ),
+});
+
+/** The values the batch sentences of `tools` name that the tool's own schema does not offer. */
+function namedUnserved(
+  family: Family,
+  tools: readonly Pick<Tool, 'name' | 'description' | 'inputSchema'>[],
+): { readonly faults: readonly string[]; readonly checked: number } {
+  const faults: string[] = [];
+  let checked = 0;
+  for (const { name, description = '', inputSchema } of tools) {
+    const sentence = description.slice(description.lastIndexOf(' When '));
+    const words = new Set(sentence.split(/[^A-Za-z_/]+/));
+    const { properties } = Schema.parse(inputSchema);
+    const rules = batchEntries()
+      .filter((entry) => entry.set === family && entry.tool === name)
+      .flatMap(({ when }) => when ?? []);
+    const offers = (argument: string): readonly string[] => {
+      const { enum: several, const: one } = properties[argument] ?? {};
+      return several ?? (one === undefined ? [] : [one]);
+    };
+    const served = new Set(rules.flatMap((rule) => offers(rule.argument)));
+    for (const { argument, equals = [], notEquals = [] } of rules) {
+      if (offers(argument).length === 0) continue;
+      checked += 1;
+      for (const value of [...equals, ...notEquals]) {
+        if (words.has(value) && !served.has(value)) {
+          faults.push(`${name}: ${argument} ${value}`);
+        }
+      }
+    }
+  }
+  return { faults: [...new Set(faults)], checked };
+}
+
 const CLASSES = ['ZCL_DEMO_ONE', 'ZCL_DEMO_TWO'];
 const ENVELOPE_PATH = '/communication/batch';
 
@@ -423,4 +467,40 @@ for (const transport of ['stdio', 'http'] as const) {
       });
     });
   }
+}
+
+for (const family of ['core', 'compact'] as const) {
+  describe(`${family}: the batch sentence names what is served`, () => {
+    const denied = family === 'core' ? 'GetTable' : 'HandlerGet.TABLE';
+    for (const [title, argv] of [
+      ...['analysis', 'development', 'support', 'full'].map(
+        (profile) => [profile, [`--profile=${profile}`]] as const,
+      ),
+      [
+        `full without ${denied}`,
+        ['--profile=full', `--deny-actions=${denied}`],
+      ] as const,
+    ]) {
+      it(title, async () => {
+        resetProcessLatchForTests();
+        const { client, stop } = await overStdio(FAMILIES[family], [
+          '--system-type=onprem',
+          '--set=rw',
+          ...argv,
+        ]);
+        try {
+          const { tools } = await client.listTools();
+          const { faults, checked } = namedUnserved(family, tools);
+          assert.ok(checked > 0);
+          assert.deepEqual(faults, []);
+          if (family === 'compact') {
+            const get = tools.find(({ name }) => name === 'HandlerGet');
+            assert.match(get?.description ?? '', /When part is source .*CLASS/);
+          }
+        } finally {
+          await stop();
+        }
+      });
+    }
+  });
 }

@@ -8,6 +8,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import * as z from 'zod';
 import type { BatchEntry } from '../../../lib/batch/eligibility';
 import {
   batchSentence,
@@ -17,6 +18,7 @@ import {
   OUTSIDE_BATCH_SENTENCE,
   RECORDABLE_SENTENCE,
 } from '../../../lib/batch/sentence';
+import { schemaFields } from '../../../lib/schemaFields';
 
 const row = (when?: BatchEntry['when']): BatchEntry => ({
   tool: 'GetFunctionModule',
@@ -47,5 +49,101 @@ describe('the envelope sentence', () => {
   it("the compact sentences are unchanged: a compact entry's tool keeps its sentence, a core-only tool none", () => {
     assert.equal(batchSentence('HandlerProfileList'), RECORDABLE_SENTENCE);
     assert.equal(batchSentence('GetClass'), OUTSIDE_BATCH_SENTENCE);
+  });
+});
+
+describe('the sentence names only what the served schema offers', () => {
+  const fields = (shape: z.ZodRawShape) => schemaFields(z.object(shape));
+  const tail = (sentence: string): string =>
+    sentence.slice(0, sentence.indexOf(', recordable'));
+
+  it('a value the schema does not offer leaves the words, and a form with none left goes', () => {
+    assert.equal(
+      tail(
+        batchSentence(
+          'HandlerCreate',
+          fields({ object_type: z.enum(['CLASS', 'MESSAGE_CLASS_MESSAGE']) }),
+        ),
+      ),
+      'When object_type is CLASS',
+    );
+    assert.equal(
+      batchSentence(
+        'HandlerCreate',
+        fields({ object_type: z.enum(['MESSAGE_CLASS_MESSAGE']) }),
+      ),
+      OUTSIDE_BATCH_SENTENCE,
+    );
+  });
+
+  it('an excluded value that is not offered is not named; with none left every call is recorded', () => {
+    assert.equal(
+      tail(
+        batchSentence(
+          'HandlerCheckRun',
+          fields({ object_type: z.enum(['CLASS', 'FUNCTION_MODULE']) }),
+        ),
+      ),
+      'When object_type is any value but FUNCTION_MODULE',
+    );
+    assert.equal(
+      batchSentence(
+        'HandlerCheckRun',
+        fields({ object_type: z.enum(['CLASS']) }),
+      ),
+      RECORDABLE_SENTENCE,
+    );
+  });
+
+  it('HandlerGet: the types read as metadata are those served, and a part not offered is no form', () => {
+    assert.equal(
+      tail(
+        batchSentence(
+          'HandlerGet',
+          fields({
+            object_type: z.enum(['CLASS', 'DOMAIN']),
+            part: z.enum(['source', 'metadata', 'draft']).optional(),
+          }),
+        ),
+      ),
+      'When part is source (absent reads as source) and object_type is CLASS; or part is metadata (absent reads as metadata for DOMAIN) and object_type is one of DOMAIN, CLASS; or part is draft',
+    );
+  });
+
+  it('a member of a list is narrowed as an argument is', () => {
+    const activate = (codes: [string, ...string[]]) =>
+      tail(
+        batchSentence(
+          'HandlerActivate',
+          fields({
+            objects: z.array(z.object({ type: z.enum(codes) })).optional(),
+          }),
+        ),
+      );
+    assert.equal(
+      activate(['CLAS/OC', 'FUGR/FF']),
+      'When objects is given and the type of every objects item is any value but FUGR/FF',
+    );
+    assert.equal(activate(['CLAS/OC']), 'When objects is given');
+  });
+
+  it('a free text is no list of values: the words stay as the table has them', () => {
+    assert.equal(
+      batchSentence('HandlerCheckRun', fields({ object_type: z.string() })),
+      batchSentence('HandlerCheckRun'),
+    );
+  });
+
+  it('core: the envelope sentence is narrowed alike', () => {
+    const parts = (offered: [string, ...string[]]) =>
+      envelopeSentence(
+        'GetFunctionModule',
+        fields({ part: z.enum(offered).optional() }),
+      );
+    assert.equal(
+      parts(['source', 'metadata']),
+      envelopeSentence('GetFunctionModule'),
+    );
+    assert.equal(parts(['source']), undefined);
   });
 });

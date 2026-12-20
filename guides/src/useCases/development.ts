@@ -18,6 +18,7 @@ import {
   CORE_DEBUG,
   CORE_DESCRIBE,
   CORE_DUMPS,
+  compactVersions,
 } from './calls.js';
 import type { DescribedArgument, UseCase, UseCaseCall } from './types.js';
 
@@ -87,8 +88,16 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       { tool: 'SearchObject', args: { object_name: 'ZDEMO*' } },
       { tool: 'GetPackage', args: { package_name: 'ZDEMO' } },
       {
+        tool: 'GetPackageTree',
+        args: { package_name: 'ZDEMO' },
+      },
+      {
         tool: 'SearchSource',
         args: { query: 'cl_salv_table', packages: ['ZDEMO'] },
+      },
+      {
+        tool: 'GetAbapKeywordDocumentation',
+        args: { query: 'READ TABLE' },
       },
       {
         tool: 'GetWhereUsed',
@@ -145,6 +154,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         system: 'onprem',
       },
       { tool: 'GetInclude', args: { include_name: 'ZDEMO_F01' } },
+      { tool: 'GetMainPrograms', args: { include_name: 'ZDEMO_F01' } },
       {
         tool: 'CreateInclude',
         args: {
@@ -253,6 +263,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         tool: 'UpdateLocalMacros',
         args: { class_name: 'ZCL_DEMO', macros_code: '<the whole include>' },
       },
+      { tool: 'GetTypeGroup', args: { type_group_name: 'ZDEMO' } },
       { tool: 'GetInterface', args: { interface_name: 'ZIF_DEMO' } },
       {
         tool: 'CreateInterface',
@@ -365,6 +376,10 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
           query: 'cl_salv_table',
           packages: ['ZDEMO'],
         },
+      },
+      {
+        tool: 'HandlerSystem',
+        args: { action: 'keyword_documentation', query: 'READ TABLE' },
       },
       {
         tool: 'HandlerSystem',
@@ -629,6 +644,10 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       },
       {
         tool: 'HandlerGet',
+        args: { object_type: 'TYPE_GROUP', type_group_name: 'ZDEMO' },
+      },
+      {
+        tool: 'HandlerGet',
         args: { object_type: 'INTERFACE', interface_name: 'ZIF_DEMO' },
       },
       {
@@ -781,6 +800,10 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         args: { object_name: 'ZDEMO*', object_type: 'table' },
       },
       { tool: 'GetPackage', args: { package_name: 'ZDEMO' } },
+      {
+        tool: 'GetPackageTree',
+        args: { package_name: 'ZDEMO' },
+      },
       {
         tool: 'GetWhereUsed',
         args: { object_name: 'ZDEMO_TAB', object_type: 'table' },
@@ -1743,6 +1766,16 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'CDS_UNIT_TEST',
+          class_name: 'ZCL_DEMO',
+          test_class_source: '<the test classes>',
+          lock_handle: '<lock_handle>',
+        },
+        when: 'the test class of a CDS view',
+      },
+      {
         tool: 'HandlerGet',
         args: { object_type: 'PROGRAM', program_name: 'ZDEMO' },
       },
@@ -2308,7 +2341,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     name: 'restore-version',
     title: 'Restore an earlier version',
     group: 'development',
-    task: "Bring an earlier version of an object back, active, as a new change of it. The object's history names each version by its date, its author and its transport, and shows what differs from the present one. It covers the source of a class, an interface, a program, an include, a function module, a CDS view, a metadata extension, a behavior definition, a service definition, a table or a structure; a program and an include are written on premise only.",
+    task: "Bring an earlier version of an object back, active, as a new change of it. The object's history names each version by its date, its author and its transport, and shows what differs from the present one. It covers the source of a class, an interface, a program, an include, a function module, a CDS view, a metadata extension, a behavior definition, a service definition, a table or a structure; a program and an include are written on premise only. Of any other object that keeps versions its history is shown, and nothing is written back.",
     arguments: [
       {
         name: 'object',
@@ -2637,6 +2670,19 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
           lock_handle: '<lock_handle>',
         },
       },
+      ...compactVersions([
+        'class',
+        'interface',
+        'program',
+        'include',
+        'function_module',
+        'ddl',
+        'metadata_extension',
+        'behavior_definition',
+        'service_definition',
+        'table',
+        'structure',
+      ]),
       {
         tool: 'HandlerLock',
         args: { object_type: 'CLASS', object_name: 'ZCL_DEMO' },

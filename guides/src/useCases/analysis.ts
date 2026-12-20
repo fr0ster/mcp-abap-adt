@@ -14,6 +14,7 @@ import {
   COMPACT_DESCRIBE,
   CORE_BATCH_READ,
   CORE_DESCRIBE,
+  compactVersions,
 } from './calls.js';
 import type { UseCase } from './types.js';
 
@@ -95,6 +96,24 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         tool: 'GetInclude',
         args: {
           include_name: 'ZDEMO_F01',
+        },
+      },
+      {
+        tool: 'GetMainPrograms',
+        args: {
+          include_name: 'ZDEMO_F01',
+        },
+      },
+      {
+        tool: 'GetTypeGroup',
+        args: {
+          type_group_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'GetAbapKeywordDocumentation',
+        args: {
+          query: 'READ TABLE',
         },
       },
       {
@@ -334,6 +353,20 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
       {
         tool: 'HandlerGet',
         args: {
+          object_type: 'TYPE_GROUP',
+          type_group_name: 'ZDEMO',
+        },
+      },
+      {
+        tool: 'HandlerSystem',
+        args: {
+          action: 'keyword_documentation',
+          query: 'READ TABLE',
+        },
+      },
+      {
+        tool: 'HandlerGet',
+        args: {
           object_type: 'PROGRAM_TEXT_ELEMENTS',
           object_name: 'ZDEMO',
         },
@@ -505,7 +538,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     name: 'examine-change',
     title: 'Examine a change',
     group: 'analysis',
-    task: "Examine a change that is made, saved or only planned: of one object, of one object between two versions or since a date, or of a whole transport. Say why it was made, as far as the transport's text, its author and the versions tell; what it differs in; whether it is free of syntax errors; and what it has affected or will affect: the users of the object and the users of those, the lines that use it, the enhancements inside it, a change of it nobody has activated yet, an open transport of a developer you name. It covers a class, an interface, a program, an include, a function module, a CDS view, a behavior definition, a table or a structure; a program's saved change and the history of an include are read on premise only. A planned change is checked as a source that is not stored, where the check of its kind takes one; of the other kinds only the stored source is checked, and of an include alone nothing is. A stored ATC result is named with its date: it may be older than the change and may not name the object it covered. No test is run.",
+    task: "Examine a change that is made, saved or only planned: of one object, of one object between two versions or since a date, or of a whole transport. Say why it was made, as far as the transport's text, its author and the versions tell; what it differs in; whether it is free of syntax errors; and what it has affected or will affect: the users of the object and the users of those, the lines that use it, the enhancements inside it, a change of it nobody has activated yet, an open transport of a developer you name. It covers a class, an interface, a program, an include, a function module, a CDS view, a behavior definition, a table or a structure, and of any other object that keeps versions its history; a program's saved change and the history of an include are read on premise only. A planned change is checked as a source that is not stored, where the check of its kind takes one; of the other kinds only the stored source is checked, and of an include alone nothing is: it is checked with a program that includes it. A stored ATC result is named with its date: it may be older than the change and may not name the object it covered. No test is run.",
     also: {
       core: 'The checks of a class, a CDS view, a structure and a table take a source that is not stored.',
       compact:
@@ -790,6 +823,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         tool: 'GetInclude',
         args: { include_name: 'ZDEMO_F01', version: 'inactive' },
       },
+      { tool: 'GetMainPrograms', args: { include_name: 'ZDEMO_F01' } },
       {
         tool: 'GetLocalDefinitions',
         args: { class_name: 'ZCL_DEMO', version: 'inactive' },
@@ -978,80 +1012,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           transport_number: 'DEVK900001',
         },
       },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'list',
-          object_type: 'class',
-          object_name: 'ZCL_DEMO',
-        },
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'list',
-          object_type: 'interface',
-          object_name: 'ZIF_DEMO',
-        },
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'list',
-          object_type: 'program',
-          object_name: 'ZDEMO',
-        },
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'list',
-          object_type: 'include',
-          object_name: 'ZDEMO_F01',
-        },
-        system: 'onprem',
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'list',
-          object_type: 'function_module',
-          object_name: 'Z_DEMO',
-          function_group_name: 'ZDEMO',
-        },
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'list',
-          object_type: 'ddl',
-          object_name: 'ZI_DEMO',
-        },
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'list',
-          object_type: 'behavior_definition',
-          object_name: 'ZI_DEMO',
-        },
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'list',
-          object_type: 'table',
-          object_name: 'ZDEMO_TAB',
-        },
-      },
-      {
-        tool: 'HandlerVersionHistory',
-        args: {
-          action: 'list',
-          object_type: 'structure',
-          object_name: 'ZDEMO_S',
-        },
-      },
+      ...compactVersions(),
       {
         tool: 'HandlerGetPartial',
         args: {

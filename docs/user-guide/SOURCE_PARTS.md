@@ -89,12 +89,13 @@ they count from the element.
 
 `GetSourcePart`, the unit reads and compact `HandlerGetPartial` (`targets`,
 `read`) take `detail`. At `terse`, the default, a part is one head line, then
-its lines as SAP holds them (LF line ends):
+its lines as SAP holds them (LF line ends), each after its number in the
+include:
 
 ```text
 # CLAS/OM PUB /sap/bc/adt/oo/classes/zcl_demo/source/main 10-13 source_hash 3f…
-  METHOD pub.
-  …
+10:   METHOD pub.
+11:   …
 ```
 
 — its type and name (an event's `occurrence`), its include, its lines (`of`
@@ -108,6 +109,13 @@ include (or the segment at `full`). A read redirected to another object — an
 interface method's declaration — names it in its head
 (`# INTF/IO RUN in INTF/OI ZIF_DEMO …`), the object a partial update
 addresses.
+The number, the colon and the space before a line are not part of the code: a
+diff for `UpdateSourcePart` is written without them. The number is the one
+`start_line` and `end_line` of a unit read take, and the one the ADT editor
+shows in that include. `GetProgramMain` numbers a range, and answers the whole
+source bare. So does every read of an object's source (`GetInclude`,
+`GetProgram`, `GetClass`, …, compact `HandlerGet`): with `start_line` or
+`end_line` the lines in `source` are numbered, the whole source is bare.
 `full` answers the JSON answer (address, `etag`, `line_count`, version,
 object) with its typed record, which scripts read.
 

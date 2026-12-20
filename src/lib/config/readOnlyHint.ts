@@ -3,9 +3,11 @@
  * (RunScripts design, "readOnlyHint"). Read-only means the ABAP system
  * only.
  *
- * - Nothing given: the definitions that carry `readOnlyHint: true` — the run
- *   tools whose programs reach only reads (an exporter's reads). Our own
- *   sets serve none: a script there can run code, `ro` included.
+ * - Nothing given: the tools whose description is tagged `[read-only]`,
+ *   except those in {@link ORDERED_TOOLS}; and the definitions that carry
+ *   `readOnlyHint: true` — the run tools whose programs reach only reads (an
+ *   exporter's reads). The run tools of our own sets have neither: a script
+ *   there can run code, `ro` included.
  * - A list: exactly the tools it matches, as a deny list names tools
  *   (`GetClass`, `Run*`, `*`); a value pattern (`HandlerGet.CLASS`) is
  *   refused. The empty list — `none` on the CLI and in the environment,
@@ -15,6 +17,7 @@
  */
 
 import { parseDeniedEntry } from '../access/deniedActions.js';
+import { opensWithTag } from '../description/toolDescription.js';
 import type { JsonValue } from '../json.js';
 import { type Parameter, ParameterRefusal } from './authParameters.js';
 
@@ -76,24 +79,70 @@ export function parseReadOnlyHintList(
 }
 
 /**
- * Whether the tool `definition` names is registered with `readOnlyHint`:
- * with no list, its own mark; with one, whether a pattern matches its name.
+ * Tools tagged `[read-only]` that get no hint by default. A client may run
+ * hinted calls side by side and send one again after a disconnect; these
+ * write or drop what the server keeps, or hold a place in an order: the
+ * state of a batch, an envelope taken once, the next event of a debugger, a
+ * long session opened or closed.
+ */
+export const ORDERED_TOOLS: ReadonlySet<string> = new Set([
+  'WriteResource',
+  'WriteScript',
+  'DiscardResource',
+  'DiscardBackgroundRun',
+  'HandlerBackgroundRunDiscard',
+  'StopScript',
+  'HandlerScriptStop',
+  'CreateReadEnvelope',
+  'ExecuteReadEnvelope',
+  'DiscardReadEnvelope',
+  'HandlerBatch',
+  'DebugBatchBegin',
+  'DebugBatchAnswers',
+  'DebugWait',
+  'SessionOpen',
+  'SessionClose',
+  'HandlerSession',
+  'AmdpDebugWait',
+]);
+
+/** What the hint is decided by: a tool's definition, or the parts of one. */
+export interface HintedDefinition {
+  readonly name: string;
+  readonly description: string;
+  readonly readOnlyHint?: true;
+}
+
+/** Whether a pattern of `list` matches the tool `name`. */
+export function namedByHintList(
+  name: string,
+  list: readonly ToolPattern[],
+): boolean {
+  return list.some((pattern) =>
+    pattern.isPrefix ? name.startsWith(pattern.tool) : name === pattern.tool,
+  );
+}
+
+/**
+ * Whether the tool `definition` is registered with `readOnlyHint`: with no
+ * list, its own mark, or its `[read-only]` tag where it is no ordered tool;
+ * with one, whether a pattern matches its name.
  */
 export function readOnlyHintOf(
-  definition: { readonly name: string; readonly readOnlyHint?: true },
+  definition: HintedDefinition,
   list: readonly ToolPattern[] | undefined,
 ): boolean {
-  if (list === undefined) return definition.readOnlyHint === true;
-  return list.some((pattern) =>
-    pattern.isPrefix
-      ? definition.name.startsWith(pattern.tool)
-      : definition.name === pattern.tool,
+  if (list !== undefined) return namedByHintList(definition.name, list);
+  return (
+    definition.readOnlyHint === true ||
+    (opensWithTag(definition.description, 'read-only') &&
+      !ORDERED_TOOLS.has(definition.name))
   );
 }
 
 /** The registration's `annotations` for `definition`: present only when the hint is. */
 export function readOnlyHintAnnotations(
-  definition: { readonly name: string; readonly readOnlyHint?: true },
+  definition: HintedDefinition,
   list: readonly ToolPattern[] | undefined,
 ): { readonly readOnlyHint: true } | undefined {
   return readOnlyHintOf(definition, list) ? { readOnlyHint: true } : undefined;
@@ -146,7 +195,7 @@ export const READ_ONLY_HINT_ROW: Parameter = {
   parse: readEntries,
   valueHint: '=<a,b>',
   section: 'OPTIONS',
-  help: 'Tools registered with the MCP annotation readOnlyHint (read-only on the ABAP system): Tool (GetClass), Prefix* (Get*) or * (all); tool names only, no values. none (YAML: []) marks no tool. Some clients then run the tool without asking and may retry it: do not list a tool that changes the system. Default (not given or blank): no tool.',
+  help: 'Tools registered with the MCP annotation readOnlyHint (read-only on the ABAP system): Tool (GetClass), Prefix* (Get*) or * (all); tool names only, no values. none (YAML: []) marks no tool. Some clients then run the tool without asking and may retry it: do not list a tool that changes the system. Default (not given or blank): the tools that only read, as their descriptions are tagged; never a tool that runs a script.',
 };
 
 /** The row's value as read: the entries, `[]` kept; `undefined` when no form gives one. */

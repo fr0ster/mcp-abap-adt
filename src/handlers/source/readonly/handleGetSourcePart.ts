@@ -30,7 +30,11 @@ import {
   toolDescription,
 } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
-import { cutSource, withLfLineEnds } from '../../../lib/handlers/sourceRange';
+import {
+  cutSource,
+  numberedLines,
+  withLfLineEnds,
+} from '../../../lib/handlers/sourceRange';
 import type { AnswerObject } from '../../../lib/json';
 import {
   addressFields,
@@ -405,7 +409,8 @@ function terseHead(
 
 /**
  * The parts at `detail: terse`: each part's head line, then its lines as SAP
- * holds them (LF line ends); an expanded handler's head, then each segment's
+ * holds them (LF line ends), each after its number in the include
+ * (`numberedLines`); an expanded handler's head, then each segment's
  * include and lines and its text, a gap as its `INCLUDE` and why; a target's
  * refusal as its index, code and words.
  */
@@ -417,7 +422,9 @@ function terseParts(
   const blocks: string[] = [];
   for (const part of parts) {
     if (part.kind === 'part') {
-      blocks.push(`${terseHead(part, object)}\n${part.text}`);
+      blocks.push(
+        `${terseHead(part, object)}\n${part.first_line === null ? part.text : numberedLines(part.text, part.first_line)}`,
+      );
       continue;
     }
     blocks.push(
@@ -426,7 +433,7 @@ function terseParts(
     for (const segment of part.segments) {
       if (segment.kind === 'source')
         blocks.push(
-          `## ${segment.include} ${segment.first_line}-${segment.last_line}\n${segment.text}`,
+          `## ${segment.include} ${segment.first_line}-${segment.last_line}\n${numberedLines(segment.text, segment.first_line)}`,
         );
       else
         blocks.push(

@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The description says what it finds, for which types of object, and that the script collects all the data and builds the table itself; `INCL`, `FUGR`, `TTYP`, `DTEL`, `DOMA` and `DDLS` are taken by these names beside `CLAS`, `INTF`, `PROG` and `FUNC`.
   - `examine-change.js` names the uses or their overview to read first, no longer the graph.
 
+- **The tools that only read carry `readOnlyHint` by default** (2026-12-20, owner), in core and compact, on every transport and on an exporter's registration. Codex and Claude Code run calls side by side only where a tool has it. Some clients also skip the approval prompt of such a tool and may send its call again after a disconnect, so the tools that write what the server keeps, batches, read envelopes, long sessions, the debugger's wait and the script-run tools have none. `--read-only-hint-actions` names other tools; `none` gives none, as before.
+
+- **A read of a part of code numbers its lines** (2026-12-20, owner). At `detail: terse`, the default, `GetSourcePart` and the reads of a method, form, event, function module or class definition, and compact `HandlerGetPartial`, put each line's number in its include before it (`5005: FORM …`), also in the segments of a handler read across includes; `GetProgramMain` and every source read given `start_line` or `end_line` (`GetInclude`, `GetProgram`, `GetClass`, …, compact `HandlerGet`) do for a range. A script that took the bare code from the `source` of a range reads the typed record where the tool has one, or the part at `detail: full`, or cuts the whole source. A line is cited and asked for by the number read, not counted from the head line. `detail: full` and a whole source are the bare code, as before; `UpdateSourcePart`'s description says that the numbers do not go into a diff.
+
 - **`GetObjectOutline` gives the sources with the parts view (`source_of`)** (2026-12-20), and compact `HandlerGetPartial` with it. `source_of` names element types; with `view: "parts"` the answer carries the whole source of each readable element of them as `parts`, as `GetSourcePart` answers it at `detail: full`, `target_index` being the index in `elements`; a refused element is in `part_errors`, and `source_refused` says why where none could be read. The call reads the outline, each include and each position once.
 
 - **A script may send many reads in one request** (2026-12-20, owner). `CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope` and `ListReadEnvelopes` are callable from a script, and the reads take `envelope_handle` there; in compact `HandlerBatch` is. The rules, the refusals and the limit of open envelopes are those the model has. An envelope belongs to the run: recording opens no session, and it is sent on the session key of its execute call, several side by side on different keys. In compact batch mode is the state of one session key. Nothing of it is shared with the model's session, another run or a sub-run, and what is open when the run ends is let go with nothing sent. The debugger batch stays closed to scripts.
@@ -3455,7 +3459,6 @@ Migration: [`docs/MIGRATION-16.0.md`](docs/MIGRATION-16.0.md).
   readers and the preview tool. The read-only half still reaches no write route —
   `compactCapabilitySplit` checks that against the import graph, not the intention.
 
-
 ### Fixed
 
 - **Hard mode could not start the server at all.** The integration harness spawned it
@@ -3473,7 +3476,6 @@ Migration: [`docs/MIGRATION-16.0.md`](docs/MIGRATION-16.0.md).
   examples listed `readonly,high,low (all handlers)`, so a reader who followed the
   documentation got a startup error. They now list `readonly,low` and say in one line
   that no value serves every handler at once.
-
 
 ## [14.0.1] - 2026-09-28
 
@@ -3515,7 +3517,6 @@ Migration: [`docs/MIGRATION-16.0.md`](docs/MIGRATION-16.0.md).
   literal, which closes over the startup context — the P1 from PR #240 review, in a
   new place. It builds a real `CompactReadOnlyHandlersGroup` now, so the per-request
   context reaches the handlers.
-
 
 ## [14.0.0] - 2026-09-28
 
@@ -3582,7 +3583,6 @@ Migration: [`docs/MIGRATION-14.0.md`](docs/MIGRATION-14.0.md).
 - **`binSmoke` covers the third bin.** It packs all five packages, installs the
   tarballs into an empty directory and runs both commands: `mcp-abap-adt --version`
   answers core's version and `mcp-abap-adt-compact --version` answers compact's.
-
 
 ## [13.1.0] - 2026-09-28
 
@@ -3947,7 +3947,6 @@ they arrived as success.
   true` and nothing else, so the `CheckPackage` refusal was invisible from the
   suite; all fifteen assertions in that file raise the handler's own payload now.
 
-
 ### Removed
 
 - **`fetchNodeStructure` from `@mcp-abap-adt/lib/utils`** — a deprecated stub that
@@ -4139,7 +4138,6 @@ Migration: [`docs/MIGRATION-12.0.md`](docs/MIGRATION-12.0.md).
   adt-clients adds arrives at the table, not as an unshaped answer at a call
   site.
 
-
 ### Added
 
 - **`DEBUG_RFC_WIRE` and `DEBUG_RFC_BODY_CHARS`** — the RFC wire can be asked
@@ -4174,7 +4172,6 @@ Migration: [`docs/MIGRATION-12.0.md`](docs/MIGRATION-12.0.md).
   ceiling, default 2000, `0` for the size alone and `Infinity` for all of it —
   so a body carrying a credential would still be logged. This is for a payload
   under suspicion, not for routine logging.
-
 
 ## [11.0.0] - 2026-09-21
 
@@ -4792,7 +4789,6 @@ Migration: [`docs/MIGRATION-12.0.md`](docs/MIGRATION-12.0.md).
   that every declared entry point exists after a build. Confirmed to fail
   against the 10.0.0 manifest before being committed alongside the fix.
 
-
 ## [10.0.0] - 2026-09-11
 
 ### Licence
@@ -4891,7 +4887,6 @@ are the same objects from the same code. If you were embedding, dropping
 `@mcp-abap-adt/core` is the point — it is what takes the AGPL server out of your
 dependency tree.
 
-
 ## [9.0.0] - 2026-09-03
 
 ### Licence
@@ -4905,7 +4900,6 @@ dependency tree.
   means passing on the same freedoms, source included.
 
   Copyright © 2025–2026 Oleksii Kyslytsia.
-
 
 ### Changed
 - **Migrated to `@mcp-abap-adt/adt-clients` `^10.1.0` and `@mcp-abap-adt/interfaces` `^13.1.0`** (from `^8.0.0` / `^11.3.0`), plus `auth-providers` `^1.2.0`, `auth-broker` `^1.0.8` and `connection` `^1.10.2`. Two adt-clients majors are crossed; no MCP tool was added, removed or renamed, and no tool schema changed.

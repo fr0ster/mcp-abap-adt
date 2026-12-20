@@ -3,7 +3,7 @@
  * "Behaviour"): the model's `tools/list` is exactly the set's tools in
  * `SCRIPT_MODEL_CEILING` — plus `UseProfile`, and `SessionOpen` and
  * `SessionClose` on Streamable HTTP — and no allow / deny entry adds or removes one; scripts
- * see the set under the ordinary allow / deny decision; no set hints a run tool; core
+ * see the set under the ordinary allow / deny decision; no set hints a run tool, only the reads; core
  * and core-ro, which carry no ceiling, are unchanged.
  *
  * Runs in `npm test`: stdio over an in-memory transport, Streamable HTTP on
@@ -64,6 +64,15 @@ const STDIO_CEILING = [
   'WriteScript',
 ];
 /** On Streamable HTTP the long session joins them. */
+/** What `tiny` hints: its tools that only read; no run, write, stop or switch. */
+const HINTED = [
+  'FindGuide',
+  'FindTool',
+  'GetScriptRun',
+  'ListResources',
+  'ReadGuide',
+  'ReadResource',
+];
 const HTTP_CEILING = [...STDIO_CEILING, 'SessionClose', 'SessionOpen'].sort();
 
 let standIn: AdtStandIn;
@@ -364,8 +373,11 @@ describe('tiny over stdio: the model sees the ceiling alone', () => {
   }
 
   it('neither hints a run tool: a script can run code under ro too', async () => {
-    assert.deepEqual(hinted(await stdioTools(tinyReadOnlyToolSet)), []);
-    assert.deepEqual(hinted(await stdioTools(tinyToolSet)), []);
+    assert.deepEqual(
+      hinted(await stdioTools(tinyReadOnlyToolSet)).sort(),
+      HINTED,
+    );
+    assert.deepEqual(hinted(await stdioTools(tinyToolSet)).sort(), HINTED);
   });
 });
 
@@ -392,10 +404,10 @@ describe('tiny over Streamable HTTP: the ceiling and the long session', () => {
     }
   }
 
-  it('tiny-http-ro hints none', async () => {
+  it('tiny-http-ro hints its reads alone', async () => {
     const served = await httpServed(tinyHttpReadOnlyToolSet);
     try {
-      assert.deepEqual(hinted(served.tools), []);
+      assert.deepEqual(hinted(served.tools).sort(), HINTED);
     } finally {
       await served.close();
     }

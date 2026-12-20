@@ -19,7 +19,9 @@
  * feed, and a carriage return before it belongs to the line end (SAP sends
  * CRLF; a read answers it as LF, `withLfLineEnds`). The lines are joined as the source joined them — the line ends
  * between them kept as they came — and the last one answered carries no
- * line end: neither its line feed nor its carriage return.
+ * line end: neither its line feed nor its carriage return. In a range's
+ * answer each line stands after its number in the source (`numberedLines`);
+ * its typed record (`structuredContent`) keeps the bare lines.
  */
 
 import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
@@ -160,8 +162,22 @@ export function withLfLineEnds(source: string): string {
 }
 
 /**
+ * `text` with each line's number in its include before it (`12: code`),
+ * `first` the number of its first line: what a range of a source read and a
+ * part read at `detail: terse` answer, so a line is cited and asked for by
+ * the number read, not counted. A whole source and a part at `full` are the
+ * bare lines.
+ */
+export function numberedLines(text: string, first: number): string {
+  return text
+    .split('\n')
+    .map((line, at) => `${first + at}: ${line}`)
+    .join('\n');
+}
+
+/**
  * A source read's answer: `call` sent once; on success its text, or the
- * lines `range` names (`answerOf` given the cut), or the refusal when the
+ * lines `range` names, numbered (`answerOf` given the cut), or the refusal when the
  * range lies outside the text. The answer is read inside `answer()`'s
  * boundary on both paths, so a throw there is answered as any other; SAP's
  * refusal and a throw of the call as `answer()` gives them. `answerOf` and
@@ -191,7 +207,7 @@ export async function answerSourceRead<R>(
       return cut.message;
     }
     structuredContent = structure?.(reading.raw, cut);
-    return answerOf(cut.text, cut);
+    return answerOf(numberedLines(cut.text, cut.start_line), cut);
   });
   if (outside !== undefined) return return_error(outside);
   return answered.isError || structuredContent === undefined

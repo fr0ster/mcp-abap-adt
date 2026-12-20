@@ -486,7 +486,14 @@ describe('granular reads: detail terse, the default', () => {
     return { answer, text };
   }
 
-  it('a method body: its head line — unit, include, lines, source_hash — then its lines; nothing else', async () => {
+  /** The lines `first`..`last` of a fixture, each after its number. */
+  const numbered = (name: string, first: number, last: number): string =>
+    lines(name, first, last)
+      .split('\n')
+      .map((line, at) => `${first + at}: ${line}`)
+      .join('\n');
+
+  it('a method body: its head line — unit, include, lines, source_hash — then its numbered lines; nothing else', async () => {
     const { answer, text } = await terse('GetMethodBody', {
       ...CLASS,
       method_name: 'PUB',
@@ -495,7 +502,7 @@ describe('granular reads: detail terse, the default', () => {
     const hash = sourceHash(fixture('zcl_main.abap.txt'));
     assert.equal(
       text,
-      `# CLAS/OM PUB ${CLASS_MAIN} 10-13 source_hash ${hash}\n${lines('zcl_main.abap.txt', 10, 13)}`,
+      `# CLAS/OM PUB ${CLASS_MAIN} 10-13 source_hash ${hash}\n${numbered('zcl_main.abap.txt', 10, 13)}`,
     );
     assert.deepEqual(answer.structuredContent, {
       answer: { kind: 'answer', detail: 'terse', data: { text } },
@@ -520,8 +527,12 @@ describe('granular reads: detail terse, the default', () => {
       start_line: 24,
       end_line: 25,
     });
-    const [head] = text.split('\n');
+    const [head, ...shown] = text.split('\n');
     assert.ok(head?.includes(`${PROGRAM} 24-25 of 5 source_hash `), head);
+    // Numbered as the include counts, not from the range or the unit.
+    assert.equal(shown.length, 2, text);
+    assert.ok(shown[0]?.startsWith('24: '), text);
+    assert.ok(shown[1]?.startsWith('25: '), text);
   });
 
   it('an event by occurrence names it; the main program its include', async () => {
@@ -541,6 +552,12 @@ describe('granular reads: detail terse, the default', () => {
       main.text.startsWith(`# PROG/P ZPROG ${PROGRAM} 1-2 of `),
       main.text,
     );
+    assert.ok(main.text.split('\n')[2]?.startsWith('2: '), main.text);
+    // The whole main source is bare: it may be written back as it is.
+    const whole = await terse('GetProgramMain', PROG);
+    const full = await call('GetProgramMain', PROG);
+    const { text: source } = JSON.parse(full.text);
+    assert.equal(whole.text.slice(whole.text.indexOf('\n') + 1), source);
   });
 
   it("GetSourcePart: a part per head line, a target's refusal on its own line", async () => {

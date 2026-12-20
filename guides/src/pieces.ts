@@ -243,6 +243,8 @@ export interface CallPiece {
   readonly value?: string;
   /** Only a script makes it: the model needs the script run for it. */
   readonly inScript?: true;
+  /** It only serves the others: alone it reaches no goal. */
+  readonly beside?: true;
 }
 
 /** Every piece of one set. */

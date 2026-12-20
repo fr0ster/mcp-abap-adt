@@ -59,10 +59,12 @@ import { ABAPGIT_REPOS_COLLECTION } from '../../../src/lib/abapGit/availability'
 import { parseDeniedEntry } from '../../../src/lib/access/deniedActions';
 import { toolProfileOf } from '../../../src/lib/access/toolProfile';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
+import { communicationBatch } from '../../../src/lib/batch/tools';
 import { BaseHandlerGroup } from '../../../src/lib/handlers/base/BaseHandlerGroup';
 import {
   defineTool,
   type HandlerEntry,
+  type ToolArgs,
 } from '../../../src/lib/handlers/interfaces';
 import { registerFreshConnectionFactory } from '../../../src/lib/packageSessions';
 import { renderInstruction } from '../../../src/lib/prompts/instruction';
@@ -167,6 +169,9 @@ const LOCKED: readonly string[] = [
   '<lock_handle of the settings>',
 ];
 
+/** The envelope the walk's own call opened. */
+const ENVELOPE = '<envelope_handle>';
+
 const WHERE_USED =
   'read-where-used-list-structure--01-informationsystem-usagereferences';
 
@@ -186,26 +191,49 @@ const withTexts = (args: Example, of: (text: string) => string): JsonObject =>
 interface Answered {
   uri?: string;
   lock?: string;
+  envelope?: string;
 }
 
 /** `args` with each placeholder filled, at any depth. */
-const filled = (args: Example, { uri, lock }: Answered): JsonObject =>
+const filled = (args: Example, { uri, lock, envelope }: Answered): JsonObject =>
   withTexts(args, (text) => {
     if (!isPlaceholder(text)) return text;
     const given = WRITTEN.includes(text)
       ? uri
       : LOCKED.includes(text)
         ? lock
-        : VALUES.get(text);
+        : text === ENVELOPE
+          ? envelope
+          : VALUES.get(text);
     assert.ok(given !== undefined, `no value for ${text}`);
     return given;
   });
+
+/** Whether a call opens or ends the debugger's own batch. */
+const debugBatch = (
+  name: string,
+  { action }: ToolArgs,
+  step: 'begin' | 'end',
+): boolean =>
+  name === (step === 'begin' ? 'DebugBatchBegin' : 'DebugBatchEnd') ||
+  (name === 'HandlerDebugBatch' && action === step);
+
+/** Whether a call goes to its own handler: where-used, and what a batch does in the instance. */
+const real = (name: string, args: ToolArgs): boolean =>
+  name === 'GetWhereUsed' ||
+  args.action === 'where_used' ||
+  name === 'ExecuteReadEnvelope' ||
+  (name === 'HandlerBatch' && args.action !== 'answers') ||
+  debugBatch(name, args, 'end');
 
 /**
  * A group with a stand-in for every handler that works on SAP: it answers at
  * once. The tools of the server alone — the store, the script runs — stay,
  * and so does where-used, which the script of an example reads: it answers
- * from a recorded body ({@link recorded}). A lock is held in the instance
+ * from a recorded body ({@link recorded}). A batch is the
+ * instance's: it is opened and ended for real, with nothing recorded, so the
+ * answers by number stand in; the debugger's is opened with no program
+ * stopped. `batchInProfiles.test.ts` records reads into one. A lock is held in the instance
  * and answered by its handle, as the lock tool's own is; a debugger tool
  * answers the handle of the state it works on.
  * The set's access reaches a `BaseHandlerGroup` alone, so it is one.
@@ -220,26 +248,32 @@ class StandInGroup extends BaseHandlerGroup {
 
   getHandlers(): HandlerEntry[] {
     return this.group.getHandlers().map((entry) => {
-      if (entry.connectionless === true) return entry;
       const { name } = entry.toolDefinition;
-      const { call } = defineTool(entry.toolDefinition, async (context) => {
-        const answer: { lock_handle?: string; state_handle?: string } = {};
-        if (name === 'HandlerLock') {
-          answer.lock_handle = randomBytes(20).toString('hex').toUpperCase();
-          context.heldLocks?.hold(answer.lock_handle);
-        }
-        if (name.includes('Debug') && context.state !== undefined) {
-          answer.state_handle = context.state.handle;
-        }
-        const text = JSON.stringify(answer);
-        return { isError: false, content: [{ type: 'text' as const, text }] };
-      });
+      if (entry.connectionless === true && name !== 'DebugBatchAnswers') {
+        return entry;
+      }
+      const { call } = defineTool(
+        entry.toolDefinition,
+        async (context, args) => {
+          const answer: { lock_handle?: string; state_handle?: string } = {};
+          if (name === 'HandlerLock') {
+            answer.lock_handle = randomBytes(20).toString('hex').toUpperCase();
+            context.heldLocks?.hold(answer.lock_handle);
+          }
+          if (debugBatch(name, args, 'begin')) {
+            context.batch?.begin('debugger', communicationBatch());
+          }
+          if (name.includes('Debug') && context.state !== undefined) {
+            answer.state_handle = context.state.handle;
+          }
+          const text = JSON.stringify(answer);
+          return { isError: false, content: [{ type: 'text' as const, text }] };
+        },
+      );
       return {
         ...entry,
         call: (context, args) =>
-          name === 'GetWhereUsed' || args.action === 'where_used'
-            ? entry.call(context, args)
-            : call(context, args),
+          real(name, args) ? entry.call(context, args) : call(context, args),
       };
     });
   }
@@ -364,6 +398,7 @@ async function started(
     }),
     systemType,
     connection,
+    batches: true,
   });
   registerFreshConnectionFactory(connection, async () => recorded());
   const client = await clientOf(server);
@@ -518,7 +553,8 @@ async function faultsOf(
     const onState = 'state_handle' in given;
     const starter = onState ? start : null;
     if (onState && inScript === true) assert.ok(starter, 'a debugger starts');
-    if (tool.includes('Debug') && !onState) start = { tool, args: given };
+    if (tool.includes('Debug') && !tool.includes('Batch') && !onState)
+      start = { tool, args: given };
     const runs = inScript === true || RUN_TOOLS.includes(tool);
     const call = () =>
       inScript === true
@@ -544,6 +580,9 @@ async function faultsOf(
     }
     if (typeof answer.payload.uri === 'string') {
       answered.uri ??= answer.payload.uri;
+    }
+    if (typeof answer.payload.envelope_handle === 'string') {
+      answered.envelope = answer.payload.envelope_handle;
     }
   }
   return faults;
@@ -571,7 +610,7 @@ describe('every use case, walked on a server of the profile it names', () => {
     }
     assert.deepEqual(
       [...held].sort(),
-      [...VALUES.keys(), ...WRITTEN, ...LOCKED].sort(),
+      [...VALUES.keys(), ...WRITTEN, ...LOCKED, ENVELOPE].sort(),
     );
   });
 

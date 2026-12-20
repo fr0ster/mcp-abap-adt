@@ -25,6 +25,8 @@ export interface UseCaseCall {
   readonly args: JsonObject;
   /** A script makes the call: the model only runs the script, so the profile grants nothing for it. */
   readonly inScript?: true;
+  /** The call only serves the others, as a batch they are sent in: alone it reaches no goal, so no prompt is offered for it. */
+  readonly beside?: true;
   /** The variant of the goal the call belongs to; absent, every one. */
   readonly when?: string;
   /** The one kind of system the call is for; absent, both. */

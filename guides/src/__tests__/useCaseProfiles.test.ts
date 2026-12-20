@@ -264,11 +264,13 @@ describe('the shipped use cases', () => {
     }
   }
 
-  /** What its server gives a call beside the connection: the debugger, the held locks, abapGit's admission, the resource store. */
+  /** What its server gives a call beside the connection: the debugger, the held locks, the batches, abapGit's admission, the resource store. */
   const beside = (tool: string): boolean =>
     tool === 'WriteResource' ||
     tool === 'WriteScript' ||
     tool.includes('Debug') ||
+    tool.includes('ReadEnvelope') ||
+    tool === 'HandlerBatch' ||
     tool.includes('AbapGit') ||
     tool === 'HandlerLock';
 

@@ -811,10 +811,10 @@ Five are shipped:
 | Profile | For | Tools, core | Tools, compact |
 |---|---|---|---|
 | `tiny` (default) | any work, done by scripts | 13, 26 KB (`rw`: 13, 34 KB) | 13, 26 KB (`rw`: 13, 34 KB) |
-| `analysis` | understanding code and data | 70, 113 KB (`rw`: 70, 121 KB) | 22, 63 KB (`rw`: 22, 71 KB) |
-| `development` | writing, testing and correcting code | 95, 149 KB (`rw`: 145, 246 KB) | 33, 87 KB (`rw`: 39, 124 KB) |
-| `support` | finding a fault | 62, 107 KB (`rw`: 62, 114 KB) | 31, 75 KB (`rw`: 31, 83 KB) |
-| `full` | a client that chooses among all tools itself | 203, 290 KB (`rw`: 320, 461 KB) | 45, 120 KB (`rw`: 53, 174 KB) |
+| `analysis` | understanding code and data | 75, 126 KB (`rw`: 75, 134 KB) | 23, 69 KB (`rw`: 23, 76 KB) |
+| `development` | writing, testing and correcting code | 103, 166 KB (`rw`: 153, 264 KB) | 35, 95 KB (`rw`: 41, 135 KB) |
+| `support` | finding a fault | 70, 120 KB (`rw`: 70, 128 KB) | 33, 83 KB (`rw`: 33, 91 KB) |
+| `full` | a client that chooses among all tools itself | 203, 290 KB (`rw`: 320, 462 KB) | 45, 120 KB (`rw`: 53, 174 KB) |
 
 Each cell is the number of tools and the size of the list the client reads at the start, for `--set ro` and then for
 `--set rw`. Measured on 2026-12-20 on the built 26.6.0 servers: the UTF-8 bytes of the `tools` array of the `tools/list` answer alone,

@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The batches and the description of a list of names are in the profiles** (2026-12-20, owner). `analysis`, `development` and `support` list the batch read: `CreateReadEnvelope`, `ExecuteReadEnvelope`, `ListReadEnvelopes` and `DiscardReadEnvelope`, on compact `HandlerBatch`. The reads it takes say so in their descriptions there. The three also list `DescribeByList`, on compact `HandlerRepository` `describe`. `development` and `support` list the debugger's own batch, `DebugBatchBegin`, `DebugBatchEnd` and `DebugBatchAnswers`, on compact `HandlerDebugBatch`. `tiny` is unchanged. A batch tool alone lists no prompt of a use case.
+
 - **A change of a stored text checks the place first** (2026-12-20). Before anything is discarded, the prompts have the model check that the store takes a text of that kind in the old one's scope; where it does not, nothing is discarded and the user is told.
 
 - **The prompts that have a document of your own written: the example works, and nothing is lost by a change** (2026-12-20).

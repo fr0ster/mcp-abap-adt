@@ -169,9 +169,11 @@ function callPieces(
     const grant = grantOf(family, useCase, call);
     const { tool } = call;
     const value = grant === tool ? {} : { value: grant.slice(tool.length + 1) };
-    if (call.inScript !== true) pieces.set(grant, { tool, ...value });
+    const beside = call.beside === true ? { beside: call.beside } : {};
+    if (call.inScript !== true)
+      pieces.set(grant, { tool, ...value, ...beside });
     else if (!pieces.has(grant)) {
-      pieces.set(grant, { tool, ...value, inScript: true });
+      pieces.set(grant, { tool, ...value, inScript: true, ...beside });
     }
   }
   return pieces;

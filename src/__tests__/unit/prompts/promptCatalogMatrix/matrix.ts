@@ -807,6 +807,8 @@ function goalServed(view: ProviderView, name: string): boolean {
   const family = FAMILIES[set];
   const runs = callable(view, 'model', runToolOf(view.setKind));
   return useCase[set].some((call) => {
+    // A batch alone reaches no goal.
+    if (call.beside === true) return false;
     const grant = grantOf(family, useCase, call);
     if (
       needed !== undefined &&

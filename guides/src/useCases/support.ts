@@ -8,9 +8,13 @@
 import { COMPACT_ACTIVATE_ROUTES as ADT_CODES } from '@mcp-abap-adt/lib/compact-shared';
 import {
   CLASS_MAIN,
+  COMPACT_BATCH_READ,
   COMPACT_DEBUG,
+  COMPACT_DESCRIBE,
   COMPACT_DUMPS,
+  CORE_BATCH_READ,
   CORE_DEBUG,
+  CORE_DESCRIBE,
   CORE_DUMPS,
 } from './calls.js';
 import type { DescribedArgument, UseCase, UseCaseCall } from './types.js';
@@ -23,7 +27,7 @@ const PURPOSE: DescribedArgument = {
   required: false,
 };
 
-/** The code a fault leads to: found, outlined, and read by its part or whole. */
+/** The code a fault leads to: found, outlined, and read by its part or whole, several objects at once. */
 const CORE_CODE: readonly UseCaseCall[] = [
   { tool: 'SearchObject', args: { object_name: 'ZDEMO*' } },
   {
@@ -40,6 +44,8 @@ const CORE_CODE: readonly UseCaseCall[] = [
   },
   { tool: 'GetClass', args: { class_name: 'ZCL_DEMO' } },
   { tool: 'GetLocalTypes', args: { class_name: 'ZCL_DEMO' } },
+  CORE_DESCRIBE,
+  ...CORE_BATCH_READ,
 ];
 const COMPACT_CODE: readonly UseCaseCall[] = [
   {
@@ -58,6 +64,8 @@ const COMPACT_CODE: readonly UseCaseCall[] = [
     tool: 'HandlerGet',
     args: { object_type: 'LOCAL_TYPES', class_name: 'ZCL_DEMO' },
   },
+  COMPACT_DESCRIBE,
+  ...COMPACT_BATCH_READ,
 ];
 
 /** The same for a report and a function module. */

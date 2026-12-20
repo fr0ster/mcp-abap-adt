@@ -347,6 +347,14 @@ describe('a use case’s prompt', () => {
         'HandlerSystem.package_tree',
         'HandlerSystem.where_used',
       ],
+      // A batch alone reaches no goal.
+      ['analysis-explain-development', 'GetClass', 'CreateReadEnvelope'],
+      [
+        'analysis-explain-development',
+        'HandlerGet.CLASS',
+        'HandlerBatch.begin',
+      ],
+      ['development-build-data-model', 'UpdateTable', 'ExecuteReadEnvelope'],
       ['development-test-code', 'RunAbapUnit', 'GetClass'],
       ['development-test-code', 'HandlerUnitTestRun', 'HandlerGet.CLASS'],
       ['development-write-code', 'UpdateClass', 'GetClass'],

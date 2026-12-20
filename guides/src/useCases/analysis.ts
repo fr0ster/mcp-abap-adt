@@ -9,6 +9,12 @@ import {
   COMPACT_SOURCE_PART_ADT_TYPES,
   type TableMainOf,
 } from '@mcp-abap-adt/lib/compact-shared';
+import {
+  COMPACT_BATCH_READ,
+  COMPACT_DESCRIBE,
+  CORE_BATCH_READ,
+  CORE_DESCRIBE,
+} from './calls.js';
 import type { UseCase } from './types.js';
 
 /** The codes of a class and of a program, as an outline and an include list take them. */
@@ -262,6 +268,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           enhancement_spot: 'ZDEMO_SPOT',
         },
       },
+      ...CORE_BATCH_READ,
     ],
     compact: [
       {
@@ -491,6 +498,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           enhancement_spot: 'ZDEMO_SPOT',
         },
       },
+      ...COMPACT_BATCH_READ,
     ],
   },
   {
@@ -798,6 +806,8 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         tool: 'GetLocalTestClass',
         args: { class_name: 'ZCL_DEMO', version: 'inactive' },
       },
+      CORE_DESCRIBE,
+      ...CORE_BATCH_READ,
     ],
     compact: [
       {
@@ -1113,6 +1123,8 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           version: 'inactive',
         },
       },
+      COMPACT_DESCRIBE,
+      ...COMPACT_BATCH_READ,
     ],
   },
 
@@ -1283,6 +1295,8 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_type: 'program',
         },
       },
+      CORE_DESCRIBE,
+      ...CORE_BATCH_READ,
     ],
     compact: [
       {
@@ -1424,6 +1438,8 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_type: 'program',
         },
       },
+      COMPACT_DESCRIBE,
+      ...COMPACT_BATCH_READ,
     ],
   },
   {
@@ -1536,6 +1552,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           include_name: 'ZDEMO_F01',
         },
       },
+      ...CORE_BATCH_READ,
     ],
     compact: [
       {
@@ -1618,6 +1635,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           include_name: 'ZDEMO_F01',
         },
       },
+      ...COMPACT_BATCH_READ,
     ],
   },
   {
@@ -1764,6 +1782,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         tool: 'GetInclude',
         args: { include_name: 'ZDEMO_F01' },
       },
+      ...CORE_BATCH_READ,
     ],
     compact: [
       {
@@ -1892,6 +1911,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
         tool: 'HandlerGet',
         args: { object_type: 'INCLUDE', include_name: 'ZDEMO_F01' },
       },
+      ...COMPACT_BATCH_READ,
     ],
   },
   {
@@ -1984,6 +2004,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           ],
         },
       },
+      ...CORE_BATCH_READ,
     ],
     compact: [
       {
@@ -2046,6 +2067,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           list: 'METHODS',
         },
       },
+      ...COMPACT_BATCH_READ,
     ],
   },
   {
@@ -2154,6 +2176,8 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           ],
         },
       },
+      CORE_DESCRIBE,
+      ...CORE_BATCH_READ,
     ],
     compact: [
       {
@@ -2225,6 +2249,8 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_type: 'class',
         },
       },
+      COMPACT_DESCRIBE,
+      ...COMPACT_BATCH_READ,
     ],
   },
   {
@@ -2322,6 +2348,8 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_name: 'CL_OTHER',
         },
       },
+      CORE_DESCRIBE,
+      ...CORE_BATCH_READ,
     ],
     compact: [
       {
@@ -2407,6 +2435,8 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_name: 'CL_OTHER',
         },
       },
+      COMPACT_DESCRIBE,
+      ...COMPACT_BATCH_READ,
     ],
   },
   {
@@ -2522,6 +2552,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           content_uri: '<content_uri from the list>',
         },
       },
+      ...CORE_BATCH_READ,
     ],
     compact: [
       {
@@ -2608,6 +2639,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
           object_name: 'ZDEMO_ACCESS',
         },
       },
+      ...COMPACT_BATCH_READ,
     ],
   },
   {

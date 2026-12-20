@@ -19,7 +19,7 @@ model is listed the tools is the profile's; a script reaches them under every pr
 ```bash
 mcp-abap-adt --profile support --mcp=<destination> --system-type=<onprem|cloud>                # the tools for finding a fault
 mcp-abap-adt --profile full --mcp=<destination> --system-type=<onprem|cloud>                   # every tool of the set, the debugger among them
-mcp-abap-adt-compact --profile support --mcp=<destination> --system-type=<onprem|cloud>        # compact: the four debugger tools; HandlerDebugBatch needs full
+mcp-abap-adt-compact --profile support --mcp=<destination> --system-type=<onprem|cloud>        # compact: the four debugger tools and HandlerDebugBatch
 ```
 
 In user mode a breakpoint catches every request of the request user — the connected SAP user unless another is named

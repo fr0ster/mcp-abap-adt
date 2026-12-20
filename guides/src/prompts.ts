@@ -418,8 +418,8 @@ function ownScriptsPrompt(
 }
 
 /**
- * Whether one of `calls` can be made with `profile` in use: by the model,
- * or by a script where the model has the script run. Where another profile
+ * Whether one of `calls` that reach a goal can be made with `profile` in
+ * use: by the model, or by a script where the model has the script run. Where another profile
  * is in use, the model's tools are those after the switch; a script's are
  * the launch's whatever the profile.
  */
@@ -436,8 +436,9 @@ function callReached(
   const scripts = byModel({ tool: runToolOf(view.setKind) });
   return calls.some(
     (call) =>
-      (call.inScript !== true && byModel(call)) ||
-      (scripts && toolServed(view, call, 'script')),
+      call.beside !== true &&
+      ((call.inScript !== true && byModel(call)) ||
+        (scripts && toolServed(view, call, 'script'))),
   );
 }
 

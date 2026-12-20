@@ -10,9 +10,13 @@
 import { COMPACT_ACTIVATE_ROUTES as ADT_CODES } from '@mcp-abap-adt/lib/compact-shared';
 import {
   CLASS_MAIN,
+  COMPACT_BATCH_READ,
   COMPACT_DEBUG,
+  COMPACT_DESCRIBE,
   COMPACT_DUMPS,
+  CORE_BATCH_READ,
   CORE_DEBUG,
+  CORE_DESCRIBE,
   CORE_DUMPS,
 } from './calls.js';
 import type { DescribedArgument, UseCase, UseCaseCall } from './types.js';
@@ -342,6 +346,8 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       ...CORE_DUMPS,
       ...CORE_DEBUG,
       ...CORE_TRANSPORT,
+      CORE_DESCRIBE,
+      ...CORE_BATCH_READ,
     ],
     compact: [
       {
@@ -741,6 +747,8 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       ...COMPACT_DUMPS,
       ...COMPACT_DEBUG,
       ...COMPACT_TRANSPORT,
+      COMPACT_DESCRIBE,
+      ...COMPACT_BATCH_READ,
     ],
   },
   {
@@ -927,6 +935,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       ...CORE_TRANSPORT,
+      ...CORE_BATCH_READ,
     ],
     compact: [
       {
@@ -1139,6 +1148,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       },
       ACTIVATION_RESULT,
       ...COMPACT_TRANSPORT,
+      ...COMPACT_BATCH_READ,
     ],
   },
   {
@@ -1347,6 +1357,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       ...CORE_DUMPS,
       ...CORE_DEBUG,
       ...CORE_TRANSPORT,
+      ...CORE_BATCH_READ,
     ],
     compact: [
       {
@@ -1589,6 +1600,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       ...COMPACT_DUMPS,
       ...COMPACT_DEBUG,
       ...COMPACT_TRANSPORT,
+      ...COMPACT_BATCH_READ,
     ],
   },
   {
@@ -1960,6 +1972,8 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         },
       },
       ...CORE_TRANSPORT,
+      CORE_DESCRIBE,
+      ...CORE_BATCH_READ,
     ],
     compact: [
       {
@@ -2098,6 +2112,8 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       },
       ACTIVATION_RESULT,
       ...COMPACT_TRANSPORT,
+      COMPACT_DESCRIBE,
+      ...COMPACT_BATCH_READ,
     ],
   },
   {
@@ -2199,6 +2215,8 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         tool: 'GetWhereUsed',
         args: { object_name: 'ZCL_DEMO', object_type: 'class' },
       },
+      CORE_DESCRIBE,
+      ...CORE_BATCH_READ,
     ],
     compact: [
       {
@@ -2282,6 +2300,8 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
           object_type: 'class',
         },
       },
+      COMPACT_DESCRIBE,
+      ...COMPACT_BATCH_READ,
     ],
   },
   {

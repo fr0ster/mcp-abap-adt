@@ -8,6 +8,8 @@
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { BaseMcpServer } from '../../../embeddable/BaseMcpServer';
 import type { IBackgroundRuns } from '../../../lib/backgroundRuns/contract';
+import { InstanceBatch } from '../../../lib/batch/InstanceBatch';
+import { InstanceEnvelopes } from '../../../lib/batch/InstanceEnvelopes';
 import { noopLogger } from '../../../lib/handlerLogger';
 import type { IHandlersRegistry } from '../../../lib/handlers/interfaces';
 import {
@@ -90,6 +92,8 @@ export class ProviderServer extends BaseMcpServer {
   constructor(options: {
     readonly registry: IHandlersRegistry;
     readonly owner?: ScriptRunOwner | undefined;
+    /** Whether it keeps batches and read envelopes, as the hosts' instances do. */
+    readonly batches?: true | undefined;
     readonly backgroundRuns?: IBackgroundRuns | undefined;
     readonly providers?: readonly ResourceProvider[] | undefined;
     readonly connection?: IAbapConnection | undefined;
@@ -118,6 +122,12 @@ export class ProviderServer extends BaseMcpServer {
         ? { systemTypeFromEnvironment: false }
         : { systemType }),
       ...(options.owner !== undefined ? { scriptRunOwner: options.owner } : {}),
+      ...(options.batches === true
+        ? {
+            batch: new InstanceBatch({ keepRawParts: false }),
+            envelopes: new InstanceEnvelopes({ keepRawParts: false }),
+          }
+        : {}),
       ...(options.backgroundRuns !== undefined
         ? { backgroundRuns: options.backgroundRuns }
         : {}),

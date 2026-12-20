@@ -4,7 +4,7 @@ Container files for the server. One image per server variant: the Dockerfile's b
 `VARIANT` (the package's name without its scope — `core`, `compact`, `http`,
 `compact-http`) chooses the package, and the
 image runs its binary. What a container serves is its arguments, or its variables: `--set=ro|rw`
-(`MCP_SET`, default `ro`) and `--profile=tiny|full` (`MCP_PROFILE`, default `tiny`);
+(`MCP_SET`, default `ro`) and `--profile=<name>` (`MCP_PROFILE`, default `tiny`);
 `--set=rw --profile=full` is every tool. The images install the
 **published package from npm** — nothing of the repository is built or copied into them — and are
 not published anywhere: build the one you need. The full guide is

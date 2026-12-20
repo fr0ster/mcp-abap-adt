@@ -41,7 +41,7 @@ each of them serves.
   tools of another profile. It reaches the other tools of the set from a script.
 - On Node 22.0 to 22.12 and in a portable build no script runs are served. The model then has only
   `FindGuide`, `FindTool`, `ReadGuide`, `ListResources`, `ReadResource` and `UseProfile` (over HTTP also the long
-  session), and reaches SAP only after `UseProfile`: start there with a kind of work or with `--profile full`.
+  session; with `--guides=off` or `UseProfile` denied fewer still), and reaches SAP only after `UseProfile`: start there with a kind of work or with `--profile full`.
 
 The server says so at its start:
 
@@ -265,7 +265,7 @@ does not name the extension. See [Script runs](user-guide/SCRIPT_RUNS.md#a-run-a
 The nine operation prompts — `create`, `get`, `update`, `delete`, `activate`, `check`, `unit_test`, `where_used`,
 `transport`, each the start of one tool's work — are no longer listed by default. A binary lists only the prompts that
 run a script or state a goal (the guides' prompt catalog: the goals', the workarounds' and the scripts' prompts), and `prompts/get` answers an operation prompt as any unknown prompt. With `--guides=off` as well, only
-`choose-profile` and the prompts you stored are listed. A client's slash commands such as `/abap:get (MCP)` are gone
+the prompts you stored and, where `UseProfile` is served, `choose-profile` are listed. A client's slash commands such as `/abap:get (MCP)` are gone
 until you turn them back on.
 
 - **To get them back**, start with `--tool-prompts=on` (`MCP_TOOL_PROMPTS=true`, YAML `tool-prompts.enabled: true`):

@@ -54,7 +54,11 @@ import {
 } from '../../../lib/toolSet';
 import { clientTransport } from '../../helpers/clientTransport';
 import { OWN_GUIDE, ownProfile, ownPrompt } from '../../helpers/ownDocuments';
-import { pageBlock, pageExample } from '../../helpers/ownDocumentsPage';
+import {
+  pageBlock,
+  pageExample,
+  pageSteps,
+} from '../../helpers/ownDocumentsPage';
 
 const compactToolSets = compactToolSetsOf({
   readOnly: compactReadOnlyEntries,
@@ -2091,7 +2095,6 @@ describe('the examples of OWN_PROFILES_PROMPTS_GUIDES.md', () => {
           const callShown = z
             .object({
               kind: z.string(),
-              scope: z.string(),
               text: z.string(),
             })
             .strict()
@@ -2200,5 +2203,251 @@ describe('the examples of OWN_PROFILES_PROMPTS_GUIDES.md', () => {
         .replace('<uri>', uri)
         .replace('<file>', file),
     );
+  });
+
+  /** Does the steps the page numbers after `mark`, in its order: each action is tied to the words of its step. */
+  async function followed(
+    mark: string,
+    actions: readonly (readonly [words: string, act: () => Promise<void>])[],
+  ): Promise<void> {
+    assert.deepEqual(
+      pageSteps(mark),
+      actions.map(([words]) => words),
+    );
+    for (const [, act] of actions) await act();
+  }
+
+  const naming = (guide: string): string =>
+    pageExample('prompt', 'core').replace(
+      'mcp-abap://guide/tools/class-interface',
+      guide,
+    );
+
+  /** A started server with the page's documents stored, the prompt naming the stored guide, and the means to change them. */
+  async function withDocuments(): Promise<{
+    readonly server: Started;
+    readonly profile: string;
+    readonly guide: string;
+    readonly prompt: string;
+    readonly store: (kind: string, text: string) => Promise<string>;
+    readonly discard: (uri: string) => Promise<void>;
+    readonly inUse: (uri: string) => Promise<void>;
+    readonly textOf: (uri: string) => Promise<string>;
+  }> {
+    const server = await started('stdio');
+    const by = await session('stdio', server);
+    const store = (kind: string, text: string) =>
+      written(by, text, 'global', kind);
+    const profile = await store('profile', pageExample('profile', 'core'));
+    const guide = await store('guide', pageExample('guide', 'core'));
+    return {
+      server,
+      profile,
+      guide,
+      prompt: await store('prompt', naming(guide)),
+      store,
+      discard: async (uri) => {
+        const answer = await by.call('DiscardResource', { uri });
+        assert.equal(answer.isError, false, answer.text);
+      },
+      inUse: async (uri) => {
+        const answer = await by.call('DiscardResource', { uri });
+        assert.ok(answer.text.includes('resource_in_use'), answer.text);
+        assert.ok(answer.text.includes(PROMPT), answer.text);
+      },
+      textOf: async (uri) => {
+        const answer = await by.call('ReadResource', { uri });
+        assert.equal(answer.isError, false, answer.text);
+        return z.object({ text: z.string() }).parse(JSON.parse(answer.text))
+          .text;
+      },
+    };
+  }
+
+  it('a start a faulty profile stops is brought back by the steps of the page', async () => {
+    const example = pageExample('profile', 'core');
+    const profile = await kept(example.replace('- GetClass', '- GetClas'));
+    const prompt = await kept(pageExample('prompt', 'core'), 'prompt');
+    const aside = path.join(root, 'aside.json');
+    const selected = [`--profile=${PROFILE}`];
+    assert.ok((await refused('stdio', selected)).includes(profile.file));
+    let server: Started | undefined;
+    try {
+      await followed('To get past a faulty profile:', [
+        [
+          'Move the file named out of the directory.',
+          async () =>
+            fs.renameSync(profile.file, path.join(root, 'faulty.json')),
+        ],
+        [
+          'Start with a profile that is there, for example `--profile tiny`.',
+          async () => {
+            const line = await refused('stdio', ['--profile=tiny']);
+            assert.ok(line.includes(prompt.file), line);
+          },
+        ],
+        [
+          'If the start now names a global prompt that needs the missing profile, move the file of that prompt out too, and start again.',
+          async () => {
+            fs.renameSync(prompt.file, aside);
+            assert.ok((await refused('stdio', selected)).includes(PROFILE));
+            server = await started('stdio', ['--profile=tiny']);
+          },
+        ],
+        [
+          'Store the corrected profile under its former name.',
+          async () => {
+            assert.ok(server !== undefined);
+            await written(await session('stdio', server), example, 'global');
+          },
+        ],
+        [
+          'Move the files of the prompts back.',
+          async () => {
+            assert.ok(server !== undefined);
+            fs.renameSync(aside, prompt.file);
+            assert.ok((await promptNames(server.client)).includes(PROMPT));
+          },
+        ],
+      ]);
+    } finally {
+      await server?.stop();
+    }
+    const again = await started('stdio', selected);
+    try {
+      assert.ok((await promptNames(again.client)).includes(PROMPT));
+    } finally {
+      await again.stop();
+    }
+  });
+
+  it('a guide and a profile with a new name are replaced by the steps of the page', async () => {
+    for (const kind of ['guide', 'profile'] as const) {
+      const { server, store, discard, inUse, textOf, ...uris } =
+        await withDocuments();
+      const old = uris[kind];
+      let prompt = uris.prompt;
+      let next = '';
+      let text = '';
+      try {
+        await followed('**A guide, or a profile that gets a new name**', [
+          [
+            'Write the changed document. The answer gives its new URI.',
+            async () => {
+              next = await store(
+                kind,
+                pageExample(kind, 'core').replace(
+                  `name: ${PROFILE}`,
+                  `name: ${PROFILE}-2`,
+                ),
+              );
+              await inUse(old);
+            },
+          ],
+          [
+            'Read each prompt that names the old one, and discard that prompt.',
+            async () => {
+              text = await textOf(prompt);
+              await discard(prompt);
+            },
+          ],
+          [
+            'Write each prompt again with the new URI or the new name.',
+            async () => {
+              const changed =
+                kind === 'guide'
+                  ? text.replace(old, next)
+                  : text.replace(
+                      `profile: ${PROFILE}`,
+                      `profile: ${PROFILE}-2`,
+                    );
+              assert.notEqual(changed, text);
+              prompt = await store('prompt', changed);
+            },
+          ],
+          ['Discard the old document.', () => discard(old)],
+        ]);
+        assert.ok((await promptNames(server.client)).includes(PROMPT));
+        await discard(prompt);
+        await discard(next);
+        await discard(uris[kind === 'guide' ? 'profile' : 'guide']);
+      } finally {
+        await server.stop();
+      }
+    }
+  });
+
+  it('a profile that keeps its name is replaced by the steps of the page', async () => {
+    const { server, store, discard, inUse, textOf, profile, prompt } =
+      await withDocuments();
+    let text = '';
+    try {
+      await inUse(profile);
+      await followed('**A profile that keeps its name**', [
+        [
+          'Read each prompt that names it, and discard that prompt.',
+          async () => {
+            text = await textOf(prompt);
+            await discard(prompt);
+          },
+        ],
+        ['Discard the old profile.', () => discard(profile)],
+        [
+          'Write the changed profile.',
+          async () => {
+            await store(
+              'profile',
+              `${pageExample('profile', 'core')}  - GetProgram\n`,
+            );
+          },
+        ],
+        [
+          'Write each prompt again as it was.',
+          async () => {
+            await store('prompt', text);
+          },
+        ],
+      ]);
+      assert.ok((await promptNames(server.client)).includes(PROMPT));
+    } finally {
+      await server.stop();
+    }
+  });
+
+  it('without a directory the call of the page keeps a document for the session, and `global` is refused', async () => {
+    delete process.env.MCP_RESOURCE_DIR;
+    const server = await started('http');
+    try {
+      const opened = await call(server.client, 'SessionOpen', {});
+      const { state_handle } = z
+        .object({ state_handle: z.string() })
+        .parse(JSON.parse(opened.text));
+      const shown = JSON.parse(pageBlock('## Store it'));
+      const text = pageExample('profile', 'core');
+      const write = (more: object) =>
+        call(server.client, 'WriteResource', {
+          ...shown,
+          text,
+          state_handle,
+          ...more,
+        });
+      assert.equal((await write({ scope: 'global' })).isError, true);
+      const answer = await write({});
+      assert.equal(answer.isError, false, answer.text);
+      assert.equal(JSON.parse(answer.text).scope, 'session');
+      // choose-profile lists it only where the request names the session.
+      const line = `- \`${PROFILE}\` — `;
+      assert.equal((await choices(server)).includes(line), false);
+      const client = await server.connect({
+        'x-mcp-state-handle': state_handle,
+      });
+      try {
+        assert.ok((await choices({ ...server, client })).includes(line));
+      } finally {
+        await client.close();
+      }
+    } finally {
+      await server.stop();
+    }
   });
 });

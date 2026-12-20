@@ -676,7 +676,7 @@ picks how the long run is launched ([MCP Prompts](PROMPTS.md#the-prompt-catalog)
 `--tool-prompts=on` (off by default since 26.6.0), the operation prompts `create`, `get`,
 `update`, `delete`, `activate`, `check`, `unit_test`, `where_used` and `transport` before it
 ([CLI options](CLI_OPTIONS.md)). [Your own prompts](OWN_PROFILES_PROMPTS_GUIDES.md#a-prompt) follow the
-server's. With none of them, no prompt is listed. A client shows them where it shows server prompts:
+server's, and `choose-profile` is listed wherever `UseProfile` is served. A client shows them where it shows server prompts:
 
 - **Claude Code**: in [its own words](https://code.claude.com/docs/en/mcp.md#use-mcp-prompts-as-commands), "Claude Code lists each MCP prompt as `/servername:promptname (MCP)`. Typing `/mcp__servername__promptname` also runs it." The arguments follow the
   name, space-separated ("Claude Code splits the arguments on whitespace, so each argument is a

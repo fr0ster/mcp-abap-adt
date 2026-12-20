@@ -700,7 +700,8 @@ have). The script-only clause
 counts its entries, names the same kind of entries and counts the tools it closed for everyone
 (the tools no script may call); each part appears only when there is something to say. A model
 ceiling (the profile `tiny`, or an embedder's) adds `model ceiling <n>`: how many of the
-ceiling's tools the model is served (9 on stdio, 11 on Streamable HTTP).
+ceiling's tools the model is served, counted before the guide tools and `UseProfile` are added. It depends on the launch:
+under `tiny` 9 on stdio and 11 on Streamable HTTP where script runs are served, fewer where they are not.
 
 ## Script runs
 
@@ -770,8 +771,8 @@ affects the MCP host's store only.
 `SessionClose`; compact `HandlerSession`).
 
 On Node 22.0 to 22.12 and in a portable build no script runs are served ([Script runs](SCRIPT_RUNS.md)), and the tools that write
-or discard a resource are missing too. The model then has `FindGuide`, `FindTool`, `ReadGuide`, `ListResources`,
-`ReadResource` and `UseProfile`, and reaches SAP only after it switched to a kind of work: start there with one or with
+or discard a resource are missing too. With the guides on and the switch served the model then has `FindGuide`, `FindTool`,
+`ReadGuide`, `ListResources`, `ReadResource` and `UseProfile`, and reaches SAP only after it switched to a kind of work: start there with one or with
 `--profile full`.
 
 Allow, deny and script-only entries mean something else here:
@@ -816,9 +817,10 @@ Five are shipped:
 | `full` | a client that chooses among all tools itself | 203, 290 KB (`rw`: 320, 461 KB) | 45, 120 KB (`rw`: 53, 174 KB) |
 
 Each cell is the number of tools and the size of the list the client reads at the start, for `--set ro` and then for
-`--set rw`. Measured on 2026-12-20 on the built 26.6.0 servers: the `tools` of the `tools/list` answer as JSON, in
-thousands of bytes, over stdio, with `--system-type=onprem`, the guides and the script library on and the data tools
-off. `cloud` lists up to 14 tools fewer or one more. The part that is the same in every row is mostly the description of the run tools, which
+`--set rw`. Measured on 2026-12-20 on the built 26.6.0 servers: the UTF-8 bytes of the `tools` array of the `tools/list` answer alone,
+written as JSON without white space (`Buffer.byteLength(JSON.stringify(result.tools))`), divided by 1000. Over stdio,
+with `--system-type=onprem`, script runs, the guides and the script library served, the data tools off and no access
+list. `cloud` lists up to 14 tools fewer or one more. The part that is the same in every row is mostly the description of the run tools, which
 names each library script; under `rw` on an on-premise system it names more of them.
 
 | Setting | CLI | Environment | YAML (`--conf`) |
@@ -837,8 +839,9 @@ A script's view follows the set and the launch's `restrictions`, never the profi
 the model's where the set, the profile and `restrictions` all serve it. A tool `deny-actions` names stays denied, an
 `allow-actions` list beside a profile serves what both allow (never the union), and the package, request and table
 lists still apply. **Under `tiny` the model's list is fixed**: no list adds a tool to it or
-takes one from it; see [The profile `tiny`](#the-profile-tiny). An allow list that does not name `UseProfile` leaves it
-served; a deny or script-only entry that names it takes it away.
+takes one from it; see [The profile `tiny`](#the-profile-tiny). `UseProfile` is served beside every
+profile but `full`, whatever an allow list names; only a deny or script-only entry takes it away, by its name or a prefix (`Use*`),
+and `*` alone does not.
 
 A profile is a name and the list of what it shows: `allow-actions`, exact tools and `Tool.value` actions, in the
 grammar of `restrictions.allow-actions`. `purpose` may say in one line what it is for: it is shown where a profile is
@@ -926,11 +929,21 @@ every faulty profile, its key and its entries, with the faults of the `restricti
 
 An entry is judged against everything the family (core or compact) serves: either set, either transport, every system
 type, the data tools on or off. A real tool that only this launch does not serve, such as `UpdateClass` under `--set ro`,
-is no mistake: it is left out, so one file serves several launches. Where that leaves the **selected** profile no
-tool, the start stops and names the entries this launch does not serve; any other such profile is not offered by
-`UseProfile`. `HandlerLock.lock` is served only together with `HandlerLock.unlock` for the same type: list both.
+is no mistake: it is left out, so one file serves several launches. `HandlerLock.lock` is served only together with `HandlerLock.unlock` for the same type: list both.
 
-**The three kinds of work.** Each profile holds the tools its work calls, and beside them
+#### A profile with no tool left
+
+Two rules, for a profile of the config file and a stored one alike:
+
+- **At the start** only what this launch serves is counted: its set, transport, system type and data tools. Where that leaves
+  the profile named by `--profile` no tool, the start stops and names the entries not served. The access lists stop no
+  start: a profile of `GetClass` alone starts with `GetClass` denied, and the model then has none of its tools.
+- **For a switch** the access lists count too: `UseProfile` offers a profile only where they leave it a tool. The profile
+  the server started with stays offered, so the model can come back to it.
+
+#### The three kinds of work
+
+Each profile holds the tools its work calls, and beside them
 the available guide, resource, session and script-run tools. The [prompts](PROMPTS.md#the-prompt-catalog) that begin
 with its name state the goals it is made for. A script can call
 what the launch's restrictions allow, whatever the profile.
@@ -952,7 +965,8 @@ or calls abapGit; a script reaches them under `--set rw`, as far as the restrict
 
 `support` is for finding a fault: analyze a short dump, analyze how a program runs (a wrong result, a
 value that changes, time, memory, an AMDP method), analyze a failing OData or RAP request, find where an error
-message comes from, and find the authorization a user is missing. It holds the debugger whole, and it alone
+message comes from, and find the authorization a user is missing. It holds the debugger's breakpoints, watchpoints, steps,
+stack and variables (the rest of the debugger, such as its batch, is under `full`), and it alone
 changes a variable of a stopped program or ends that program; it runs and traces code, reads dumps and the
 Gateway error log, and changes no development object. Memory snapshots and the AMDP debugger go by a script. No
 tool reads a recorded failed authorization check. On compact no tool reads the detail of a Gateway error or the
@@ -980,7 +994,7 @@ follow `--tool-prompts`. The server's instructions name the profile it starts wi
 switch `UseProfile`'s answer names the one in use.
 
 **Refused at start** (`[MCP] Tool profile "<name>": <reason>; the server did not start`, exit `1`), with no fallback:
-an unknown name, answered with the names there are; a profile that leaves the model no tool; any of the mistakes in a
+an unknown name, answered with the names there are; [a profile none of whose tools this launch serves](#a-profile-with-no-tool-left); any of the mistakes in a
 config-file profile listed above.
 
 **Embedders**: `HandlerExporter`'s `profile` option (`ToolProfile`, built with `toolProfileOf(name, { allow }, form)` from `@mcp-abap-adt/lib/handlers`) applies one the same way; the guides export
@@ -991,15 +1005,15 @@ written.
 ### Switching the profile at run time (`UseProfile`)
 
 New in 26.6.0. Under every profile but `full`, every binary serves the tool `UseProfile { name }` beside the session
-and store tools, and the prompt [`choose-profile`](PROMPTS.md#choose-profile) beside it, wherever the restrictions leave
-a profile a tool. It takes `tiny`, the three kinds of work, the config file's profiles and
+and store tools, and the prompt [`choose-profile`](PROMPTS.md#choose-profile) beside it, unless a list
+[takes it away](#tool-profiles). It takes `tiny`, the three kinds of work, the config file's profiles and
 [those kept in the server](OWN_PROFILES_PROMPTS_GUIDES.md#a-tool-profile), never `full`. Its
 description tells the model to switch to the profile the user named and, when the user has yet to name one, to agree
 one with the user first (the `choose-profile` prompt, where served).
 
 - **`--profile` is only the start; the set and the restrictions are the bound.** A switch never changes the set. A
   profile is offered (in the description of `UseProfile`'s `name` and in `choose-profile`) where the
-  restrictions leave it a tool. `name` is a string and not a closed list, because a profile can be stored at any time; an
+  restrictions leave it a tool ([the profile of the start always](#a-profile-with-no-tool-left)). `name` is a string and not a closed list, because a profile can be stored at any time; an
   unknown one is answered with the names there are. Started with `--profile support`, the model switches to
   `development`. A denied tool stays closed whatever the profile, and each profile's tools carry the
   narrowing a start with it gives them.
@@ -1013,7 +1027,7 @@ one with the user first (the `choose-profile` prompt, where served).
 - **One switch at a time.** A second `UseProfile` called while the first still runs is refused and changes nothing: call
   it again after the first has answered. Over Streamable HTTP the requests of one long session are served in turn, so
   there the second follows the first.
-- **It can be taken away.** `--deny-actions=UseProfile`, or the same entry in the script-only list, serves neither
+- **It can be taken away.** `--deny-actions=UseProfile` or `Use*`, or the same entry in the script-only list, serves neither
   `UseProfile` nor `choose-profile`: the start's profile then stays.
 - **One notification per switch:** `notifications/tools/list_changed` once where the tool list changed, and
   `notifications/prompts/list_changed` once where the prompts did, your own included; nothing for a switch to the profile served now.

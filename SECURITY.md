@@ -154,16 +154,18 @@ http:
   session's answer the same. Nothing is read from SAP to decide it.
 - **Resources** (`WriteResource`, `WriteScript`, `ReadResource`,
   `ListResources`, `DiscardResource`) are kept on the MCP host. A session resource lives in
-  memory and belongs to its long session. A global resource — a script or
-  checkpoint when `MCP_RESOURCE_DIR` is set — lives on disk and is read,
+  memory and belongs to its long session. A global resource — a script,
+  checkpoint, guide, tool profile or prompt when `MCP_RESOURCE_DIR` is set — lives on disk and is read,
   listed and discarded by **every caller who can reach the server**: naming
   `MCP_RESOURCE_DIR` shares its contents, and the authority to discard them,
-  with all of them. Who can reach the server is its configuration — stdio one
+  with all of them. A global prompt is shown to every one of them in their
+  client, and a global guide is found by every model. Who can reach the server is its configuration — stdio one
   user, a local HTTP server the machine's users, a published one
   whoever it admits. Set it for stdio or a single-user container only, not
   for an HTTP server reachable by several users (a recommendation: the
   server accepts it on every transport). Records are opened only as regular
-  files of the directory's two subdirectories, never through a link, and no
+  files of the directory's five subdirectories (`scripts/`, `checkpoints/`,
+  `guides/`, `profiles/`, `prompts/`), never through a link, and no
   larger than the store writes. One residual is accepted: a subdirectory
   swapped for a link and back between two path lookups inside one operation
   is not seen; it needs write permission in the configured directory, as its

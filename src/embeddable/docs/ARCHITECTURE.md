@@ -778,7 +778,8 @@ the store's scopes — `WriteResource` lists an optional `scope` argument, the e
 with each name's description in the schema — passes `scope` to `write` as given, and answers a
 `{ refused: 'scope' }` as `resource_scope_refused` in fixed words, never stating why (no such
 scope, the kind is not taken there, the caller is refused: the store's reason). The scopes are read
-once, when the server (or the exporter) is built (`offeredResourceScopes`): a list of distinct
+when the server (or the exporter) is built, and again when a prompt is written without a `scope`, to see where it will
+be kept: keep them the same (`offeredResourceScopes`). They are a list of distinct
 non-empty string names, each with a string description and kinds among the six (`RESOURCE_KINDS`);
 anything else refuses the construction in fixed words
 (`RESOURCE_SCOPES_REFUSAL_WORDS`) — no other rule on names. A script's own `WriteResource` carries
@@ -829,9 +830,11 @@ A user's guides, tool profiles and prompts are resources of three more kinds. Wh
 - **Take the wider `ResourceKind`**: `guide`, `profile` and `prompt` beside `transfer`, `script` and `checkpoint`. Code
   typed for the three, such as a `switch` over them, no longer compiles until it handles six.
 - **Say in `scopes` which kinds it takes.** A store that offers scopes is asked to write the kinds its scopes list and no
-  other: `WriteResource` offers those alone and refuses another `resource_kind_not_kept`, the store not asked. To keep the
-  three earlier kinds only, list them. A store that offers no scopes is asked for all six, so one that cannot keep the
-  new kinds should offer scopes. Where no scope lists `script`, `WriteScript` is not served.
+  other. `WriteResource` offers those alone: another is refused with the tool's arguments, or `resource_kind_not_kept` by the
+  resource port, the store not asked either way. To keep the three earlier kinds only, list them. No `scopes` and an empty
+  list are the same: the store is asked for all six, so one that cannot keep the new kinds should offer scopes. Scopes
+  that list no kinds offer none: neither `WriteResource` nor `WriteScript` is served. `WriteScript` needs a scope that
+  lists `script`.
 - **Answer `list` with every resource the caller reaches and its `kind`.** The stored profiles, prompts and guides are
   found by it, and each text is then taken with `read`.
 - **Answer `list(undefined)` and `read(undefined, uri)` with what every session reaches**, and nothing a session owns. The
@@ -839,8 +842,9 @@ A user's guides, tool profiles and prompts are resources of three more kinds. Wh
   only shared guides and profiles, and a change of a shared prompt is told to every session.
 - **Reject when it cannot read.** The answer is then `resource_store_unavailable`. An empty list would say that there are
   no documents.
-- Nothing else: no check of a document, of its name or of what names it. A `discard` of a guide or a profile that a stored
-  prompt names does not reach the store (`resource_in_use`).
+- Nothing else: no check of a document, of its name or of what names it. A `discard` of a guide or a profile does not
+  reach the store where a stored prompt the caller reaches needs it (`resource_in_use`). This is looked at only where the
+  store is asked for the kind `prompt`.
 
 **What your host states.**
 
@@ -849,7 +853,7 @@ A user's guides, tool profiles and prompts are resources of three more kinds. Wh
 | `profileRules` | `BaseMcpServer`, `HandlerExporter` | what a profile and a prompt are judged by when they are written: `profileRulesOf(toolSets, { configured, isShippedGuide })` of `@mcp-abap-adt/lib/tool-set`, with the names of the profiles you configure and the URIs of the guides you serve | the tools of the server's family, the names of the shipped profiles and prompts as taken, and no guide but the stored ones |
 | `ownPrompts` | `BaseMcpServer` | the stored prompts in `prompts/list` and `prompts/get`: `new OwnPromptsHost({ store })`, one for all instances of a server, so that a change made in one is told to the others | they are stored and not listed |
 | `profileSwitch` | `BaseMcpServer` | `UseProfile` and `choose-profile`: `profileSwitchOf(…)` of `@mcp-abap-adt/lib/tool-set`, whose last argument `{ store, rules }` adds the stored profiles | no switch |
-| `instructionScope.profile` | `BaseMcpServer` | the profile the instructions name, `{ name, purpose }`; with no `profileSwitch` it is the one profile served, and the prompts of the others are not listed | the instructions name none |
+| `instructionScope.profile` | `BaseMcpServer` | the name of the profile for the instructions, `{ name, purpose }`, and, with no `profileSwitch`, for which prompts are listed. It narrows no tool: the server registers what your registry gives, so apply the profile there (`registryOf`, or the exporter's `profile`) | the instructions name none |
 
 Own guides need no option: where your host serves the guide tools and has a store, `FindGuide` and `ReadGuide` read the
 stored ones too. The names of the shipped prompts and profiles stay taken even where you serve none of them, since another

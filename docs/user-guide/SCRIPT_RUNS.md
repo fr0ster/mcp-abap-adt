@@ -142,8 +142,8 @@ owner and mode allow — the operator sets them —, and the files reached are t
 
 **What else a write or a discard is refused for** (since 26.6.0). A guide, a profile or a prompt with a fault is
 refused `resource_content_invalid`, naming every fault and the format. A kind the server's store does not take is refused
-`resource_kind_not_kept`. `DiscardResource` of a guide or a profile that a stored prompt names is refused
-`resource_in_use`, naming the prompt. In each case nothing was stored or discarded.
+`resource_kind_not_kept`. `DiscardResource` of a guide or a profile that a stored prompt you can see needs is refused
+`resource_in_use`, naming the prompt ([the order of a change](OWN_PROFILES_PROMPTS_GUIDES.md#change-or-remove-one)). In each case nothing was stored or discarded.
 
 **Without a long session** (Streamable HTTP without a `state_handle`): `ReadResource` reaches
 global resources and operator scripts, `ListResources` and `DiscardResource` global resources

@@ -38,6 +38,27 @@ export function pageBlock(...marks: readonly string[]): string {
   return `${lines.slice(open + 1, close).join('\n')}\n`;
 }
 
+/** The numbered steps after the line that holds `mark`, each as one line of text without its number. */
+export function pageSteps(mark: string): readonly string[] {
+  const lines = readFileSync(PAGE, 'utf8').split('\n');
+  const at = lines.findIndex((line) => line.includes(mark));
+  if (at < 0) throw new Error(`the page has no "${mark}"`);
+  const steps: string[] = [];
+  for (const line of lines.slice(at + 1)) {
+    if (line === '') {
+      if (steps.length > 0) break;
+    } else if (line.startsWith(`${steps.length + 1}. `)) {
+      steps.push(line.slice(line.indexOf(' ') + 1));
+    } else if (steps.length > 0) {
+      steps.push(`${steps.pop()} ${line.trim()}`);
+    } else {
+      break;
+    }
+  }
+  if (steps.length === 0) throw new Error(`no steps after "${mark}"`);
+  return steps;
+}
+
 const HEADINGS = {
   profile: '## A tool profile',
   guide: '## A guide',

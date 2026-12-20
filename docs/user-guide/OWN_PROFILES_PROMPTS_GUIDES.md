@@ -17,32 +17,37 @@ None of them opens anything. The tools are still those of `--set` and of the adm
 
 Four prompts have a document written and stored. They state the format, the call and an example in your server's tools:
 `tiny-write-profile`, `tiny-write-prompt`, `tiny-write-guide` and `tiny-write-script`. `request` says in your words what
-the document is for. `uri` names a stored one to change. See [MCP Prompts](PROMPTS.md#your-own-work).
+the document is for. `uri` names a stored one to change.
+
+They are part of the server's guides: `--guides off` takes them away. Each is listed where its document can be written,
+in the profile in use or after a switch to `tiny`, which its text then asks for. `uri` is there only where
+`ReadResource` and `DiscardResource` are served too. See [MCP Prompts](PROMPTS.md#your-own-work).
 
 The rest of this page is for writing one yourself, or for reading what the model wrote.
 
 ## Store it
 
-A document is stored with the tool `WriteResource`: its `kind` (`profile`, `prompt` or `guide`), its `text`, and where
-it is kept (`scope`):
+A document is stored with the tool `WriteResource`: its `kind` (`profile`, `prompt` or `guide`) and its `text`. `scope`
+may say where it is kept; without it the server chooses:
 
 ```json
-{ "kind": "profile", "scope": "global", "text": "<the document>" }
+{ "kind": "profile", "text": "<the document>" }
 ```
 
-The answer gives its `uri`. There is no file to edit by hand: the server keeps a record of its own.
+The answer gives its `uri` and its `scope`. There is no file to edit by hand: the server keeps a record of its own.
 
 | Scope | Where it is kept | Who reaches it |
 |---|---|---|
 | `session` | in memory, until its long session ends | that session alone |
 | `global` | in the directory `MCP_RESOURCE_DIR` names, across restarts | every caller who can reach the server |
 
-`global` is offered only where the operator set `MCP_RESOURCE_DIR`, and is then the default for the three. Read
+`global` is offered only where the operator set `MCP_RESOURCE_DIR`, and is then what the server chooses for the three;
+elsewhere it chooses `session` and refuses `global`. Read
 [Scopes](SCRIPT_RUNS.md#resources-for-scripts) before you set it on a server of several users. Over Streamable HTTP a
 write needs a long session (`SessionOpen`, compact `HandlerSession`).
 
 Where no script runs are served (Node 22.0 to 22.12, a portable build) the tools that write are missing too. The
-documents a configured directory already holds are used all the same.
+profiles and prompts a configured directory already holds are used all the same. Its guides cannot be read there.
 
 Core and compact have different tools, so a profile says in `tools` which family it is for, and a prompt may. One
 directory can serve servers of both: each leaves the documents of the other family aside.
@@ -54,7 +59,7 @@ directory can serve servers of both: each leaves the documents of the other fami
 | `name` | required | the name `--profile` and `UseProfile` take; not empty, no white space around it |
 | `purpose` | optional | one line on what it is for, shown where a profile is chosen |
 | `tools` | required | `core` or `compact` |
-| `allow-actions` | required | what it shows, each entry a `Tool` or a `Tool.value` |
+| `allow-actions` | required | what it shows, at least one entry, each a `Tool` or a `Tool.value`: a list, or one text with commas between them |
 
 No other key is taken. The profile shows exactly what it lists, and `UseProfile` beside it, so list the script, guide
 and resource tools the model should have.
@@ -100,18 +105,24 @@ allow-actions:
 ```
 
 **Use it.** Ask the model to switch to it (`UseProfile` with `name: class-review`), or pick the prompt `choose-profile`,
-which lists it with its purpose. One of scope `global` is also taken at the start:
+which lists it with its purpose. One kept as `global` is also taken at the start; one of a session
+never is:
 
 ```bash
 mcp-abap-adt --profile class-review --mcp=<destination> --system-type=<onprem|cloud>
 ```
 
-A profile of your session wins over a global one of the same name, for that session. The stored text is read at each
-switch, so naming the profile in use again applies its new text.
+Over Streamable HTTP `choose-profile` lists a session's own profiles only where the request carries that session's
+`x-mcp-state-handle`.
+
+A new profile cannot take a name a profile you can see has already. Where a global one of the same name comes later, from
+another session, the one of your session is used in it. The stored text is read at each switch, so naming the profile in
+use again applies its new text.
 
 ## A guide
 
-A guide is one `SKILL.md`. Its frontmatter has two keys the server reads; others are kept and not looked at.
+A guide is one `SKILL.md`. Its frontmatter stands between two lines `---`, the first of them the first line of the
+document. It has two keys the server reads; others are kept and not looked at.
 
 | Key | | What it states |
 |---|---|---|
@@ -144,22 +155,24 @@ description: How a change of a public class method is examined here. Read it bef
 
 **Use it.** The model finds it with `FindGuide`, by the words of its name and description and not by its text, after the
 guides the server ships, with `kind` `own`. It reads it with `ReadGuide` by its URI. A prompt that names the guide has it read
-before the work. With `--guides off` neither tool is served; `ReadResource` still reads it.
+before the work. With `--guides off` neither tool is served; `ReadResource` still reads it, and a prompt still names it.
 
 ## A prompt
 
-The frontmatter states how the prompt is listed and what it needs. Below it stands your text.
+The frontmatter, between two lines `---` from the first line on, states how the prompt is listed and what it needs.
+Below it stands your text.
 
 | Key | | What it states |
 |---|---|---|
 | `name` | needed to be listed | the name your client shows |
 | `description` | optional | what it does |
 | `tools` | optional | `core` or `compact`; without it the prompt is listed by both |
-| `arguments` | optional | a list, each with `name` and, where wanted, `description` and `required` |
-| `profile` | optional | the tool profile it is done with: a shipped one, one of the config file or a stored one |
+| `arguments` | optional | a list, each with `name` and, where wanted, `description` and `required` (`true` or `false`, `false` when not given). A name stands once, on one line, with no white space around it and no `"` in it |
+| `profile` | optional | the tool profile it is done with: `tiny`, `analysis`, `development`, `support`, one of the config file or a stored one |
 | `guides` | optional | a list of the URIs of guides to read first, the server's or your own |
 
-No other key is taken. Without `tools` the prompt can name a shipped profile only, since no other is sure to be there on both.
+No other key is taken. Without `tools` the prompt can name one of the four shipped profiles only, since no other is sure to be there on both.
+`full` cannot be named: no switch leads to it.
 
 This one names the profile above, so store that first. For core:
 
@@ -234,7 +247,9 @@ Getting a prompt changes nothing on the server. The switch is left out where the
 is refused by its name. Over Streamable HTTP a client lists a session's own prompts only with that session's
 `x-mcp-state-handle`; without it, the global ones.
 
-A prompt is listed only where its work can be done: where the profile it names is in use, or `UseProfile` can switch to it.
+A prompt that names a profile is listed where that profile is in use or `UseProfile` can switch to it. One that names
+none is always listed, and under `--profile full` every one is. The server does not look whether the tools your text needs
+are served.
 
 ## What is checked, and when
 
@@ -242,7 +257,7 @@ A prompt is listed only where its work can be done: where the profile it names i
 |---|---|---|---|
 | Profile | the whole document | every global one of the server's family, selected or not | the one named |
 | Prompt | the frontmatter | the same | a faulty one is not listed; getting it answers its faults |
-| Guide | the frontmatter | not checked | a faulty one is not found by `FindGuide`; `ReadGuide` still reads it |
+| Guide | the frontmatter | not checked | `FindGuide` finds one whose `name` and `description` can be read, even where they break the rules above; `ReadGuide` reads any |
 
 **A faulty document is not stored.** The answer (`resource_content_invalid`) names every fault and the format:
 
@@ -252,22 +267,33 @@ the profile was not stored: "deny-actions" is no key of a profile; allow-actions
 
 **A faulty global profile or prompt stops the start.** A document can become faulty while it is stored, for example when
 a release no longer has a tool it lists. One message names all faults, together with those of the
-config file's profiles and the action lists, each with its URI and its file:
+config file's profiles and the action lists, each with its URI and its file (a file that is no whole record has no URI to
+name):
 
 ```
 [MCP] Tool profile "class-review" (<uri>, <file>): allow-actions names nothing among the core tools: "GetClas"; the server did not start
 ```
 
-To get past it, move the file named out of the directory, start, and store a corrected copy. A resource directory that
-cannot be read stops the start as well.
+To get past a faulty profile:
+
+1. Move the file named out of the directory.
+2. Start with a profile that is there, for example `--profile tiny`.
+3. If the start now names a global prompt that needs the missing profile, move the file of that prompt out too, and start
+   again.
+4. Store the corrected profile under its former name.
+5. Move the files of the prompts back.
+
+For a faulty prompt the first step is enough: start, and store it corrected. A resource directory that cannot be read
+stops the start as well.
 
 A tool that this start does not serve, such as `UpdateClass` under `--set ro`, is no fault: the profile shows the rest.
-A profile that has no tool left is not offered, and `--profile` with it stops the start.
+What becomes of a profile with no tool left: [Tool profiles](ACCESS_RESTRICTIONS.md#a-profile-with-no-tool-left).
 
 **The text is yours.** The server never judges, changes or warns about the text below a frontmatter. Whether a prompt
 asks for the right thing, names tools the model has, or can do harm is its author's to answer for. Whoever can reach the
 server can store a `global` prompt that all others are shown: that is one more reason to keep `MCP_RESOURCE_DIR` to a
-server of one user. A text without a frontmatter, or without `name` in it, is stored as a prompt and not listed.
+server of one user. A text without a frontmatter is stored as a prompt as it is and not listed. One whose frontmatter has no
+`name` is not listed either, but the rest of the frontmatter is checked.
 
 ## Names that are taken
 
@@ -283,10 +309,29 @@ A guide takes no name from another: it is known by its URI.
 A stored document is never changed in place. `ReadResource` gives its text; write the changed text as a new copy, with a
 URI of its own, and remove the old one with `DiscardResource`.
 
-- **A profile or a prompt** keeps its name taken as long as it is stored. To keep the name, discard the old one first.
-- **A guide or a profile that a stored prompt names** is not discarded: the answer is `resource_in_use` and names the
-  prompt. Write that prompt again without it, or with the new URI or name, and then discard the old document.
-- **A global prompt** names only what every session reaches: a guide or a profile kept in a session is refused.
+A name stays taken as long as the old document is stored, and a guide or a profile is not discarded while a stored prompt
+you can see needs it: the answer is `resource_in_use` and names the prompt. So the order matters.
+
+**A prompt**, or a profile no prompt names: discard the old one, then write the changed one.
+
+**A guide, or a profile that gets a new name**, where prompts name it:
+
+1. Write the changed document. The answer gives its new URI.
+2. Read each prompt that names the old one, and discard that prompt.
+3. Write each prompt again with the new URI or the new name.
+4. Discard the old document.
+
+**A profile that keeps its name**, where prompts name it:
+
+1. Read each prompt that names it, and discard that prompt.
+2. Discard the old profile.
+3. Write the changed profile.
+4. Write each prompt again as it was.
+
+Only what you can see is looked at. A prompt of another session does not keep a global guide or profile from being
+discarded; it is no longer listed then. A profile is also let go where another one of the same name remains.
+
+A global prompt names only what every session reaches: a guide or a profile kept in a session is refused.
 
 ## In a server of your own
 

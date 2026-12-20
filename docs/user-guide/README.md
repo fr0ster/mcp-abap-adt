@@ -13,7 +13,7 @@ This directory contains documentation for end users of the MCP ABAP ADT Server.
 - **Access restrictions**: deny tools, allow only listed packages, requests or tables; draft detection — [Access restrictions](ACCESS_RESTRICTIONS.md)
 - **Set and profile** (new in 26.6.0): `--set ro|rw` says whether development objects may be changed, `--profile` what the model sees — [Three layers](ACCESS_RESTRICTIONS.md#three-layers-set-profile-restrictions)
 - **Core and compact binaries**: the four binaries and the tools each serves — [Handler sets](HANDLERS_MANAGEMENT.md), [Compact tools](../../compact/docs/AVAILABLE_TOOLS.md)
-- **MCP prompts**: nine slash-command prompts per binary and kind — [Prompts](PROMPTS.md)
+- **MCP prompts**: the prompt catalog with the guides, your own prompts, and nine operation prompts only with `--tool-prompts=on` — [Prompts](PROMPTS.md)
 - **Batch mode**: independent calls sent to SAP together (compact binaries: `HandlerBatch`; core binaries, new in 25.0.0: read envelopes by `envelope_handle`) — [Batch Mode](BATCH_MODE.md)
 - **Source code in parts** (new in 25.0.0): an object's size, its outline with each piece's interface, one element at a time (`GetSourcePart`, or Compact `HandlerGetPartial`, new in 26.0.0), and a part changed by a unified diff (`UpdateSourcePart`, Compact `HandlerUpdatePartial`, new in 26.1.0) — [Source Parts](SOURCE_PARTS.md)
 - **Background long reads**: with `background: true`, a handle at once, the result read or cancelled later (by default the result in the call) — [Background runs](README.md#background-runs-of-the-long-reads)

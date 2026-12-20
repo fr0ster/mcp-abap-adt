@@ -992,11 +992,12 @@ the server's instructions lose the library's lines. Any other value stops the st
 `Invalid --script-library: must be on, off, true or false`, without repeating it
 ([CLI options](CLI_OPTIONS.md), [YAML config](../configuration/YAML_CONFIG.md)).
 
-`--guides=off` hides the guides the same way, so that the same case can be run with and without
+`--guides=off` hides the server's guides the same way, so that the same case can be run with and without
 them: `FindGuide`, `ReadGuide` and `FindTool` are not listed, no `mcp-abap://guide/…` resource is
-listed or read (a guide URI answers `resource_not_available`), and the server's instructions, tool
-descriptions and prompts say nothing of a guide — the server's description then names no starting
-point. The library is served either way; with both off, the server serves no provider at all. Any
+listed or read (a guide URI answers `resource_not_available`), the prompt catalog is gone, and the server's
+instructions and tool descriptions say nothing of a guide — the server's description then names no starting
+point. Guides of your own are still listed and read with the resource tools, where those have a store. A prompt of your
+own keeps the guides it names, also one of the server's that cannot be read then. The library is served either way; with both off, the server serves no provider at all. Any
 other value stops the start in fixed words, `Invalid --guides: must be on, off, true or false`.
 An embedder has no option for it either: it does not register `guidesProvider()`.
 
@@ -1030,10 +1031,10 @@ core | compact
 │  ├─ support      analyze-dump, analyze-execution, analyze-failing-request,
 │  │               find-message-origin, find-missing-authorization
 │  └─ tiny         write-script, write-prompt, write-guide, write-profile (your own work)
-├─ tools        workaround-<name>       not under the profile `tiny`
+├─ tools        workaround-<name>       under the profile `full` alone
 │                  helper-class, run-sequence, customizing, logs, texts,
 │                  field-catalog, transport-keys, version-history, class-enhancement
-└─ scripts      <group>-<name>-script   under every profile
+└─ scripts      <group>-<name>-script   under `tiny` and `full`; under `analysis` the next two
    ├─ analysis     explain-development, examine-change
    │               (each its composing script), and the seven per-script prompts
    │               analysis-corpus, -impact, -development, -call-graph,
@@ -1061,7 +1062,8 @@ Every count is a ceiling. Nothing switched off is shown — no prompt, no route 
 and no library script for something the server does not serve:
 
 - **without the guides** (`--guides=off`, a plain registration, an embedder without
-  `guidesProvider()`) only the operation prompts with `--tool-prompts=on`, else no prompt;
+  `guidesProvider()`) no prompt of the catalog: the operation prompts with `--tool-prompts=on`, your own, and
+  `choose-profile` where `UseProfile` is served;
 - **on `legacy`** no scripts and no workaround prompt: no code runs there;
 - **no tool a goal needs**: its prompt is not listed; where another profile is in use, by the tools
   `UseProfile` would leave the model, and a goal a script reaches needs the script run (`--set ro`: none that creates, changes or
@@ -1081,6 +1083,8 @@ and no library script for something the server does not serve:
   `class-enhancement` prompt (`TRDIR` and `READ REPORT`, checked on premise only); their
   scripts carry `@kind onprem`);
 - **`--set ro`**: no workaround prompt (a helper class is written);
+- **a profile other than `tiny` and `full`**: no workaround prompt, and no scripts prompt but the two composing ones under
+  `analysis`;
 - **the profile `tiny`**: no tools prompt; a workaround's tool step is worded as a call inside a script of the model's
   own (its scripts reach the whole set, unless the access lists narrow it).
 

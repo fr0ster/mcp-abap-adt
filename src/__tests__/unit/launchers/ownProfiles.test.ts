@@ -1815,7 +1815,7 @@ describe('whose own prompts are seen', () => {
     }
   });
 
-  it('a switch that takes an own prompt off the list tells of it, one that changes none does not', async () => {
+  it('a switch away from a stored profile tells of the prompts, as its own may go with it; one between shipped profiles does not', async () => {
     const { file } = await kept(ownProfile({ allow: ['GetClass'] }));
     await kept(
       ownPrompt(['name: of-own', 'tools: core', 'profile: my-reads']),
@@ -1839,15 +1839,23 @@ describe('whose own prompts are seen', () => {
         (await promptNames(server.client)).includes('of-own');
       await switched(own, 'analysis');
       assert.equal(await listed(), true);
+      assert.equal(told, 1);
+      await switched(own, 'support');
       await switched(own, 'my-reads');
-      assert.equal(told, 0);
-      // Its profile, in use as it was, has no tool this launch serves now.
+      assert.equal(told, 1);
+      // The changed text of the profile in use: it stays the one in use.
       fs.rmSync(file);
+      const changed = await kept(ownProfile({ allow: ['GetProgram'] }));
+      const { tools } = await switched(own, 'my-reads');
+      assert.ok(tools.includes('GetProgram'));
+      assert.equal(told, 1);
+      // Its profile, in use as it was, has no tool this launch serves now.
+      fs.rmSync(changed.file);
       await kept(ownProfile({ allow: ['GetSqlQuery'] }));
       assert.equal(await listed(), true);
       await switched(own, 'analysis');
       assert.equal(await listed(), false);
-      assert.equal(told, 1);
+      assert.equal(told, 2);
     } finally {
       await server.stop();
     }

@@ -6,7 +6,7 @@
  *   "type": "object",
  *   "description": "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which no tool reads: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",
  *   "properties": {
- *     "documents": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "object": {"type": "string"}, "language": {"type": "string"}, "type": {"enum": ["E", "T"]}}, "required": ["id", "object"]}, "description": "The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (else any)."},
+ *     "documents": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "object": {"type": "string"}, "language": {"type": "string"}, "type": {"enum": ["E", "T"]}}, "required": ["id", "object"]}, "description": "The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (without it: where SQL is read, the newest active version of either, E before T in the same version; in the helper class E, as DOCU_GET reads by default, so a document with a T version only is found by SQL alone)."},
  *     "messages": {"type": "array", "items": {"type": "object", "properties": {"class": {"type": "string"}, "number": {"type": ["integer", "string"]}, "language": {"type": "string"}}, "required": ["class", "number"]}, "description": "Message long texts, each { class, number, language? }: the message class and the message number; read as the document NA <class><number>."},
  *     "language": {"type": "string", "description": "The one-letter SAP language key of every document that names none."},
  *     "package": {"type": "string", "description": "The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package)."},
@@ -16,7 +16,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { documents: [{ id, object, language, type, version, state, lines } or { id, object, language, missing }], route, class_name?, deleted? }: each document as asked, in order; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state); route is sql or helper-class, and class_name the helper class, deleted. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { documents: [{ id, object, language, type, version, state?, lines, incomplete? } or { id, object, language, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each document as asked, in order, one asked for twice once; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state, or none among the rows served); incomplete says that not all of its lines may be there, or that the newest active version could not be established, and state is absent where the version's header was not read; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -26,7 +26,9 @@
  *     "refused": {"type": "array"},
  *     "route": {"type": "string"},
  *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"}
+ *     "deleted": {"type": "boolean"},
+ *     "delete_failed": {"type": "string"},
+ *     "incomplete": {"type": "array"}
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
@@ -52,7 +54,7 @@ const UNITS = {
   documents: {
     list: true,
     unit: (document) => `${document.id} ${document.object} ${document.language}`,
-    holds: (document) => `document ${document.id} ${document.object}, language ${document.language}: ${document.lines === undefined ? `missing, ${oneLine(document.missing ?? 'not read')}` : `${document.lines.length} ITF lines`}`,
+    holds: (document) => `document ${document.id} ${document.object}, language ${document.language}: ${document.lines === undefined ? `missing, ${oneLine(document.missing ?? 'not read')}` : `${document.lines.length} ITF lines${document.incomplete === undefined ? '' : `, incomplete: ${document.incomplete}`}`}`,
   },
 };
 
@@ -172,6 +174,10 @@ function languageOf(value, where) {
 }
 
 const asked = [];
+/** Takes a document, once: one asked for twice, or as a document and as a message, is read once. */
+function ask(id, object, language, type) {
+  if (!asked.some((document) => document.id === id && document.object === object && document.language === language && document.type === type)) asked.push({ id, object, language, type });
+}
 for (const [at, each] of (args.documents ?? []).entries()) {
   const where = `documents[${at}]`;
   const id = String(each?.id ?? '').trim().toUpperCase();
@@ -180,7 +186,7 @@ for (const [at, each] of (args.documents ?? []).entries()) {
   if (!literalText(object, 60)) throw new Error(`${where}: object must be the document's name, at most 60 characters, no quote`);
   const type = each?.type === undefined ? undefined : String(each.type).trim().toUpperCase();
   if (type !== undefined && type !== 'E' && type !== 'T') throw new Error(`${where}: type must be E or T`);
-  asked.push({ id, object, language: languageOf(each?.language ?? args.language, where), type });
+  ask(id, object, languageOf(each?.language ?? args.language, where), type);
 }
 for (const [at, each] of (args.messages ?? []).entries()) {
   const where = `messages[${at}]`;
@@ -190,7 +196,7 @@ for (const [at, each] of (args.messages ?? []).entries()) {
   if (number === '' || number.length > 3 || ![...number].every((character) => character >= '0' && character <= '9')) {
     throw new Error(`${where}: number must be a message number, 0 … 999`);
   }
-  asked.push({ id: 'NA', object: `${messageClass}${number.padStart(3, '0')}`, language: languageOf(each?.language ?? args.language, where), type: undefined });
+  ask('NA', `${messageClass}${number.padStart(3, '0')}`, languageOf(each?.language ?? args.language, where), undefined);
 }
 if (asked.length === 0) throw new Error('give documents or messages, at least one');
 
@@ -223,30 +229,48 @@ async function call(tool, input, key) {
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
 /**
- * Every row of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for `expected` rows and, when SAP counts
- * more, reads again for all of them.
+ * The rows of an SQL read, or `refused` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for `expected`
+ * rows and, when there are more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows
+ * takes nothing away, and a count SAP gave holds whatever a later read
+ * counts. The rows are all there are only when a read shows it; where none
+ * does, `incomplete` says so, `what` naming what was read.
  */
-async function sqlRows(sql, expected, key) {
+async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
+  let best;
   for (;;) {
     const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' }, { session: key ?? 0 });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
+    const table = tableOf(answer);
+    if (table.refused !== undefined && best === undefined) return { refused: `${what}: the read was refused: ${table.refused}` };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? `${best.length} of the ${highest} rows SAP counts were read` : `only the first ${best.length} rows were read`;
+      const refusal = table.refused === undefined ? '' : `; the read of the rest was refused: ${table.refused}`;
+      return { rows: best, incomplete: `${what}: ${of}${refusal}` };
     }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (listed.length < rows || rows >= MOST_ROWS || (typeof total === 'number' && total <= listed.length)) return listed;
-    rows = Math.min(typeof total === 'number' ? total : rows * 2, MOST_ROWS);
+    rows = all;
   }
 }
 
@@ -267,8 +291,10 @@ function helperName(kind) {
 /**
  * Creates the class `className` with `source`, activates and runs it, and
  * hands its console output to `read`; deletes the class at the end, also
- * when a step failed. An error says whether the class was deleted, and
- * names it when it was not.
+ * when a step failed. It answers what `read` made of the output and the
+ * facts of the class: its name and whether it was deleted, with the words of
+ * a deletion that failed. A failed step is an error, which says whether the
+ * class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
   let created = false;
@@ -297,10 +323,12 @@ async function inHelperClass(className, source, description, read) {
     const left = deleteFailure === undefined ? (created ? `; the helper class ${className} was deleted` : '') : `; the helper class ${className} could not be deleted: ${deleteFailure?.message ?? deleteFailure}`;
     throw new Error(`${failure?.message ?? failure}${left}`);
   }
-  if (deleteFailure !== undefined) {
-    throw new Error(`the helper class ${className} could not be deleted: ${deleteFailure?.message ?? deleteFailure}`);
-  }
-  return result;
+  return { result, helper: { class_name: className, ...deletion(deleteFailure) } };
+}
+
+/** What became of the helper class, as the answer says it: deleted, or left with the words of the deletion that failed. */
+function deletion(failure) {
+  return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
 }
 
 // ---- the documents -----------------------------------------------------------
@@ -313,10 +341,13 @@ function itfLine(format, text) {
   return `${String(format ?? '').padEnd(2)} ${String(text ?? '')}`.trimEnd();
 }
 
+/** `text` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => `'${String(text).split("'").join("''")}'`;
+
 /** The SQL condition naming one asked document. */
 function conditionOf(document, prefix) {
-  const type = document.type === undefined ? '' : ` AND ${prefix}typ = '${document.type}'`;
-  return `( ${prefix}id = '${document.id}' AND ${prefix}object = '${document.object}' AND ${prefix}langu = '${document.language}'${type} )`;
+  const type = document.type === undefined ? '' : ` AND ${prefix}typ = ${literal(document.type)}`;
+  return `( ${prefix}id = ${literal(document.id)} AND ${prefix}object = ${literal(document.object)} AND ${prefix}langu = ${literal(document.language)}${type} )`;
 }
 
 /** Whether an SQL row is one of `document`'s. */
@@ -329,27 +360,35 @@ function rowOf(document, row) {
   );
 }
 
-/** The documents by SQL: undefined where the server reads no SQL. */
+/** The documents by SQL: undefined where the server reads no SQL, or refused the headers and no line came. A refused read of the headers loses no line that came: it is a short one, its words said. */
 async function bySql() {
   const headers = asked.map((document) => conditionOf(document, '')).join(' OR ');
   const lines = asked.map((document) => conditionOf(document, 'h~')).join(' OR ');
-  const [versions, texts] = await Promise.all([
-    sqlRows(`SELECT id, object, langu, typ, dokversion, dokstate FROM dokhl WHERE ${headers}`, asked.length, 0),
+  const [found, texts] = await Promise.all([
+    sqlRows(`SELECT id, object, langu, typ, dokversion, dokstate FROM dokhl WHERE ${headers}`, asked.length, 0, 'the documents (DOKHL)'),
     sqlRows(
       `SELECT h~id, h~object, h~langu, h~typ, h~dokversion, l~line, l~dokformat, l~doktext FROM dokhl AS h INNER JOIN doktl AS l ON l~id = h~id AND l~object = h~object AND l~langu = h~langu AND l~typ = h~typ AND l~dokversion = h~dokversion WHERE ( ${lines} ) AND h~dokstate IN ( 'A', 'O' )`,
       asked.length * 20,
       1 % parallel,
+      'the text lines (DOKTL)',
     ),
   ]);
-  if (versions === undefined || texts === undefined) return undefined;
-  return asked.map((document) => {
-    const mine = versions.filter((row) => rowOf(document, row));
+  if (texts.refused !== undefined || (found.refused !== undefined && texts.rows.length === 0)) return undefined;
+  const versions = found.refused === undefined ? found : { rows: [], incomplete: found.refused };
+  const incomplete = [versions.incomplete, texts.incomplete].filter((each) => each !== undefined);
+  const documents = asked.map((document) => {
+    const mine = versions.rows.filter((row) => rowOf(document, row));
     const base = { id: document.id, object: document.object, language: document.language };
-    if (mine.length === 0) return { ...base, missing: 'no such document' };
-    const active = mine.filter((row) => ACTIVE.includes(cell(row, 'DOKSTATE')));
+    // The text lines come with an active version of their own: one whose
+    // header was not read counts beside the active headers read.
+    const read = mine.filter((row) => ACTIVE.includes(cell(row, 'DOKSTATE')));
+    const same = (first, second) => cell(first, 'TYP') === cell(second, 'TYP') && cell(first, 'DOKVERSION') === cell(second, 'DOKVERSION');
+    const unheaded = texts.rows.filter((row) => rowOf(document, row) && !read.some((header) => same(header, row)));
+    const active = [...read, ...unheaded];
+    if (mine.length === 0 && active.length === 0) return { ...base, missing: versions.incomplete === undefined ? 'no such document' : `not found, but ${versions.incomplete}` };
     if (active.length === 0) {
       const newest = mine.reduce((best, row) => (Number(cell(row, 'DOKVERSION')) > Number(cell(best, 'DOKVERSION')) ? row : best));
-      return { ...base, missing: `no active version: the newest, ${Number(cell(newest, 'DOKVERSION'))}, has the state ${cell(newest, 'DOKSTATE') || 'blank'}` };
+      return { ...base, missing: `no active version${versions.incomplete === undefined ? '' : ' among those read'}: the newest, ${Number(cell(newest, 'DOKVERSION'))}, has the state ${cell(newest, 'DOKSTATE') || 'blank'}${versions.incomplete === undefined ? '' : `; ${versions.incomplete}`}` };
     }
     // The newest active version; of two types, E first, as DOCU_GET reads it by default.
     const chosen = active.reduce((best, row) => {
@@ -360,30 +399,39 @@ async function bySql() {
     });
     const version = cell(chosen, 'DOKVERSION');
     const type = cell(chosen, 'TYP');
-    const lines = texts
+    const lines = texts.rows
       .filter((row) => rowOf(document, row) && cell(row, 'TYP') === type && cell(row, 'DOKVERSION') === version)
       .map((row) => ({ line: Number(cell(row, 'LINE')), text: itfLine(row?.DOKFORMAT ?? row?.dokformat, row?.DOKTEXT ?? row?.doktext) }))
       .sort((first, second) => first.line - second.line)
       .map((row) => row.text);
-    return { ...base, type, version: Number(version), state: cell(chosen, 'DOKSTATE'), lines };
+    const headed = read.includes(chosen);
+    const unread = [...(headed && versions.incomplete === undefined ? [] : ['the newest active version could not be established']), ...incomplete];
+    return { ...base, type, version: Number(version), ...(headed ? { state: cell(chosen, 'DOKSTATE') } : {}), lines, ...(unread.length === 0 ? {} : { incomplete: unread.join('; ') }) };
   });
+  return { documents, route: 'sql', ...(incomplete.length === 0 ? {} : { incomplete }) };
 }
 
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
 const MARK = 'RDO:';
 
+/** What DOCU_GET is called with for a document: without a type it reads E, as it does by default. */
+const calledWith = (document) => ({ id: document.id, object: document.object, language: document.language, type: document.type ?? 'E' });
+
+/** The calls of DOCU_GET, one per document it reads: two documents asked may be one to it, the type given or not. */
+const calls = [...new Map(asked.map((document) => [JSON.stringify(calledWith(document)), calledWith(document)])).values()];
+
 /**
- * The ABAP that reads each document with DOCU_GET, its newest active
- * version (version_active_or_last other than L), and writes
+ * The ABAP that makes each of `calls`, the newest active version
+ * (version_active_or_last other than L), and writes
  * `D<index>;<subrc>;<state>;<version>;<type>` and its lines.
  */
 function helperSource(className) {
   const lower = className.toLowerCase();
-  const reads = asked.flatMap((document, index) => [
+  const reads = calls.flatMap((document, index) => [
     `    CLEAR: lines, head, state, doktyp.`,
     "    CALL FUNCTION 'DOCU_GET'",
-    `      EXPORTING id = '${document.id}' langu = '${document.language}' typ = '${document.type ?? 'E'}'`,
-    `                object = '${document.object}'`,
+    `      EXPORTING id = ${literal(document.id)} langu = ${literal(document.language)} typ = ${literal(document.type)}`,
+    `                object = ${literal(document.object)}`,
     "                version_active_or_last = 'A'",
     '      IMPORTING dokstate = state head = head doktyp = doktyp',
     '      TABLES line = lines',
@@ -424,9 +472,9 @@ const REFUSALS = {
   5: 'DOCU_GET failed',
 };
 
-/** The documents the class wrote; no end mark is an error. */
+/** The documents asked for, each as its call wrote it; no end mark is an error. */
 function readOutput(output) {
-  const documents = [];
+  const written = new Map();
   let current;
   let ended = false;
   for (const raw of output.split('\n')) {
@@ -435,14 +483,14 @@ function readOutput(output) {
     const rest = raw.slice(at + MARK.length);
     if (rest.startsWith('D')) {
       const [index, subrc, state, version, type] = rest.slice(1).split(';');
-      const document = asked[Number(index)];
+      const document = calls[Number(index)];
       const base = { id: document.id, object: document.object, language: document.language };
       if (subrc.trim() === '0') {
         current = { ...base, type: String(type ?? '').trim(), version: Number(version), state: String(state ?? '').trim(), lines: [] };
       } else {
         current = { ...base, missing: REFUSALS[Number(subrc)] ?? `DOCU_GET answered sy-subrc ${subrc}` };
       }
-      documents.push(current);
+      written.set(JSON.stringify(document), current);
     } else if (rest.startsWith('L') && current?.lines !== undefined) {
       current.lines.push(itfLine(rest.slice(1, 3).trimEnd(), rest.slice(3)));
     } else if (rest.startsWith('END')) {
@@ -450,11 +498,11 @@ function readOutput(output) {
     }
   }
   if (!ended) throw new Error('the helper class wrote no end mark: its output is incomplete');
-  return documents;
+  return asked.map((document) => written.get(JSON.stringify(calledWith(document)))).filter((document) => document !== undefined);
 }
 
 const read = await bySql();
-if (read !== undefined) return stored({ documents: read, route: 'sql' });
+if (read !== undefined) return stored(read);
 const className = helperName('RDO');
-const documents = await inHelperClass(className, helperSource(className), 'Temporary: reads documentation', readOutput);
-return stored({ documents, route: 'helper-class', class_name: className, deleted: true });
+const { result: documents, helper } = await inHelperClass(className, helperSource(className), 'Temporary: reads documentation', readOutput);
+return stored({ documents, route: 'helper-class', ...helper });

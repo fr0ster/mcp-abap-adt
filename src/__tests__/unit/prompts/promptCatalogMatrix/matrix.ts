@@ -826,11 +826,41 @@ function goalServed(view: ProviderView, name: string): boolean {
   });
 }
 
+/** What the examples call of the tools that dispatch on a value, beside the word that tells it. */
+const EXAMPLE_VALUES: Readonly<
+  Record<string, readonly { readonly value: string; readonly word: string }[]>
+> = {
+  HandlerGet: [{ value: 'CLASS', word: 'class' }],
+  HandlerSystem: [
+    { value: 'where_used', word: 'where_used' },
+    { value: 'search_object', word: 'search_object' },
+  ],
+};
+
+/** The calls the example `text` makes, read in its words: each tool, with the values it names. */
+const callsIn = kept(
+  (text): readonly { readonly tool: string; readonly value?: string }[] => {
+    const tools = new Set(
+      text
+        .split('\n')
+        .flatMap((line) => toolsNamed(line).map(({ name }) => name)),
+    );
+    assert.ok(tools.size > 0, text);
+    return [...tools].flatMap((tool) => {
+      const values = EXAMPLE_VALUES[tool];
+      if (values === undefined) return [{ tool }];
+      const named = values.filter(({ word }) => text.includes(word));
+      assert.ok(named.length > 0, `${tool}\n${text}`);
+      return named.map(({ value }) => ({ tool, value }));
+    });
+  },
+);
+
 /**
  * Checks a use case's prompt: its goal in its section, no tool and no page
  * named. One of the user's own work names the tools that write it, each the
- * model's here, and the scripts guide where it is served; what its example
- * holds is the document's, not a call.
+ * model's here, and the scripts guide where it is served; its example is
+ * the first whose calls, read in its text, a script is served all of.
  */
 function checkGoal(name: string, reader: Reader, prompt: ProvidedPrompt): void {
   const instruction = prompt.instruction(argumentsFor(prompt, undefined));
@@ -841,10 +871,27 @@ function checkGoal(name: string, reader: Reader, prompt: ProvidedPrompt): void {
   assert.ok(text.includes('\n<goal>\n'), `${name}\n${text}`);
   const own = prompt.name.startsWith('tiny-');
   const from = text.indexOf('<example>');
-  assert.equal(from >= 0, own, name);
-  const said = own
-    ? text.slice(0, from) + text.slice(text.indexOf('</example>'))
-    : text;
+  const to = text.indexOf('</example>');
+  const examples = SHIPPED_USE_CASES.find(
+    (each) => `${each.group}-${each.name}` === prompt.name,
+  )?.own?.examples[reader.view.setKind === 'compact' ? 'compact' : 'core'];
+  const served = examples?.find((each) =>
+    callsIn(each.text).every(({ tool, value }) =>
+      callable(reader.view, 'script', tool, value),
+    ),
+  );
+  // As it is written, but for the profile in use a prompt is given.
+  const shown = text
+    .slice(from, to)
+    .split('\n')
+    .slice(1, -1)
+    .filter((line) => !line.startsWith('profile: '));
+  assert.deepEqual(
+    from < 0 ? undefined : shown,
+    served?.text.trimEnd().split('\n'),
+    name,
+  );
+  const said = from < 0 ? text : text.slice(0, from) + text.slice(to);
   for (const line of [prompt.description, ...said.split('\n')]) {
     for (const { name: tool } of toolsNamed(line)) {
       assert.ok(

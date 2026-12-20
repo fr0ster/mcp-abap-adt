@@ -14,7 +14,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read (no such text, or none among the headers served); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -24,7 +24,9 @@
  *     "refused": {"type": "array"},
  *     "route": {"type": "string"},
  *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"}
+ *     "deleted": {"type": "boolean"},
+ *     "delete_failed": {"type": "string"},
+ *     "incomplete": {"type": "array"}
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
@@ -169,7 +171,8 @@ for (const [at, each] of (args.texts ?? []).entries()) {
     language = String(each.language).trim().toUpperCase();
     if (language.length !== 1 || !literalText(language, 1)) throw new Error(`${where}: language must be a one-letter SAP language key (E, D, …)`);
   }
-  keys.push({ object, name, id, language });
+  // A text asked for twice is read once.
+  if (!keys.some((key) => key.object === object && key.name === name && key.id === id && key.language === language)) keys.push({ object, name, id, language });
 }
 if (keys.length === 0) throw new Error('texts must name a text, at least one');
 /** Whether every text is named by its full key: then no header is looked up. */
@@ -203,30 +206,48 @@ async function call(tool, input, key) {
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
 /**
- * Every row of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for `expected` rows and, when SAP counts
- * more, reads again for all of them.
+ * The rows of an SQL read, or `refused` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for `expected`
+ * rows and, when there are more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows
+ * takes nothing away, and a count SAP gave holds whatever a later read
+ * counts. The rows are all there are only when a read shows it; where none
+ * does, `incomplete` says so, `what` naming what was read.
  */
-async function sqlRows(sql, expected, key) {
+async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
+  let best;
   for (;;) {
     const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' }, { session: key ?? 0 });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
+    const table = tableOf(answer);
+    if (table.refused !== undefined && best === undefined) return { refused: `${what}: the read was refused: ${table.refused}` };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? `${best.length} of the ${highest} rows SAP counts were read` : `only the first ${best.length} rows were read`;
+      const refusal = table.refused === undefined ? '' : `; the read of the rest was refused: ${table.refused}`;
+      return { rows: best, incomplete: `${what}: ${of}${refusal}` };
     }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (listed.length < rows || rows >= MOST_ROWS || (typeof total === 'number' && total <= listed.length)) return listed;
-    rows = Math.min(typeof total === 'number' ? total : rows * 2, MOST_ROWS);
+    rows = all;
   }
 }
 
@@ -247,8 +268,10 @@ function helperName(kind) {
 /**
  * Creates the class `className` with `source`, activates and runs it, and
  * hands its console output to `read`; deletes the class at the end, also
- * when a step failed. An error says whether the class was deleted, and
- * names it when it was not.
+ * when a step failed. It answers what `read` made of the output and the
+ * facts of the class: its name and whether it was deleted, with the words of
+ * a deletion that failed. A failed step is an error, which says whether the
+ * class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
   let created = false;
@@ -277,10 +300,12 @@ async function inHelperClass(className, source, description, read) {
     const left = deleteFailure === undefined ? (created ? `; the helper class ${className} was deleted` : '') : `; the helper class ${className} could not be deleted: ${deleteFailure?.message ?? deleteFailure}`;
     throw new Error(`${failure?.message ?? failure}${left}`);
   }
-  if (deleteFailure !== undefined) {
-    throw new Error(`the helper class ${className} could not be deleted: ${deleteFailure?.message ?? deleteFailure}`);
-  }
-  return result;
+  return { result, helper: { class_name: className, ...deletion(deleteFailure) } };
+}
+
+/** What became of the helper class, as the answer says it: deleted, or left with the words of the deletion that failed. */
+function deletion(failure) {
+  return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
 }
 
 // ---- the texts -----------------------------------------------------------------
@@ -301,6 +326,20 @@ function matches(wanted, text) {
   return true;
 }
 
+/** `text` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => `'${String(text).split("'").join("''")}'`;
+
+/**
+ * `column LIKE` for a value where * stands for any characters: a _ or a %
+ * of the value is itself, not a wildcard of LIKE, behind the escape
+ * character.
+ */
+function likePattern(column, value) {
+  if (!value.includes('_') && !value.includes('%')) return `${column} LIKE ${literal(value.split('*').join('%'))}`;
+  const pattern = [...value].map((character) => (character === '*' ? '%' : '_%#'.includes(character) ? `#${character}` : character));
+  return `${column} LIKE ${literal(pattern.join(''))} ESCAPE '#'`;
+}
+
 /**
  * The header table's condition, the same in the SQL read and in ABAP SQL,
  * as its parts: joined with blanks it is one condition, and in the helper
@@ -308,13 +347,13 @@ function matches(wanted, text) {
  */
 function conditionParts() {
   return keys.map((key, at) => {
-    const name = key.name.includes('*') ? `tdname LIKE '${key.name.split('*').join('%')}'` : `tdname = '${key.name}'`;
-    const language = key.language === undefined ? '' : ` AND tdspras = '${key.language}'`;
-    return `${at === 0 ? '' : 'OR '}( tdobject = '${key.object}' AND ${name} AND tdid = '${key.id}'${language} )`;
+    const name = key.name.includes('*') ? likePattern('tdname', key.name) : `tdname = ${literal(key.name)}`;
+    const language = key.language === undefined ? '' : ` AND tdspras = ${literal(key.language)}`;
+    return `${at === 0 ? '' : 'OR '}( tdobject = ${literal(key.object)} AND ${name} AND tdid = ${literal(key.id)}${language} )`;
   });
 }
 
-/** Whether a found text is one a key asked for, beyond what LIKE matched (an _ matches any character there). */
+/** Whether a found text is one a key asked for, the same way on every route. */
 function wanted(text) {
   return keys.some((key) => key.object === text.object && key.id === text.id && (key.language === undefined || key.language === text.language) && matches(key.name, text.name));
 }
@@ -344,7 +383,7 @@ function helperSource(className, listed) {
   const fill =
     listed === undefined
       ? ['    SELECT tdobject, tdname, tdid, tdspras FROM stxh', '      WHERE', ...conditionParts().map((part) => `        ${part}`), '      INTO CORRESPONDING FIELDS OF TABLE @texts.']
-      : listed.map((text) => `    APPEND VALUE #( tdobject = '${text.object}' tdid = '${text.id}' tdspras = '${text.language}'\n      tdname = '${text.name}' ) TO texts.`);
+      : listed.map((text) => `    APPEND VALUE #( tdobject = ${literal(text.object)} tdid = ${literal(text.id)} tdspras = ${literal(text.language)}\n      tdname = ${literal(text.name)} ) TO texts.`);
   return [
     `CLASS ${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.`,
     '  PUBLIC SECTION.',
@@ -431,28 +470,29 @@ function readOutput(output) {
 }
 
 /** The texts found, and each text asked for by its full key that was not found, as missing. */
-function withMissing(texts) {
+function withMissing(texts, incomplete) {
   const absent = keys
     .filter((key) => key.language !== undefined && !key.name.includes('*'))
     .filter((key) => !texts.some((text) => text.object === key.object && text.name === key.name && text.id === key.id && text.language === key.language))
-    .map((key) => ({ ...key, missing: 'no such text' }));
+    .map((key) => ({ ...key, missing: incomplete === undefined ? 'no such text' : `not found, but ${incomplete}` }));
   return [...texts, ...absent];
 }
 
 if (exact) {
   const className = helperName('RST');
-  const texts = await inHelperClass(className, helperSource(className, keys), 'Temporary: reads SAPscript texts', readOutput);
-  return stored({ texts, route: 'helper-class', class_name: className, deleted: true });
+  const { result: texts, helper } = await inHelperClass(className, helperSource(className, keys), 'Temporary: reads SAPscript texts', readOutput);
+  return stored({ texts, route: 'helper-class', ...helper });
 }
-const rows = await sqlRows(`SELECT tdobject, tdname, tdid, tdspras FROM stxh WHERE ${conditionParts().join(' ')}`, keys.length, 0);
+const read = await sqlRows(`SELECT tdobject, tdname, tdid, tdspras FROM stxh WHERE ${conditionParts().join(' ')}`, keys.length, 0, 'the text headers (STXH)');
 const className = helperName('RST');
-if (rows === undefined) {
-  const texts = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads SAPscript texts', readOutput);
-  return stored({ texts: withMissing(texts.filter(wanted)), route: 'helper-class', class_name: className, deleted: true });
+if (read.refused !== undefined) {
+  const { result: texts, helper } = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads SAPscript texts', readOutput);
+  return stored({ texts: withMissing(texts.filter(wanted)), route: 'helper-class', ...helper });
 }
-const listed = rows
+const short = read.incomplete === undefined ? {} : { incomplete: [read.incomplete] };
+const listed = read.rows
   .map((row) => ({ object: cell(row, 'TDOBJECT'), name: cell(row, 'TDNAME'), id: cell(row, 'TDID'), language: cell(row, 'TDSPRAS') }))
   .filter(wanted);
-if (listed.length === 0) return stored({ texts: withMissing([]), route: 'sql' });
-const texts = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads SAPscript texts', readOutput);
-return stored({ texts: withMissing(texts), route: 'sql+helper-class', class_name: className, deleted: true });
+if (listed.length === 0) return stored({ texts: withMissing([], read.incomplete), route: 'sql', ...short });
+const { result: texts, helper } = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads SAPscript texts', readOutput);
+return stored({ texts: withMissing(texts, read.incomplete), route: 'sql+helper-class', ...short, ...helper });

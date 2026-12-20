@@ -2,8 +2,8 @@
  * The fixture of `analysis/<set>/classes.js`: two made-up classes and the
  * interfaces they implement, served by a fake of the reads the script makes —
  * core (`GetClass`, `GetLocalDefinitions`, `GetLocalTypes`, `GetLocalMacros`,
- * `GetLocalTestClass`, `GetInterface`, `GetObjectOutline` with the parts
- * view) and compact (`HandlerGet`, `HandlerGetPartial`) — over the same
+ * `GetLocalTestClass`, `GetInterface`, `GetObjectOutline` at `detail:
+ * medium`) and compact (`HandlerGet`, `HandlerGetPartial`'s index view) — over the same
  * texts, and the resource tools of `FixtureServer`.
  *
  * - `ZCL_FIX_ORDER` inherits from `ZCL_FIX_BASE` (not given), implements
@@ -16,12 +16,13 @@
  *   classes include (it has none) and 500 for its local definitions.
  * - `ZCL_FIX_MISSING` does not exist: SAP answers 404 for it.
  *
- * The outline's elements are SAP's parts view, as the served tool answers
- * it: each element's lines are its definition or implementation block, a
+ * The outline's elements are kept as a flat list, from which each tool's
+ * answer is made: each element's lines are its definition or implementation block, a
  * chained declaration's from the chain's first line; SAP lists a nested
  * structure's component and the `END` of an `END OF` as attributes too.
  * Made-up names only.
  */
+import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type {
   JsonValue,
   McpResult,
@@ -362,10 +363,13 @@ function metadataOf(name: string): string {
   return `<?xml version="1.0" encoding="utf-8"?><class:abapClass class:final="true" class:category="generalObjectType" class:hasTests="${tests}" adtcore:responsible="FIXDEV" adtcore:name="${name}" adtcore:type="CLAS/OC" adtcore:changedAt="2026-01-02T10:00:00Z" adtcore:createdAt="2025-12-01T00:00:00Z" adtcore:changedBy="FIXDEV" adtcore:createdBy="FIXDEV" adtcore:description="${description}" xmlns:class="http://www.sap.com/adt/oo/classes"><adtcore:packageRef adtcore:uri="/sap/bc/adt/packages/zfix_pkg" adtcore:type="DEVC/K" adtcore:name="ZFIX_PKG"/><class:include class:includeType="definitions" adtcore:name="" adtcore:description="not the class's"/></class:abapClass>`;
 }
 
-/** Each class's include texts by the script's include kind; absent: SAP answers 404, a number: that status. */
-const INCLUDES: Readonly<
+/** What each class's includes answer: their lines, or SAP's status. */
+export type IncludeAnswers = Readonly<
   Record<string, Readonly<Record<string, readonly string[] | number>>>
-> = {
+>;
+
+/** Each class's include texts by the script's include kind; absent: SAP answers 404, a number: that status. */
+const INCLUDES: IncludeAnswers = {
   [O]: {
     main: ORDER_MAIN,
     definitions: ORDER_DEFINITIONS,
@@ -411,6 +415,33 @@ function member(value: JsonValue, key: string): string | undefined {
   return typeof found === 'string' ? found : undefined;
 }
 
+/** A list a JSON object holds under `key`; none: empty. */
+function list(value: JsonValue, key: string): readonly JsonValue[] {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return [];
+  }
+  const found = value[key];
+  return Array.isArray(found) ? found : [];
+}
+
+/** A number a JSON object holds under `key`, or `undefined`. */
+function count(value: JsonValue, key: string): number | undefined {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return undefined;
+  }
+  const found = value[key];
+  return typeof found === 'number' ? found : undefined;
+}
+
+/** The side an element's address states. */
+function sideOf(part: JsonValue): string | undefined {
+  if (part === null || typeof part !== 'object' || Array.isArray(part)) {
+    return undefined;
+  }
+  const address = part.address;
+  return address === undefined ? undefined : member(address, 'side');
+}
+
 function plain(data: { [key: string]: JsonValue }): McpResult {
   return { content: [{ type: 'text', text: JSON.stringify(data) }] };
 }
@@ -433,17 +464,113 @@ function sapRefused(status: number, words: string): McpResult {
   };
 }
 
+/** A component of the outline with its links, as `GetObjectOutline` answers it at `detail: medium`. */
+interface Component {
+  readonly type: string;
+  readonly name: string;
+  readonly links: JsonValue[];
+  readonly children: Component[];
+}
+
+/** The outline of `PARTS[name]` as core answers it without a view: its tree, each block of an element a link. */
+function treeOf(name: string): JsonValue {
+  const root: Component = {
+    type: name.startsWith('ZIF') ? 'INTF/OI' : 'CLAS/OC',
+    name,
+    links: [],
+    children: [],
+  };
+  for (const part of PARTS[name] ?? []) {
+    const type = member(part, 'type') ?? '';
+    const own = member(part, 'name') ?? '';
+    const outer = list(part, 'scope').at(-1);
+    const parent =
+      root.children.find(
+        (each) => each.name === outer && each.type === 'CLAS/OCL',
+      ) ?? root;
+    let made =
+      type === root.type
+        ? root
+        : parent.children.find(
+            (each) => each.type === type && each.name === own,
+          );
+    if (made === undefined) {
+      made = { type, name: own, links: [], children: [] };
+      parent.children.push(made);
+    }
+    const source = member(part, 'include') ?? '';
+    const first = count(part, 'first_line');
+    const last = count(part, 'last_line');
+    const side = sideOf(part);
+    made.links.push(
+      first === undefined || last === undefined || side === undefined
+        ? { rel: 'definitionIdentifier', source }
+        : {
+            rel: `${side}Block`,
+            source,
+            start: { line: first, column: 0 },
+            end: { line: last, column: 8 },
+          },
+    );
+  }
+  const json = (each: Component): JsonValue => ({
+    name: each.name,
+    type: each.type,
+    links: each.links,
+    children: each.children.map(json),
+  });
+  return json(root);
+}
+
+/** The index view of `PARTS[name]`, as compact answers it: each include once, no side stated. */
+function indexOf(name: string): { [key: string]: JsonValue } {
+  const includes: string[] = [];
+  const elements = (PARTS[name] ?? []).map((part): JsonValue => {
+    const include = member(part, 'include') ?? '';
+    if (!includes.includes(include)) includes.push(include);
+    const scope = list(part, 'scope');
+    const first = count(part, 'first_line');
+    const last = count(part, 'last_line');
+    return {
+      type: member(part, 'type') ?? '',
+      name: member(part, 'name') ?? '',
+      ...(scope.length === 0 ? {} : { scope: [...scope] }),
+      include: includes.indexOf(include),
+      ...(first === undefined || last === undefined
+        ? { readable: false, informational: 'informational' }
+        : { first_line: first, last_line: last }),
+    };
+  });
+  return { view: 'index', includes, elements };
+}
+
 /** The fake: the class reads of both sets over the texts above, the rest `FixtureServer`'s. */
 export class ClassesServer extends FixtureServer {
+  /** With `includes`, those includes answer what it says. */
+  constructor(private readonly includes: IncludeAnswers = {}) {
+    super();
+  }
+
   override async answer(name: string, args: JsonValue): Promise<McpResult> {
     const objectType = member(args, 'object_type');
     if (name === 'GetObjectOutline' || name === 'HandlerGetPartial') {
       const objectName = member(args, 'object_name') ?? '';
-      const parts = PARTS[objectName];
-      if (member(args, 'view') !== 'parts' || parts === undefined) {
+      if (PARTS[objectName] === undefined) {
         return sapRefused(404, `no outline of ${objectName}`);
       }
-      return plain({ view: 'parts', elements: [...parts], interfaces: [] });
+      const view = member(args, 'view');
+      if (name === 'HandlerGetPartial' && view === 'index') {
+        return plain(indexOf(objectName));
+      }
+      if (
+        name === 'GetObjectOutline' &&
+        view === undefined &&
+        member(args, 'detail') === 'medium'
+      ) {
+        return plain({ success: true, outline: treeOf(objectName) });
+      }
+      // The parts view reads the sources once more for its declaration texts.
+      return sapRefused(400, 'the fixture serves no view that reads sources');
     }
     if (
       name === 'GetInterface' ||
@@ -469,7 +596,7 @@ export class ClassesServer extends FixtureServer {
       if (member(args, 'part') === 'metadata') {
         return plain({ metadata: metadataOf(className) });
       }
-      const text = includes[kind];
+      const text = this.includes[className]?.[kind] ?? includes[kind];
       if (text === undefined || text === 404) {
         return sapRefused(404, 'Resource does not exist.');
       }
@@ -479,5 +606,33 @@ export class ClassesServer extends FixtureServer {
       return plain({ source: text.join('\r\n') });
     }
     return super.answer(name, args);
+  }
+}
+
+/** The fake over a served class: its outline from the handlers, each source a read of the connection. */
+export class ServedClass extends FixtureServer {
+  constructor(private readonly served: IAbapConnection) {
+    super(served);
+  }
+
+  override async answer(name: string, args: JsonValue): Promise<McpResult> {
+    const kind =
+      name === 'HandlerGet'
+        ? COMPACT_INCLUDES[member(args, 'object_type') ?? '']
+        : CORE_INCLUDES[name];
+    if (kind === undefined) return super.answer(name, args);
+    const className = member(args, 'class_name') ?? '';
+    if (member(args, 'part') === 'metadata') {
+      return plain({ metadata: metadataOf(className) });
+    }
+    if (kind === 'macros' || kind === 'testclasses') {
+      return sapRefused(404, 'Resource does not exist.');
+    }
+    const read = await this.served.makeAdtRequest({
+      method: 'GET',
+      url: classAddress(className, kind),
+      timeout: 0,
+    });
+    return plain({ source: String(read.data) });
   }
 }

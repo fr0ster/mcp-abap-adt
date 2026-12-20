@@ -13,16 +13,17 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units }; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "nodes": {"type": "integer"},
  *     "edges": {"type": "integer"},
+ *     "gaps": {"type": "integer"},
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"}
  *   },
- *   "required": ["graph_uri", "nodes", "edges", "stored_in", "resources", "next"]
+ *   "required": ["graph_uri", "nodes", "edges", "gaps", "stored_in", "resources", "next"]
  * }
  * @calls ReadResource
  * @calls WriteResource
@@ -343,6 +344,23 @@ const objectData = await inLanes(index.objects, async (object, key) =>
 const units = objectData.flatMap((data) => data.units);
 /** The units the corpus could not read whole: analysed as read, and listed. */
 const incompleteUnits = units.filter((unit) => !unit.complete).map((unit) => unit.unit);
+/** What the corpus could not read, as its index lists it: a target among them is no object outside. */
+const gaps = index.gaps ?? [];
+/**
+ * What the corpus could not read, by the node id of the object a gap names:
+ * one not read at all, or parts of one that was. An object the corpus
+ * looked up by name alone and did not get is in `unresolvedNames`.
+ */
+const gapsOf = new Map();
+const unresolvedNames = new Map();
+for (const gap of gaps) {
+  if (typeof gap.object_type === 'string' && typeof gap.object_name === 'string') {
+    const id = objectId(gap.object_type, gap.object_name);
+    gapsOf.set(id, [...(gapsOf.get(id) ?? []), gap]);
+  } else if (typeof gap.name === 'string') {
+    unresolvedNames.set(gap.name, gap);
+  }
+}
 
 // ---- what a statement uses ------------------------------------------------
 
@@ -426,13 +444,16 @@ for (const object of index.objects) {
     boundary: object.boundary === true,
   });
 }
-/** A function module of the corpus → its function group's node. */
+/** A function module → its function group's node: the outline of each group of the corpus names its modules, one whose code was not read too. */
 const functionOwners = new Map();
-for (const unit of units) {
-  if (unit.level === 'function') {
-    functionOwners.set(unit.name, nodes.get(objectId(unit.object_type, unit.object_name)));
+index.objects.forEach((object, at) => {
+  if (object.object_type !== 'FUGR/F') return;
+  for (const element of objectData[at].elements) {
+    if (element.type.endsWith('/FF')) {
+      functionOwners.set(element.name.toUpperCase(), nodes.get(objectId(object.object_type, object.object_name)));
+    }
   }
-}
+});
 
 const outlines = index.objects.map((object, at) => ({ object, outline: objectData[at] }));
 const texts = await inLanes(units, async (unit, key) => ({
@@ -451,14 +472,30 @@ for (const { object, outline } of outlines) {
   localNames.set(objectId(object.object_type, object.object_name), names);
 }
 
+/** The function group whose main program `name` is — SAPL<group>, /NS/SAPL<group> in a namespace —, or undefined for another program. */
+function groupOfProgram(name) {
+  const cut = name.lastIndexOf('/') + 1;
+  const own = name.slice(cut);
+  return own.startsWith('SAPL') && own.length > 4 ? name.slice(0, cut) + own.slice(4) : undefined;
+}
+
+/** Whether the corpus wanted the object `id` and could not read it: no object outside. */
+const isUnread = (id) => nodes.get(id)?.in_corpus !== true && gapsOf.has(id);
+
+/** The node `id` of an object not in the corpus, made once; `unread` where the corpus could not read it. */
+function notInCorpus(id, fields, unread) {
+  if (!nodes.has(id)) nodes.set(id, { id, ...fields, in_corpus: false, ...(unread ? { unread: true } : {}) });
+  return nodes.get(id);
+}
+
 /** The node a use of `name` by `kind` reaches: an object of a type the use permits. */
 function target(kind, name) {
   if (kind === 'function') {
     const owner = functionOwners.get(name);
     if (owner !== undefined) return owner;
   }
-  if (kind === 'perform' && name.startsWith('SAPL')) {
-    const group = nodes.get(`FUGR ${name.slice(4)}`);
+  if (kind === 'perform') {
+    const group = nodes.get(`FUGR ${groupOfProgram(name)}`);
     if (group?.in_corpus) return group;
   }
   const types = KIND_TYPES[kind] ?? CLASS_OR_INTERFACE;
@@ -466,13 +503,27 @@ function target(kind, name) {
     const found = nodes.get(`${type} ${name}`);
     if (found?.in_corpus) return found;
   }
+  for (const type of types) {
+    if (isUnread(`${type} ${name}`)) return notInCorpus(`${type} ${name}`, { type, name }, true);
+  }
+  const group = kind === 'perform' ? groupOfProgram(name) : undefined;
+  if (group !== undefined && isUnread(`FUGR ${group}`)) return notInCorpus(`FUGR ${group}`, { type: 'FUGR', name: group }, true);
   const type = KIND_TYPES[kind]?.[0] ?? null;
-  const id = type === null ? name : `${type} ${name}`;
-  if (!nodes.has(id)) nodes.set(id, { id, type, name, in_corpus: false });
-  return nodes.get(id);
+  // A class, an interface and a function module the corpus looked for by name.
+  const looked = types !== KIND_TYPES.submit && types !== KIND_TYPES.perform && types !== KIND_TYPES.include;
+  return notInCorpus(type === null ? name : `${type} ${name}`, { type, name }, looked && unresolvedNames.has(name));
 }
 
 const edges = new Map();
+/** The edge between two nodes, made once, `kind` among its kinds: an object may use another in more than one way. */
+function edgeOf(from, to, kind) {
+  const key = `${from}\n${to}`;
+  const edge = edges.get(key) ?? { from, to, kinds: [], sites: [] };
+  if (!edge.kinds.includes(kind)) edge.kinds.push(kind);
+  edges.set(key, edge);
+  return edge;
+}
+
 function addUses(fromId, site, text, segments) {
   const from = nodes.get(fromId);
   const local = localNames.get(fromId) ?? new Set();
@@ -482,11 +533,7 @@ function addUses(fromId, site, text, segments) {
       if (CLASS_KINDS.has(used.kind) && local.has(used.name)) continue;
       const to = target(used.kind, used.name);
       if (to === from) continue;
-      const key = `${from.id}\n${to.id}`;
-      const edge = edges.get(key) ?? { from: from.id, to: to.id, kinds: [], sites: [] };
-      if (!edge.kinds.includes(used.kind)) edge.kinds.push(used.kind);
-      edge.sites.push({ unit: site, line: used.line, ...placeOf(segments, used.line) });
-      edges.set(key, edge);
+      edgeOf(from.id, to.id, used.kind).sites.push({ unit: site, line: used.line, ...placeOf(segments, used.line) });
     }
   }
 }
@@ -517,11 +564,9 @@ for (const object of index.objects) {
   const type = object.changes.slice(0, cut);
   const name = object.changes.slice(cut + 1);
   const to = objectId(type, name);
-  if (!nodes.has(to)) {
-    nodes.set(to, { id: to, type: type.slice(0, 4), name, in_corpus: false, in_development: false, boundary: true });
-  }
+  notInCorpus(to, { type: type.slice(0, 4), name, in_development: false, boundary: true }, isUnread(to));
   const from = objectId(object.object_type, object.object_name);
-  edges.set(`${from}\n${to}`, { from, to, kinds: ['enhancement'], sites: [] });
+  edgeOf(from, to, 'enhancement');
 }
 // A BAdI implementation is implemented by its classes: the edge to each.
 for (const object of index.objects) {
@@ -530,10 +575,8 @@ for (const object of index.objects) {
   for (const implementation of object.implementation) {
     const cut = implementation.indexOf(' ');
     const to = objectId(implementation.slice(0, cut), implementation.slice(cut + 1));
-    if (!nodes.has(to)) {
-      nodes.set(to, { id: to, type: to.slice(0, 4), name: implementation.slice(cut + 1), in_corpus: false, in_development: true, boundary: false });
-    }
-    edges.set(`${from}\n${to}`, { from, to, kinds: ['implementation'], sites: [] });
+    notInCorpus(to, { type: to.slice(0, 4), name: implementation.slice(cut + 1), in_development: true, boundary: false }, isUnread(to));
+    edgeOf(from, to, 'implementation');
   }
 }
 
@@ -544,6 +587,7 @@ const graph = {
   nodes: [...nodes.values()],
   edges: [...edges.values()],
   incomplete_units: incompleteUnits,
+  gaps,
 };
 const saved = await call(
   'WriteResource',
@@ -561,11 +605,12 @@ return {
   graph_uri: saved.uri,
   nodes: graph.nodes.length,
   edges: graph.edges.length,
+  gaps: gaps.length,
   stored_in: `Stored in 1 resources of this session; read ${saved.uri} first.`,
   resources: [
     {
       uri: saved.uri,
-      holds: `the dependency graph: ${graph.nodes.length} objects, ${graph.edges.length} uses between them, each with its kinds and sites`,
+      holds: `the dependency graph: ${graph.nodes.length} objects, ${graph.edges.length} uses between them, each with its kinds and sites, and the ${gaps.length} gaps of the corpus, code it could not read`,
     },
   ],
   next: [

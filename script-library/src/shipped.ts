@@ -40,18 +40,19 @@ export const SHIPPED_SCRIPTS: readonly ShippedScript[] = [
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, and outside_uri, the objects it calls but did not read, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by }, its calls and the calls to it, unresolved ones marked) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }, whole; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "overview_uri": {"type": "string"},
  *     "nodes": {"type": "integer"},
  *     "edges": {"type": "integer"},
  *     "unresolved": {"type": "integer"},
+ *     "gaps": {"type": "integer"},
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"}
  *   },
- *   "required": ["graph_uri", "overview_uri", "nodes", "edges", "unresolved", "stored_in", "resources", "next"]
+ *   "required": ["graph_uri", "overview_uri", "nodes", "edges", "unresolved", "gaps", "stored_in", "resources", "next"]
  * }
  * @calls ReadResource
  * @calls WriteResource
@@ -372,6 +373,23 @@ const objectData = await inLanes(index.objects, async (object, key) =>
 const units = objectData.flatMap((data) => data.units);
 /** The units the corpus could not read whole: analysed as read, and listed. */
 const incompleteUnits = units.filter((unit) => !unit.complete).map((unit) => unit.unit);
+/** What the corpus could not read, as its index lists it: a target among them is no object outside. */
+const gaps = index.gaps ?? [];
+/**
+ * What the corpus could not read, by the node id of the object a gap names:
+ * one not read at all, or parts of one that was. An object the corpus
+ * looked up by name alone and did not get is in \`unresolvedNames\`.
+ */
+const gapsOf = new Map();
+const unresolvedNames = new Map();
+for (const gap of gaps) {
+  if (typeof gap.object_type === 'string' && typeof gap.object_name === 'string') {
+    const id = objectId(gap.object_type, gap.object_name);
+    gapsOf.set(id, [...(gapsOf.get(id) ?? []), gap]);
+  } else if (typeof gap.name === 'string') {
+    unresolvedNames.set(gap.name, gap);
+  }
+}
 
 // ---- the graph ----------------------------------------------------------------
 
@@ -413,6 +431,36 @@ for (const unit of units) {
   }
 }
 
+/** Whether the corpus wanted the object \`id\` and could not read it: no object outside. */
+const isUnread = (id) => !objectIds.has(id) && gapsOf.has(id);
+
+/** The gap of each node the corpus could not read, by its id. */
+const unreadNodes = new Map();
+
+/** The levels of the units of an outline, by the part of the element's type after the slash, as the corpus names them. */
+const UNIT_LEVELS = { OM: 'method', PLM: 'method', OLD: 'method', PU: 'form', FF: 'function' };
+/** The units of the corpus's objects its gaps name, by id: found by a call as the units read are, their nodes made when one is called. */
+const unreadUnits = new Map();
+index.objects.forEach((object, at) => {
+  const owner = objectId(object.object_type, object.object_name);
+  for (const gap of gapsOf.get(owner) ?? []) {
+    for (const element of objectData[at].elements ?? []) {
+      if (element.name !== gap.part) continue;
+      const level = UNIT_LEVELS[element.type.slice(element.type.indexOf('/') + 1)];
+      if (level === undefined) continue;
+      const name = element.name.toUpperCase();
+      const ownClass = (element.scope.at(-1) ?? object.object_name).toUpperCase();
+      const part = level === 'method' && ownClass !== object.object_name ? \`\${ownClass}=>\${element.name}\` : element.name;
+      const [known, key] =
+        level === 'method' ? [methods, \`\${owner}|\${ownClass}|\${name}\`] : level === 'form' ? [forms, \`\${owner}|\${name}\`] : [functions, name];
+      if (known.has(key)) continue;
+      const id = \`\${owner} / \${level} \${part}\`;
+      known.set(key, id);
+      unreadUnits.set(id, { gap, fields: { object_type: object.object_type, object_name: object.object_name, level, part } });
+    }
+  }
+});
+
 /** The objects one step outside the development: their units are not read, their names are. */
 const boundaryIds = new Set(
   index.objects.filter((object) => object.boundary).map((object) => objectId(object.object_type, object.object_name)),
@@ -446,19 +494,41 @@ function boundaryNode(owner, level, part) {
   return id;
 }
 
-/** A node outside the corpus, made once. */
+/** A node of what the corpus could not read, \`gap\` why, made once. */
+function unreadNode(id, fields, gap) {
+  if (!nodes.has(id)) {
+    nodes.set(id, { id, ...fields, uri: null, in_corpus: false, unread: true });
+    unreadNodes.set(id, gap);
+  }
+  return id;
+}
+
+/** The node of a unit of the object \`owner\`, which the corpus could not read. */
+function unreadUnit(owner, level, part) {
+  const [gap] = gapsOf.get(owner);
+  return unreadNode(\`\${owner} / \${level} \${part}\`, { object_type: gap.object_type, object_name: gap.object_name, level, part }, gap);
+}
+
+/** A node outside the corpus, made once; unread where the corpus looked for the class or function module by its name and got no answer. */
 function outside(id, fields) {
+  const gap = fields.level === 'method' ? unresolvedNames.get(fields.object_name) : fields.level === 'function' ? unresolvedNames.get(fields.part) : undefined;
+  if (gap !== undefined) return unreadNode(id, fields, gap);
   if (!nodes.has(id)) nodes.set(id, { id, ...fields, uri: null, in_corpus: false });
   return id;
 }
 
-/** The object id a program name means: a program of the corpus, or a function group's SAPL… program. */
+/** The function group whose main program \`name\` is — SAPL<group>, /NS/SAPL<group> in a namespace —, or undefined for another program. */
+function groupOfProgram(name) {
+  const cut = name.lastIndexOf('/') + 1;
+  const own = name.slice(cut);
+  return own.startsWith('SAPL') && own.length > 4 ? name.slice(0, cut) + own.slice(4) : undefined;
+}
+
+/** The object id a program name means: a program of the corpus or one it could not read, or a function group's SAPL… program. */
 function programObject(name) {
-  if (objectIds.has(\`PROG \${name}\`)) return \`PROG \${name}\`;
-  if (name.startsWith('SAPL') && objectIds.has(\`FUGR \${name.slice(4)}\`)) {
-    return \`FUGR \${name.slice(4)}\`;
-  }
-  return undefined;
+  const group = groupOfProgram(name);
+  const ids = [\`PROG \${name}\`, ...(group === undefined ? [] : [\`FUGR \${group}\`])];
+  return ids.find((id) => objectIds.has(id)) ?? ids.find(isUnread);
 }
 
 /** The node \`CLASS=>METHOD\` reaches from the object \`owner\`: a local class first, then a global one. */
@@ -467,6 +537,9 @@ function staticMethod(owner, className, method) {
   if (known !== undefined) return known;
   for (const kind of ['CLAS', 'INTF']) {
     if (boundaryIds.has(\`\${kind} \${className}\`)) return boundaryNode(\`\${kind} \${className}\`, 'method', method);
+  }
+  for (const kind of ['CLAS', 'INTF']) {
+    if (isUnread(\`\${kind} \${className}\`)) return unreadUnit(\`\${kind} \${className}\`, 'method', method);
   }
   return (
     outside(\`\${className} / method \${method}\`, {
@@ -486,10 +559,16 @@ const CONSTRUCTORS = new Set([
 const edges = new Map();
 const unresolved = [];
 
-function edge(from, to, kind, line) {
+/** An edge's call site: the line of the unit \`unit\`, its include and the line there. */
+const siteOf = (unit, line) => ({ line, ...placeOf(unit.segments, line) });
+
+function edge(unit, to, kind, line) {
+  const from = unit.unit;
+  const unread = unreadUnits.get(to);
+  if (unread !== undefined) unreadNode(to, unread.fields, unread.gap);
   const key = \`\${from}\\n\${to}\\n\${kind}\`;
-  const found = edges.get(key) ?? { from, to, kind, lines: [] };
-  found.lines.push(line);
+  const found = edges.get(key) ?? { from, to, kind, sites: [] };
+  found.sites.push(siteOf(unit, line));
   edges.set(key, found);
 }
 
@@ -509,7 +588,7 @@ for (const { unit, text } of texts) {
         functions.get(name) ??
         (group === undefined ? undefined : boundaryNode(group, 'function', name)) ??
         outside(\`function \${name}\`, { object_type: null, object_name: null, level: 'function', part: name });
-      edge(from, to, 'function', tokens[2].line);
+      edge(unit, to, 'function', tokens[2].line);
     }
     const performs = first === 'PERFORM' && second !== undefined;
     if (performs) {
@@ -530,13 +609,14 @@ for (const { unit, text } of texts) {
         const to =
           (target === undefined ? undefined : forms.get(\`\${target}|\${second}\`)) ??
           (target !== undefined && boundaryIds.has(target) ? boundaryNode(target, 'form', second) : undefined) ??
+          (target !== undefined && isUnread(target) ? unreadUnit(target, 'form', second) : undefined) ??
           outside(\`\${program ?? unit.object_name} / form \${second}\`, {
             object_type: null,
             object_name: program ?? unit.object_name,
             level: 'form',
             part: second,
           });
-        edge(from, to, 'perform', tokens[1].line);
+        edge(unit, to, 'perform', tokens[1].line);
       }
     }
     const explicit = first === 'CALL' && second === 'METHOD';
@@ -554,13 +634,13 @@ for (const { unit, text } of texts) {
         if (!called) continue;
         const line = tokens[at].line;
         if (arrow === '=>') {
-          edge(from, staticMethod(owner, name, method), 'method', line);
+          edge(unit, staticMethod(owner, name, method), 'method', line);
         } else if (name === 'ME' && ownClass !== undefined) {
           const to = methods.get(\`\${owner}|\${ownClass}|\${method}\`);
-          if (to !== undefined) edge(from, to, 'method', line);
-          else unresolved.push({ from, call: \`me->\${method.toLowerCase()}\`, line, reason: 'not a method of the class in the corpus' });
+          if (to !== undefined) edge(unit, to, 'method', line);
+          else unresolved.push({ from, call: \`me->\${method.toLowerCase()}\`, ...siteOf(unit, line), reason: 'not a method of the class in the corpus' });
         } else {
-          unresolved.push({ from, call: \`\${name.toLowerCase()}->\${method.toLowerCase()}\`, line, reason: 'an instance reference: its class is known at run time' });
+          unresolved.push({ from, call: \`\${name.toLowerCase()}->\${method.toLowerCase()}\`, ...siteOf(unit, line), reason: 'an instance reference: its class is known at run time' });
         }
         at += 2;
         continue;
@@ -571,7 +651,7 @@ for (const { unit, text } of texts) {
       const bare = (explicit && at === 2) || (tokens[at + 1]?.v === '(' && tokens[at + 1].glued);
       if (!bare) continue;
       const to = methods.get(\`\${owner}|\${ownClass}|\${name}\`);
-      if (to !== undefined) edge(from, to, 'method', tokens[at].line);
+      if (to !== undefined) edge(unit, to, 'method', tokens[at].line);
     }
   }
 }
@@ -592,8 +672,9 @@ for (const unit of units) {
   const to =
     forms.get(\`PROG \${program}|\${form}\`) ??
     (boundaryIds.has(\`PROG \${program}\`) ? boundaryNode(\`PROG \${program}\`, 'form', form) : undefined) ??
+    (isUnread(\`PROG \${program}\`) ? unreadUnit(\`PROG \${program}\`, 'form', form) : undefined) ??
     outside(\`\${program} / form \${form}\`, { object_type: null, object_name: program, level: 'form', part: form });
-  edge(unit.unit, to, 'logical-database', 1);
+  edge(unit, to, 'logical-database', 1);
 }
 
 const graph = {
@@ -604,6 +685,7 @@ const graph = {
   edges: [...edges.values()],
   unresolved,
   incomplete_units: incompleteUnits,
+  gaps,
 };
 const saved = await call(
   'WriteResource',
@@ -626,13 +708,22 @@ const sliceOf = (object) => {
   if (!slices.has(object)) slices.set(object, { object, in_corpus: false, units: 0, calls: [], called_by: [] });
   return slices.get(object);
 };
+/** The gaps a slice shows: its object's, and those of the targets its units call. */
+const sliceGaps = new Map();
+const addGap = (object, gap) => sliceGaps.set(object, (sliceGaps.get(object) ?? new Set()).add(gap));
 for (const node of graph.nodes) {
-  const slice = sliceOf(objectOfUnit(node.id));
+  const object = objectOfUnit(node.id);
+  const slice = sliceOf(object);
   slice.units += 1;
-  if (node.in_corpus !== false) slice.in_corpus = true;
+  if (node.in_corpus !== false || objectIds.has(object)) slice.in_corpus = true;
+  else if (node.unread) slice.unread = true;
+  if (node.unread) addGap(object, unreadNodes.get(node.id));
+  for (const gap of gapsOf.get(object) ?? []) addGap(object, gap);
 }
 for (const edge of graph.edges) {
-  sliceOf(objectOfUnit(edge.from)).calls.push(edge);
+  const gap = unreadNodes.get(edge.to);
+  if (gap !== undefined) addGap(objectOfUnit(edge.from), gap);
+  sliceOf(objectOfUnit(edge.from)).calls.push(gap === undefined ? edge : { ...edge, unread: true });
   sliceOf(objectOfUnit(edge.to)).called_by.push(edge);
 }
 for (const each of unresolved) sliceOf(objectOfUnit(each.from)).calls.push({ ...each, unresolved: true });
@@ -642,7 +733,12 @@ const sliceUris = await inLanes(sliceList, async (slice, key) => {
     'WriteResource',
     {
       kind: 'transfer',
-      text: JSON.stringify({ corpus: index.corpus, graph_uri: saved.uri, ...slice }),
+      text: JSON.stringify({
+        corpus: index.corpus,
+        graph_uri: saved.uri,
+        ...slice,
+        ...(sliceGaps.has(slice.object) ? { gaps: gaps.filter((gap) => sliceGaps.get(slice.object).has(gap)) } : {}),
+      }),
       description: \`\${index.corpus} / call graph of \${slice.object}: its calls and its callers\`,
       mime_type: 'application/json',
     },
@@ -657,9 +753,15 @@ const entries = sliceList.map((slice, at) => ({
   called_by: slice.called_by.length,
   uri: sliceUris[at],
   in_corpus: slice.in_corpus,
+  unread: slice.unread === true,
 }));
-// What the corpus calls but did not read: listed apart, so the overview
-// stays the corpus's own objects.
+/** The objects the corpus could not read though its units call them: each with its callers and why. */
+const unreadEntries = entries
+  .filter((entry) => entry.unread)
+  .map(({ object, called_by, uri }) => ({ object, called_by, uri, gaps: gaps.filter((gap) => sliceGaps.get(object).has(gap)) }));
+const outsideEntries = entries.filter((entry) => !entry.in_corpus && !entry.unread);
+// What the corpus calls outside it: listed apart, so the overview stays the
+// corpus's own objects and those it could not read.
 const outsideList = await call(
   'WriteResource',
   {
@@ -667,7 +769,7 @@ const outsideList = await call(
     text: JSON.stringify({
       corpus: index.corpus,
       graph_uri: saved.uri,
-      objects: entries.filter((entry) => !entry.in_corpus).map(({ in_corpus, units, calls, ...entry }) => entry),
+      objects: outsideEntries.map(({ in_corpus, unread, units, calls, ...entry }) => entry),
     }),
     description: \`\${index.corpus} / call graph outside the corpus: each object called, with the URI of its callers\`,
     mime_type: 'application/json',
@@ -682,7 +784,13 @@ const overview = await call(
       corpus: index.corpus,
       graph_uri: saved.uri,
       outside_uri: outsideList.uri,
-      objects: entries.filter((entry) => entry.in_corpus).map(({ in_corpus, ...entry }) => entry),
+      objects: entries
+        .filter((entry) => entry.in_corpus)
+        .map(({ in_corpus, unread, ...entry }) => ({
+          ...entry,
+          ...(gapsOf.has(entry.object) ? { gaps: gapsOf.get(entry.object).length } : {}),
+        })),
+      unread: unreadEntries,
     }),
     description: \`\${index.corpus} / call graph overview: each object with the URI of its calls and callers\`,
     mime_type: 'application/json',
@@ -697,19 +805,20 @@ return {
   nodes: graph.nodes.length,
   edges: graph.edges.length,
   unresolved: unresolved.length,
+  gaps: gaps.length,
   stored_in: \`Stored in 3 resources of this session; read \${overview.uri} first.\`,
   resources: [
     {
       uri: overview.uri,
-      holds: \`the call graph overview, small: the \${entries.filter((entry) => entry.in_corpus).length} objects of the corpus, each with its units, calls and callers counted and the URI of its slice — its calls and the calls to it\`,
+      holds: \`the call graph overview, small: the \${entries.filter((entry) => entry.in_corpus).length} objects of the corpus, each with its units, calls and callers counted and the URI of its slice — its calls and the calls to it\${unreadEntries.length === 0 ? '' : \`; and the \${unreadEntries.length} objects they call that the corpus could not read\`}\`,
     },
     {
       uri: outsideList.uri,
-      holds: \`the \${entries.filter((entry) => !entry.in_corpus).length} objects the corpus calls but did not read, each with its callers counted and the URI of its slice\`,
+      holds: \`the \${outsideEntries.length} objects the corpus calls outside it, each with its callers counted and the URI of its slice\`,
     },
     {
       uri: saved.uri,
-      holds: \`the call graph, whole: \${graph.nodes.length} units, \${graph.edges.length} calls between them, \${unresolved.length} calls through an instance reference not resolved\`,
+      holds: \`the call graph, whole: \${graph.nodes.length} units, \${graph.edges.length} calls between them, \${unresolved.length} calls through an instance reference not resolved, and the \${gaps.length} gaps of the corpus, code it could not read\`,
     },
   ],
   next: [
@@ -742,7 +851,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "Resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. unread names a class that could not be read, with SAP's words. The overview is plain text; every declaration in it carries its line in the definition resource, and every unit of code the URI of its resource.",
+ *   "description": "Resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. unread names a class whose metadata, outline or main source could not be read, with SAP's words; a unit whose lines were not all read is described as incomplete code, or not written where none were, and the class's overview and the index name it in gaps. The overview is plain text; every declaration in it carries its line in the definition resource, and every unit of code the URI of its resource.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -782,9 +891,46 @@ const setName =
 const readMetadata = async (name, key) =>
   String((await call('GetClass', { class_name: name, part: 'metadata' }, key)).metadata ?? '');
 
-/** The outline's parts view: every element with its include and lines. */
-const readParts = (type, name, key) =>
-  call('GetObjectOutline', { object_type: type === 'CLAS' ? 'CLAS/OC' : 'INTF/OI', object_name: name, view: 'parts' }, key);
+/**
+ * The elements of a class or an interface, from its outline with the links:
+ * the blocks SAP states, no declaration text — the parts view reads the
+ * sources for those, and the script reads the sources itself. Each element
+ * { type, name, scope, include, first_line, last_line, side }, one per block
+ * (its definition, its implementation); one SAP places nowhere has no lines.
+ */
+async function readElements(type, name, key) {
+  const root = (
+    await callJson(
+      'GetObjectOutline',
+      { object_type: type === 'CLAS' ? 'CLAS/OC' : 'INTF/OI', object_name: name, detail: 'medium' },
+      key,
+    )
+  ).outline;
+  const blockOf = (component, rel) =>
+    component.links.find((link) => link.rel === rel && link.start !== undefined && link.end !== undefined);
+  const includeOf = (link) => (link === undefined ? '' : link.source.split('?')[0]);
+  const rootInclude = includeOf(blockOf(root, 'definitionBlock'));
+  const elements = [];
+  const visit = (component, outer) => {
+    // In the main source an element's scope starts with the class; in a local include it does not.
+    const scopeIn = (include) => (component === root ? [] : include === rootInclude ? [root.name, ...outer] : outer);
+    const own = { type: component.type, name: component.name };
+    const blocks = ['definition', 'implementation']
+      .map((side) => ({ side, link: blockOf(component, \`\${side}Block\`) }))
+      .filter((block) => block.link !== undefined);
+    for (const { side, link } of blocks) {
+      const include = includeOf(link);
+      elements.push({ ...own, scope: scopeIn(include), include, first_line: link.start.line, last_line: link.end.line, side });
+    }
+    if (blocks.length === 0) {
+      const include = includeOf(component.links[0]);
+      elements.push({ ...own, scope: scopeIn(include), include });
+    }
+    for (const child of component.children) visit(child, component === root ? [] : [...outer, component.name]);
+  };
+  visit(root, []);
+  return elements;
+}
 
 /** The source of one include of a class: \`main\` or a local include. */
 const INCLUDE_READS = {
@@ -818,6 +964,13 @@ async function call(tool, input, key) {
     }
     return structured.data;
   }
+  return JSON.parse(textOf(answer));
+}
+
+/** A tool's answer, its text as JSON. Throws on an error. */
+async function callJson(tool, input, key) {
+  const answer = await mcp.call(tool, input, { session: key });
+  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
   return JSON.parse(textOf(answer));
 }
 
@@ -1163,7 +1316,7 @@ function componentsOf(elements, lines, block, owner) {
   for (const element of elements) {
     const kind = COMPONENT_KINDS[codeOf(element.type)];
     if (kind === undefined || kind === 'friend') continue;
-    if (element.address?.side === 'implementation') continue;
+    if (element.side === 'implementation') continue;
     if (typeof element.first_line !== 'number') continue;
     const statement = statementAt(lines, element.first_line);
     const declared = declarationOf(statement, element.name.includes('~') ? element.name.split('~')[1] : element.name);
@@ -1216,22 +1369,32 @@ function packageOf(xml) {
   return attribute(xml.slice(at), 'adtcore:name');
 }
 
+/** What was not read of a class, in the form of a corpus's gaps. */
+const gapOf = (name, part, code, message) => ({ object_type: 'CLAS/OC', object_name: name, part, code, message });
+
 const read = await inLanes(classNames, async (name, key) => {
   try {
     const metadata = await readMetadata(name, key);
-    const parts = await readParts('CLAS', name, key);
+    const elements = await readElements('CLAS', name, key);
     const texts = {};
     const gaps = [];
+    // The includes whose source was not read though the class has them.
+    const unreadIncludes = new Set();
     for (const [kind, readInclude] of Object.entries(INCLUDE_READS)) {
       try {
         texts[kind] = linesOf(await readInclude(name, key));
       } catch (error) {
-        // A class without the include: SAP answers 404, and there is nothing to read.
+        // Without its main source the class is not read: no unit of it is told complete.
+        if (kind === 'main') throw error;
         texts[kind] = [];
-        if (!isNotFound(error)) gaps.push(\`\${INCLUDE_LABELS[kind]}: not read (\${sapWords(error)})\`);
+        // A class without the local include: SAP answers 404, its outline
+        // names nothing there, and there is nothing to read.
+        if (isNotFound(error) && !elements.some((element) => includeKind(element.include) === kind)) continue;
+        unreadIncludes.add(kind);
+        gaps.push(gapOf(name, INCLUDE_LABELS[kind], 'include_not_read', sapWords(error)));
       }
     }
-    return { name, metadata, elements: parts.elements ?? [], texts, gaps };
+    return { name, metadata, elements, texts, gaps, unreadIncludes };
   } catch (error) {
     return { name, failed: sapWords(error) };
   }
@@ -1252,10 +1415,10 @@ const interfaceNames = [
 ];
 const interfaceList = await inLanes(interfaceNames, async (name, key) => {
   try {
-    const parts = await readParts('INTF', name, key);
+    const listed = await readElements('INTF', name, key);
     const lines = linesOf(await readInterface(name, key));
-    const elements = (parts.elements ?? []).filter((element) => element.type !== 'INTF/OI');
-    const container = (parts.elements ?? []).find((element) => element.type === 'INTF/OI');
+    const elements = listed.filter((element) => element.type !== 'INTF/OI');
+    const container = listed.find((element) => element.type === 'INTF/OI');
     const block = container === undefined ? undefined : { first: container.first_line, last: container.last_line };
     return { name, lines, components: componentsOf(elements, lines, block, \`INTF \${name}\`) };
   } catch (error) {
@@ -1291,12 +1454,44 @@ for (const each of classes) {
 function unitsOf(each) {
   const { name, elements, texts } = each;
   const units = [];
-  const unit = (level, part, include, ranges, extra = {}) => {
+  const gaps = [...each.gaps];
+  /**
+   * The lines of \`ranges\` (each with its include's \`kind\`) the sources read
+   * hold, and those they do not: a range the source ends in is in both, cut
+   * at its last line.
+   */
+  const cutAtSource = (ranges) => {
+    const held = [];
+    const missing = [];
+    for (const range of ranges) {
+      const lines = texts[range.kind];
+      // The text after the last line break is no line that came.
+      const came = lines.at(-1) === '' ? lines.length - 1 : lines.length;
+      if (each.unreadIncludes.has(range.kind)) missing.push(range);
+      else if (range.last <= came) held.push(range);
+      else if (range.first > came) missing.push(range);
+      else {
+        held.push({ ...range, last: came });
+        missing.push({ ...range, first: came + 1 });
+      }
+    }
+    return { held, missing };
+  };
+  /** Names the ranges of a unit that were not read among the class's gaps. */
+  const unreadLines = (part, ranges) => {
+    if (ranges.length === 0) return;
+    const where = ranges.map((range) => \`\${INCLUDE_LABELS[range.kind]} \${range.first}-\${range.last}\`).join(', ');
+    gaps.push(gapOf(name, part, 'lines_not_read', where));
+  };
+  const unit = (level, part, include, ranges) => {
     const lines = texts[include];
     const segments = [];
     const pieces = [];
     let unitLine = 1;
-    for (const range of ranges) {
+    const { held, missing } = cutAtSource(ranges.map((range) => ({ ...range, kind: include })));
+    unreadLines(\`\${level} \${part}\`, missing);
+    if (held.length === 0) return;
+    for (const range of held) {
       pieces.push(slice(lines, range.first, range.last));
       segments.push({ include: range.address, first_line: range.first, last_line: range.last, unit_line: unitLine });
       unitLine += range.last - range.first + 1;
@@ -1308,16 +1503,16 @@ function unitsOf(each) {
       include,
       text: pieces.join('\\n'),
       lines: unitLine - 1,
+      complete: missing.length === 0,
       segments,
-      ...extra,
     });
   };
-  const container = elements.find((element) => element.type === 'CLAS/OC' && element.address?.side === 'definition');
+  const container = elements.find((element) => element.type === 'CLAS/OC' && element.side === 'definition');
   if (container !== undefined) {
     unit('definition', name, 'main', [{ first: container.first_line, last: container.last_line, address: container.include }]);
   }
   for (const element of elements) {
-    if (element.type !== 'CLAS/OM' || element.address?.side !== 'implementation') continue;
+    if (element.type !== 'CLAS/OM' || element.side !== 'implementation') continue;
     unit('method', element.name.toUpperCase(), 'main', [
       { first: element.first_line, last: element.last_line, address: element.include },
     ]);
@@ -1332,25 +1527,30 @@ function unitsOf(each) {
     if (kind === undefined || kind === 'main' || typeof element.first_line !== 'number') continue;
     const key = element.name.toUpperCase();
     const entry = locals.get(key) ?? { name: key, type: element.type, ranges: [] };
-    entry.ranges.push({ kind, first: element.first_line, last: element.last_line, address: element.include, side: element.address?.side });
+    entry.ranges.push({ kind, first: element.first_line, last: element.last_line, address: element.include, side: element.side });
     locals.set(key, entry);
   }
   for (const local of locals.values()) {
     local.ranges.sort((a, b) => (a.side === b.side ? 0 : a.side === 'definition' ? -1 : 1));
     const definition = local.ranges.find((range) => range.side === 'definition') ?? local.ranges[0];
-    const head = statementAt(texts[definition.kind], definition.first);
+    const declared = cutAtSource([definition]).held.length > 0;
+    const head = declared ? statementAt(texts[definition.kind], definition.first) : { text: 'its definition was not read' };
     const words = wordsOf(head.text);
     const forTesting = wordAfter(words, 'FOR') === 'TESTING';
     const inTests = local.ranges.some((range) => range.kind === 'testclasses');
     local.level = local.type === 'CLAS/ON' ? 'local interface' : forTesting || inTests ? 'test class' : 'local class';
     local.head = head.text;
+    local.declared = declared;
     local.for_testing = forTesting;
     for (const range of local.ranges) covered[range.kind].push(range);
     // A unit's ranges may sit in two includes: each segment names its own.
+    const { held, missing } = cutAtSource(local.ranges);
+    unreadLines(\`\${local.level} \${local.name}\`, missing);
+    if (held.length === 0) continue;
     const lines = [];
     const segments = [];
     let unitLine = 1;
-    for (const range of local.ranges) {
+    for (const range of held) {
       lines.push(slice(texts[range.kind], range.first, range.last));
       segments.push({ include: range.address, first_line: range.first, last_line: range.last, unit_line: unitLine });
       unitLine += range.last - range.first + 1;
@@ -1362,6 +1562,7 @@ function unitsOf(each) {
       include: definition.kind,
       text: lines.join('\\n'),
       lines: unitLine - 1,
+      complete: missing.length === 0,
       segments,
     });
   }
@@ -1384,7 +1585,7 @@ function unitsOf(each) {
     const address = \`/sap/bc/adt/oo/classes/\${name.toLowerCase()}/includes/\${kind}\`;
     unit('other code', \`of the \${INCLUDE_LABELS[kind]}\`, kind, kept.map((range) => ({ ...range, address })));
   }
-  return { units, locals: [...locals.values()] };
+  return { units, gaps, locals: [...locals.values()] };
 }
 
 const built = classes.map((each) => ({ ...each, ...unitsOf(each) }));
@@ -1426,7 +1627,7 @@ for (const user of built) {
 function overviewOf(each, uris, interfaceUris) {
   const { name, metadata, elements, texts, units, locals, gaps } = each;
   const main = texts.main;
-  const container = elements.find((element) => element.type === 'CLAS/OC' && element.address?.side === 'definition');
+  const container = elements.find((element) => element.type === 'CLAS/OC' && element.side === 'definition');
   const block = container === undefined ? undefined : { first: container.first_line, last: container.last_line };
   const definitionUnit = units.find((unit) => unit.level === 'definition');
   const lineInDefinition = (line) => (block === undefined ? line : line - block.first + 1);
@@ -1455,7 +1656,7 @@ function overviewOf(each, uris, interfaceUris) {
   const friends = elements.filter((element) => element.type === 'CLAS/OF').map((element) => element.name.toUpperCase());
   out.push(\`friends: \${friends.length === 0 ? 'none' : friends.map((friend) => \`\${friend}\${given(friend)}\`).join(', ')}\`);
   if (definitionUnit !== undefined) {
-    out.push(\`definition (all sections, \${definitionUnit.lines} lines; "line N" below is its line N): \${uris.get(definitionUnit.unit)}\`);
+    out.push(\`definition (\${definitionUnit.complete ? 'all sections' : 'incomplete'}, \${definitionUnit.lines} lines; "line N" below is its line N): \${uris.get(definitionUnit.unit)}\`);
   }
   const ofKind = (kind) => components.filter((component) => component.kind === kind);
   const where = (component) => \`line \${lineInDefinition(component.line)}\`;
@@ -1509,12 +1710,13 @@ function overviewOf(each, uris, interfaceUris) {
   out.push('', 'methods (each with the resource of its implementation):');
   const implementations = new Map(
     elements
-      .filter((element) => element.type === 'CLAS/OM' && element.address?.side === 'implementation')
+      .filter((element) => element.type === 'CLAS/OM' && element.side === 'implementation')
       .map((element) => [element.name.toUpperCase(), element]),
   );
   const code = (methodName) => {
     const unit = units.find((each) => each.level === 'method' && each.part === methodName);
-    return unit === undefined ? 'no implementation in the class' : \`code (\${unit.lines} lines): \${uris.get(unit.unit)}\`;
+    if (unit === undefined && implementations.has(methodName)) return 'its code was not read (see gaps)';
+    return unit === undefined ? 'no implementation in the class' : \`\${unit.complete ? 'code' : 'incomplete code'} (\${unit.lines} lines): \${uris.get(unit.unit)}\`;
   };
   const listedMethods = new Set();
   for (const component of ofKind('method')) {
@@ -1543,7 +1745,8 @@ function overviewOf(each, uris, interfaceUris) {
   for (const local of locals) {
     const unit = units.find((each) => each.unit === \`CLAS \${name} / \${local.level} \${local.name}\`);
     const where = local.ranges.map((range) => \`\${INCLUDE_LABELS[range.kind]} \${range.first}-\${range.last}\`).join(', ');
-    out.push(\`  \${local.level} \${local.name}: \${local.head} (\${where}) — code (\${unit.lines} lines): \${uris.get(unit.unit)}\`);
+    out.push(\`  \${local.level} \${local.name}: \${local.head} (\${where}) — \${unit === undefined ? 'its code was not read (see gaps)' : \`\${unit.complete ? 'code' : 'incomplete code'} (\${unit.lines} lines): \${uris.get(unit.unit)}\`}\`);
+    if (!local.declared) continue;
     const definition = local.ranges.find((range) => range.side === 'definition') ?? local.ranges[0];
     const localElements = elements.filter((element) => element.scope.length > 0 && element.scope.at(-1).toUpperCase() === local.name);
     const localComponents = componentsOf(
@@ -1556,7 +1759,7 @@ function overviewOf(each, uris, interfaceUris) {
       out.push(\`    \${component.kind} \${[component.visibility, component.level].filter((w) => w !== undefined).join(' ')} \${component.declaration}\`);
     }
     for (const element of localElements) {
-      if (element.type === 'CLAS/OLD' && element.address?.side === 'implementation' && element.name.includes('~')) {
+      if (element.type === 'CLAS/OLD' && element.side === 'implementation' && element.name.includes('~')) {
         const [intf, comp] = element.name.toUpperCase().split('~');
         const declared = interfaceComponent(intf, comp);
         out.push(\`    method \${element.name.toUpperCase()}\${declared === undefined ? '' : \`: \${declared.declaration}\`}\`);
@@ -1587,7 +1790,7 @@ function overviewOf(each, uris, interfaceUris) {
       out.push(\`  \${user}\${found.name === name ? '' : \` through \${found.name}\`}: \${found.where.join(', ')}\`);
     }
   }
-  if (gaps.length > 0) out.push('', 'gaps:', ...gaps.map((gap) => \`  \${gap}\`));
+  if (gaps.length > 0) out.push('', 'gaps:', ...gaps.map((gap) => \`  \${gap.part}: not read (\${gap.message})\`));
   return { text: out.join('\\n'), description, components };
 }
 
@@ -1602,17 +1805,20 @@ const interfaceUris = new Map(
   ),
 );
 
+/** What a unit's resource holds: its full code, or incomplete code. */
+const holdsOfUnit = (unit) => (unit.complete ? 'full code' : 'incomplete code');
+
 const written = await inLanes(built, async (each, key) => {
   const uris = new Map();
   const resources = [];
   for (const unit of each.units) {
-    const description = \`\${unit.unit}: full code\`;
+    const description = \`\${unit.unit}: \${holdsOfUnit(unit)}\`;
     const uri = await write(unit.text, description, 'text/plain', key);
     uris.set(unit.unit, uri);
     const where = unit.segments.map((segment) => \`\${segment.first_line}-\${segment.last_line}\`).join(', ');
     resources.push({
       uri,
-      holds: \`\${unit.unit}: its full code, \${unit.lines} lines (\${INCLUDE_LABELS[unit.include]} lines \${where})\`,
+      holds: \`\${unit.unit}: its \${holdsOfUnit(unit)}, \${unit.lines} lines (\${INCLUDE_LABELS[unit.include]} lines \${where})\`,
     });
   }
   const unitsUri = await write(
@@ -1621,13 +1827,13 @@ const written = await inLanes(built, async (each, key) => {
       object_name: each.name,
       units: each.units.map((unit) => ({
         uri: uris.get(unit.unit),
-        description: \`\${unit.unit}: full code\`,
+        description: \`\${unit.unit}: \${holdsOfUnit(unit)}\`,
         unit: unit.unit,
         object_type: 'CLAS/OC',
         object_name: each.name,
         level: unit.level,
         part: unit.part,
-        complete: true,
+        complete: unit.complete,
         segments: unit.segments,
       })),
     }),
@@ -1655,7 +1861,7 @@ const written = await inLanes(built, async (each, key) => {
     resources: [
       {
         uri: overviewUri,
-        holds: \`CLAS \${each.name} overview\${overview.description ? \` (\${overview.description})\` : ''}: package, superclass, interfaces, friends, \${count('attribute')} attributes, \${count('constant')} constants, \${count('type')} types, \${count('alias')} aliases, \${methods} method implementations with their declarations, \${locals} local and test classes, the uses among the given classes; each line with the URI of its code\`,
+        holds: \`CLAS \${each.name} overview\${overview.description ? \` (\${overview.description})\` : ''}: package, superclass, interfaces, friends, \${count('attribute')} attributes, \${count('constant')} constants, \${count('type')} types, \${count('alias')} aliases, \${methods} method implementations with their declarations, \${locals} local and test classes, the uses among the given classes\${each.gaps.length > 0 ? \`, \${each.gaps.length} gaps\` : ''}; each line with the URI of its code\`,
       },
       ...resources,
     ],
@@ -1680,6 +1886,7 @@ const indexUri = await write(
       implemented_by: implementers.get(each.name) ?? [],
     })),
     unread: notRead,
+    gaps: built.flatMap((each) => each.gaps),
   }),
   \`\${setName} / corpus index\`,
   'application/json',
@@ -4407,16 +4614,17 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units }; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "nodes": {"type": "integer"},
  *     "edges": {"type": "integer"},
+ *     "gaps": {"type": "integer"},
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"}
  *   },
- *   "required": ["graph_uri", "nodes", "edges", "stored_in", "resources", "next"]
+ *   "required": ["graph_uri", "nodes", "edges", "gaps", "stored_in", "resources", "next"]
  * }
  * @calls ReadResource
  * @calls WriteResource
@@ -4737,6 +4945,23 @@ const objectData = await inLanes(index.objects, async (object, key) =>
 const units = objectData.flatMap((data) => data.units);
 /** The units the corpus could not read whole: analysed as read, and listed. */
 const incompleteUnits = units.filter((unit) => !unit.complete).map((unit) => unit.unit);
+/** What the corpus could not read, as its index lists it: a target among them is no object outside. */
+const gaps = index.gaps ?? [];
+/**
+ * What the corpus could not read, by the node id of the object a gap names:
+ * one not read at all, or parts of one that was. An object the corpus
+ * looked up by name alone and did not get is in \`unresolvedNames\`.
+ */
+const gapsOf = new Map();
+const unresolvedNames = new Map();
+for (const gap of gaps) {
+  if (typeof gap.object_type === 'string' && typeof gap.object_name === 'string') {
+    const id = objectId(gap.object_type, gap.object_name);
+    gapsOf.set(id, [...(gapsOf.get(id) ?? []), gap]);
+  } else if (typeof gap.name === 'string') {
+    unresolvedNames.set(gap.name, gap);
+  }
+}
 
 // ---- what a statement uses ------------------------------------------------
 
@@ -4820,13 +5045,16 @@ for (const object of index.objects) {
     boundary: object.boundary === true,
   });
 }
-/** A function module of the corpus → its function group's node. */
+/** A function module → its function group's node: the outline of each group of the corpus names its modules, one whose code was not read too. */
 const functionOwners = new Map();
-for (const unit of units) {
-  if (unit.level === 'function') {
-    functionOwners.set(unit.name, nodes.get(objectId(unit.object_type, unit.object_name)));
+index.objects.forEach((object, at) => {
+  if (object.object_type !== 'FUGR/F') return;
+  for (const element of objectData[at].elements) {
+    if (element.type.endsWith('/FF')) {
+      functionOwners.set(element.name.toUpperCase(), nodes.get(objectId(object.object_type, object.object_name)));
+    }
   }
-}
+});
 
 const outlines = index.objects.map((object, at) => ({ object, outline: objectData[at] }));
 const texts = await inLanes(units, async (unit, key) => ({
@@ -4845,14 +5073,30 @@ for (const { object, outline } of outlines) {
   localNames.set(objectId(object.object_type, object.object_name), names);
 }
 
+/** The function group whose main program \`name\` is — SAPL<group>, /NS/SAPL<group> in a namespace —, or undefined for another program. */
+function groupOfProgram(name) {
+  const cut = name.lastIndexOf('/') + 1;
+  const own = name.slice(cut);
+  return own.startsWith('SAPL') && own.length > 4 ? name.slice(0, cut) + own.slice(4) : undefined;
+}
+
+/** Whether the corpus wanted the object \`id\` and could not read it: no object outside. */
+const isUnread = (id) => nodes.get(id)?.in_corpus !== true && gapsOf.has(id);
+
+/** The node \`id\` of an object not in the corpus, made once; \`unread\` where the corpus could not read it. */
+function notInCorpus(id, fields, unread) {
+  if (!nodes.has(id)) nodes.set(id, { id, ...fields, in_corpus: false, ...(unread ? { unread: true } : {}) });
+  return nodes.get(id);
+}
+
 /** The node a use of \`name\` by \`kind\` reaches: an object of a type the use permits. */
 function target(kind, name) {
   if (kind === 'function') {
     const owner = functionOwners.get(name);
     if (owner !== undefined) return owner;
   }
-  if (kind === 'perform' && name.startsWith('SAPL')) {
-    const group = nodes.get(\`FUGR \${name.slice(4)}\`);
+  if (kind === 'perform') {
+    const group = nodes.get(\`FUGR \${groupOfProgram(name)}\`);
     if (group?.in_corpus) return group;
   }
   const types = KIND_TYPES[kind] ?? CLASS_OR_INTERFACE;
@@ -4860,13 +5104,27 @@ function target(kind, name) {
     const found = nodes.get(\`\${type} \${name}\`);
     if (found?.in_corpus) return found;
   }
+  for (const type of types) {
+    if (isUnread(\`\${type} \${name}\`)) return notInCorpus(\`\${type} \${name}\`, { type, name }, true);
+  }
+  const group = kind === 'perform' ? groupOfProgram(name) : undefined;
+  if (group !== undefined && isUnread(\`FUGR \${group}\`)) return notInCorpus(\`FUGR \${group}\`, { type: 'FUGR', name: group }, true);
   const type = KIND_TYPES[kind]?.[0] ?? null;
-  const id = type === null ? name : \`\${type} \${name}\`;
-  if (!nodes.has(id)) nodes.set(id, { id, type, name, in_corpus: false });
-  return nodes.get(id);
+  // A class, an interface and a function module the corpus looked for by name.
+  const looked = types !== KIND_TYPES.submit && types !== KIND_TYPES.perform && types !== KIND_TYPES.include;
+  return notInCorpus(type === null ? name : \`\${type} \${name}\`, { type, name }, looked && unresolvedNames.has(name));
 }
 
 const edges = new Map();
+/** The edge between two nodes, made once, \`kind\` among its kinds: an object may use another in more than one way. */
+function edgeOf(from, to, kind) {
+  const key = \`\${from}\\n\${to}\`;
+  const edge = edges.get(key) ?? { from, to, kinds: [], sites: [] };
+  if (!edge.kinds.includes(kind)) edge.kinds.push(kind);
+  edges.set(key, edge);
+  return edge;
+}
+
 function addUses(fromId, site, text, segments) {
   const from = nodes.get(fromId);
   const local = localNames.get(fromId) ?? new Set();
@@ -4876,11 +5134,7 @@ function addUses(fromId, site, text, segments) {
       if (CLASS_KINDS.has(used.kind) && local.has(used.name)) continue;
       const to = target(used.kind, used.name);
       if (to === from) continue;
-      const key = \`\${from.id}\\n\${to.id}\`;
-      const edge = edges.get(key) ?? { from: from.id, to: to.id, kinds: [], sites: [] };
-      if (!edge.kinds.includes(used.kind)) edge.kinds.push(used.kind);
-      edge.sites.push({ unit: site, line: used.line, ...placeOf(segments, used.line) });
-      edges.set(key, edge);
+      edgeOf(from.id, to.id, used.kind).sites.push({ unit: site, line: used.line, ...placeOf(segments, used.line) });
     }
   }
 }
@@ -4911,11 +5165,9 @@ for (const object of index.objects) {
   const type = object.changes.slice(0, cut);
   const name = object.changes.slice(cut + 1);
   const to = objectId(type, name);
-  if (!nodes.has(to)) {
-    nodes.set(to, { id: to, type: type.slice(0, 4), name, in_corpus: false, in_development: false, boundary: true });
-  }
+  notInCorpus(to, { type: type.slice(0, 4), name, in_development: false, boundary: true }, isUnread(to));
   const from = objectId(object.object_type, object.object_name);
-  edges.set(\`\${from}\\n\${to}\`, { from, to, kinds: ['enhancement'], sites: [] });
+  edgeOf(from, to, 'enhancement');
 }
 // A BAdI implementation is implemented by its classes: the edge to each.
 for (const object of index.objects) {
@@ -4924,10 +5176,8 @@ for (const object of index.objects) {
   for (const implementation of object.implementation) {
     const cut = implementation.indexOf(' ');
     const to = objectId(implementation.slice(0, cut), implementation.slice(cut + 1));
-    if (!nodes.has(to)) {
-      nodes.set(to, { id: to, type: to.slice(0, 4), name: implementation.slice(cut + 1), in_corpus: false, in_development: true, boundary: false });
-    }
-    edges.set(\`\${from}\\n\${to}\`, { from, to, kinds: ['implementation'], sites: [] });
+    notInCorpus(to, { type: to.slice(0, 4), name: implementation.slice(cut + 1), in_development: true, boundary: false }, isUnread(to));
+    edgeOf(from, to, 'implementation');
   }
 }
 
@@ -4938,6 +5188,7 @@ const graph = {
   nodes: [...nodes.values()],
   edges: [...edges.values()],
   incomplete_units: incompleteUnits,
+  gaps,
 };
 const saved = await call(
   'WriteResource',
@@ -4955,11 +5206,12 @@ return {
   graph_uri: saved.uri,
   nodes: graph.nodes.length,
   edges: graph.edges.length,
+  gaps: gaps.length,
   stored_in: \`Stored in 1 resources of this session; read \${saved.uri} first.\`,
   resources: [
     {
       uri: saved.uri,
-      holds: \`the dependency graph: \${graph.nodes.length} objects, \${graph.edges.length} uses between them, each with its kinds and sites\`,
+      holds: \`the dependency graph: \${graph.nodes.length} objects, \${graph.edges.length} uses between them, each with its kinds and sites, and the \${gaps.length} gaps of the corpus, code it could not read\`,
     },
   ],
   next: [
@@ -6452,7 +6704,7 @@ return await answer({
  *   "description": "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read.",
  *   "properties": {
  *     "index": {"type": "string", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
- *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (\`CLAS <class> / method <method>\`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored."},
+ *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (\`CLAS <class> / method <method>\`); include, an include's name, with its namespace where it has one (\`/NS/INC\`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored."},
  *     "format": {"enum": ["json", "lines"], "description": "How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line \`# <unit>\` and then one line per line taken, \`<INCLUDE>:<line> <text>\` (\`+<unit line> <text>\` where no include is known), the shortest form to read or quote."}
  *   },
  *   "required": ["index", "take"]
@@ -6538,11 +6790,39 @@ function placeOf(segments, line) {
   return {};
 }
 
-/** Whether a segment's include is the one a take names, by name or URI, case ignored. */
+/** A text of an address decoded (\`%2f\` a slash), lower case; as it is where it is no encoded text. */
+function decoded(text) {
+  try {
+    return decodeURIComponent(text).toLowerCase();
+  } catch {
+    return text.toLowerCase();
+  }
+}
+
+/**
+ * An include's own name, decoded, lower case: the segment before /source/ of
+ * its address, else the last one — a class's local include's kind
+ * (…/includes/<kind>) —, a function group's main program SAPL<group>, never
+ * the group's or the class's name for an include of it. A text that is no
+ * address is the name itself.
+ */
+function ownName(address) {
+  if (!address.startsWith('/sap/bc/adt/')) return address.toLowerCase();
+  const parts = address.split('/');
+  const source = parts.lastIndexOf('source');
+  const at = source === -1 ? parts.length - 1 : source - 1;
+  const name = decoded(parts[at]);
+  if (source === -1 || parts[at - 1] !== 'groups') return name;
+  const cut = name.lastIndexOf('/') + 1;
+  return \`\${name.slice(0, cut)}sapl\${name.slice(cut)}\`;
+}
+
+/** Whether a segment's include is the one a take names, case ignored: by its whole address or by its own name. */
 function isInclude(segmentInclude, given) {
-  const held = String(segmentInclude ?? '').toLowerCase();
-  const wanted = String(given).toLowerCase();
-  return held === wanted || held.includes(\`/\${wanted}/\`);
+  if (segmentInclude === undefined || segmentInclude === null) return false;
+  const held = String(segmentInclude);
+  const wanted = decoded(String(given));
+  return decoded(held) === wanted || ownName(held) === wanted;
 }
 
 /** Whether \`text\` holds \`pattern\`, case ignored: plain text, never a pattern language. */
@@ -6604,12 +6884,8 @@ for (const { take, units: read } of takes) {
   }
 }
 
-/** An include's name from the address a segment names (…/<name>/source/main), else the address as it is. */
-function includeName(address) {
-  const parts = String(address).split('/');
-  const at = parts.lastIndexOf('source');
-  return at > 0 ? decodeURIComponent(parts[at - 1]).toUpperCase() : String(address);
-}
+/** An include's name as a line shows it: its own name where its address ends in its source, else the address as it is. */
+const includeName = (address) => (String(address).split('/').includes('source') ? ownName(String(address)).toUpperCase() : String(address));
 
 /** The excerpts as plain lines: \`# <unit>\`, then \`<INCLUDE>:<line> <text>\` per line taken. */
 const asLines = () =>
@@ -8244,18 +8520,19 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, and outside_uri, the objects it calls but did not read, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by }, its calls and the calls to it, unresolved ones marked) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }, whole; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "overview_uri": {"type": "string"},
  *     "nodes": {"type": "integer"},
  *     "edges": {"type": "integer"},
  *     "unresolved": {"type": "integer"},
+ *     "gaps": {"type": "integer"},
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"}
  *   },
- *   "required": ["graph_uri", "overview_uri", "nodes", "edges", "unresolved", "stored_in", "resources", "next"]
+ *   "required": ["graph_uri", "overview_uri", "nodes", "edges", "unresolved", "gaps", "stored_in", "resources", "next"]
  * }
  * @calls ReadResource
  * @calls WriteResource
@@ -8576,6 +8853,23 @@ const objectData = await inLanes(index.objects, async (object, key) =>
 const units = objectData.flatMap((data) => data.units);
 /** The units the corpus could not read whole: analysed as read, and listed. */
 const incompleteUnits = units.filter((unit) => !unit.complete).map((unit) => unit.unit);
+/** What the corpus could not read, as its index lists it: a target among them is no object outside. */
+const gaps = index.gaps ?? [];
+/**
+ * What the corpus could not read, by the node id of the object a gap names:
+ * one not read at all, or parts of one that was. An object the corpus
+ * looked up by name alone and did not get is in \`unresolvedNames\`.
+ */
+const gapsOf = new Map();
+const unresolvedNames = new Map();
+for (const gap of gaps) {
+  if (typeof gap.object_type === 'string' && typeof gap.object_name === 'string') {
+    const id = objectId(gap.object_type, gap.object_name);
+    gapsOf.set(id, [...(gapsOf.get(id) ?? []), gap]);
+  } else if (typeof gap.name === 'string') {
+    unresolvedNames.set(gap.name, gap);
+  }
+}
 
 // ---- the graph ----------------------------------------------------------------
 
@@ -8617,6 +8911,36 @@ for (const unit of units) {
   }
 }
 
+/** Whether the corpus wanted the object \`id\` and could not read it: no object outside. */
+const isUnread = (id) => !objectIds.has(id) && gapsOf.has(id);
+
+/** The gap of each node the corpus could not read, by its id. */
+const unreadNodes = new Map();
+
+/** The levels of the units of an outline, by the part of the element's type after the slash, as the corpus names them. */
+const UNIT_LEVELS = { OM: 'method', PLM: 'method', OLD: 'method', PU: 'form', FF: 'function' };
+/** The units of the corpus's objects its gaps name, by id: found by a call as the units read are, their nodes made when one is called. */
+const unreadUnits = new Map();
+index.objects.forEach((object, at) => {
+  const owner = objectId(object.object_type, object.object_name);
+  for (const gap of gapsOf.get(owner) ?? []) {
+    for (const element of objectData[at].elements ?? []) {
+      if (element.name !== gap.part) continue;
+      const level = UNIT_LEVELS[element.type.slice(element.type.indexOf('/') + 1)];
+      if (level === undefined) continue;
+      const name = element.name.toUpperCase();
+      const ownClass = (element.scope.at(-1) ?? object.object_name).toUpperCase();
+      const part = level === 'method' && ownClass !== object.object_name ? \`\${ownClass}=>\${element.name}\` : element.name;
+      const [known, key] =
+        level === 'method' ? [methods, \`\${owner}|\${ownClass}|\${name}\`] : level === 'form' ? [forms, \`\${owner}|\${name}\`] : [functions, name];
+      if (known.has(key)) continue;
+      const id = \`\${owner} / \${level} \${part}\`;
+      known.set(key, id);
+      unreadUnits.set(id, { gap, fields: { object_type: object.object_type, object_name: object.object_name, level, part } });
+    }
+  }
+});
+
 /** The objects one step outside the development: their units are not read, their names are. */
 const boundaryIds = new Set(
   index.objects.filter((object) => object.boundary).map((object) => objectId(object.object_type, object.object_name)),
@@ -8650,19 +8974,41 @@ function boundaryNode(owner, level, part) {
   return id;
 }
 
-/** A node outside the corpus, made once. */
+/** A node of what the corpus could not read, \`gap\` why, made once. */
+function unreadNode(id, fields, gap) {
+  if (!nodes.has(id)) {
+    nodes.set(id, { id, ...fields, uri: null, in_corpus: false, unread: true });
+    unreadNodes.set(id, gap);
+  }
+  return id;
+}
+
+/** The node of a unit of the object \`owner\`, which the corpus could not read. */
+function unreadUnit(owner, level, part) {
+  const [gap] = gapsOf.get(owner);
+  return unreadNode(\`\${owner} / \${level} \${part}\`, { object_type: gap.object_type, object_name: gap.object_name, level, part }, gap);
+}
+
+/** A node outside the corpus, made once; unread where the corpus looked for the class or function module by its name and got no answer. */
 function outside(id, fields) {
+  const gap = fields.level === 'method' ? unresolvedNames.get(fields.object_name) : fields.level === 'function' ? unresolvedNames.get(fields.part) : undefined;
+  if (gap !== undefined) return unreadNode(id, fields, gap);
   if (!nodes.has(id)) nodes.set(id, { id, ...fields, uri: null, in_corpus: false });
   return id;
 }
 
-/** The object id a program name means: a program of the corpus, or a function group's SAPL… program. */
+/** The function group whose main program \`name\` is — SAPL<group>, /NS/SAPL<group> in a namespace —, or undefined for another program. */
+function groupOfProgram(name) {
+  const cut = name.lastIndexOf('/') + 1;
+  const own = name.slice(cut);
+  return own.startsWith('SAPL') && own.length > 4 ? name.slice(0, cut) + own.slice(4) : undefined;
+}
+
+/** The object id a program name means: a program of the corpus or one it could not read, or a function group's SAPL… program. */
 function programObject(name) {
-  if (objectIds.has(\`PROG \${name}\`)) return \`PROG \${name}\`;
-  if (name.startsWith('SAPL') && objectIds.has(\`FUGR \${name.slice(4)}\`)) {
-    return \`FUGR \${name.slice(4)}\`;
-  }
-  return undefined;
+  const group = groupOfProgram(name);
+  const ids = [\`PROG \${name}\`, ...(group === undefined ? [] : [\`FUGR \${group}\`])];
+  return ids.find((id) => objectIds.has(id)) ?? ids.find(isUnread);
 }
 
 /** The node \`CLASS=>METHOD\` reaches from the object \`owner\`: a local class first, then a global one. */
@@ -8671,6 +9017,9 @@ function staticMethod(owner, className, method) {
   if (known !== undefined) return known;
   for (const kind of ['CLAS', 'INTF']) {
     if (boundaryIds.has(\`\${kind} \${className}\`)) return boundaryNode(\`\${kind} \${className}\`, 'method', method);
+  }
+  for (const kind of ['CLAS', 'INTF']) {
+    if (isUnread(\`\${kind} \${className}\`)) return unreadUnit(\`\${kind} \${className}\`, 'method', method);
   }
   return (
     outside(\`\${className} / method \${method}\`, {
@@ -8690,10 +9039,16 @@ const CONSTRUCTORS = new Set([
 const edges = new Map();
 const unresolved = [];
 
-function edge(from, to, kind, line) {
+/** An edge's call site: the line of the unit \`unit\`, its include and the line there. */
+const siteOf = (unit, line) => ({ line, ...placeOf(unit.segments, line) });
+
+function edge(unit, to, kind, line) {
+  const from = unit.unit;
+  const unread = unreadUnits.get(to);
+  if (unread !== undefined) unreadNode(to, unread.fields, unread.gap);
   const key = \`\${from}\\n\${to}\\n\${kind}\`;
-  const found = edges.get(key) ?? { from, to, kind, lines: [] };
-  found.lines.push(line);
+  const found = edges.get(key) ?? { from, to, kind, sites: [] };
+  found.sites.push(siteOf(unit, line));
   edges.set(key, found);
 }
 
@@ -8713,7 +9068,7 @@ for (const { unit, text } of texts) {
         functions.get(name) ??
         (group === undefined ? undefined : boundaryNode(group, 'function', name)) ??
         outside(\`function \${name}\`, { object_type: null, object_name: null, level: 'function', part: name });
-      edge(from, to, 'function', tokens[2].line);
+      edge(unit, to, 'function', tokens[2].line);
     }
     const performs = first === 'PERFORM' && second !== undefined;
     if (performs) {
@@ -8734,13 +9089,14 @@ for (const { unit, text } of texts) {
         const to =
           (target === undefined ? undefined : forms.get(\`\${target}|\${second}\`)) ??
           (target !== undefined && boundaryIds.has(target) ? boundaryNode(target, 'form', second) : undefined) ??
+          (target !== undefined && isUnread(target) ? unreadUnit(target, 'form', second) : undefined) ??
           outside(\`\${program ?? unit.object_name} / form \${second}\`, {
             object_type: null,
             object_name: program ?? unit.object_name,
             level: 'form',
             part: second,
           });
-        edge(from, to, 'perform', tokens[1].line);
+        edge(unit, to, 'perform', tokens[1].line);
       }
     }
     const explicit = first === 'CALL' && second === 'METHOD';
@@ -8758,13 +9114,13 @@ for (const { unit, text } of texts) {
         if (!called) continue;
         const line = tokens[at].line;
         if (arrow === '=>') {
-          edge(from, staticMethod(owner, name, method), 'method', line);
+          edge(unit, staticMethod(owner, name, method), 'method', line);
         } else if (name === 'ME' && ownClass !== undefined) {
           const to = methods.get(\`\${owner}|\${ownClass}|\${method}\`);
-          if (to !== undefined) edge(from, to, 'method', line);
-          else unresolved.push({ from, call: \`me->\${method.toLowerCase()}\`, line, reason: 'not a method of the class in the corpus' });
+          if (to !== undefined) edge(unit, to, 'method', line);
+          else unresolved.push({ from, call: \`me->\${method.toLowerCase()}\`, ...siteOf(unit, line), reason: 'not a method of the class in the corpus' });
         } else {
-          unresolved.push({ from, call: \`\${name.toLowerCase()}->\${method.toLowerCase()}\`, line, reason: 'an instance reference: its class is known at run time' });
+          unresolved.push({ from, call: \`\${name.toLowerCase()}->\${method.toLowerCase()}\`, ...siteOf(unit, line), reason: 'an instance reference: its class is known at run time' });
         }
         at += 2;
         continue;
@@ -8775,7 +9131,7 @@ for (const { unit, text } of texts) {
       const bare = (explicit && at === 2) || (tokens[at + 1]?.v === '(' && tokens[at + 1].glued);
       if (!bare) continue;
       const to = methods.get(\`\${owner}|\${ownClass}|\${name}\`);
-      if (to !== undefined) edge(from, to, 'method', tokens[at].line);
+      if (to !== undefined) edge(unit, to, 'method', tokens[at].line);
     }
   }
 }
@@ -8796,8 +9152,9 @@ for (const unit of units) {
   const to =
     forms.get(\`PROG \${program}|\${form}\`) ??
     (boundaryIds.has(\`PROG \${program}\`) ? boundaryNode(\`PROG \${program}\`, 'form', form) : undefined) ??
+    (isUnread(\`PROG \${program}\`) ? unreadUnit(\`PROG \${program}\`, 'form', form) : undefined) ??
     outside(\`\${program} / form \${form}\`, { object_type: null, object_name: program, level: 'form', part: form });
-  edge(unit.unit, to, 'logical-database', 1);
+  edge(unit, to, 'logical-database', 1);
 }
 
 const graph = {
@@ -8808,6 +9165,7 @@ const graph = {
   edges: [...edges.values()],
   unresolved,
   incomplete_units: incompleteUnits,
+  gaps,
 };
 const saved = await call(
   'WriteResource',
@@ -8830,13 +9188,22 @@ const sliceOf = (object) => {
   if (!slices.has(object)) slices.set(object, { object, in_corpus: false, units: 0, calls: [], called_by: [] });
   return slices.get(object);
 };
+/** The gaps a slice shows: its object's, and those of the targets its units call. */
+const sliceGaps = new Map();
+const addGap = (object, gap) => sliceGaps.set(object, (sliceGaps.get(object) ?? new Set()).add(gap));
 for (const node of graph.nodes) {
-  const slice = sliceOf(objectOfUnit(node.id));
+  const object = objectOfUnit(node.id);
+  const slice = sliceOf(object);
   slice.units += 1;
-  if (node.in_corpus !== false) slice.in_corpus = true;
+  if (node.in_corpus !== false || objectIds.has(object)) slice.in_corpus = true;
+  else if (node.unread) slice.unread = true;
+  if (node.unread) addGap(object, unreadNodes.get(node.id));
+  for (const gap of gapsOf.get(object) ?? []) addGap(object, gap);
 }
 for (const edge of graph.edges) {
-  sliceOf(objectOfUnit(edge.from)).calls.push(edge);
+  const gap = unreadNodes.get(edge.to);
+  if (gap !== undefined) addGap(objectOfUnit(edge.from), gap);
+  sliceOf(objectOfUnit(edge.from)).calls.push(gap === undefined ? edge : { ...edge, unread: true });
   sliceOf(objectOfUnit(edge.to)).called_by.push(edge);
 }
 for (const each of unresolved) sliceOf(objectOfUnit(each.from)).calls.push({ ...each, unresolved: true });
@@ -8846,7 +9213,12 @@ const sliceUris = await inLanes(sliceList, async (slice, key) => {
     'WriteResource',
     {
       kind: 'transfer',
-      text: JSON.stringify({ corpus: index.corpus, graph_uri: saved.uri, ...slice }),
+      text: JSON.stringify({
+        corpus: index.corpus,
+        graph_uri: saved.uri,
+        ...slice,
+        ...(sliceGaps.has(slice.object) ? { gaps: gaps.filter((gap) => sliceGaps.get(slice.object).has(gap)) } : {}),
+      }),
       description: \`\${index.corpus} / call graph of \${slice.object}: its calls and its callers\`,
       mime_type: 'application/json',
     },
@@ -8861,9 +9233,15 @@ const entries = sliceList.map((slice, at) => ({
   called_by: slice.called_by.length,
   uri: sliceUris[at],
   in_corpus: slice.in_corpus,
+  unread: slice.unread === true,
 }));
-// What the corpus calls but did not read: listed apart, so the overview
-// stays the corpus's own objects.
+/** The objects the corpus could not read though its units call them: each with its callers and why. */
+const unreadEntries = entries
+  .filter((entry) => entry.unread)
+  .map(({ object, called_by, uri }) => ({ object, called_by, uri, gaps: gaps.filter((gap) => sliceGaps.get(object).has(gap)) }));
+const outsideEntries = entries.filter((entry) => !entry.in_corpus && !entry.unread);
+// What the corpus calls outside it: listed apart, so the overview stays the
+// corpus's own objects and those it could not read.
 const outsideList = await call(
   'WriteResource',
   {
@@ -8871,7 +9249,7 @@ const outsideList = await call(
     text: JSON.stringify({
       corpus: index.corpus,
       graph_uri: saved.uri,
-      objects: entries.filter((entry) => !entry.in_corpus).map(({ in_corpus, units, calls, ...entry }) => entry),
+      objects: outsideEntries.map(({ in_corpus, unread, units, calls, ...entry }) => entry),
     }),
     description: \`\${index.corpus} / call graph outside the corpus: each object called, with the URI of its callers\`,
     mime_type: 'application/json',
@@ -8886,7 +9264,13 @@ const overview = await call(
       corpus: index.corpus,
       graph_uri: saved.uri,
       outside_uri: outsideList.uri,
-      objects: entries.filter((entry) => entry.in_corpus).map(({ in_corpus, ...entry }) => entry),
+      objects: entries
+        .filter((entry) => entry.in_corpus)
+        .map(({ in_corpus, unread, ...entry }) => ({
+          ...entry,
+          ...(gapsOf.has(entry.object) ? { gaps: gapsOf.get(entry.object).length } : {}),
+        })),
+      unread: unreadEntries,
     }),
     description: \`\${index.corpus} / call graph overview: each object with the URI of its calls and callers\`,
     mime_type: 'application/json',
@@ -8901,19 +9285,20 @@ return {
   nodes: graph.nodes.length,
   edges: graph.edges.length,
   unresolved: unresolved.length,
+  gaps: gaps.length,
   stored_in: \`Stored in 3 resources of this session; read \${overview.uri} first.\`,
   resources: [
     {
       uri: overview.uri,
-      holds: \`the call graph overview, small: the \${entries.filter((entry) => entry.in_corpus).length} objects of the corpus, each with its units, calls and callers counted and the URI of its slice — its calls and the calls to it\`,
+      holds: \`the call graph overview, small: the \${entries.filter((entry) => entry.in_corpus).length} objects of the corpus, each with its units, calls and callers counted and the URI of its slice — its calls and the calls to it\${unreadEntries.length === 0 ? '' : \`; and the \${unreadEntries.length} objects they call that the corpus could not read\`}\`,
     },
     {
       uri: outsideList.uri,
-      holds: \`the \${entries.filter((entry) => !entry.in_corpus).length} objects the corpus calls but did not read, each with its callers counted and the URI of its slice\`,
+      holds: \`the \${outsideEntries.length} objects the corpus calls outside it, each with its callers counted and the URI of its slice\`,
     },
     {
       uri: saved.uri,
-      holds: \`the call graph, whole: \${graph.nodes.length} units, \${graph.edges.length} calls between them, \${unresolved.length} calls through an instance reference not resolved\`,
+      holds: \`the call graph, whole: \${graph.nodes.length} units, \${graph.edges.length} calls between them, \${unresolved.length} calls through an instance reference not resolved, and the \${gaps.length} gaps of the corpus, code it could not read\`,
     },
   ],
   next: [
@@ -8946,7 +9331,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "Resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. unread names a class that could not be read, with SAP's words. The overview is plain text; every declaration in it carries its line in the definition resource, and every unit of code the URI of its resource.",
+ *   "description": "Resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. unread names a class whose metadata, outline or main source could not be read, with SAP's words; a unit whose lines were not all read is described as incomplete code, or not written where none were, and the class's overview and the index name it in gaps. The overview is plain text; every declaration in it carries its line in the definition resource, and every unit of code the URI of its resource.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -8987,9 +9372,50 @@ const setName =
 const readMetadata = async (name, key) =>
   String((await call('HandlerGet', { object_type: 'CLASS', class_name: name, part: 'metadata' }, key)).metadata ?? '');
 
-/** The outline's parts view: every element with its include and lines. */
-const readParts = (type, name, key) =>
-  call('HandlerGetPartial', { object_type: type === 'CLAS' ? 'CLASS' : 'INTERFACE', object_name: name, view: 'parts' }, key);
+/**
+ * The elements of a class or an interface, from its outline's index view:
+ * their lines, no declaration text — the parts view reads the sources for
+ * those, and the script reads the sources itself. Each element { type, name,
+ * scope, include, first_line, last_line, side }; one SAP places nowhere has
+ * no lines. The index lists the two blocks of a class one after the other,
+ * its definition first; any other element is implementation where it lies in
+ * a class's implementation block.
+ */
+async function readElements(type, name, key) {
+  const index = await callJson(
+    'HandlerGetPartial',
+    { object_type: type === 'CLAS' ? 'CLASS' : 'INTERFACE', object_name: name, view: 'index' },
+    key,
+  );
+  const elements = index.elements.map((element) => ({
+    type: element.type,
+    name: element.name,
+    scope: element.scope ?? [],
+    include: index.includes[element.include],
+    first_line: element.first_line,
+    last_line: element.last_line,
+  }));
+  const defined = new Set();
+  const implementations = [];
+  for (const element of elements) {
+    if (element.first_line === undefined || (element.type !== 'CLAS/OC' && element.type !== 'CLAS/OCL')) continue;
+    const block = \`\${element.type} \${element.name}\`;
+    if (defined.has(block)) implementations.push(element);
+    defined.add(block);
+  }
+  const implemented = (element) =>
+    implementations.some(
+      (block) =>
+        block.include === element.include &&
+        block.first_line <= element.first_line &&
+        element.last_line <= block.last_line,
+    );
+  return elements.map((element) =>
+    element.first_line === undefined
+      ? element
+      : { ...element, side: implemented(element) ? 'implementation' : 'definition' },
+  );
+}
 
 /** The source of one include of a class: \`main\` or a local include. */
 const INCLUDE_READS = {
@@ -9023,6 +9449,13 @@ async function call(tool, input, key) {
     }
     return structured.data;
   }
+  return JSON.parse(textOf(answer));
+}
+
+/** A tool's answer, its text as JSON. Throws on an error. */
+async function callJson(tool, input, key) {
+  const answer = await mcp.call(tool, input, { session: key });
+  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
   return JSON.parse(textOf(answer));
 }
 
@@ -9368,7 +9801,7 @@ function componentsOf(elements, lines, block, owner) {
   for (const element of elements) {
     const kind = COMPONENT_KINDS[codeOf(element.type)];
     if (kind === undefined || kind === 'friend') continue;
-    if (element.address?.side === 'implementation') continue;
+    if (element.side === 'implementation') continue;
     if (typeof element.first_line !== 'number') continue;
     const statement = statementAt(lines, element.first_line);
     const declared = declarationOf(statement, element.name.includes('~') ? element.name.split('~')[1] : element.name);
@@ -9421,22 +9854,32 @@ function packageOf(xml) {
   return attribute(xml.slice(at), 'adtcore:name');
 }
 
+/** What was not read of a class, in the form of a corpus's gaps. */
+const gapOf = (name, part, code, message) => ({ object_type: 'CLAS/OC', object_name: name, part, code, message });
+
 const read = await inLanes(classNames, async (name, key) => {
   try {
     const metadata = await readMetadata(name, key);
-    const parts = await readParts('CLAS', name, key);
+    const elements = await readElements('CLAS', name, key);
     const texts = {};
     const gaps = [];
+    // The includes whose source was not read though the class has them.
+    const unreadIncludes = new Set();
     for (const [kind, readInclude] of Object.entries(INCLUDE_READS)) {
       try {
         texts[kind] = linesOf(await readInclude(name, key));
       } catch (error) {
-        // A class without the include: SAP answers 404, and there is nothing to read.
+        // Without its main source the class is not read: no unit of it is told complete.
+        if (kind === 'main') throw error;
         texts[kind] = [];
-        if (!isNotFound(error)) gaps.push(\`\${INCLUDE_LABELS[kind]}: not read (\${sapWords(error)})\`);
+        // A class without the local include: SAP answers 404, its outline
+        // names nothing there, and there is nothing to read.
+        if (isNotFound(error) && !elements.some((element) => includeKind(element.include) === kind)) continue;
+        unreadIncludes.add(kind);
+        gaps.push(gapOf(name, INCLUDE_LABELS[kind], 'include_not_read', sapWords(error)));
       }
     }
-    return { name, metadata, elements: parts.elements ?? [], texts, gaps };
+    return { name, metadata, elements, texts, gaps, unreadIncludes };
   } catch (error) {
     return { name, failed: sapWords(error) };
   }
@@ -9457,10 +9900,10 @@ const interfaceNames = [
 ];
 const interfaceList = await inLanes(interfaceNames, async (name, key) => {
   try {
-    const parts = await readParts('INTF', name, key);
+    const listed = await readElements('INTF', name, key);
     const lines = linesOf(await readInterface(name, key));
-    const elements = (parts.elements ?? []).filter((element) => element.type !== 'INTF/OI');
-    const container = (parts.elements ?? []).find((element) => element.type === 'INTF/OI');
+    const elements = listed.filter((element) => element.type !== 'INTF/OI');
+    const container = listed.find((element) => element.type === 'INTF/OI');
     const block = container === undefined ? undefined : { first: container.first_line, last: container.last_line };
     return { name, lines, components: componentsOf(elements, lines, block, \`INTF \${name}\`) };
   } catch (error) {
@@ -9496,12 +9939,44 @@ for (const each of classes) {
 function unitsOf(each) {
   const { name, elements, texts } = each;
   const units = [];
-  const unit = (level, part, include, ranges, extra = {}) => {
+  const gaps = [...each.gaps];
+  /**
+   * The lines of \`ranges\` (each with its include's \`kind\`) the sources read
+   * hold, and those they do not: a range the source ends in is in both, cut
+   * at its last line.
+   */
+  const cutAtSource = (ranges) => {
+    const held = [];
+    const missing = [];
+    for (const range of ranges) {
+      const lines = texts[range.kind];
+      // The text after the last line break is no line that came.
+      const came = lines.at(-1) === '' ? lines.length - 1 : lines.length;
+      if (each.unreadIncludes.has(range.kind)) missing.push(range);
+      else if (range.last <= came) held.push(range);
+      else if (range.first > came) missing.push(range);
+      else {
+        held.push({ ...range, last: came });
+        missing.push({ ...range, first: came + 1 });
+      }
+    }
+    return { held, missing };
+  };
+  /** Names the ranges of a unit that were not read among the class's gaps. */
+  const unreadLines = (part, ranges) => {
+    if (ranges.length === 0) return;
+    const where = ranges.map((range) => \`\${INCLUDE_LABELS[range.kind]} \${range.first}-\${range.last}\`).join(', ');
+    gaps.push(gapOf(name, part, 'lines_not_read', where));
+  };
+  const unit = (level, part, include, ranges) => {
     const lines = texts[include];
     const segments = [];
     const pieces = [];
     let unitLine = 1;
-    for (const range of ranges) {
+    const { held, missing } = cutAtSource(ranges.map((range) => ({ ...range, kind: include })));
+    unreadLines(\`\${level} \${part}\`, missing);
+    if (held.length === 0) return;
+    for (const range of held) {
       pieces.push(slice(lines, range.first, range.last));
       segments.push({ include: range.address, first_line: range.first, last_line: range.last, unit_line: unitLine });
       unitLine += range.last - range.first + 1;
@@ -9513,16 +9988,16 @@ function unitsOf(each) {
       include,
       text: pieces.join('\\n'),
       lines: unitLine - 1,
+      complete: missing.length === 0,
       segments,
-      ...extra,
     });
   };
-  const container = elements.find((element) => element.type === 'CLAS/OC' && element.address?.side === 'definition');
+  const container = elements.find((element) => element.type === 'CLAS/OC' && element.side === 'definition');
   if (container !== undefined) {
     unit('definition', name, 'main', [{ first: container.first_line, last: container.last_line, address: container.include }]);
   }
   for (const element of elements) {
-    if (element.type !== 'CLAS/OM' || element.address?.side !== 'implementation') continue;
+    if (element.type !== 'CLAS/OM' || element.side !== 'implementation') continue;
     unit('method', element.name.toUpperCase(), 'main', [
       { first: element.first_line, last: element.last_line, address: element.include },
     ]);
@@ -9537,25 +10012,30 @@ function unitsOf(each) {
     if (kind === undefined || kind === 'main' || typeof element.first_line !== 'number') continue;
     const key = element.name.toUpperCase();
     const entry = locals.get(key) ?? { name: key, type: element.type, ranges: [] };
-    entry.ranges.push({ kind, first: element.first_line, last: element.last_line, address: element.include, side: element.address?.side });
+    entry.ranges.push({ kind, first: element.first_line, last: element.last_line, address: element.include, side: element.side });
     locals.set(key, entry);
   }
   for (const local of locals.values()) {
     local.ranges.sort((a, b) => (a.side === b.side ? 0 : a.side === 'definition' ? -1 : 1));
     const definition = local.ranges.find((range) => range.side === 'definition') ?? local.ranges[0];
-    const head = statementAt(texts[definition.kind], definition.first);
+    const declared = cutAtSource([definition]).held.length > 0;
+    const head = declared ? statementAt(texts[definition.kind], definition.first) : { text: 'its definition was not read' };
     const words = wordsOf(head.text);
     const forTesting = wordAfter(words, 'FOR') === 'TESTING';
     const inTests = local.ranges.some((range) => range.kind === 'testclasses');
     local.level = local.type === 'CLAS/ON' ? 'local interface' : forTesting || inTests ? 'test class' : 'local class';
     local.head = head.text;
+    local.declared = declared;
     local.for_testing = forTesting;
     for (const range of local.ranges) covered[range.kind].push(range);
     // A unit's ranges may sit in two includes: each segment names its own.
+    const { held, missing } = cutAtSource(local.ranges);
+    unreadLines(\`\${local.level} \${local.name}\`, missing);
+    if (held.length === 0) continue;
     const lines = [];
     const segments = [];
     let unitLine = 1;
-    for (const range of local.ranges) {
+    for (const range of held) {
       lines.push(slice(texts[range.kind], range.first, range.last));
       segments.push({ include: range.address, first_line: range.first, last_line: range.last, unit_line: unitLine });
       unitLine += range.last - range.first + 1;
@@ -9567,6 +10047,7 @@ function unitsOf(each) {
       include: definition.kind,
       text: lines.join('\\n'),
       lines: unitLine - 1,
+      complete: missing.length === 0,
       segments,
     });
   }
@@ -9589,7 +10070,7 @@ function unitsOf(each) {
     const address = \`/sap/bc/adt/oo/classes/\${name.toLowerCase()}/includes/\${kind}\`;
     unit('other code', \`of the \${INCLUDE_LABELS[kind]}\`, kind, kept.map((range) => ({ ...range, address })));
   }
-  return { units, locals: [...locals.values()] };
+  return { units, gaps, locals: [...locals.values()] };
 }
 
 const built = classes.map((each) => ({ ...each, ...unitsOf(each) }));
@@ -9631,7 +10112,7 @@ for (const user of built) {
 function overviewOf(each, uris, interfaceUris) {
   const { name, metadata, elements, texts, units, locals, gaps } = each;
   const main = texts.main;
-  const container = elements.find((element) => element.type === 'CLAS/OC' && element.address?.side === 'definition');
+  const container = elements.find((element) => element.type === 'CLAS/OC' && element.side === 'definition');
   const block = container === undefined ? undefined : { first: container.first_line, last: container.last_line };
   const definitionUnit = units.find((unit) => unit.level === 'definition');
   const lineInDefinition = (line) => (block === undefined ? line : line - block.first + 1);
@@ -9660,7 +10141,7 @@ function overviewOf(each, uris, interfaceUris) {
   const friends = elements.filter((element) => element.type === 'CLAS/OF').map((element) => element.name.toUpperCase());
   out.push(\`friends: \${friends.length === 0 ? 'none' : friends.map((friend) => \`\${friend}\${given(friend)}\`).join(', ')}\`);
   if (definitionUnit !== undefined) {
-    out.push(\`definition (all sections, \${definitionUnit.lines} lines; "line N" below is its line N): \${uris.get(definitionUnit.unit)}\`);
+    out.push(\`definition (\${definitionUnit.complete ? 'all sections' : 'incomplete'}, \${definitionUnit.lines} lines; "line N" below is its line N): \${uris.get(definitionUnit.unit)}\`);
   }
   const ofKind = (kind) => components.filter((component) => component.kind === kind);
   const where = (component) => \`line \${lineInDefinition(component.line)}\`;
@@ -9714,12 +10195,13 @@ function overviewOf(each, uris, interfaceUris) {
   out.push('', 'methods (each with the resource of its implementation):');
   const implementations = new Map(
     elements
-      .filter((element) => element.type === 'CLAS/OM' && element.address?.side === 'implementation')
+      .filter((element) => element.type === 'CLAS/OM' && element.side === 'implementation')
       .map((element) => [element.name.toUpperCase(), element]),
   );
   const code = (methodName) => {
     const unit = units.find((each) => each.level === 'method' && each.part === methodName);
-    return unit === undefined ? 'no implementation in the class' : \`code (\${unit.lines} lines): \${uris.get(unit.unit)}\`;
+    if (unit === undefined && implementations.has(methodName)) return 'its code was not read (see gaps)';
+    return unit === undefined ? 'no implementation in the class' : \`\${unit.complete ? 'code' : 'incomplete code'} (\${unit.lines} lines): \${uris.get(unit.unit)}\`;
   };
   const listedMethods = new Set();
   for (const component of ofKind('method')) {
@@ -9748,7 +10230,8 @@ function overviewOf(each, uris, interfaceUris) {
   for (const local of locals) {
     const unit = units.find((each) => each.unit === \`CLAS \${name} / \${local.level} \${local.name}\`);
     const where = local.ranges.map((range) => \`\${INCLUDE_LABELS[range.kind]} \${range.first}-\${range.last}\`).join(', ');
-    out.push(\`  \${local.level} \${local.name}: \${local.head} (\${where}) — code (\${unit.lines} lines): \${uris.get(unit.unit)}\`);
+    out.push(\`  \${local.level} \${local.name}: \${local.head} (\${where}) — \${unit === undefined ? 'its code was not read (see gaps)' : \`\${unit.complete ? 'code' : 'incomplete code'} (\${unit.lines} lines): \${uris.get(unit.unit)}\`}\`);
+    if (!local.declared) continue;
     const definition = local.ranges.find((range) => range.side === 'definition') ?? local.ranges[0];
     const localElements = elements.filter((element) => element.scope.length > 0 && element.scope.at(-1).toUpperCase() === local.name);
     const localComponents = componentsOf(
@@ -9761,7 +10244,7 @@ function overviewOf(each, uris, interfaceUris) {
       out.push(\`    \${component.kind} \${[component.visibility, component.level].filter((w) => w !== undefined).join(' ')} \${component.declaration}\`);
     }
     for (const element of localElements) {
-      if (element.type === 'CLAS/OLD' && element.address?.side === 'implementation' && element.name.includes('~')) {
+      if (element.type === 'CLAS/OLD' && element.side === 'implementation' && element.name.includes('~')) {
         const [intf, comp] = element.name.toUpperCase().split('~');
         const declared = interfaceComponent(intf, comp);
         out.push(\`    method \${element.name.toUpperCase()}\${declared === undefined ? '' : \`: \${declared.declaration}\`}\`);
@@ -9792,7 +10275,7 @@ function overviewOf(each, uris, interfaceUris) {
       out.push(\`  \${user}\${found.name === name ? '' : \` through \${found.name}\`}: \${found.where.join(', ')}\`);
     }
   }
-  if (gaps.length > 0) out.push('', 'gaps:', ...gaps.map((gap) => \`  \${gap}\`));
+  if (gaps.length > 0) out.push('', 'gaps:', ...gaps.map((gap) => \`  \${gap.part}: not read (\${gap.message})\`));
   return { text: out.join('\\n'), description, components };
 }
 
@@ -9807,17 +10290,20 @@ const interfaceUris = new Map(
   ),
 );
 
+/** What a unit's resource holds: its full code, or incomplete code. */
+const holdsOfUnit = (unit) => (unit.complete ? 'full code' : 'incomplete code');
+
 const written = await inLanes(built, async (each, key) => {
   const uris = new Map();
   const resources = [];
   for (const unit of each.units) {
-    const description = \`\${unit.unit}: full code\`;
+    const description = \`\${unit.unit}: \${holdsOfUnit(unit)}\`;
     const uri = await write(unit.text, description, 'text/plain', key);
     uris.set(unit.unit, uri);
     const where = unit.segments.map((segment) => \`\${segment.first_line}-\${segment.last_line}\`).join(', ');
     resources.push({
       uri,
-      holds: \`\${unit.unit}: its full code, \${unit.lines} lines (\${INCLUDE_LABELS[unit.include]} lines \${where})\`,
+      holds: \`\${unit.unit}: its \${holdsOfUnit(unit)}, \${unit.lines} lines (\${INCLUDE_LABELS[unit.include]} lines \${where})\`,
     });
   }
   const unitsUri = await write(
@@ -9826,13 +10312,13 @@ const written = await inLanes(built, async (each, key) => {
       object_name: each.name,
       units: each.units.map((unit) => ({
         uri: uris.get(unit.unit),
-        description: \`\${unit.unit}: full code\`,
+        description: \`\${unit.unit}: \${holdsOfUnit(unit)}\`,
         unit: unit.unit,
         object_type: 'CLAS/OC',
         object_name: each.name,
         level: unit.level,
         part: unit.part,
-        complete: true,
+        complete: unit.complete,
         segments: unit.segments,
       })),
     }),
@@ -9860,7 +10346,7 @@ const written = await inLanes(built, async (each, key) => {
     resources: [
       {
         uri: overviewUri,
-        holds: \`CLAS \${each.name} overview\${overview.description ? \` (\${overview.description})\` : ''}: package, superclass, interfaces, friends, \${count('attribute')} attributes, \${count('constant')} constants, \${count('type')} types, \${count('alias')} aliases, \${methods} method implementations with their declarations, \${locals} local and test classes, the uses among the given classes; each line with the URI of its code\`,
+        holds: \`CLAS \${each.name} overview\${overview.description ? \` (\${overview.description})\` : ''}: package, superclass, interfaces, friends, \${count('attribute')} attributes, \${count('constant')} constants, \${count('type')} types, \${count('alias')} aliases, \${methods} method implementations with their declarations, \${locals} local and test classes, the uses among the given classes\${each.gaps.length > 0 ? \`, \${each.gaps.length} gaps\` : ''}; each line with the URI of its code\`,
       },
       ...resources,
     ],
@@ -9885,6 +10371,7 @@ const indexUri = await write(
       implemented_by: implementers.get(each.name) ?? [],
     })),
     unread: notRead,
+    gaps: built.flatMap((each) => each.gaps),
   }),
   \`\${setName} / corpus index\`,
   'application/json',
@@ -12590,16 +13077,17 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units }; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "nodes": {"type": "integer"},
  *     "edges": {"type": "integer"},
+ *     "gaps": {"type": "integer"},
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"}
  *   },
- *   "required": ["graph_uri", "nodes", "edges", "stored_in", "resources", "next"]
+ *   "required": ["graph_uri", "nodes", "edges", "gaps", "stored_in", "resources", "next"]
  * }
  * @calls ReadResource
  * @calls WriteResource
@@ -12920,6 +13408,23 @@ const objectData = await inLanes(index.objects, async (object, key) =>
 const units = objectData.flatMap((data) => data.units);
 /** The units the corpus could not read whole: analysed as read, and listed. */
 const incompleteUnits = units.filter((unit) => !unit.complete).map((unit) => unit.unit);
+/** What the corpus could not read, as its index lists it: a target among them is no object outside. */
+const gaps = index.gaps ?? [];
+/**
+ * What the corpus could not read, by the node id of the object a gap names:
+ * one not read at all, or parts of one that was. An object the corpus
+ * looked up by name alone and did not get is in \`unresolvedNames\`.
+ */
+const gapsOf = new Map();
+const unresolvedNames = new Map();
+for (const gap of gaps) {
+  if (typeof gap.object_type === 'string' && typeof gap.object_name === 'string') {
+    const id = objectId(gap.object_type, gap.object_name);
+    gapsOf.set(id, [...(gapsOf.get(id) ?? []), gap]);
+  } else if (typeof gap.name === 'string') {
+    unresolvedNames.set(gap.name, gap);
+  }
+}
 
 // ---- what a statement uses ------------------------------------------------
 
@@ -13003,13 +13508,16 @@ for (const object of index.objects) {
     boundary: object.boundary === true,
   });
 }
-/** A function module of the corpus → its function group's node. */
+/** A function module → its function group's node: the outline of each group of the corpus names its modules, one whose code was not read too. */
 const functionOwners = new Map();
-for (const unit of units) {
-  if (unit.level === 'function') {
-    functionOwners.set(unit.name, nodes.get(objectId(unit.object_type, unit.object_name)));
+index.objects.forEach((object, at) => {
+  if (object.object_type !== 'FUGR/F') return;
+  for (const element of objectData[at].elements) {
+    if (element.type.endsWith('/FF')) {
+      functionOwners.set(element.name.toUpperCase(), nodes.get(objectId(object.object_type, object.object_name)));
+    }
   }
-}
+});
 
 const outlines = index.objects.map((object, at) => ({ object, outline: objectData[at] }));
 const texts = await inLanes(units, async (unit, key) => ({
@@ -13028,14 +13536,30 @@ for (const { object, outline } of outlines) {
   localNames.set(objectId(object.object_type, object.object_name), names);
 }
 
+/** The function group whose main program \`name\` is — SAPL<group>, /NS/SAPL<group> in a namespace —, or undefined for another program. */
+function groupOfProgram(name) {
+  const cut = name.lastIndexOf('/') + 1;
+  const own = name.slice(cut);
+  return own.startsWith('SAPL') && own.length > 4 ? name.slice(0, cut) + own.slice(4) : undefined;
+}
+
+/** Whether the corpus wanted the object \`id\` and could not read it: no object outside. */
+const isUnread = (id) => nodes.get(id)?.in_corpus !== true && gapsOf.has(id);
+
+/** The node \`id\` of an object not in the corpus, made once; \`unread\` where the corpus could not read it. */
+function notInCorpus(id, fields, unread) {
+  if (!nodes.has(id)) nodes.set(id, { id, ...fields, in_corpus: false, ...(unread ? { unread: true } : {}) });
+  return nodes.get(id);
+}
+
 /** The node a use of \`name\` by \`kind\` reaches: an object of a type the use permits. */
 function target(kind, name) {
   if (kind === 'function') {
     const owner = functionOwners.get(name);
     if (owner !== undefined) return owner;
   }
-  if (kind === 'perform' && name.startsWith('SAPL')) {
-    const group = nodes.get(\`FUGR \${name.slice(4)}\`);
+  if (kind === 'perform') {
+    const group = nodes.get(\`FUGR \${groupOfProgram(name)}\`);
     if (group?.in_corpus) return group;
   }
   const types = KIND_TYPES[kind] ?? CLASS_OR_INTERFACE;
@@ -13043,13 +13567,27 @@ function target(kind, name) {
     const found = nodes.get(\`\${type} \${name}\`);
     if (found?.in_corpus) return found;
   }
+  for (const type of types) {
+    if (isUnread(\`\${type} \${name}\`)) return notInCorpus(\`\${type} \${name}\`, { type, name }, true);
+  }
+  const group = kind === 'perform' ? groupOfProgram(name) : undefined;
+  if (group !== undefined && isUnread(\`FUGR \${group}\`)) return notInCorpus(\`FUGR \${group}\`, { type: 'FUGR', name: group }, true);
   const type = KIND_TYPES[kind]?.[0] ?? null;
-  const id = type === null ? name : \`\${type} \${name}\`;
-  if (!nodes.has(id)) nodes.set(id, { id, type, name, in_corpus: false });
-  return nodes.get(id);
+  // A class, an interface and a function module the corpus looked for by name.
+  const looked = types !== KIND_TYPES.submit && types !== KIND_TYPES.perform && types !== KIND_TYPES.include;
+  return notInCorpus(type === null ? name : \`\${type} \${name}\`, { type, name }, looked && unresolvedNames.has(name));
 }
 
 const edges = new Map();
+/** The edge between two nodes, made once, \`kind\` among its kinds: an object may use another in more than one way. */
+function edgeOf(from, to, kind) {
+  const key = \`\${from}\\n\${to}\`;
+  const edge = edges.get(key) ?? { from, to, kinds: [], sites: [] };
+  if (!edge.kinds.includes(kind)) edge.kinds.push(kind);
+  edges.set(key, edge);
+  return edge;
+}
+
 function addUses(fromId, site, text, segments) {
   const from = nodes.get(fromId);
   const local = localNames.get(fromId) ?? new Set();
@@ -13059,11 +13597,7 @@ function addUses(fromId, site, text, segments) {
       if (CLASS_KINDS.has(used.kind) && local.has(used.name)) continue;
       const to = target(used.kind, used.name);
       if (to === from) continue;
-      const key = \`\${from.id}\\n\${to.id}\`;
-      const edge = edges.get(key) ?? { from: from.id, to: to.id, kinds: [], sites: [] };
-      if (!edge.kinds.includes(used.kind)) edge.kinds.push(used.kind);
-      edge.sites.push({ unit: site, line: used.line, ...placeOf(segments, used.line) });
-      edges.set(key, edge);
+      edgeOf(from.id, to.id, used.kind).sites.push({ unit: site, line: used.line, ...placeOf(segments, used.line) });
     }
   }
 }
@@ -13094,11 +13628,9 @@ for (const object of index.objects) {
   const type = object.changes.slice(0, cut);
   const name = object.changes.slice(cut + 1);
   const to = objectId(type, name);
-  if (!nodes.has(to)) {
-    nodes.set(to, { id: to, type: type.slice(0, 4), name, in_corpus: false, in_development: false, boundary: true });
-  }
+  notInCorpus(to, { type: type.slice(0, 4), name, in_development: false, boundary: true }, isUnread(to));
   const from = objectId(object.object_type, object.object_name);
-  edges.set(\`\${from}\\n\${to}\`, { from, to, kinds: ['enhancement'], sites: [] });
+  edgeOf(from, to, 'enhancement');
 }
 // A BAdI implementation is implemented by its classes: the edge to each.
 for (const object of index.objects) {
@@ -13107,10 +13639,8 @@ for (const object of index.objects) {
   for (const implementation of object.implementation) {
     const cut = implementation.indexOf(' ');
     const to = objectId(implementation.slice(0, cut), implementation.slice(cut + 1));
-    if (!nodes.has(to)) {
-      nodes.set(to, { id: to, type: to.slice(0, 4), name: implementation.slice(cut + 1), in_corpus: false, in_development: true, boundary: false });
-    }
-    edges.set(\`\${from}\\n\${to}\`, { from, to, kinds: ['implementation'], sites: [] });
+    notInCorpus(to, { type: to.slice(0, 4), name: implementation.slice(cut + 1), in_development: true, boundary: false }, isUnread(to));
+    edgeOf(from, to, 'implementation');
   }
 }
 
@@ -13121,6 +13651,7 @@ const graph = {
   nodes: [...nodes.values()],
   edges: [...edges.values()],
   incomplete_units: incompleteUnits,
+  gaps,
 };
 const saved = await call(
   'WriteResource',
@@ -13138,11 +13669,12 @@ return {
   graph_uri: saved.uri,
   nodes: graph.nodes.length,
   edges: graph.edges.length,
+  gaps: gaps.length,
   stored_in: \`Stored in 1 resources of this session; read \${saved.uri} first.\`,
   resources: [
     {
       uri: saved.uri,
-      holds: \`the dependency graph: \${graph.nodes.length} objects, \${graph.edges.length} uses between them, each with its kinds and sites\`,
+      holds: \`the dependency graph: \${graph.nodes.length} objects, \${graph.edges.length} uses between them, each with its kinds and sites, and the \${gaps.length} gaps of the corpus, code it could not read\`,
     },
   ],
   next: [
@@ -14595,7 +15127,7 @@ return await answer({
  *   "description": "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read.",
  *   "properties": {
  *     "index": {"type": "string", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
- *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (\`CLAS <class> / method <method>\`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored."},
+ *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (\`CLAS <class> / method <method>\`); include, an include's name, with its namespace where it has one (\`/NS/INC\`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored."},
  *     "format": {"enum": ["json", "lines"], "description": "How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line \`# <unit>\` and then one line per line taken, \`<INCLUDE>:<line> <text>\` (\`+<unit line> <text>\` where no include is known), the shortest form to read or quote."}
  *   },
  *   "required": ["index", "take"]
@@ -14681,11 +15213,39 @@ function placeOf(segments, line) {
   return {};
 }
 
-/** Whether a segment's include is the one a take names, by name or URI, case ignored. */
+/** A text of an address decoded (\`%2f\` a slash), lower case; as it is where it is no encoded text. */
+function decoded(text) {
+  try {
+    return decodeURIComponent(text).toLowerCase();
+  } catch {
+    return text.toLowerCase();
+  }
+}
+
+/**
+ * An include's own name, decoded, lower case: the segment before /source/ of
+ * its address, else the last one — a class's local include's kind
+ * (…/includes/<kind>) —, a function group's main program SAPL<group>, never
+ * the group's or the class's name for an include of it. A text that is no
+ * address is the name itself.
+ */
+function ownName(address) {
+  if (!address.startsWith('/sap/bc/adt/')) return address.toLowerCase();
+  const parts = address.split('/');
+  const source = parts.lastIndexOf('source');
+  const at = source === -1 ? parts.length - 1 : source - 1;
+  const name = decoded(parts[at]);
+  if (source === -1 || parts[at - 1] !== 'groups') return name;
+  const cut = name.lastIndexOf('/') + 1;
+  return \`\${name.slice(0, cut)}sapl\${name.slice(cut)}\`;
+}
+
+/** Whether a segment's include is the one a take names, case ignored: by its whole address or by its own name. */
 function isInclude(segmentInclude, given) {
-  const held = String(segmentInclude ?? '').toLowerCase();
-  const wanted = String(given).toLowerCase();
-  return held === wanted || held.includes(\`/\${wanted}/\`);
+  if (segmentInclude === undefined || segmentInclude === null) return false;
+  const held = String(segmentInclude);
+  const wanted = decoded(String(given));
+  return decoded(held) === wanted || ownName(held) === wanted;
 }
 
 /** Whether \`text\` holds \`pattern\`, case ignored: plain text, never a pattern language. */
@@ -14747,12 +15307,8 @@ for (const { take, units: read } of takes) {
   }
 }
 
-/** An include's name from the address a segment names (…/<name>/source/main), else the address as it is. */
-function includeName(address) {
-  const parts = String(address).split('/');
-  const at = parts.lastIndexOf('source');
-  return at > 0 ? decodeURIComponent(parts[at - 1]).toUpperCase() : String(address);
-}
+/** An include's name as a line shows it: its own name where its address ends in its source, else the address as it is. */
+const includeName = (address) => (String(address).split('/').includes('source') ? ownName(String(address)).toUpperCase() : String(address));
 
 /** The excerpts as plain lines: \`# <unit>\`, then \`<INCLUDE>:<line> <text>\` per line taken. */
 const asLines = () =>
@@ -16366,8 +16922,8 @@ return {
  *   "properties": {
  *     "lognumbers": {"type": "array", "items": {"type": "string"}, "description": "The log numbers, as SLG1 shows them (leading zeros may be left out)."},
  *     "object": {"type": "string", "description": "The log object."},
- *     "subobject": {"type": "string", "description": "The log subobject, or a pattern with *."},
- *     "external_id": {"type": "string", "description": "The external number, or a pattern with *."},
+ *     "subobject": {"type": "string", "description": "The log subobject, or a pattern with *; _ and % in it are themselves."},
+ *     "external_id": {"type": "string", "description": "The external number, or a pattern with *; _ and % in it are themselves."},
  *     "from": {"type": "string", "description": "The earliest log date, YYYY-MM-DD."},
  *     "to": {"type": "string", "description": "The latest log date, YYYY-MM-DD."},
  *     "user": {"type": "string", "description": "The user who wrote the log."},
@@ -16379,7 +16935,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }] }], route, class_name?, deleted? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }], unread? } or { number, missing }], route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -16389,7 +16945,10 @@ return {
  *     "refused": {"type": "array"},
  *     "route": {"type": "string"},
  *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"}
+ *     "deleted": {"type": "boolean"},
+ *     "delete_failed": {"type": "string"},
+ *     "incomplete": {"type": "array"},
+ *     "detail_refused": {"type": "string"}
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
@@ -16415,7 +16974,10 @@ const UNITS = {
   logs: {
     list: true,
     unit: (log) => \`log \${log.number}\`,
-    holds: (log) => \`application log \${log.number}, object \${log.object}\${log.subobject === '' ? '' : \` / \${log.subobject}\`}, \${log.time}: \${log.messages.length} messages\`,
+    holds: (log) =>
+      log.messages === undefined
+        ? \`application log \${log.number}: missing, \${oneLine(log.missing ?? 'not read')}\`
+        : \`application log \${log.number}, object \${log.object}\${log.subobject === '' ? '' : \` / \${log.subobject}\`}, \${log.time}: \${log.messages.length} messages\${log.unread === undefined ? '' : \`, not all read: \${log.unread}\`}\`,
   },
 };
 
@@ -16544,7 +17106,8 @@ for (const [at, each] of (args.lognumbers ?? []).entries()) {
   if (text === '' || text.length > 20 || ![...text].every((character) => character >= '0' && character <= '9')) {
     throw new Error(\`lognumbers[\${at}] must be a log number: digits, at most 20\`);
   }
-  numbers.push(text.padStart(20, '0'));
+  const number = text.padStart(20, '0');
+  if (!numbers.includes(number)) numbers.push(number);
 }
 const object = textArg('object', 20, true);
 const subobject = textArg('subobject', 20, true);
@@ -16583,30 +17146,48 @@ async function call(tool, input, key) {
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
 /**
- * Every row of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more, reads again for all of them.
+ * The rows of an SQL read, or \`refused\` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for \`expected\`
+ * rows and, when there are more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows
+ * takes nothing away, and a count SAP gave holds whatever a later read
+ * counts. The rows are all there are only when a read shows it; where none
+ * does, \`incomplete\` says so, \`what\` naming what was read.
  */
-async function sqlRows(sql, expected, key) {
+async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
+  let best;
   for (;;) {
     const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' }, { session: key ?? 0 });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
+    const table = tableOf(answer);
+    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
+      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
+      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
     }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (listed.length < rows || rows >= MOST_ROWS || (typeof total === 'number' && total <= listed.length)) return listed;
-    rows = Math.min(typeof total === 'number' ? total : rows * 2, MOST_ROWS);
+    rows = all;
   }
 }
 
@@ -16627,8 +17208,10 @@ function helperName(kind) {
 /**
  * Creates the class \`className\` with \`source\`, activates and runs it, and
  * hands its console output to \`read\`; deletes the class at the end, also
- * when a step failed. An error says whether the class was deleted, and
- * names it when it was not.
+ * when a step failed. It answers what \`read\` made of the output and the
+ * facts of the class: its name and whether it was deleted, with the words of
+ * a deletion that failed. A failed step is an error, which says whether the
+ * class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
   let created = false;
@@ -16657,10 +17240,12 @@ async function inHelperClass(className, source, description, read) {
     const left = deleteFailure === undefined ? (created ? \`; the helper class \${className} was deleted\` : '') : \`; the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`;
     throw new Error(\`\${failure?.message ?? failure}\${left}\`);
   }
-  if (deleteFailure !== undefined) {
-    throw new Error(\`the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`);
-  }
-  return result;
+  return { result, helper: { class_name: className, ...deletion(deleteFailure) } };
+}
+
+/** What became of the helper class, as the answer says it: deleted, or left with the words of the deletion that failed. */
+function deletion(failure) {
+  return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
 }
 
 // ---- the logs ------------------------------------------------------------------
@@ -16681,9 +17266,23 @@ function matches(wanted, text) {
   return true;
 }
 
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
+/**
+ * \`column LIKE\` for a value where * stands for any characters: a _ or a %
+ * of the value is itself, not a wildcard of LIKE, behind the escape
+ * character.
+ */
+function likePattern(column, value) {
+  if (!value.includes('_') && !value.includes('%')) return \`\${column} LIKE \${literal(value.split('*').join('%'))}\`;
+  const pattern = [...value].map((character) => (character === '*' ? '%' : '_%#'.includes(character) ? \`#\${character}\` : character));
+  return \`\${column} LIKE \${literal(pattern.join(''))} ESCAPE '#'\`;
+}
+
 /** \`column = 'value'\`, or \`column LIKE 'pattern'\` for a value with *. */
 function equalOrLike(column, value) {
-  return value.includes('*') ? \`\${column} LIKE '\${value.split('*').join('%')}'\` : \`\${column} = '\${value}'\`;
+  return value.includes('*') ? likePattern(column, value) : \`\${column} = \${literal(value)}\`;
 }
 
 /**
@@ -16697,16 +17296,16 @@ function conditionParts() {
     numbers.forEach((number, at) => {
       const open = at === 0 ? 'lognumber IN ( ' : '';
       const close = at === numbers.length - 1 ? ' )' : ',';
-      parts.push(\`\${open}'\${number}'\${close}\`);
+      parts.push(\`\${open}\${literal(number)}\${close}\`);
     });
   }
   const and = () => (parts.length === 0 ? '' : 'AND ');
-  if (object !== undefined) parts.push(\`\${and()}object = '\${object}'\`);
+  if (object !== undefined) parts.push(\`\${and()}object = \${literal(object)}\`);
   if (subobject !== undefined) parts.push(\`\${and()}\${equalOrLike('subobject', subobject)}\`);
   if (externalId !== undefined) parts.push(\`\${and()}\${equalOrLike('extnumber', externalId)}\`);
-  if (from !== undefined) parts.push(\`\${and()}aldate >= '\${from}'\`);
-  if (to !== undefined) parts.push(\`\${and()}aldate <= '\${to}'\`);
-  if (user !== undefined) parts.push(\`\${and()}aluser = '\${user}'\`);
+  if (from !== undefined) parts.push(\`\${and()}aldate >= \${literal(from)}\`);
+  if (to !== undefined) parts.push(\`\${and()}aldate <= \${literal(to)}\`);
+  if (user !== undefined) parts.push(\`\${and()}aluser = \${literal(user)}\`);
   return parts;
 }
 
@@ -16735,7 +17334,7 @@ function logOf(number, logObject, sub, external, date, time, author, transaction
   };
 }
 
-/** Whether a header matches the * patterns, beyond what LIKE matched (an _ matches any character there). */
+/** Whether a header matches the * patterns, the same way on every route. */
 function wanted(log) {
   if (subobject !== undefined && !matches(subobject, log.subobject)) return false;
   if (externalId !== undefined && !matches(externalId, log.external_id)) return false;
@@ -16766,7 +17365,7 @@ function helperSource(className, listed) {
           '      APPEND VALUE #( lognumber = header-lognumber ) TO keys.',
           '    ENDLOOP.',
         ]
-      : listed.map((log) => \`    APPEND VALUE #( lognumber = '\${log.number}' ) TO keys.\`);
+      : listed.map((log) => \`    APPEND VALUE #( lognumber = \${literal(log.number)} ) TO keys.\`);
   return [
     \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
     '  PUBLIC SECTION.',
@@ -16781,7 +17380,7 @@ function helperSource(className, listed) {
     '    DATA messages TYPE STANDARD TABLE OF bapialg WITH DEFAULT KEY.',
     '    DATA message TYPE bapialg.',
     '    DATA return TYPE bapiret2.',
-    \`    DATA language TYPE sy-langu VALUE '\${language ?? ''}'.\`,
+    \`    DATA language TYPE sy-langu VALUE \${literal(language ?? '')}.\`,
     '    DATA text TYPE string.',
     ...fill,
     '    IF keys IS INITIAL.',
@@ -16812,10 +17411,15 @@ function helperSource(className, listed) {
   ].join('\\n');
 }
 
-/** The logs and their messages the class wrote, onto \`listed\` (or the H lines); no end mark is an error. */
+/**
+ * The logs and their messages the class wrote, onto \`listed\` (or the H
+ * lines), and the BAPI's refusal beside them; a log with fewer messages than
+ * its header counts says so in \`unread\`. No end mark is an error.
+ */
 function readOutput(output, listed) {
   const logs = listed === undefined ? [] : listed.map((log) => ({ ...log, messages: [] }));
   const byNumber = new Map(logs.map((log) => [log.number, log]));
+  let refused;
   let ended = false;
   for (const raw of output.split('\\n')) {
     const at = raw.indexOf(MARK);
@@ -16827,7 +17431,7 @@ function readOutput(output, listed) {
       logs.push(log);
       byNumber.set(log.number, log);
     } else if (rest.startsWith('R')) {
-      throw new Error(\`BAPI_APPLICATIONLOG_GETDETAIL refused: \${rest.slice(1).trim()}\`);
+      refused = \`BAPI_APPLICATIONLOG_GETDETAIL refused: \${rest.slice(1).trim()}\`;
     } else if (rest.startsWith('M')) {
       const fields = rest.slice(1).split(';');
       const log = byNumber.get(String(fields[0] ?? '').trim());
@@ -16846,22 +17450,43 @@ function readOutput(output, listed) {
   // In their order in the log; the serial number is SAP's, not part of the answer.
   for (const log of logs) {
     log.messages = log.messages.sort((first, second) => first.number - second.number).map(({ number, ...message }) => message);
+    if (log.messages.length < log.message_count) log.unread = \`its header counts \${log.message_count} messages, \${log.messages.length} were read\`;
   }
-  return logs;
+  return { logs, refused };
 }
 
-const rows = await sqlRows(\`SELECT \${COLUMNS} FROM balhdr WHERE \${conditionParts().join(' ')}\`, Math.max(numbers.length, 1), 0);
-const className = helperName('RAL');
-if (rows === undefined) {
-  const logs = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads application logs', (output) => readOutput(output, undefined));
-  return stored({ logs: logs.filter(wanted), route: 'helper-class', class_name: className, deleted: true });
+/** The logs found, and each log asked for by its number that was not, as missing. */
+function withMissing(logs, incomplete) {
+  const none = [object, subobject, externalId, from, to, user].every((each) => each === undefined) ? 'no such application log' : 'no such application log that meets the other conditions';
+  const absent = numbers
+    .filter((number) => !logs.some((log) => log.number === number))
+    .map((number) => ({ number, missing: incomplete === undefined ? none : \`not found, but \${incomplete}\` }));
+  return [...logs, ...absent];
 }
-const listed = rows
+
+/** The answer: the logs found and those missing, what was not read whole, the helper class. */
+function answered(logs, refused, helper, route, incomplete) {
+  return stored({
+    logs: withMissing(logs, incomplete),
+    route,
+    ...(incomplete === undefined ? {} : { incomplete: [incomplete] }),
+    ...(refused === undefined ? {} : { detail_refused: refused }),
+    ...helper,
+  });
+}
+
+const read = await sqlRows(\`SELECT \${COLUMNS} FROM balhdr WHERE \${conditionParts().join(' ')}\`, Math.max(numbers.length, 1), 0, 'the log headers (BALHDR)');
+const className = helperName('RAL');
+if (read.refused !== undefined) {
+  const { result, helper } = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads application logs', (output) => readOutput(output, undefined));
+  return answered(result.logs.filter(wanted), result.refused, helper, 'helper-class');
+}
+const listed = read.rows
   .map((row) => logOf(cell(row, 'LOGNUMBER'), cell(row, 'OBJECT'), cell(row, 'SUBOBJECT'), cell(row, 'EXTNUMBER'), cell(row, 'ALDATE'), cell(row, 'ALTIME'), cell(row, 'ALUSER'), cell(row, 'ALTCODE'), cell(row, 'ALPROG'), cell(row, 'MSG_CNT_AL')))
   .filter(wanted);
-if (listed.length === 0) return stored({ logs: [], route: 'sql' });
-const logs = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads application logs', (output) => readOutput(output, listed));
-return stored({ logs, route: 'sql+helper-class', class_name: className, deleted: true });
+if (listed.length === 0) return answered([], undefined, {}, 'sql', read.incomplete);
+const { result, helper } = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads application logs', (output) => readOutput(output, listed));
+return answered(result.logs, result.refused, helper, 'sql+helper-class', read.incomplete);
 `,
   },
   {
@@ -16887,7 +17512,7 @@ return stored({ logs, route: 'sql+helper-class', class_name: className, deleted:
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { class?, found_by?, enhancements, absent?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], class_name?, deleted? }: with class, the class and how its enhancements were found (sql or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT read them, or why it was missing; the helper class, deleted (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "The result, JSON { class?, found_by?, enhancements, absent?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], class_name?, deleted?, delete_failed?, incomplete? }: with class, the class and how its enhancements were found (sql or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT read them, or why it was missing; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is; no class_name (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -16901,7 +17526,9 @@ return stored({ logs, route: 'sql+helper-class', class_name: className, deleted:
  *     "absent": {"type": "array"},
  *     "note": {"type": "string"},
  *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"}
+ *     "deleted": {"type": "boolean"},
+ *     "delete_failed": {"type": "string"},
+ *     "incomplete": {"type": "array"}
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "enhancements"]
  * }
@@ -17068,30 +17695,48 @@ async function call(tool, input) {
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
 /**
- * Every row of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more, reads again for all of them.
+ * The rows of an SQL read, or \`refused\` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for \`expected\`
+ * rows and, when there are more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows
+ * takes nothing away, and a count SAP gave holds whatever a later read
+ * counts. The rows are all there are only when a read shows it; where none
+ * does, \`incomplete\` says so, \`what\` naming what was read.
  */
-async function sqlRows(sql, expected) {
+async function sqlRows(sql, expected, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
+  let best;
   for (;;) {
     const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
+    const table = tableOf(answer);
+    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
+      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
+      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
     }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (listed.length < rows || rows >= MOST_ROWS || (typeof total === 'number' && total <= listed.length)) return listed;
-    rows = Math.min(typeof total === 'number' ? total : rows * 2, MOST_ROWS);
+    rows = all;
   }
 }
 
@@ -17100,11 +17745,19 @@ function cell(row, name) {
   return String(row?.[name] ?? row?.[name.toLowerCase()] ?? '').trimEnd();
 }
 
+/** What became of the helper class, as the answer says it: deleted, or left with the words of the deletion that failed. */
+function deletion(failure) {
+  return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
+}
+
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
 /** The class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH), as ABAP SQL. */
 const ENHANCEMENTS_OF = [
   'SELECT DISTINCT o~enhname FROM enhobj AS o',
   'INNER JOIN enhheader AS h ON h~enhname = o~enhname AND h~version = o~version',
-  \`WHERE o~obj_type = 'CLAS' AND o~obj_name = '\${enhanced ?? ''}' AND o~version = 'A'\`,
+  \`WHERE o~obj_type = 'CLAS' AND o~obj_name = \${literal(enhanced ?? '')} AND o~version = 'A'\`,
   "AND h~enhtooltype = 'CLASENH'",
   'ORDER BY o~enhname',
 ];
@@ -17112,8 +17765,10 @@ const ENHANCEMENTS_OF = [
 /** With class: its class enhancements by SQL, or undefined where the server reads no SQL. */
 async function enhancementsBySql() {
   if (enhanced === undefined) return undefined;
-  const rows = await sqlRows(ENHANCEMENTS_OF.join(' '), 10);
-  return rows === undefined ? undefined : rows.map((row) => cell(row, 'ENHNAME')).filter((name) => name !== '');
+  const rows = await sqlRows(ENHANCEMENTS_OF.join(' '), 10, "the class's enhancements (ENHOBJ)");
+  if (rows.refused !== undefined) return undefined;
+  const names = rows.rows.map((row) => cell(row, 'ENHNAME')).filter((name) => name !== '');
+  return { names, short: rows.incomplete === undefined ? {} : { incomplete: [rows.incomplete] } };
 }
 
 // A name that says what it is, unlikely to meet another's: 8 hex digits.
@@ -17136,8 +17791,8 @@ const MARK = 'RCE:';
 function classSource(names) {
   const lookup =
     names === undefined
-      ? [\`    SELECT DISTINCT o~enhname FROM enhobj AS o\`, '      INNER JOIN enhheader AS h ON h~enhname = o~enhname AND h~version = o~version', \`      WHERE o~obj_type = 'CLAS' AND o~obj_name = '\${enhanced}' AND o~version = 'A'\`, "        AND h~enhtooltype = 'CLASENH'", '      ORDER BY o~enhname INTO TABLE @enhancements.']
-      : names.map((name) => \`    APPEND '\${name}' TO enhancements.\`);
+      ? [\`    SELECT DISTINCT o~enhname FROM enhobj AS o\`, '      INNER JOIN enhheader AS h ON h~enhname = o~enhname AND h~version = o~version', \`      WHERE o~obj_type = 'CLAS' AND o~obj_name = \${literal(enhanced)} AND o~version = 'A'\`, "        AND h~enhtooltype = 'CLASENH'", '      ORDER BY o~enhname INTO TABLE @enhancements.']
+      : names.map((name) => \`    APPEND \${literal(name)} TO enhancements.\`);
   return [
     \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
     '  PUBLIC SECTION.',
@@ -17219,11 +17874,12 @@ function readOutput(output) {
 }
 
 const found = await enhancementsBySql();
-if (found !== undefined && found.length === 0) {
-  // SQL says the class has no class enhancement: nothing to read, no class created.
-  return stored({ class: enhanced, found_by: 'sql', enhancements: [], includes: [], note: 'the class has no active class enhancement' });
+if (found !== undefined && found.names.length === 0) {
+  // SQL served no class enhancement: nothing to read, no class created.
+  const none = found.short.incomplete === undefined ? { note: 'the class has no active class enhancement' } : found.short;
+  return stored({ class: enhanced, found_by: 'sql', enhancements: [], includes: [], ...none });
 }
-const names = given !== undefined ? [given] : found;
+const names = given !== undefined ? [given] : found?.names;
 
 let created = false;
 let failure;
@@ -17261,18 +17917,15 @@ if (failure !== undefined) {
   const left = deleteFailure === undefined ? (created ? \`; the helper class \${className} was deleted\` : '') : \`; the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`;
   throw new Error(\`\${failure?.message ?? failure}\${left}\`);
 }
-if (deleteFailure !== undefined) {
-  throw new Error(\`the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`);
-}
 const notFound = read.enhancements.filter((name) => !read.includes.some((include) => include.enhancement === name));
 return stored({
-  ...(enhanced === undefined ? {} : { class: enhanced, found_by: found === undefined ? 'class' : 'sql' }),
+  ...(enhanced === undefined ? {} : { class: enhanced, found_by: found === undefined ? 'class' : 'sql', ...found?.short }),
   enhancements: read.enhancements,
   ...(notFound.length > 0 ? { absent: notFound } : {}),
   ...(enhanced !== undefined && read.enhancements.length === 0 ? { note: 'the class has no active class enhancement' } : {}),
   includes: read.includes,
   class_name: className,
-  deleted: true,
+  ...deletion(deleteFailure),
 });
 `,
   },
@@ -17288,7 +17941,7 @@ return stored({
  *   "type": "object",
  *   "description": "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which no tool reads: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",
  *   "properties": {
- *     "documents": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "object": {"type": "string"}, "language": {"type": "string"}, "type": {"enum": ["E", "T"]}}, "required": ["id", "object"]}, "description": "The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (else any)."},
+ *     "documents": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "object": {"type": "string"}, "language": {"type": "string"}, "type": {"enum": ["E", "T"]}}, "required": ["id", "object"]}, "description": "The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (without it: where SQL is read, the newest active version of either, E before T in the same version; in the helper class E, as DOCU_GET reads by default, so a document with a T version only is found by SQL alone)."},
  *     "messages": {"type": "array", "items": {"type": "object", "properties": {"class": {"type": "string"}, "number": {"type": ["integer", "string"]}, "language": {"type": "string"}}, "required": ["class", "number"]}, "description": "Message long texts, each { class, number, language? }: the message class and the message number; read as the document NA <class><number>."},
  *     "language": {"type": "string", "description": "The one-letter SAP language key of every document that names none."},
  *     "package": {"type": "string", "description": "The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package)."},
@@ -17298,7 +17951,7 @@ return stored({
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { documents: [{ id, object, language, type, version, state, lines } or { id, object, language, missing }], route, class_name?, deleted? }: each document as asked, in order; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state); route is sql or helper-class, and class_name the helper class, deleted. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { documents: [{ id, object, language, type, version, state?, lines, incomplete? } or { id, object, language, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each document as asked, in order, one asked for twice once; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state, or none among the rows served); incomplete says that not all of its lines may be there, or that the newest active version could not be established, and state is absent where the version's header was not read; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -17308,7 +17961,9 @@ return stored({
  *     "refused": {"type": "array"},
  *     "route": {"type": "string"},
  *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"}
+ *     "deleted": {"type": "boolean"},
+ *     "delete_failed": {"type": "string"},
+ *     "incomplete": {"type": "array"}
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
@@ -17334,7 +17989,7 @@ const UNITS = {
   documents: {
     list: true,
     unit: (document) => \`\${document.id} \${document.object} \${document.language}\`,
-    holds: (document) => \`document \${document.id} \${document.object}, language \${document.language}: \${document.lines === undefined ? \`missing, \${oneLine(document.missing ?? 'not read')}\` : \`\${document.lines.length} ITF lines\`}\`,
+    holds: (document) => \`document \${document.id} \${document.object}, language \${document.language}: \${document.lines === undefined ? \`missing, \${oneLine(document.missing ?? 'not read')}\` : \`\${document.lines.length} ITF lines\${document.incomplete === undefined ? '' : \`, incomplete: \${document.incomplete}\`}\`}\`,
   },
 };
 
@@ -17454,6 +18109,10 @@ function languageOf(value, where) {
 }
 
 const asked = [];
+/** Takes a document, once: one asked for twice, or as a document and as a message, is read once. */
+function ask(id, object, language, type) {
+  if (!asked.some((document) => document.id === id && document.object === object && document.language === language && document.type === type)) asked.push({ id, object, language, type });
+}
 for (const [at, each] of (args.documents ?? []).entries()) {
   const where = \`documents[\${at}]\`;
   const id = String(each?.id ?? '').trim().toUpperCase();
@@ -17462,7 +18121,7 @@ for (const [at, each] of (args.documents ?? []).entries()) {
   if (!literalText(object, 60)) throw new Error(\`\${where}: object must be the document's name, at most 60 characters, no quote\`);
   const type = each?.type === undefined ? undefined : String(each.type).trim().toUpperCase();
   if (type !== undefined && type !== 'E' && type !== 'T') throw new Error(\`\${where}: type must be E or T\`);
-  asked.push({ id, object, language: languageOf(each?.language ?? args.language, where), type });
+  ask(id, object, languageOf(each?.language ?? args.language, where), type);
 }
 for (const [at, each] of (args.messages ?? []).entries()) {
   const where = \`messages[\${at}]\`;
@@ -17472,7 +18131,7 @@ for (const [at, each] of (args.messages ?? []).entries()) {
   if (number === '' || number.length > 3 || ![...number].every((character) => character >= '0' && character <= '9')) {
     throw new Error(\`\${where}: number must be a message number, 0 … 999\`);
   }
-  asked.push({ id: 'NA', object: \`\${messageClass}\${number.padStart(3, '0')}\`, language: languageOf(each?.language ?? args.language, where), type: undefined });
+  ask('NA', \`\${messageClass}\${number.padStart(3, '0')}\`, languageOf(each?.language ?? args.language, where), undefined);
 }
 if (asked.length === 0) throw new Error('give documents or messages, at least one');
 
@@ -17505,30 +18164,48 @@ async function call(tool, input, key) {
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
 /**
- * Every row of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more, reads again for all of them.
+ * The rows of an SQL read, or \`refused\` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for \`expected\`
+ * rows and, when there are more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows
+ * takes nothing away, and a count SAP gave holds whatever a later read
+ * counts. The rows are all there are only when a read shows it; where none
+ * does, \`incomplete\` says so, \`what\` naming what was read.
  */
-async function sqlRows(sql, expected, key) {
+async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
+  let best;
   for (;;) {
     const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' }, { session: key ?? 0 });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
+    const table = tableOf(answer);
+    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
+      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
+      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
     }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (listed.length < rows || rows >= MOST_ROWS || (typeof total === 'number' && total <= listed.length)) return listed;
-    rows = Math.min(typeof total === 'number' ? total : rows * 2, MOST_ROWS);
+    rows = all;
   }
 }
 
@@ -17549,8 +18226,10 @@ function helperName(kind) {
 /**
  * Creates the class \`className\` with \`source\`, activates and runs it, and
  * hands its console output to \`read\`; deletes the class at the end, also
- * when a step failed. An error says whether the class was deleted, and
- * names it when it was not.
+ * when a step failed. It answers what \`read\` made of the output and the
+ * facts of the class: its name and whether it was deleted, with the words of
+ * a deletion that failed. A failed step is an error, which says whether the
+ * class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
   let created = false;
@@ -17579,10 +18258,12 @@ async function inHelperClass(className, source, description, read) {
     const left = deleteFailure === undefined ? (created ? \`; the helper class \${className} was deleted\` : '') : \`; the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`;
     throw new Error(\`\${failure?.message ?? failure}\${left}\`);
   }
-  if (deleteFailure !== undefined) {
-    throw new Error(\`the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`);
-  }
-  return result;
+  return { result, helper: { class_name: className, ...deletion(deleteFailure) } };
+}
+
+/** What became of the helper class, as the answer says it: deleted, or left with the words of the deletion that failed. */
+function deletion(failure) {
+  return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
 }
 
 // ---- the documents -----------------------------------------------------------
@@ -17595,10 +18276,13 @@ function itfLine(format, text) {
   return \`\${String(format ?? '').padEnd(2)} \${String(text ?? '')}\`.trimEnd();
 }
 
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
 /** The SQL condition naming one asked document. */
 function conditionOf(document, prefix) {
-  const type = document.type === undefined ? '' : \` AND \${prefix}typ = '\${document.type}'\`;
-  return \`( \${prefix}id = '\${document.id}' AND \${prefix}object = '\${document.object}' AND \${prefix}langu = '\${document.language}'\${type} )\`;
+  const type = document.type === undefined ? '' : \` AND \${prefix}typ = \${literal(document.type)}\`;
+  return \`( \${prefix}id = \${literal(document.id)} AND \${prefix}object = \${literal(document.object)} AND \${prefix}langu = \${literal(document.language)}\${type} )\`;
 }
 
 /** Whether an SQL row is one of \`document\`'s. */
@@ -17611,27 +18295,35 @@ function rowOf(document, row) {
   );
 }
 
-/** The documents by SQL: undefined where the server reads no SQL. */
+/** The documents by SQL: undefined where the server reads no SQL, or refused the headers and no line came. A refused read of the headers loses no line that came: it is a short one, its words said. */
 async function bySql() {
   const headers = asked.map((document) => conditionOf(document, '')).join(' OR ');
   const lines = asked.map((document) => conditionOf(document, 'h~')).join(' OR ');
-  const [versions, texts] = await Promise.all([
-    sqlRows(\`SELECT id, object, langu, typ, dokversion, dokstate FROM dokhl WHERE \${headers}\`, asked.length, 0),
+  const [found, texts] = await Promise.all([
+    sqlRows(\`SELECT id, object, langu, typ, dokversion, dokstate FROM dokhl WHERE \${headers}\`, asked.length, 0, 'the documents (DOKHL)'),
     sqlRows(
       \`SELECT h~id, h~object, h~langu, h~typ, h~dokversion, l~line, l~dokformat, l~doktext FROM dokhl AS h INNER JOIN doktl AS l ON l~id = h~id AND l~object = h~object AND l~langu = h~langu AND l~typ = h~typ AND l~dokversion = h~dokversion WHERE ( \${lines} ) AND h~dokstate IN ( 'A', 'O' )\`,
       asked.length * 20,
       1 % parallel,
+      'the text lines (DOKTL)',
     ),
   ]);
-  if (versions === undefined || texts === undefined) return undefined;
-  return asked.map((document) => {
-    const mine = versions.filter((row) => rowOf(document, row));
+  if (texts.refused !== undefined || (found.refused !== undefined && texts.rows.length === 0)) return undefined;
+  const versions = found.refused === undefined ? found : { rows: [], incomplete: found.refused };
+  const incomplete = [versions.incomplete, texts.incomplete].filter((each) => each !== undefined);
+  const documents = asked.map((document) => {
+    const mine = versions.rows.filter((row) => rowOf(document, row));
     const base = { id: document.id, object: document.object, language: document.language };
-    if (mine.length === 0) return { ...base, missing: 'no such document' };
-    const active = mine.filter((row) => ACTIVE.includes(cell(row, 'DOKSTATE')));
+    // The text lines come with an active version of their own: one whose
+    // header was not read counts beside the active headers read.
+    const read = mine.filter((row) => ACTIVE.includes(cell(row, 'DOKSTATE')));
+    const same = (first, second) => cell(first, 'TYP') === cell(second, 'TYP') && cell(first, 'DOKVERSION') === cell(second, 'DOKVERSION');
+    const unheaded = texts.rows.filter((row) => rowOf(document, row) && !read.some((header) => same(header, row)));
+    const active = [...read, ...unheaded];
+    if (mine.length === 0 && active.length === 0) return { ...base, missing: versions.incomplete === undefined ? 'no such document' : \`not found, but \${versions.incomplete}\` };
     if (active.length === 0) {
       const newest = mine.reduce((best, row) => (Number(cell(row, 'DOKVERSION')) > Number(cell(best, 'DOKVERSION')) ? row : best));
-      return { ...base, missing: \`no active version: the newest, \${Number(cell(newest, 'DOKVERSION'))}, has the state \${cell(newest, 'DOKSTATE') || 'blank'}\` };
+      return { ...base, missing: \`no active version\${versions.incomplete === undefined ? '' : ' among those read'}: the newest, \${Number(cell(newest, 'DOKVERSION'))}, has the state \${cell(newest, 'DOKSTATE') || 'blank'}\${versions.incomplete === undefined ? '' : \`; \${versions.incomplete}\`}\` };
     }
     // The newest active version; of two types, E first, as DOCU_GET reads it by default.
     const chosen = active.reduce((best, row) => {
@@ -17642,30 +18334,39 @@ async function bySql() {
     });
     const version = cell(chosen, 'DOKVERSION');
     const type = cell(chosen, 'TYP');
-    const lines = texts
+    const lines = texts.rows
       .filter((row) => rowOf(document, row) && cell(row, 'TYP') === type && cell(row, 'DOKVERSION') === version)
       .map((row) => ({ line: Number(cell(row, 'LINE')), text: itfLine(row?.DOKFORMAT ?? row?.dokformat, row?.DOKTEXT ?? row?.doktext) }))
       .sort((first, second) => first.line - second.line)
       .map((row) => row.text);
-    return { ...base, type, version: Number(version), state: cell(chosen, 'DOKSTATE'), lines };
+    const headed = read.includes(chosen);
+    const unread = [...(headed && versions.incomplete === undefined ? [] : ['the newest active version could not be established']), ...incomplete];
+    return { ...base, type, version: Number(version), ...(headed ? { state: cell(chosen, 'DOKSTATE') } : {}), lines, ...(unread.length === 0 ? {} : { incomplete: unread.join('; ') }) };
   });
+  return { documents, route: 'sql', ...(incomplete.length === 0 ? {} : { incomplete }) };
 }
 
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
 const MARK = 'RDO:';
 
+/** What DOCU_GET is called with for a document: without a type it reads E, as it does by default. */
+const calledWith = (document) => ({ id: document.id, object: document.object, language: document.language, type: document.type ?? 'E' });
+
+/** The calls of DOCU_GET, one per document it reads: two documents asked may be one to it, the type given or not. */
+const calls = [...new Map(asked.map((document) => [JSON.stringify(calledWith(document)), calledWith(document)])).values()];
+
 /**
- * The ABAP that reads each document with DOCU_GET, its newest active
- * version (version_active_or_last other than L), and writes
+ * The ABAP that makes each of \`calls\`, the newest active version
+ * (version_active_or_last other than L), and writes
  * \`D<index>;<subrc>;<state>;<version>;<type>\` and its lines.
  */
 function helperSource(className) {
   const lower = className.toLowerCase();
-  const reads = asked.flatMap((document, index) => [
+  const reads = calls.flatMap((document, index) => [
     \`    CLEAR: lines, head, state, doktyp.\`,
     "    CALL FUNCTION 'DOCU_GET'",
-    \`      EXPORTING id = '\${document.id}' langu = '\${document.language}' typ = '\${document.type ?? 'E'}'\`,
-    \`                object = '\${document.object}'\`,
+    \`      EXPORTING id = \${literal(document.id)} langu = \${literal(document.language)} typ = \${literal(document.type)}\`,
+    \`                object = \${literal(document.object)}\`,
     "                version_active_or_last = 'A'",
     '      IMPORTING dokstate = state head = head doktyp = doktyp',
     '      TABLES line = lines',
@@ -17706,9 +18407,9 @@ const REFUSALS = {
   5: 'DOCU_GET failed',
 };
 
-/** The documents the class wrote; no end mark is an error. */
+/** The documents asked for, each as its call wrote it; no end mark is an error. */
 function readOutput(output) {
-  const documents = [];
+  const written = new Map();
   let current;
   let ended = false;
   for (const raw of output.split('\\n')) {
@@ -17717,14 +18418,14 @@ function readOutput(output) {
     const rest = raw.slice(at + MARK.length);
     if (rest.startsWith('D')) {
       const [index, subrc, state, version, type] = rest.slice(1).split(';');
-      const document = asked[Number(index)];
+      const document = calls[Number(index)];
       const base = { id: document.id, object: document.object, language: document.language };
       if (subrc.trim() === '0') {
         current = { ...base, type: String(type ?? '').trim(), version: Number(version), state: String(state ?? '').trim(), lines: [] };
       } else {
         current = { ...base, missing: REFUSALS[Number(subrc)] ?? \`DOCU_GET answered sy-subrc \${subrc}\` };
       }
-      documents.push(current);
+      written.set(JSON.stringify(document), current);
     } else if (rest.startsWith('L') && current?.lines !== undefined) {
       current.lines.push(itfLine(rest.slice(1, 3).trimEnd(), rest.slice(3)));
     } else if (rest.startsWith('END')) {
@@ -17732,14 +18433,14 @@ function readOutput(output) {
     }
   }
   if (!ended) throw new Error('the helper class wrote no end mark: its output is incomplete');
-  return documents;
+  return asked.map((document) => written.get(JSON.stringify(calledWith(document)))).filter((document) => document !== undefined);
 }
 
 const read = await bySql();
-if (read !== undefined) return stored({ documents: read, route: 'sql' });
+if (read !== undefined) return stored(read);
 const className = helperName('RDO');
-const documents = await inHelperClass(className, helperSource(className), 'Temporary: reads documentation', readOutput);
-return stored({ documents, route: 'helper-class', class_name: className, deleted: true });
+const { result: documents, helper } = await inHelperClass(className, helperSource(className), 'Temporary: reads documentation', readOutput);
+return stored({ documents, route: 'helper-class', ...helper });
 `,
   },
   {
@@ -17764,7 +18465,7 @@ return stored({ documents, route: 'helper-class', class_name: className, deleted
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { objects: [{ name, object_type?, description?, fields: [{ name, key?, data_element?, type?, length?, decimals?, include?, level?, text?, position, offset, domain?, check_table?, internal_type, internal_length, output_length, reference?, conversion_exit?, lowercase?, labels?, fixed_values? }], includes? } or { name, missing }], class_name, deleted }: per object its fields in order, the list's facts with the catalog's added (labels short, medium, long and heading; fixed values each { low, high?, text }); missing says why an object has no catalog. It is stored unit by unit, each object's field catalog a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { objects: [{ name, object_type?, description?, fields: [{ name, key?, data_element?, type?, length?, decimals?, include?, level?, text?, position, offset, domain?, check_table?, internal_type, internal_length, output_length, reference?, conversion_exit?, lowercase?, labels?, fixed_values?, fixed_values_unread? }], includes?, unread? } or { name, missing, unread? }], class_name, deleted, delete_failed? }: per object its fields in order, the list's facts with the catalog's added (labels short, medium, long and heading; fixed values each { low, high?, text }); missing says why an object has neither; unread names the half of an object that was not read, the field list or the catalog, with why, its fields then holding the facts of the other; fixed_values_unread says why a field that has fixed values is without them; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each object's field catalog a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -17773,7 +18474,8 @@ return stored({ documents, route: 'helper-class', class_name: className, deleted
  *     "stored": {"type": "integer"},
  *     "refused": {"type": "array"},
  *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"}
+ *     "deleted": {"type": "boolean"},
+ *     "delete_failed": {"type": "string"}
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "class_name", "deleted"]
  * }
@@ -17799,7 +18501,7 @@ const UNITS = {
   objects: {
     list: true,
     unit: (object) => object.name,
-    holds: (object) => \`the field catalog of \${object.name}: \${object.fields === undefined ? \`missing, \${oneLine(object.missing ?? 'not read')}\` : \`\${object.fields.length} fields\`}\`,
+    holds: (object) => \`the field catalog of \${object.name}: \${object.fields === undefined ? \`missing, \${oneLine(object.missing ?? 'not read')}\` : \`\${object.fields.length} fields\${object.unread === undefined ? '' : \`, not read: \${oneLine(object.unread.join('; '))}\`}\`}\`,
   },
 };
 
@@ -17945,41 +18647,6 @@ async function call(tool, input, key) {
   return text.startsWith('{') ? JSON.parse(text) : { output: text };
 }
 
-/** The largest row count SAP's SQL read accepts. */
-const MOST_ROWS = 2147483646;
-
-/**
- * Every row of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more, reads again for all of them.
- */
-async function sqlRows(sql, expected, key) {
-  let rows = Math.min(Math.max(1, expected), MOST_ROWS);
-  for (;;) {
-    const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' }, { session: key ?? 0 });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
-    }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (listed.length < rows || rows >= MOST_ROWS || (typeof total === 'number' && total <= listed.length)) return listed;
-    rows = Math.min(typeof total === 'number' ? total : rows * 2, MOST_ROWS);
-  }
-}
-
-/** A field of an SQL row, as text without its trailing blanks. */
-function cell(row, name) {
-  return String(row?.[name] ?? row?.[name.toLowerCase()] ?? '').trimEnd();
-}
-
 // ---- the helper class --------------------------------------------------------
 
 /** A helper class name that says what it is, unlikely to meet another's: 8 hex digits. */
@@ -17992,8 +18659,10 @@ function helperName(kind) {
 /**
  * Creates the class \`className\` with \`source\`, activates and runs it, and
  * hands its console output to \`read\`; deletes the class at the end, also
- * when a step failed. An error says whether the class was deleted, and
- * names it when it was not.
+ * when a step failed. It answers what \`read\` made of the output and the
+ * facts of the class: its name and whether it was deleted, with the words of
+ * a deletion that failed. A failed step is an error, which says whether the
+ * class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
   let created = false;
@@ -18022,10 +18691,12 @@ async function inHelperClass(className, source, description, read) {
     const left = deleteFailure === undefined ? (created ? \`; the helper class \${className} was deleted\` : '') : \`; the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`;
     throw new Error(\`\${failure?.message ?? failure}\${left}\`);
   }
-  if (deleteFailure !== undefined) {
-    throw new Error(\`the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`);
-  }
-  return result;
+  return { result, helper: { class_name: className, ...deletion(deleteFailure) } };
+}
+
+/** What became of the helper class, as the answer says it: deleted, or left with the words of the deletion that failed. */
+function deletion(failure) {
+  return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
 }
 
 // ---- the field lists ---------------------------------------------------------
@@ -18044,9 +18715,9 @@ async function fieldLists() {
       const at = next;
       next += 1;
       try {
-        lists[at] = await readFields(names[at], key);
-      } catch {
-        lists[at] = undefined;
+        lists[at] = { list: await readFields(names[at], key) };
+      } catch (error) {
+        lists[at] = { failed: String(error?.message ?? error) };
       }
     }
   };
@@ -18072,6 +18743,9 @@ const FACTS = ['position', 'offset', 'domname', 'checktable', 'inttype', 'intlen
 /** A field's labels, each on its own line after the field: S short, M medium, L long, H heading, T the field text. */
 const LABELS = { S: 'scrtext_s', M: 'scrtext_m', L: 'scrtext_l', H: 'reptext', T: 'fieldtext' };
 
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
 /**
  * The helper class: for each object (\`O<index>\`) DDIF_FIELDINFO_GET with
  * DO_NOT_WRITE (\`C<subrc>\`), then each field (\`F<lfieldname>;<facts>\`), its
@@ -18082,7 +18756,7 @@ function helperSource(className) {
   const lower = className.toLowerCase();
   const reads = names.flatMap((name, index) => [
     \`    out->write( |\${MARK}O\${index}| ).\`,
-    \`    catalog_of( object = '\${name}' out = out ).\`,
+    \`    catalog_of( object = \${literal(name)} out = out ).\`,
   ]);
   return [
     \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
@@ -18090,7 +18764,7 @@ function helperSource(className) {
     '    INTERFACES if_oo_adt_classrun.',
     '  PRIVATE SECTION.',
     '    METHODS catalog_of IMPORTING object TYPE ddobjname out TYPE REF TO if_oo_adt_classrun_out.',
-    \`    DATA language TYPE sy-langu VALUE '\${language}'.\`,
+    \`    DATA language TYPE sy-langu VALUE \${literal(language)}.\`,
     'ENDCLASS.',
     '',
     \`CLASS \${lower} IMPLEMENTATION.\`,
@@ -18128,6 +18802,9 @@ function helperSource(className) {
     '          IMPORTING dfies_wa = single',
     '          TABLES fixed_values = values',
     '          EXCEPTIONS not_found = 1 internal_error = 2 OTHERS = 3.',
+    '        IF sy-subrc <> 0.',
+    \`          out->write( |\${MARK}N{ sy-subrc }| ).\`,
+    '        ENDIF.',
     '        LOOP AT values INTO value.',
     \`          out->write( |\${MARK}V{ value-low };{ value-high };{ value-option };{ value-ddtext }| ).\`,
     '        ENDLOOP.',
@@ -18194,6 +18871,8 @@ function readOutput(output) {
       }
     } else if (kind === 'T' && field !== undefined) {
       field.dfies.text = text.trimEnd();
+    } else if (kind === 'N' && field !== undefined) {
+      field.fixed_values_unread = refusalOf(text.trim());
     } else if (kind === 'V' && field !== undefined) {
       const [low, high, , ...words] = text.split(';');
       const value = { low: String(low ?? '').trimEnd() };
@@ -18214,9 +18893,23 @@ const REFUSALS = {
   3: 'DDIF_FIELDINFO_GET failed',
 };
 
-/** One object's answer: the list's fields with the catalog's facts added, in the list's order. */
-function objectOf(name, list, catalog) {
-  if (catalog.subrc !== undefined) return { name, missing: REFUSALS[Number(catalog.subrc)] ?? \`DDIF_FIELDINFO_GET answered sy-subrc \${catalog.subrc}\` };
+/** Why DDIF_FIELDINFO_GET refused, from its sy-subrc. */
+function refusalOf(subrc) {
+  return REFUSALS[Number(subrc)] ?? \`DDIF_FIELDINFO_GET answered sy-subrc \${subrc}\`;
+}
+
+/**
+ * One object's answer: the list's fields with the catalog's facts added, in
+ * the list's order. A half that was not read is named in \`unread\`, and the
+ * other kept; without both the object is missing.
+ */
+function objectOf(name, { list, failed }, catalog) {
+  const unread = failed === undefined ? [] : [\`the field list: \${failed}\`];
+  if (catalog.subrc !== undefined) {
+    const refusal = refusalOf(catalog.subrc);
+    if (list === undefined) return { name, missing: refusal, unread };
+    unread.push(\`the catalog: \${refusal}\`);
+  }
   const byName = new Map(catalog.fields.map((row) => [row.name, row]));
   const merged = [];
   const answer = { name };
@@ -18246,20 +18939,20 @@ function objectOf(name, list, catalog) {
     if (dfies.text !== undefined && dfies.text !== '') own.text = dfies.text;
     merged.push({ ...own, ...facts });
   }
+  if (unread.length > 0) answer.unread = unread;
   answer.fields = merged;
   if (list !== undefined && Array.isArray(list.includes) && list.includes.length > 0) answer.includes = list.includes;
   return answer;
 }
 
 const className = helperName('RFD');
-const [lists, catalogs] = await Promise.all([
+const [lists, { result: catalogs, helper }] = await Promise.all([
   fieldLists(),
   inHelperClass(className, helperSource(className), 'Temporary: reads a field catalog', readOutput),
 ]);
 return stored({
   objects: names.map((name, at) => objectOf(name, lists[at], catalogs[at])),
-  class_name: className,
-  deleted: true,
+  ...helper,
 });
 `,
   },
@@ -18276,7 +18969,7 @@ return stored({
  *   "description": "Reads background jobs (SM37) and their job logs, which no tool reads: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself.",
  *   "properties": {
  *     "jobs": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "count": {"type": "string"}}, "required": ["name", "count"]}, "description": "The jobs, each { name, count }: the job name and its job count, as SM37 shows them."},
- *     "name": {"type": "string", "description": "A job name, or a pattern with * for any characters; every run of the matching jobs is read."},
+ *     "name": {"type": "string", "description": "A job name, or a pattern with * for any characters (_ and % in it are themselves); every run of the matching jobs is read."},
  *     "from": {"type": "string", "description": "The earliest start date, YYYY-MM-DD."},
  *     "to": {"type": "string", "description": "The latest start date, YYYY-MM-DD."},
  *     "user": {"type": "string", "description": "The user who scheduled the job."},
@@ -18288,7 +18981,7 @@ return stored({
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; route is sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; a job asked for in jobs that was not found is { name, count, missing }; route is sql (no job found), sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -18298,7 +18991,9 @@ return stored({
  *     "refused": {"type": "array"},
  *     "route": {"type": "string"},
  *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"}
+ *     "deleted": {"type": "boolean"},
+ *     "delete_failed": {"type": "string"},
+ *     "incomplete": {"type": "array"}
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
@@ -18324,7 +19019,7 @@ const UNITS = {
   jobs: {
     list: true,
     unit: (job) => \`job \${job.name} \${job.count}\`,
-    holds: (job) => \`job \${job.name} \${job.count}, \${job.status}\${job.started === undefined ? '' : \`, started \${job.started}\`}: \${job.log === undefined ? \`no log, \${oneLine(job.missing ?? 'not read')}\` : \`\${job.log.length} log lines\`}\`,
+    holds: (job) => \`job \${job.name} \${job.count}\${job.status === undefined ? '' : \`, \${job.status}\`}\${job.started === undefined ? '' : \`, started \${job.started}\`}: \${job.log === undefined ? \`no log, \${oneLine(job.missing ?? 'not read')}\` : \`\${job.log.length} log lines\`}\`,
   },
 };
 
@@ -18441,13 +19136,13 @@ function dateOf(value, where) {
 
 const named = [];
 for (const [at, each] of (args.jobs ?? []).entries()) {
-  const name = String(each?.name ?? '');
+  const name = String(each?.name ?? '').trimEnd();
   const count = String(each?.count ?? '').trim();
   if (!literalText(name, 32)) throw new Error(\`jobs[\${at}]: name must be a job name, at most 32 characters, no quote\`);
   if (count.length !== 8 || ![...count].every((character) => character >= '0' && character <= '9')) {
     throw new Error(\`jobs[\${at}]: count must be the job count, 8 digits\`);
   }
-  named.push({ name, count });
+  if (!named.some((job) => job.name === name && job.count === count)) named.push({ name, count });
 }
 const pattern = args.name === undefined ? undefined : String(args.name);
 if (pattern !== undefined && !literalText(pattern, 32)) throw new Error('name must be a job name or a pattern with *, at most 32 characters, no quote');
@@ -18489,30 +19184,48 @@ async function call(tool, input, key) {
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
 /**
- * Every row of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more, reads again for all of them.
+ * The rows of an SQL read, or \`refused\` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for \`expected\`
+ * rows and, when there are more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows
+ * takes nothing away, and a count SAP gave holds whatever a later read
+ * counts. The rows are all there are only when a read shows it; where none
+ * does, \`incomplete\` says so, \`what\` naming what was read.
  */
-async function sqlRows(sql, expected, key) {
+async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
+  let best;
   for (;;) {
     const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' }, { session: key ?? 0 });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
+    const table = tableOf(answer);
+    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
+      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
+      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
     }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (listed.length < rows || rows >= MOST_ROWS || (typeof total === 'number' && total <= listed.length)) return listed;
-    rows = Math.min(typeof total === 'number' ? total : rows * 2, MOST_ROWS);
+    rows = all;
   }
 }
 
@@ -18533,8 +19246,10 @@ function helperName(kind) {
 /**
  * Creates the class \`className\` with \`source\`, activates and runs it, and
  * hands its console output to \`read\`; deletes the class at the end, also
- * when a step failed. An error says whether the class was deleted, and
- * names it when it was not.
+ * when a step failed. It answers what \`read\` made of the output and the
+ * facts of the class: its name and whether it was deleted, with the words of
+ * a deletion that failed. A failed step is an error, which says whether the
+ * class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
   let created = false;
@@ -18563,10 +19278,12 @@ async function inHelperClass(className, source, description, read) {
     const left = deleteFailure === undefined ? (created ? \`; the helper class \${className} was deleted\` : '') : \`; the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`;
     throw new Error(\`\${failure?.message ?? failure}\${left}\`);
   }
-  if (deleteFailure !== undefined) {
-    throw new Error(\`the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`);
-  }
-  return result;
+  return { result, helper: { class_name: className, ...deletion(deleteFailure) } };
+}
+
+/** What became of the helper class, as the answer says it: deleted, or left with the words of the deletion that failed. */
+function deletion(failure) {
+  return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
 }
 
 // ---- the jobs ------------------------------------------------------------------
@@ -18587,6 +19304,20 @@ function matches(wanted, text) {
   return true;
 }
 
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
+/**
+ * \`column LIKE\` for a value where * stands for any characters: a _ or a %
+ * of the value is itself, not a wildcard of LIKE, behind the escape
+ * character.
+ */
+function likePattern(column, value) {
+  if (!value.includes('_') && !value.includes('%')) return \`\${column} LIKE \${literal(value.split('*').join('%'))}\`;
+  const pattern = [...value].map((character) => (character === '*' ? '%' : '_%#'.includes(character) ? \`#\${character}\` : character));
+  return \`\${column} LIKE \${literal(pattern.join(''))} ESCAPE '#'\`;
+}
+
 /**
  * The job table's condition, the same in the SQL read and in ABAP SQL, as
  * its parts: joined with blanks it is one condition, and in the helper
@@ -18598,17 +19329,17 @@ function conditionParts() {
     named.forEach((job, at) => {
       const open = at === 0 ? '( ' : '';
       const close = at === named.length - 1 ? ' )' : ' OR';
-      parts.push(\`\${open}( jobname = '\${job.name}' AND jobcount = '\${job.count}' )\${close}\`);
+      parts.push(\`\${open}( jobname = \${literal(job.name)} AND jobcount = \${literal(job.count)} )\${close}\`);
     });
   } else if (pattern.includes('*')) {
-    parts.push(\`jobname LIKE '\${pattern.split('*').join('%')}'\`);
+    parts.push(likePattern('jobname', pattern));
   } else {
-    parts.push(\`jobname = '\${pattern}'\`);
+    parts.push(\`jobname = \${literal(pattern)}\`);
   }
-  if (from !== undefined) parts.push(\`AND strtdate >= '\${from}'\`);
-  if (to !== undefined) parts.push(\`AND strtdate <= '\${to}'\`);
-  if (user !== undefined) parts.push(\`AND sdluname = '\${user}'\`);
-  if (statuses.length > 0) parts.push(\`AND status IN ( \${statuses.map((status) => \`'\${status}'\`).join(', ')} )\`);
+  if (from !== undefined) parts.push(\`AND strtdate >= \${literal(from)}\`);
+  if (to !== undefined) parts.push(\`AND strtdate <= \${literal(to)}\`);
+  if (user !== undefined) parts.push(\`AND sdluname = \${literal(user)}\`);
+  if (statuses.length > 0) parts.push(\`AND status IN ( \${statuses.map(literal).join(', ')} )\`);
   return parts;
 }
 
@@ -18659,7 +19390,7 @@ function helperSource(className, listed) {
           \`      out->write( |\${MARK}H{ job-jobcount };{ job-status };{ job-strtdate };{ job-strttime };{ job-enddate };{ job-endtime };{ job-sdluname };{ job-authckman };{ job-jobname }| ).\`,
           '    ENDLOOP.',
         ]
-      : listed.map((job) => \`    APPEND VALUE #( jobname = '\${job.name}' jobcount = '\${job.count}' authckman = '\${job.client}' ) TO jobs.\`);
+      : listed.map((job) => \`    APPEND VALUE #( jobname = \${literal(job.name)} jobcount = \${literal(job.count)} authckman = \${literal(job.client)} ) TO jobs.\`);
   return [
     \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
     '  PUBLIC SECTION.',
@@ -18716,7 +19447,7 @@ function readOutput(output, listed) {
     const rest = raw.slice(at + MARK.length);
     if (rest.startsWith('H')) {
       const fields = rest.slice(1).split(';');
-      const name = fields.slice(8).join(';');
+      const name = fields.slice(8).join(';').trimEnd();
       jobs.push(jobOf(name, fields[0], fields[1], fields[2], fields[3], fields[4], fields[5], fields[6], fields[7]));
     } else if (rest.startsWith('J')) {
       const [index, subrc] = rest.slice(1).split(';');
@@ -18740,26 +19471,36 @@ function readOutput(output, listed) {
   return jobs;
 }
 
-/** Drops what a LIKE matched beyond the * pattern (an _ in the name matches any character there). */
+/** Whether a job's name matches the pattern, the same way on every route. */
 function wanted(job) {
   return pattern === undefined || matches(pattern, job.name);
 }
 
-const rows = await sqlRows(\`SELECT \${COLUMNS} FROM tbtco WHERE \${conditionParts().join(' ')}\`, Math.max(named.length, 1), 0);
-const className = helperName('RJL');
-if (rows === undefined) {
-  const jobs = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads job logs', (output) => readOutput(output, undefined));
-  return stored({ jobs: jobs.filter(wanted), route: 'helper-class', class_name: className, deleted: true });
+/** The jobs found, and each job asked for by its name and count that was not, as missing. */
+function withMissing(jobs, incomplete) {
+  const none = from === undefined && to === undefined && user === undefined && statuses.length === 0 ? 'no such job' : 'no such job that meets the other conditions';
+  const absent = named
+    .filter((asked) => !jobs.some((job) => job.name === asked.name && job.count === asked.count))
+    .map((asked) => ({ ...asked, missing: incomplete === undefined ? none : \`not found, but \${incomplete}\` }));
+  return [...jobs, ...absent];
 }
-const listed = rows
+
+const read = await sqlRows(\`SELECT \${COLUMNS} FROM tbtco WHERE \${conditionParts().join(' ')}\`, Math.max(named.length, 1), 0, 'the jobs (TBTCO)');
+const className = helperName('RJL');
+if (read.refused !== undefined) {
+  const { result: jobs, helper } = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads job logs', (output) => readOutput(output, undefined));
+  return stored({ jobs: withMissing(jobs.filter(wanted)), route: 'helper-class', ...helper });
+}
+const short = read.incomplete === undefined ? {} : { incomplete: [read.incomplete] };
+const listed = read.rows
   .map((row) => {
     const answer = jobOf(cell(row, 'JOBNAME'), cell(row, 'JOBCOUNT'), cell(row, 'STATUS'), cell(row, 'STRTDATE'), cell(row, 'STRTTIME'), cell(row, 'ENDDATE'), cell(row, 'ENDTIME'), cell(row, 'SDLUNAME'), cell(row, 'AUTHCKMAN'));
     return { name: answer.name, count: answer.count, client: answer.client, answer };
   })
   .filter((job) => wanted(job.answer));
-if (listed.length === 0) return stored({ jobs: [], route: 'sql' });
-const jobs = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads job logs', (output) => readOutput(output, listed));
-return stored({ jobs, route: 'sql+helper-class', class_name: className, deleted: true });
+if (listed.length === 0) return stored({ jobs: withMissing([], read.incomplete), route: 'sql', ...short });
+const { result: jobs, helper } = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads job logs', (output) => readOutput(output, listed));
+return stored({ jobs: withMissing(jobs, read.incomplete), route: 'sql+helper-class', ...short, ...helper });
 `,
   },
   {
@@ -18782,7 +19523,7 @@ return stored({ jobs, route: 'sql+helper-class', class_name: className, deleted:
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read (no such text, or none among the headers served); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -18792,7 +19533,9 @@ return stored({ jobs, route: 'sql+helper-class', class_name: className, deleted:
  *     "refused": {"type": "array"},
  *     "route": {"type": "string"},
  *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"}
+ *     "deleted": {"type": "boolean"},
+ *     "delete_failed": {"type": "string"},
+ *     "incomplete": {"type": "array"}
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
@@ -18937,7 +19680,8 @@ for (const [at, each] of (args.texts ?? []).entries()) {
     language = String(each.language).trim().toUpperCase();
     if (language.length !== 1 || !literalText(language, 1)) throw new Error(\`\${where}: language must be a one-letter SAP language key (E, D, …)\`);
   }
-  keys.push({ object, name, id, language });
+  // A text asked for twice is read once.
+  if (!keys.some((key) => key.object === object && key.name === name && key.id === id && key.language === language)) keys.push({ object, name, id, language });
 }
 if (keys.length === 0) throw new Error('texts must name a text, at least one');
 /** Whether every text is named by its full key: then no header is looked up. */
@@ -18971,30 +19715,48 @@ async function call(tool, input, key) {
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
 /**
- * Every row of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more, reads again for all of them.
+ * The rows of an SQL read, or \`refused\` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for \`expected\`
+ * rows and, when there are more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows
+ * takes nothing away, and a count SAP gave holds whatever a later read
+ * counts. The rows are all there are only when a read shows it; where none
+ * does, \`incomplete\` says so, \`what\` naming what was read.
  */
-async function sqlRows(sql, expected, key) {
+async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
+  let best;
   for (;;) {
     const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' }, { session: key ?? 0 });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
+    const table = tableOf(answer);
+    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
+      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
+      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
     }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (listed.length < rows || rows >= MOST_ROWS || (typeof total === 'number' && total <= listed.length)) return listed;
-    rows = Math.min(typeof total === 'number' ? total : rows * 2, MOST_ROWS);
+    rows = all;
   }
 }
 
@@ -19015,8 +19777,10 @@ function helperName(kind) {
 /**
  * Creates the class \`className\` with \`source\`, activates and runs it, and
  * hands its console output to \`read\`; deletes the class at the end, also
- * when a step failed. An error says whether the class was deleted, and
- * names it when it was not.
+ * when a step failed. It answers what \`read\` made of the output and the
+ * facts of the class: its name and whether it was deleted, with the words of
+ * a deletion that failed. A failed step is an error, which says whether the
+ * class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
   let created = false;
@@ -19045,10 +19809,12 @@ async function inHelperClass(className, source, description, read) {
     const left = deleteFailure === undefined ? (created ? \`; the helper class \${className} was deleted\` : '') : \`; the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`;
     throw new Error(\`\${failure?.message ?? failure}\${left}\`);
   }
-  if (deleteFailure !== undefined) {
-    throw new Error(\`the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`);
-  }
-  return result;
+  return { result, helper: { class_name: className, ...deletion(deleteFailure) } };
+}
+
+/** What became of the helper class, as the answer says it: deleted, or left with the words of the deletion that failed. */
+function deletion(failure) {
+  return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
 }
 
 // ---- the texts -----------------------------------------------------------------
@@ -19069,6 +19835,20 @@ function matches(wanted, text) {
   return true;
 }
 
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
+/**
+ * \`column LIKE\` for a value where * stands for any characters: a _ or a %
+ * of the value is itself, not a wildcard of LIKE, behind the escape
+ * character.
+ */
+function likePattern(column, value) {
+  if (!value.includes('_') && !value.includes('%')) return \`\${column} LIKE \${literal(value.split('*').join('%'))}\`;
+  const pattern = [...value].map((character) => (character === '*' ? '%' : '_%#'.includes(character) ? \`#\${character}\` : character));
+  return \`\${column} LIKE \${literal(pattern.join(''))} ESCAPE '#'\`;
+}
+
 /**
  * The header table's condition, the same in the SQL read and in ABAP SQL,
  * as its parts: joined with blanks it is one condition, and in the helper
@@ -19076,13 +19856,13 @@ function matches(wanted, text) {
  */
 function conditionParts() {
   return keys.map((key, at) => {
-    const name = key.name.includes('*') ? \`tdname LIKE '\${key.name.split('*').join('%')}'\` : \`tdname = '\${key.name}'\`;
-    const language = key.language === undefined ? '' : \` AND tdspras = '\${key.language}'\`;
-    return \`\${at === 0 ? '' : 'OR '}( tdobject = '\${key.object}' AND \${name} AND tdid = '\${key.id}'\${language} )\`;
+    const name = key.name.includes('*') ? likePattern('tdname', key.name) : \`tdname = \${literal(key.name)}\`;
+    const language = key.language === undefined ? '' : \` AND tdspras = \${literal(key.language)}\`;
+    return \`\${at === 0 ? '' : 'OR '}( tdobject = \${literal(key.object)} AND \${name} AND tdid = \${literal(key.id)}\${language} )\`;
   });
 }
 
-/** Whether a found text is one a key asked for, beyond what LIKE matched (an _ matches any character there). */
+/** Whether a found text is one a key asked for, the same way on every route. */
 function wanted(text) {
   return keys.some((key) => key.object === text.object && key.id === text.id && (key.language === undefined || key.language === text.language) && matches(key.name, text.name));
 }
@@ -19112,7 +19892,7 @@ function helperSource(className, listed) {
   const fill =
     listed === undefined
       ? ['    SELECT tdobject, tdname, tdid, tdspras FROM stxh', '      WHERE', ...conditionParts().map((part) => \`        \${part}\`), '      INTO CORRESPONDING FIELDS OF TABLE @texts.']
-      : listed.map((text) => \`    APPEND VALUE #( tdobject = '\${text.object}' tdid = '\${text.id}' tdspras = '\${text.language}'\\n      tdname = '\${text.name}' ) TO texts.\`);
+      : listed.map((text) => \`    APPEND VALUE #( tdobject = \${literal(text.object)} tdid = \${literal(text.id)} tdspras = \${literal(text.language)}\\n      tdname = \${literal(text.name)} ) TO texts.\`);
   return [
     \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
     '  PUBLIC SECTION.',
@@ -19199,31 +19979,32 @@ function readOutput(output) {
 }
 
 /** The texts found, and each text asked for by its full key that was not found, as missing. */
-function withMissing(texts) {
+function withMissing(texts, incomplete) {
   const absent = keys
     .filter((key) => key.language !== undefined && !key.name.includes('*'))
     .filter((key) => !texts.some((text) => text.object === key.object && text.name === key.name && text.id === key.id && text.language === key.language))
-    .map((key) => ({ ...key, missing: 'no such text' }));
+    .map((key) => ({ ...key, missing: incomplete === undefined ? 'no such text' : \`not found, but \${incomplete}\` }));
   return [...texts, ...absent];
 }
 
 if (exact) {
   const className = helperName('RST');
-  const texts = await inHelperClass(className, helperSource(className, keys), 'Temporary: reads SAPscript texts', readOutput);
-  return stored({ texts, route: 'helper-class', class_name: className, deleted: true });
+  const { result: texts, helper } = await inHelperClass(className, helperSource(className, keys), 'Temporary: reads SAPscript texts', readOutput);
+  return stored({ texts, route: 'helper-class', ...helper });
 }
-const rows = await sqlRows(\`SELECT tdobject, tdname, tdid, tdspras FROM stxh WHERE \${conditionParts().join(' ')}\`, keys.length, 0);
+const read = await sqlRows(\`SELECT tdobject, tdname, tdid, tdspras FROM stxh WHERE \${conditionParts().join(' ')}\`, keys.length, 0, 'the text headers (STXH)');
 const className = helperName('RST');
-if (rows === undefined) {
-  const texts = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads SAPscript texts', readOutput);
-  return stored({ texts: withMissing(texts.filter(wanted)), route: 'helper-class', class_name: className, deleted: true });
+if (read.refused !== undefined) {
+  const { result: texts, helper } = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads SAPscript texts', readOutput);
+  return stored({ texts: withMissing(texts.filter(wanted)), route: 'helper-class', ...helper });
 }
-const listed = rows
+const short = read.incomplete === undefined ? {} : { incomplete: [read.incomplete] };
+const listed = read.rows
   .map((row) => ({ object: cell(row, 'TDOBJECT'), name: cell(row, 'TDNAME'), id: cell(row, 'TDID'), language: cell(row, 'TDSPRAS') }))
   .filter(wanted);
-if (listed.length === 0) return stored({ texts: withMissing([]), route: 'sql' });
-const texts = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads SAPscript texts', readOutput);
-return stored({ texts: withMissing(texts), route: 'sql+helper-class', class_name: className, deleted: true });
+if (listed.length === 0) return stored({ texts: withMissing([], read.incomplete), route: 'sql', ...short });
+const { result: texts, helper } = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads SAPscript texts', readOutput);
+return stored({ texts: withMissing(texts, read.incomplete), route: 'sql+helper-class', ...short, ...helper });
 `,
   },
   {
@@ -19246,7 +20027,7 @@ return stored({ texts: withMissing(texts), route: 'sql+helper-class', class_name
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }] } or { request, missing }], route, class_name?, deleted? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; route is sql or helper-class, and class_name the helper class, deleted. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }], incomplete? } or { request, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; incomplete says that not all of its keys may be there, or that the request itself was not among the rows served; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -19256,7 +20037,9 @@ return stored({ texts: withMissing(texts), route: 'sql+helper-class', class_name
  *     "refused": {"type": "array"},
  *     "route": {"type": "string"},
  *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"}
+ *     "deleted": {"type": "boolean"},
+ *     "delete_failed": {"type": "string"},
+ *     "incomplete": {"type": "array"}
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
@@ -19282,7 +20065,7 @@ const UNITS = {
   requests: {
     list: true,
     unit: (request) => \`request \${request.request}\`,
-    holds: (request) => \`the table keys of request \${request.request}: \${request.keys === undefined ? \`missing, \${oneLine(request.missing ?? 'not read')}\` : \`\${request.keys.length} keys\`}\`,
+    holds: (request) => \`the table keys of request \${request.request}: \${request.keys === undefined ? \`missing, \${oneLine(request.missing ?? 'not read')}\` : \`\${request.keys.length} keys\${request.incomplete === undefined ? '' : \`, incomplete: \${request.incomplete}\`}\`}\`,
   },
 };
 
@@ -19424,30 +20207,48 @@ async function call(tool, input, key) {
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
 /**
- * Every row of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more, reads again for all of them.
+ * The rows of an SQL read, or \`refused\` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for \`expected\`
+ * rows and, when there are more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows
+ * takes nothing away, and a count SAP gave holds whatever a later read
+ * counts. The rows are all there are only when a read shows it; where none
+ * does, \`incomplete\` says so, \`what\` naming what was read.
  */
-async function sqlRows(sql, expected, key) {
+async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
+  let best;
   for (;;) {
     const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' }, { session: key ?? 0 });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
+    const table = tableOf(answer);
+    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
+      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
+      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
     }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (listed.length < rows || rows >= MOST_ROWS || (typeof total === 'number' && total <= listed.length)) return listed;
-    rows = Math.min(typeof total === 'number' ? total : rows * 2, MOST_ROWS);
+    rows = all;
   }
 }
 
@@ -19468,8 +20269,10 @@ function helperName(kind) {
 /**
  * Creates the class \`className\` with \`source\`, activates and runs it, and
  * hands its console output to \`read\`; deletes the class at the end, also
- * when a step failed. An error says whether the class was deleted, and
- * names it when it was not.
+ * when a step failed. It answers what \`read\` made of the output and the
+ * facts of the class: its name and whether it was deleted, with the words of
+ * a deletion that failed. A failed step is an error, which says whether the
+ * class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
   let created = false;
@@ -19498,10 +20301,12 @@ async function inHelperClass(className, source, description, read) {
     const left = deleteFailure === undefined ? (created ? \`; the helper class \${className} was deleted\` : '') : \`; the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`;
     throw new Error(\`\${failure?.message ?? failure}\${left}\`);
   }
-  if (deleteFailure !== undefined) {
-    throw new Error(\`the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`);
-  }
-  return result;
+  return { result, helper: { class_name: className, ...deletion(deleteFailure) } };
+}
+
+/** What became of the helper class, as the answer says it: deleted, or left with the words of the deletion that failed. */
+function deletion(failure) {
+  return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
 }
 
 // ---- the keys ------------------------------------------------------------------
@@ -19522,44 +20327,60 @@ function keyOf(request, owner, pgmid, object, name, masterType, masterName, view
   return key;
 }
 
-/** The requests as answered, from the request rows (E070) and the key rows (E071K with their request's parent). */
+/**
+ * The requests as answered, from the request rows (E070) and the key rows
+ * (E071K with their request's parent), each as \`sqlRows\` answers them. A
+ * request is missing only where neither its row nor a key of it came and the
+ * requests were read whole; keys without its row are answered as they came.
+ */
 function answersOf(headers, keys) {
-  const known = new Set(headers.map((row) => cell(row, 'TRKORR')));
+  const known = new Set(headers.rows.map((row) => cell(row, 'TRKORR')));
   return requests.map((request) => {
-    if (!known.has(request)) return { request, missing: 'no such request or task' };
-    const mine = keys
+    const mine = keys.rows
       .filter((row) => cell(row, 'TRKORR') === request || cell(row, 'STRKORR') === request)
       .sort((first, second) => {
         const owner = cell(first, 'TRKORR').localeCompare(cell(second, 'TRKORR'));
         return owner !== 0 ? owner : Number(cell(first, 'AS4POS')) - Number(cell(second, 'AS4POS'));
       });
+    const found = known.has(request);
+    if (!found && mine.length === 0 && headers.incomplete === undefined) return { request, missing: 'no such request or task' };
+    const unread = [
+      ...(found ? [] : [\`the request itself was not among the rows read\${headers.incomplete === undefined ? '' : \`; \${headers.incomplete}\`}\`]),
+      ...(keys.incomplete === undefined ? [] : [keys.incomplete]),
+    ];
     return {
       request,
       keys: mine.map((row) =>
         keyOf(request, cell(row, 'TRKORR'), cell(row, 'PGMID'), cell(row, 'OBJECT'), cell(row, 'OBJNAME'), cell(row, 'MASTERTYPE'), cell(row, 'MASTERNAME'), cell(row, 'VIEWNAME'), cell(row, 'OBJFUNC'), cell(row, 'LANG'), cell(row, 'TABKEY')),
       ),
+      ...(unread.length === 0 ? {} : { incomplete: unread.join('; ') }),
     };
   });
 }
 
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
 /** The requests' list as SQL writes it, in pieces of a line each. */
 function listParts() {
-  return requests.map((number, at) => \`'\${number}'\${at === requests.length - 1 ? '' : ','}\`);
+  return requests.map((number, at) => \`\${literal(number)}\${at === requests.length - 1 ? '' : ','}\`);
 }
 
 const HEADERS = 'SELECT trkorr, strkorr FROM e070';
 const KEYS =
   'SELECT k~trkorr, h~strkorr, k~as4pos, k~pgmid, k~object, k~objname, k~mastertype, k~mastername, k~viewname, k~objfunc, k~lang, k~tabkey FROM e071k AS k INNER JOIN e070 AS h ON h~trkorr = k~trkorr';
 
-/** The keys by SQL: undefined where the server reads no SQL. */
+/** The keys by SQL: undefined where the server reads no SQL, or refused the requests and no key came. A refused read of the requests loses no key that came: it is a short one, its words said. */
 async function bySql() {
   const list = listParts().join(' ');
-  const [headers, keys] = await Promise.all([
-    sqlRows(\`\${HEADERS} WHERE trkorr IN ( \${list} ) OR strkorr IN ( \${list} )\`, requests.length * 2, 0),
-    sqlRows(\`\${KEYS} WHERE k~trkorr IN ( \${list} ) OR h~strkorr IN ( \${list} )\`, requests.length * 20, 1 % parallel),
+  const [found, keys] = await Promise.all([
+    sqlRows(\`\${HEADERS} WHERE trkorr IN ( \${list} )\`, requests.length, 0, 'the requests (E070)'),
+    sqlRows(\`\${KEYS} WHERE k~trkorr IN ( \${list} ) OR h~strkorr IN ( \${list} )\`, requests.length * 20, 1 % parallel, 'the keys (E071K)'),
   ]);
-  if (headers === undefined || keys === undefined) return undefined;
-  return answersOf(headers, keys);
+  if (keys.refused !== undefined || (found.refused !== undefined && keys.rows.length === 0)) return undefined;
+  const headers = found.refused === undefined ? found : { rows: [], incomplete: found.refused };
+  const incomplete = [headers.incomplete, keys.incomplete].filter((each) => each !== undefined);
+  return { requests: answersOf(headers, keys), route: 'sql', ...(incomplete.length === 0 ? {} : { incomplete }) };
 }
 
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
@@ -19587,8 +20408,6 @@ function helperSource(className) {
     '  METHOD if_oo_adt_classrun~main.',
     \`    \${HEADERS}\`,
     '      WHERE trkorr IN (',
-    ...list,
-    '      ) OR strkorr IN (',
     ...list,
     '      ) INTO TABLE @DATA(headers).',
     '    LOOP AT headers INTO DATA(header).',
@@ -19636,14 +20455,14 @@ function readOutput(output) {
     }
   }
   if (!ended) throw new Error('the helper class wrote no end mark: its output is incomplete');
-  return answersOf(headers, keys);
+  return answersOf({ rows: headers }, { rows: keys });
 }
 
 const read = await bySql();
-if (read !== undefined) return stored({ requests: read, route: 'sql' });
+if (read !== undefined) return stored(read);
 const className = helperName('RTK');
-const answers = await inHelperClass(className, helperSource(className), 'Temporary: reads transport keys', readOutput);
-return stored({ requests: answers, route: 'helper-class', class_name: className, deleted: true });
+const { result: answers, helper } = await inHelperClass(className, helperSource(className), 'Temporary: reads transport keys', readOutput);
+return stored({ requests: answers, route: 'helper-class', ...helper });
 `,
   },
   {
@@ -19668,7 +20487,7 @@ return stored({ requests: answers, route: 'helper-class', class_name: className,
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted }: the versions as the directory lists them (0 the active one), with a plain note when there is none; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -19680,6 +20499,7 @@ return stored({ requests: answers, route: 'helper-class', class_name: className,
  *     "type": {"type": "string"},
  *     "class_name": {"type": "string"},
  *     "deleted": {"type": "boolean"},
+ *     "delete_failed": {"type": "string"},
  *     "note": {"type": "string"}
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "name", "type", "class_name", "deleted"]
@@ -19918,16 +20738,16 @@ function versionEntry(versno, request, author, date, time) {
   };
 }
 
-/** The answer, once the versions and the code are known. */
+/** The result, once the versions and the content are known: a version asked for is answered whatever the directory lists. */
 function answerOf(versions, code, enhancement, definition) {
   const answer = { name, type, versions };
   if (versions.length === 0) {
-    answer.note = \`The version directory lists no version of \${type} \${name}: the object has none, or it was deleted with its history.\`;
+    answer.note = \`The version directory lists no version of \${type} \${name}.\`;
   }
-  if (version !== undefined && versions.length > 0 && DDIC_READ[type] === undefined) answer.code = code;
-  if (enhancement !== undefined && version !== undefined && versions.length > 0) answer.enhancement = enhancement;
-  if (definition !== undefined && version !== undefined && versions.length > 0) answer.definition = definition;
-  return { ...answer, class_name: className, deleted: true };
+  if (version !== undefined && DDIC_READ[type] === undefined) answer.code = code;
+  if (enhancement !== undefined && version !== undefined) answer.enhancement = enhancement;
+  if (definition !== undefined && version !== undefined) answer.definition = definition;
+  return answer;
 }
 
 // ---------------------------------------------------------------------------
@@ -19942,10 +20762,13 @@ const lower = className.toLowerCase();
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
 const MARK = 'RVH:';
 
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
 /** The ABAP that reads one include's version with SVRS_GET_REPS_FROM_OBJECT and writes its lines. */
 function includeRead(include) {
   return [
-    \`    include_name = '\${include}'.\`,
+    \`    include_name = \${literal(include)}.\`,
     '    CLEAR: repos_tab, trdir_tab, vsmodisrc, vsmodilog.',
     "    CALL FUNCTION 'SVRS_GET_REPS_FROM_OBJECT'",
     '      EXPORTING object_name = include_name object_type = reps versno = versno',
@@ -19992,7 +20815,7 @@ const FUGR_PARAMETERS = {
  */
 function enhancementRead() {
   return [
-    \`    DATA enhancement_name TYPE enhname VALUE '\${name}'.\`,
+    \`    DATA enhancement_name TYPE enhname VALUE \${literal(name)}.\`,
     '    DATA tool TYPE REF TO if_enh_tool.',
     '    DATA enhancement_object TYPE REF TO if_enh_object.',
     '    DATA tool_type TYPE enhtooltype.',
@@ -20242,10 +21065,10 @@ const source = [
   '    DATA vsmodilog TYPE STANDARD TABLE OF smodilog WITH DEFAULT KEY.',
   '    DATA entry TYPE vrsd.',
   '    DATA line TYPE abaptxt255.',
-  \`    DATA objname TYPE vrsd-objname VALUE '\${name}'.\`,
-  \`    DATA objtype TYPE vrsd-objtype VALUE '\${type}'.\`,
+  \`    DATA objname TYPE vrsd-objname VALUE \${literal(name)}.\`,
+  \`    DATA objtype TYPE vrsd-objtype VALUE \${literal(type)}.\`,
   "    DATA reps TYPE vrsd-objtype VALUE 'REPS'.",
-  \`    DATA versno TYPE vrsd-versno VALUE '\${versionText}'.\`,
+  \`    DATA versno TYPE vrsd-versno VALUE \${literal(versionText)}.\`,
   '    DATA include_name TYPE vrsd-objname.',
   "    CALL FUNCTION 'SVRS_GET_VERSION_DIRECTORY_46'",
   '      EXPORTING objname = objname objtype = objtype',
@@ -20258,10 +21081,6 @@ const source = [
   '    LOOP AT version_list INTO entry.',
   \`      out->write( |\${MARK}V{ entry-versno };{ entry-korrnum };{ entry-author };{ entry-datum };{ entry-zeit }| ).\`,
   '    ENDLOOP.',
-  '    IF version_list IS INITIAL.',
-  \`      out->write( |\${MARK}END| ).\`,
-  '      RETURN.',
-  '    ENDIF.',
   ...contentRead(),
   \`    out->write( |\${MARK}END| ).\`,
   '  ENDMETHOD.',
@@ -20583,10 +21402,9 @@ if (failure !== undefined) {
   const left = deleteFailure === undefined ? (created ? \`; the helper class \${className} was deleted\` : '') : \`; the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`;
   throw new Error(\`\${failure?.message ?? failure}\${left}\`);
 }
-if (deleteFailure !== undefined) {
-  throw new Error(\`the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`);
-}
-return stored(answerOf(read.versions, read.code, read.enhancement, read.definition));
+// What was read is answered also when the class could not be deleted, with its name and why.
+const deletion = deleteFailure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(deleteFailure?.message ?? deleteFailure) };
+return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.definition), class_name: className, ...deletion });
 `,
   },
   {
@@ -20603,8 +21421,8 @@ return stored(answerOf(read.versions, read.code, read.enhancement, read.definiti
  *   "properties": {
  *     "lognumbers": {"type": "array", "items": {"type": "string"}, "description": "The log numbers, as SLG1 shows them (leading zeros may be left out)."},
  *     "object": {"type": "string", "description": "The log object."},
- *     "subobject": {"type": "string", "description": "The log subobject, or a pattern with *."},
- *     "external_id": {"type": "string", "description": "The external number, or a pattern with *."},
+ *     "subobject": {"type": "string", "description": "The log subobject, or a pattern with *; _ and % in it are themselves."},
+ *     "external_id": {"type": "string", "description": "The external number, or a pattern with *; _ and % in it are themselves."},
  *     "from": {"type": "string", "description": "The earliest log date, YYYY-MM-DD."},
  *     "to": {"type": "string", "description": "The latest log date, YYYY-MM-DD."},
  *     "user": {"type": "string", "description": "The user who wrote the log."},
@@ -20616,7 +21434,7 @@ return stored(answerOf(read.versions, read.code, read.enhancement, read.definiti
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }] }], route, class_name?, deleted? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }], unread? } or { number, missing }], route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -20626,7 +21444,10 @@ return stored(answerOf(read.versions, read.code, read.enhancement, read.definiti
  *     "refused": {"type": "array"},
  *     "route": {"type": "string"},
  *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"}
+ *     "deleted": {"type": "boolean"},
+ *     "delete_failed": {"type": "string"},
+ *     "incomplete": {"type": "array"},
+ *     "detail_refused": {"type": "string"}
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
@@ -20653,7 +21474,10 @@ const UNITS = {
   logs: {
     list: true,
     unit: (log) => \`log \${log.number}\`,
-    holds: (log) => \`application log \${log.number}, object \${log.object}\${log.subobject === '' ? '' : \` / \${log.subobject}\`}, \${log.time}: \${log.messages.length} messages\`,
+    holds: (log) =>
+      log.messages === undefined
+        ? \`application log \${log.number}: missing, \${oneLine(log.missing ?? 'not read')}\`
+        : \`application log \${log.number}, object \${log.object}\${log.subobject === '' ? '' : \` / \${log.subobject}\`}, \${log.time}: \${log.messages.length} messages\${log.unread === undefined ? '' : \`, not all read: \${log.unread}\`}\`,
   },
 };
 
@@ -20782,7 +21606,8 @@ for (const [at, each] of (args.lognumbers ?? []).entries()) {
   if (text === '' || text.length > 20 || ![...text].every((character) => character >= '0' && character <= '9')) {
     throw new Error(\`lognumbers[\${at}] must be a log number: digits, at most 20\`);
   }
-  numbers.push(text.padStart(20, '0'));
+  const number = text.padStart(20, '0');
+  if (!numbers.includes(number)) numbers.push(number);
 }
 const object = textArg('object', 20, true);
 const subobject = textArg('subobject', 20, true);
@@ -20821,30 +21646,48 @@ async function call(tool, input, key) {
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
 /**
- * Every row of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more, reads again for all of them.
+ * The rows of an SQL read, or \`refused\` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for \`expected\`
+ * rows and, when there are more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows
+ * takes nothing away, and a count SAP gave holds whatever a later read
+ * counts. The rows are all there are only when a read shows it; where none
+ * does, \`incomplete\` says so, \`what\` naming what was read.
  */
-async function sqlRows(sql, expected, key) {
+async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
+  let best;
   for (;;) {
     const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' }, { session: key ?? 0 });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
+    const table = tableOf(answer);
+    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
+      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
+      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
     }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (listed.length < rows || rows >= MOST_ROWS || (typeof total === 'number' && total <= listed.length)) return listed;
-    rows = Math.min(typeof total === 'number' ? total : rows * 2, MOST_ROWS);
+    rows = all;
   }
 }
 
@@ -20866,8 +21709,10 @@ function helperName(kind) {
  * Creates the class \`className\` with \`source\` (written under the lock it
  * takes and releases), activates and runs it, and hands its console output
  * to \`read\`; releases a lock still held and deletes the class at the end,
- * also when a step failed. An error says whether the class was deleted,
- * and names it when it was not.
+ * also when a step failed. It answers what \`read\` made of the output and
+ * the facts of the class: its name and whether it was deleted, with the
+ * words of a deletion that failed. A failed step is an error, which says
+ * whether the class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
   let created = false;
@@ -20909,10 +21754,12 @@ async function inHelperClass(className, source, description, read) {
     const left = deleteFailure === undefined ? (created ? \`; the helper class \${className} was deleted\` : '') : \`; the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`;
     throw new Error(\`\${failure?.message ?? failure}\${left}\`);
   }
-  if (deleteFailure !== undefined) {
-    throw new Error(\`the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`);
-  }
-  return result;
+  return { result, helper: { class_name: className, ...deletion(deleteFailure) } };
+}
+
+/** What became of the helper class, as the answer says it: deleted, or left with the words of the deletion that failed. */
+function deletion(failure) {
+  return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
 }
 
 // ---- the logs ------------------------------------------------------------------
@@ -20933,9 +21780,23 @@ function matches(wanted, text) {
   return true;
 }
 
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
+/**
+ * \`column LIKE\` for a value where * stands for any characters: a _ or a %
+ * of the value is itself, not a wildcard of LIKE, behind the escape
+ * character.
+ */
+function likePattern(column, value) {
+  if (!value.includes('_') && !value.includes('%')) return \`\${column} LIKE \${literal(value.split('*').join('%'))}\`;
+  const pattern = [...value].map((character) => (character === '*' ? '%' : '_%#'.includes(character) ? \`#\${character}\` : character));
+  return \`\${column} LIKE \${literal(pattern.join(''))} ESCAPE '#'\`;
+}
+
 /** \`column = 'value'\`, or \`column LIKE 'pattern'\` for a value with *. */
 function equalOrLike(column, value) {
-  return value.includes('*') ? \`\${column} LIKE '\${value.split('*').join('%')}'\` : \`\${column} = '\${value}'\`;
+  return value.includes('*') ? likePattern(column, value) : \`\${column} = \${literal(value)}\`;
 }
 
 /**
@@ -20949,16 +21810,16 @@ function conditionParts() {
     numbers.forEach((number, at) => {
       const open = at === 0 ? 'lognumber IN ( ' : '';
       const close = at === numbers.length - 1 ? ' )' : ',';
-      parts.push(\`\${open}'\${number}'\${close}\`);
+      parts.push(\`\${open}\${literal(number)}\${close}\`);
     });
   }
   const and = () => (parts.length === 0 ? '' : 'AND ');
-  if (object !== undefined) parts.push(\`\${and()}object = '\${object}'\`);
+  if (object !== undefined) parts.push(\`\${and()}object = \${literal(object)}\`);
   if (subobject !== undefined) parts.push(\`\${and()}\${equalOrLike('subobject', subobject)}\`);
   if (externalId !== undefined) parts.push(\`\${and()}\${equalOrLike('extnumber', externalId)}\`);
-  if (from !== undefined) parts.push(\`\${and()}aldate >= '\${from}'\`);
-  if (to !== undefined) parts.push(\`\${and()}aldate <= '\${to}'\`);
-  if (user !== undefined) parts.push(\`\${and()}aluser = '\${user}'\`);
+  if (from !== undefined) parts.push(\`\${and()}aldate >= \${literal(from)}\`);
+  if (to !== undefined) parts.push(\`\${and()}aldate <= \${literal(to)}\`);
+  if (user !== undefined) parts.push(\`\${and()}aluser = \${literal(user)}\`);
   return parts;
 }
 
@@ -20987,7 +21848,7 @@ function logOf(number, logObject, sub, external, date, time, author, transaction
   };
 }
 
-/** Whether a header matches the * patterns, beyond what LIKE matched (an _ matches any character there). */
+/** Whether a header matches the * patterns, the same way on every route. */
 function wanted(log) {
   if (subobject !== undefined && !matches(subobject, log.subobject)) return false;
   if (externalId !== undefined && !matches(externalId, log.external_id)) return false;
@@ -21018,7 +21879,7 @@ function helperSource(className, listed) {
           '      APPEND VALUE #( lognumber = header-lognumber ) TO keys.',
           '    ENDLOOP.',
         ]
-      : listed.map((log) => \`    APPEND VALUE #( lognumber = '\${log.number}' ) TO keys.\`);
+      : listed.map((log) => \`    APPEND VALUE #( lognumber = \${literal(log.number)} ) TO keys.\`);
   return [
     \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
     '  PUBLIC SECTION.',
@@ -21033,7 +21894,7 @@ function helperSource(className, listed) {
     '    DATA messages TYPE STANDARD TABLE OF bapialg WITH DEFAULT KEY.',
     '    DATA message TYPE bapialg.',
     '    DATA return TYPE bapiret2.',
-    \`    DATA language TYPE sy-langu VALUE '\${language ?? ''}'.\`,
+    \`    DATA language TYPE sy-langu VALUE \${literal(language ?? '')}.\`,
     '    DATA text TYPE string.',
     ...fill,
     '    IF keys IS INITIAL.',
@@ -21064,10 +21925,15 @@ function helperSource(className, listed) {
   ].join('\\n');
 }
 
-/** The logs and their messages the class wrote, onto \`listed\` (or the H lines); no end mark is an error. */
+/**
+ * The logs and their messages the class wrote, onto \`listed\` (or the H
+ * lines), and the BAPI's refusal beside them; a log with fewer messages than
+ * its header counts says so in \`unread\`. No end mark is an error.
+ */
 function readOutput(output, listed) {
   const logs = listed === undefined ? [] : listed.map((log) => ({ ...log, messages: [] }));
   const byNumber = new Map(logs.map((log) => [log.number, log]));
+  let refused;
   let ended = false;
   for (const raw of output.split('\\n')) {
     const at = raw.indexOf(MARK);
@@ -21079,7 +21945,7 @@ function readOutput(output, listed) {
       logs.push(log);
       byNumber.set(log.number, log);
     } else if (rest.startsWith('R')) {
-      throw new Error(\`BAPI_APPLICATIONLOG_GETDETAIL refused: \${rest.slice(1).trim()}\`);
+      refused = \`BAPI_APPLICATIONLOG_GETDETAIL refused: \${rest.slice(1).trim()}\`;
     } else if (rest.startsWith('M')) {
       const fields = rest.slice(1).split(';');
       const log = byNumber.get(String(fields[0] ?? '').trim());
@@ -21098,22 +21964,43 @@ function readOutput(output, listed) {
   // In their order in the log; the serial number is SAP's, not part of the answer.
   for (const log of logs) {
     log.messages = log.messages.sort((first, second) => first.number - second.number).map(({ number, ...message }) => message);
+    if (log.messages.length < log.message_count) log.unread = \`its header counts \${log.message_count} messages, \${log.messages.length} were read\`;
   }
-  return logs;
+  return { logs, refused };
 }
 
-const rows = await sqlRows(\`SELECT \${COLUMNS} FROM balhdr WHERE \${conditionParts().join(' ')}\`, Math.max(numbers.length, 1), 0);
-const className = helperName('RAL');
-if (rows === undefined) {
-  const logs = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads application logs', (output) => readOutput(output, undefined));
-  return stored({ logs: logs.filter(wanted), route: 'helper-class', class_name: className, deleted: true });
+/** The logs found, and each log asked for by its number that was not, as missing. */
+function withMissing(logs, incomplete) {
+  const none = [object, subobject, externalId, from, to, user].every((each) => each === undefined) ? 'no such application log' : 'no such application log that meets the other conditions';
+  const absent = numbers
+    .filter((number) => !logs.some((log) => log.number === number))
+    .map((number) => ({ number, missing: incomplete === undefined ? none : \`not found, but \${incomplete}\` }));
+  return [...logs, ...absent];
 }
-const listed = rows
+
+/** The answer: the logs found and those missing, what was not read whole, the helper class. */
+function answered(logs, refused, helper, route, incomplete) {
+  return stored({
+    logs: withMissing(logs, incomplete),
+    route,
+    ...(incomplete === undefined ? {} : { incomplete: [incomplete] }),
+    ...(refused === undefined ? {} : { detail_refused: refused }),
+    ...helper,
+  });
+}
+
+const read = await sqlRows(\`SELECT \${COLUMNS} FROM balhdr WHERE \${conditionParts().join(' ')}\`, Math.max(numbers.length, 1), 0, 'the log headers (BALHDR)');
+const className = helperName('RAL');
+if (read.refused !== undefined) {
+  const { result, helper } = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads application logs', (output) => readOutput(output, undefined));
+  return answered(result.logs.filter(wanted), result.refused, helper, 'helper-class');
+}
+const listed = read.rows
   .map((row) => logOf(cell(row, 'LOGNUMBER'), cell(row, 'OBJECT'), cell(row, 'SUBOBJECT'), cell(row, 'EXTNUMBER'), cell(row, 'ALDATE'), cell(row, 'ALTIME'), cell(row, 'ALUSER'), cell(row, 'ALTCODE'), cell(row, 'ALPROG'), cell(row, 'MSG_CNT_AL')))
   .filter(wanted);
-if (listed.length === 0) return stored({ logs: [], route: 'sql' });
-const logs = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads application logs', (output) => readOutput(output, listed));
-return stored({ logs, route: 'sql+helper-class', class_name: className, deleted: true });
+if (listed.length === 0) return answered([], undefined, {}, 'sql', read.incomplete);
+const { result, helper } = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads application logs', (output) => readOutput(output, listed));
+return answered(result.logs, result.refused, helper, 'sql+helper-class', read.incomplete);
 `,
   },
   {
@@ -21139,7 +22026,7 @@ return stored({ logs, route: 'sql+helper-class', class_name: className, deleted:
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { class?, found_by?, enhancements, absent?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], class_name?, deleted? }: with class, the class and how its enhancements were found (sql or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT read them, or why it was missing; the helper class, deleted (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "The result, JSON { class?, found_by?, enhancements, absent?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], class_name?, deleted?, delete_failed?, incomplete? }: with class, the class and how its enhancements were found (sql or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT read them, or why it was missing; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is; no class_name (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -21153,7 +22040,9 @@ return stored({ logs, route: 'sql+helper-class', class_name: className, deleted:
  *     "absent": {"type": "array"},
  *     "note": {"type": "string"},
  *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"}
+ *     "deleted": {"type": "boolean"},
+ *     "delete_failed": {"type": "string"},
+ *     "incomplete": {"type": "array"}
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "enhancements"]
  * }
@@ -21321,30 +22210,48 @@ async function call(tool, input) {
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
 /**
- * Every row of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more, reads again for all of them.
+ * The rows of an SQL read, or \`refused\` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for \`expected\`
+ * rows and, when there are more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows
+ * takes nothing away, and a count SAP gave holds whatever a later read
+ * counts. The rows are all there are only when a read shows it; where none
+ * does, \`incomplete\` says so, \`what\` naming what was read.
  */
-async function sqlRows(sql, expected) {
+async function sqlRows(sql, expected, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
+  let best;
   for (;;) {
     const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
+    const table = tableOf(answer);
+    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
+      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
+      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
     }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (listed.length < rows || rows >= MOST_ROWS || (typeof total === 'number' && total <= listed.length)) return listed;
-    rows = Math.min(typeof total === 'number' ? total : rows * 2, MOST_ROWS);
+    rows = all;
   }
 }
 
@@ -21353,11 +22260,19 @@ function cell(row, name) {
   return String(row?.[name] ?? row?.[name.toLowerCase()] ?? '').trimEnd();
 }
 
+/** What became of the helper class, as the answer says it: deleted, or left with the words of the deletion that failed. */
+function deletion(failure) {
+  return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
+}
+
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
 /** The class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH), as ABAP SQL. */
 const ENHANCEMENTS_OF = [
   'SELECT DISTINCT o~enhname FROM enhobj AS o',
   'INNER JOIN enhheader AS h ON h~enhname = o~enhname AND h~version = o~version',
-  \`WHERE o~obj_type = 'CLAS' AND o~obj_name = '\${enhanced ?? ''}' AND o~version = 'A'\`,
+  \`WHERE o~obj_type = 'CLAS' AND o~obj_name = \${literal(enhanced ?? '')} AND o~version = 'A'\`,
   "AND h~enhtooltype = 'CLASENH'",
   'ORDER BY o~enhname',
 ];
@@ -21365,8 +22280,10 @@ const ENHANCEMENTS_OF = [
 /** With class: its class enhancements by SQL, or undefined where the server reads no SQL. */
 async function enhancementsBySql() {
   if (enhanced === undefined) return undefined;
-  const rows = await sqlRows(ENHANCEMENTS_OF.join(' '), 10);
-  return rows === undefined ? undefined : rows.map((row) => cell(row, 'ENHNAME')).filter((name) => name !== '');
+  const rows = await sqlRows(ENHANCEMENTS_OF.join(' '), 10, "the class's enhancements (ENHOBJ)");
+  if (rows.refused !== undefined) return undefined;
+  const names = rows.rows.map((row) => cell(row, 'ENHNAME')).filter((name) => name !== '');
+  return { names, short: rows.incomplete === undefined ? {} : { incomplete: [rows.incomplete] } };
 }
 
 // A name that says what it is, unlikely to meet another's: 8 hex digits.
@@ -21389,8 +22306,8 @@ const MARK = 'RCE:';
 function classSource(names) {
   const lookup =
     names === undefined
-      ? [\`    SELECT DISTINCT o~enhname FROM enhobj AS o\`, '      INNER JOIN enhheader AS h ON h~enhname = o~enhname AND h~version = o~version', \`      WHERE o~obj_type = 'CLAS' AND o~obj_name = '\${enhanced}' AND o~version = 'A'\`, "        AND h~enhtooltype = 'CLASENH'", '      ORDER BY o~enhname INTO TABLE @enhancements.']
-      : names.map((name) => \`    APPEND '\${name}' TO enhancements.\`);
+      ? [\`    SELECT DISTINCT o~enhname FROM enhobj AS o\`, '      INNER JOIN enhheader AS h ON h~enhname = o~enhname AND h~version = o~version', \`      WHERE o~obj_type = 'CLAS' AND o~obj_name = \${literal(enhanced)} AND o~version = 'A'\`, "        AND h~enhtooltype = 'CLASENH'", '      ORDER BY o~enhname INTO TABLE @enhancements.']
+      : names.map((name) => \`    APPEND \${literal(name)} TO enhancements.\`);
   return [
     \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
     '  PUBLIC SECTION.',
@@ -21472,11 +22389,12 @@ function readOutput(output) {
 }
 
 const found = await enhancementsBySql();
-if (found !== undefined && found.length === 0) {
-  // SQL says the class has no class enhancement: nothing to read, no class created.
-  return stored({ class: enhanced, found_by: 'sql', enhancements: [], includes: [], note: 'the class has no active class enhancement' });
+if (found !== undefined && found.names.length === 0) {
+  // SQL served no class enhancement: nothing to read, no class created.
+  const none = found.short.incomplete === undefined ? { note: 'the class has no active class enhancement' } : found.short;
+  return stored({ class: enhanced, found_by: 'sql', enhancements: [], includes: [], ...none });
 }
-const names = given !== undefined ? [given] : found;
+const names = given !== undefined ? [given] : found?.names;
 
 let created = false;
 let failure;
@@ -21534,18 +22452,15 @@ if (failure !== undefined) {
   const left = deleteFailure === undefined ? (created ? \`; the helper class \${className} was deleted\` : '') : \`; the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`;
   throw new Error(\`\${failure?.message ?? failure}\${left}\`);
 }
-if (deleteFailure !== undefined) {
-  throw new Error(\`the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`);
-}
 const notFound = read.enhancements.filter((name) => !read.includes.some((include) => include.enhancement === name));
 return stored({
-  ...(enhanced === undefined ? {} : { class: enhanced, found_by: found === undefined ? 'class' : 'sql' }),
+  ...(enhanced === undefined ? {} : { class: enhanced, found_by: found === undefined ? 'class' : 'sql', ...found?.short }),
   enhancements: read.enhancements,
   ...(notFound.length > 0 ? { absent: notFound } : {}),
   ...(enhanced !== undefined && read.enhancements.length === 0 ? { note: 'the class has no active class enhancement' } : {}),
   includes: read.includes,
   class_name: className,
-  deleted: true,
+  ...deletion(deleteFailure),
 });
 `,
   },
@@ -21561,7 +22476,7 @@ return stored({
  *   "type": "object",
  *   "description": "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which no tool reads: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",
  *   "properties": {
- *     "documents": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "object": {"type": "string"}, "language": {"type": "string"}, "type": {"enum": ["E", "T"]}}, "required": ["id", "object"]}, "description": "The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (else any)."},
+ *     "documents": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "object": {"type": "string"}, "language": {"type": "string"}, "type": {"enum": ["E", "T"]}}, "required": ["id", "object"]}, "description": "The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (without it: where SQL is read, the newest active version of either, E before T in the same version; in the helper class E, as DOCU_GET reads by default, so a document with a T version only is found by SQL alone)."},
  *     "messages": {"type": "array", "items": {"type": "object", "properties": {"class": {"type": "string"}, "number": {"type": ["integer", "string"]}, "language": {"type": "string"}}, "required": ["class", "number"]}, "description": "Message long texts, each { class, number, language? }: the message class and the message number; read as the document NA <class><number>."},
  *     "language": {"type": "string", "description": "The one-letter SAP language key of every document that names none."},
  *     "package": {"type": "string", "description": "The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package)."},
@@ -21571,7 +22486,7 @@ return stored({
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { documents: [{ id, object, language, type, version, state, lines } or { id, object, language, missing }], route, class_name?, deleted? }: each document as asked, in order; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state); route is sql or helper-class, and class_name the helper class, deleted. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { documents: [{ id, object, language, type, version, state?, lines, incomplete? } or { id, object, language, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each document as asked, in order, one asked for twice once; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state, or none among the rows served); incomplete says that not all of its lines may be there, or that the newest active version could not be established, and state is absent where the version's header was not read; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -21581,7 +22496,9 @@ return stored({
  *     "refused": {"type": "array"},
  *     "route": {"type": "string"},
  *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"}
+ *     "deleted": {"type": "boolean"},
+ *     "delete_failed": {"type": "string"},
+ *     "incomplete": {"type": "array"}
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
@@ -21608,7 +22525,7 @@ const UNITS = {
   documents: {
     list: true,
     unit: (document) => \`\${document.id} \${document.object} \${document.language}\`,
-    holds: (document) => \`document \${document.id} \${document.object}, language \${document.language}: \${document.lines === undefined ? \`missing, \${oneLine(document.missing ?? 'not read')}\` : \`\${document.lines.length} ITF lines\`}\`,
+    holds: (document) => \`document \${document.id} \${document.object}, language \${document.language}: \${document.lines === undefined ? \`missing, \${oneLine(document.missing ?? 'not read')}\` : \`\${document.lines.length} ITF lines\${document.incomplete === undefined ? '' : \`, incomplete: \${document.incomplete}\`}\`}\`,
   },
 };
 
@@ -21728,6 +22645,10 @@ function languageOf(value, where) {
 }
 
 const asked = [];
+/** Takes a document, once: one asked for twice, or as a document and as a message, is read once. */
+function ask(id, object, language, type) {
+  if (!asked.some((document) => document.id === id && document.object === object && document.language === language && document.type === type)) asked.push({ id, object, language, type });
+}
 for (const [at, each] of (args.documents ?? []).entries()) {
   const where = \`documents[\${at}]\`;
   const id = String(each?.id ?? '').trim().toUpperCase();
@@ -21736,7 +22657,7 @@ for (const [at, each] of (args.documents ?? []).entries()) {
   if (!literalText(object, 60)) throw new Error(\`\${where}: object must be the document's name, at most 60 characters, no quote\`);
   const type = each?.type === undefined ? undefined : String(each.type).trim().toUpperCase();
   if (type !== undefined && type !== 'E' && type !== 'T') throw new Error(\`\${where}: type must be E or T\`);
-  asked.push({ id, object, language: languageOf(each?.language ?? args.language, where), type });
+  ask(id, object, languageOf(each?.language ?? args.language, where), type);
 }
 for (const [at, each] of (args.messages ?? []).entries()) {
   const where = \`messages[\${at}]\`;
@@ -21746,7 +22667,7 @@ for (const [at, each] of (args.messages ?? []).entries()) {
   if (number === '' || number.length > 3 || ![...number].every((character) => character >= '0' && character <= '9')) {
     throw new Error(\`\${where}: number must be a message number, 0 … 999\`);
   }
-  asked.push({ id: 'NA', object: \`\${messageClass}\${number.padStart(3, '0')}\`, language: languageOf(each?.language ?? args.language, where), type: undefined });
+  ask('NA', \`\${messageClass}\${number.padStart(3, '0')}\`, languageOf(each?.language ?? args.language, where), undefined);
 }
 if (asked.length === 0) throw new Error('give documents or messages, at least one');
 
@@ -21779,30 +22700,48 @@ async function call(tool, input, key) {
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
 /**
- * Every row of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more, reads again for all of them.
+ * The rows of an SQL read, or \`refused\` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for \`expected\`
+ * rows and, when there are more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows
+ * takes nothing away, and a count SAP gave holds whatever a later read
+ * counts. The rows are all there are only when a read shows it; where none
+ * does, \`incomplete\` says so, \`what\` naming what was read.
  */
-async function sqlRows(sql, expected, key) {
+async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
+  let best;
   for (;;) {
     const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' }, { session: key ?? 0 });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
+    const table = tableOf(answer);
+    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
+      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
+      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
     }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (listed.length < rows || rows >= MOST_ROWS || (typeof total === 'number' && total <= listed.length)) return listed;
-    rows = Math.min(typeof total === 'number' ? total : rows * 2, MOST_ROWS);
+    rows = all;
   }
 }
 
@@ -21824,8 +22763,10 @@ function helperName(kind) {
  * Creates the class \`className\` with \`source\` (written under the lock it
  * takes and releases), activates and runs it, and hands its console output
  * to \`read\`; releases a lock still held and deletes the class at the end,
- * also when a step failed. An error says whether the class was deleted,
- * and names it when it was not.
+ * also when a step failed. It answers what \`read\` made of the output and
+ * the facts of the class: its name and whether it was deleted, with the
+ * words of a deletion that failed. A failed step is an error, which says
+ * whether the class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
   let created = false;
@@ -21867,10 +22808,12 @@ async function inHelperClass(className, source, description, read) {
     const left = deleteFailure === undefined ? (created ? \`; the helper class \${className} was deleted\` : '') : \`; the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`;
     throw new Error(\`\${failure?.message ?? failure}\${left}\`);
   }
-  if (deleteFailure !== undefined) {
-    throw new Error(\`the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`);
-  }
-  return result;
+  return { result, helper: { class_name: className, ...deletion(deleteFailure) } };
+}
+
+/** What became of the helper class, as the answer says it: deleted, or left with the words of the deletion that failed. */
+function deletion(failure) {
+  return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
 }
 
 // ---- the documents -----------------------------------------------------------
@@ -21883,10 +22826,13 @@ function itfLine(format, text) {
   return \`\${String(format ?? '').padEnd(2)} \${String(text ?? '')}\`.trimEnd();
 }
 
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
 /** The SQL condition naming one asked document. */
 function conditionOf(document, prefix) {
-  const type = document.type === undefined ? '' : \` AND \${prefix}typ = '\${document.type}'\`;
-  return \`( \${prefix}id = '\${document.id}' AND \${prefix}object = '\${document.object}' AND \${prefix}langu = '\${document.language}'\${type} )\`;
+  const type = document.type === undefined ? '' : \` AND \${prefix}typ = \${literal(document.type)}\`;
+  return \`( \${prefix}id = \${literal(document.id)} AND \${prefix}object = \${literal(document.object)} AND \${prefix}langu = \${literal(document.language)}\${type} )\`;
 }
 
 /** Whether an SQL row is one of \`document\`'s. */
@@ -21899,27 +22845,35 @@ function rowOf(document, row) {
   );
 }
 
-/** The documents by SQL: undefined where the server reads no SQL. */
+/** The documents by SQL: undefined where the server reads no SQL, or refused the headers and no line came. A refused read of the headers loses no line that came: it is a short one, its words said. */
 async function bySql() {
   const headers = asked.map((document) => conditionOf(document, '')).join(' OR ');
   const lines = asked.map((document) => conditionOf(document, 'h~')).join(' OR ');
-  const [versions, texts] = await Promise.all([
-    sqlRows(\`SELECT id, object, langu, typ, dokversion, dokstate FROM dokhl WHERE \${headers}\`, asked.length, 0),
+  const [found, texts] = await Promise.all([
+    sqlRows(\`SELECT id, object, langu, typ, dokversion, dokstate FROM dokhl WHERE \${headers}\`, asked.length, 0, 'the documents (DOKHL)'),
     sqlRows(
       \`SELECT h~id, h~object, h~langu, h~typ, h~dokversion, l~line, l~dokformat, l~doktext FROM dokhl AS h INNER JOIN doktl AS l ON l~id = h~id AND l~object = h~object AND l~langu = h~langu AND l~typ = h~typ AND l~dokversion = h~dokversion WHERE ( \${lines} ) AND h~dokstate IN ( 'A', 'O' )\`,
       asked.length * 20,
       1 % parallel,
+      'the text lines (DOKTL)',
     ),
   ]);
-  if (versions === undefined || texts === undefined) return undefined;
-  return asked.map((document) => {
-    const mine = versions.filter((row) => rowOf(document, row));
+  if (texts.refused !== undefined || (found.refused !== undefined && texts.rows.length === 0)) return undefined;
+  const versions = found.refused === undefined ? found : { rows: [], incomplete: found.refused };
+  const incomplete = [versions.incomplete, texts.incomplete].filter((each) => each !== undefined);
+  const documents = asked.map((document) => {
+    const mine = versions.rows.filter((row) => rowOf(document, row));
     const base = { id: document.id, object: document.object, language: document.language };
-    if (mine.length === 0) return { ...base, missing: 'no such document' };
-    const active = mine.filter((row) => ACTIVE.includes(cell(row, 'DOKSTATE')));
+    // The text lines come with an active version of their own: one whose
+    // header was not read counts beside the active headers read.
+    const read = mine.filter((row) => ACTIVE.includes(cell(row, 'DOKSTATE')));
+    const same = (first, second) => cell(first, 'TYP') === cell(second, 'TYP') && cell(first, 'DOKVERSION') === cell(second, 'DOKVERSION');
+    const unheaded = texts.rows.filter((row) => rowOf(document, row) && !read.some((header) => same(header, row)));
+    const active = [...read, ...unheaded];
+    if (mine.length === 0 && active.length === 0) return { ...base, missing: versions.incomplete === undefined ? 'no such document' : \`not found, but \${versions.incomplete}\` };
     if (active.length === 0) {
       const newest = mine.reduce((best, row) => (Number(cell(row, 'DOKVERSION')) > Number(cell(best, 'DOKVERSION')) ? row : best));
-      return { ...base, missing: \`no active version: the newest, \${Number(cell(newest, 'DOKVERSION'))}, has the state \${cell(newest, 'DOKSTATE') || 'blank'}\` };
+      return { ...base, missing: \`no active version\${versions.incomplete === undefined ? '' : ' among those read'}: the newest, \${Number(cell(newest, 'DOKVERSION'))}, has the state \${cell(newest, 'DOKSTATE') || 'blank'}\${versions.incomplete === undefined ? '' : \`; \${versions.incomplete}\`}\` };
     }
     // The newest active version; of two types, E first, as DOCU_GET reads it by default.
     const chosen = active.reduce((best, row) => {
@@ -21930,30 +22884,39 @@ async function bySql() {
     });
     const version = cell(chosen, 'DOKVERSION');
     const type = cell(chosen, 'TYP');
-    const lines = texts
+    const lines = texts.rows
       .filter((row) => rowOf(document, row) && cell(row, 'TYP') === type && cell(row, 'DOKVERSION') === version)
       .map((row) => ({ line: Number(cell(row, 'LINE')), text: itfLine(row?.DOKFORMAT ?? row?.dokformat, row?.DOKTEXT ?? row?.doktext) }))
       .sort((first, second) => first.line - second.line)
       .map((row) => row.text);
-    return { ...base, type, version: Number(version), state: cell(chosen, 'DOKSTATE'), lines };
+    const headed = read.includes(chosen);
+    const unread = [...(headed && versions.incomplete === undefined ? [] : ['the newest active version could not be established']), ...incomplete];
+    return { ...base, type, version: Number(version), ...(headed ? { state: cell(chosen, 'DOKSTATE') } : {}), lines, ...(unread.length === 0 ? {} : { incomplete: unread.join('; ') }) };
   });
+  return { documents, route: 'sql', ...(incomplete.length === 0 ? {} : { incomplete }) };
 }
 
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
 const MARK = 'RDO:';
 
+/** What DOCU_GET is called with for a document: without a type it reads E, as it does by default. */
+const calledWith = (document) => ({ id: document.id, object: document.object, language: document.language, type: document.type ?? 'E' });
+
+/** The calls of DOCU_GET, one per document it reads: two documents asked may be one to it, the type given or not. */
+const calls = [...new Map(asked.map((document) => [JSON.stringify(calledWith(document)), calledWith(document)])).values()];
+
 /**
- * The ABAP that reads each document with DOCU_GET, its newest active
- * version (version_active_or_last other than L), and writes
+ * The ABAP that makes each of \`calls\`, the newest active version
+ * (version_active_or_last other than L), and writes
  * \`D<index>;<subrc>;<state>;<version>;<type>\` and its lines.
  */
 function helperSource(className) {
   const lower = className.toLowerCase();
-  const reads = asked.flatMap((document, index) => [
+  const reads = calls.flatMap((document, index) => [
     \`    CLEAR: lines, head, state, doktyp.\`,
     "    CALL FUNCTION 'DOCU_GET'",
-    \`      EXPORTING id = '\${document.id}' langu = '\${document.language}' typ = '\${document.type ?? 'E'}'\`,
-    \`                object = '\${document.object}'\`,
+    \`      EXPORTING id = \${literal(document.id)} langu = \${literal(document.language)} typ = \${literal(document.type)}\`,
+    \`                object = \${literal(document.object)}\`,
     "                version_active_or_last = 'A'",
     '      IMPORTING dokstate = state head = head doktyp = doktyp',
     '      TABLES line = lines',
@@ -21994,9 +22957,9 @@ const REFUSALS = {
   5: 'DOCU_GET failed',
 };
 
-/** The documents the class wrote; no end mark is an error. */
+/** The documents asked for, each as its call wrote it; no end mark is an error. */
 function readOutput(output) {
-  const documents = [];
+  const written = new Map();
   let current;
   let ended = false;
   for (const raw of output.split('\\n')) {
@@ -22005,14 +22968,14 @@ function readOutput(output) {
     const rest = raw.slice(at + MARK.length);
     if (rest.startsWith('D')) {
       const [index, subrc, state, version, type] = rest.slice(1).split(';');
-      const document = asked[Number(index)];
+      const document = calls[Number(index)];
       const base = { id: document.id, object: document.object, language: document.language };
       if (subrc.trim() === '0') {
         current = { ...base, type: String(type ?? '').trim(), version: Number(version), state: String(state ?? '').trim(), lines: [] };
       } else {
         current = { ...base, missing: REFUSALS[Number(subrc)] ?? \`DOCU_GET answered sy-subrc \${subrc}\` };
       }
-      documents.push(current);
+      written.set(JSON.stringify(document), current);
     } else if (rest.startsWith('L') && current?.lines !== undefined) {
       current.lines.push(itfLine(rest.slice(1, 3).trimEnd(), rest.slice(3)));
     } else if (rest.startsWith('END')) {
@@ -22020,14 +22983,14 @@ function readOutput(output) {
     }
   }
   if (!ended) throw new Error('the helper class wrote no end mark: its output is incomplete');
-  return documents;
+  return asked.map((document) => written.get(JSON.stringify(calledWith(document)))).filter((document) => document !== undefined);
 }
 
 const read = await bySql();
-if (read !== undefined) return stored({ documents: read, route: 'sql' });
+if (read !== undefined) return stored(read);
 const className = helperName('RDO');
-const documents = await inHelperClass(className, helperSource(className), 'Temporary: reads documentation', readOutput);
-return stored({ documents, route: 'helper-class', class_name: className, deleted: true });
+const { result: documents, helper } = await inHelperClass(className, helperSource(className), 'Temporary: reads documentation', readOutput);
+return stored({ documents, route: 'helper-class', ...helper });
 `,
   },
   {
@@ -22052,7 +23015,7 @@ return stored({ documents, route: 'helper-class', class_name: className, deleted
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { objects: [{ name, object_type?, description?, fields: [{ name, key?, data_element?, type?, length?, decimals?, include?, level?, text?, position, offset, domain?, check_table?, internal_type, internal_length, output_length, reference?, conversion_exit?, lowercase?, labels?, fixed_values? }], includes? } or { name, missing }], class_name, deleted }: per object its fields in order, the list's facts with the catalog's added (labels short, medium, long and heading; fixed values each { low, high?, text }); missing says why an object has no catalog. It is stored unit by unit, each object's field catalog a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { objects: [{ name, object_type?, description?, fields: [{ name, key?, data_element?, type?, length?, decimals?, include?, level?, text?, position, offset, domain?, check_table?, internal_type, internal_length, output_length, reference?, conversion_exit?, lowercase?, labels?, fixed_values?, fixed_values_unread? }], includes?, unread? } or { name, missing, unread? }], class_name, deleted, delete_failed? }: per object its fields in order, the list's facts with the catalog's added (labels short, medium, long and heading; fixed values each { low, high?, text }); missing says why an object has neither; unread names the half of an object that was not read, the field list or the catalog, with why, its fields then holding the facts of the other; fixed_values_unread says why a field that has fixed values is without them; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each object's field catalog a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -22061,7 +23024,8 @@ return stored({ documents, route: 'helper-class', class_name: className, deleted
  *     "stored": {"type": "integer"},
  *     "refused": {"type": "array"},
  *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"}
+ *     "deleted": {"type": "boolean"},
+ *     "delete_failed": {"type": "string"}
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "class_name", "deleted"]
  * }
@@ -22088,7 +23052,7 @@ const UNITS = {
   objects: {
     list: true,
     unit: (object) => object.name,
-    holds: (object) => \`the field catalog of \${object.name}: \${object.fields === undefined ? \`missing, \${oneLine(object.missing ?? 'not read')}\` : \`\${object.fields.length} fields\`}\`,
+    holds: (object) => \`the field catalog of \${object.name}: \${object.fields === undefined ? \`missing, \${oneLine(object.missing ?? 'not read')}\` : \`\${object.fields.length} fields\${object.unread === undefined ? '' : \`, not read: \${oneLine(object.unread.join('; '))}\`}\`}\`,
   },
 };
 
@@ -22234,41 +23198,6 @@ async function call(tool, input, key) {
   return text.startsWith('{') ? JSON.parse(text) : { output: text };
 }
 
-/** The largest row count SAP's SQL read accepts. */
-const MOST_ROWS = 2147483646;
-
-/**
- * Every row of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more, reads again for all of them.
- */
-async function sqlRows(sql, expected, key) {
-  let rows = Math.min(Math.max(1, expected), MOST_ROWS);
-  for (;;) {
-    const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' }, { session: key ?? 0 });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
-    }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (listed.length < rows || rows >= MOST_ROWS || (typeof total === 'number' && total <= listed.length)) return listed;
-    rows = Math.min(typeof total === 'number' ? total : rows * 2, MOST_ROWS);
-  }
-}
-
-/** A field of an SQL row, as text without its trailing blanks. */
-function cell(row, name) {
-  return String(row?.[name] ?? row?.[name.toLowerCase()] ?? '').trimEnd();
-}
-
 // ---- the helper class --------------------------------------------------------
 
 /** A helper class name that says what it is, unlikely to meet another's: 8 hex digits. */
@@ -22282,8 +23211,10 @@ function helperName(kind) {
  * Creates the class \`className\` with \`source\` (written under the lock it
  * takes and releases), activates and runs it, and hands its console output
  * to \`read\`; releases a lock still held and deletes the class at the end,
- * also when a step failed. An error says whether the class was deleted,
- * and names it when it was not.
+ * also when a step failed. It answers what \`read\` made of the output and
+ * the facts of the class: its name and whether it was deleted, with the
+ * words of a deletion that failed. A failed step is an error, which says
+ * whether the class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
   let created = false;
@@ -22325,10 +23256,12 @@ async function inHelperClass(className, source, description, read) {
     const left = deleteFailure === undefined ? (created ? \`; the helper class \${className} was deleted\` : '') : \`; the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`;
     throw new Error(\`\${failure?.message ?? failure}\${left}\`);
   }
-  if (deleteFailure !== undefined) {
-    throw new Error(\`the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`);
-  }
-  return result;
+  return { result, helper: { class_name: className, ...deletion(deleteFailure) } };
+}
+
+/** What became of the helper class, as the answer says it: deleted, or left with the words of the deletion that failed. */
+function deletion(failure) {
+  return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
 }
 
 // ---- the field lists ---------------------------------------------------------
@@ -22347,9 +23280,9 @@ async function fieldLists() {
       const at = next;
       next += 1;
       try {
-        lists[at] = await readFields(names[at], key);
-      } catch {
-        lists[at] = undefined;
+        lists[at] = { list: await readFields(names[at], key) };
+      } catch (error) {
+        lists[at] = { failed: String(error?.message ?? error) };
       }
     }
   };
@@ -22375,6 +23308,9 @@ const FACTS = ['position', 'offset', 'domname', 'checktable', 'inttype', 'intlen
 /** A field's labels, each on its own line after the field: S short, M medium, L long, H heading, T the field text. */
 const LABELS = { S: 'scrtext_s', M: 'scrtext_m', L: 'scrtext_l', H: 'reptext', T: 'fieldtext' };
 
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
 /**
  * The helper class: for each object (\`O<index>\`) DDIF_FIELDINFO_GET with
  * DO_NOT_WRITE (\`C<subrc>\`), then each field (\`F<lfieldname>;<facts>\`), its
@@ -22385,7 +23321,7 @@ function helperSource(className) {
   const lower = className.toLowerCase();
   const reads = names.flatMap((name, index) => [
     \`    out->write( |\${MARK}O\${index}| ).\`,
-    \`    catalog_of( object = '\${name}' out = out ).\`,
+    \`    catalog_of( object = \${literal(name)} out = out ).\`,
   ]);
   return [
     \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
@@ -22393,7 +23329,7 @@ function helperSource(className) {
     '    INTERFACES if_oo_adt_classrun.',
     '  PRIVATE SECTION.',
     '    METHODS catalog_of IMPORTING object TYPE ddobjname out TYPE REF TO if_oo_adt_classrun_out.',
-    \`    DATA language TYPE sy-langu VALUE '\${language}'.\`,
+    \`    DATA language TYPE sy-langu VALUE \${literal(language)}.\`,
     'ENDCLASS.',
     '',
     \`CLASS \${lower} IMPLEMENTATION.\`,
@@ -22431,6 +23367,9 @@ function helperSource(className) {
     '          IMPORTING dfies_wa = single',
     '          TABLES fixed_values = values',
     '          EXCEPTIONS not_found = 1 internal_error = 2 OTHERS = 3.',
+    '        IF sy-subrc <> 0.',
+    \`          out->write( |\${MARK}N{ sy-subrc }| ).\`,
+    '        ENDIF.',
     '        LOOP AT values INTO value.',
     \`          out->write( |\${MARK}V{ value-low };{ value-high };{ value-option };{ value-ddtext }| ).\`,
     '        ENDLOOP.',
@@ -22497,6 +23436,8 @@ function readOutput(output) {
       }
     } else if (kind === 'T' && field !== undefined) {
       field.dfies.text = text.trimEnd();
+    } else if (kind === 'N' && field !== undefined) {
+      field.fixed_values_unread = refusalOf(text.trim());
     } else if (kind === 'V' && field !== undefined) {
       const [low, high, , ...words] = text.split(';');
       const value = { low: String(low ?? '').trimEnd() };
@@ -22517,9 +23458,23 @@ const REFUSALS = {
   3: 'DDIF_FIELDINFO_GET failed',
 };
 
-/** One object's answer: the list's fields with the catalog's facts added, in the list's order. */
-function objectOf(name, list, catalog) {
-  if (catalog.subrc !== undefined) return { name, missing: REFUSALS[Number(catalog.subrc)] ?? \`DDIF_FIELDINFO_GET answered sy-subrc \${catalog.subrc}\` };
+/** Why DDIF_FIELDINFO_GET refused, from its sy-subrc. */
+function refusalOf(subrc) {
+  return REFUSALS[Number(subrc)] ?? \`DDIF_FIELDINFO_GET answered sy-subrc \${subrc}\`;
+}
+
+/**
+ * One object's answer: the list's fields with the catalog's facts added, in
+ * the list's order. A half that was not read is named in \`unread\`, and the
+ * other kept; without both the object is missing.
+ */
+function objectOf(name, { list, failed }, catalog) {
+  const unread = failed === undefined ? [] : [\`the field list: \${failed}\`];
+  if (catalog.subrc !== undefined) {
+    const refusal = refusalOf(catalog.subrc);
+    if (list === undefined) return { name, missing: refusal, unread };
+    unread.push(\`the catalog: \${refusal}\`);
+  }
   const byName = new Map(catalog.fields.map((row) => [row.name, row]));
   const merged = [];
   const answer = { name };
@@ -22549,20 +23504,20 @@ function objectOf(name, list, catalog) {
     if (dfies.text !== undefined && dfies.text !== '') own.text = dfies.text;
     merged.push({ ...own, ...facts });
   }
+  if (unread.length > 0) answer.unread = unread;
   answer.fields = merged;
   if (list !== undefined && Array.isArray(list.includes) && list.includes.length > 0) answer.includes = list.includes;
   return answer;
 }
 
 const className = helperName('RFD');
-const [lists, catalogs] = await Promise.all([
+const [lists, { result: catalogs, helper }] = await Promise.all([
   fieldLists(),
   inHelperClass(className, helperSource(className), 'Temporary: reads a field catalog', readOutput),
 ]);
 return stored({
   objects: names.map((name, at) => objectOf(name, lists[at], catalogs[at])),
-  class_name: className,
-  deleted: true,
+  ...helper,
 });
 `,
   },
@@ -22579,7 +23534,7 @@ return stored({
  *   "description": "Reads background jobs (SM37) and their job logs, which no tool reads: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself.",
  *   "properties": {
  *     "jobs": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "count": {"type": "string"}}, "required": ["name", "count"]}, "description": "The jobs, each { name, count }: the job name and its job count, as SM37 shows them."},
- *     "name": {"type": "string", "description": "A job name, or a pattern with * for any characters; every run of the matching jobs is read."},
+ *     "name": {"type": "string", "description": "A job name, or a pattern with * for any characters (_ and % in it are themselves); every run of the matching jobs is read."},
  *     "from": {"type": "string", "description": "The earliest start date, YYYY-MM-DD."},
  *     "to": {"type": "string", "description": "The latest start date, YYYY-MM-DD."},
  *     "user": {"type": "string", "description": "The user who scheduled the job."},
@@ -22591,7 +23546,7 @@ return stored({
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; route is sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; a job asked for in jobs that was not found is { name, count, missing }; route is sql (no job found), sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -22601,7 +23556,9 @@ return stored({
  *     "refused": {"type": "array"},
  *     "route": {"type": "string"},
  *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"}
+ *     "deleted": {"type": "boolean"},
+ *     "delete_failed": {"type": "string"},
+ *     "incomplete": {"type": "array"}
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
@@ -22628,7 +23585,7 @@ const UNITS = {
   jobs: {
     list: true,
     unit: (job) => \`job \${job.name} \${job.count}\`,
-    holds: (job) => \`job \${job.name} \${job.count}, \${job.status}\${job.started === undefined ? '' : \`, started \${job.started}\`}: \${job.log === undefined ? \`no log, \${oneLine(job.missing ?? 'not read')}\` : \`\${job.log.length} log lines\`}\`,
+    holds: (job) => \`job \${job.name} \${job.count}\${job.status === undefined ? '' : \`, \${job.status}\`}\${job.started === undefined ? '' : \`, started \${job.started}\`}: \${job.log === undefined ? \`no log, \${oneLine(job.missing ?? 'not read')}\` : \`\${job.log.length} log lines\`}\`,
   },
 };
 
@@ -22745,13 +23702,13 @@ function dateOf(value, where) {
 
 const named = [];
 for (const [at, each] of (args.jobs ?? []).entries()) {
-  const name = String(each?.name ?? '');
+  const name = String(each?.name ?? '').trimEnd();
   const count = String(each?.count ?? '').trim();
   if (!literalText(name, 32)) throw new Error(\`jobs[\${at}]: name must be a job name, at most 32 characters, no quote\`);
   if (count.length !== 8 || ![...count].every((character) => character >= '0' && character <= '9')) {
     throw new Error(\`jobs[\${at}]: count must be the job count, 8 digits\`);
   }
-  named.push({ name, count });
+  if (!named.some((job) => job.name === name && job.count === count)) named.push({ name, count });
 }
 const pattern = args.name === undefined ? undefined : String(args.name);
 if (pattern !== undefined && !literalText(pattern, 32)) throw new Error('name must be a job name or a pattern with *, at most 32 characters, no quote');
@@ -22793,30 +23750,48 @@ async function call(tool, input, key) {
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
 /**
- * Every row of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more, reads again for all of them.
+ * The rows of an SQL read, or \`refused\` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for \`expected\`
+ * rows and, when there are more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows
+ * takes nothing away, and a count SAP gave holds whatever a later read
+ * counts. The rows are all there are only when a read shows it; where none
+ * does, \`incomplete\` says so, \`what\` naming what was read.
  */
-async function sqlRows(sql, expected, key) {
+async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
+  let best;
   for (;;) {
     const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' }, { session: key ?? 0 });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
+    const table = tableOf(answer);
+    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
+      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
+      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
     }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (listed.length < rows || rows >= MOST_ROWS || (typeof total === 'number' && total <= listed.length)) return listed;
-    rows = Math.min(typeof total === 'number' ? total : rows * 2, MOST_ROWS);
+    rows = all;
   }
 }
 
@@ -22838,8 +23813,10 @@ function helperName(kind) {
  * Creates the class \`className\` with \`source\` (written under the lock it
  * takes and releases), activates and runs it, and hands its console output
  * to \`read\`; releases a lock still held and deletes the class at the end,
- * also when a step failed. An error says whether the class was deleted,
- * and names it when it was not.
+ * also when a step failed. It answers what \`read\` made of the output and
+ * the facts of the class: its name and whether it was deleted, with the
+ * words of a deletion that failed. A failed step is an error, which says
+ * whether the class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
   let created = false;
@@ -22881,10 +23858,12 @@ async function inHelperClass(className, source, description, read) {
     const left = deleteFailure === undefined ? (created ? \`; the helper class \${className} was deleted\` : '') : \`; the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`;
     throw new Error(\`\${failure?.message ?? failure}\${left}\`);
   }
-  if (deleteFailure !== undefined) {
-    throw new Error(\`the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`);
-  }
-  return result;
+  return { result, helper: { class_name: className, ...deletion(deleteFailure) } };
+}
+
+/** What became of the helper class, as the answer says it: deleted, or left with the words of the deletion that failed. */
+function deletion(failure) {
+  return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
 }
 
 // ---- the jobs ------------------------------------------------------------------
@@ -22905,6 +23884,20 @@ function matches(wanted, text) {
   return true;
 }
 
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
+/**
+ * \`column LIKE\` for a value where * stands for any characters: a _ or a %
+ * of the value is itself, not a wildcard of LIKE, behind the escape
+ * character.
+ */
+function likePattern(column, value) {
+  if (!value.includes('_') && !value.includes('%')) return \`\${column} LIKE \${literal(value.split('*').join('%'))}\`;
+  const pattern = [...value].map((character) => (character === '*' ? '%' : '_%#'.includes(character) ? \`#\${character}\` : character));
+  return \`\${column} LIKE \${literal(pattern.join(''))} ESCAPE '#'\`;
+}
+
 /**
  * The job table's condition, the same in the SQL read and in ABAP SQL, as
  * its parts: joined with blanks it is one condition, and in the helper
@@ -22916,17 +23909,17 @@ function conditionParts() {
     named.forEach((job, at) => {
       const open = at === 0 ? '( ' : '';
       const close = at === named.length - 1 ? ' )' : ' OR';
-      parts.push(\`\${open}( jobname = '\${job.name}' AND jobcount = '\${job.count}' )\${close}\`);
+      parts.push(\`\${open}( jobname = \${literal(job.name)} AND jobcount = \${literal(job.count)} )\${close}\`);
     });
   } else if (pattern.includes('*')) {
-    parts.push(\`jobname LIKE '\${pattern.split('*').join('%')}'\`);
+    parts.push(likePattern('jobname', pattern));
   } else {
-    parts.push(\`jobname = '\${pattern}'\`);
+    parts.push(\`jobname = \${literal(pattern)}\`);
   }
-  if (from !== undefined) parts.push(\`AND strtdate >= '\${from}'\`);
-  if (to !== undefined) parts.push(\`AND strtdate <= '\${to}'\`);
-  if (user !== undefined) parts.push(\`AND sdluname = '\${user}'\`);
-  if (statuses.length > 0) parts.push(\`AND status IN ( \${statuses.map((status) => \`'\${status}'\`).join(', ')} )\`);
+  if (from !== undefined) parts.push(\`AND strtdate >= \${literal(from)}\`);
+  if (to !== undefined) parts.push(\`AND strtdate <= \${literal(to)}\`);
+  if (user !== undefined) parts.push(\`AND sdluname = \${literal(user)}\`);
+  if (statuses.length > 0) parts.push(\`AND status IN ( \${statuses.map(literal).join(', ')} )\`);
   return parts;
 }
 
@@ -22977,7 +23970,7 @@ function helperSource(className, listed) {
           \`      out->write( |\${MARK}H{ job-jobcount };{ job-status };{ job-strtdate };{ job-strttime };{ job-enddate };{ job-endtime };{ job-sdluname };{ job-authckman };{ job-jobname }| ).\`,
           '    ENDLOOP.',
         ]
-      : listed.map((job) => \`    APPEND VALUE #( jobname = '\${job.name}' jobcount = '\${job.count}' authckman = '\${job.client}' ) TO jobs.\`);
+      : listed.map((job) => \`    APPEND VALUE #( jobname = \${literal(job.name)} jobcount = \${literal(job.count)} authckman = \${literal(job.client)} ) TO jobs.\`);
   return [
     \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
     '  PUBLIC SECTION.',
@@ -23034,7 +24027,7 @@ function readOutput(output, listed) {
     const rest = raw.slice(at + MARK.length);
     if (rest.startsWith('H')) {
       const fields = rest.slice(1).split(';');
-      const name = fields.slice(8).join(';');
+      const name = fields.slice(8).join(';').trimEnd();
       jobs.push(jobOf(name, fields[0], fields[1], fields[2], fields[3], fields[4], fields[5], fields[6], fields[7]));
     } else if (rest.startsWith('J')) {
       const [index, subrc] = rest.slice(1).split(';');
@@ -23058,26 +24051,36 @@ function readOutput(output, listed) {
   return jobs;
 }
 
-/** Drops what a LIKE matched beyond the * pattern (an _ in the name matches any character there). */
+/** Whether a job's name matches the pattern, the same way on every route. */
 function wanted(job) {
   return pattern === undefined || matches(pattern, job.name);
 }
 
-const rows = await sqlRows(\`SELECT \${COLUMNS} FROM tbtco WHERE \${conditionParts().join(' ')}\`, Math.max(named.length, 1), 0);
-const className = helperName('RJL');
-if (rows === undefined) {
-  const jobs = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads job logs', (output) => readOutput(output, undefined));
-  return stored({ jobs: jobs.filter(wanted), route: 'helper-class', class_name: className, deleted: true });
+/** The jobs found, and each job asked for by its name and count that was not, as missing. */
+function withMissing(jobs, incomplete) {
+  const none = from === undefined && to === undefined && user === undefined && statuses.length === 0 ? 'no such job' : 'no such job that meets the other conditions';
+  const absent = named
+    .filter((asked) => !jobs.some((job) => job.name === asked.name && job.count === asked.count))
+    .map((asked) => ({ ...asked, missing: incomplete === undefined ? none : \`not found, but \${incomplete}\` }));
+  return [...jobs, ...absent];
 }
-const listed = rows
+
+const read = await sqlRows(\`SELECT \${COLUMNS} FROM tbtco WHERE \${conditionParts().join(' ')}\`, Math.max(named.length, 1), 0, 'the jobs (TBTCO)');
+const className = helperName('RJL');
+if (read.refused !== undefined) {
+  const { result: jobs, helper } = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads job logs', (output) => readOutput(output, undefined));
+  return stored({ jobs: withMissing(jobs.filter(wanted)), route: 'helper-class', ...helper });
+}
+const short = read.incomplete === undefined ? {} : { incomplete: [read.incomplete] };
+const listed = read.rows
   .map((row) => {
     const answer = jobOf(cell(row, 'JOBNAME'), cell(row, 'JOBCOUNT'), cell(row, 'STATUS'), cell(row, 'STRTDATE'), cell(row, 'STRTTIME'), cell(row, 'ENDDATE'), cell(row, 'ENDTIME'), cell(row, 'SDLUNAME'), cell(row, 'AUTHCKMAN'));
     return { name: answer.name, count: answer.count, client: answer.client, answer };
   })
   .filter((job) => wanted(job.answer));
-if (listed.length === 0) return stored({ jobs: [], route: 'sql' });
-const jobs = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads job logs', (output) => readOutput(output, listed));
-return stored({ jobs, route: 'sql+helper-class', class_name: className, deleted: true });
+if (listed.length === 0) return stored({ jobs: withMissing([], read.incomplete), route: 'sql', ...short });
+const { result: jobs, helper } = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads job logs', (output) => readOutput(output, listed));
+return stored({ jobs: withMissing(jobs, read.incomplete), route: 'sql+helper-class', ...short, ...helper });
 `,
   },
   {
@@ -23100,7 +24103,7 @@ return stored({ jobs, route: 'sql+helper-class', class_name: className, deleted:
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read (no such text, or none among the headers served); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -23110,7 +24113,9 @@ return stored({ jobs, route: 'sql+helper-class', class_name: className, deleted:
  *     "refused": {"type": "array"},
  *     "route": {"type": "string"},
  *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"}
+ *     "deleted": {"type": "boolean"},
+ *     "delete_failed": {"type": "string"},
+ *     "incomplete": {"type": "array"}
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
@@ -23256,7 +24261,8 @@ for (const [at, each] of (args.texts ?? []).entries()) {
     language = String(each.language).trim().toUpperCase();
     if (language.length !== 1 || !literalText(language, 1)) throw new Error(\`\${where}: language must be a one-letter SAP language key (E, D, …)\`);
   }
-  keys.push({ object, name, id, language });
+  // A text asked for twice is read once.
+  if (!keys.some((key) => key.object === object && key.name === name && key.id === id && key.language === language)) keys.push({ object, name, id, language });
 }
 if (keys.length === 0) throw new Error('texts must name a text, at least one');
 /** Whether every text is named by its full key: then no header is looked up. */
@@ -23290,30 +24296,48 @@ async function call(tool, input, key) {
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
 /**
- * Every row of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more, reads again for all of them.
+ * The rows of an SQL read, or \`refused\` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for \`expected\`
+ * rows and, when there are more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows
+ * takes nothing away, and a count SAP gave holds whatever a later read
+ * counts. The rows are all there are only when a read shows it; where none
+ * does, \`incomplete\` says so, \`what\` naming what was read.
  */
-async function sqlRows(sql, expected, key) {
+async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
+  let best;
   for (;;) {
     const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' }, { session: key ?? 0 });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
+    const table = tableOf(answer);
+    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
+      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
+      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
     }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (listed.length < rows || rows >= MOST_ROWS || (typeof total === 'number' && total <= listed.length)) return listed;
-    rows = Math.min(typeof total === 'number' ? total : rows * 2, MOST_ROWS);
+    rows = all;
   }
 }
 
@@ -23335,8 +24359,10 @@ function helperName(kind) {
  * Creates the class \`className\` with \`source\` (written under the lock it
  * takes and releases), activates and runs it, and hands its console output
  * to \`read\`; releases a lock still held and deletes the class at the end,
- * also when a step failed. An error says whether the class was deleted,
- * and names it when it was not.
+ * also when a step failed. It answers what \`read\` made of the output and
+ * the facts of the class: its name and whether it was deleted, with the
+ * words of a deletion that failed. A failed step is an error, which says
+ * whether the class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
   let created = false;
@@ -23378,10 +24404,12 @@ async function inHelperClass(className, source, description, read) {
     const left = deleteFailure === undefined ? (created ? \`; the helper class \${className} was deleted\` : '') : \`; the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`;
     throw new Error(\`\${failure?.message ?? failure}\${left}\`);
   }
-  if (deleteFailure !== undefined) {
-    throw new Error(\`the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`);
-  }
-  return result;
+  return { result, helper: { class_name: className, ...deletion(deleteFailure) } };
+}
+
+/** What became of the helper class, as the answer says it: deleted, or left with the words of the deletion that failed. */
+function deletion(failure) {
+  return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
 }
 
 // ---- the texts -----------------------------------------------------------------
@@ -23402,6 +24430,20 @@ function matches(wanted, text) {
   return true;
 }
 
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
+/**
+ * \`column LIKE\` for a value where * stands for any characters: a _ or a %
+ * of the value is itself, not a wildcard of LIKE, behind the escape
+ * character.
+ */
+function likePattern(column, value) {
+  if (!value.includes('_') && !value.includes('%')) return \`\${column} LIKE \${literal(value.split('*').join('%'))}\`;
+  const pattern = [...value].map((character) => (character === '*' ? '%' : '_%#'.includes(character) ? \`#\${character}\` : character));
+  return \`\${column} LIKE \${literal(pattern.join(''))} ESCAPE '#'\`;
+}
+
 /**
  * The header table's condition, the same in the SQL read and in ABAP SQL,
  * as its parts: joined with blanks it is one condition, and in the helper
@@ -23409,13 +24451,13 @@ function matches(wanted, text) {
  */
 function conditionParts() {
   return keys.map((key, at) => {
-    const name = key.name.includes('*') ? \`tdname LIKE '\${key.name.split('*').join('%')}'\` : \`tdname = '\${key.name}'\`;
-    const language = key.language === undefined ? '' : \` AND tdspras = '\${key.language}'\`;
-    return \`\${at === 0 ? '' : 'OR '}( tdobject = '\${key.object}' AND \${name} AND tdid = '\${key.id}'\${language} )\`;
+    const name = key.name.includes('*') ? likePattern('tdname', key.name) : \`tdname = \${literal(key.name)}\`;
+    const language = key.language === undefined ? '' : \` AND tdspras = \${literal(key.language)}\`;
+    return \`\${at === 0 ? '' : 'OR '}( tdobject = \${literal(key.object)} AND \${name} AND tdid = \${literal(key.id)}\${language} )\`;
   });
 }
 
-/** Whether a found text is one a key asked for, beyond what LIKE matched (an _ matches any character there). */
+/** Whether a found text is one a key asked for, the same way on every route. */
 function wanted(text) {
   return keys.some((key) => key.object === text.object && key.id === text.id && (key.language === undefined || key.language === text.language) && matches(key.name, text.name));
 }
@@ -23445,7 +24487,7 @@ function helperSource(className, listed) {
   const fill =
     listed === undefined
       ? ['    SELECT tdobject, tdname, tdid, tdspras FROM stxh', '      WHERE', ...conditionParts().map((part) => \`        \${part}\`), '      INTO CORRESPONDING FIELDS OF TABLE @texts.']
-      : listed.map((text) => \`    APPEND VALUE #( tdobject = '\${text.object}' tdid = '\${text.id}' tdspras = '\${text.language}'\\n      tdname = '\${text.name}' ) TO texts.\`);
+      : listed.map((text) => \`    APPEND VALUE #( tdobject = \${literal(text.object)} tdid = \${literal(text.id)} tdspras = \${literal(text.language)}\\n      tdname = \${literal(text.name)} ) TO texts.\`);
   return [
     \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
     '  PUBLIC SECTION.',
@@ -23532,31 +24574,32 @@ function readOutput(output) {
 }
 
 /** The texts found, and each text asked for by its full key that was not found, as missing. */
-function withMissing(texts) {
+function withMissing(texts, incomplete) {
   const absent = keys
     .filter((key) => key.language !== undefined && !key.name.includes('*'))
     .filter((key) => !texts.some((text) => text.object === key.object && text.name === key.name && text.id === key.id && text.language === key.language))
-    .map((key) => ({ ...key, missing: 'no such text' }));
+    .map((key) => ({ ...key, missing: incomplete === undefined ? 'no such text' : \`not found, but \${incomplete}\` }));
   return [...texts, ...absent];
 }
 
 if (exact) {
   const className = helperName('RST');
-  const texts = await inHelperClass(className, helperSource(className, keys), 'Temporary: reads SAPscript texts', readOutput);
-  return stored({ texts, route: 'helper-class', class_name: className, deleted: true });
+  const { result: texts, helper } = await inHelperClass(className, helperSource(className, keys), 'Temporary: reads SAPscript texts', readOutput);
+  return stored({ texts, route: 'helper-class', ...helper });
 }
-const rows = await sqlRows(\`SELECT tdobject, tdname, tdid, tdspras FROM stxh WHERE \${conditionParts().join(' ')}\`, keys.length, 0);
+const read = await sqlRows(\`SELECT tdobject, tdname, tdid, tdspras FROM stxh WHERE \${conditionParts().join(' ')}\`, keys.length, 0, 'the text headers (STXH)');
 const className = helperName('RST');
-if (rows === undefined) {
-  const texts = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads SAPscript texts', readOutput);
-  return stored({ texts: withMissing(texts.filter(wanted)), route: 'helper-class', class_name: className, deleted: true });
+if (read.refused !== undefined) {
+  const { result: texts, helper } = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads SAPscript texts', readOutput);
+  return stored({ texts: withMissing(texts.filter(wanted)), route: 'helper-class', ...helper });
 }
-const listed = rows
+const short = read.incomplete === undefined ? {} : { incomplete: [read.incomplete] };
+const listed = read.rows
   .map((row) => ({ object: cell(row, 'TDOBJECT'), name: cell(row, 'TDNAME'), id: cell(row, 'TDID'), language: cell(row, 'TDSPRAS') }))
   .filter(wanted);
-if (listed.length === 0) return stored({ texts: withMissing([]), route: 'sql' });
-const texts = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads SAPscript texts', readOutput);
-return stored({ texts: withMissing(texts), route: 'sql+helper-class', class_name: className, deleted: true });
+if (listed.length === 0) return stored({ texts: withMissing([], read.incomplete), route: 'sql', ...short });
+const { result: texts, helper } = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads SAPscript texts', readOutput);
+return stored({ texts: withMissing(texts, read.incomplete), route: 'sql+helper-class', ...short, ...helper });
 `,
   },
   {
@@ -23579,7 +24622,7 @@ return stored({ texts: withMissing(texts), route: 'sql+helper-class', class_name
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }] } or { request, missing }], route, class_name?, deleted? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; route is sql or helper-class, and class_name the helper class, deleted. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }], incomplete? } or { request, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; incomplete says that not all of its keys may be there, or that the request itself was not among the rows served; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -23589,7 +24632,9 @@ return stored({ texts: withMissing(texts), route: 'sql+helper-class', class_name
  *     "refused": {"type": "array"},
  *     "route": {"type": "string"},
  *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"}
+ *     "deleted": {"type": "boolean"},
+ *     "delete_failed": {"type": "string"},
+ *     "incomplete": {"type": "array"}
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
@@ -23616,7 +24661,7 @@ const UNITS = {
   requests: {
     list: true,
     unit: (request) => \`request \${request.request}\`,
-    holds: (request) => \`the table keys of request \${request.request}: \${request.keys === undefined ? \`missing, \${oneLine(request.missing ?? 'not read')}\` : \`\${request.keys.length} keys\`}\`,
+    holds: (request) => \`the table keys of request \${request.request}: \${request.keys === undefined ? \`missing, \${oneLine(request.missing ?? 'not read')}\` : \`\${request.keys.length} keys\${request.incomplete === undefined ? '' : \`, incomplete: \${request.incomplete}\`}\`}\`,
   },
 };
 
@@ -23758,30 +24803,48 @@ async function call(tool, input, key) {
 /** The largest row count SAP's SQL read accepts. */
 const MOST_ROWS = 2147483646;
 
+/** What an SQL read answered: its rows and the count SAP gave, or, where it answered no table, the words of the refusal. */
+function tableOf(answer) {
+  const text = textOf(answer);
+  const refused = (words) => ({ refused: words.split('\\n').join(' ').trim() });
+  if (answer.isError) return refused(text);
+  const structured = answer.structuredContent?.answer;
+  if (structured !== undefined && structured.kind !== 'unstructured') {
+    return structured.kind === 'answer' ? structured.data : refused(JSON.stringify(structured.errors ?? structured));
+  }
+  return text.startsWith('{') ? JSON.parse(text) : refused(text);
+}
+
 /**
- * Every row of an SQL read, or undefined where the server serves no SQL read
- * or it answers an error. It asks for \`expected\` rows and, when SAP counts
- * more, reads again for all of them.
+ * The rows of an SQL read, or \`refused\` with the words where the server
+ * serves no SQL read or its first answer is an error. It asks for \`expected\`
+ * rows and, when there are more than came, reads once more for all of them.
+ * What came is kept: a later read that is refused or brings fewer rows
+ * takes nothing away, and a count SAP gave holds whatever a later read
+ * counts. The rows are all there are only when a read shows it; where none
+ * does, \`incomplete\` says so, \`what\` naming what was read.
  */
-async function sqlRows(sql, expected, key) {
+async function sqlRows(sql, expected, key, what) {
   let rows = Math.min(Math.max(1, expected), MOST_ROWS);
+  let highest;
+  let best;
   for (;;) {
     const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' }, { session: key ?? 0 });
-    if (answer.isError) return undefined;
-    const structured = answer.structuredContent?.answer;
-    let data;
-    if (structured !== undefined && structured.kind !== 'unstructured') {
-      if (structured.kind !== 'answer') return undefined;
-      data = structured.data;
-    } else {
-      const text = textOf(answer);
-      if (!text.startsWith('{')) return undefined;
-      data = JSON.parse(text);
+    const table = tableOf(answer);
+    if (table.refused !== undefined && best === undefined) return { refused: \`\${what}: the read was refused: \${table.refused}\` };
+    const listed = table.rows ?? [];
+    const fewer = best !== undefined && listed.length < best.length;
+    if (!fewer) best = listed;
+    if (typeof table.total_rows === 'number') highest = Math.max(table.total_rows, highest ?? 0);
+    const shown = table.refused === undefined && !fewer && (highest === undefined ? listed.length < rows : highest <= listed.length);
+    if (shown || highest === best.length) return { rows: best };
+    const all = Math.min(highest ?? rows * 2, MOST_ROWS);
+    if (table.refused !== undefined || fewer || all <= rows) {
+      const of = highest > best.length ? \`\${best.length} of the \${highest} rows SAP counts were read\` : \`only the first \${best.length} rows were read\`;
+      const refusal = table.refused === undefined ? '' : \`; the read of the rest was refused: \${table.refused}\`;
+      return { rows: best, incomplete: \`\${what}: \${of}\${refusal}\` };
     }
-    const listed = data?.rows ?? [];
-    const total = data?.total_rows;
-    if (listed.length < rows || rows >= MOST_ROWS || (typeof total === 'number' && total <= listed.length)) return listed;
-    rows = Math.min(typeof total === 'number' ? total : rows * 2, MOST_ROWS);
+    rows = all;
   }
 }
 
@@ -23803,8 +24866,10 @@ function helperName(kind) {
  * Creates the class \`className\` with \`source\` (written under the lock it
  * takes and releases), activates and runs it, and hands its console output
  * to \`read\`; releases a lock still held and deletes the class at the end,
- * also when a step failed. An error says whether the class was deleted,
- * and names it when it was not.
+ * also when a step failed. It answers what \`read\` made of the output and
+ * the facts of the class: its name and whether it was deleted, with the
+ * words of a deletion that failed. A failed step is an error, which says
+ * whether the class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
   let created = false;
@@ -23846,10 +24911,12 @@ async function inHelperClass(className, source, description, read) {
     const left = deleteFailure === undefined ? (created ? \`; the helper class \${className} was deleted\` : '') : \`; the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`;
     throw new Error(\`\${failure?.message ?? failure}\${left}\`);
   }
-  if (deleteFailure !== undefined) {
-    throw new Error(\`the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`);
-  }
-  return result;
+  return { result, helper: { class_name: className, ...deletion(deleteFailure) } };
+}
+
+/** What became of the helper class, as the answer says it: deleted, or left with the words of the deletion that failed. */
+function deletion(failure) {
+  return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
 }
 
 // ---- the keys ------------------------------------------------------------------
@@ -23870,44 +24937,60 @@ function keyOf(request, owner, pgmid, object, name, masterType, masterName, view
   return key;
 }
 
-/** The requests as answered, from the request rows (E070) and the key rows (E071K with their request's parent). */
+/**
+ * The requests as answered, from the request rows (E070) and the key rows
+ * (E071K with their request's parent), each as \`sqlRows\` answers them. A
+ * request is missing only where neither its row nor a key of it came and the
+ * requests were read whole; keys without its row are answered as they came.
+ */
 function answersOf(headers, keys) {
-  const known = new Set(headers.map((row) => cell(row, 'TRKORR')));
+  const known = new Set(headers.rows.map((row) => cell(row, 'TRKORR')));
   return requests.map((request) => {
-    if (!known.has(request)) return { request, missing: 'no such request or task' };
-    const mine = keys
+    const mine = keys.rows
       .filter((row) => cell(row, 'TRKORR') === request || cell(row, 'STRKORR') === request)
       .sort((first, second) => {
         const owner = cell(first, 'TRKORR').localeCompare(cell(second, 'TRKORR'));
         return owner !== 0 ? owner : Number(cell(first, 'AS4POS')) - Number(cell(second, 'AS4POS'));
       });
+    const found = known.has(request);
+    if (!found && mine.length === 0 && headers.incomplete === undefined) return { request, missing: 'no such request or task' };
+    const unread = [
+      ...(found ? [] : [\`the request itself was not among the rows read\${headers.incomplete === undefined ? '' : \`; \${headers.incomplete}\`}\`]),
+      ...(keys.incomplete === undefined ? [] : [keys.incomplete]),
+    ];
     return {
       request,
       keys: mine.map((row) =>
         keyOf(request, cell(row, 'TRKORR'), cell(row, 'PGMID'), cell(row, 'OBJECT'), cell(row, 'OBJNAME'), cell(row, 'MASTERTYPE'), cell(row, 'MASTERNAME'), cell(row, 'VIEWNAME'), cell(row, 'OBJFUNC'), cell(row, 'LANG'), cell(row, 'TABKEY')),
       ),
+      ...(unread.length === 0 ? {} : { incomplete: unread.join('; ') }),
     };
   });
 }
 
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
 /** The requests' list as SQL writes it, in pieces of a line each. */
 function listParts() {
-  return requests.map((number, at) => \`'\${number}'\${at === requests.length - 1 ? '' : ','}\`);
+  return requests.map((number, at) => \`\${literal(number)}\${at === requests.length - 1 ? '' : ','}\`);
 }
 
 const HEADERS = 'SELECT trkorr, strkorr FROM e070';
 const KEYS =
   'SELECT k~trkorr, h~strkorr, k~as4pos, k~pgmid, k~object, k~objname, k~mastertype, k~mastername, k~viewname, k~objfunc, k~lang, k~tabkey FROM e071k AS k INNER JOIN e070 AS h ON h~trkorr = k~trkorr';
 
-/** The keys by SQL: undefined where the server reads no SQL. */
+/** The keys by SQL: undefined where the server reads no SQL, or refused the requests and no key came. A refused read of the requests loses no key that came: it is a short one, its words said. */
 async function bySql() {
   const list = listParts().join(' ');
-  const [headers, keys] = await Promise.all([
-    sqlRows(\`\${HEADERS} WHERE trkorr IN ( \${list} ) OR strkorr IN ( \${list} )\`, requests.length * 2, 0),
-    sqlRows(\`\${KEYS} WHERE k~trkorr IN ( \${list} ) OR h~strkorr IN ( \${list} )\`, requests.length * 20, 1 % parallel),
+  const [found, keys] = await Promise.all([
+    sqlRows(\`\${HEADERS} WHERE trkorr IN ( \${list} )\`, requests.length, 0, 'the requests (E070)'),
+    sqlRows(\`\${KEYS} WHERE k~trkorr IN ( \${list} ) OR h~strkorr IN ( \${list} )\`, requests.length * 20, 1 % parallel, 'the keys (E071K)'),
   ]);
-  if (headers === undefined || keys === undefined) return undefined;
-  return answersOf(headers, keys);
+  if (keys.refused !== undefined || (found.refused !== undefined && keys.rows.length === 0)) return undefined;
+  const headers = found.refused === undefined ? found : { rows: [], incomplete: found.refused };
+  const incomplete = [headers.incomplete, keys.incomplete].filter((each) => each !== undefined);
+  return { requests: answersOf(headers, keys), route: 'sql', ...(incomplete.length === 0 ? {} : { incomplete }) };
 }
 
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
@@ -23935,8 +25018,6 @@ function helperSource(className) {
     '  METHOD if_oo_adt_classrun~main.',
     \`    \${HEADERS}\`,
     '      WHERE trkorr IN (',
-    ...list,
-    '      ) OR strkorr IN (',
     ...list,
     '      ) INTO TABLE @DATA(headers).',
     '    LOOP AT headers INTO DATA(header).',
@@ -23984,14 +25065,14 @@ function readOutput(output) {
     }
   }
   if (!ended) throw new Error('the helper class wrote no end mark: its output is incomplete');
-  return answersOf(headers, keys);
+  return answersOf({ rows: headers }, { rows: keys });
 }
 
 const read = await bySql();
-if (read !== undefined) return stored({ requests: read, route: 'sql' });
+if (read !== undefined) return stored(read);
 const className = helperName('RTK');
-const answers = await inHelperClass(className, helperSource(className), 'Temporary: reads transport keys', readOutput);
-return stored({ requests: answers, route: 'helper-class', class_name: className, deleted: true });
+const { result: answers, helper } = await inHelperClass(className, helperSource(className), 'Temporary: reads transport keys', readOutput);
+return stored({ requests: answers, route: 'helper-class', ...helper });
 `,
   },
   {
@@ -24016,7 +25097,7 @@ return stored({ requests: answers, route: 'helper-class', class_name: className,
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted }: the versions as the directory lists them (0 the active one), with a plain note when there is none; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -24028,6 +25109,7 @@ return stored({ requests: answers, route: 'helper-class', class_name: className,
  *     "type": {"type": "string"},
  *     "class_name": {"type": "string"},
  *     "deleted": {"type": "boolean"},
+ *     "delete_failed": {"type": "string"},
  *     "note": {"type": "string"}
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "name", "type", "class_name", "deleted"]
@@ -24267,16 +25349,16 @@ function versionEntry(versno, request, author, date, time) {
   };
 }
 
-/** The answer, once the versions and the code are known. */
+/** The result, once the versions and the content are known: a version asked for is answered whatever the directory lists. */
 function answerOf(versions, code, enhancement, definition) {
   const answer = { name, type, versions };
   if (versions.length === 0) {
-    answer.note = \`The version directory lists no version of \${type} \${name}: the object has none, or it was deleted with its history.\`;
+    answer.note = \`The version directory lists no version of \${type} \${name}.\`;
   }
-  if (version !== undefined && versions.length > 0 && DDIC_READ[type] === undefined) answer.code = code;
-  if (enhancement !== undefined && version !== undefined && versions.length > 0) answer.enhancement = enhancement;
-  if (definition !== undefined && version !== undefined && versions.length > 0) answer.definition = definition;
-  return { ...answer, class_name: className, deleted: true };
+  if (version !== undefined && DDIC_READ[type] === undefined) answer.code = code;
+  if (enhancement !== undefined && version !== undefined) answer.enhancement = enhancement;
+  if (definition !== undefined && version !== undefined) answer.definition = definition;
+  return answer;
 }
 
 // ---------------------------------------------------------------------------
@@ -24291,10 +25373,13 @@ const lower = className.toLowerCase();
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
 const MARK = 'RVH:';
 
+/** \`text\` as a literal of ABAP and of its SQL: in quotes, a quote in it doubled. */
+const literal = (text) => \`'\${String(text).split("'").join("''")}'\`;
+
 /** The ABAP that reads one include's version with SVRS_GET_REPS_FROM_OBJECT and writes its lines. */
 function includeRead(include) {
   return [
-    \`    include_name = '\${include}'.\`,
+    \`    include_name = \${literal(include)}.\`,
     '    CLEAR: repos_tab, trdir_tab, vsmodisrc, vsmodilog.',
     "    CALL FUNCTION 'SVRS_GET_REPS_FROM_OBJECT'",
     '      EXPORTING object_name = include_name object_type = reps versno = versno',
@@ -24341,7 +25426,7 @@ const FUGR_PARAMETERS = {
  */
 function enhancementRead() {
   return [
-    \`    DATA enhancement_name TYPE enhname VALUE '\${name}'.\`,
+    \`    DATA enhancement_name TYPE enhname VALUE \${literal(name)}.\`,
     '    DATA tool TYPE REF TO if_enh_tool.',
     '    DATA enhancement_object TYPE REF TO if_enh_object.',
     '    DATA tool_type TYPE enhtooltype.',
@@ -24591,10 +25676,10 @@ const source = [
   '    DATA vsmodilog TYPE STANDARD TABLE OF smodilog WITH DEFAULT KEY.',
   '    DATA entry TYPE vrsd.',
   '    DATA line TYPE abaptxt255.',
-  \`    DATA objname TYPE vrsd-objname VALUE '\${name}'.\`,
-  \`    DATA objtype TYPE vrsd-objtype VALUE '\${type}'.\`,
+  \`    DATA objname TYPE vrsd-objname VALUE \${literal(name)}.\`,
+  \`    DATA objtype TYPE vrsd-objtype VALUE \${literal(type)}.\`,
   "    DATA reps TYPE vrsd-objtype VALUE 'REPS'.",
-  \`    DATA versno TYPE vrsd-versno VALUE '\${versionText}'.\`,
+  \`    DATA versno TYPE vrsd-versno VALUE \${literal(versionText)}.\`,
   '    DATA include_name TYPE vrsd-objname.',
   "    CALL FUNCTION 'SVRS_GET_VERSION_DIRECTORY_46'",
   '      EXPORTING objname = objname objtype = objtype',
@@ -24607,10 +25692,6 @@ const source = [
   '    LOOP AT version_list INTO entry.',
   \`      out->write( |\${MARK}V{ entry-versno };{ entry-korrnum };{ entry-author };{ entry-datum };{ entry-zeit }| ).\`,
   '    ENDLOOP.',
-  '    IF version_list IS INITIAL.',
-  \`      out->write( |\${MARK}END| ).\`,
-  '      RETURN.',
-  '    ENDIF.',
   ...contentRead(),
   \`    out->write( |\${MARK}END| ).\`,
   '  ENDMETHOD.',
@@ -24952,10 +26033,9 @@ if (failure !== undefined) {
   const left = deleteFailure === undefined ? (created ? \`; the helper class \${className} was deleted\` : '') : \`; the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`;
   throw new Error(\`\${failure?.message ?? failure}\${left}\`);
 }
-if (deleteFailure !== undefined) {
-  throw new Error(\`the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`);
-}
-return stored(answerOf(read.versions, read.code, read.enhancement, read.definition));
+// What was read is answered also when the class could not be deleted, with its name and why.
+const deletion = deleteFailure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(deleteFailure?.message ?? deleteFailure) };
+return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.definition), class_name: className, ...deletion });
 `,
   },
 ];
@@ -25230,14 +26310,17 @@ interface, \`ZCL_X=>\` a class or an interface). A local class's name is no clas
 program or function of that name. The dynamic part of a call — a name held in a variable,
 \`(lv_name)\` — is no edge; the statement's other names are. An enhancement implementation has an edge
 \`enhancement\` to what it changes, and a BAdI implementation an edge \`implementation\` to each of
-its classes.
+its classes; where it also uses that object by name, the one edge has both kinds and the sites. A
+function group's main program (\`SAPL…\`, \`/NS/SAPL…\` in a namespace) stands for its group, and a
+function module for the group whose outline names it, read whole or not.
 
-It returns \`{ graph_uri, nodes, edges }\`: the URI of the graph and its counts.
+It returns \`{ graph_uri, nodes, edges, gaps }\`: the URI of the graph and its counts.
 
 It writes \`<corpus> / dependency graph\`: JSON \`{ corpus, index_uri, nodes, edges,
-incomplete_units }\` — \`incomplete_units\` the units the corpus could not read whole, read as far as
-they go. A node is
-\`{ id, type, name, in_corpus }\` (\`id\` \`<TYPE> <NAME>\`, or the name alone where the code does not
+incomplete_units, gaps }\` — \`incomplete_units\` the units the corpus could not read whole, read as far
+as they go; \`gaps\` what it could not read, as its index lists it: an object named there is missing
+from the corpus, not outside it. A node is
+\`{ id, type, name, in_corpus, unread? }\` (\`unread: true\` an object the corpus could not read; \`id\` \`<TYPE> <NAME>\`, or the name alone where the code does not
 tell a class from an interface); an edge is \`{ from, to, kinds, sites }\`, each site a unit and its
 line.
 
@@ -25261,18 +26344,23 @@ since its class is known at run time. The dynamic part of a call — a name held
 \`(lv_name)\` — is no edge; the statement's other calls are. A chain member's call is at the member's
 own line.
 
-It returns \`{ graph_uri, overview_uri, nodes, edges, unresolved }\`: the URIs of the graph and of
+It returns \`{ graph_uri, overview_uri, nodes, edges, unresolved, gaps }\`: the URIs of the graph and of
 its overview, and counts. Read the overview first: each object of the corpus with its units, its
-calls and its callers counted and the URI of its slice (and \`outside_uri\`, the objects it calls but
-did not read, each with its slice), \`<corpus> / call graph of <TYPE> <OBJECT>: its calls and
-its callers\` — JSON \`{ object, units, calls, called_by }\`, the edges from its units and to them
-(unresolved calls marked). "Who calls X" is one read of X's slice, not of the whole graph.
+calls and its callers counted, the number of its parts not read (\`gaps\`) and the URI of its slice;
+\`unread\`, the objects it calls that the corpus could not read, each with its slice and its gaps; and
+\`outside_uri\`, the objects it calls outside the corpus, each with its slice. A slice is
+\`<corpus> / call graph of <TYPE> <OBJECT>: its calls and its callers\` — JSON
+\`{ object, units, calls, called_by, unread?, gaps? }\`, the edges from its units and to them
+(unresolved calls and calls of an unread target marked), \`gaps\` what was not read of it and of what
+it calls. "Who calls X" is one read of X's slice, not of the whole graph.
 
 It writes \`<corpus> / call graph\`: JSON \`{ corpus, index_uri, nodes, edges, unresolved,
-incomplete_units }\`. A node is a unit, \`{ id, object_type, object_name, level, part, uri, in_corpus,
+incomplete_units, gaps }\`, \`gaps\` what the corpus could not read, as its index lists it. A node is a unit, \`{ id, object_type, object_name, level, part, uri, in_corpus,
 complete }\`, its \`id\` the unit's
 description up to the colon (\`CLAS ZCL_X / method RUN\`); a target outside the corpus is a node with
-\`in_corpus: false\` and no URI. An edge is \`{ from, to, kind, lines }\`.
+\`in_corpus: false\` and no URI; one the corpus could not read, an object or a unit its \`gaps\` name,
+has \`unread: true\` too. An edge is \`{ from, to, kind, sites }\`, each site a call: \`{ line, include, include_line }\`, the line
+of the unit, the include it is in and the line there; an unresolved call carries the same.
 
 ## excerpt
 
@@ -25283,7 +26371,9 @@ there. Use it to quote code already read: it reads only the corpus's resources, 
 - **\`take\`**: a list, each \`{ unit | include, from?, to?, pattern? }\`:
   - \`unit\` — a unit's id as the corpus names it (\`CLAS ZCL_X / method RUN\`); \`from\` and \`to\` are
     lines of the unit;
-  - \`include\` — an include's name or URI; \`from\` and \`to\` are lines of the include;
+  - \`include\` — an include's name, with its namespace where it has one (\`/NS/INC\`), a class's local
+    include by its kind (\`definitions\`, \`implementations\`, \`macros\`, \`testclasses\`), or its URI; \`from\`
+    and \`to\` are lines of the include;
   - \`pattern\` — a text a line must hold, case ignored (plain text, never a pattern language). With
     \`pattern\` and neither \`unit\` nor \`include\`, every unit of the corpus is searched: the search of
     code already read.
@@ -25378,8 +26468,8 @@ everything one object reaches, use \`corpus\`.
   and N more\`.
 - Example: \`{ classes: ['ZCL_MY_ORDER', 'ZCL_MY_STORE', 'ZCL_MY_FACTORY'] }\`.
 
-For each class it reads its metadata, its outline (SAP's parts view: each element with its include
-and lines) and its includes — the main source, the local definitions and implementations, the local
+For each class it reads its metadata, its outline (each element with its include and lines, no
+declaration text) and its includes — the main source, the local definitions and implementations, the local
 macros and the test classes —, once each; then each interface the classes implement, once. It writes:
 
 - \`CLAS <class> / overview: …\` — plain text, the class at a glance: its description, package,
@@ -25404,9 +26494,12 @@ macros and the test classes —, once each; then each interface the classes impl
   \`excerpt\`.
 
 Its declarations are cut by plain code from the statement SAP's outline places each element on: a
-chain's member, a structure from its \`BEGIN OF\` to its \`END OF\`. A class SAP does not answer is named
-in \`unread\` with SAP's words; an include a class lacks (SAP's 404) is no gap, another refusal is
-one in its overview.
+chain's member, a structure from its \`BEGIN OF\` to its \`END OF\`. A class whose metadata, outline or
+main source SAP does not answer is named in \`unread\` with SAP's words. A local include a class lacks
+(SAP's 404, and its outline names nothing there) is no gap; any other that was not read is one, and so
+are the lines of a unit the source read does not hold: such a unit holds the lines that came, at their
+places, and is described as \`incomplete code\` (\`complete: false\`), or is not written where none came. The overview and the index list the
+gaps.
 
 It returns \`{ resources, next, unread? }\`: every resource it wrote with a line saying what it
 holds — each class's overview first, then its other resources —, then the interfaces and the index;
@@ -25531,7 +26624,11 @@ never refused whole by the store's bound of one resource; and an index resource 
 its resource. It answers only the index in \`resources\` (in parts, each listing its \`first\` to \`last\`
 unit, when the store refuses it whole), \`next\` — read it with \`ReadResource\`, then the units you
 need —, \`counts\` (the length of each list), \`stored\` (the units stored), and its route and helper
-class. A unit the store refuses alone (its bound, which the server's operator sets) is named in
+class. \`incomplete\` is there only where an SQL read served fewer rows than SAP counts, one line for
+each such read: the result is then not all there is, and an object asked for is never said not to
+exist because of it. Where the helper class could not be deleted, what was read is answered all the
+same, with \`deleted: false\`, the reason in \`delete_failed\` and the name in \`class_name\`: the class is
+still there. A unit the store refuses alone (its bound, which the server's operator sets) is named in
 \`refused\` with the store's words, and in the index; the other units are stored. The result each
 section below describes is the units put back in their fields.
 
@@ -25564,7 +26661,8 @@ class was deleted, and names it when it was not. The class runs as your user.
 - **\`transport\`** (optional): the transport request for a package that is not local.
 - Example: \`{ enhancement: 'ZMY_CLASS_ENHANCEMENT' }\`, or \`{ class: 'ZCL_MY_CLASS' }\`.
 
-It returns \`{ class?, found_by?, enhancements, absent?, note?, includes, class_name?, deleted? }\`:
+It returns \`{ class?, found_by?, enhancements, absent?, note?, includes, class_name?, deleted?,
+delete_failed?, incomplete? }\`:
 each include as \`{ enhancement, include, lines }\` (its lines as \`READ REPORT\` read them) or
 \`{ enhancement, include, missing }\`, in name order; \`absent\` names an enhancement with no
 include; with \`class\`, \`found_by\` says whether SQL or the helper class found the enhancements, and
@@ -25617,10 +26715,12 @@ it when it was not. The class runs as your user. Its \`main\`:
 - Example: \`{ name: 'ZMY_CLASS_ENHANCEMENT', type: 'ENHO', version: 1 }\`, or
   \`{ name: 'ZMY_DOMAIN', type: 'DOMA', version: 'active' }\`.
 
-It returns \`{ name, type, versions, note?, code?, enhancement?, definition?, class_name, deleted }\`:
+It returns \`{ name, type, versions, note?, code?, enhancement?, definition?, class_name, deleted,
+delete_failed? }\`:
 
-- \`versions\`: each version's number, request, author, date and time. An object with no version (one
-  deleted with its history) is an empty list and a \`note\`, not an error.
+- \`versions\`: each version's number, request, author, date and time. Where the version directory lists
+  none, it is an empty list and a \`note\` that says so, not an error; a \`version\` asked for is read also
+  then, and answered with its content or why it is missing.
 - \`code\`: a program include's lines, a class enhancement's \`E\` and \`EIMP\` includes
   (\`{ include, version, lines }\`, or \`missing\` with the reason), or a hook implementation's
   implementations (\`{ hook, spot, position, version, lines }\`).
@@ -25658,17 +26758,23 @@ is answered \`missing\`.
 
 - **\`documents\`** (optional): each \`{ id, object, language?, type? }\` — \`id\` the document class (\`DE\`
   data element, \`FU\` function module, \`CL\` class, \`NA\` message long text, …), \`object\` its name as
-  SE61 keeps it, \`language\` a one-letter SAP language key, \`type\` \`E\` or \`T\`.
+  SE61 keeps it, \`language\` a one-letter SAP language key, \`type\` \`E\` or \`T\`. Without a \`type\` the
+  route decides: the SQL read takes the newest active version of either type (\`E\` before \`T\` in the
+  same version), the helper class reads \`E\`, as \`DOCU_GET\` does by default — a document with a \`T\`
+  version only is found by SQL alone, so name the type where it matters.
 - **\`messages\`** (optional): message long texts, each \`{ class, number, language? }\`; read as the
   document \`NA\` \`<class><number>\`.
 - **\`language\`** (optional): the one-letter SAP language key of every document that names none.
 - **\`package\`**, **\`transport\`** (optional): where the helper class is created, when one is needed.
 - Example: \`{ language: 'E', documents: [{ id: 'DE', object: 'ZMY_DATA_ELEMENT' }], messages: [{ class: 'ZMY_MESSAGES', number: 1 }] }\`.
 
-It returns \`{ documents, route, class_name?, deleted? }\`: each document as asked, in order —
-\`{ id, object, language, type, version, state, lines }\`, each line its paragraph format (two
-characters) and its text, or \`{ id, object, language, missing }\` with the reason. \`route\` is \`sql\`
-or \`helper-class\`.
+It returns \`{ documents, route, class_name?, deleted?, delete_failed?, incomplete? }\`: each document
+as asked, in order, one asked for twice once —
+\`{ id, object, language, type, version, state?, lines }\`, each line its paragraph format (two
+characters) and its text, or \`{ id, object, language, missing }\` with the reason. A document
+whose lines may not all be there says so in its own \`incomplete\`; so does one whose newest active
+version could not be established, as where its lines came without their header (it has no \`state\`
+then). \`route\` is \`sql\` or \`helper-class\`.
 
 ## read-job-logs
 
@@ -25680,7 +26786,8 @@ when no job matches), else selected by the helper class itself. Each job's log i
 once for all the jobs and deleted at the end, also when a step failed.
 
 - **\`jobs\`** (optional): each \`{ name, count }\`, as SM37 shows them.
-- **\`name\`** (optional): a job name, or a pattern with \`*\`. Give \`jobs\` or \`name\`.
+- **\`name\`** (optional): a job name, or a pattern with \`*\` (a \`_\` or a \`%\` in it is itself). Give
+  \`jobs\` or \`name\`.
 - **\`from\`**, **\`to\`** (optional): the start dates, \`YYYY-MM-DD\`.
 - **\`user\`** (optional): the user who scheduled the job.
 - **\`status\`** (optional): the status letters to keep: \`P\` scheduled, \`S\` released, \`Y\` ready, \`R\`
@@ -25688,9 +26795,10 @@ once for all the jobs and deleted at the end, also when a step failed.
 - **\`package\`**, **\`transport\`** (optional): where the helper class is created.
 - Example: \`{ name: 'Z_NIGHTLY*', from: '2026-12-01', status: 'A' }\`.
 
-It returns \`{ jobs, route, class_name?, deleted? }\`: each job \`{ name, count, status, started?,
+It returns \`{ jobs, route, class_name?, deleted?, delete_failed?, incomplete? }\`: each job \`{ name, count, status, started?,
 ended?, user, client }\` with \`log\` — each line \`{ time, type, message, text }\`, the message as
-\`ID/number\` — or \`missing\` with the reason its log was not read.
+\`ID/number\` — or \`missing\` with the reason its log was not read. A job asked for in \`jobs\` that is not
+there is \`{ name, count, missing }\`.
 
 ## read-application-logs
 
@@ -25705,16 +26813,18 @@ message whose text the BAPI leaves empty is built from its class, number and var
 - **\`lognumbers\`** (optional): the log numbers (leading zeros may be left out).
 - **\`object\`** (optional): the log object. Give \`lognumbers\` or \`object\`.
 - **\`subobject\`**, **\`external_id\`** (optional): the subobject and the external number, each a value
-  or a pattern with \`*\`.
+  or a pattern with \`*\` (a \`_\` or a \`%\` in it is itself).
 - **\`from\`**, **\`to\`** (optional): the log dates, \`YYYY-MM-DD\`.
 - **\`user\`** (optional): the user who wrote the log.
 - **\`language\`** (optional): the one-letter SAP language key of the message texts.
 - **\`package\`**, **\`transport\`** (optional): where the helper class is created.
 - Example: \`{ object: 'ZMY_OBJECT', from: '2026-12-14' }\`.
 
-It returns \`{ logs, route, class_name?, deleted? }\`: each log \`{ number, object, subobject,
+It returns \`{ logs, route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }\`: each log \`{ number, object, subobject,
 external_id, time, user, transaction, program, message_count }\` with its \`messages\` in order, each
-\`{ type, message, text }\`.
+\`{ type, message, text }\`, and \`unread\` when fewer came than its header counts; a log asked for in
+\`lognumbers\` that is not there is \`{ number, missing }\`. A refusal of the BAPI is in \`detail_refused\`,
+beside the logs that came.
 
 ## read-field-catalog
 
@@ -25726,19 +26836,20 @@ The field list comes from \`GetDdicFields\` (compact: \`HandlerGet\` part \`fiel
 one read per object side by side with the helper class. The rest comes from \`DDIF_FIELDINFO_GET\`
 with \`DO_NOT_WRITE = 'X'\` (so it writes nothing), a field's fixed values from a second call for that
 field, inside a temporary class (\`ZCL_TMP_RFD_<8 hex digits>\`, in \`$TMP\` by default), deleted at the
-end, also when a step failed. An object whose list is not read gets the catalog's own facts.
+end, also when a step failed. An object whose list is not read gets the catalog's own facts, and one
+whose catalog SAP refuses keeps its list; \`unread\` names the half that is not there, and why.
 
 - **\`objects\`**: the tables, structures or database views.
 - **\`language\`** (optional): the one-letter SAP language key of the labels and fixed value texts.
 - **\`package\`**, **\`transport\`** (optional): where the helper class is created.
 - Example: \`{ objects: ['ZMY_TABLE', 'ZMY_STRUCTURE'] }\`.
 
-It returns \`{ objects, class_name, deleted }\`: each object \`{ name, object_type?, description?,
-fields, includes? }\`, a field with the list's facts (\`key\`, \`data_element\`, \`type\`, \`length\`,
+It returns \`{ objects, class_name, deleted, delete_failed? }\`: each object \`{ name, object_type?,
+description?, unread?, fields, includes? }\`, a field with the list's facts (\`key\`, \`data_element\`, \`type\`, \`length\`,
 \`decimals\`, \`include\`, \`level\`, \`text\`) and the catalog's (\`position\`, \`offset\`, \`domain\`,
 \`check_table\`, \`internal_type\`, \`internal_length\`, \`output_length\`, \`reference\`, \`conversion_exit\`,
-\`lowercase\`, \`labels\` short, medium, long and heading, \`fixed_values\` each \`{ low, high?, text }\`);
-or \`{ name, missing }\`.
+\`lowercase\`, \`labels\` short, medium, long and heading, \`fixed_values\` each \`{ low, high?, text }\`,
+or \`fixed_values_unread\` with the reason they were not read); or \`{ name, missing, unread? }\`.
 
 ## read-transport-keys
 
@@ -25754,10 +26865,12 @@ creates nothing. Without it, the same two SELECTs run inside a temporary class
 - **\`package\`**, **\`transport\`** (optional): where the helper class is created, when one is needed.
 - Example: \`{ requests: ['<request>'] }\`.
 
-It returns \`{ requests, route, class_name?, deleted? }\`: each request as asked, \`{ request, keys }\`,
+It returns \`{ requests, route, class_name?, deleted?, delete_failed?, incomplete? }\`: each request as
+asked, \`{ request, keys, incomplete? }\` (\`incomplete\`: not all of its keys may be
+there, or the request itself was not among the rows read),
 each key \`{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }\`
 (\`task\` names the task it sits in, \`key\` is the table key, \`*\` a generic one), or
-\`{ request, missing }\`.
+\`{ request, missing }\` where it is not in the system.
 
 ## read-sapscript-texts
 
@@ -25771,12 +26884,12 @@ text named with a \`*\` pattern, or without its language, is first looked up in 
 helper class itself.
 
 - **\`texts\`**: each \`{ object, name, id, language? }\` — the text object (\`TEXT\` for a standard
-  text), the text name (a \`*\` pattern finds every matching one), the text ID (\`ST\` for a standard
+  text), the text name (a \`*\` pattern finds every matching one; a \`_\` or a \`%\` in it is itself), the text ID (\`ST\` for a standard
   text) and a one-letter SAP language key (absent: every language).
 - **\`package\`**, **\`transport\`** (optional): where the helper class is created.
 - Example: \`{ texts: [{ object: 'TEXT', name: 'ZMY_TEXT*', id: 'ST', language: 'E' }] }\`.
 
-It returns \`{ texts, route, class_name?, deleted? }\`: each text \`{ object, name, id, language,
+It returns \`{ texts, route, class_name?, deleted?, delete_failed?, incomplete? }\`: each text \`{ object, name, id, language,
 title?, changed_by?, changed_on?, lines }\`, each line its paragraph format (two characters) and its
 text; or, for a text asked for by its full key, \`{ …, missing }\`.
 `,

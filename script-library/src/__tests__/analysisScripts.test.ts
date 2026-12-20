@@ -365,6 +365,7 @@ for (const set of SETS) {
       assert.deepEqual(toolsCalled(server), declared(set, 'dependency-graph'));
       assert.deepEqual(Object.keys(answer).sort(), [
         'edges',
+        'gaps',
         'graph_uri',
         'next',
         'nodes',
@@ -574,7 +575,10 @@ for (const set of SETS) {
         .map(objectOf)
         .find((edge) => edge.to === 'function Z_STATIC');
       assert.ok(chained !== undefined);
-      assert.deepEqual(chained.lines, [Q_STATIC_LINE]);
+      assert.deepEqual(
+        listOf(chained.sites).map((site) => objectOf(site).line),
+        [Q_STATIC_LINE],
+      );
       const uses = edgesOf(
         await graphOf(set, 'dependency-graph', server, index),
       );

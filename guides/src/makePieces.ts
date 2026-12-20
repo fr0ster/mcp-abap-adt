@@ -196,15 +196,26 @@ function neededCalls(
   });
 }
 
-/** The document the first call of `useCase` writes on `set`, line by line. */
-function exampleOf(useCase: UseCase, set: ProviderSetKind): readonly string[] {
+/** The document of the user's own `useCase` has written, in the words of `set`. */
+function ownPiece(useCase: UseCase, set: ProviderSetKind): UseCasePiece['own'] {
+  const { name, own } = useCase;
+  if (own === undefined) return undefined;
   const { script, text = script } = useCase[set][0]?.args ?? {};
-  if (typeof text !== 'string') {
+  const examples = own.examples[set];
+  if (text === undefined || text !== examples[0]?.text) {
     throw new Error(
-      `the first call of the use case ${useCase.name} writes no document`,
+      `the first call of the use case ${name} does not write its first example`,
     );
   }
-  return text.trimEnd().split('\n');
+  return {
+    kind: own.kind,
+    format: own.format,
+    change: own.change[set],
+    examples: examples.map((example) => ({
+      lines: example.text.trimEnd().split('\n'),
+      uses: example.uses,
+    })),
+  };
 }
 
 /** `useCase` in the words of `family`, with its calls. */
@@ -213,7 +224,8 @@ export function useCasePiece(
   useCase: UseCase,
 ): UseCasePiece {
   const set = family.name;
-  const { group, name, title, task, also, oneOf, onlyWith, own } = useCase;
+  const { group, name, title, task, also, oneOf, onlyWith } = useCase;
+  const own = ownPiece(useCase, set);
   const more = also?.[set];
   const calls = callPieces(family, useCase);
   return {
@@ -227,9 +239,7 @@ export function useCasePiece(
     ...(onlyWith === undefined
       ? {}
       : { onlyWith: neededCalls(useCase, calls, onlyWith[set]) }),
-    ...(own === undefined
-      ? {}
-      : { own: { ...own, example: exampleOf(useCase, set) } }),
+    ...(own === undefined ? {} : { own }),
   };
 }
 

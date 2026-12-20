@@ -107,7 +107,14 @@ async function runStored(
 ): Promise<JsonValue | undefined> {
   const answer = objectOf(await runScript(script, args, server, bound));
   const result = rebuilt(server, answer);
-  for (const key of ['route', 'class_name', 'deleted']) {
+  for (const key of [
+    'route',
+    'class_name',
+    'deleted',
+    'delete_failed',
+    'incomplete',
+    'detail_refused',
+  ]) {
     assert.deepEqual(answer[key], result[key], key);
   }
   return result;
@@ -351,18 +358,6 @@ for (const set of SETS) {
       assert.equal(
         server.calls.some((call) => call.name === STEP[set].run),
         false,
-      );
-    });
-
-    it('a delete that fails is an error naming the class left behind', async () => {
-      const server = new ClassRunServer(set, 'delete', OUTPUT);
-      await assert.rejects(
-        runStored(
-          codeOf(set, 'read-class-enhancement'),
-          { enhancement: 'ZENH_X' },
-          server,
-        ),
-        /the helper class ZCL_TMP_RCE_[0-9A-F]{8} could not be deleted: .*locked by another user/,
       );
     });
 
@@ -1125,13 +1120,47 @@ for (const set of SETS) {
         ),
       );
       assert.deepEqual(answer.versions, []);
-      assert.equal(answer.code, undefined);
-      assert.equal(answer.enhancement, undefined);
-      assert.ok(
-        String(answer.note).includes(`lists no version of ENHO ${ENH}`),
-        String(answer.note),
+      // Why it lists none is not known: nothing is said of it.
+      assert.equal(
+        answer.note,
+        `The version directory lists no version of ENHO ${ENH}.`,
       );
       assert.equal(answer.deleted, true);
+    });
+
+    it('a version asked for is tried also where the directory lists none: its content, or why it is missing', async () => {
+      const output = ['RVH:IZREPORT', 'RVH:LREPORT zreport.', 'RVH:END'].join(
+        '\n',
+      );
+      const server = new ClassRunServer(set, undefined, output);
+      const answer = answerObject(
+        await runStored(
+          code(),
+          { name: 'ZREPORT', type: 'REPS', version: 'active' },
+          server,
+        ),
+      );
+      assert.deepEqual(answer.versions, []);
+      assert.deepEqual(answer.code, [
+        { include: 'ZREPORT', version: 0, lines: ['REPORT zreport.'] },
+      ]);
+      // The class reads the version whatever the directory listed.
+      const source = server.sources[0] ?? '';
+      assert.ok(source.includes('SVRS_GET_REPS_FROM_OBJECT'), source);
+      assert.equal(source.includes('version_list IS INITIAL'), false, source);
+      const refusing = new ClassRunServer(set, undefined, 'RVH:Y1\nRVH:END');
+      const missing = answerObject(
+        await runStored(
+          code(),
+          { name: 'ZDE', type: 'DTED', version: 3 },
+          refusing,
+        ),
+      );
+      assert.deepEqual(missing.definition, {
+        version: 3,
+        missing: 'no such version (sy-subrc 1)',
+      });
+      assert.ok(String(missing.note).includes('lists no version of DTED ZDE'));
     });
 
     it('a failed step still deletes the class, and says so', async () => {
@@ -1207,6 +1236,8 @@ class WorkaroundServer extends ClassRunServer {
     output: string,
     private readonly rowsOf: ((statement: string) => JsonObject[]) | undefined,
     private readonly lists: Readonly<Record<string, JsonObject>> = {},
+    /** At most so many rows per SQL read, whatever was asked for: SAP counts more than it serves. */
+    private readonly most = Number.MAX_SAFE_INTEGER,
   ) {
     super(set, failAt, output);
   }
@@ -1224,7 +1255,10 @@ class WorkaroundServer extends ClassRunServer {
       const rows = this.rowsOf(statement);
       const asked =
         count(args, this.set === 'core' ? 'row_number' : 'max_rows') ?? 0;
-      return ok({ rows: rows.slice(0, asked), total_rows: rows.length });
+      return ok({
+        rows: rows.slice(0, Math.min(asked, this.most)),
+        total_rows: rows.length,
+      });
     }
     if (name === FIELDS_TOOL[this.set]) {
       const object =
@@ -1233,6 +1267,43 @@ class WorkaroundServer extends ClassRunServer {
       return list === undefined ? refused('not found') : ok(list);
     }
     return super.answer(name, args);
+  }
+}
+
+/** An SQL read answered by `reply`, from its statement and how often it was asked before. */
+class ReplyingServer extends WorkaroundServer {
+  constructor(
+    set: SetName,
+    output: string,
+    private readonly reply: (statement: string, before: number) => McpResult,
+  ) {
+    super(set, undefined, output, () => []);
+  }
+
+  override async answer(name: string, args: JsonValue): Promise<McpResult> {
+    if (name !== SQL_TOOL[this.setName]) return super.answer(name, args);
+    const statement = field(args, 'sql_query') ?? '';
+    const before = this.statements.filter((each) => each === statement).length;
+    this.statements.push(statement);
+    return this.reply(statement, before);
+  }
+}
+
+/** An SQL read whose first answer counts 5000 rows and serves none, and whose next answers `second`. */
+class ForgetfulServer extends WorkaroundServer {
+  constructor(
+    set: SetName,
+    private readonly second: JsonObject,
+  ) {
+    super(set, undefined, '', () => []);
+  }
+
+  override async answer(name: string, args: JsonValue): Promise<McpResult> {
+    if (name !== SQL_TOOL[this.setName]) return super.answer(name, args);
+    const statement = field(args, 'sql_query') ?? '';
+    const again = this.statements.includes(statement);
+    this.statements.push(statement);
+    return ok(again ? this.second : { rows: [], total_rows: 5000 });
   }
 }
 
@@ -1612,7 +1683,7 @@ for (const set of SETS) {
       );
       const statement = server.statements[0] ?? '';
       for (const fragment of [
-        "jobname LIKE 'Z_J%'",
+        "jobname LIKE 'Z#_J%' ESCAPE '#'",
         "strtdate >= '20261214'",
         "status IN ( 'F', 'A' )",
       ]) {
@@ -1664,6 +1735,57 @@ for (const set of SETS) {
       assert.ok(
         source.includes("( ( jobname = 'Z_JOB' AND jobcount = '12345678' ) )"),
       );
+    });
+
+    it('a job asked for by name and count that is not there is missing, on both routes', async () => {
+      const jobs = [
+        { name: 'ZGONE', count: '00000001' },
+        { name: 'Z_JOB', count: '12345678' },
+      ];
+      const expected = [
+        { ...ANSWERED, log: [] },
+        { name: 'ZGONE', count: '00000001', missing: 'no such job' },
+      ];
+      const sql = new WorkaroundServer(
+        set,
+        undefined,
+        'RJL:J0;0\nRJL:END',
+        () => [JOB],
+      );
+      const bySql = answerObject(await runStored(code(), { jobs }, sql));
+      assert.deepEqual(bySql.jobs, expected);
+      const classRun = new WorkaroundServer(
+        set,
+        undefined,
+        [
+          'RJL:H12345678;F;20261214;101010;20261214;101011;DEV;100;Z_JOB',
+          'RJL:J0;0',
+          'RJL:END',
+        ].join('\n'),
+        undefined,
+      );
+      const byClass = answerObject(await runStored(code(), { jobs }, classRun));
+      assert.deepEqual(byClass.jobs, expected);
+      // None found by SQL: still each named, and no class.
+      const none = new WorkaroundServer(set, undefined, '', () => []);
+      const gone = answerObject(
+        await runStored(code(), { jobs: jobs.slice(0, 1), user: 'dev' }, none),
+      );
+      assert.deepEqual(gone.jobs, [
+        {
+          name: 'ZGONE',
+          count: '00000001',
+          missing: 'no such job that meets the other conditions',
+        },
+      ]);
+      assert.deepEqual(classSteps(none), []);
+    });
+
+    it('a _ and a % of a name pattern are themselves where the helper class selects, before any log is read', async () => {
+      const server = new WorkaroundServer(set, undefined, 'RJL:END', undefined);
+      await runStored(code(), { name: 'A_B%#*' }, server);
+      const source = server.sources[0] ?? '';
+      assert.ok(source.includes("jobname LIKE 'A#_B#%##%' ESCAPE '#'"), source);
     });
 
     /** `count` jobs as TBTCO rows, and the helper class's output: each job's log, job 2's `long` characters long. */
@@ -1885,7 +2007,7 @@ for (const set of SETS) {
       shortLines(server);
     });
 
-    it('without it: the helper class selects the headers itself; a BAPI refusal is an error, the class deleted', async () => {
+    it('without it: the helper class selects the headers itself', async () => {
       const server = new WorkaroundServer(
         set,
         undefined,
@@ -1920,16 +2042,124 @@ for (const set of SETS) {
       ]) {
         assert.ok(source.includes(fragment), fragment);
       }
-      const refusing = new WorkaroundServer(
+    });
+
+    it('a BAPI refusal is answered beside the logs that came: a log whose messages did not come says so, one without messages does not', async () => {
+      const headers = [
+        HEADER,
+        { ...HEADER, LOGNUMBER: '00000000000000000043' },
+        {
+          ...HEADER,
+          LOGNUMBER: '00000000000000000044',
+          MSG_CNT_AL: '000000',
+        },
+      ];
+      const server = new WorkaroundServer(
         set,
         undefined,
-        ['RAL:RS&/115 No logs found', 'RAL:END'].join('\n'),
+        [
+          'RAL:RS&/115 No logs found',
+          'RAL:M00000000000000000042;000001;E;ZMSG;001;first',
+          'RAL:M00000000000000000042;000002;E;ZMSG;001;second',
+          'RAL:END',
+        ].join('\n'),
+        () => headers,
+      );
+      const answer = answerObject(
+        await runStored(code(), { object: 'ZOBJ' }, server),
+      );
+      assert.equal(
+        answer.detail_refused,
+        'BAPI_APPLICATIONLOG_GETDETAIL refused: S&/115 No logs found',
+      );
+      assert.deepEqual(
+        objectsOf(answer.logs as JsonValue).map((log) => [
+          log.number,
+          Array.isArray(log.messages) ? log.messages.length : undefined,
+          log.unread,
+        ]),
+        [
+          ['00000000000000000042', 2, undefined],
+          [
+            '00000000000000000043',
+            0,
+            'its header counts 2 messages, 0 were read',
+          ],
+          ['00000000000000000044', 0, undefined],
+        ],
+      );
+      assert.equal(answer.deleted, true);
+    });
+
+    it('a log asked for by its number that is not there is missing, on both routes', async () => {
+      const lognumbers = ['42', '7'];
+      const missing = {
+        number: '00000000000000000007',
+        missing: 'no such application log',
+      };
+      const messages = [
+        'RAL:M00000000000000000042;000001;E;ZMSG;001;first',
+        'RAL:M00000000000000000042;000002;E;ZMSG;001;second',
+        'RAL:END',
+      ];
+      const sql = new WorkaroundServer(
+        set,
+        undefined,
+        messages.join('\n'),
         () => [HEADER],
       );
-      await assert.rejects(
-        runStored(code(), { lognumbers: ['42'] }, refusing),
-        /BAPI_APPLICATIONLOG_GETDETAIL refused: S&\/115 No logs found.*was deleted/,
+      const classRun = new WorkaroundServer(
+        set,
+        undefined,
+        [
+          'RAL:H00000000000000000042;20261214;052036;000002;DEV;ZOBJ;SUB;SE38;ZPROG;EXT;1',
+          ...messages,
+        ].join('\n'),
+        undefined,
       );
+      for (const server of [sql, classRun]) {
+        const answer = answerObject(
+          await runStored(code(), { lognumbers }, server),
+        );
+        const logs = objectsOf(answer.logs as JsonValue);
+        assert.equal(logs.length, 2);
+        assert.equal(logs[0]?.number, '00000000000000000042');
+        assert.deepEqual(logs[1], missing);
+      }
+      assert.ok(
+        sql.statements[0]?.includes(
+          "lognumber IN ( '00000000000000000042', '00000000000000000007' )",
+        ),
+        sql.statements[0],
+      );
+      const none = new WorkaroundServer(set, undefined, '', () => []);
+      const gone = answerObject(
+        await runStored(code(), { lognumbers: ['7'], object: 'ZOBJ' }, none),
+      );
+      assert.deepEqual(gone.logs, [
+        {
+          ...missing,
+          missing: 'no such application log that meets the other conditions',
+        },
+      ]);
+      assert.deepEqual(classSteps(none), []);
+    });
+
+    it('a _ and a % of a pattern are themselves, in SQL and where the helper class selects, before any message is read', async () => {
+      const args = { object: 'ZOBJ', subobject: 'A_B*', external_id: '5%#*' };
+      const sql = new WorkaroundServer(set, undefined, '', () => []);
+      await runStored(code(), args, sql);
+      const classRun = new WorkaroundServer(
+        set,
+        undefined,
+        'RAL:END',
+        undefined,
+      );
+      await runStored(code(), args, classRun);
+      for (const text of [sql.statements[0] ?? '', classRun.sources[0] ?? '']) {
+        assert.ok(text.includes("subobject LIKE 'A#_B%' ESCAPE '#'"), text);
+        assert.ok(text.includes("extnumber LIKE '5#%##%' ESCAPE '#'"), text);
+      }
     });
 
     it('no log found by SQL creates no class; what it cannot take is refused before any call', async () => {
@@ -2079,6 +2309,7 @@ for (const set of SETS) {
         },
         {
           name: 'S2',
+          unread: [`the field list: ${FIELDS_TOOL[set]}: not found`],
           fields: [
             {
               name: 'X',
@@ -2098,6 +2329,7 @@ for (const set of SETS) {
         {
           name: 'ZNONE',
           missing: 'no such table, structure or view, or it is not active',
+          unread: [`the field list: ${FIELDS_TOOL[set]}: not found`],
         },
       ]);
       // The lists on keys of their own, the class on key 0.
@@ -2136,6 +2368,53 @@ for (const set of SETS) {
         step.run,
         step.delete,
       ]);
+    });
+
+    it('the half that failed is named and the good half kept: a list without its catalog, a field whose fixed values were not read', async () => {
+      const withoutCatalog = new WorkaroundServer(
+        set,
+        undefined,
+        'RFD:O0\nRFD:C2\nRFD:END',
+        undefined,
+        { T1: LIST },
+      );
+      const listed = answerObject(
+        await runStored(code(), { objects: ['T1'] }, withoutCatalog),
+      );
+      assert.deepEqual(listed.objects, [
+        {
+          name: 'T1',
+          object_type: 'TABL/DT',
+          description: 'Table',
+          unread: ['the catalog: DDIF_FIELDINFO_GET failed (internal error)'],
+          fields: LIST.fields,
+        },
+      ]);
+      const withoutValues = new WorkaroundServer(
+        set,
+        undefined,
+        OUTPUT.replace('RFD:VA;;EQ;Active & on\nRFD:VB;C;BT;Range', 'RFD:N2'),
+        undefined,
+        { T1: LIST },
+      );
+      const read = answerObject(
+        await runStored(
+          code(),
+          { objects: ['T1', 'S2', 'ZNONE'] },
+          withoutValues,
+        ),
+      );
+      const first = objectsOf(
+        objectOf(objectsOf(read.objects as JsonValue)[0]).fields,
+      );
+      assert.equal(first[0]?.fixed_values_unread, undefined);
+      assert.equal(
+        first[1]?.fixed_values_unread,
+        'DDIF_FIELDINFO_GET failed (internal error)',
+      );
+      assert.equal(first[1]?.fixed_values, undefined);
+      const source = withoutValues.sources[0] ?? '';
+      assert.ok(source.includes('RFD:N{ sy-subrc }'), source);
     });
 
     it('a failed step deletes the class and says so; what it cannot take is refused before any call', async () => {
@@ -2423,7 +2702,9 @@ for (const set of SETS) {
         },
       ]);
       assert.equal(answer.route, 'sql+helper-class');
-      assert.ok(server.statements[0]?.includes("tdname LIKE 'Z_%'"));
+      assert.ok(
+        server.statements[0]?.includes("tdname LIKE 'Z#_%' ESCAPE '#'"),
+      );
       const source = server.sources[0] ?? '';
       assert.ok(source.includes("tdname = 'Z_A1'"));
       assert.equal(source.includes('ZXA1'), false);
@@ -2456,6 +2737,9 @@ for (const set of SETS) {
         (withoutSql.sources[0] ?? '').includes(
           'SELECT tdobject, tdname, tdid, tdspras FROM stxh',
         ),
+      );
+      assert.ok(
+        (withoutSql.sources[0] ?? '').includes("tdname LIKE 'Z#_%' ESCAPE '#'"),
       );
 
       const none = new WorkaroundServer(set, undefined, '', () => []);
@@ -2593,6 +2877,861 @@ for (const set of SETS) {
       assert.ok(source.includes("o~obj_name = 'ZCL_X'"), source);
       assert.equal(source.includes('APPEND'), false, source);
       for (const line of source.split('\n')) assert.ok(line.length <= 255);
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// What the scripts' common parts answer
+
+/** A run of each script that ends in its helper class: args, and the class's output. */
+const CLASS_RUNS: ReadonlyArray<{
+  script: string;
+  args: JsonObject;
+  output: string;
+}> = [
+  {
+    script: 'read-class-enhancement',
+    args: { enhancement: 'ZENH_X' },
+    output: OUTPUT,
+  },
+  {
+    script: 'read-version-history',
+    args: { name: 'ZPACKAGE', type: 'DEVC' },
+    output: 'RVH:V00000;;DEV;20261214;101010\nRVH:END',
+  },
+  {
+    script: 'read-documentation',
+    args: { language: 'E', documents: [{ id: 'DE', object: 'ZX' }] },
+    output: 'RDO:D0;0;A;00007;E\nRDO:L* text\nRDO:END',
+  },
+  {
+    script: 'read-job-logs',
+    args: { name: 'Z_JOB' },
+    output:
+      'RJL:H12345678;F;20261214;101010;20261214;101011;DEV;100;Z_JOB\nRJL:J0;0\nRJL:END',
+  },
+  {
+    script: 'read-application-logs',
+    args: { object: 'ZOBJ' },
+    output:
+      'RAL:H00000000000000000042;20261214;052036;000000;DEV;ZOBJ;SUB;SE38;ZPROG;EXT\nRAL:END',
+  },
+  {
+    script: 'read-field-catalog',
+    args: { objects: ['T1'] },
+    output: 'RFD:O0\nRFD:C0\nRFD:END',
+  },
+  {
+    script: 'read-transport-keys',
+    args: { requests: ['K900001'] },
+    output: 'RTK:HK900001;\nRTK:END',
+  },
+  {
+    script: 'read-sapscript-texts',
+    args: { texts: [{ object: 'TEXT', name: 'ZT', id: 'ST', language: 'E' }] },
+    output: 'RST:X0;TEXT;ST;E;00000000;;ZT\nRST:H\nRST:L* text\nRST:END',
+  },
+];
+
+/** `count` copies of a row, each with its own number in `key`. */
+function numberedRows(
+  count: number,
+  key: string,
+  width: number,
+  row: JsonObject,
+): JsonObject[] {
+  return Array.from({ length: count }, (_, at) => ({
+    ...row,
+    [key]: String(at + 1).padStart(width, '0'),
+  }));
+}
+
+for (const set of SETS) {
+  describe(`workaround/${set}: what was read is answered, and what was not is said`, () => {
+    for (const { script, args, output } of CLASS_RUNS) {
+      it(`${script}: a deletion that fails loses nothing: the result is answered with the class left and why`, async () => {
+        const whole = objectOf(
+          await runStored(
+            codeOf(set, script),
+            args,
+            new WorkaroundServer(set, undefined, output, undefined),
+          ),
+        );
+        const server = new WorkaroundServer(set, 'delete', output, undefined);
+        const answer = objectOf(
+          await runStored(codeOf(set, script), args, server),
+        );
+        const { class_name, deleted, delete_failed, ...result } = answer;
+        const { class_name: gone, deleted: went, ...expected } = whole;
+        assert.equal(went, true);
+        assert.deepEqual(result, expected);
+        assert.equal(deleted, false);
+        assert.equal(
+          delete_failed,
+          `${STEP[set].delete}: locked by another user`,
+        );
+        const created = server.calls.find(
+          (call) => call.name === STEP[set].create,
+        );
+        assert.equal(class_name, field(created?.args ?? null, 'class_name'));
+        assert.notEqual(class_name, gone);
+      });
+    }
+
+    /** A server whose SQL read serves 2 rows at most, whatever SAP counts. */
+    const short = (
+      output: string,
+      rowsOf: (statement: string) => JsonObject[],
+    ) => new WorkaroundServer(set, undefined, output, rowsOf, {}, 2);
+
+    it('read-job-logs and read-application-logs: what is asked for twice is selected once', async () => {
+      const jobs = new WorkaroundServer(set, undefined, '', () => []);
+      const job = { name: 'Z_JOB', count: '12345678' };
+      const gone = objectOf(
+        await runStored(
+          codeOf(set, 'read-job-logs'),
+          { jobs: [job, { ...job }] },
+          jobs,
+        ),
+      );
+      assert.equal(objectsOf(gone.jobs).length, 1);
+      assert.equal(
+        (jobs.statements[0] ?? '').split("jobname = 'Z_JOB'").length - 1,
+        1,
+      );
+      const logs = new WorkaroundServer(set, undefined, '', () => []);
+      const missing = objectOf(
+        await runStored(
+          codeOf(set, 'read-application-logs'),
+          { lognumbers: ['42', '0042'] },
+          logs,
+        ),
+      );
+      assert.equal(objectsOf(missing.logs).length, 1);
+      assert.ok(
+        logs.statements[0]?.includes("lognumber IN ( '00000000000000000042' )"),
+        logs.statements[0],
+      );
+    });
+
+    it('read-sapscript-texts: the escape character in a pattern is itself too', async () => {
+      const server = new WorkaroundServer(set, undefined, '', () => []);
+      await runStored(
+        codeOf(set, 'read-sapscript-texts'),
+        { texts: [{ object: 'TEXT', name: 'A#_*', id: 'ST' }] },
+        server,
+      );
+      assert.ok(
+        server.statements[0]?.includes("tdname LIKE 'A###_%' ESCAPE '#'"),
+        server.statements[0],
+      );
+    });
+
+    it('read-sapscript-texts: a text asked for twice is read once, another language of it on its own', async () => {
+      const server = new WorkaroundServer(set, undefined, 'RST:END', undefined);
+      const text = { object: 'TEXT', name: 'ZT', id: 'ST', language: 'E' };
+      await runStored(
+        codeOf(set, 'read-sapscript-texts'),
+        {
+          texts: [
+            text,
+            { ...text, object: 'text', language: 'e' },
+            { ...text, language: 'D' },
+          ],
+        },
+        server,
+      );
+      const source = server.sources[0] ?? '';
+      assert.equal(source.split(' ) TO texts.').length - 1, 2, source);
+    });
+
+    it('read-documentation: a document asked for twice, by its name or as a message, is read once', async () => {
+      const server = new WorkaroundServer(
+        set,
+        undefined,
+        'RDO:D0;4;;00000;\nRDO:D1;4;;00000;\nRDO:END',
+        undefined,
+      );
+      const answer = objectOf(
+        await runStored(
+          codeOf(set, 'read-documentation'),
+          {
+            language: 'E',
+            documents: [
+              { id: 'NA', object: 'SY002' },
+              { id: 'na', object: 'sy002', language: 'e' },
+              { id: 'NA', object: 'SY002', language: 'D' },
+            ],
+            messages: [{ class: 'SY', number: 2 }],
+          },
+          server,
+        ),
+      );
+      assert.deepEqual(
+        objectsOf(answer.documents).map((document) => document.language),
+        ['E', 'D'],
+      );
+      const source = server.sources[0] ?? '';
+      assert.equal(source.split("CALL FUNCTION 'DOCU_GET'").length - 1, 2);
+    });
+
+    it('read-transport-keys: the header read asks for the requested numbers alone, in SQL and in the helper class', async () => {
+      const args = { requests: ['K900001', 'K900002', 'k900001'] };
+      const sql = new WorkaroundServer(set, undefined, '', () => []);
+      await runStored(codeOf(set, 'read-transport-keys'), args, sql);
+      assert.ok(
+        sql.statements.includes(
+          "SELECT trkorr, strkorr FROM e070 WHERE trkorr IN ( 'K900001', 'K900002' )",
+        ),
+        JSON.stringify(sql.statements),
+      );
+      const classRun = new WorkaroundServer(
+        set,
+        undefined,
+        'RTK:END',
+        undefined,
+      );
+      await runStored(codeOf(set, 'read-transport-keys'), args, classRun);
+      const source = classRun.sources[0] ?? '';
+      const header = source.slice(0, source.indexOf('LOOP AT headers'));
+      assert.ok(header.includes('WHERE trkorr IN ('), header);
+      assert.equal(header.includes('strkorr IN ('), false, header);
+      // The keys are still read with those of the requests' tasks.
+      assert.ok(source.includes(') OR h~strkorr IN ('), source);
+    });
+
+    it('read-documentation: lines fewer than SAP counts are said as incomplete, in the answer and in the document', async () => {
+      const key = { ID: 'DE', OBJECT: 'ZX', LANGU: 'E', TYP: 'E' };
+      const server = short('', (statement) =>
+        statement.startsWith('SELECT h~id')
+          ? numberedRows(21, 'LINE', 6, {
+              ...key,
+              DOKVERSION: '0001',
+              DOKFORMAT: '*',
+              DOKTEXT: 'text',
+            })
+          : [{ ...key, DOKVERSION: '0001', DOKSTATE: 'A' }],
+      );
+      const args = { language: 'E', documents: [{ id: 'DE', object: 'ZX' }] };
+      const answer = objectOf(
+        await runStored(codeOf(set, 'read-documentation'), args, server),
+      );
+      const said =
+        'the text lines (DOKTL): 2 of the 21 rows SAP counts were read';
+      assert.deepEqual(answer.incomplete, [said]);
+      const document = objectsOf(answer.documents)[0];
+      assert.equal(document?.incomplete, said);
+      assert.deepEqual(document?.lines, ['*  text', '*  text']);
+      // Asked for 20, then for the 21 counted; not again.
+      assert.deepEqual(
+        server.calls
+          .filter(
+            (call) =>
+              call.name === SQL_TOOL[set] &&
+              (field(call.args, 'sql_query') ?? '').startsWith('SELECT h~id'),
+          )
+          .map((call) =>
+            count(call.args, set === 'core' ? 'row_number' : 'max_rows'),
+          ),
+        [20, 21],
+      );
+      const index = objectOf(
+        storedJson(
+          server,
+          [...server.resources.entries()].find(([, resource]) =>
+            (resource.description ?? '').includes('the index of'),
+          )?.[0],
+        ),
+      );
+      assert.ok(
+        String(objectsOf(index.units)[0]?.holds).includes('incomplete'),
+        String(objectsOf(index.units)[0]?.holds),
+      );
+    });
+
+    it('read-documentation: a document not among the versions read is not said to be none', async () => {
+      const server = short('', (statement) =>
+        statement.startsWith('SELECT h~id')
+          ? []
+          : numberedRows(3, 'DOKVERSION', 4, {
+              ID: 'DE',
+              OBJECT: 'ZX',
+              LANGU: 'E',
+              TYP: 'E',
+              DOKSTATE: 'A',
+            }),
+      );
+      const answer = objectOf(
+        await runStored(
+          codeOf(set, 'read-documentation'),
+          { language: 'E', documents: [{ id: 'DE', object: 'ZOTHER' }] },
+          server,
+        ),
+      );
+      const said =
+        'the documents (DOKHL): 2 of the 3 rows SAP counts were read';
+      assert.deepEqual(answer.incomplete, [said]);
+      assert.equal(
+        objectsOf(answer.documents)[0]?.missing,
+        `not found, but ${said}`,
+      );
+    });
+
+    it('read-documentation: the version read may not be the newest, nor a state the last, where the versions were not all read', async () => {
+      for (const state of ['A', 'N']) {
+        const key = { ID: 'DE', OBJECT: 'ZX', LANGU: 'E', TYP: 'E' };
+        const server = short('', (statement) =>
+          statement.startsWith('SELECT h~id')
+            ? []
+            : numberedRows(3, 'DOKVERSION', 4, { ...key, DOKSTATE: state }),
+        );
+        const answer = objectOf(
+          await runStored(
+            codeOf(set, 'read-documentation'),
+            { language: 'E', documents: [{ id: 'DE', object: 'ZX' }] },
+            server,
+          ),
+        );
+        const said =
+          'the documents (DOKHL): 2 of the 3 rows SAP counts were read';
+        const document = objectsOf(answer.documents)[0];
+        if (state === 'A') {
+          assert.equal(
+            document?.incomplete,
+            `the newest active version could not be established; ${said}`,
+          );
+        } else {
+          assert.equal(
+            document?.missing,
+            `no active version among those read: the newest, 2, has the state N; ${said}`,
+          );
+        }
+      }
+    });
+
+    it('read-transport-keys: keys fewer than SAP counts are said as incomplete, in the answer and in the request', async () => {
+      const server = short('', (statement) =>
+        statement.startsWith('SELECT trkorr')
+          ? [{ TRKORR: 'K900001', STRKORR: '' }]
+          : numberedRows(30, 'AS4POS', 6, {
+              TRKORR: 'K900001',
+              STRKORR: '',
+              TABKEY: '100',
+            }),
+      );
+      const answer = objectOf(
+        await runStored(
+          codeOf(set, 'read-transport-keys'),
+          { requests: ['K900001'] },
+          server,
+        ),
+      );
+      const said = 'the keys (E071K): 2 of the 30 rows SAP counts were read';
+      assert.deepEqual(answer.incomplete, [said]);
+      const request = objectsOf(answer.requests)[0];
+      assert.equal(request?.incomplete, said);
+      assert.equal(objectsOf(request?.keys).length, 2);
+    });
+
+    it('read-transport-keys: a request not among the rows read is not said to be none', async () => {
+      const server = short('', (statement) =>
+        statement.startsWith('SELECT trkorr')
+          ? numberedRows(3, 'TRKORR', 7, { STRKORR: '' })
+          : [],
+      );
+      const answer = objectOf(
+        await runStored(
+          codeOf(set, 'read-transport-keys'),
+          { requests: ['K900001'] },
+          server,
+        ),
+      );
+      const said = 'the requests (E070): 2 of the 3 rows SAP counts were read';
+      assert.deepEqual(objectsOf(answer.requests)[0], {
+        request: 'K900001',
+        keys: [],
+        incomplete: `the request itself was not among the rows read; ${said}`,
+      });
+      assert.deepEqual(answer.incomplete, [said]);
+    });
+
+    it('read-job-logs: jobs fewer than SAP counts are said as incomplete, and one asked for is not said to be none', async () => {
+      const server = short('RJL:J0;0\nRJL:J1;0\nRJL:END', () =>
+        numberedRows(5, 'JOBCOUNT', 8, { JOBNAME: 'Z_JOB', STATUS: 'F' }),
+      );
+      const answer = objectOf(
+        await runStored(
+          codeOf(set, 'read-job-logs'),
+          { jobs: [{ name: 'ZGONE', count: '00000009' }] },
+          server,
+        ),
+      );
+      const said = 'the jobs (TBTCO): 2 of the 5 rows SAP counts were read';
+      assert.deepEqual(answer.incomplete, [said]);
+      const jobs = objectsOf(answer.jobs);
+      assert.equal(jobs.length, 3);
+      assert.equal(jobs[2]?.missing, `not found, but ${said}`);
+      assert.equal(answer.route, 'sql+helper-class');
+    });
+
+    it('read-application-logs: headers fewer than SAP counts are said as incomplete, also when none was served', async () => {
+      const server = new WorkaroundServer(
+        set,
+        undefined,
+        '',
+        () => [{ LOGNUMBER: '1' }, { LOGNUMBER: '2' }],
+        {},
+        0,
+      );
+      const answer = objectOf(
+        await runStored(
+          codeOf(set, 'read-application-logs'),
+          { lognumbers: ['7'] },
+          server,
+        ),
+      );
+      const said =
+        'the log headers (BALHDR): 0 of the 2 rows SAP counts were read';
+      assert.deepEqual(answer.incomplete, [said]);
+      assert.equal(
+        objectsOf(answer.logs)[0]?.missing,
+        `not found, but ${said}`,
+      );
+    });
+
+    it('read-sapscript-texts: headers fewer than SAP counts are said as incomplete, and one asked for is not said to be none', async () => {
+      const server = short('RST:END', () =>
+        numberedRows(4, 'TDNAME', 3, {
+          TDOBJECT: 'TEXT',
+          TDID: 'ST',
+          TDSPRAS: 'E',
+        }),
+      );
+      const answer = objectOf(
+        await runStored(
+          codeOf(set, 'read-sapscript-texts'),
+          {
+            texts: [
+              { object: 'TEXT', name: '0*', id: 'ST' },
+              { object: 'TEXT', name: 'ZGONE', id: 'ST', language: 'E' },
+            ],
+          },
+          server,
+        ),
+      );
+      const said =
+        'the text headers (STXH): 2 of the 4 rows SAP counts were read';
+      assert.deepEqual(answer.incomplete, [said]);
+      assert.equal(
+        objectsOf(answer.texts)[0]?.missing,
+        `not found, but ${said}`,
+      );
+    });
+
+    it('read-class-enhancement: enhancements fewer than SAP counts are said as incomplete, and none served is not said to be none', async () => {
+      const rows = [{ ENHNAME: 'ZENH_X' }, { ENHNAME: 'ZENH_Y' }];
+      for (const most of [1, 0]) {
+        const server = new WorkaroundServer(
+          set,
+          undefined,
+          OUTPUT,
+          () => rows,
+          {},
+          most,
+        );
+        const answer = objectOf(
+          await runStored(
+            codeOf(set, 'read-class-enhancement'),
+            { class: 'ZCL_X' },
+            server,
+          ),
+        );
+        assert.deepEqual(answer.incomplete, [
+          `the class's enhancements (ENHOBJ): ${most} of the 2 rows SAP counts were read`,
+        ]);
+        assert.equal(answer.note, undefined);
+        assert.equal(objectsOf(answer.includes).length, most === 0 ? 0 : 3);
+      }
+    });
+
+    it('a count SAP gave holds over a second read that counts less or not at all, in every script that reads SQL', async () => {
+      const cases: ReadonlyArray<readonly [string, JsonObject]> = [
+        ['read-application-logs', { lognumbers: ['7'] }],
+        ['read-class-enhancement', { class: 'ZCL_X' }],
+        [
+          'read-documentation',
+          { language: 'E', documents: [{ id: 'DE', object: 'ZX' }] },
+        ],
+        ['read-job-logs', { jobs: [{ name: 'Z_JOB', count: '12345678' }] }],
+        [
+          'read-sapscript-texts',
+          { texts: [{ object: 'TEXT', name: 'Z*', id: 'ST' }] },
+        ],
+        ['read-transport-keys', { requests: ['K900001'] }],
+      ];
+      for (const [script, args] of cases) {
+        for (const second of [{ rows: [] }, { rows: [], total_rows: 0 }]) {
+          const server = new ForgetfulServer(set, second);
+          const answer = objectOf(
+            await runStored(codeOf(set, script), args, server),
+          );
+          const said = JSON.stringify(answer.incomplete);
+          assert.ok(
+            said?.includes('0 of the 5000 rows SAP counts were read'),
+            `${script}: ${said}`,
+          );
+        }
+      }
+    });
+
+    it('a quote in a name that SQL found is doubled in the helper class', async () => {
+      const cases: ReadonlyArray<
+        readonly [string, JsonObject, JsonObject, string, string]
+      > = [
+        [
+          'read-sapscript-texts',
+          { texts: [{ object: 'TEXT', name: 'Z*', id: 'ST' }] },
+          { TDOBJECT: 'TEXT', TDNAME: "ZO'NEIL", TDID: 'ST', TDSPRAS: 'E' },
+          'RST:X0;TEXT;ST;E;;;ZNAME\nRST:END',
+          "tdname = 'ZO''NEIL'",
+        ],
+        [
+          'read-job-logs',
+          { name: 'Z*' },
+          { JOBNAME: "Z'JOB", JOBCOUNT: '12345678', STATUS: 'F' },
+          'RJL:J0;0\nRJL:END',
+          "jobname = 'Z''JOB'",
+        ],
+        [
+          'read-class-enhancement',
+          { class: 'ZCL_X' },
+          { ENHNAME: "ZENH'X" },
+          OUTPUT,
+          "APPEND 'ZENH''X' TO enhancements.",
+        ],
+      ];
+      for (const [script, args, row, output, written] of cases) {
+        const server = new WorkaroundServer(set, undefined, output, () => [
+          row,
+        ]);
+        await runStored(codeOf(set, script), args, server);
+        const source = server.sources[0] ?? '';
+        assert.ok(source.includes(written), `${script}:\n${source}`);
+      }
+    });
+
+    it('read-transport-keys: keys that came without their request’s row are answered, and it is said', async () => {
+      const server = short('', (statement) =>
+        statement.startsWith('SELECT trkorr')
+          ? numberedRows(3, 'TRKORR', 7, { STRKORR: '' })
+          : [
+              {
+                TRKORR: 'K900002',
+                STRKORR: 'K900001',
+                AS4POS: '1',
+                TABKEY: '100',
+              },
+            ],
+      );
+      const answer = objectOf(
+        await runStored(
+          codeOf(set, 'read-transport-keys'),
+          { requests: ['K900001'] },
+          server,
+        ),
+      );
+      const request = objectsOf(answer.requests)[0];
+      assert.equal(request?.missing, undefined);
+      assert.deepEqual(
+        objectsOf(request?.keys).map((key) => [key.task, key.key]),
+        [['K900002', '100']],
+      );
+      assert.equal(
+        request?.incomplete,
+        'the request itself was not among the rows read; the requests (E070): 2 of the 3 rows SAP counts were read',
+      );
+    });
+
+    it('read-documentation: lines that came without their header are answered, the newest version said not established', async () => {
+      const key = { ID: 'DE', OBJECT: 'ZX', LANGU: 'E', TYP: 'E' };
+      const line = { ...key, LINE: '1', DOKFORMAT: '*' };
+      for (const headers of ['none', 'inactive', 'older']) {
+        const server = short('', (statement) => {
+          if (statement.startsWith('SELECT h~id')) {
+            return [
+              { ...line, DOKVERSION: '0004', DOKTEXT: 'older' },
+              { ...line, DOKVERSION: '0005', DOKTEXT: 'newer' },
+            ];
+          }
+          if (headers === 'none') {
+            return numberedRows(3, 'DOKVERSION', 4, {
+              ...key,
+              OBJECT: 'ZY',
+              DOKSTATE: 'A',
+            });
+          }
+          const state = headers === 'inactive' ? 'N' : 'A';
+          return [
+            { ...key, DOKVERSION: '0004', DOKSTATE: state },
+            { ...key, DOKVERSION: '0003', DOKSTATE: state },
+            { ...key, DOKVERSION: '0005', DOKSTATE: 'A' },
+          ];
+        });
+        const answer = objectOf(
+          await runStored(
+            codeOf(set, 'read-documentation'),
+            { language: 'E', documents: [{ id: 'DE', object: 'ZX' }] },
+            server,
+          ),
+        );
+        assert.deepEqual(
+          objectsOf(answer.documents)[0],
+          {
+            id: 'DE',
+            object: 'ZX',
+            language: 'E',
+            type: 'E',
+            version: 5,
+            lines: ['*  newer'],
+            incomplete:
+              'the newest active version could not be established; the documents (DOKHL): 2 of the 3 rows SAP counts were read',
+          },
+          headers,
+        );
+      }
+    });
+
+    it('read-documentation: a message and the same document named with type E are one DOCU_GET, both answered', async () => {
+      const server = new WorkaroundServer(
+        set,
+        undefined,
+        'RDO:D0;0;A;00002;E\nRDO:L* text\nRDO:D1;4;;00000;\nRDO:END',
+        undefined,
+      );
+      const answer = objectOf(
+        await runStored(
+          codeOf(set, 'read-documentation'),
+          {
+            language: 'E',
+            documents: [
+              { id: 'NA', object: 'ZMSG001', type: 'E' },
+              { id: 'NA', object: 'ZMSG001', type: 'T' },
+            ],
+            messages: [{ class: 'ZMSG', number: 1 }],
+          },
+          server,
+        ),
+      );
+      const source = server.sources[0] ?? '';
+      assert.equal(source.split("CALL FUNCTION 'DOCU_GET'").length - 1, 2);
+      assert.deepEqual(
+        objectsOf(answer.documents).map((document) => [
+          document.object,
+          document.lines === undefined,
+        ]),
+        [
+          ['ZMSG001', false],
+          ['ZMSG001', true],
+          ['ZMSG001', false],
+        ],
+      );
+    });
+
+    it('rows a first read brought are kept where the second is refused or shorter, in every script that reads SQL', async () => {
+      const key = { ID: 'DE', OBJECT: 'ZX', LANGU: 'E', TYP: 'E' };
+      const cases: ReadonlyArray<
+        readonly [
+          string,
+          JsonObject,
+          JsonObject,
+          string,
+          (answer: JsonObject) => boolean,
+        ]
+      > = [
+        [
+          'read-application-logs',
+          { lognumbers: ['7'] },
+          { LOGNUMBER: '00000000000000000007' },
+          'RAL:END',
+          (answer) => objectsOf(answer.logs)[0]?.missing === undefined,
+        ],
+        [
+          'read-class-enhancement',
+          { class: 'ZCL_X' },
+          { ENHNAME: 'ZENH_X' },
+          OUTPUT,
+          (answer) => objectsOf(answer.includes).length === 3,
+        ],
+        [
+          'read-documentation',
+          { language: 'E', documents: [{ id: 'DE', object: 'ZX' }] },
+          {
+            ...key,
+            DOKVERSION: '0001',
+            DOKSTATE: 'A',
+            LINE: '1',
+            DOKFORMAT: '*',
+            DOKTEXT: 'text',
+          },
+          '',
+          (answer) =>
+            listOf(objectsOf(answer.documents)[0] ?? {}, 'lines').length > 0,
+        ],
+        [
+          'read-job-logs',
+          { jobs: [{ name: 'Z_JOB', count: '12345678' }] },
+          { JOBNAME: 'Z_JOB', JOBCOUNT: '12345678', STATUS: 'F' },
+          'RJL:J0;0\nRJL:END',
+          (answer) => objectsOf(answer.jobs)[0]?.status !== undefined,
+        ],
+        [
+          'read-sapscript-texts',
+          { texts: [{ object: 'TEXT', name: 'Z*', id: 'ST' }] },
+          { TDOBJECT: 'TEXT', TDNAME: 'ZT', TDID: 'ST', TDSPRAS: 'E' },
+          'RST:X0;TEXT;ST;E;;;ZT\nRST:END',
+          (answer) => objectsOf(answer.texts)[0]?.name === 'ZT',
+        ],
+        [
+          'read-transport-keys',
+          { requests: ['K900001'] },
+          { TRKORR: 'K900001', STRKORR: '', AS4POS: '1', TABKEY: '100' },
+          '',
+          (answer) => objectsOf(objectsOf(answer.requests)[0]?.keys).length > 0,
+        ],
+      ];
+      for (const [script, args, row, output, kept] of cases) {
+        for (const counted of [true, false]) {
+          for (const second of [
+            refused('no more'),
+            ok({ rows: [] }),
+            ok({ rows: [], total_rows: 0 }),
+          ]) {
+            // As many rows as were asked for, so a second read follows.
+            const server = new ReplyingServer(set, output, (_, before) =>
+              before > 0
+                ? second
+                : ok({
+                    rows: Array.from({ length: 20 }, () => row),
+                    ...(counted ? { total_rows: 5000 } : {}),
+                  }),
+            );
+            const answer = objectOf(
+              await runStored(codeOf(set, script), args, server),
+            );
+            const label = `${script}, counted ${counted}, ${JSON.stringify(second)}`;
+            assert.ok(kept(answer), `${label}: ${JSON.stringify(answer)}`);
+            const said = JSON.stringify(answer.incomplete) ?? '';
+            assert.ok(
+              said.includes(
+                counted
+                  ? '20 of the 5000 rows SAP counts were read'
+                  : 'only the first 20 rows were read',
+              ),
+              `${label}: ${said}`,
+            );
+            assert.equal(said.includes('no more'), second.isError === true);
+          }
+        }
+      }
+    });
+
+    it('read-transport-keys: keys that came are answered where the read of the requests was refused, which is said', async () => {
+      const server = new ReplyingServer(set, 'RTK:END', (statement) =>
+        statement.startsWith('SELECT trkorr')
+          ? refused('no authorization for E070')
+          : ok({
+              rows: [
+                {
+                  TRKORR: 'K900001',
+                  STRKORR: '',
+                  AS4POS: '1',
+                  TABKEY: '100',
+                },
+              ],
+              total_rows: 1,
+            }),
+      );
+      const answer = objectOf(
+        await runStored(
+          codeOf(set, 'read-transport-keys'),
+          { requests: ['K900001'] },
+          server,
+        ),
+      );
+      assert.equal(answer.route, 'sql');
+      assert.equal(server.sources.length, 0);
+      const said =
+        'the requests (E070): the read was refused: no authorization for E070';
+      assert.deepEqual(answer.incomplete, [said]);
+      const request = objectsOf(answer.requests)[0];
+      assert.equal(objectsOf(request?.keys)[0]?.key, '100');
+      assert.equal(
+        request?.incomplete,
+        `the request itself was not among the rows read; ${said}`,
+      );
+    });
+
+    it('read-documentation: text that came is answered where the read of the headers was refused, which is said', async () => {
+      const server = new ReplyingServer(set, 'RDO:END', (statement) =>
+        statement.startsWith('SELECT h~id')
+          ? ok({
+              rows: [
+                {
+                  ID: 'DE',
+                  OBJECT: 'ZX',
+                  LANGU: 'E',
+                  TYP: 'E',
+                  DOKVERSION: '0002',
+                  LINE: '1',
+                  DOKFORMAT: '*',
+                  DOKTEXT: 'text',
+                },
+              ],
+              total_rows: 1,
+            })
+          : refused('no authorization for DOKHL'),
+      );
+      const answer = objectOf(
+        await runStored(
+          codeOf(set, 'read-documentation'),
+          { language: 'E', documents: [{ id: 'DE', object: 'ZX' }] },
+          server,
+        ),
+      );
+      assert.equal(answer.route, 'sql');
+      const said =
+        'the documents (DOKHL): the read was refused: no authorization for DOKHL';
+      assert.deepEqual(answer.incomplete, [said]);
+      const document = objectsOf(answer.documents)[0];
+      assert.deepEqual(document?.lines, ['*  text']);
+      assert.equal(
+        document?.incomplete,
+        `the newest active version could not be established; ${said}`,
+      );
+    });
+
+    it('where the read of the headers was refused and nothing else came, the helper class reads', async () => {
+      const cases: ReadonlyArray<readonly [string, JsonObject, string]> = [
+        ['read-transport-keys', { requests: ['K900001'] }, 'RTK:END'],
+        [
+          'read-documentation',
+          { language: 'E', documents: [{ id: 'DE', object: 'ZX' }] },
+          'RDO:D0;4;;00000;\nRDO:END',
+        ],
+      ];
+      for (const [script, args, output] of cases) {
+        const server = new ReplyingServer(set, output, (statement) =>
+          statement.startsWith('SELECT trkorr') ||
+          statement.startsWith('SELECT id')
+            ? refused('no')
+            : ok({ rows: [], total_rows: 0 }),
+        );
+        const answer = objectOf(
+          await runStored(codeOf(set, script), args, server),
+        );
+        assert.equal(answer.route, 'helper-class', script);
+      }
     });
   });
 }

@@ -171,4 +171,3 @@ After both lines are merged. **Files:** create `guides/src/useCases/own.ts`; `ty
 
 ## Final
 - [ ] Whole-branch review, Codex review, full test run, `test:check`, `lint:check`, speed gate, install of the packed release.
-- [ ] The bench on the final build, before the release (owner): the same tasks on one agent, ours by tools with the profile, by a ready script, by writing a script and by running it (the last two measured apart), against ARC-1 and Vibing Steampunk; completeness of the goal, tokens, time, and why the tokens went. Its plan is in the bench repository. Run on the owner's word.

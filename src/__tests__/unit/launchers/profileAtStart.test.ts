@@ -8,8 +8,8 @@
  * (with the operation prompts beside them under `--tool-prompts=on`, each
  * where the profile serves its tools: no write prompt under
  * `analysis`, which grants reads alone). An
- * unknown profile, a custom one named like a shipped one, one that
- * leaves the set no tool, and any faulty entry of the config file's
+ * unknown profile, a custom one named like a shipped one, one none of
+ * whose tools this launch serves, and any faulty entry of the config file's
  * profiles stop the start, naming the profile. The
  * instructions name no run and no library where the model is served no
  * run tool, and under a profile they start from its index of use cases.

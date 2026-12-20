@@ -458,6 +458,8 @@ async function developmentArg(root) {
 
 // ---- the targets ------------------------------------------------------------
 
+const gaps = [];
+
 /** The types where-used is asked for, by what a caller names. */
 const TARGET_TYPES = { CLAS: 'CLAS/OC', INTF: 'INTF/OI', PROG: 'PROG/P', FUNC: 'FUGR/FF' };
 
@@ -495,24 +497,42 @@ if (args.index !== undefined) {
     }
   });
 } else {
+  // A function module named without its group holds its place until its group is found.
   const unresolved = [];
+  const wanted = [];
   for (const given of args.targets) {
     const type = TARGET_TYPES[String(given.type).toUpperCase()] ?? String(given.type).toUpperCase();
     const name = String(given.name).toUpperCase();
     if (type === 'FUGR/FF' && !name.includes('|')) {
       if (given.group !== undefined) {
-        roots.push({ object_type: type, object_name: `${String(given.group).toUpperCase()}|${name}` });
-      } else unresolved.push(name);
+        wanted.push({ object_type: type, object_name: `${String(given.group).toUpperCase()}|${name}` });
+      } else {
+        unresolved.push({ at: wanted.length, name });
+        wanted.push(undefined);
+      }
     } else {
-      roots.push({ object_type: type, object_name: name });
+      wanted.push({ object_type: type, object_name: name });
     }
   }
-  for (const answer of await resolveAll(unresolved.map((name) => ({ how: 'function', name })))) {
+  const resolved = await resolveAll(unresolved.map(({ name }) => ({ how: 'function', name })));
+  resolved.forEach((answer, at) => {
+    const { name } = answer.wanted;
     if (answer.target === undefined) {
-      throw new Error(`${answer.wanted.name}: ${answer.failed ?? 'no function module of that name was found'}`);
+      // One module not found is its own gap: the other targets are searched.
+      gaps.push({ target: `FUGR/FF ${name}`, code: 'target_not_found', message: answer.failed ?? 'no function module of that name was found' });
+    } else {
+      wanted[unresolved[at].at] = { object_type: 'FUGR/FF', object_name: `${answer.target.name}|${name}` };
     }
-    roots.push({ object_type: 'FUGR/FF', object_name: `${answer.target.name}|${answer.wanted.name}` });
+  });
+  roots.push(...wanted.filter((target) => target !== undefined));
+  if (roots.length === 0 && gaps.length > 0) {
+    throw new Error(gaps.map((gap) => `${gap.target}: ${gap.message}`).join('; '));
   }
+}
+// A target given twice is one: its users are asked and counted once.
+const distinct = new Map(roots.map((target) => [targetKey(target), target]));
+roots.splice(0, roots.length, ...distinct.values());
+if (args.index === undefined) {
   const [first] = roots;
   label =
     first === undefined
@@ -549,9 +569,14 @@ if (args.development !== undefined) {
   }
 }
 
+/** The group of a function module among the users: from its URI, else its parent where that is a function group. */
+function groupOfUser(item) {
+  return groupOf(item) ?? (item.parent?.object_type === 'FUGR/F' ? item.parent.object_name : undefined);
+}
+
 /** Whether a user of an answer is inside the development: a function module by its group. */
 function userInside(item) {
-  const group = item.object_type === 'FUGR/FF' ? (item.parent_name ?? item.parent?.object_name ?? groupOf(item)) : undefined;
+  const group = item.object_type === 'FUGR/FF' ? groupOfUser(item) : undefined;
   return inside(development, {
     type: group === undefined ? item.object_type : 'FUGR/F',
     name: String(group ?? item.object_name).toUpperCase(),
@@ -564,7 +589,7 @@ function userInside(item) {
 /** A user of an answer as a where-used target: a function module as GROUP|FM. */
 function asTarget(item) {
   if (item.object_type === 'FUGR/FF') {
-    const group = item.parent_name ?? item.parent?.object_name ?? groupOf(item);
+    const group = groupOfUser(item);
     return group === undefined ? undefined : { object_type: 'FUGR/FF', object_name: `${String(group).toUpperCase()}|${item.object_name}` };
   }
   return { object_type: item.object_type, object_name: item.object_name };
@@ -580,9 +605,52 @@ function placeOfSnippet(uri) {
   return { include: text.slice(0, hash), line: Number.isInteger(line) ? line : null };
 }
 
+/**
+ * How many usages one call asks the lines of. Measured on premise
+ * (2026-12-20, 283 usages of one include over 16 sessions): all in one request
+ * 136 s; packs of 18: 24 s, of 9: 21 s, of 6: 17.5 s, of 4: 16 s, of 1: 19 s.
+ */
+const USAGES_PER_CALL = 4;
+
+/**
+ * The lines of `usages` (a list's items), asked by their identifiers, each
+ * once, in packs on keys 0..parallel-1: a map identifier → { snippets }, or
+ * { failed } for each usage of a pack whose call failed.
+ */
+async function linesOf(usages) {
+  const identifiers = [...new Set(usages.map((item) => item.object_identifier).filter((identifier) => identifier))];
+  const packs = [];
+  for (let at = 0; at < identifiers.length; at += USAGES_PER_CALL) {
+    packs.push(identifiers.slice(at, at + USAGES_PER_CALL));
+  }
+  const lines = new Map();
+  await inLanes(packs, async (pack, key) => {
+    try {
+      const found = await call(
+        'GetWhereUsed',
+        { object_identifiers: pack, detail: 'full' },
+        key,
+      );
+      for (const item of found.queries[0].items) lines.set(item.object_identifier, { snippets: item.snippets });
+    } catch (error) {
+      for (const identifier of pack) lines.set(identifier, { failed: String(error?.message ?? error) });
+    }
+  });
+  return lines;
+}
+
+/** Why a usage of the list has no line: undefined where it has one. */
+function noLineOf(item, lines) {
+  if (!item.object_identifier) return { code: 'line_absent', message: 'SAP gave the usage no identifier to ask its line by' };
+  const found = lines.get(item.object_identifier);
+  if (found?.failed !== undefined) return { code: 'lines_failed', message: found.failed };
+  if (found?.snippets === undefined) return { code: 'line_absent', message: 'SAP left the usage out of its line answer, asked alone too' };
+  if (found.snippets.length === 0) return { code: 'line_absent', message: 'SAP answered the usage with no line (a usage not in code has none)' };
+  return undefined;
+}
+
 const nodes = new Map();
 const edges = [];
-const gaps = [];
 const byDepth = [];
 const visited = new Set();
 for (const root of roots) {
@@ -604,8 +672,15 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
   // objects is one ADT batch, and SAP answers its parts one after another;
   // so the targets go in balanced groups, one call per group, the groups side
   // by side on the keys 0..parallel-1 — as many groups as keys, no more than
-  // targets. A group's call that fails is a gap for each of its targets.
-  const groups = balancedGroups(level, Math.min(parallel, level.length));
+  // targets. A group's call that fails is a gap for each of its targets. A
+  // function module goes alone: the tool refuses a whole call for one module
+  // that is missing or in another group.
+  const modules = level.filter((target) => target.object_type === 'FUGR/FF');
+  const others = level.filter((target) => target.object_type !== 'FUGR/FF');
+  const groups = [
+    ...(others.length === 0 ? [] : balancedGroups(others, Math.min(parallel, others.length))),
+    ...modules.map((target) => [target]),
+  ];
   const answered = await inLanes(groups, async (group, key) => {
     try {
       const found = await call(
@@ -618,45 +693,45 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
       return { failed: String(error?.message ?? error) };
     }
   });
-  const queried = [];
+  const queryOf = new Map();
   groups.forEach((group, at) => {
     const found = answered[at];
     if (found.failed !== undefined) {
       for (const target of group) gaps.push({ target: targetKey(target), code: 'where_used_failed', message: found.failed });
       return;
     }
-    found.queries.forEach((query, inGroup) => queried.push({ target: group[inGroup], query }));
+    found.queries.forEach((query, inGroup) => queryOf.set(group[inGroup], query));
   });
+  // In the targets' order, whatever call read each.
+  const queried = level.filter((target) => queryOf.has(target)).map((target) => ({ target, query: queryOf.get(target) }));
   const pairs = [];
   for (const { target, query } of queried) {
     for (const error of query.errors ?? []) {
       gaps.push({ target: targetKey(target), code: error.code, message: error.message });
     }
-    const seen = new Set();
+    const { references_sap: counted, references_returned: returned } = query.totals;
+    if (counted > returned) {
+      gaps.push({ target: targetKey(target), code: 'usages_missing', message: `SAP counts ${counted} usages, its list holds ${returned}` });
+    }
+    // Every usage under the user the list names it by: one pair per user.
+    const users = new Map();
     for (const item of query.items) {
-      if (item.role !== 'result' || !item.object_type || !item.object_name) continue;
+      if (item.role !== 'result') continue;
+      if (!item.object_type || !item.object_name) {
+        gaps.push({ target: targetKey(target), code: 'user_unresolved', message: `SAP names no object for the usage at ${item.reference_uri ?? 'no address'}` });
+        continue;
+      }
       const key = `${item.object_type} ${item.object_name}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      pairs.push({ target, user: item });
+      if (users.has(key)) users.get(key).push(item);
+      else users.set(key, [item]);
     }
+    for (const usages of users.values()) pairs.push({ target, user: usages[0], usages });
   }
-  // Each use's lines: where-used inside the one using object, the line it is on.
-  const lines = await inLanes(pairs, async ({ target, user }, key) => {
-    try {
-      const inside = await call(
-        'GetWhereUsed',
-        { object_type: target.object_type, object_name: target.object_name, in_object: { object_type: user.object_type, object_name: user.object_name }, detail: 'full' },
-        key,
-      );
-      return { lines: inside.queries?.[0]?.items ?? [] };
-    } catch (error) {
-      return { failed: String(error?.message ?? error) };
-    }
-  });
+  // The lines of every usage listed, by its own identifier: no list is read again.
+  const lines = await linesOf(pairs.flatMap((pair) => pair.usages));
   const next = new Map();
   const usersAt = new Set();
-  pairs.forEach(({ target, user }, at) => {
+  pairs.forEach(({ target, user, usages }) => {
     const userTarget = asTarget(user);
     const userId = userTarget === undefined ? `${user.object_type} ${user.object_name}` : targetKey(userTarget);
     usersAt.add(userId);
@@ -672,17 +747,31 @@ for (let depth = 1; level.length > 0 && (depthLimit === undefined || depth <= de
         boundary: !within,
       });
     }
-    const found = lines[at];
-    if (found.failed !== undefined) {
-      gaps.push({ target: targetKey(target), user: userId, code: 'in_object_failed', message: found.failed });
+    // An edge per line: two usages of one object on one line are one site. The
+    // line's place is its position without the column: in a class it names the
+    // method too, whose own lines SAP may count.
+    const sites = new Set();
+    const absent = new Map();
+    for (const usage of usages) {
+      const missing = noLineOf(usage, lines);
+      if (missing !== undefined) {
+        const key = `${missing.code} ${missing.message}`;
+        if (!absent.has(key)) absent.set(key, { ...missing, usages: [] });
+        absent.get(key).usages.push(usage.reference_uri ?? null);
+        continue;
+      }
+      for (const snippet of lines.get(usage.object_identifier).snippets) {
+        const place = placeOfSnippet(snippet.uri);
+        const statement = snippet.content.trim();
+        const site = JSON.stringify([snippet.uri.split('start=')[0], place.line, statement]);
+        if (sites.has(site)) continue;
+        sites.add(site);
+        edges.push({ target: targetKey(target), user: userId, package: user.package ?? null, include: place.include, line: place.line, statement });
+      }
     }
-    const sites = (found.lines ?? []).filter((item) => item.code !== undefined || item.snippet !== undefined);
-    if (sites.length === 0) {
+    for (const gap of absent.values()) gaps.push({ target: targetKey(target), user: userId, ...gap });
+    if (sites.size === 0) {
       edges.push({ target: targetKey(target), user: userId, package: user.package ?? null, include: null, line: null, statement: null });
-    }
-    for (const site of sites) {
-      const place = placeOfSnippet(site.snippet?.uri);
-      edges.push({ target: targetKey(target), user: userId, package: user.package ?? null, include: place.include, line: place.line, statement: site.code ?? site.snippet?.content?.trim() ?? null });
     }
     // A user outside the development is shown with its call site; its own users are not searched.
     if (within && userTarget !== undefined && FOLLOWED.has(userTarget.object_type) && !visited.has(userId)) {

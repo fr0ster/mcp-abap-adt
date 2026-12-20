@@ -1579,10 +1579,16 @@ export const USES: Readonly<Record<string, readonly FixtureUse[]>> = {
   ],
 };
 
-/** A use's record, as where-used answers it. */
-function useRecord(
+/** The identifier SAP would give the `at`-th usage of `target` in `use`. */
+const usageId = (target: string, use: FixtureUse, at: number): string =>
+  `ABAPFullName;${use.user.object_name};${at};\\${target}`;
+
+/** A usage's record, as where-used answers it at full: named by its identifier, with no line. */
+function usageRecord(
+  target: string,
   use: FixtureUse,
-  site?: FixtureUse['sites'][number],
+  site: FixtureUse['sites'][number],
+  at: number,
 ): JsonValue {
   return {
     object_type: use.user.object_type,
@@ -1590,27 +1596,59 @@ function useRecord(
     package: use.package ?? PACKAGE,
     parent: null,
     role: 'result',
+    reference_uri: site.include,
     usage_information: 'gradeDirect,includeProductive',
-    ...(site === undefined
-      ? {}
-      : {
-          code: site.code,
-          snippet: {
-            uri: `${site.include}#start=${site.line},5;end=${site.line},20`,
-            content: `  ${site.code}`,
-            matches: '5-20,gradeDirect',
-          },
-        }),
+    object_identifier: usageId(target, use, at),
   };
+}
+
+/** The lines of the usages `identifiers` name, as `object_identifiers` answers them at full. */
+function usageLines(identifiers: readonly JsonValue[]): McpResult {
+  const snippets = new Map<string, JsonValue>();
+  for (const [target, uses] of Object.entries(USES)) {
+    for (const use of uses) {
+      use.sites.forEach((site, at) => {
+        snippets.set(usageId(target, use, at), {
+          uri: `${site.include}#start=${site.line},5;end=${site.line},20`,
+          content: `  ${site.code}`,
+          matches: '5-20,gradeDirect',
+        });
+      });
+    }
+  }
+  const items = identifiers.map((identifier): JsonValue => {
+    const snippet = snippets.get(String(identifier));
+    return {
+      object_type: null,
+      object_name: null,
+      package: null,
+      parent: null,
+      role: 'result',
+      object_identifier: identifier,
+      ...(snippet === undefined
+        ? { snippets_absent: true }
+        : { snippets: [snippet] }),
+    };
+  });
+  const query = {
+    target: { object_type: null, object_name: null, package: null },
+    items,
+    totals: { items: items.length, containers: 0 },
+    errors: [],
+  };
+  return answered({ queries: [query], errors: [] });
 }
 
 /**
  * Where-used, as GetWhereUsed (and compact HandlerSystem where_used)
- * answers it: `objects` read together, each a query of its users; with
- * `in_object`, the one target's uses inside that object, each on its line.
- * A function module is named GROUP|FM; its plain name is refused.
+ * answers it: `objects` read together, each a query of its usages; with
+ * `object_identifiers`, the lines of those usages. The handler's own answers
+ * are in `impactWhereUsed.test.ts`. A function module is named GROUP|FM; its
+ * plain name is refused.
  */
 function whereUsed(args: JsonValue): McpResult {
+  const identifiers = member(args, 'object_identifiers');
+  if (Array.isArray(identifiers)) return usageLines(identifiers);
   const objects = member(args, 'objects');
   const targets: { type: string; name: string }[] = Array.isArray(objects)
     ? objects.map((each) => ({
@@ -1630,17 +1668,11 @@ function whereUsed(args: JsonValue): McpResult {
       );
     }
   }
-  const inside = member(args, 'in_object');
   const queries: JsonValue[] = targets.map((target) => {
-    const uses = USES[`${target.type} ${target.name}`] ?? [];
-    const items =
-      inside === undefined
-        ? uses.map((use) => useRecord(use))
-        : uses
-            .filter(
-              (use) => use.user.object_name === text(inside, 'object_name'),
-            )
-            .flatMap((use) => use.sites.map((site) => useRecord(use, site)));
+    const key = `${target.type} ${target.name}`;
+    const items = (USES[key] ?? []).flatMap((use) =>
+      use.sites.map((site, at) => usageRecord(key, use, site, at)),
+    );
     return {
       target: {
         object_type: target.type,
@@ -1648,7 +1680,12 @@ function whereUsed(args: JsonValue): McpResult {
         package: null,
       },
       items,
-      totals: { objects: items.length },
+      totals: {
+        items: items.length,
+        containers: 0,
+        references_sap: items.length,
+        references_returned: items.length,
+      },
       errors: [],
     };
   });

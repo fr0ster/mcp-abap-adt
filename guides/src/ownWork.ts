@@ -117,12 +117,14 @@ function writeLines(
   ];
 }
 
-/** Where the copy of a changed text goes, where the store has more than one place for it. */
+/** Where the copy of a changed text goes, and what is checked before the old one goes, where the store has more than one place for it. */
 function placeLines(view: ProviderView, useCase: OwnWork): readonly string[] {
-  const tool = listedTool(view, writingOf(useCase).tool);
-  return tool !== undefined && toolFields(tool).values('scope').length > 1
+  const { tool } = writingOf(useCase);
+  const listed = listedTool(view, tool);
+  return listed !== undefined && toolFields(listed).values('scope').length > 1
     ? [
         'Write each new copy in the `scope` of the one it replaces, which `ReadResource` answers.',
+        `Before you discard anything, check in the \`scope\` of \`${tool}\` that the store takes a text of that kind there; where it does not, discard nothing and tell the user.`,
       ]
     : [];
 }
@@ -152,7 +154,7 @@ export function ownWork(
       task,
       own.format,
       ...writeLines(view, useCase, has),
-      ...(changes ? [own.change, ...placeLines(view, useCase)] : []),
+      ...(changes ? [...placeLines(view, useCase), own.change] : []),
       ...(example === undefined
         ? []
         : [

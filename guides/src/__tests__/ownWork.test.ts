@@ -304,6 +304,36 @@ describe('the prompts of the user’s own work', () => {
     }
   });
 
+  it('a denied call leads to the second example of each prompt whose first one makes it, and of no other', async () => {
+    const [, ...others] = NAMES;
+    for (const [family, set] of FAMILIES) {
+      for (const [denied, second] of family === 'core'
+        ? ([
+            ['GetWhereUsed', NAMES],
+            ['GetClass', others],
+            ['SearchObject', ['tiny-write-profile']],
+            ['GetTable', []],
+          ] as const)
+        : ([
+            ['HandlerSystem.where_used', NAMES],
+            ['HandlerGet.CLASS', others],
+            ['HandlerSystem.search_object', ['tiny-write-profile']],
+            ['HandlerGet.TABLE', []],
+          ] as const)) {
+        const prompts = await promptsOf(set, undefined, { denied: [denied] });
+        assert.deepEqual(
+          [...prompts]
+            .filter(([, prompt]) =>
+              sectionOf(textOf(prompt), 'example')?.includes('ListResources'),
+            )
+            .map(([name]) => name),
+          second,
+          denied,
+        );
+      }
+    }
+  });
+
   it('the switch to tiny is asked for only where the profile in use lacks a tool they call', async () => {
     for (const [family, set] of FAMILIES) {
       const run = family === 'core' ? 'RunScript' : 'HandlerScriptRun';
@@ -438,9 +468,22 @@ describe('the prompts of the user’s own work', () => {
         ) ?? []
       )
         .filter(({ name }) => NAMES.includes(name))
-        .filter((prompt) =>
-          textOf(prompt).includes('in the `scope` of the one it replaces'),
-        )
+        .filter((prompt) => {
+          const text = textOf(prompt);
+          const place = text.indexOf('in the `scope` of the one it replaces');
+          const check = text.indexOf('discard nothing and tell the user');
+          assert.equal(check >= 0, place >= 0, prompt.name);
+          // Said before any discard is, and in the schema that tells it.
+          if (place >= 0) {
+            assert.ok(check < text.indexOf('`DiscardResource`'), text);
+            const tool =
+              prompt.name === 'tiny-write-script'
+                ? 'WriteScript'
+                : 'WriteResource';
+            assert.ok(text.includes(`in the \`scope\` of \`${tool}\` that`));
+          }
+          return place >= 0;
+        })
         .map(({ name }) => name);
     };
     const both = ['WriteResource', 'WriteScript'];

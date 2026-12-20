@@ -113,6 +113,12 @@ function states(args: Readonly<Record<string, Value>>, argument: string) {
 /** One object, by its type and name: what a single call names. */
 const ONE_OBJECT = { object_name: 'ZX', object_type: 'PROG/P' };
 
+/** What a where-used call asks for: one object, unless it states a list or usages' identifiers. */
+const usedObject = (args: Readonly<Record<string, Value>>) =>
+  states(args, 'objects') || states(args, 'object_identifiers')
+    ? {}
+    : ONE_OBJECT;
+
 /** What a schema's rules ask for beyond its required arguments, by the call so far. */
 type Besides = (args: Readonly<Record<string, Value>>) => Record<string, Value>;
 
@@ -132,7 +138,7 @@ const BESIDES: Readonly<Record<string, Besides>> = {
     states(args, 'package_name') ? {} : { package_names: ['ZX'] },
   GetStructuresList: (args) =>
     states(args, 'structure_names') ? {} : { structure_name: 'ZX' },
-  GetWhereUsed: (args) => (states(args, 'objects') ? {} : ONE_OBJECT),
+  GetWhereUsed: usedObject,
   HandlerGetData: () => ({ object_name: 'ZX' }),
 };
 
@@ -143,7 +149,7 @@ const ACTION_BESIDES: Readonly<
   HandlerSystem: {
     search_source: () => ({ query: 'x', packages: ['ZX'] }),
     search_object: () => ({ object_name: 'ZX' }),
-    where_used: (args) => (states(args, 'objects') ? {} : ONE_OBJECT),
+    where_used: usedObject,
     package_tree: (args) =>
       states(args, 'package_name') ? {} : { package_names: ['ZX'] },
     atc_run: () => ({ atc_objects: [{ name: 'ZX', type: 'class' }] }),

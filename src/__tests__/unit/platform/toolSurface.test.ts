@@ -217,9 +217,17 @@ describe('the MCP tool surface', () => {
         // with PROG/PX alone, the code it arrived with).
         // 24.2.1: `in_object`, the code lines of one using object's
         // usages (owner-approved): optional, nothing else changes.
+        // 26.6.0: `object_identifiers`, the code lines of usages already
+        // listed (owner-approved): optional, nothing else changes.
         'system/GetWhereUsed': {
           relaxed: ['object_name', 'object_type'],
-          added: ['container', 'detail', 'in_object', 'objects'],
+          added: [
+            'container',
+            'detail',
+            'in_object',
+            'object_identifiers',
+            'objects',
+          ],
         },
       };
       const listed = LIST_ARGUMENTS[tool];

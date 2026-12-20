@@ -315,7 +315,9 @@ the judgement of the impact stays with the reader.
     development changes) — a standard object it read only to explain them, called or an outline
     one step outside, is not (its users are not the corpus's);
   - `targets` — a list of `{ type, name }`, `type` one of `CLAS`, `INTF`, `PROG`, or `FUNC` for a
-    function module (named `GROUP|FM`, or with `group`, or its group found by a search).
+    function module (named `GROUP|FM`, or with `group`, or its group found by a search). A target
+    given twice is one; a function module that is not found, or is in another group, is a gap and
+    the other targets are searched.
 - **The development** (optional): `development`, the URI `development` answered, or else
   `packages`, `transports` and `namespace`, as the corpus takes them; by default the index's (a
   corpus with a development), else the one around the first target. A user inside the development
@@ -331,9 +333,10 @@ never by its plain name first — in balanced groups, one call per group, the gr
 as many groups as the run's parallel calls (`--script-parallel-calls`, 16 by default), never more
 than targets. One call for many objects is one ADT batch, which SAP answers object after object, so
 the groups are what runs in parallel; a group whose call fails is a gap `where_used_failed` for
-each of its targets, the other groups' answers kept. Then, for each target and user, where-used inside that one user:
-the lines it uses the target on, each with its include and line, read by SAP's own snippet read
-(no whole source is read). The users that can themselves be used — classes, interfaces, programs,
+each of its targets, the other groups' answers kept. A function module goes in a call of its own.
+Each target's list is read once. Then the lines of every usage in those lists, asked by the
+usages' own identifiers, each once, four to a call, the calls side by side: each line with its
+include and number, read by SAP's own snippet read (no whole source is read). The users that can themselves be used — classes, interfaces, programs,
 includes, function modules, structures, tables, table types, data elements, CDS views — are the
 next hop's targets; each is asked once.
 
@@ -346,7 +349,11 @@ JSON `{ targets, development, nodes, edges, gaps, by_depth }` (`by_depth`: the t
 of each hop). A node is `{ id, type, name, package, depth,
 in_development, boundary }`; an edge is
 `{ target, user, package, include, line, statement }`, one per line a user uses a target on (a use
-not in code has no include, line or statement); a gap is a where-used SAP refused.
+not in code has no include, line or statement). A gap is what the graph lacks, by its `code`:
+`target_not_found`, `where_used_failed` (SAP refused the list), `usages_missing` (SAP counts more
+usages than its list holds), `user_unresolved` (a usage SAP names no object for), `lines_failed`
+(the line read was refused) and `line_absent` (a usage without a line), the last two with the
+`user` and the addresses of its `usages`.
 
 ## classes
 

@@ -112,6 +112,8 @@ interface Played {
   readonly sources?: Readonly<Record<string, string>>;
   /** Asked in a request, the request is refused. */
   readonly refused?: ReadonlySet<string>;
+  /** Asked alone, the request is refused. */
+  readonly refusedAlone?: string;
 }
 
 /** A snippet at `line` of `include` (`…#name=M1;` a method's own lines). */
@@ -199,7 +201,10 @@ class WhereUsedServer extends FixtureServer {
     this.requests.push(request);
     if (request.url === USAGE_SNIPPETS_URL) {
       const asked = askedOf(request);
-      if (asked.some((each) => this.sap.refused?.has(each))) {
+      if (
+        asked.some((each) => this.sap.refused?.has(each)) ||
+        (asked.length === 1 && asked[0] === this.sap.refusedAlone)
+      ) {
         return { data: 'refused', status: 500 };
       }
       const objects = asked.flatMap((identifier) => {
@@ -478,6 +483,26 @@ for (const set of SETS) {
         ],
       );
       assert.equal(server.lineRequests.length, 1);
+    });
+
+    it('a line refused to one usage asked alone is that usage’s gap; the others have theirs', async () => {
+      const server = new WhereUsedServer(set, {
+        lists: LISTS,
+        lines,
+        dropped: new Set(['ID-P']),
+        refusedAlone: 'ID-P',
+      });
+      const { graph } = await graphOf(set, server, [TARGET]);
+      assert.deepEqual(
+        listOf(graph.gaps)
+          .map(objectOf)
+          .map((gap) => [gap.user, gap.code]),
+        [
+          ['PROG/P ZUSER', 'lines_failed'],
+          ['WDYN/WZ ZVIEW', 'line_absent'],
+        ],
+      );
+      for (const site of CLASS_SITES) assert.ok(sitesOf(graph).includes(site));
     });
 
     it('a count above the list, and a usage no object is named for, are gaps', async () => {

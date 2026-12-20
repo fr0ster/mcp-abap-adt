@@ -359,6 +359,10 @@ export const WHERE_USED_IN_OBJECT_HEADS = [
     'no_snippet_sent',
     'how many usages SAP sent no code line for, where there are any',
   ),
+  headShape(
+    'snippet_refused',
+    "a usage whose own line read SAP refused, with SAP's error",
+  ),
   ...OBJECT_COUNT_HEADS,
 ];
 
@@ -448,6 +452,7 @@ export interface UsageLineRow {
   readonly uri?: string | undefined;
   readonly code?: string | undefined;
   readonly snippets_absent?: true | undefined;
+  readonly snippets_refused?: string | undefined;
 }
 
 /** What a code-line answer lists. */
@@ -459,9 +464,14 @@ export interface UsageLineRows {
 function usageLineRows(usages: readonly UsageLines[]): UsageLineRows {
   return {
     lines: usages.flatMap(
-      ({ object_identifier, snippets, snippets_absent }): UsageLineRow[] =>
+      ({
+        object_identifier,
+        snippets,
+        snippets_absent,
+        snippets_refused,
+      }): UsageLineRow[] =>
         snippets === undefined || snippets.length === 0
-          ? [{ object_identifier, snippets_absent }]
+          ? [{ object_identifier, snippets_absent, snippets_refused }]
           : snippets.map((snippet) => ({
               object_identifier,
               uri: snippet.uri,
@@ -507,6 +517,10 @@ export const USAGE_LINE_HEADS = [
   headShape(
     'no_snippet_sent',
     'how many usages SAP sent no code line for, where there are any',
+  ),
+  headShape(
+    'snippet_refused',
+    "a usage whose own line read SAP refused, with SAP's error",
   ),
 ];
 
@@ -976,6 +990,7 @@ function queryItems(read: WhereUsedRead): z.infer<typeof WhereUsedRecord>[] {
         object_identifier: reference.object_identifier,
         code: row.code,
         snippets_absent: reference.snippets_absent,
+        snippets_refused: reference.snippets_refused,
         snippet: level === 'full' ? undefined : reference.snippets?.[index],
         snippets: level === 'full' ? reference.snippets : undefined,
       }));
@@ -1068,6 +1083,25 @@ function noSnippetSent(absent: number) {
   };
 }
 
+/** The lines of the usages whose own line read SAP refused: each with SAP's error. */
+function snippetRefusals(
+  usages: readonly {
+    readonly object_identifier?: string | undefined;
+    readonly snippets_refused?: string | undefined;
+  }[],
+) {
+  return usages.flatMap(({ object_identifier, snippets_refused }) =>
+    snippets_refused === undefined
+      ? []
+      : [
+          {
+            head: 'snippet_refused' as const,
+            value: `${object_identifier ?? ''} ${snippets_refused}`,
+          },
+        ],
+  );
+}
+
 /**
  * The usages inside one object (`in_object`) as TSV: the count SAP gave,
  * then how many are inside it — `0` said plainly, not an error —, each
@@ -1078,6 +1112,7 @@ function inObjectListing(
   usages: number,
   absent: number,
   inObject: { object_type: string; object_name: string },
+  refusals: ReturnType<typeof snippetRefusals>,
   counts: readonly Head<LabelOf<typeof OBJECT_COUNT_HEADS>>[],
 ): Listing<WhereUsedRows, LabelOf<typeof WHERE_USED_IN_OBJECT_HEADS>> {
   return {
@@ -1091,6 +1126,7 @@ function inObjectListing(
       // An identifier SAP's usageSnippets answer left out: said, never
       // read as a usage with no line.
       ...(absent === 0 ? [] : [noSnippetSent(absent)]),
+      ...refusals,
       ...counts,
     ],
     reading: result,
@@ -1123,6 +1159,7 @@ const WHERE_USED_ANSWERS: ListAnswerTable<WhereUsedRead, string | object> = {
               (reference) => reference.snippets_absent === true,
             ).length,
             args.in_object,
+            snippetRefusals(result.references),
             counts,
           ),
     );
@@ -1167,6 +1204,7 @@ const USAGE_LINE_ANSWERS: ListAnswerTable<
       heads: [
         { head: 'usages' as const, value: String(usages.length) },
         ...(absent === 0 ? [] : [noSnippetSent(absent)]),
+        ...snippetRefusals(usages),
       ],
       reading: usageLineRows(usages),
     });

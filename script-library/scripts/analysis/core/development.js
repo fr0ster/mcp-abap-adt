@@ -17,7 +17,7 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, gaps }; give its URI to corpus, impact or a graph as development. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, modified_sources, source_outcomes, gaps }; give its URI to corpus, impact or a graph as development. It is the development as it was when this ran: after a change in the system, run development again. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "development_uri": {"type": "string"},
  *     "members": {"type": "object"},
@@ -123,7 +123,8 @@ function balancedGroups(items, count) {
  * `answers` with the numbered answers of `sent` in the `places` (number →
  * index) of the reads recorded: each with its structured part, which `sent`
  * carries beside the texts — of a single answer as its own. A read with no
- * answer has an error.
+ * answer has an error; one refused with the whole request it was in
+ * (`envelope_refused`), not by itself, stays undefined.
  */
 function placed(answers, places, sent) {
   const refusal = (error) => ({ isError: true, content: [{ type: 'text', text: typeof error === 'string' ? error : JSON.stringify(error) }] });
@@ -135,8 +136,9 @@ function placed(answers, places, sent) {
       : (beside?.answers ?? []).map((each) => [each.number, each.structuredContent]),
   );
   for (const at of places.values()) answers[at] = refusal('no answer');
-  for (const { number, error, ...answer } of entries) {
-    answers[places.get(number)] = error === undefined ? { ...answer, structuredContent: structured.get(number) } : refusal(error);
+  for (const { number, error, envelope_refused, ...answer } of entries) {
+    if (envelope_refused === true) answers[places.get(number)] = undefined;
+    else answers[places.get(number)] = error === undefined ? { ...answer, structuredContent: structured.get(number) } : refusal(error);
   }
   return answers;
 }
@@ -166,16 +168,16 @@ async function readTogether(reads, key) {
 /**
  * The answers of `reads` ({ tool, input }), in order. They are divided evenly
  * over the keys 0..parallel-1, each key's read together in one request; by
- * themselves where a key has one, or where such a request is refused whole.
+ * themselves where a key has one, and those whose request was refused whole.
  * Called only where no other work of the run holds a key.
  */
 async function readMany(reads) {
   const groups = balancedGroups(reads, Math.min(parallel, reads.length));
   const answered = await inLanes(groups, async (group, key) => {
-    const together = group.length > 1 ? await readTogether(group, key) : undefined;
-    if (together !== undefined) return together;
-    const answers = [];
-    for (const { tool, input } of group) answers.push(await mcp.call(tool, input, { session: key }));
+    const answers = (group.length > 1 ? await readTogether(group, key) : undefined) ?? group.map(() => undefined);
+    for (const [at, { tool, input }] of group.entries()) {
+      answers[at] ??= await mcp.call(tool, input, { session: key });
+    }
     return answers;
   });
   return answered.flat();
@@ -223,11 +225,20 @@ function typeOfSearch(search) {
   return undefined;
 }
 
-/** The packages of `objects` ({ type, name }), found by the set's search: a map `TYPE NAME` → package. */
+/** The gap of an object whose package SAP refused to name: no word on whether it is inside the development. */
+const packageGap = ({ type, name }, failed) => ({
+  object_type: type,
+  object_name: name,
+  code: 'package_lookup_failed',
+  message: `its package is not known, nor whether the development holds it: ${failed}`,
+});
+
+/** The packages of `objects` ({ type, name }), found by the set's search: a map `TYPE NAME` → package. A search SAP refused is a gap. */
 async function packagesOf(objects) {
   const found = new Map();
   const answers = await resolveAll(objects.map((object) => ({ how: 'object', type: object.type, name: object.name })));
   for (const answer of answers) {
+    if (answer.failed !== undefined) developmentGaps.push(packageGap(answer.wanted, answer.failed));
     if (answer.target?.package !== undefined) found.set(`${answer.wanted.type} ${answer.wanted.name}`, answer.target.package);
   }
   return found;
@@ -257,8 +268,8 @@ function sourceIn(tool, answer) {
 /**
  * Each wanted name's object, the names of one hop described in one call
  * (`DescribeByList`, the set's batch form): `{ wanted, target }`, target
- * undefined where nothing of that name was found; `{ wanted, failed }` for
- * every name when the call failed.
+ * undefined where nothing of that name was found; `{ wanted, failed }` for a
+ * name whose search SAP refused, and for every name when the call failed.
  */
 async function resolveAll(searches) {
   if (searches.length === 0) return [];
@@ -285,6 +296,7 @@ async function resolveAll(searches) {
   }
   // Each entry: { name, results: [ { adtcore:objectReferences: { adtcore:objectReference } } ] }.
   const hitsByName = new Map();
+  const refused = new Map();
   for (const entry of entries) {
     const hits = [];
     for (const result of entry.results ?? []) {
@@ -300,15 +312,18 @@ async function resolveAll(searches) {
       }
     }
     const name = String(entry.name ?? '').toUpperCase();
+    if (entry.error !== undefined) refused.set(name, `DescribeByList: ${JSON.stringify(entry.error)}`);
     hitsByName.set(name, [...(hitsByName.get(name) ?? []), ...hits]);
   }
-  return searches.map((search) => ({
-    wanted: search,
-    target: targetOfHit(
+  return searches.map((search) => {
+    const target = targetOfHit(
       search,
       (hitsByName.get(search.name) ?? []).filter((hit) => hit.object_name === search.name),
-    ),
-  }));
+    );
+    return target === undefined && refused.has(search.name)
+      ? { wanted: search, failed: refused.get(search.name) }
+      : { wanted: search, target };
+  });
 }
 
 // ---- the development: what is inside, and where the walk stops ----------------
@@ -634,9 +649,16 @@ async function requestsOneByOne(numbers) {
  * another's), `missing` (not in the system: a trace of a patch) or `unread`
  * (SAP refused to say: a gap). Without SQL a task is the development's where
  * its request lists an object under it; a request of the development is not
- * read again.
+ * read again: read, it is the development's; refused, its refusal says what it
+ * would say of any other.
  */
 async function checkRequests(development, numbers) {
+  // A request of the development whose read SAP refused proves nothing by being listed.
+  const refusals = new Map(
+    developmentGaps
+      .filter((gap) => gap.code === 'transport_unread' && development.transports.includes(gap.transport))
+      .map((gap) => [gap.transport, gap.message]),
+  );
   const wanted = [...new Set(numbers)].filter((number) => !development.verdicts.has(number));
   const shaped = wanted.filter((number) => plainName(number, ''));
   for (const number of wanted) {
@@ -649,13 +671,20 @@ async function checkRequests(development, numbers) {
   let unread = new Map();
   if (found === undefined) {
     markers.checked_by = 'reads';
+    for (const number of refusals.keys()) owned.delete(number);
     for (const entry of requestEntries) {
       if (entry.task !== undefined && owned.has(entry.request)) owned.add(entry.task);
     }
-    ({ found, unread } = await requestsOneByOne(shaped.filter((number) => !owned.has(number))));
+    ({ found, unread } = await requestsOneByOne(
+      shaped.filter((number) => !owned.has(number) && !refusals.has(number)),
+    ));
     for (const number of owned) found.set(number, '');
     for (const [number, message] of unread) {
       modificationGaps.push({ transport: number, code: 'transport_unread', message: `marks name this request, and it could not be read: ${message}` });
+    }
+    // Its refusal is a gap of the development already: a 404 says it is absent, anything else nothing.
+    for (const [number, message] of refusals) {
+      if (!message.includes('"status":404')) unread.set(number, message);
     }
   } else {
     markers.checked_by = 'sql';
@@ -786,6 +815,13 @@ function markedBlocks(text) {
 const droppedRequests = [];
 
 /**
+ * What each standard source read came to, by `TYPE NAME`: `counted`, or why it
+ * was dropped. One that was refused is not here: who reads the development
+ * reads it again.
+ */
+const sourceOutcomes = {};
+
+/**
  * The standard sources the development's requests carry (outside its
  * namespace: an include or a program), each read once and its marked
  * blocks checked: { object, own, foreign }, `own` the blocks of a request
@@ -798,7 +834,7 @@ const droppedRequests = [];
  * development's; it is also listed outside as a foreign modification),
  * `unread_marks` (marks of requests that could not be read),
  * `marks_not_read` (any entry but an include or a program: its marks are
- * not read), `read_failed`.
+ * not read), `read_failed` (its source was refused: a gap that names it).
  */
 async function modifiedSources() {
   /** Per request: its standard entries, each by `TYPE NAME`. */
@@ -830,9 +866,15 @@ async function modifiedSources() {
   );
   const answers = await readMany(reads);
   const sources = wanted.flatMap((object, at) => {
-    const { read: text } = settled(reads[at].tool, answers[at], sourceIn);
+    const { read: text, failed } = settled(reads[at].tool, answers[at], sourceIn);
     if (text !== undefined) return [{ object, blocks: markedBlocks(text) }];
     why.set(object.key, 'read_failed');
+    modificationGaps.push({
+      object_type: object.type,
+      object_name: object.name,
+      code: 'read_failed',
+      message: `whether the development modifies it is not known: ${failed}`,
+    });
     return [];
   });
   await checkRequests(
@@ -855,6 +897,7 @@ async function modifiedSources() {
         blocks.length === 0 ? 'no_marks' : foreign.length > 0 ? 'foreign_marks' : unread > 0 ? 'unread_marks' : 'patch_marks',
       );
     }
+    sourceOutcomes[object.key] = why.get(object.key) ?? 'counted';
     if (own.length === 0 && foreign.length === 0) continue;
     found.push({ object: { type: object.type, name: object.name }, own, foreign });
   }
@@ -1057,6 +1100,7 @@ const saved = await call(
       request_entries: requestEntries,
       // The marked blocks with their code: corpus takes them from here, and reads no such source again.
       modified_sources: modified.map(({ object, own, foreign }) => ({ object, own, foreign: foreign.map(blockFacts) })),
+      source_outcomes: sourceOutcomes,
       gaps,
     }),
     description: `${label} / development`,

@@ -121,7 +121,10 @@ request built from another's answer answers `batch_not_recordable` under its num
 records only independent reads, and every read goes stateless. No `406`/`415`
 correction is resent. A failed ADT envelope (SAP's refusal, a transport error, a credential
 refusal, parts that do not match, an answer that cannot be split) answers every number it carried
-with that failure, as it came.
+with that failure, as it came. Where the ADT envelope was refused, or not sent, as a whole, each of
+those answers carries `envelope_refused: true`: the failure says nothing of that read, which may be
+answered when it is sent by itself. A credential refusal, and a call that was stopped, carry no such
+mark: every read would meet them.
 
 **The bound.** No bound of the server's own: by default all recorded reads go in one ADT
 envelope. With `--batch-parts-per-envelope=<parts>` they go in consecutive ADT envelopes of at

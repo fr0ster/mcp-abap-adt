@@ -345,22 +345,24 @@ development: `corpus` and `impact` take its URI as `development`.
   request with such objects is one entry of `dropped_requests`: the request, how many of its
   standard objects there are and were dropped, whether all were, and why (`no_marks`,
   `patch_marks`, `foreign_marks`, `unread_marks`, `marks_not_read` for any entry but an include or a program,
-  `read_failed`).
+  `read_failed`: its source was refused, a gap that names it; `corpus` reads it again).
 - **`name`** (optional) names the development; by default the root, else `DEVC <first package>`.
 - Example: `{ root: { type: 'PROG', name: 'ZMY_REPORT' } }`, or
   `{ packages: ['ZMY_PACKAGE'], transports: ['DEVK900123'] }`.
 
 The resource is JSON `{ name, development, members, boundary, markers, dropped_requests,
-requests_checked, request_entries, modified_sources, gaps }` (`modified_sources`: each modified
-source with the code of its blocks); the answer is its URI and its counts. Give the URI as
-`development` to any script below that takes one; `corpus` and `impact` carry its gaps on as their
-own.
+requests_checked, request_entries, modified_sources, source_outcomes, gaps }` (`modified_sources`:
+each modified source with the code of its blocks; `source_outcomes`: what each source read came
+to); the answer is its URI and its counts. Give the URI as `development` to any script below that
+takes one; `corpus` and `impact` carry its gaps on as their own. It is the development as it was
+when the script ran: after a change in the system, run `development` again.
 
 `gaps` names what could not be read, by its `code`: `package_unread`, `contents_unread` (a package
 SAP refused to list), `not_loaded` (a node of a package SAP listed without loading it),
 `transport_unread`, `incomplete_object` (an entry of a request without its name or type),
 `function_group_unread` (a function module of a request whose group was not found),
-`versions_unread`, `enhancement_unread` and `enhancement_kinds_unread`.
+`versions_unread`, `package_lookup_failed` (the root's package could not be looked up), `read_failed`
+(a modified source), `enhancement_unread` and `enhancement_kinds_unread`.
 
 #### corpus
 
@@ -398,7 +400,8 @@ SAP once and kept in resources.
     read with its main program. The names of one hop are resolved together (core: one
     `DescribeByList`; compact: one search per name, sent together in batches);
   - `development` alone — **a development's own code**: the URI `development` answered; its own
-    objects of code are read, with its modifications and enhancements as below;
+    objects of code are read, with its modifications and enhancements as below. A corpus index is
+    no development and is refused;
   - `transport` — the objects of a transport request (or task). An entry for
     a part of a class (a method, a section) reads the class; one for a function module, its
     function group; an entry of another kind is named among the objects not read;
@@ -411,7 +414,7 @@ SAP once and kept in resources.
   - A **modification**: each standard include or program in the development's requests is read
     once, and each block the Modification Assistant marked with a request that counts — in the
     system, and the development's, as `development` checks it (a development URI's blocks
-    and checks are reused, no source read again) — is a development unit, `<TYPE> <OBJECT> / modification <line>: <KIND> <request>`; the
+    and checks are reused, no source read again but one `development` could not read) — is a development unit, `<TYPE> <OBJECT> / modification <line>: <KIND> <request>`; the
     rest of the object stays one step outside. A source marked only by another development's
     requests is listed outside as `foreign-modification`, no code read; a mark of a request not in
     the system is dropped. A standard object with no counted block — a change not marked, a
@@ -422,8 +425,9 @@ SAP once and kept in resources.
       step outside, else by its name (`GetEnhancementImpl`; on compact `HandlerGet`
       `ENHANCEMENT_IMPLEMENTATION`), each a development unit
       `ENHO <NAME> / enhancement <NAME>: full code`, linked to the object it hooks where that is
-      known (the hooked object, or ENHOBJ through the SQL read; one that hooks several objects is read once
-      and listed once for each, its code with the first); one the hooked object's read gives
+      known (the hooked object, or ENHOBJ through the SQL read; one that hooks several places is listed
+      once for each, equal code kept once, with the first, and each different code as a part of its
+      own, `enhancement <NAME> (2)`); one the hooked object's read gives
       no source of is read by its name, and one no read answers is listed unread, a gap;
     - a BAdI implementation (`BADI_IMPL`, through the SQL read): listed, linked to its
       enhancement spot, with `implementation`, its implementing classes, each read as an object of
@@ -442,17 +446,22 @@ SAP once and kept in resources.
   `{ objects: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }, { type: 'PROG', name: 'ZMY_REPORT' }] }`.
 
 It reads each object's outline, then all its units of code in one read: every method
-implementation (a local class's too), event block, FORM and function module, whole. An event block
+implementation (a local class's too), event block, FORM, dialog module and function module, whole.
+Readable elements of other kinds (a class's definition and sections, a macro) are no units: their
+declarations are in the object's resource where the outline answers them, and `not_units` counts
+them by kind. An event block
 that holds an `INCLUDE` is read across it, piece by piece. A function group's `L<group>TOP` include,
 and a program's include named `…TOP`, is read too, as the object's `declarations` unit: its types,
 constants and data. A program's logical database is read from its metadata. Where one of these reads
-fails, or the outline names a part SAP refused, that is a gap of the object and the rest of it is
-read; an object whose outline fails is a gap, and the other objects are read.
+fails — the one of its units too — or the outline names a part SAP refused, that is a gap of the
+object and the rest of it is kept, its outline and declarations above all; an object whose outline fails is a gap, and the other objects are read.
 
 What one request can carry goes to SAP together (a read envelope; on compact a batch), divided
 evenly over the run's parallel calls: the modified sources and, where there are more programs and
 function groups than parallel calls, their TOP includes and metadata; on compact also the requests
-and the searches. The enhancements of all the hooked objects are one call.
+and the searches. Where such a request is refused whole, its reads go one by one; a read SAP
+refused by itself is not asked again. A TOP include several programs share is read once. The
+enhancements of all the hooked objects are one call.
 
 It returns `{ index_uri, overview_uri, candidates_uri, objects, units, written, candidates, gaps,
 unread, resources, next }`: the URIs of the corpus index, of its overview and of the dynamic-call
@@ -464,12 +473,13 @@ the overview and the index.
 It writes:
 
 - `<TYPE> <OBJECT> / <level> <PART>: full code` for each unit, `level` one of `method`, `event`,
-  `form`, `function`, `declarations` (a method of a local class is `<CLASS>=><METHOD>`; a repeated event block is
+  `form`, `module`, `function`, `declarations` (a method of a local class is `<CLASS>=><METHOD>`; a repeated event block is
   `<EVENT> (<n>)`), the unit's text as SAP holds it; `…: incomplete code` instead for an event
   block read across an `INCLUDE` SAP did not answer, the gap in the index;
 - `<TYPE> <OBJECT> / object <OBJECT>: outline and units` for each object, as JSON: its elements,
   the declarations the outline answers, and its units — each with its URI and description, its
-  level, part, whether it is complete and its segments (each piece's include and lines);
+  level, part, whether it is complete and its segments (each piece's include and lines) — and
+  `not_units`;
 - `<corpus> / dynamic call candidates`: JSON `{ corpus, candidates }`, each candidate the unit,
   the line in the unit (and in its include), the statement and its kind — `CALL FUNCTION <var>`,
   `CALL METHOD (…)`, `PERFORM (…) IN PROGRAM`, `SUBMIT (…)`, `CREATE OBJECT … TYPE (…)`: a call
@@ -495,7 +505,8 @@ It writes:
   found, in `not_followed`; `by_depth`), the candidates' URI, the objects not read (a table, an
   include, …) and the gaps (a unit, or an `INCLUDE` of one, SAP did not answer, with SAP's error;
   a part of an outline, an object, a package, a node of a package or an entry of a request that was
-  not read; the gaps of the development it was given). Every resource the corpus wrote is
+  not read; an object whose package could not be looked up, `package_lookup_failed`: whether the
+  development holds it is not known; the gaps of the development it was given). Every resource the corpus wrote is
   reached from it: the objects' resources name their units.
 
 #### dependency-graph
@@ -648,8 +659,9 @@ in_development, boundary }`, a part of a Web Dynpro component named `<COMPONENT>
 a target on (a use not in code, in a table or a data element, has none of the last five and is no
 gap). A gap is what the graph lacks, by its `code`:
 `target_not_found`, `where_used_failed` (SAP refused the list), `usages_missing` (SAP counts more
-usages than its list holds), `user_unresolved` (a usage SAP names no object for), `lines_failed`
-(the line read was refused) and `line_absent` (a usage without a line, or a statement SAP gave
+usages than its list holds), `user_unresolved` (a usage SAP names no object for),
+`package_lookup_failed` (a user's or the first target's package could not be looked up),
+`lines_failed` (the line read was refused, for the usages it was refused for) and `line_absent` (a usage without a line, or a statement SAP gave
 without one), the last two with the
 `user` and the addresses of its `usages`; and the gaps of the corpus index or the development it was
 given, as they state them.
@@ -678,11 +690,13 @@ Give `root` and optionally `depth` to run `corpus` on an object, then run `impac
 its index. Read the reverse graph first and use `excerpt` on the index for evidence.
 
 For a list of direct users, give `targets`. The script runs `impact` directly with
-`depth: 1`. The graph records each usage with its include, line and statement.
+`depth: 1`. The graph records each usage with its include, line and statement where its place is
+known; one without a place (a use not in code, a line SAP did not give) has the user alone, and the
+graph's `gaps` say which lines are missing.
 
-Both branches return the reverse graph URI (`graph_uri`), counts and `runs_uri`.
-The root branch also returns the corpus URIs; where `impact` fails, they stand, with `failed` and
-`gaps` as `explain-development` has them.
+Every answer has its counts and `runs_uri`, and the reverse graph URI (`graph_uri`) where `impact`
+finished. The root branch also returns the corpus URIs; where `impact` fails, they stand without a
+`graph_uri`, with `failed` and `gaps` as `explain-development` has them.
 
 #### composition: explain-development, development, corpus, call-graph, dependency-graph
 

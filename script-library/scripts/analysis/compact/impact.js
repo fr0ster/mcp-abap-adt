@@ -221,11 +221,20 @@ function typeOfSearch(search) {
   return undefined;
 }
 
-/** The packages of `objects` ({ type, name }), found by the set's search: a map `TYPE NAME` → package. */
+/** The gap of an object whose package SAP refused to name: no word on whether it is inside the development. */
+const packageGap = ({ type, name }, failed) => ({
+  object_type: type,
+  object_name: name,
+  code: 'package_lookup_failed',
+  message: `its package is not known, nor whether the development holds it: ${failed}`,
+});
+
+/** The packages of `objects` ({ type, name }), found by the set's search: a map `TYPE NAME` → package. A search SAP refused is a gap. */
 async function packagesOf(objects) {
   const found = new Map();
   const answers = await resolveAll(objects.map((object) => ({ how: 'object', type: object.type, name: object.name })));
   for (const answer of answers) {
+    if (answer.failed !== undefined) developmentGaps.push(packageGap(answer.wanted, answer.failed));
     if (answer.target?.package !== undefined) found.set(`${answer.wanted.type} ${answer.wanted.name}`, answer.target.package);
   }
   return found;
@@ -699,7 +708,8 @@ const USAGES_PER_CALL = 4;
 /**
  * The lines of `usages` (a list's items), asked by their identifiers, each
  * once, in packs on keys 0..parallel-1: a map identifier → { snippets }, or
- * { failed } for each usage of a pack whose call failed.
+ * { failed } for a usage whose own read SAP refused and for each of a pack
+ * whose call failed.
  */
 async function linesOf(usages) {
   const identifiers = [...new Set(usages.map((item) => item.object_identifier).filter((identifier) => identifier))];
@@ -715,7 +725,9 @@ async function linesOf(usages) {
         { action: 'where_used', object_identifiers: pack, detail: 'full' },
         key,
       );
-      for (const item of found.queries[0].items) lines.set(item.object_identifier, { snippets: item.snippets });
+      for (const item of found.queries[0].items) {
+        lines.set(item.object_identifier, item.snippets_refused === undefined ? { snippets: item.snippets } : { failed: item.snippets_refused });
+      }
     } catch (error) {
       for (const identifier of pack) lines.set(identifier, { failed: String(error?.message ?? error) });
     }

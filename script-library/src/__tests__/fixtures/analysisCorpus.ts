@@ -857,6 +857,9 @@ export class FixtureServer {
   /** With `connection`, the outline and parts reads are the served entries' over it. */
   constructor(private readonly connection?: IAbapConnection) {}
 
+  /** Why each read sent together is refused: its request was refused whole. */
+  together_refused: string | undefined;
+
   /** The reads recorded into each open envelope (core), and in each key's open batch (compact). */
   private readonly envelopes = new Map<string, Recorded[]>();
   private readonly batches = new Map<number, Recorded[]>();
@@ -911,10 +914,13 @@ export class FixtureServer {
 
   /** The answers of `recorded` by their numbers, as an executed envelope gives them: the structured parts beside the texts. */
   private async numbered(recorded: readonly Recorded[]): Promise<McpResult> {
+    const whole = this.together_refused;
     const answers = await Promise.all(
       recorded.map(async ({ name, args }, at) => ({
         number: at + 1,
-        ...(await this.answer(name, args)),
+        ...(whole === undefined
+          ? await this.answer(name, args)
+          : { ...refused(whole), envelope_refused: true }),
       })),
     );
     // A tool's text beside its structured part is a rendering, not its JSON.

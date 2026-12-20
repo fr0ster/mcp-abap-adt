@@ -127,6 +127,10 @@ export const WhereUsedRecord = z.object({
     .literal(true)
     .optional()
     .describe('SAP omitted the requested reference from its snippet response.'),
+  snippets_refused: z
+    .string()
+    .optional()
+    .describe("SAP's error for this reference's own snippet read."),
 });
 export const WhereUsedQuery = z.object({
   target: Parent,

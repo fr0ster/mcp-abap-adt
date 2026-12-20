@@ -457,7 +457,7 @@ describe('a write of a faulty document is refused, nothing stored', () => {
     }
   });
 
-  it('a guide: every fault, with the format; a good one is stored, as is a prompt of any text', async () => {
+  it('a guide: every fault, with the format; a good one is stored, as is a prompt without a frontmatter', async () => {
     const store = standaloneResourceStore({ directory: root });
     const s = await served(store);
     try {
@@ -475,7 +475,7 @@ describe('a write of a faulty document is refused, nothing stored', () => {
         ['guide', OWN_GUIDE],
         ['guide', `\uFEFF${OWN_GUIDE}`],
         ['profile', `\uFEFF${ownProfile()}`],
-        ['prompt', '---\nname: [\n'],
+        ['prompt', 'name: [\n---\n'],
       ]) {
         const kept = await s.write({ kind, text });
         assert.equal(kept.isError, false, JSON.stringify(kept.payload));

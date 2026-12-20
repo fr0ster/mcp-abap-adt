@@ -21,4 +21,4 @@ export {
   type LibraryOptions,
   scriptLibraryProvider,
 } from './provider.js';
-export { shippedLibrary } from './shippedLibrary.js';
+export { isLibraryCatalog, shippedLibrary } from './shippedLibrary.js';

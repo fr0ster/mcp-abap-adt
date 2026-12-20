@@ -1,5 +1,5 @@
 /**
- * Own tool profiles and guides kept as resources.
+ * Own tool profiles, guides and prompts kept as resources.
  *
  * The profiles, at the start and at the switch: the
  * stored ones every session reaches are judged with the config file's and
@@ -7,6 +7,8 @@
  * `UseProfile` and `choose-profile` read the store when they are called.
  * The guides: `FindGuide` finds them, `ReadGuide` reads them, each reading
  * the store when it is called.
+ * The prompts: listed and got beside the server's, checked at the write and
+ * at the start by their frontmatter alone.
  *
  * Runs in `npm test`: both launchers' `main` in the process (stdio over an
  * in-memory transport without a destination, Streamable HTTP on
@@ -32,6 +34,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import {
   CallToolResultSchema,
+  PromptListChangedNotificationSchema,
   ToolListChangedNotificationSchema,
 } from '@modelcontextprotocol/sdk/types.js';
 import * as z from 'zod';
@@ -47,7 +50,7 @@ import {
   type ToolSets,
 } from '../../../lib/toolSet';
 import { clientTransport } from '../../helpers/clientTransport';
-import { OWN_GUIDE, ownProfile } from '../../helpers/ownDocuments';
+import { OWN_GUIDE, ownProfile, ownPrompt } from '../../helpers/ownDocuments';
 
 const compactToolSets = compactToolSetsOf({
   readOnly: compactReadOnlyEntries,
@@ -87,7 +90,7 @@ afterEach(() => {
 /** Puts `text` into the directory as a global profile, or another `kind`, unjudged, as another server or a release before would have: its URI and its file. */
 async function kept(
   text: string,
-  kind: 'profile' | 'guide' | 'script' = 'profile',
+  kind: 'profile' | 'guide' | 'script' | 'prompt' = 'profile',
 ): Promise<{ uri: string; file: string }> {
   const written = await standaloneResourceStore({ directory }).write(
     new LiveSessionKeys().begin(),
@@ -467,7 +470,7 @@ for (const transport of TRANSPORTS) {
       const line = await refused(transport);
       assert.equal(
         line,
-        '[MCP] the resource store could not be read, so the tool profiles kept in it could not be checked; the server did not start',
+        '[MCP] the resource store could not be read, so the tool profiles and prompts kept in it could not be checked; the server did not start',
       );
       const both = await refused(
         transport,
@@ -1098,4 +1101,557 @@ it('http: a session’s guide is not available to another session, nor outside o
   } finally {
     await server.stop();
   }
+});
+
+/** The prompts `client` is listed, by name. */
+const promptNames = async (client: Client): Promise<string[]> =>
+  (await client.listPrompts()).prompts.map((prompt) => prompt.name);
+
+/** The text `client` gets for the prompt `name`. */
+async function promptTextOf(
+  client: Client,
+  name: string,
+  args: Record<string, string> = {},
+): Promise<string> {
+  const { messages } = await client.getPrompt({ name, arguments: args });
+  assert.equal(messages.length, 1);
+  const content = messages[0]?.content;
+  assert.ok(content?.type === 'text');
+  return content.text;
+}
+
+const refusedGet = (client: Client, name: string, words: string) =>
+  assert.rejects(client.getPrompt({ name }), (error) => {
+    assert.ok(error instanceof Error);
+    assert.ok(error.message.includes(words), error.message);
+    return true;
+  });
+
+/** The words of a prompt `text` refused at its write. */
+async function notStored(
+  by: Session,
+  text: string,
+  scope = 'global',
+): Promise<string> {
+  const answer = await by.call('WriteResource', {
+    kind: 'prompt',
+    text,
+    scope,
+  });
+  assert.equal(answer.isError, true, answer.text);
+  const { error, message } = JSON.parse(answer.text);
+  assert.equal(error, 'resource_content_invalid');
+  assert.ok(message.startsWith('the prompt was not stored: '), message);
+  assert.ok(message.includes('A prompt is '), message);
+  return message;
+}
+
+const ABAP = `REPORT zexample.
+FIELD-SYMBOLS <fs> TYPE any.
+--- not a fence
+<goal>{{name}} & "more"</goal>
+`;
+
+for (const transport of TRANSPORTS) {
+  describe(`own prompts (${transport})`, () => {
+    it('one just stored is listed beside the server’s and got with its goal, the values, the profile and the guides', async () => {
+      const server = await started(transport);
+      try {
+        const own = await session(transport, server);
+        const before = await promptNames(server.client);
+        assert.ok(before.includes('choose-profile'));
+        await written(own, ownProfile(), 'global');
+        const guide = await written(own, OWN_GUIDE, 'global', 'guide');
+        await written(
+          own,
+          ownPrompt(
+            [
+              'name: check-order-change',
+              'description: What a change of an order class affects',
+              'tools: core',
+              'arguments:',
+              '  - name: object',
+              '    description: The class changed',
+              '    required: true',
+              '  - name: depth',
+              'profile: my-reads',
+              `guides: ["${guide}", "mcp-abap://guide/index"]`,
+            ],
+            ABAP,
+          ),
+          'global',
+          'prompt',
+        );
+        const { prompts } = await server.client.listPrompts();
+        assert.deepEqual(
+          prompts.map((prompt) => prompt.name),
+          [...before, 'check-order-change'],
+        );
+        assert.deepEqual(prompts.at(-1), {
+          name: 'check-order-change',
+          description: 'What a change of an order class affects',
+          arguments: [
+            {
+              name: 'object',
+              description: 'The class changed',
+              required: true,
+            },
+            { name: 'depth', required: false },
+          ],
+        });
+        assert.equal(
+          await promptTextOf(server.client, 'check-order-change', {
+            object: 'ZCL_<A> "x"',
+          }),
+          [
+            'This task needs the tool profile named in <profile>: switch to it with UseProfile first.',
+            'Read the guides named in <guides> before you begin.',
+            '',
+            '<goal>',
+            `${ABAP}</goal>`,
+            '<arguments>',
+            '<argument name="object">ZCL_<A> "x"</argument>',
+            '</arguments>',
+            '<profile>my-reads</profile>',
+            '<guides>',
+            `<guide>${guide}</guide>`,
+            '<guide>mcp-abap://guide/index</guide>',
+            '</guides>',
+          ].join('\n'),
+        );
+        await refusedGet(
+          server.client,
+          'check-order-change',
+          'check-order-change: object is required',
+        );
+        const { completion } = await server.client.complete({
+          ref: { type: 'ref/prompt', name: 'check-order-change' },
+          argument: { name: 'object', value: 'Z' },
+        });
+        assert.deepEqual(completion.values, []);
+      } finally {
+        await server.stop();
+      }
+    });
+
+    it('one kept before the start is served; a frontmatter with a name alone is enough; a discarded one is gone', async () => {
+      const { uri } = await kept(ownPrompt(['name: mine'], 'Do it.'), 'prompt');
+      const server = await started(transport);
+      try {
+        assert.ok((await promptNames(server.client)).includes('mine'));
+        assert.equal(
+          await promptTextOf(server.client, 'mine'),
+          '<goal>\nDo it.\n</goal>',
+        );
+        const own = await session(transport, server);
+        const answer = await own.call('DiscardResource', { uri });
+        assert.equal(answer.isError, false, answer.text);
+        assert.equal(
+          (await promptNames(server.client)).includes('mine'),
+          false,
+        );
+        await refusedGet(server.client, 'mine', 'Prompt mine not found');
+      } finally {
+        await server.stop();
+      }
+    });
+
+    it('a text without a frontmatter, or without a name, is stored without a word and not listed; ABAP and tags are no matter', async () => {
+      const server = await started(transport);
+      const texts = [
+        'Explain <this>.',
+        ABAP,
+        ownPrompt(['description: no name'], ABAP),
+      ];
+      try {
+        const before = await promptNames(server.client);
+        const own = await session(transport, server);
+        for (const text of texts) {
+          const uri = await written(own, text, 'global', 'prompt');
+          const read = await own.call('ReadResource', { uri });
+          assert.equal(JSON.parse(read.text).text, text);
+        }
+        assert.deepEqual(await promptNames(server.client), before);
+      } finally {
+        await server.stop();
+      }
+      await (await started(transport)).stop();
+    });
+
+    it('a write is refused naming every fault of the frontmatter', async () => {
+      const server = await started(transport);
+      try {
+        const own = await session(transport, server);
+        await written(own, ownPrompt(), 'global', 'prompt');
+        const all = await notStored(
+          own,
+          ownPrompt([
+            'name: check-order-change',
+            'description: [x]',
+            'model: opus',
+            'tools: core',
+            'arguments:',
+            '  - name: a',
+            '  - name: a',
+            '    required: maybe',
+            '    type: string',
+            '  - text',
+            'profile: none-such',
+            'guides: [mcp-abap://resource/0123456789abcdef0123456789abcdef]',
+          ]),
+        );
+        for (const fault of [
+          '"model" is no key of a prompt',
+          'description is not text: put it in quotes',
+          'argument "a" stands twice',
+          'argument "a": required is neither true nor false',
+          'argument "a": "type" is no key of an argument',
+          'arguments holds an entry that is no mapping',
+          'there is no tool profile "none-such"',
+          'there is no guide mcp-abap://resource/0123456789abcdef0123456789abcdef',
+          'the name "check-order-change" is taken by the stored prompt mcp-abap://resource/',
+        ]) {
+          assert.ok(all.includes(fault), `${fault}\nin ${all}`);
+        }
+        for (const [lines, fault] of [
+          [['name: choose-profile'], 'is taken by a prompt of the server'],
+          [['name: where_used'], 'is taken by a prompt of the server'],
+          [['name: analytics-impact'], 'is taken by a prompt of the server'],
+          [['name: 12'], 'name is not text: put it in quotes'],
+          [['name: "  "'], 'name is empty'],
+          [['name: x', 'tools: both'], 'tools is neither core nor compact'],
+          [['name: x', 'tools: compact'], 'this server serves the core tools'],
+          [['name: x', 'guides: x'], 'guides is no list'],
+          [['name: x', 'arguments: x'], 'arguments is no list'],
+          [
+            ['name: x', 'tools: core', 'profile: full'],
+            'there is no tool profile "full"',
+          ],
+          [['name: ['], 'the frontmatter is not valid YAML'],
+        ] as const) {
+          const answer = await notStored(own, ownPrompt(lines));
+          assert.ok(answer.includes(fault), `${fault}\nin ${answer}`);
+        }
+        assert.ok(
+          (await notStored(own, '---\nname: x\n')).includes(
+            'the frontmatter has no closing line ---',
+          ),
+        );
+      } finally {
+        await server.stop();
+      }
+    });
+
+    it('a prompt for both families names a shipped profile alone', async () => {
+      await kept(ownProfile());
+      const server = await started(transport);
+      try {
+        const own = await session(transport, server);
+        const answer = await notStored(
+          own,
+          ownPrompt(['name: x', 'profile: my-reads']),
+        );
+        assert.ok(
+          answer.includes('state tools, or name a shipped one'),
+          answer,
+        );
+        await written(
+          own,
+          ownPrompt(['name: x', 'profile: support/debug']),
+          'global',
+          'prompt',
+        );
+      } finally {
+        await server.stop();
+      }
+    });
+
+    it('a prompt of every session names no guide or profile of one session', async () => {
+      const server = await started(transport);
+      try {
+        const own = await session(transport, server);
+        const guide = await written(own, OWN_GUIDE, 'session', 'guide');
+        await written(own, ownProfile());
+        const text = ownPrompt([
+          'name: x',
+          'tools: core',
+          'profile: my-reads',
+          `guides: ["${guide}"]`,
+        ]);
+        const answer = await notStored(own, text);
+        assert.ok(
+          answer.includes(
+            `the guide ${guide} is kept for this session alone, the prompt is not`,
+          ),
+          answer,
+        );
+        assert.ok(
+          answer.includes(
+            'the tool profile "my-reads" is kept for this session alone, the prompt is not',
+          ),
+          answer,
+        );
+        await written(own, text, 'session', 'prompt');
+      } finally {
+        await server.stop();
+      }
+    });
+
+    it('a guide or a profile a stored prompt names is not discarded: the prompt is named; without it, it is', async () => {
+      const server = await started(transport);
+      try {
+        const own = await session(transport, server);
+        const guide = await written(own, OWN_GUIDE, 'global', 'guide');
+        const profile = await written(own, ownProfile(), 'global');
+        const prompt = await written(
+          own,
+          ownPrompt([
+            'name: mine',
+            'tools: core',
+            'profile: my-reads',
+            `guides: ["${guide}"]`,
+          ]),
+          'global',
+          'prompt',
+        );
+        for (const uri of [guide, profile]) {
+          const answer = await own.call('DiscardResource', { uri });
+          assert.equal(answer.isError, true, answer.text);
+          assert.deepEqual(JSON.parse(answer.text), {
+            error: 'resource_in_use',
+            message: `nothing was discarded: the prompt "mine" (${prompt}) names it; discard that first`,
+          });
+          assert.equal(
+            (await own.call('ReadResource', { uri })).isError,
+            false,
+          );
+        }
+        for (const uri of [prompt, guide, profile]) {
+          const answer = await own.call('DiscardResource', { uri });
+          assert.equal(answer.isError, false, answer.text);
+        }
+      } finally {
+        await server.stop();
+      }
+    });
+
+    it('a start says every fault of the stored prompts with those of the profiles, each with its place', async () => {
+      const profile = await kept(FAULTY);
+      const unknown = await kept(
+        ownPrompt(['name: one', 'guides: [mcp-abap://guide/no-such]']),
+        'prompt',
+      );
+      const taken = await kept(ownPrompt(['name: choose-profile']), 'prompt');
+      const nameless = await kept(ownPrompt(['model: x']), 'prompt');
+      const broken = path.join(directory, 'prompts', 'half.json');
+      fs.writeFileSync(broken, '{');
+      await kept(ABAP, 'prompt');
+      const line = await refused(transport);
+      for (const fault of [
+        `Tool profile "broken" (${profile.uri}, ${profile.file}): `,
+        `Prompt "one" (${unknown.uri}, ${unknown.file}): there is no guide mcp-abap://guide/no-such`,
+        `Prompt "choose-profile" (${taken.uri}, ${taken.file}): the name "choose-profile" is taken by a prompt of the server`,
+        `Prompt (${nameless.uri}, ${nameless.file}): "model" is no key of a prompt`,
+        `Prompt (${broken}): the file cannot be opened or is no whole record`,
+      ]) {
+        assert.ok(line.includes(fault), `${fault}\nin ${line}`);
+      }
+    });
+
+    it('a prompt of the other family is neither listed nor a fault at the start, whatever it names', async () => {
+      await kept(
+        ownPrompt(['name: other', 'tools: compact', 'profile: none-such']),
+        'prompt',
+      );
+      await kept(ownPrompt(['name: both']), 'prompt');
+      for (const [tools, listed] of [
+        [coreToolSets, true],
+        [compactToolSets, false],
+      ] as const) {
+        if (!listed) {
+          const line = await refused(transport, [], undefined, tools);
+          assert.ok(line.includes('there is no tool profile "none-such"'));
+          continue;
+        }
+        const server = await started(transport, [], undefined, tools);
+        try {
+          const names = await promptNames(server.client);
+          assert.ok(names.includes('both'));
+          assert.equal(names.includes('other'), false);
+          await refusedGet(server.client, 'other', 'Prompt other not found');
+        } finally {
+          await server.stop();
+        }
+      }
+    });
+
+    it('where UseProfile is not served, only the prompts of the profile in use are listed, and none asks for a switch', async () => {
+      await kept(ownPrompt(['name: here', 'profile: support/debug']), 'prompt');
+      await kept(ownPrompt(['name: there', 'profile: tiny']), 'prompt');
+      await kept(ownPrompt(['name: any']), 'prompt');
+      const server = await started(transport, [
+        '--profile=support/debug',
+        '--deny-actions=UseProfile',
+      ]);
+      try {
+        const names = await promptNames(server.client);
+        assert.deepEqual(
+          names
+            .filter((name) => ['here', 'there', 'any'].includes(name))
+            .sort(),
+          ['any', 'here'],
+        );
+        await refusedGet(server.client, 'there', 'Prompt there not found');
+        const text = await promptTextOf(server.client, 'here');
+        assert.ok(text.includes('<profile>support/debug</profile>'), text);
+        assert.equal(text.includes('UseProfile'), false);
+      } finally {
+        await server.stop();
+      }
+    });
+
+    it('a store that cannot be read takes none of the server’s prompts', async () => {
+      await kept(ownPrompt(), 'prompt');
+      const server = await started(transport);
+      try {
+        const all = await promptNames(server.client);
+        const prompts = path.join(directory, 'prompts');
+        fs.renameSync(prompts, path.join(directory, 'moved'));
+        fs.writeFileSync(prompts, 'no directory');
+        assert.deepEqual(await promptNames(server.client), all.slice(0, -1));
+        await refusedGet(
+          server.client,
+          'check-order-change',
+          'resource storage is unavailable',
+        );
+      } finally {
+        await server.stop();
+      }
+    });
+
+    it('where no script runs the prompts of a configured directory are served all the same', async () => {
+      await kept(ownPrompt(), 'prompt');
+      const noRuns: ToolSets = {
+        ...coreToolSets,
+        rw: { ...coreToolSets.rw, scriptRuns: false },
+      };
+      const server = await started(transport, [], undefined, noRuns);
+      try {
+        assert.ok(
+          (await promptNames(server.client)).includes('check-order-change'),
+        );
+      } finally {
+        await server.stop();
+      }
+    });
+  });
+}
+
+describe('whose own prompts are seen', () => {
+  it('where the session is the one scope, a prompt written without a scope names its own guide', async () => {
+    delete process.env.MCP_RESOURCE_DIR;
+    const server = await started('stdio');
+    try {
+      const own = await session('stdio', server);
+      const guide = await own.call('WriteResource', {
+        kind: 'guide',
+        text: OWN_GUIDE,
+      });
+      const { uri } = z
+        .object({ uri: z.string() })
+        .parse(JSON.parse(guide.text));
+      const prompt = await own.call('WriteResource', {
+        kind: 'prompt',
+        text: ownPrompt(['name: mine', `guides: ["${uri}"]`]),
+      });
+      assert.equal(prompt.isError, false, prompt.text);
+      assert.ok((await promptNames(server.client)).includes('mine'));
+    } finally {
+      await server.stop();
+    }
+  });
+
+  it('stdio: the session’s and the global ones; the session’s own wins its name; the change is told', async () => {
+    const server = await started('stdio');
+    try {
+      let told = 0;
+      server.client.setNotificationHandler(
+        PromptListChangedNotificationSchema,
+        () => {
+          told += 1;
+        },
+      );
+      const own = await session('stdio', server);
+      await written(own, ownPrompt(['name: mine'], 'own'), 'session', 'prompt');
+      assert.equal(told, 1);
+      await kept(ownPrompt(['name: mine'], 'another’s'), 'prompt');
+      const names = await promptNames(server.client);
+      assert.equal(names.filter((name) => name === 'mine').length, 1);
+      assert.ok((await promptTextOf(server.client, 'mine')).includes('own'));
+      await written(own, 'plain', 'session', 'prompt');
+      assert.equal(told, 1, 'a plain text is not listed');
+      const uri = await written(
+        own,
+        ownPrompt(['name: shared']),
+        'global',
+        'prompt',
+      );
+      assert.equal(told, 2);
+      await own.call('DiscardResource', { uri });
+      assert.equal(told, 3);
+    } finally {
+      await server.stop();
+    }
+  });
+
+  it('http: outside a long session the global ones only; a session’s own by its handle header, never another’s', async () => {
+    const server = await started('http');
+    try {
+      const opened = await call(server.client, 'SessionOpen', {});
+      const { state_handle } = JSON.parse(opened.text);
+      const alice: Session = {
+        call: (name, args = {}) =>
+          call(server.client, name, { ...args, state_handle }),
+        tools: () => assert.fail('not asked'),
+      };
+      const bob = await session('http', server);
+      await written(alice, ownPrompt(['name: mine']), 'session', 'prompt');
+      await written(bob, ownPrompt(['name: shared']), 'global', 'prompt');
+      const names = await promptNames(server.client);
+      assert.ok(names.includes('shared'));
+      assert.equal(names.includes('mine'), false);
+      await refusedGet(server.client, 'mine', 'Prompt mine not found');
+      const hers = await server.connect({ 'x-mcp-state-handle': state_handle });
+      try {
+        const reached = await promptNames(hers);
+        assert.ok(reached.includes('mine') && reached.includes('shared'));
+      } finally {
+        await hers.close();
+      }
+    } finally {
+      await server.stop();
+    }
+  });
+
+  it('after a switch to its profile a prompt asks for no switch', async () => {
+    const server = await started('stdio');
+    try {
+      const own = await session('stdio', server);
+      await written(
+        own,
+        ownPrompt(['name: mine', 'profile: support/debug']),
+        'session',
+        'prompt',
+      );
+      assert.ok(
+        (await promptTextOf(server.client, 'mine')).includes('UseProfile'),
+      );
+      await switched(own, 'support/debug');
+      const text = await promptTextOf(server.client, 'mine');
+      assert.equal(text.includes('UseProfile'), false);
+      assert.ok(text.includes('<profile>support/debug</profile>'), text);
+    } finally {
+      await server.stop();
+    }
+  });
 });

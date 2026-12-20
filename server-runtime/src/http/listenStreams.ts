@@ -43,7 +43,7 @@ import {
 export interface ListenSource {
   /** What `server/discover` states of it: the capabilities a filter is honored against. */
   discovery(): ServerDiscovery;
-  /** Each list a profile switch changed; answers the unsubscribe. */
+  /** Each list that changed, by a profile switch or an own prompt stored or discarded; answers the unsubscribe. */
   onListChanged(listener: (list: 'tools' | 'prompts') => void): () => void;
 }
 

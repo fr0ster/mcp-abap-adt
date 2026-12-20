@@ -721,7 +721,7 @@ describe('own guides, profiles and prompts', () => {
       'rename',
       async (...args: Parameters<typeof realRename>) => {
         seen.push(await readdir(join(root, 'profiles')));
-        assert.deepEqual(await store.brokenProfiles(), []);
+        assert.deepEqual(await store.broken('profile'), []);
         assert.equal((await store.list()).length, 1);
         const whole = JSON.parse(await readFile(String(args[0]), 'utf8'));
         assert.equal(whole.record.text, 'second');
@@ -759,7 +759,7 @@ describe('own guides, profiles and prompts', () => {
     await assert.rejects(store.write({ kind: 'profile', text: 'second' }));
     t.mock.restoreAll();
     assert.equal((await readdir(join(root, 'profiles'))).length, 1);
-    assert.deepEqual(await store.brokenProfiles(), []);
+    assert.deepEqual(await store.broken('profile'), []);
     assert.equal((await store.list()).length, 1);
   });
 
@@ -767,7 +767,7 @@ describe('own guides, profiles and prompts', () => {
     const store = new FileResourceStore(root);
     const ref = written(await store.write({ kind: 'profile', text: 'own' }));
     await writeFile(join(root, 'profiles', `${ID}.tmp`), '{"owner":');
-    assert.deepEqual(await store.brokenProfiles(), []);
+    assert.deepEqual(await store.broken('profile'), []);
     assert.deepEqual(await store.list(), [ref]);
     assert.equal(await store.read(URI), undefined);
     assert.equal(await store.discard(URI), false);

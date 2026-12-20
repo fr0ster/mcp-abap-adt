@@ -19,11 +19,13 @@
  * {@link storedAtStart}). No fallback.
  */
 import {
+  isGuidePage,
   profilePageUri,
   profilePromptNames,
   profilePurpose,
   profileWrites,
   SHIPPED_PROFILE_NAMES,
+  SHIPPED_PROMPT_NAMES,
   shippedProfiles,
 } from '@mcp-abap-adt/guides';
 import {
@@ -42,8 +44,10 @@ import {
 } from '@mcp-abap-adt/lib/config';
 import {
   faultyProfileWords,
+  faultyPromptWords,
   type PlacedProfile,
   storedOwn,
+  storedPrompts,
 } from '@mcp-abap-adt/lib/embeddable';
 import {
   type AccessRestrictions,
@@ -60,6 +64,7 @@ import {
   type SetViewHost,
   type StoredProfiles,
   setProviderView,
+  shippedPromptWords,
   storedProfileOptions,
   type ToolAccessOptions,
   type ToolProfile,
@@ -71,8 +76,11 @@ import {
   toolProfileOf,
   toolSetNameOf,
 } from '@mcp-abap-adt/lib/tool-set';
-import { scriptLibraryProvider } from '@mcp-abap-adt/script-library';
-import type { LauncherProfileStore } from './scriptRuns.js';
+import {
+  isLibraryCatalog,
+  scriptLibraryProvider,
+} from '@mcp-abap-adt/script-library';
+import type { LauncherOwnStore } from './scriptRuns.js';
 
 /** What a launcher reads for its set and profile: the two parameters, the file's own profiles, the library switch. */
 export interface LauncherProfileSettings {
@@ -94,6 +102,8 @@ export function launcherSet(
 /** What a start serves the model within its set; or why it does not start. */
 export type LauncherStart =
   | {
+      /** The profile it serves, by name. */
+      readonly profile: string;
       /** The access options of the profile: `tiny`'s ceiling, a task's or a custom profile, none for `full`. */
       readonly options: ToolAccessOptions | undefined;
       /** The start log's lines: the set and the profile in force; under `tiny`, the tools kept although a list names them. */
@@ -123,7 +133,8 @@ const SHIPPED_NAMES: readonly string[] = [
 
 /**
  * What a launcher's server judges an own profile by: the family `tools` is,
- * and as taken names the shipped profiles and the config file's `custom`.
+ * and as taken names the shipped profiles and the config file's `custom`;
+ * and an own prompt, by what both families ship.
  */
 export function launcherProfileRules(
   tools: ToolSets,
@@ -136,6 +147,13 @@ export function launcherProfileRules(
       ...names.map((name) => [name, 'a profile of the config file'] as const),
       ...SHIPPED_NAMES.map((name) => [name, 'a shipped profile'] as const),
     ]),
+    {
+      takenBy: (name) => shippedPromptWords(name, SHIPPED_PROMPT_NAMES),
+      shipped: new Set([TINY_PROFILE, ...SHIPPED_PROFILE_NAMES]),
+      configured: new Set(names),
+      isShippedGuide: (uri, family) =>
+        isGuidePage(uri, family) || isLibraryCatalog(uri),
+    },
   );
 }
 
@@ -228,15 +246,16 @@ export interface StoredAtStart extends StoredProfiles {
 
 /**
  * The stored profiles of a start: every one no session owns, judged by
- * `rules` whatever profile is selected, the store asked once. `stored` is
+ * `rules` whatever profile is selected; and every fault of the own prompts
+ * no session owns, of this family. `stored` is
  * `undefined` where the start keeps no resources. Any fault stops the start,
  * told together with `faults`, those of the configuration; so does a file
- * that should hold a profile and is no whole record, and a store that cannot
+ * that should hold one of either and is no whole record, and a store that cannot
  * be read. The file of a faulty one is named beside its URI, so it can be
  * corrected while the server is down.
  */
 export async function storedAtStart(
-  kept: LauncherProfileStore | undefined,
+  kept: LauncherOwnStore | undefined,
   rules: ProfileRules,
   faults: readonly string[],
 ): Promise<
@@ -253,9 +272,9 @@ export async function storedAtStart(
   };
 }
 
-/** The profiles of `kept` no session owns, and every fault of it in words. */
+/** The profiles of `kept` no session owns, and every fault of them and of the prompts in words. */
 async function judged(
-  kept: LauncherProfileStore,
+  kept: LauncherOwnStore,
   rules: ProfileRules,
 ): Promise<{
   readonly profiles: readonly PlacedProfile[];
@@ -263,20 +282,27 @@ async function judged(
 }> {
   try {
     const { profiles, faulty } = await storedOwn(kept.store, undefined, rules);
-    const broken = await kept.broken();
+    const prompts = await storedPrompts(kept.store, undefined, rules);
+    const whereOf = (kind: 'profile' | 'prompt', place: string): string => {
+      const file = kept.fileOf(kind, place);
+      return file === undefined ? place : `${place}, ${file}`;
+    };
+    const brokenWords = (file: string): string =>
+      `(${file}): the file cannot be opened or is no whole record`;
     return {
       profiles,
       faults: [
-        ...faulty.map((each) => {
-          const file = kept.fileOf(each.place);
-          return faultyProfileWords(
-            each,
-            file === undefined ? each.place : `${each.place}, ${file}`,
-          );
-        }),
-        ...broken.map(
-          (file) =>
-            `Tool profile (${file}): the file cannot be opened or is no whole record`,
+        ...faulty.map((each) =>
+          faultyProfileWords(each, whereOf('profile', each.place)),
+        ),
+        ...(await kept.broken('profile')).map(
+          (file) => `Tool profile ${brokenWords(file)}`,
+        ),
+        ...prompts.faulty.map((each) =>
+          faultyPromptWords(each, whereOf('prompt', each.place)),
+        ),
+        ...(await kept.broken('prompt')).map(
+          (file) => `Prompt ${brokenWords(file)}`,
         ),
       ],
     };
@@ -284,7 +310,7 @@ async function judged(
     return {
       profiles: [],
       faults: [
-        'the resource store could not be read, so the tool profiles kept in it could not be checked',
+        'the resource store could not be read, so the tool profiles and prompts kept in it could not be checked',
       ],
     };
   }
@@ -345,6 +371,7 @@ export function launcherStart(
   );
   if (name === FULL_PROFILE) {
     return {
+      profile: name,
       options: undefined,
       startLines: [startLine],
       prompts: undefined,
@@ -409,6 +436,7 @@ export function launcherStart(
       ? keptAgainstLists(set, transport, served, beside, options, lists)
       : [];
   return {
+    profile: name,
     options,
     startLines: [startLine, ...fixedToolsLine(fixed)],
     prompts: promptsOf(name),

@@ -1,5 +1,6 @@
 import {
   resourceContentRefusalWords,
+  resourceInUseWords,
   resourceKindNotKeptWords,
   resourceTooLargeWords,
   ServerRefusal,
@@ -9,6 +10,7 @@ import type { LiveSessionKeys, SessionKey } from '../state/sessionKeys.js';
 import {
   descriptionOf,
   type IResourceStore,
+  offeredResourceScopes,
   type ProviderKind,
   type ResourceInput,
   type ResourceKind,
@@ -21,6 +23,12 @@ import {
   PROFILE_FORMAT_WORDS,
   type ProfileRules,
 } from './ownProfiles.js';
+import {
+  isListedPrompt,
+  ownPromptFaults,
+  PROMPT_FORMAT_WORDS,
+  promptsThatNeed,
+} from './ownPrompts.js';
 import {
   matchesQuery,
   type ProviderEntry,
@@ -79,8 +87,13 @@ type ResourceToolsStore =
       readonly kinds: readonly ResourceKind[];
       /** The host's registry of live keys: the one port to the store. */
       readonly keys: LiveSessionKeys;
-      /** What a write of an own profile is judged by. */
+      /** What a write of an own profile or prompt is judged by. */
       readonly profileRules: ProfileRules;
+      /**
+       * A prompt a server lists was written or discarded; `shared`: every
+       * session reaches it, not this one alone.
+       */
+      readonly promptsChanged?: ((shared: boolean) => void) | undefined;
       /** `all` (the default): the store and the providers. */
       readonly mode?: 'all' | undefined;
     }
@@ -89,6 +102,7 @@ type ResourceToolsStore =
       readonly kinds?: undefined;
       readonly keys?: undefined;
       readonly profileRules?: undefined;
+      readonly promptsChanged?: undefined;
       /**
        * No store: the providers alone, listed and read; a write is
        * `resource_store_unavailable`. A store is never given with this
@@ -132,7 +146,7 @@ function listedEntryOf(entry: ProviderEntry): ListedResource {
  * is; `undefined` where nothing is, and for a kind whose text is not read.
  */
 async function contentFaults(
-  { kind, text }: ResourceInput,
+  { kind, text, scope }: ResourceInput,
   store: IResourceStore,
   key: SessionKey,
   rules: ProfileRules,
@@ -147,8 +161,42 @@ async function contentFaults(
             faults: await ownProfileFaults(text, store, key, rules),
             format: PROFILE_FORMAT_WORDS,
           }
-        : undefined;
+        : kind === 'prompt'
+          ? {
+              faults: await ownPromptFaults(
+                text,
+                scope ?? onlyScopeOf(store, kind),
+                store,
+                key,
+                rules,
+              ),
+              format: PROMPT_FORMAT_WORDS,
+            }
+          : undefined;
   return found === undefined || found.faults.length === 0 ? undefined : found;
+}
+
+/** Where a write of `kind` that names no scope goes, where `store` offers one scope alone for it. */
+function onlyScopeOf(
+  store: IResourceStore,
+  kind: ResourceKind,
+): string | undefined {
+  const [only, ...others] = offeredResourceScopes(store).filter(({ kinds }) =>
+    kinds.includes(kind),
+  );
+  return others.length === 0 ? only?.name : undefined;
+}
+
+/**
+ * Whether no session owns `uri`. A listing that fails says nothing of the
+ * write or the discard it stands beside: then everyone is told.
+ */
+async function isShared(store: IResourceStore, uri: string): Promise<boolean> {
+  try {
+    return (await store.list(undefined)).some((each) => each.uri === uri);
+  } catch {
+    return true;
+  }
 }
 
 /**
@@ -158,8 +206,10 @@ async function contentFaults(
  * operation as in flight until it settles. Without a key the store is asked
  * for what no session owns; a write is refused `long_session_required`. A
  * write of a kind the store does not offer (`kinds`) is refused
- * `resource_kind_not_kept`, the store not asked; one of a guide or a
- * profile with a fault `resource_content_invalid`, nothing written. A
+ * `resource_kind_not_kept`, the store not asked; one of a guide, a
+ * profile or a prompt with a fault `resource_content_invalid`, nothing
+ * written. A discard of a guide or a profile that a stored prompt in reach
+ * names is `resource_in_use`. A
  * store's own failure is `resource_store_unavailable`; a write larger than
  * the store's bound `resource_too_large`; a write the store refused for its
  * scope `resource_scope_refused`, in fixed words (the store's reason is
@@ -187,6 +237,7 @@ export function resourceTools(options: ResourceToolsOptions): ResourceTools {
           keys: own.keys,
           kinds: own.kinds,
           profileRules: own.profileRules,
+          promptsChanged: own.promptsChanged,
         };
 
   function operation<T>(
@@ -259,7 +310,15 @@ export function resourceTools(options: ResourceToolsOptions): ResourceTools {
           return { refused: 'content' as const, ...invalid };
         }
         if (signal !== undefined) throwIfRequestAborted(signal);
-        return store.store.write(key, input);
+        const kept = await store.store.write(key, input);
+        if (
+          !('refused' in kept) &&
+          kept.kind === 'prompt' &&
+          isListedPrompt(input.text, store.profileRules)
+        ) {
+          store.promptsChanged?.(await isShared(store.store, kept.uri));
+        }
+        return kept;
       });
       if ('refused' in written) {
         if (written.refused === 'kind') {
@@ -303,8 +362,31 @@ export function resourceTools(options: ResourceToolsOptions): ResourceTools {
       if (providerOf(uri) !== undefined || store === undefined) {
         throw new ServerRefusal('resource_not_available');
       }
-      const discarded = await operation((key) => store.store.discard(key, uri));
-      if (!discarded) throw new ServerRefusal('resource_not_available');
+      const answer = await operation(async (key) => {
+        // Read only where a prompt can be discarded, or name what is.
+        const record = store.kinds.includes('prompt')
+          ? await store.store.read(key, uri)
+          : undefined;
+        const needed =
+          record?.kind === 'guide' || record?.kind === 'profile'
+            ? await promptsThatNeed(uri, store.store, key, store.profileRules)
+            : [];
+        if (needed.length > 0) return { needed };
+        const listed =
+          record?.kind === 'prompt' &&
+          isListedPrompt(record.text, store.profileRules);
+        const shared = listed && (await isShared(store.store, uri));
+        const discarded = await store.store.discard(key, uri);
+        if (discarded && listed) store.promptsChanged?.(shared);
+        return { discarded };
+      });
+      if (answer.needed !== undefined) {
+        throw new ServerRefusal(
+          'resource_in_use',
+          resourceInUseWords(answer.needed),
+        );
+      }
+      if (!answer.discarded) throw new ServerRefusal('resource_not_available');
       return uri;
     },
   };

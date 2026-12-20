@@ -136,6 +136,7 @@ export {
  */
 export type { AnalyticsClient } from '../lib/prompts/analytics.js';
 export { promptKitOf } from '../lib/prompts/kit.js';
+export { type PromptTextParts, promptText } from '../lib/prompts/promptText.js';
 export type {
   PromptArgumentsSchema,
   PromptInstruction,
@@ -259,6 +260,21 @@ export {
   parseOwnProfile,
   storedOwn,
 } from '../lib/resources/ownProfiles.js';
+export {
+  type FaultyPrompt,
+  faultyPromptWords,
+  type OwnPrompt,
+  type PlacedPrompt,
+  PROMPT_FORMAT_WORDS,
+  type PromptRules,
+  parseOwnPrompt,
+  storedPrompts,
+  type UseCaseArgument,
+} from '../lib/resources/ownPrompts.js';
+export {
+  OwnPromptsHost,
+  type OwnPromptsHostOptions,
+} from '../lib/resources/ownPromptsHost.js';
 export {
   type ListedResource,
   PROVIDER_SCOPE,

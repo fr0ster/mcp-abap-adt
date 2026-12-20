@@ -818,6 +818,29 @@ const GUIDES: Readonly<Record<ProviderView['setKind'], readonly Guide[]>> = {
   compact: contentGuides(GUIDE_PIECES.compact),
 };
 
+const FAMILIES = ['core', 'compact'] as const;
+
+/**
+ * Whether `uri` is a page of the guides of the set kind `family`, without
+ * it of both; what one launch serves of them aside.
+ */
+export function isGuidePage(
+  uri: string,
+  family: ProviderView['setKind'] | undefined,
+): boolean {
+  if (!uri.startsWith(GUIDE_PREFIX)) return false;
+  const name = uri.slice(GUIDE_PREFIX.length);
+  if (name === 'index') return true;
+  const tool = name.startsWith('tool/')
+    ? name.slice('tool/'.length)
+    : undefined;
+  return (family === undefined ? FAMILIES : [family]).every((each) =>
+    tool === undefined
+      ? GUIDES[each].some((guide) => guide.name === name)
+      : Object.hasOwn(GUIDE_PIECES[each].tools, tool),
+  );
+}
+
 /** The guides' provider: a `ResourceProvider` of `@mcp-abap-adt/lib`. */
 export function guidesProvider(options: GuidesOptions = {}): ResourceProvider {
   const { library } = options;

@@ -389,20 +389,24 @@ function absoluteDirectory(directory: string): string {
   return isAbsolute(given) ? given : under(process.cwd(), given);
 }
 
+/** The kinds a start judges: what it serves by their text. */
+export type JudgedKind = 'profile' | 'prompt';
+
 /**
- * The file a store over `directory` keeps the profile `uri` in, for the
+ * The file a store over `directory` keeps `uri`, of `kind`, in, for the
  * operator alone, never an answer to a caller; `undefined` where no
  * directory is configured or the URI is none of the store's.
  */
-export function profileFileOf(
+export function resourceFileOf(
   directory: string | undefined,
+  kind: JudgedKind,
   uri: string,
 ): string | undefined {
   const id = resourceId(uri);
   return id === undefined || !directory?.trim()
     ? undefined
     : under(
-        under(absoluteDirectory(directory), SUBDIRECTORIES.profile),
+        under(absoluteDirectory(directory), SUBDIRECTORIES[kind]),
         `${id}.json`,
       );
 }
@@ -596,41 +600,41 @@ export class FileResourceStore {
   }
 
   /**
-   * The files under `profiles/` named as a record (`.json`) that cannot be
-   * opened or are no whole record of a profile, which `list` and `read` pass
-   * over; one gone meanwhile is none. Rejects where the directory cannot be
-   * read. For a start, which judges every profile there is.
+   * The files in the directory of `kind` named as a record (`.json`) that
+   * cannot be opened or are no whole record of it, which `list` and `read`
+   * pass over; one gone meanwhile is none. Rejects where the directory
+   * cannot be read. For a start, which judges every one there is.
    */
-  async brokenProfiles(): Promise<readonly string[]> {
-    const sub = await this.reach('profile');
+  async broken(kind: JudgedKind): Promise<readonly string[]> {
+    const sub = await this.reach(kind);
     if (sub === undefined) return [];
     const names = await readdir(sub.path);
-    await this.reach('profile');
+    await this.reach(kind);
     const broken: string[] = [];
     for (const name of names.sort()) {
       if (!name.endsWith('.json')) continue;
       const path = under(sub.path, name);
-      if (!(await this.isWholeProfile(name)) && (await isPresent(path))) {
+      if (!(await this.isWhole(kind, name)) && (await isPresent(path))) {
         broken.push(path);
       }
     }
     return broken;
   }
 
-  /** Whether the file `name` under `profiles/` is a whole record of a profile. */
-  private async isWholeProfile(name: string): Promise<boolean> {
+  /** Whether the file `name` in the directory of `kind` is a whole record of it. */
+  private async isWhole(kind: JudgedKind, name: string): Promise<boolean> {
     const id = resourceId(RESOURCE_URI_PREFIX + name.slice(0, -5));
     if (id === undefined) return false;
     let validated: Validated | undefined;
     try {
-      validated = await this.validated('profile', id);
+      validated = await this.validated(kind, id);
     } catch (error) {
       if (error instanceof ConfinementBroken) throw error;
       return false;
     }
     if (validated === undefined) return false;
     await validated.handle.close();
-    return validated.record.kind === 'profile';
+    return validated.record.kind === kind;
   }
 
   /**
@@ -860,16 +864,17 @@ async function readNamedScript(
 }
 
 /**
- * The profile files of `directory` no store over it can serve
- * (`FileResourceStore.brokenProfiles`); none where no directory is
+ * The files of `kind` in `directory` no store over it can serve
+ * (`FileResourceStore.broken`); none where no directory is
  * configured.
  */
-export async function brokenProfileFiles(
+export async function brokenResourceFiles(
   directory: string | undefined,
+  kind: JudgedKind,
   options: ResourceStoreOptions = {},
 ): Promise<readonly string[]> {
   return directory?.trim()
-    ? new FileResourceStore(directory, options).brokenProfiles()
+    ? new FileResourceStore(directory, options).broken(kind)
     : [];
 }
 

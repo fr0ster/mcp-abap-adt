@@ -24,6 +24,7 @@ import type { JsonValue } from '../json.js';
 import type { SessionKey } from '../state/sessionKeys.js';
 import { readYamlMapping } from '../yamlText.js';
 import type { IResourceStore } from './index.js';
+import type { PromptRules } from './ownPrompts.js';
 
 export interface OwnProfile {
   readonly name: string;
@@ -57,7 +58,7 @@ export function faultyProfileWords(
   return `Tool profile ${named}(${where}): ${faults.join('; ')}`;
 }
 
-/** What a server judges an own profile by (`profileRulesOf`). */
+/** What a server judges an own profile, and an own prompt, by (`profileRulesOf`). */
 export interface ProfileRules {
   /** The family of the tools the server serves. */
   readonly family: BinaryFamily;
@@ -65,6 +66,8 @@ export interface ProfileRules {
   unmatched(list: DeniedActions): readonly string[];
   /** The names no own profile may take, each with whose it is (`a shipped profile`). */
   readonly taken: ReadonlyMap<string, string>;
+  /** What an own prompt is judged by beside them. */
+  readonly prompts: PromptRules;
 }
 
 const FAMILIES: readonly BinaryFamily[] = ['core', 'compact'];
@@ -122,6 +125,15 @@ function readOwnProfile(text: string): Reading {
       ...list.faults,
     ],
   };
+}
+
+/** The name and the family the profile `text` states, each where it states it rightly; its other faults aside. */
+export function ownProfileIdentity(text: string): {
+  readonly name: string | undefined;
+  readonly tools: BinaryFamily | undefined;
+} {
+  const { name, tools } = readOwnProfile(text);
+  return { name, tools };
 }
 
 /** The profile a reading without a fault states. */

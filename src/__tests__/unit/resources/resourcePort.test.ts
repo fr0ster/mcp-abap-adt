@@ -107,6 +107,8 @@ describe('the live-key port', () => {
       ['write', key],
       ['read', key],
       ['list', key],
+      // Whether a stored prompt needs it: its kind is read first.
+      ['read', key],
       ['discard', key],
     ]);
   });

@@ -22,6 +22,7 @@ import {
   type InstanceEnvelopes,
   type LeftoverSessions,
   type LineMatchStrategy,
+  type OwnPromptsHost,
   type ProtocolOption,
   type ReadBufferSettings,
   type ResolvedConnection,
@@ -163,6 +164,8 @@ export interface StdioServerOptions {
   profileSwitch?: ToolProfileSwitch | undefined;
   /** What an own profile is judged by when it is written (`profileRules` of `BaseMcpServer`). */
   profileRules?: ProfileRules | undefined;
+  /** The own prompts offered beside the server's (`ownPrompts` of `BaseMcpServer`). */
+  ownPrompts?: OwnPromptsHost | undefined;
   /**
    * `--profile`: the guide page the instructions start from (the
    * profile's). Absent: the use cases in general.
@@ -315,6 +318,7 @@ export class StdioServer extends BaseMcpServer {
         providerPrompts: opts.providerPrompts,
       }),
       profileRules: opts?.profileRules,
+      ownPrompts: opts?.ownPrompts,
       ...(opts?.profileSwitch !== undefined && {
         profileSwitch: opts.profileSwitch,
       }),

@@ -26,6 +26,7 @@ import {
   type InstanceReadBuffer,
   type InstructionScope,
   type LineMatchStrategy,
+  type OwnPromptsHost,
   type ProtocolOption,
   type ReadBufferSettings,
   type ResourceProvider,
@@ -310,6 +311,8 @@ export interface StreamableHttpServerOptions {
   profileSwitch?: ToolProfileSwitch | undefined;
   /** What an own profile is judged by when it is written (`profileRules` of `BaseMcpServer`), for every instance. */
   profileRules?: ProfileRules | undefined;
+  /** The own prompts offered beside the server's (`ownPrompts` of `BaseMcpServer`), one host for every instance. */
+  ownPrompts?: OwnPromptsHost | undefined;
   /**
    * `--protocol` (spec §7.8): `auto` (absent) serves the 2026-07-28 era
    * beside the legacy one, per POST (`postEraOf`); `legacy` serves every
@@ -326,6 +329,7 @@ export interface StreamableHttpServerOptions {
 interface PerRequestServerApi extends Poolable, ShimTarget, ListenSource {
   /** Whether it serves `UseProfile`: the only list changes it makes. */
   servesProfileSwitch(): boolean;
+  servesOwnPrompts(): boolean;
   connect: BaseMcpServer['connect'];
   close(): Promise<void>;
   idle(): Promise<void>;
@@ -491,6 +495,8 @@ export class StreamableHttpServer extends BaseMcpServer {
   private readonly instanceProfileSwitch: ToolProfileSwitch | undefined;
   /** What an own profile is judged by when it is written (`profileRules`). */
   private readonly instanceProfileRules: ProfileRules | undefined;
+  /** The own prompts every instance offers (`ownPrompts`). */
+  private readonly instanceOwnPrompts: OwnPromptsHost | undefined;
   /** The long sessions' listen streams and held `UseProfile` answers. */
   private readonly listens = new ListenStreams<PerRequestServerApi>();
   private readonly batchSettings:
@@ -561,6 +567,7 @@ export class StreamableHttpServer extends BaseMcpServer {
     this.instanceStartPage = opts?.startPage;
     this.instanceProfileSwitch = opts?.profileSwitch;
     this.instanceProfileRules = opts?.profileRules;
+    this.instanceOwnPrompts = opts?.ownPrompts;
     // An instance leaving the pool ends its listens and releases its held answers.
     this.pool.onLeave((instance) => this.listens.closeFor(instance));
     this.batchSettings =
@@ -835,10 +842,12 @@ export class StreamableHttpServer extends BaseMcpServer {
               {
                 ...discovery,
                 // A list change is delivered only where one is made: a
-                // long session's profile switch, on its listen.
+                // profile switch, or an own prompt stored or discarded,
+                // on a long session's listen.
                 capabilities: deliveredCapabilities(
                   discovery.capabilities,
                   instance.servesProfileSwitch(),
+                  instance.servesOwnPrompts(),
                 ),
               },
               instance.servesScriptTasks(),
@@ -1209,6 +1218,7 @@ export class StreamableHttpServer extends BaseMcpServer {
           providerPrompts?: ReadonlySet<string>;
           profileSwitch?: ToolProfileSwitch;
           profileRules?: ProfileRules | undefined;
+          ownPrompts?: OwnPromptsHost | undefined;
           instructionScope: InstructionScope;
           toolSetKind?: 'core' | 'compact';
         },
@@ -1354,6 +1364,7 @@ export class StreamableHttpServer extends BaseMcpServer {
           providerPrompts: this.instanceProviderPrompts,
         }),
         profileRules: this.instanceProfileRules,
+        ownPrompts: this.instanceOwnPrompts,
         ...(this.instanceProfileSwitch !== undefined && {
           profileSwitch: this.instanceProfileSwitch,
         }),

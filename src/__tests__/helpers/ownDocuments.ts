@@ -1,4 +1,4 @@
-/** Own guides and tool profiles a write takes, for the tests that store some. */
+/** Own guides, tool profiles and prompts a write takes, for the tests that store some. */
 import type { ResourceKind } from '../../lib/resources/index';
 
 export const OWN_GUIDE = `---
@@ -22,6 +22,14 @@ export function ownProfile(
     `allow-actions: [${(stated.allow ?? ['GetClass']).join(', ')}]`,
     '',
   ].join('\n');
+}
+
+/** An own prompt's document: its frontmatter's lines and the text below. */
+export function ownPrompt(
+  lines: readonly string[] = ['name: check-order-change'],
+  body = 'Say who is affected by the change and what to test.\n',
+): string {
+  return ['---', ...lines, '---', body].join('\n');
 }
 
 /** A document of `kind` a write takes on a server of the core tools. */

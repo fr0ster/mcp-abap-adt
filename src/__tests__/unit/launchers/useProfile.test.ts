@@ -99,7 +99,7 @@ import {
 } from '../../../lib/toolSet';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 import { fixedProfiles } from '../../helpers/fixedProfiles';
-import { ownProfile } from '../../helpers/ownDocuments';
+import { ownProfile, ownPrompt } from '../../helpers/ownDocuments';
 
 const USER = 'SWITCH_USER';
 const PASSWORD = 'switch-password';
@@ -1296,6 +1296,9 @@ describe('choose-profile', () => {
 
 // ------------------------------------------------ two switches at once --
 
+const parseUri = (result: unknown): string =>
+  z.object({ uri: z.string() }).parse(JSON.parse(textOf(result))).uri;
+
 const parseAnswer = (result: unknown) =>
   SwitchAnswer.parse(JSON.parse(textOf(result)));
 
@@ -2118,6 +2121,48 @@ describe('UseProfile on the 2026-07-28 era (Streamable HTTP)', () => {
       await stream.reading;
     } finally {
       gate.release();
+      await server.stop();
+    }
+  });
+
+  it('a stored prompt: the listens of the sessions that see it are told, no other', async () => {
+    process.env.MCP_RESOURCE_DIR = path.join(root, 'kept');
+    const server = await httpStart(CORE);
+    try {
+      const a = await openSession(server.url);
+      const b = await openSession(server.url);
+      const asked = { promptsListChanged: true };
+      const ofA = listen(server.url, handleHeader(a), asked);
+      const ofB = listen(server.url, handleHeader(b), asked);
+      await until(
+        () => ofA.messages.length > 0 && ofB.messages.length > 0,
+        'the acknowledgments',
+      );
+      const told = (stream: ReturnType<typeof listen>) =>
+        stream.messages.filter(
+          ({ method }) => method === 'notifications/prompts/list_changed',
+        ).length;
+      const store = async (name: string, scope: string) =>
+        parseUri(
+          await httpCall(server.url, 'WriteResource', {
+            kind: 'prompt',
+            text: ownPrompt([`name: ${name}`]),
+            scope,
+            state_handle: a,
+          }),
+        );
+      await store('mine', 'session');
+      await until(() => told(ofA) === 1, 'the writer’s own');
+      const uri = await store('shared', 'global');
+      await until(() => told(ofA) === 2 && told(ofB) === 1, 'both');
+      await httpCall(server.url, 'DiscardResource', { uri, state_handle: b });
+      await until(() => told(ofA) === 3 && told(ofB) === 2, 'the discard');
+      await turns(50);
+      assert.deepEqual([told(ofA), told(ofB)], [3, 2]);
+      ofA.close();
+      ofB.close();
+      await Promise.all([ofA.reading, ofB.reading]);
+    } finally {
       await server.stop();
     }
   });

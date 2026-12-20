@@ -128,21 +128,26 @@ export function listenClosedAnswer(
 
 /**
  * The capabilities a Streamable HTTP `server/discover` states: a list
- * change is delivered only on a long session's listen and only a profile
- * switch makes one, so `listChanged` is stated for tools and prompts only
- * where the instance serves `UseProfile` (`switchServed`), and never for
- * resources.
+ * change is delivered only on a long session's listen, and only a profile
+ * switch makes one, or an own prompt stored or discarded. So `listChanged`
+ * is stated for tools where the instance serves `UseProfile`
+ * (`switchServed`), for prompts there and where it offers own prompts
+ * (`ownPrompts`), and never for resources.
  */
 export function deliveredCapabilities(
   capabilities: ServerCapabilities,
   switchServed: boolean,
+  ownPrompts = false,
 ): ServerCapabilities {
   const delivered: ServerCapabilities = { ...capabilities };
   if (capabilities.tools !== undefined) {
     delivered.tools = { ...capabilities.tools, listChanged: switchServed };
   }
   if (capabilities.prompts !== undefined) {
-    delivered.prompts = { ...capabilities.prompts, listChanged: switchServed };
+    delivered.prompts = {
+      ...capabilities.prompts,
+      listChanged: switchServed || ownPrompts,
+    };
   }
   if (capabilities.resources !== undefined) {
     delivered.resources = { ...capabilities.resources, listChanged: false };

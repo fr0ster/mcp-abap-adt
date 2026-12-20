@@ -12,9 +12,12 @@ import {
 } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { toJsonSchemaCompat } from '@modelcontextprotocol/sdk/server/zod-json-schema-compat.js';
 import { mergeCapabilities } from '@modelcontextprotocol/sdk/shared/protocol.js';
+import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import type {
   CallToolResult,
+  GetPromptResult,
   Implementation,
+  Prompt,
   RequestMeta,
   ServerCapabilities,
 } from '@modelcontextprotocol/sdk/types.js';
@@ -33,7 +36,10 @@ import {
   type CallEndpoints,
   endpointsOfCall,
 } from '../lib/abapGit/endpointSources.js';
-import { installToolRequestSeam } from '../lib/abapGit/toolRequestSeam.js';
+import {
+  installToolRequestSeam,
+  type ToolRequestAnswer,
+} from '../lib/abapGit/toolRequestSeam.js';
 import { isAbapGitTool } from '../lib/abapGit/tools.js';
 import type { IAccessChecks } from '../lib/access/accessChecks.js';
 import { checkedArgumentsOf } from '../lib/access/checkedArguments.js';
@@ -85,6 +91,7 @@ import {
   batchNotServedWords,
   batchWholeChainWords,
   envelopeNotRecordableWords,
+  RESOURCE_STORE_UNAVAILABLE_WORDS,
   ServerRefusal,
   serverRefusalOf,
 } from '../lib/auth/serverRefusal.js';
@@ -237,7 +244,10 @@ import {
   openFreshConnection,
 } from '../lib/packageSessions.js';
 import { promptKitOf } from '../lib/prompts/kit.js';
+import { installPromptRequestSeam } from '../lib/prompts/promptRequestSeam.js';
 import { abapPrompts } from '../lib/prompts/prompts.js';
+import { promptText } from '../lib/prompts/promptText.js';
+import { promptRefusal, requiredWords } from '../lib/prompts/refusals.js';
 import { registerPrompts } from '../lib/prompts/register.js';
 import { promptKindOf, promptSourceOf } from '../lib/prompts/source.js';
 import type {
@@ -289,6 +299,11 @@ import {
   registerNativeResources,
 } from '../lib/resources/native.js';
 import type { ProfileRules } from '../lib/resources/ownProfiles.js';
+import {
+  faultyPromptWords,
+  storedPrompts,
+} from '../lib/resources/ownPrompts.js';
+import type { OwnPromptsHost } from '../lib/resources/ownPromptsHost.js';
 import { type ResourceTools, resourceTools } from '../lib/resources/port.js';
 import type {
   InstructionScope,
@@ -484,6 +499,9 @@ function isCompositeRegistry(
  * never listed, never answered.
  */
 const SWITCH_COMPLETIONS_PROMPT = 'use-profile-completions';
+
+/** The prompt registered and removed at once so the `prompts` capability is declared (`declareOwnPrompts`). */
+const OWN_PROMPTS_CAPABILITY = 'own-prompts-capability';
 
 /** What a view's groups decide for each of its tools (`siteToolOf`). */
 interface SiteFlags {
@@ -797,6 +815,14 @@ export abstract class BaseMcpServer extends McpServer {
   private readonly profileSwitch: ToolProfileSwitch | undefined;
   /** What an own profile is judged by when it is written. */
   private readonly profileRules: ProfileRules;
+  /** The own prompts offered beside the server's (`ownPrompts` option). */
+  private readonly ownPrompts: OwnPromptsHost | undefined;
+  /** What another instance's change of an own prompt tells here; one function, so the host knows its maker. */
+  private readonly ownPromptsChanged = (): void => {
+    this.announceListChange('prompts');
+  };
+  /** Ends this instance's following of the own prompts' changes (`followOwnPrompts`). */
+  private unfollowOwnPrompts: (() => void) | undefined;
   /** Whether `UseProfile` is registered (`serveProfileSwitch`). */
   private profileSwitchServed = false;
   /** The profile served now; `undefined`: none named (no start profile, no switch yet). */
@@ -1318,6 +1344,13 @@ export abstract class BaseMcpServer extends McpServer {
      */
     profileRules?: ProfileRules | undefined;
     /**
+     * The own prompts kept as resources, listed and got after the server's:
+     * the store they are read from at each request and who is told of a
+     * change, one host for every instance of a server. Read only when
+     * `prompts` is not `false`. Absent: none is offered.
+     */
+    ownPrompts?: OwnPromptsHost | undefined;
+    /**
      * What the instructions may point to, fixed at construction (owner,
      * 2026-12-16: never a route or a tool for something switched off):
      * whether the model is served a script run, and a tool profile's start
@@ -1514,6 +1547,22 @@ export abstract class BaseMcpServer extends McpServer {
     this.providerPromptNames = options.providerPrompts;
     this.profileSwitch = options.profileSwitch;
     this.profileRules = options.profileRules ?? defaultProfileRules(setKind);
+    this.ownPrompts =
+      options.prompts === false ? undefined : options.ownPrompts;
+    if (this.ownPrompts !== undefined) {
+      installPromptRequestSeam(this.server, {
+        listed: () => this.listedOwnPrompts(),
+        got: (name, args, registered) =>
+          this.ownPromptGot(name, args, registered),
+        has: async (name) => {
+          const kept = await this.keptOwnPrompts();
+          return (
+            'prompts' in kept &&
+            kept.prompts.some((each) => each.prompt.name === name)
+          );
+        },
+      });
+    }
     this.adtHeaderPairs = options.adtHeaderPairs ?? new AdtHeaderPairs();
     // One kind per server, fixed here: the stated `systemType`, else
     // `SAP_SYSTEM_TYPE` as it is now (an embedder's fallback). Nothing
@@ -1553,6 +1602,7 @@ export abstract class BaseMcpServer extends McpServer {
       const previousOnClose = this.server.onclose;
       this.server.onclose = () => {
         previousOnClose?.();
+        this.stopFollowingOwnPrompts();
         void closeInstance(this);
       };
     }
@@ -1723,9 +1773,16 @@ export abstract class BaseMcpServer extends McpServer {
       : Promise.all([closed, ending]).then(() => undefined);
   }
 
+  /** Where the transport is the session, its client is told of the own prompts' changes from here on. */
+  override async connect(transport: Transport): Promise<void> {
+    if (this.clientCancelReachesCall) this.followOwnPrompts();
+    await super.connect(transport);
+  }
+
   /** The MCP server's close: the keep-alive stops with it. */
   override async close(): Promise<void> {
     this.stopKeepAlive();
+    this.stopFollowingOwnPrompts();
     await super.close();
   }
 
@@ -3144,6 +3201,7 @@ export abstract class BaseMcpServer extends McpServer {
       }
     }
     this.serveNativeResources();
+    this.declareOwnPrompts();
   }
 
   /**
@@ -3722,14 +3780,178 @@ export abstract class BaseMcpServer extends McpServer {
    */
   onListChanged(listener: (list: 'tools' | 'prompts') => void): () => void {
     this.listChangeListeners.add(listener);
+    this.followOwnPrompts();
     return () => {
       this.listChangeListeners.delete(listener);
+      if (
+        this.listChangeListeners.size === 0 &&
+        !this.clientCancelReachesCall
+      ) {
+        this.stopFollowingOwnPrompts();
+      }
     };
   }
 
-  /** Whether this instance serves `UseProfile`: the only list changes it makes. */
+  /** Whether this instance serves `UseProfile`, whose switch changes the lists. */
   servesProfileSwitch(): boolean {
     return this.profileSwitchServed;
+  }
+
+  /** Whether this instance offers own prompts, whose storing and discarding changes the prompt list. */
+  servesOwnPrompts(): boolean {
+    return this.ownPrompts !== undefined;
+  }
+
+  /**
+   * Follows the changes other instances make to the prompts every session
+   * reaches, while someone here can be told: from the connect where the
+   * transport is the session, else from the first listener to the last, so
+   * an instance made for one request is kept by nothing.
+   */
+  private followOwnPrompts(): void {
+    this.unfollowOwnPrompts ??= this.ownPrompts?.follow(this.ownPromptsChanged);
+  }
+
+  private stopFollowingOwnPrompts(): void {
+    this.unfollowOwnPrompts?.();
+    this.unfollowOwnPrompts = undefined;
+  }
+
+  /**
+   * The own prompts a request reaches: its session's and the ones no
+   * session owns, read now; or, where the store cannot be read or the
+   * session ended, the server's own words for it.
+   */
+  private async keptOwnPrompts(): Promise<
+    Awaited<ReturnType<typeof storedPrompts>> | { readonly unavailable: string }
+  > {
+    const host = this.ownPrompts;
+    if (host === undefined) return { prompts: [], faulty: [] };
+    const key = this.callSessionKey();
+    const ask = () => storedPrompts(host.store, key, this.profileRules);
+    try {
+      const kept = await (key === undefined
+        ? ask()
+        : this.liveSessionKeys.operate(key, ask));
+      return {
+        prompts: kept.prompts.filter(({ prompt }) =>
+          this.offersProfile(prompt.profile),
+        ),
+        faulty: kept.faulty,
+      };
+    } catch (error) {
+      this.logger.error('the own prompts could not be read');
+      return {
+        unavailable:
+          serverRefusalOf(error)?.words ?? RESOURCE_STORE_UNAVAILABLE_WORDS,
+      };
+    }
+  }
+
+  /** The tool profile in use, by name. */
+  private profileInUse(): string | undefined {
+    return this.profileSwitchServed
+      ? this.currentProfile?.name
+      : this.ownPrompts?.profileInUse;
+  }
+
+  /** Whether a prompt of `profile` is offered: where no switch is served, only the profile in use is reached. */
+  private offersProfile(profile: string | undefined): boolean {
+    return (
+      profile === undefined ||
+      this.profileSwitchServed ||
+      profile === this.profileInUse()
+    );
+  }
+
+  private async listedOwnPrompts(): Promise<readonly Prompt[]> {
+    const kept = await this.keptOwnPrompts();
+    return ('prompts' in kept ? kept.prompts : []).map(({ prompt }) => ({
+      name: prompt.name,
+      ...(prompt.description === undefined
+        ? {}
+        : { description: prompt.description }),
+      ...(prompt.arguments.length === 0
+        ? {}
+        : { arguments: prompt.arguments.map((each) => ({ ...each })) }),
+    }));
+  }
+
+  /**
+   * `prompts/get` of `name`: a prompt of the server's through `registered`,
+   * an own one by its text, what it names and the values given. One whose
+   * frontmatter is at fault is refused with its faults.
+   */
+  private async ownPromptGot(
+    name: string,
+    args: Readonly<Record<string, string>>,
+    registered: () => Promise<ToolRequestAnswer>,
+  ): Promise<GetPromptResult | ToolRequestAnswer> {
+    if (this.profileRules.prompts.takenBy(name) !== undefined) {
+      return registered();
+    }
+    const kept = await this.keptOwnPrompts();
+    if ('unavailable' in kept) {
+      // A prompt of the server's needs no store.
+      try {
+        return await registered();
+      } catch {
+        throw promptRefusal(kept.unavailable);
+      }
+    }
+    const prompt = kept.prompts.find(
+      (each) => each.prompt.name === name,
+    )?.prompt;
+    if (prompt === undefined) {
+      const faulty = kept.faulty.find((each) => each.name === name);
+      if (faulty === undefined) return registered();
+      throw promptRefusal(faultyPromptWords(faulty));
+    }
+    const given = prompt.arguments.flatMap(({ name: argument, required }) => {
+      const value = Object.hasOwn(args, argument) ? args[argument] : undefined;
+      if (value !== undefined && value.trim() !== '') {
+        return [{ name: argument, value }];
+      }
+      if (required) throw promptRefusal(requiredWords(name, argument));
+      return [];
+    });
+    return {
+      ...(prompt.description === undefined
+        ? {}
+        : { description: prompt.description }),
+      messages: [
+        {
+          role: 'user',
+          content: {
+            type: 'text',
+            text: promptText({
+              goal: prompt.goal,
+              arguments: given,
+              profile:
+                prompt.profile === undefined
+                  ? undefined
+                  : {
+                      name: prompt.profile,
+                      inUse: prompt.profile === this.profileInUse(),
+                    },
+              guides: prompt.guides,
+            }),
+          },
+        },
+      ],
+    };
+  }
+
+  /**
+   * The `prompts` capability where own prompts are offered, declared before
+   * the transport opens as a switch's are (`declareSwitchCapabilities`):
+   * the first may be stored when this server lists none of its own.
+   */
+  private declareOwnPrompts(): void {
+    if (this.ownPrompts === undefined) return;
+    this.registerPrompt(OWN_PROMPTS_CAPABILITY, {}, () => ({
+      messages: [],
+    })).remove();
   }
 
   /** The SDK's `tools/list_changed`, held while a switch registers the lists again (`useProfile`). */
@@ -4966,6 +5188,11 @@ export abstract class BaseMcpServer extends McpServer {
           kinds: offeredResourceKinds(this.resourceScopes),
           keys: this.liveSessionKeys,
           profileRules: this.profileRules,
+          promptsChanged: (shared) => {
+            if (this.ownPrompts === undefined) return;
+            this.announceListChange('prompts');
+            if (shared) this.ownPrompts.changed(this.ownPromptsChanged);
+          },
           key,
           signal,
           ...providers,

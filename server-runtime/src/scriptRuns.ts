@@ -16,11 +16,12 @@ import {
   scriptRunOwner,
 } from '@mcp-abap-adt/script-runs';
 import {
-  brokenProfileFiles,
-  profileFileOf,
+  brokenResourceFiles,
+  type JudgedKind,
   RESOURCE_DIRECTORY_REFUSAL_WORDS,
   ResourceDirectoryRefusal,
   resourceDirectoryMissing,
+  resourceFileOf,
   standaloneResourceStore,
 } from './resourceStore.js';
 
@@ -59,19 +60,19 @@ export interface LauncherResources {
   /** The owner of script runs; absent where none can run. */
   readonly scriptRuns: ScriptRunOwner | undefined;
   /**
-   * The store the own profiles are read from: the owner's, and where no
+   * The store the own profiles and prompts are read from: the owner's, and where no
    * script can run the one over a configured directory.
    */
-  readonly profiles: LauncherProfileStore | undefined;
+  readonly own: LauncherOwnStore | undefined;
 }
 
-/** The store of own profiles, and what a start asks of its directory beside it. */
-export interface LauncherProfileStore {
+/** The store of own profiles and prompts, and what a start asks of its directory beside it. */
+export interface LauncherOwnStore {
   readonly store: IResourceStore;
-  /** The file the profile `uri` is kept in. */
-  fileOf(uri: string): string | undefined;
-  /** The profile files the store passes over (`brokenProfileFiles`). */
-  broken(): Promise<readonly string[]>;
+  /** The file `uri`, of `kind`, is kept in. */
+  fileOf(kind: JudgedKind, uri: string): string | undefined;
+  /** The files of `kind` the store passes over (`brokenResourceFiles`). */
+  broken(kind: JudgedKind): Promise<readonly string[]>;
 }
 
 /**
@@ -83,8 +84,8 @@ export interface LauncherProfileStore {
  * runner, or where the runner's launch configuration cannot be resolved —
  * each of the last two said once on stderr, in fixed words. Without an
  * owner no script-run tool and no resource tool is listed; the launcher
- * starts either way, and the own profiles of a configured directory are
- * judged and served all the same.
+ * starts either way, and the own profiles and prompts of a configured
+ * directory are judged and served all the same.
  */
 export function launcherResources(
   toolSet: ToolSet,
@@ -93,10 +94,10 @@ export function launcherResources(
 ): LauncherResources | 'stopped' {
   const { maxMegabytes } = settings;
   const directory = process.env.MCP_RESOURCE_DIR;
-  // Nothing could be written: a directory not there yet holds no profile
+  // Nothing could be written: a directory not there yet holds nothing
   // and is not made.
   if (!toolSet.scriptRuns && resourceDirectoryMissing(directory)) {
-    return { scriptRuns: undefined, profiles: undefined };
+    return { scriptRuns: undefined, own: undefined };
   }
   let store: IResourceStore;
   try {
@@ -115,13 +116,14 @@ export function launcherResources(
     : undefined;
   return {
     scriptRuns,
-    profiles:
+    own:
       scriptRuns === undefined && !directory?.trim()
         ? undefined
         : {
             store,
-            fileOf: (uri) => profileFileOf(directory, uri),
-            broken: () => brokenProfileFiles(directory, { maxMegabytes }),
+            fileOf: (kind, uri) => resourceFileOf(directory, kind, uri),
+            broken: (kind) =>
+              brokenResourceFiles(directory, kind, { maxMegabytes }),
           },
   };
 }

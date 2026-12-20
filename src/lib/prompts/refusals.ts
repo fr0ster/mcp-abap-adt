@@ -21,7 +21,7 @@ export function notServedWords(
 }
 
 /** A required argument is absent or blank. */
-export function requiredWords(prompt: PromptName, argument: string): string {
+export function requiredWords(prompt: string, argument: string): string {
   return `${prompt}: ${argument} is required.`;
 }
 

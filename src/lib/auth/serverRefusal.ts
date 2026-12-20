@@ -32,6 +32,7 @@ export type ServerRefusalCode =
   | 'resource_content_invalid'
   | 'resource_too_large'
   | 'resource_scope_refused'
+  | 'resource_in_use'
   | 'script_owner_unknown'
   | 'script_tool_name_conflict'
   | 'script_tools_unavailable'
@@ -296,6 +297,11 @@ export function resourceContentRefusalWords(
   format: string,
 ): string {
   return `the ${kind} was not stored: ${faults.join('; ')}. ${format}`;
+}
+
+/** A discard of what stored prompts name, `prompts` each by its name and URI. */
+export function resourceInUseWords(prompts: readonly string[]): string {
+  return `nothing was discarded: ${prompts.length === 1 ? 'the prompt' : 'the prompts'} ${prompts.join(', ')} ${prompts.length === 1 ? 'names' : 'name'} it; discard ${prompts.length === 1 ? 'that' : 'those'} first`;
 }
 
 /** A write that names no kind, where the store offers no default one. */
@@ -629,6 +635,7 @@ type WordedCode =
   | 'resource_too_large'
   | 'resource_kind_not_kept'
   | 'resource_content_invalid'
+  | 'resource_in_use'
   | 'batch_not_recordable'
   | 'batch_other_kind'
   | 'batch_parts_mismatch'
@@ -682,6 +689,10 @@ export function noConnectionWords(cause: ConnectionCauseCode): string {
  */
 export const STATE_ENDED_WORDS = 'the session this run belonged to has ended';
 
+/** A resource store that failed or cannot be read. */
+export const RESOURCE_STORE_UNAVAILABLE_WORDS =
+  'resource storage is unavailable or refused the operation';
+
 const WORDS: Readonly<Record<FixedCode, string>> = {
   inspection_only: INSPECTION_ONLY_WORDS,
   fresh_connection_unavailable: FRESH_CONNECTION_UNAVAILABLE_WORDS,
@@ -692,8 +703,7 @@ const WORDS: Readonly<Record<FixedCode, string>> = {
   background_run_not_available: BACKGROUND_RUN_NOT_AVAILABLE_WORDS,
   background_run_running: BACKGROUND_RUN_RUNNING_WORDS,
   script_runs_unavailable: SCRIPT_RUNS_UNAVAILABLE_WORDS,
-  resource_store_unavailable:
-    'resource storage is unavailable or refused the operation',
+  resource_store_unavailable: RESOURCE_STORE_UNAVAILABLE_WORDS,
   resource_not_available: 'no resource is available to you at this URI',
   guide_not_available:
     'no guide is available to you at this URI; FindGuide finds the URIs there are',
@@ -763,7 +773,8 @@ export class ServerRefusal extends Error {
    * `script_header_invalid` in `scriptHeaderRefusalWords`;
    * `resource_too_large` in `resourceTooLargeWords`;
    * `resource_kind_not_kept` in `resourceKindNotKeptWords`;
-   * `resource_content_invalid` in `resourceContentRefusalWords`.
+   * `resource_content_invalid` in `resourceContentRefusalWords`;
+   * `resource_in_use` in `resourceInUseWords`;
    * `batch_not_recordable` in `batchNotRecordableWords` or
    * `batchNotServedWords`; `batch_other_kind` in `batchOtherKindWords`;
    * `batch_parts_mismatch` in `batchPartsMismatchWords` or
@@ -808,6 +819,7 @@ export class ServerRefusal extends Error {
               code === 'resource_too_large' ||
               code === 'resource_kind_not_kept' ||
               code === 'resource_content_invalid' ||
+              code === 'resource_in_use' ||
               code === 'batch_not_recordable' ||
               code === 'batch_other_kind' ||
               code === 'batch_parts_mismatch' ||

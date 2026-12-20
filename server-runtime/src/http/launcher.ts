@@ -14,6 +14,7 @@ import {
   readStartupConfig,
 } from '@mcp-abap-adt/lib/config';
 import {
+  OwnPromptsHost,
   shippedCodeAnalyzer,
   skipSapAnswers,
   substringLineMatch,
@@ -210,7 +211,7 @@ export async function launch(
   // served, with the faults of the configuration in one message.
   const profileRules = launcherProfileRules(options.toolSet, config.profiles);
   const atStart = await storedAtStart(
-    resources.profiles,
+    resources.own,
     profileRules,
     deps.faults ?? [],
   );
@@ -313,6 +314,13 @@ export async function launch(
     startPage: start.startPage,
     // UseProfile and choose-profile, within the launch's bound.
     profileRules,
+    // The own prompts beside them, read from the store at each request.
+    ...(resources.own !== undefined && {
+      ownPrompts: new OwnPromptsHost({
+        store: resources.own.store,
+        profileInUse: start.profile,
+      }),
+    }),
     ...(start.profileSwitch !== undefined && {
       profileSwitch: start.profileSwitch,
     }),

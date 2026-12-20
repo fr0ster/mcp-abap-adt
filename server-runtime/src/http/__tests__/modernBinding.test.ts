@@ -570,3 +570,25 @@ describe('legacy POSTs', () => {
     assert.deepEqual(answers[0], answers[1]);
   });
 });
+
+describe('the list changes discover states', () => {
+  const declared = {
+    tools: { listChanged: true },
+    prompts: { listChanged: true },
+    resources: { listChanged: true },
+  };
+
+  it('own prompts change the prompt list alone; a switch the tools and the prompts; nothing the resources', () => {
+    for (const [switched, own, tools, prompts] of [
+      [false, false, false, false],
+      [false, true, false, true],
+      [true, false, true, true],
+    ] as const) {
+      assert.deepEqual(deliveredCapabilities(declared, switched, own), {
+        tools: { listChanged: tools },
+        prompts: { listChanged: prompts },
+        resources: { listChanged: false },
+      });
+    }
+  });
+});

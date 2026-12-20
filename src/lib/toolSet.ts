@@ -70,7 +70,7 @@ import {
 } from './access/deniedActions';
 import { accessChecksFor } from './access/packageTreeAccessChecks';
 import type { SwitchTarget, ToolProfileSwitch } from './access/profileSwitch';
-import { USE_PROFILE } from './access/profileSwitch';
+import { CHOOSE_PROFILE, USE_PROFILE } from './access/profileSwitch';
 import { accessStartLine } from './access/startLine';
 import {
   SCRIPT_MODEL_CEILING,
@@ -143,6 +143,7 @@ import {
   noConnectionContext,
 } from './handlers/registry/expositionRegistry';
 import { listedTool, statedEnvironment } from './listedTool';
+import { OPERATION_PROMPT_NAMES } from './prompts/prompts';
 import { ResourceHandlersGroup } from './resources/group';
 import { GUIDE_TOOL_NAMES } from './resources/guideTools';
 import type { IResourceStore } from './resources/index';
@@ -153,6 +154,7 @@ import {
   type ProfileSource,
   storedOwn,
 } from './resources/ownProfiles';
+import type { PromptRules } from './resources/ownPrompts';
 import {
   type ProviderView,
   providerViewOf,
@@ -188,6 +190,7 @@ export {
 } from './config/binaries';
 export type { ToolSetName } from './config/toolSetName';
 export type { ProfileRules } from './resources/ownProfiles';
+export type { PromptRules } from './resources/ownPrompts';
 export {
   type ProfileGrants,
   type ToolAccessOptions,
@@ -1040,12 +1043,21 @@ export function familyNames(tools: ToolSets): FamilyNames {
  * What a server of the family `tools` is judges an own profile by. The
  * family's names are gathered at the first judgement. `taken`: the names no
  * own profile may take, each with whose it is; not given, `tiny` and `full`.
+ * `prompts`: what an own prompt is judged by beside them; not given, what
+ * lib itself ships: the operation prompts and `choose-profile`, the profile
+ * `tiny` and no guide.
  */
 export function profileRulesOf(
   tools: ToolSets,
   taken: ReadonlyMap<string, string> = new Map(
     [TINY_PROFILE, FULL_PROFILE].map((name) => [name, 'a shipped profile']),
   ),
+  prompts: PromptRules = {
+    takenBy: (name) => shippedPromptWords(name),
+    shipped: new Set([TINY_PROFILE]),
+    configured: new Set(),
+    isShippedGuide: () => false,
+  },
 ): ProfileRules {
   let names: FamilyNames | undefined;
   return {
@@ -1055,7 +1067,20 @@ export function profileRulesOf(
       return names.unmatched(list);
     },
     taken,
+    prompts,
   };
+}
+
+/** Whose the prompt name `name` is, where lib ships a prompt of it or the host does (`more`). */
+export function shippedPromptWords(
+  name: string,
+  more: readonly string[] = [],
+): string | undefined {
+  return name === CHOOSE_PROFILE ||
+    OPERATION_PROMPT_NAMES.includes(name) ||
+    more.includes(name)
+    ? 'a prompt of the server'
+    : undefined;
 }
 
 /** The rules of a server whose host gives none: its family's own. */

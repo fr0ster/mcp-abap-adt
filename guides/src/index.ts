@@ -44,9 +44,10 @@ export {
   type PromptSubgroup,
   promptName,
   SCRIPT_PROMPTS,
+  SHIPPED_PROMPT_NAMES,
 } from './promptRows.js';
 export { providedPrompts } from './prompts.js';
-export { type GuidesOptions, guidesProvider } from './provider.js';
+export { type GuidesOptions, guidesProvider, isGuidePage } from './provider.js';
 export {
   USE_CASE_GROUPS,
   USE_CASES,

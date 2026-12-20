@@ -412,3 +412,9 @@ export function promptName(row: PromptRow): string {
     ? `${row.group}-${row.page}`
     : `${row.group}-${row.page}-script`;
 }
+
+/** The name of every prompt of the catalog, whatever a server lists. */
+export const SHIPPED_PROMPT_NAMES: readonly string[] = [
+  ...PROMPT_ROWS.map(promptName),
+  ...SCRIPT_PROMPTS.map((name) => `analytics-${name}`),
+];

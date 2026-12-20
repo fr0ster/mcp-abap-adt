@@ -51,6 +51,7 @@ export type FailureCode =
   | 'resource_content_invalid'
   | 'resource_too_large'
   | 'resource_scope_refused'
+  | 'resource_in_use'
   | 'script_owner_unknown'
   | 'script_tool_name_conflict'
   | 'script_tools_unavailable'

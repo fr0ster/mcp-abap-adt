@@ -1,13 +1,17 @@
 /**
  * Every use case walked offline, from its data: each call is made on a
  * server instance started with the profile the use case names, as its model
- * or a script of its makes it, with a plausible value for every placeholder.
- * The handlers that work on SAP are stand-ins that answer at once: what is proven
- * is the server's part: the tool is served there, and the schema it
- * registered, narrowed by the profile, takes the arguments. The script a use
- * case writes and runs is executed in QuickJS, its calls made to the same
- * server. Core and compact, on both transports and both kinds of system,
- * with the set `rw`, and with `ro` all but `development`, whose work is changes.
+ * makes it or, where it is a script's, as a script run there makes it, with
+ * a plausible value for every placeholder. The handlers that work on SAP are
+ * stand-ins that answer at once: what is proven is the server's part: the
+ * tool is served there, and the schema it registered, narrowed by the
+ * profile, takes the arguments. Every script is executed in QuickJS, its
+ * calls made through the run's dispatcher of the same server.
+ *
+ * Core and compact, on both kinds of system, with the set `rw`, and with `ro`
+ * all but `development`, whose work is changes. Both transports' registries
+ * are walked, each over one in-memory client: how HTTP keeps a session and
+ * takes its `state_handle` is the launchers' suites'.
  *
  * That the arguments as written fit the whole set's schemas, that a call
  * reaches the system by the object's own name, and that every launch serves
@@ -17,12 +21,14 @@
  * Runs in the unit suite: nothing leaves the process.
  */
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { afterEach, describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import {
   type ProvidedPrompt,
   type ProviderView,
   promptKitOf,
+  runToolOf,
 } from '@mcp-abap-adt/lib/embeddable';
 import type { ToolSet } from '@mcp-abap-adt/lib/tool-set';
 import { FixtureServer } from '../../../script-library/src/__tests__/fixtures/analysisCorpus';
@@ -36,6 +42,10 @@ import {
 } from '../../../script-runs/src/runner/wire';
 import { toolFamily } from '../../../scripts/lib/toolFamilies';
 import { MemoryResourceStore } from '../../../server-runtime/src/resourceStore';
+import {
+  REPO_KEY,
+  reposDocument,
+} from '../../../src/__tests__/helpers/abapGitSap';
 import { corpusBody } from '../../../src/__tests__/helpers/adtCorpus';
 import { clientOf } from '../../../src/__tests__/unit/backgroundRuns/harness';
 import { ProviderServer } from '../../../src/__tests__/unit/resources/providerStand';
@@ -45,12 +55,12 @@ import {
   sapConnection,
   until,
 } from '../../../src/__tests__/unit/scriptRuns/runHarness';
+import { ABAPGIT_REPOS_COLLECTION } from '../../../src/lib/abapGit/availability';
 import { parseDeniedEntry } from '../../../src/lib/access/deniedActions';
 import { toolProfileOf } from '../../../src/lib/access/toolProfile';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
 import { BaseHandlerGroup } from '../../../src/lib/handlers/base/BaseHandlerGroup';
 import {
-  argumentsRefusalOf,
   defineTool,
   type HandlerEntry,
 } from '../../../src/lib/handlers/interfaces';
@@ -72,7 +82,6 @@ type Family = 'core' | 'compact';
 type SystemKind = 'onprem' | 'cloud' | 'legacy';
 
 const VERSIONS = '/sap/bc/adt/oo/classes/zcl_demo/includes/main/versions';
-const LOCK = 'A1B2C3D4E5F60718293A4B5C6D7E8F9012345678';
 const STATE = 'Zm9vYmFyYmF6cXV4Zm9vYmFyYmF6cXV4';
 const DUMP =
   '20261220101500demohost_DEV_00                      DEVELOPER   100        7';
@@ -113,9 +122,6 @@ const VALUES: ReadonlyMap<string, string> = new Map([
   ['<include of the part read>', 'ZCL_DEMO======================CM001'],
   ['<local state>', 'M'],
   ['<remote state>', ''],
-  ['<lock_handle>', LOCK],
-  ['<lock_handle of the include>', LOCK],
-  ['<lock_handle of the settings>', LOCK],
   ['<name>', 'ZCL_DEMO'],
   ['<other task number>', 'DEVK900003'],
   ['<task number>', 'DEVK900002'],
@@ -123,7 +129,7 @@ const VALUES: ReadonlyMap<string, string> = new Map([
   ['<position from the object list>', '000001'],
   ['<profiler id of the schedule>', '/sap/bc/adt/runtime/traces/parameters/1'],
   ['<ref from the outline>', 'method:RUN'],
-  ['<repository key>', '000000000001'],
+  ['<repository key>', REPO_KEY],
   ['<run_id>', '080027A1B2C31EEF8C9D0E1F2A3B4C5D'],
   ['<run_id of the activation>', '080027A1B2C31EEF8C9D0E1F2A3B4C5D'],
   [
@@ -154,6 +160,13 @@ const WRITTEN: readonly string[] = [
   '<uri of the stored one>',
 ];
 
+/** Those filled with the handle the walk's own lock answered. */
+const LOCKED: readonly string[] = [
+  '<lock_handle>',
+  '<lock_handle of the include>',
+  '<lock_handle of the settings>',
+];
+
 const WHERE_USED =
   'read-where-used-list-structure--01-informationsystem-usagereferences';
 
@@ -169,11 +182,21 @@ const withTexts = (args: Example, of: (text: string) => string): JsonObject =>
     typeof value === 'string' ? of(value) : value,
   );
 
-/** `args` with each placeholder filled, at any depth; `uri`: what the walk wrote. */
-const filled = (args: Example, uri: string | undefined): JsonObject =>
+/** What the calls of a walk answered that its later ones take. */
+interface Answered {
+  uri?: string;
+  lock?: string;
+}
+
+/** `args` with each placeholder filled, at any depth. */
+const filled = (args: Example, { uri, lock }: Answered): JsonObject =>
   withTexts(args, (text) => {
     if (!isPlaceholder(text)) return text;
-    const given = WRITTEN.includes(text) ? uri : VALUES.get(text);
+    const given = WRITTEN.includes(text)
+      ? uri
+      : LOCKED.includes(text)
+        ? lock
+        : VALUES.get(text);
     assert.ok(given !== undefined, `no value for ${text}`);
     return given;
   });
@@ -182,7 +205,9 @@ const filled = (args: Example, uri: string | undefined): JsonObject =>
  * A group with a stand-in for every handler that works on SAP: it answers at
  * once. The tools of the server alone — the store, the script runs — stay,
  * and so does where-used, which the script of an example reads: it answers
- * from a recorded body ({@link recorded}).
+ * from a recorded body ({@link recorded}). A lock is held in the instance
+ * and answered by its handle, as the lock tool's own is; a debugger tool
+ * answers the handle of the state it works on.
  * The set's access reaches a `BaseHandlerGroup` alone, so it is one.
  */
 class StandInGroup extends BaseHandlerGroup {
@@ -196,11 +221,19 @@ class StandInGroup extends BaseHandlerGroup {
   getHandlers(): HandlerEntry[] {
     return this.group.getHandlers().map((entry) => {
       if (entry.connectionless === true) return entry;
-      const { call } = defineTool(entry.toolDefinition, async () => ({
-        isError: false,
-        content: [{ type: 'text' as const, text: '{}' }],
-      }));
       const { name } = entry.toolDefinition;
+      const { call } = defineTool(entry.toolDefinition, async (context) => {
+        const answer: { lock_handle?: string; state_handle?: string } = {};
+        if (name === 'HandlerLock') {
+          answer.lock_handle = randomBytes(20).toString('hex').toUpperCase();
+          context.heldLocks?.hold(answer.lock_handle);
+        }
+        if (name.includes('Debug') && context.state !== undefined) {
+          answer.state_handle = context.state.handle;
+        }
+        const text = JSON.stringify(answer);
+        return { isError: false, content: [{ type: 'text' as const, text }] };
+      });
       return {
         ...entry,
         call: (context, args) =>
@@ -212,20 +245,28 @@ class StandInGroup extends BaseHandlerGroup {
   }
 }
 
-/** A connection on which SAP answers every where-used with a recorded body. */
+/** What SAP says of abapGit before a call of it is let through: that it is served, and the linked repositories. */
+const DISCOVERY = `<?xml version="1.0" encoding="utf-8"?><app:service xmlns:app="http://www.w3.org/2007/app"><app:workspace><app:collection href="${ABAPGIT_REPOS_COLLECTION}"/></app:workspace></app:service>`;
+
+/** The body SAP answers `url` with, where the walk has one. */
+function bodyFor(url: string): string | undefined {
+  if (url.includes('/usageReferences')) return corpusBody(WHERE_USED);
+  if (url.startsWith('/sap/bc/adt/discovery')) return DISCOVERY;
+  if (url.startsWith(ABAPGIT_REPOS_COLLECTION)) return reposDocument;
+  return undefined;
+}
+
+/** A connection on which SAP answers what {@link bodyFor} has. */
 function recorded(): FakeConnection {
   const connection = sapConnection('starting', 'EMBEDDED_SAP');
   const answer = connection.makeAdtRequest.bind(connection);
   return Object.assign(connection, {
-    makeAdtRequest: (async (options) =>
-      options.url.includes('/usageReferences')
-        ? {
-            data: corpusBody(WHERE_USED),
-            status: 200,
-            statusText: 'OK',
-            headers: {},
-          }
-        : answer(options)) as IAbapConnection['makeAdtRequest'],
+    makeAdtRequest: (async (options) => {
+      const data = bodyFor(options.url);
+      return data === undefined
+        ? answer(options)
+        : { data, status: 200, statusText: 'OK', headers: {} };
+    }) as IAbapConnection['makeAdtRequest'],
   });
 }
 
@@ -264,7 +305,7 @@ function unnamed(
   const { properties } = schema;
   if (!isRecord(properties)) return [];
   return Object.entries(value).flatMap(([name, member]) =>
-    name in properties
+    Object.hasOwn(properties, name)
       ? unnamed(properties[name], member, `${at}.${name}`)
       : [`${at}.${name}`],
   );
@@ -274,11 +315,6 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 class WalkServer extends ProviderServer {
-  /** The lock the calls under a `lock_handle` write in, as the lock before them took it. */
-  holdLock(): void {
-    this.heldLocks.hold(LOCK);
-  }
-
   view(): ProviderView {
     return this.providerView();
   }
@@ -330,20 +366,16 @@ async function started(
     connection,
   });
   registerFreshConnectionFactory(connection, async () => recorded());
-  server.holdLock();
   const client = await clientOf(server);
-  const forScripts = new Map(
-    (registry.getScriptHandlerGroups() ?? registry.getHandlerGroups())
-      .flatMap((group) => group.getHandlers())
-      .map(({ toolDefinition }) => [toolDefinition.name, toolDefinition]),
-  );
   const view = server.view();
-  assert.ok(view.modelTools.size < forScripts.size, `${profile} is in force`);
+  const all = (
+    registry.getScriptHandlerGroups() ?? registry.getHandlerGroups()
+  ).flatMap((group) => group.getHandlers());
+  assert.ok(view.modelTools.size < all.length, `${profile} is in force`);
   return {
     runner,
     client,
     view,
-    forScripts,
     stop: async () => {
       await client.close();
       await server.close();
@@ -428,6 +460,28 @@ async function ran(
   return { answer: await answer, called };
 }
 
+/**
+ * A script of one call. One on a debug state first starts the debugger: the
+ * state is the run's own, so its handle is the one that start answers.
+ */
+const ONE_CALL = `if (args.start !== null) {
+  const started = await mcp.call(args.start.tool, args.start.args);
+  args.args.state_handle = JSON.parse(started.content[0].text).state_handle;
+}
+return await mcp.call(args.tool, args.args);`;
+
+const RUN_TOOLS: readonly string[] = ['RunScript', 'HandlerScriptRun'];
+
+/** Whether `args` hold the handle of a lock. */
+function needsLock(args: Example): boolean {
+  let needs = false;
+  withTexts(args, (text) => {
+    if (LOCKED.includes(text)) needs = true;
+    return text;
+  });
+  return needs;
+}
+
 /** What is wrong with the calls of `useCase` on a server `on` of `launch`. */
 async function faultsOf(
   useCase: UseCase,
@@ -435,47 +489,61 @@ async function faultsOf(
   on: Started,
 ): Promise<readonly string[]> {
   const faults: string[] = [];
-  let uri: string | undefined;
-  for (const { tool, args, system, inScript } of useCase[launch.family]) {
-    if (system !== undefined && system !== launch.systemType) continue;
-    const given = filled(args, uri);
+  const answered: Answered = {};
+  const calls = useCase[launch.family].filter(
+    ({ system }) => system === undefined || system === launch.systemType,
+  );
+  /** Takes the lock of the use case's own lock call, whose place in its list is no order. */
+  const lock = async (): Promise<void> => {
+    const call = calls.find(({ tool }) => tool === 'HandlerLock');
+    assert.ok(call, `${useCase.name} writes under a lock and takes none`);
+    const { payload } = await on.client.call(
+      call.tool,
+      filled(call.args, answered),
+    );
+    assert.ok(typeof payload.lock_handle === 'string', 'the lock answers');
+    answered.lock = payload.lock_handle;
+  };
+  /** The last call before that starts a debugger: one that takes no handle of it. */
+  let start: JsonObject | null = null;
+  for (const { tool, args, inScript } of calls) {
+    if (answered.lock === undefined && needsLock(args)) await lock();
+    const given = filled(args, answered);
     const fault = (words: string): void => {
       faults.push(`${useCase.name}: ${tool} ${JSON.stringify(args)}: ${words}`);
     };
     const caller = inScript === true ? on.view.scriptTools : on.view.modelTools;
     const extra = unnamed(caller.get(tool)?.inputSchema, given);
     if (extra.length > 0) fault(`no such argument: ${extra.join(', ')}`);
-    if (inScript === true) {
-      const definition = on.forScripts.get(tool);
-      if (definition === undefined || !on.view.scriptTools.has(tool)) {
-        fault('no script is served it');
-        continue;
-      }
-      const { systemType } = launch;
-      if (systemType === 'legacy') assert.fail('no script is walked there');
-      const refusal = argumentsRefusalOf(definition, given, systemType);
-      if (refusal !== undefined) fault(refusal.message);
-      continue;
-    }
-    const start = () => on.client.call(tool, given);
-    const runs = tool === 'RunScript' || tool === 'HandlerScriptRun';
+    const onState = 'state_handle' in given;
+    const starter = onState ? start : null;
+    if (onState && inScript === true) assert.ok(starter, 'a debugger starts');
+    if (tool.includes('Debug') && !onState) start = { tool, args: given };
+    const runs = inScript === true || RUN_TOOLS.includes(tool);
+    const call = () =>
+      inScript === true
+        ? on.client.call(runToolOf(on.view.setKind), {
+            script: ONE_CALL,
+            args: { start: starter, tool, args: given },
+          })
+        : on.client.call(tool, given);
     const { answer, called } = runs
-      ? await ran(on, start)
-      : { answer: await start(), called: [] };
+      ? await ran(on, call)
+      : { answer: await call(), called: [] };
     if (answer.isError) fault(JSON.stringify(answer.content));
     if (runs && called.length === 0) fault('the script called nothing');
-    for (const call of called) {
-      const schema = on.view.scriptTools.get(call.name)?.inputSchema;
-      const dropped = unnamed(schema, call.args);
+    for (const each of called) {
+      const schema = on.view.scriptTools.get(each.name)?.inputSchema;
+      const dropped = unnamed(schema, each.args);
       if (dropped.length > 0) {
-        fault(`the script's ${call.name} takes no ${dropped.join(', ')}`);
+        fault(`the script's ${each.name} takes no ${dropped.join(', ')}`);
       }
     }
     if (runs && answer.payload.state !== 'finished') {
       fault(JSON.stringify(answer.payload));
     }
-    if (typeof answer.payload.uri === 'string' && uri === undefined) {
-      uri = answer.payload.uri;
+    if (typeof answer.payload.uri === 'string') {
+      answered.uri ??= answer.payload.uri;
     }
   }
   return faults;
@@ -501,7 +569,10 @@ describe('every use case, walked on a server of the profile it names', () => {
         });
       }
     }
-    assert.deepEqual([...held].sort(), [...VALUES.keys(), ...WRITTEN].sort());
+    assert.deepEqual(
+      [...held].sort(),
+      [...VALUES.keys(), ...WRITTEN, ...LOCKED].sort(),
+    );
   });
 
   for (const family of ['core', 'compact'] as const) {

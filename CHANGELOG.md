@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A change of a stored text checks the place first** (2026-12-20). Before anything is discarded, the prompts have the model check that the store takes a text of that kind in the old one's scope; where it does not, nothing is discarded and the user is told.
+
 - **The prompts that have a document of your own written: the example works, and nothing is lost by a change** (2026-12-20).
   - The script of `tiny-write-script` reads where-used at `detail: 'full'`, as data, and answers the objects that use each class; before, it parsed the default short text as JSON and failed on its first answer.
   - The example names only calls that the server serves to scripts. Where where-used is not served, on `legacy` or by a denial, it works on the stored texts with `ListResources` and `ReadResource`; where these are denied too, no example is shown.

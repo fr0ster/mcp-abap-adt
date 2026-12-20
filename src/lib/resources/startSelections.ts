@@ -14,7 +14,9 @@
  * nobody.
  */
 import {
+  type LibraryScriptInterface,
   type LibrarySection,
+  librarySection,
   withLibrarySection,
 } from '../description/librarySection.js';
 import type { IHandlerGroup } from '../handlers/interfaces.js';
@@ -96,11 +98,15 @@ class SelectedOnce<T> {
   }
 }
 
-/** The library section, and the run tools' descriptions with it, each written once. */
+/** The scripts the providers serve, and the run tools' descriptions with their section, each written once. */
 export class SelectedLibrary {
   private readonly described = new Map<string, string>();
 
-  constructor(private readonly section: LibrarySection | undefined) {}
+  private readonly section: LibrarySection | undefined;
+
+  constructor(readonly scripts: readonly LibraryScriptInterface[]) {
+    this.section = librarySection(scripts);
+  }
 
   /** `description` with the section (`withLibrarySection`). */
   describe(description: string): string {

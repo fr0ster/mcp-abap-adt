@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`FindScript` lists every ready script whole** (2026-12-20, owner), in core and compact, under every profile. It answers each script this server serves with its URI, what it does, its args and what it returns, then the user's own stored scripts. The descriptions of the run tools (`RunScript`, `RunScripts`, `HandlerScriptRun`, `HandlerScriptRuns`) no longer hold that list, only the name of the tool: Claude Code cuts a tool's description at 4,096 characters, so the scripts at its end were unknown to the model. `query` narrows the list by words of the task; words that no script has narrow nothing.
+  - `FindTool` answers the ready scripts that hold the words of its `query` (`scripts`) before the tools.
+  - The server's instructions send the model to `FindScript` first, to the guides where no script does the task.
+  - An own `allow-actions` list names `FindScript` to have it.
+
 - **`impact.js` answers each use with its line of code, as rows** (2026-12-20, owner), in both families. `uses_uri` holds all uses of an object, one row per use in the order of SAP's list: the using object's type, name and package, the include, the line number and the code of that line, with the lines before and after it that complete its ABAP statement; of a chain, the lines of other parts between are named by their numbers.
   - The result is in small pieces: an overview of the objects with the URI of each one's uses, whole and by the users' package, where there are several; the gaps in a resource of their own. `graph_uri` stays, the whole record for a script.
   - `evidence` says what the run established, from its own counts: what is missing first, the list the users come from, the sources read of how many, the lines found, and where the knowledge ends. `cautions` is there only where one applies, with its number of lines.

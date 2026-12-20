@@ -11,7 +11,7 @@
  * hidden script is neither
  * read nor named in its catalog, and a catalog with no visible script is
  * neither listed nor read. The visible scripts, with their headers, are
- * also what the run tools' descriptions list (`scriptInterfaces`).
+ * also what `FindScript` lists (`scriptInterfaces`).
  *
  * The words of the shipped scripts are finished data, generated at build
  * (`shippedPieces.ts`): the provider picks those of the visible scripts. A
@@ -177,7 +177,6 @@ export function scriptLibraryProvider(
           group,
           uri: script.pieces.uri,
           header: script.header.script,
-          lines: script.pieces.lines,
         })),
       ),
     // No run tool served: nothing of the library to name (owner, 2026-12-16).
@@ -185,7 +184,7 @@ export function scriptLibraryProvider(
       !scope.scriptRuns
         ? []
         : [
-            `The ready scripts of the library and their interfaces — what each does and returns, its args with their types and modes — are listed in ${runToolOf(setKind)}'s description: run one by its script_uri with those args. \`ListResources\` with query \`library\` lists them too, with each group's catalog.`,
+            `FindScript, where served, lists every ready script of the library whole — what each does and returns, its args with their types and modes —, else \`ListResources\` with query \`library\`: run one with ${runToolOf(setKind)} by its script_uri with those args.`,
             // The analysis chain, where the library holds its scripts for the set.
             ...(ANALYSIS_CHAIN.every((name) =>
               scripts.some(
@@ -196,7 +195,7 @@ export function scriptLibraryProvider(
               ),
             )
               ? [
-                  `An analysis starts with the analysis scripts, which read the code once into resources: ${LIBRARY_PREFIX}analysis/corpus.js from the object as its \`root\`, then call-graph.js and dependency-graph.js on the corpus index, then excerpt.js for the lines that prove each claim; their arguments are in ${runToolOf(setKind)}'s description. Read what their answers name instead of reading the same code again.`,
+                  `An analysis starts with the analysis scripts, which read the code once into resources: ${LIBRARY_PREFIX}analysis/corpus.js from the object as its \`root\`, then call-graph.js and dependency-graph.js on the corpus index, then excerpt.js for the lines that prove each claim; FindScript gives their arguments. Read what their answers name instead of reading the same code again.`,
                 ]
               : []),
           ],

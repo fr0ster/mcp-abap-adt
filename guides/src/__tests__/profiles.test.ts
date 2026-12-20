@@ -46,7 +46,7 @@ const SETS: ReadonlyArray<readonly [string, ToolSet]> = [
 ];
 
 /** The guide tools: the server registers them beside the set where guide providers are. */
-const GUIDE_TOOLS = ['ReadGuide', 'FindGuide', 'FindTool'];
+const GUIDE_TOOLS = ['ReadGuide', 'FindGuide', 'FindTool', 'FindScript'];
 
 const DIRECT_SETS = [
   {

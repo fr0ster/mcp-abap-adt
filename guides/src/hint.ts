@@ -80,8 +80,8 @@ function mainTool(
     uriRunnable(view, 'model')
   ) {
     named.push(
-      view.modelTools.has('FindGuide')
-        ? 'the library scripts (their catalogs: `FindGuide` with kind `library`)'
+      view.modelTools.has('FindScript')
+        ? 'the library scripts (`FindScript` lists them all)'
         : 'the library scripts (their catalogs: `ListResources` with query `library`)',
     );
   }

@@ -86,15 +86,16 @@ export {
   SourcedCredential,
 } from '../lib/credentialSources.js';
 /**
- * The run tools' library section: the scripts a provider serves to be run
- * by their URI (`ResourceProvider.scriptInterfaces`), as their
- * descriptions list them.
+ * The scripts a provider serves to be run by their URI
+ * (`ResourceProvider.scriptInterfaces`), which `FindScript` lists, and the
+ * run tools' library section, which names it.
  */
 export {
   type LibraryScriptInterface,
   type LibrarySection,
-  libraryScriptLines,
   librarySection,
+  type ScriptWords,
+  scriptWords,
 } from '../lib/description/librarySection.js';
 /**
  * Closing an embedder's own instance when its client closed: the latch of that instance, its connections logged off at once and
@@ -190,10 +191,12 @@ export {
 export { READ_RESOURCE } from '../lib/resources/group.js';
 /**
  * The guide tools (FindGuide, ReadGuide, FindTool): what a provider offers
- * as guidance pages (`guidePages`) and tool cards (`toolCards`).
+ * as guidance pages (`guidePages`) and tool cards (`toolCards`); and
+ * FindScript, the scripts it serves (`scriptInterfaces`).
  */
 export {
   FIND_GUIDE,
+  FIND_SCRIPT,
   FIND_TOOL,
   GUIDE_KINDS,
   GUIDE_TOOL_NAMES,

@@ -157,7 +157,6 @@ import type { BreakpointConflict } from '../lib/debugger/ids.js';
 import { recordableInDebugBatch } from '../lib/debugger/ownConnectionTools.js';
 import {
   batchable,
-  librarySection,
   partsOfDescription,
   sessionKeyHeld,
   stateHandleAnswered,
@@ -165,6 +164,7 @@ import {
   withParallelCallsNote,
   withScriptRunsParallelNote,
 } from '../lib/description';
+import type { LibraryScriptInterface } from '../lib/description/librarySection.js';
 import { BackgroundRunHandlersGroup } from '../lib/handlers/groups/BackgroundRunHandlersGroup.js';
 import {
   ScriptRunHandlersGroup,
@@ -791,6 +791,8 @@ export abstract class BaseMcpServer extends McpServer {
    * the library section once the view is built (`describeLibraryScripts`).
    */
   private readonly runToolsRegistered = new Map<string, RegisteredTool>();
+  /** The scripts the providers serve in the view now, where the model has a run tool (`describeLibraryScripts`). */
+  private servedScripts: readonly LibraryScriptInterface[] = [];
 
   /** Every tool registered for the model through the call site, by name: what `UseProfile` enables and disables. */
   private readonly modelToolsRegistered = new Map<string, RegisteredTool>();
@@ -3226,7 +3228,8 @@ export abstract class BaseMcpServer extends McpServer {
   }
 
   /**
-   * The library section on the model's run tools (`RunScript`, `RunScripts`,
+   * The scripts `FindScript` lists, and the section naming it on the model's
+   * run tools (`RunScript`, `RunScripts`,
    * compact `HandlerScriptRun`, `HandlerScriptRuns`), once the other tools
    * are registered and the view can be built: the scripts the providers
    * serve in that view (`scriptInterfaces`), generated from their typed
@@ -3237,6 +3240,7 @@ export abstract class BaseMcpServer extends McpServer {
    * keeps its run tools' descriptions as it registered them.
    */
   private describeLibraryScripts(): void {
+    this.servedScripts = [];
     if (this.resourceProviders.length === 0) return;
     if (this.runToolsRegistered.size === 0) return;
     const facts = this.startFacts();
@@ -3244,13 +3248,12 @@ export abstract class BaseMcpServer extends McpServer {
       facts,
       () =>
         new SelectedLibrary(
-          librarySection(
-            this.resourceProviders.flatMap(
-              (provider) => provider.scriptInterfaces?.(facts.view) ?? [],
-            ),
+          this.resourceProviders.flatMap(
+            (provider) => provider.scriptInterfaces?.(facts.view) ?? [],
           ),
         ),
     );
+    this.servedScripts = library.scripts;
     for (const [name, registered] of this.runToolsRegistered) {
       const listed = this.modelViewTools.get(name);
       if (listed === undefined) continue;
@@ -3312,14 +3315,17 @@ export abstract class BaseMcpServer extends McpServer {
     if (this.resourceProviders.length === 0) return undefined;
     const facts = this.startFacts();
     const { providers, view } = facts;
+    const keeps = (kind: 'guide' | 'script'): boolean =>
+      this.scriptRunOwner?.resources !== undefined &&
+      offeredResourceKinds(this.resourceScopes).includes(kind);
     return this.selections.guides.take(facts, () =>
-      guideToolsGroup(
-        noConnectionContext(),
-        providers.flatMap((provider) => provider.guidePages?.(view) ?? []),
-        providers.flatMap((provider) => provider.toolCards?.(view) ?? []),
-        this.scriptRunOwner?.resources !== undefined &&
-          offeredResourceKinds(this.resourceScopes).includes('guide'),
-      ),
+      guideToolsGroup(noConnectionContext(), {
+        pages: providers.flatMap((each) => each.guidePages?.(view) ?? []),
+        cards: providers.flatMap((each) => each.toolCards?.(view) ?? []),
+        scripts: this.servedScripts,
+        view,
+        own: { guides: keeps('guide'), scripts: keeps('script') },
+      }),
     );
   }
 

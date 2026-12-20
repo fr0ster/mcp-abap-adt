@@ -685,6 +685,7 @@ describe('toolAccess', () => {
         'FindGuide',
         'ReadGuide',
         'FindTool',
+        'FindScript',
       ].sort(),
     );
   });

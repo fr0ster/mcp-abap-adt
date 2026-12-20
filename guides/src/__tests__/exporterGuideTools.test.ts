@@ -38,6 +38,9 @@ describe('the guide tools on the exporter', () => {
     const entries = exporter().getHandlerEntries();
     const names = entries.map((entry) => entry.toolDefinition.name);
     for (const name of NAMES) assert.ok(names.includes(name), name);
+    // This exporter serves no run by URI, so no list of scripts to run.
+    assert.equal(names.includes('RunScript'), false);
+    assert.equal(names.includes('FindScript'), false);
     const find = entries.find(
       (entry) => entry.toolDefinition.name === 'FindGuide',
     );

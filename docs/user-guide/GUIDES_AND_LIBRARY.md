@@ -20,14 +20,15 @@ The model has three ways in, and needs no tool list to use them.
   `ReadResource` reads one, and the run tool (`RunScript`; `HandlerScriptRun` on the compact
   binaries) runs a script by its URI (`script_uri`), and a run's answer names the SAP system it
   reached (`system`, its id). Each provider adds its own lines after it, for
-  example where the guides' index is; the library's line says that its ready scripts and their
-  interfaces are listed in the run tool's description. The instructions are fixed when the server
+  example where the guides' index is; the library's line says that `FindScript` lists its ready scripts
+  and their interfaces. The instructions are fixed when the server
   starts: they name no tool the access configuration might deny. What a server actually offers is
   in the guides.
-- **The run tools' descriptions.** Where the library is served, `RunScript` and `RunScripts`
-  (`HandlerScriptRun` and `HandlerScriptRuns` on the compact binaries) list every library script
-  this server serves, generated from the typed headers (see the script library below): the tool
-  list is what a model always reads.
+- **`FindScript`.** It answers every script this server serves, whole: the URI, what the script does,
+  its args and what it returns, generated from the typed headers (see the script library below), then
+  the user's own stored scripts. The descriptions of the run tools (`RunScript`, `RunScripts`;
+  `HandlerScriptRun`, `HandlerScriptRuns` on the compact binaries) name it and hold no list: a client
+  may cut a long description, and the scripts after the cut stay unknown to the model.
 - **`ListResources` with a `query`.** The listing holds the session's resources, then every
   provider's entries (`scope` `provider`). Words in `query` narrow it, case-insensitively, against
   each entry's URI and description: `ListResources({ query: "guide" })`.
@@ -125,9 +126,9 @@ script can call.
 The full availability
 table and custom profile settings are in [Tool profiles](ACCESS_RESTRICTIONS.md#tool-profiles).
 
-## The guide tools: FindGuide, ReadGuide, FindTool
+## The guide tools: FindGuide, ReadGuide, FindTool, FindScript
 
-Where guide providers are registered (every binary of ours), the server also serves three tools that
+Where guide providers are registered (every binary of ours), the server also serves four tools that
 make the guidance visible in `tools/list`, on core and compact, under every profile (under `tiny` in the model's
 ceiling, beside the resource tools). They are registered after every other tool, once the server's
 view is built, so each schema lists only what this server serves; allow and deny apply as for any
@@ -137,7 +138,8 @@ tool.
 |---|---|---|
 | `FindGuide` | `query` (words from the task; also matched in the name and description of the user's own guides) | `{ matches: [{ uri, kind, group, title, description }] }` — the pages `ListResources` lists for the same `query`, with the same descriptions, then the user's own guides; `kind` is `tools`, `workaround`, `library`, `scripts` or `tool`, and `own` for a user's own |
 | `ReadGuide` | `uri`: a served guide page, a library catalog or an own guide | `{ uri, kind, text }` — the text `ReadResource` reads |
-| `FindTool` | `action`, `object` (each an enum of the values this server serves), `query` (words matched in a tool's name, keywords, purpose, advice or registered compact modes; where no tool has them all, in the words of the tasks the tools are called for); at least one | `{ matches: [{ name, group, actions, objects, purpose, task, route, advice, hint_uri, call, schema_uri }] }` — `task`, where the words are of a task: its title and the values the tool is called with for it; `advice` the tool's advice line where its hint has one (what its description does not say: when another tool or a library script serves better) |
+| `FindTool` | `action`, `object` (each an enum of the values this server serves), `query` (words matched in a tool's name, keywords, purpose, advice or registered compact modes; where no tool has them all, in the words of the tasks the tools are called for); at least one | `{ scripts: [{ uri, does }], matches: [{ name, group, actions, objects, purpose, task, route, advice, hint_uri, call, schema_uri }] }` — `scripts`, only with a `query` a ready script's words hold: the scripts that do the whole work; `task`, where the words are of a task: its title and the values the tool is called with for it; `advice` the tool's advice line where its hint has one (what its description does not say: when another tool or a library script serves better) |
+| `FindScript` | `query` (optional words of the task; where no script has them all, every script is listed) | `{ run, scripts: [{ uri, group, does, args, returns }], note }` — every script of the library this server serves, in the library's order, then the user's own stored scripts (`group` is `own`, `does` is the description it was stored with); `run` the call that runs one; `note` only where the words matched none or the store could not be read |
 
 For a match such as `FORM_BODY` or `enable_only_types`, `route` identifies the mode
 of the tool that accepts it. The result gives that mode's hint where available.
@@ -153,7 +155,7 @@ Repository and version history actions appear in the tool hints for search, pack
 
 The output schemas are listed where the server sends structured content (`--structured-content`),
 as for every tool. The guidance (the instructions, the index, the scripts guide) points to the
-guide tools where they are served. The three tools keep the
+guide tools where they are served. The four tools keep the
 rules every tool's description keeps (one sentence of the function, at most 160 characters, opening
 with the verb of its action) and carry search texts in `tools/tool-search.json`, as every tool does.
 
@@ -1109,7 +1111,7 @@ the server's instructions lose the library's lines. Any other value stops the st
 ([CLI options](CLI_OPTIONS.md), [YAML config](../configuration/YAML_CONFIG.md)).
 
 `--guides=off` hides the guides the same way, so that the same case can be run with and without
-them: `FindGuide`, `ReadGuide` and `FindTool` are not listed, no `mcp-abap://guide/…` resource is
+them: `FindGuide`, `ReadGuide` and `FindTool` are not listed (`FindScript` is: it belongs to the library), no `mcp-abap://guide/…` resource is
 listed or read (a guide URI answers `resource_not_available`), and the server's instructions, tool
 descriptions and prompts say nothing of a guide — the server's description then names no starting
 point. The library is served either way; with both off, the server serves no provider at all. Any

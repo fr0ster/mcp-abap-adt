@@ -277,6 +277,13 @@
       "cloud": "src/__tests__/integration/coverage/guideTools.live.test.ts"
     }
   },
+  "FindScript": {
+    "unit": "src/__tests__/unit/pins/guideTools.pins.test.ts",
+    "live": {
+      "onprem": "src/__tests__/integration/coverage/guideTools.live.test.ts",
+      "cloud": "src/__tests__/integration/coverage/guideTools.live.test.ts"
+    }
+  },
   "FindTool": {
     "unit": "src/__tests__/unit/pins/guideTools.pins.test.ts",
     "live": {

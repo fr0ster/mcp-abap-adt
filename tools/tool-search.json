@@ -5877,5 +5877,20 @@
       "tool search"
     ],
     "semantic": "Find the tools for an action, an object, a use case or a few words, with what each is for and the tool hint that lists it."
+  },
+  "FindScript": {
+    "keywords": [
+      "find script",
+      "ready script",
+      "library script",
+      "which script",
+      "script for",
+      "list scripts",
+      "own script",
+      "where used",
+      "impact of a change",
+      "analysis"
+    ],
+    "semantic": "List every ready script with what it does, its args and what it returns, before writing a script of your own."
   }
 }

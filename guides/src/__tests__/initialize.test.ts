@@ -74,11 +74,11 @@ describe('initialize', () => {
     }
   });
 
-  it('the first guidance line names the analysis catalog; none names a page of a use case', async () => {
+  it('the first guidance line names FindScript; none names a page of a use case', async () => {
     const { instructions } = await initialized();
     const lines = instructions.split('\n');
     const guidance = lines.find((line) => line.includes('mcp-abap://'));
-    assert.ok(guidance?.includes('mcp-abap://library/analysis'), instructions);
+    assert.ok(guidance?.includes('FindScript'), instructions);
     assert.ok(!instructions.includes('usecase'), instructions);
     // The library names the analysis chain and its catalog.
     const chain = lines.find((line) => line.includes('corpus.js'));

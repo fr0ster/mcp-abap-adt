@@ -16,7 +16,12 @@ export interface ProfileGrants {
 }
 
 // The launcher builds its set view before the guide provider adds these reads.
-const GUIDE_TOOLS: readonly string[] = ['FindGuide', 'ReadGuide', 'FindTool'];
+const GUIDE_TOOLS: readonly string[] = [
+  'FindGuide',
+  'ReadGuide',
+  'FindTool',
+  'FindScript',
+];
 const RESOURCE_READS: readonly string[] = ['ListResources', 'ReadResource'];
 const HOUSE_TOOLS: readonly string[] = [
   ...RESOURCE_READS,

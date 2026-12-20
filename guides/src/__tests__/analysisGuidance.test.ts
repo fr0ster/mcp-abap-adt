@@ -173,7 +173,7 @@ describe('the where-used hints', () => {
 });
 
 describe('the instructions', () => {
-  it('name the catalog of the analysis scripts where scripts run', () => {
+  it('send to the ready scripts first where scripts run', () => {
     const library = scriptLibraryProvider();
     for (const setKind of ['core', 'compact'] as const) {
       const linesOf = (scriptRuns: boolean) =>
@@ -182,8 +182,9 @@ describe('the instructions', () => {
             scriptRuns,
           }) ?? []
         ).join('\n');
-      assert.ok(linesOf(true).includes(LIBRARY), linesOf(true));
-      assert.ok(!linesOf(false).includes(LIBRARY), linesOf(false));
+      assert.ok(linesOf(true).includes('FindScript'), linesOf(true));
+      assert.ok(!linesOf(false).includes('FindScript'), linesOf(false));
+      assert.ok(!linesOf(false).includes('library'), linesOf(false));
     }
   });
 });

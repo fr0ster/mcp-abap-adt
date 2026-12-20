@@ -145,7 +145,7 @@ import {
 import { listedTool, statedEnvironment } from './listedTool';
 import { OPERATION_PROMPT_NAMES } from './prompts/prompts';
 import { ResourceHandlersGroup } from './resources/group';
-import { GUIDE_TOOL_NAMES } from './resources/guideTools';
+import { FIND_SCRIPT, GUIDE_TOOL_NAMES } from './resources/guideTools';
 import type { IResourceStore } from './resources/index';
 import {
   faultyProfileWords,
@@ -947,6 +947,13 @@ export function restrictedStart(
   };
 }
 
+/** The guide tools served beside a set: FindScript with the script runs, the others with the guides. */
+function findersServed(beside: ServedBeside): readonly string[] {
+  return GUIDE_TOOL_NAMES.filter((name) =>
+    name === FIND_SCRIPT ? beside.scriptRuns : beside.guideTools,
+  );
+}
+
 /** The entries of `texts` (of `list`) that name no guide tool either. */
 function withoutGuideTools(
   texts: readonly string[],
@@ -1133,7 +1140,7 @@ export function keptAgainstLists(
     ].flatMap((group) =>
       group.getHandlers().map((entry) => entry.toolDefinition.name),
     ),
-    ...(beside.guideTools ? GUIDE_TOOL_NAMES : []),
+    ...findersServed(beside),
   ]);
   return [...names]
     .filter((name) => beside.scriptRuns || !isScriptRunTool(name))
@@ -1251,9 +1258,9 @@ export function profileTools(
       : []),
   ];
   const environment = statedEnvironment(beside.systemType);
-  const guides = beside.guideTools
-    ? GUIDE_TOOL_NAMES.filter((name) => access.may('model', name))
-    : [];
+  const guides = findersServed(beside).filter((name) =>
+    access.may('model', name),
+  );
   return new Set([
     ...access
       .forModel(groups)

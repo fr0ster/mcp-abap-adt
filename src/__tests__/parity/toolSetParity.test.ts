@@ -834,10 +834,10 @@ for (const transportName of [
         // ListResources and DiscardResource (26.5.1): two more.
         // WriteScript (26.5.8): one more.
         // RunScripts: one more.
-        // FindGuide, ReadGuide and FindTool (26.6.0): three more.
+        // FindGuide, ReadGuide, FindTool and FindScript (26.6.0): four more.
         // GetDdicFields (26.6.0): one more.
         // The eleven granular reads (26.6.0): eleven more.
-        assert.equal(full.tools.length, onStdio || onHttp ? 320 : 318);
+        assert.equal(full.tools.length, onStdio || onHttp ? 321 : 319);
         {
           const actual = full.tools;
           for (const expected of [
@@ -871,10 +871,10 @@ for (const transportName of [
         // ListResources and DiscardResource (26.5.1): two more.
         // WriteScript (26.5.8): one more.
         // RunScripts: one more.
-        // FindGuide, ReadGuide and FindTool (26.6.0): three more.
+        // FindGuide, ReadGuide, FindTool and FindScript (26.6.0): four more.
         // GetDdicFields (26.6.0): one more.
         // The eleven granular reads (26.6.0): eleven more.
-        assert.equal(fullRo.tools.length, 203);
+        assert.equal(fullRo.tools.length, 204);
         for (const name of [
           'GetBackgroundRun',
           'ListBackgroundRuns',
@@ -923,10 +923,11 @@ for (const transportName of [
         // without --enable-data-tools, not HandlerGetData: 28 of the 29;
         // HandlerAbapGitGet and HandlerAbapGit, always listed; the four
         // script-run tools (HandlerScriptRuns) and the five resource tools
-        // (WriteScript 26.5.8); FindGuide, ReadGuide and FindTool (26.6.0).
+        // (WriteScript 26.5.8); FindGuide, ReadGuide, FindTool
+        // and FindScript (26.6.0).
         assert.equal(
           compact.tools.length,
-          28 + 4 + 1 + 3 + 1 + 2 + 9 + 3 + (onStdio ? 2 : 0) + (onHttp ? 1 : 0),
+          28 + 4 + 1 + 3 + 1 + 2 + 9 + 4 + (onStdio ? 2 : 0) + (onHttp ? 1 : 0),
         );
         {
           const actual = compact.tools;
@@ -945,8 +946,8 @@ for (const transportName of [
         // leftover-session list and logoff; without --enable-data-tools, not
         // HandlerGetData: 18 of the 19; HandlerAbapGitGet, always listed;
         // the four script-run tools (HandlerScriptRuns) and the five resource
-        // tools (WriteScript 26.5.8); FindGuide, ReadGuide and FindTool
-        // (26.6.0).
+        // tools (WriteScript 26.5.8); FindGuide, ReadGuide, FindTool
+        // and FindScript (26.6.0).
         assert.equal(
           compactRo.tools.length,
           18 +
@@ -957,7 +958,7 @@ for (const transportName of [
             1 +
             1 +
             9 +
-            3 +
+            4 +
             (onStdio ? 2 : 0) +
             (onHttp ? 1 : 0),
         );

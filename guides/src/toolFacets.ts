@@ -112,7 +112,12 @@ export const SYSTEM_ACTIONS: Readonly<Record<string, string>> = {
 };
 
 /** The guide tools: they find guidance. */
-const GUIDE_TOOLS = new Set(['FindGuide', 'ReadGuide', 'FindTool']);
+const GUIDE_TOOLS = new Set([
+  'FindGuide',
+  'ReadGuide',
+  'FindTool',
+  'FindScript',
+]);
 
 /** `name` without compact's `Handler` prefix. */
 function bare(name: string): string {

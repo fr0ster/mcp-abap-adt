@@ -105,13 +105,16 @@ export function registryListing(): readonly RegistryTool[] {
         systemKind: statedSystemKind(systemType),
         codeRuns: statedCodeRuns(systemType),
       });
-      const guides = guideToolsGroup(
-        context,
-        providers.flatMap((provider) => provider.guidePages?.(view) ?? []),
-        providers.flatMap((provider) => provider.toolCards?.(view) ?? []),
-        // The binaries keep own guides.
-        true,
-      );
+      const guides = guideToolsGroup(context, {
+        pages: providers.flatMap((each) => each.guidePages?.(view) ?? []),
+        cards: providers.flatMap((each) => each.toolCards?.(view) ?? []),
+        scripts: providers.flatMap(
+          (each) => each.scriptInterfaces?.(view) ?? [],
+        ),
+        view,
+        // The binaries keep own guides and scripts.
+        own: { guides: true, scripts: true },
+      });
       for (const { toolDefinition } of guides?.getHandlers() ?? []) {
         const name = toolDefinition.name;
         if (ceiling !== undefined && !ceiling.has(name)) continue;

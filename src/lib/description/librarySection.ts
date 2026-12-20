@@ -1,18 +1,13 @@
 /**
  * The library section of the tools that run a script by its URI
  * (`RunScript`, `RunScripts`, compact `HandlerScriptRun`,
- * `HandlerScriptRuns`): every library script the server serves, generated
- * from its typed header — its URI, what it does and returns (`@description`),
- * its args (`@input`) with their types, enums, `?` after an optional
- * one and the mode each belongs to, and the fields it answers (`@output`). The tool list is what a model always
- * reads; a script listed there is called right without a catalog read.
- *
- * Generated, never written: only {@link librarySection} makes one, from the
- * headers a resource provider serves in the server's view. The description
- * rules hold the hand-written parts (purpose, notes); this block is the
- * headers' own text and is checked against them instead
- * (`src/__tests__/unit/descriptions/librarySection.test.ts`). Plain code,
- * no pattern.
+ * `HandlerScriptRuns`): where the server serves library scripts, the
+ * pointer to `FindScript`, which lists them whole (owner, 2026-12-20); and
+ * a script's interface in words, from its typed header — what it does
+ * (`@description`), its args (`@input`) with their types, enums, `?` after
+ * an optional one and the mode each belongs to, and the fields it answers
+ * (`@output`). Only {@link librarySection} makes a section. Plain code, no
+ * pattern.
  */
 
 import type { ScriptHeader } from '../scriptHeader/header';
@@ -29,8 +24,6 @@ export interface LibraryScriptInterface {
   readonly group: string;
   readonly uri: string;
   readonly header: ScriptHeader;
-  /** Its lines of the section ({@link libraryScriptLines}), where the provider has them ready; absent, they are written from the header. */
-  readonly lines?: readonly string[] | undefined;
 }
 
 /** Only this module mints a section. */
@@ -42,9 +35,18 @@ export interface LibrarySection {
   readonly text: string;
 }
 
-/** The line the section opens with: how to read the entries below it. */
-export const LIBRARY_SECTION_HEADING =
-  'Library scripts, run by script_uri with args (? marks an optional arg; (with …) the mode it belongs to); returns: the fields the answer holds:';
+/** What the section says: where the ready scripts are listed whole. */
+export const LIBRARY_SECTION_TEXT =
+  'Ready scripts are listed by FindScript, where served, each with its args and what it returns: look there first, before you write a program of your own.';
+
+/** One script in words: what `FindScript` and a catalog say of it. */
+export interface ScriptWords {
+  readonly does: string;
+  /** Its args with their types; `?` marks an optional one, `(with …)` the mode it belongs to. */
+  readonly args: string;
+  /** The fields its answer holds; none when it declares no output. */
+  readonly returns?: string | undefined;
+}
 
 /**
  * The mode an arg belongs to, as its description names it: the words
@@ -77,44 +79,29 @@ function argsText(input: ScriptSchema): string {
   return parts.join('; ');
 }
 
-/**
- * One script's lines: its URI and what it does, its args, then the fields
- * it answers (`returns`, from `@output`; none when it declares no output).
- */
-export function libraryScriptLines(
-  script: Pick<LibraryScriptInterface, 'uri' | 'header'>,
-): readonly string[] {
-  const output = script.header.output;
-  return [
-    `- ${script.uri}: ${script.header.description}`,
-    `  args: ${argsText(script.header.input)}`,
-    ...(output === undefined ? [] : [`  returns: ${outputText(output)}`]),
-  ];
+/** A script's interface in words, from its typed header. */
+export function scriptWords(header: ScriptHeader): ScriptWords {
+  return {
+    does: header.description,
+    args: argsText(header.input),
+    ...(header.output === undefined
+      ? {}
+      : { returns: outputText(header.output) }),
+  };
 }
 
 /**
- * The section of `scripts`, grouped by their group in the order each group
- * first appears, each group's scripts in their order; `undefined` for none
- * (no library served, or none of its scripts in this view).
+ * The section where the server serves `scripts`; `undefined` for none (no
+ * library served, or none of its scripts in this view). It names the tool
+ * that lists them, never the list: a client cuts a long description, and
+ * the scripts after the cut are then unknown to the model.
  */
 export function librarySection(
   scripts: readonly LibraryScriptInterface[],
 ): LibrarySection | undefined {
-  if (scripts.length === 0) return undefined;
-  const groups: string[] = [];
-  for (const script of scripts) {
-    if (!groups.includes(script.group)) groups.push(script.group);
-  }
-  const text = [
-    LIBRARY_SECTION_HEADING,
-    ...groups.flatMap((group) => [
-      `${group}:`,
-      ...scripts
-        .filter((script) => script.group === group)
-        .flatMap((script) => script.lines ?? libraryScriptLines(script)),
-    ]),
-  ].join('\n');
-  return { [minted]: true, text };
+  return scripts.length === 0
+    ? undefined
+    : { [minted]: true, text: LIBRARY_SECTION_TEXT };
 }
 
 /**

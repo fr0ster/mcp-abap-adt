@@ -1334,13 +1334,22 @@ export class HandlerExporter {
       () =>
         guideToolsGroup(
           { connection: noConnection, logger: this.logger },
-          this.resourceProviders.flatMap(
-            (provider) => provider.guidePages?.(view) ?? [],
-          ),
-          this.resourceProviders.flatMap(
-            (provider) => provider.toolCards?.(view) ?? [],
-          ),
-          resources.backing?.kinds.includes('guide') === true,
+          {
+            pages: this.resourceProviders.flatMap(
+              (provider) => provider.guidePages?.(view) ?? [],
+            ),
+            cards: this.resourceProviders.flatMap(
+              (provider) => provider.toolCards?.(view) ?? [],
+            ),
+            scripts: this.resourceProviders.flatMap(
+              (provider) => provider.scriptInterfaces?.(view) ?? [],
+            ),
+            view,
+            own: {
+              guides: resources.backing?.kinds.includes('guide') === true,
+              scripts: resources.backing?.kinds.includes('script') === true,
+            },
+          },
         ),
     );
     if (group === undefined) return [];

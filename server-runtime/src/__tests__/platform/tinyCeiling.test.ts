@@ -50,6 +50,7 @@ const STDIO_CEILING = [
   'DiscardResource',
   // The guide tools: our launchers register the guides.
   'FindGuide',
+  'FindScript',
   'FindTool',
   'GetScriptRun',
   'ListResources',
@@ -67,6 +68,7 @@ const STDIO_CEILING = [
 /** What `tiny` hints: its tools that only read; no run, write, stop or switch. */
 const HINTED = [
   'FindGuide',
+  'FindScript',
   'FindTool',
   'GetScriptRun',
   'ListResources',

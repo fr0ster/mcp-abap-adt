@@ -140,11 +140,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analysis/call-graph.js', args: { index } })`",
       },
-      lines: [
-        '- mcp-abap://library/analysis/call-graph.js: Builds the call graph of a corpus: which unit calls which; stores it in session resources and returns the URIs of the graph and its overview, with counts.',
-        '  args: index: string, development?: string',
-        '  returns: { graph_uri: string, overview_uri: string, nodes: integer, edges: integer, unresolved: integer, gaps: integer, stored_in: string, resources, next }',
-      ],
     },
   },
   {
@@ -263,11 +258,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analysis/classes.js', args: { classes } })`",
       },
-      lines: [
-        '- mcp-abap://library/analysis/classes.js: Reads classes, each structured; stores them in session resources and returns the URIs written, what each holds, and the next steps.',
-        '  args: classes: string[], name?: string',
-        '  returns: { stored_in: string, resources, next, unread }',
-      ],
     },
   },
   {
@@ -602,11 +592,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analysis/corpus.js', args: { package } })`",
       },
-      lines: [
-        '- mcp-abap://library/analysis/corpus.js: Reads ABAP code unit by unit — from a root object, a package, a transport, a list of objects or a development; stores it in session resources and returns the URIs of the index, its overview and the dynamic-call candidates.',
-        '  args: package?: string (with package), objects?: { type: string, name: string }[] (with objects), transport?: string (with transport), root?: { type: string, name: string } (with root), development?: string (with development), packages?: string[] (with root and a scope), transports?: string[] (with root and a scope), namespace?: string (with root and a scope), depth?: integer (with root), subpackages?: boolean (with package), name?: string; give package, or objects, or transport, or root, or development',
-        '  returns: { index_uri: string, overview_uri: string, candidates_uri: string, objects: integer, units: integer, written: integer, candidates: integer, gaps: integer, unread: integer, stored_in: string, resources, next }',
-      ],
     },
   },
   {
@@ -732,11 +717,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analysis/dependency-graph.js', args: { index } })`",
       },
-      lines: [
-        '- mcp-abap://library/analysis/dependency-graph.js: Builds the dependency graph of a corpus: which object uses which; stores it in a session resource and returns its URI, with counts.',
-        '  args: index: string, development?: string',
-        '  returns: { graph_uri: string, nodes: integer, edges: integer, gaps: integer, stored_in: string, resources, next }',
-      ],
     },
   },
   {
@@ -945,11 +925,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analysis/development.js', args: { root } })`",
       },
-      lines: [
-        '- mcp-abap://library/analysis/development.js: Computes a development (packages, namespace, transports, members) from a root or packages; stores it in a session resource, returns its URI.',
-        '  args: root?: { type: string, name: string } (with root), packages?: string[] (with packages (or beside root)), transports?: string[], namespace?: string, name?: string; give root, or packages',
-        '  returns: { development_uri: string, members, boundary: integer, markers, dropped_requests: integer, gaps: integer, stored_in: string, resources, next }',
-      ],
     },
   },
   {
@@ -1155,11 +1130,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analysis/examine-change.js', args: { root } })`",
       },
-      lines: [
-        '- mcp-abap://library/analysis/examine-change.js: Assesses a change from a root and its corpus, or lists direct users for given targets; stores the record of its runs in a session resource.',
-        '  args: root?: { type: string, name: string } (with root), depth?: integer, targets?: { type: string, name: string }[] (with targets); give root, or targets',
-        '  returns: { index_uri: string, overview_uri: string, candidates_uri: string, graph_uri: string, runs: integer, failed, gaps, counts, runs_uri: string, system: string, stored_in: string, resources, next }',
-      ],
     },
   },
   {
@@ -1314,11 +1284,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analysis/excerpt.js', args: { index, take } })`",
       },
-      lines: [
-        "- mcp-abap://library/analysis/excerpt.js: Excerpts a corpus's stored code by unit, include, line range or text, from the stored resources alone; stores them in a session resource, returns its URI.",
-        '  args: index: string, take: { unit?: string, include?: string, from?: integer, to?: integer, pattern?: string }[], format?: "json"|"lines"',
-        '  returns: { excerpts_uri: string, excerpts: integer, lines: integer, stored_in: string, resources, next }',
-      ],
     },
   },
   {
@@ -1557,11 +1522,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analysis/explain-development.js', args: { root } })`",
       },
-      lines: [
-        '- mcp-abap://library/analysis/explain-development.js: Explains an object or documents packages or a transport in one run. Reads the corpus and both graphs; stores the record of its runs in a session resource and returns their URIs with counts.',
-        '  args: root?: { type: string, name: string } (with root), packages?: string[], transports?: string[], transport?: string; give root, or packages, or transport',
-        '  returns: { index_uri: string, overview_uri: string, candidates_uri: string, call_graph_uri: string, call_overview_uri: string, dependency_graph_uri: string, runs: integer, failed, gaps, counts, runs_uri: string, system: string, stored_in: string, resources, next, development_uri: string }',
-      ],
     },
   },
   {
@@ -1866,11 +1826,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analysis/impact.js', args: { index } })`",
       },
-      lines: [
-        "- mcp-abap://library/analysis/impact.js: Finds every object that uses the given one — a class (CLAS), interface (INTF), program (PROG), include (INCL), function module (FUNC) or group (FUGR), table (TABL/DT), structure (TABL/DS), table type (TTYP), data element (DTEL), domain (DOMA), CDS view (DDLS) or dictionary view (VIEW/DV) — and builds the finished table of the uses: object, type, package, include, line number, the line of code and the lines that complete its statement. The script itself collects all the data — SAP's where-used list, the active source of each user, the lines that name the object — and builds the table from it: the object's type and name are all it needs, and the table is ready to report. Inside a development also who uses the users (the reverse dependency graph, the impact of a change); stores the result in session resources, returns their URIs.",
-        '  args: index?: string (with index), targets?: { type: string, name: string }[] (with targets), development?: string, packages?: string[] (with a scope), transports?: string[] (with a scope), namespace?: string (with a scope), depth?: integer; give index, or targets',
-        '  returns: { evidence: string, cautions, uses_uri: string, overview_uri: string, gaps_uri: string, graph_uri: string, targets: integer, users: integer, edges: integer, gaps: integer, boundary: integer, stored_in: string, resources, next }',
-      ],
     },
   },
   {
@@ -2004,11 +1959,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/call-graph.js', args: { index } })`",
       },
-      lines: [
-        '- mcp-abap://library/analysis/call-graph.js: Builds the call graph of a corpus: which unit calls which; stores it in session resources and returns the URIs of the graph and its overview, with counts.',
-        '  args: index: string, development?: string',
-        '  returns: { graph_uri: string, overview_uri: string, nodes: integer, edges: integer, unresolved: integer, gaps: integer, stored_in: string, resources, next }',
-      ],
     },
   },
   {
@@ -2129,11 +2079,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/classes.js', args: { classes } })`",
       },
-      lines: [
-        '- mcp-abap://library/analysis/classes.js: Reads classes, each structured; stores them in session resources and returns the URIs written, what each holds, and the next steps.',
-        '  args: classes: string[], name?: string',
-        '  returns: { stored_in: string, resources, next, unread }',
-      ],
     },
   },
   {
@@ -2461,11 +2406,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/corpus.js', args: { package } })`",
       },
-      lines: [
-        '- mcp-abap://library/analysis/corpus.js: Reads ABAP code unit by unit — from a root object, a package, a transport, a list of objects or a development; stores it in session resources and returns the URIs of the index, its overview and the dynamic-call candidates.',
-        '  args: package?: string (with package), objects?: { type: string, name: string }[] (with objects), transport?: string (with transport), root?: { type: string, name: string } (with root), development?: string (with development), packages?: string[] (with root and a scope), transports?: string[] (with root and a scope), namespace?: string (with root and a scope), depth?: integer (with root), subpackages?: boolean (with package), name?: string; give package, or objects, or transport, or root, or development',
-        '  returns: { index_uri: string, overview_uri: string, candidates_uri: string, objects: integer, units: integer, written: integer, candidates: integer, gaps: integer, unread: integer, stored_in: string, resources, next }',
-      ],
     },
   },
   {
@@ -2591,11 +2531,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/dependency-graph.js', args: { index } })`",
       },
-      lines: [
-        '- mcp-abap://library/analysis/dependency-graph.js: Builds the dependency graph of a corpus: which object uses which; stores it in a session resource and returns its URI, with counts.',
-        '  args: index: string, development?: string',
-        '  returns: { graph_uri: string, nodes: integer, edges: integer, gaps: integer, stored_in: string, resources, next }',
-      ],
     },
   },
   {
@@ -2795,11 +2730,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/development.js', args: { root } })`",
       },
-      lines: [
-        '- mcp-abap://library/analysis/development.js: Computes a development (packages, namespace, transports, members) from a root or packages; stores it in a session resource, returns its URI.',
-        '  args: root?: { type: string, name: string } (with root), packages?: string[] (with packages (or beside root)), transports?: string[], namespace?: string, name?: string; give root, or packages',
-        '  returns: { development_uri: string, members, boundary: integer, markers, dropped_requests: integer, gaps: integer, stored_in: string, resources, next }',
-      ],
     },
   },
   {
@@ -3005,11 +2935,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/examine-change.js', args: { root } })`",
       },
-      lines: [
-        '- mcp-abap://library/analysis/examine-change.js: Assesses a change from a root and its corpus, or lists direct users for given targets; stores the record of its runs in a session resource.',
-        '  args: root?: { type: string, name: string } (with root), depth?: integer, targets?: { type: string, name: string }[] (with targets); give root, or targets',
-        '  returns: { index_uri: string, overview_uri: string, candidates_uri: string, graph_uri: string, runs: integer, failed, gaps, counts, runs_uri: string, system: string, stored_in: string, resources, next }',
-      ],
     },
   },
   {
@@ -3164,11 +3089,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/excerpt.js', args: { index, take } })`",
       },
-      lines: [
-        "- mcp-abap://library/analysis/excerpt.js: Excerpts a corpus's stored code by unit, include, line range or text, from the stored resources alone; stores them in a session resource, returns its URI.",
-        '  args: index: string, take: { unit?: string, include?: string, from?: integer, to?: integer, pattern?: string }[], format?: "json"|"lines"',
-        '  returns: { excerpts_uri: string, excerpts: integer, lines: integer, stored_in: string, resources, next }',
-      ],
     },
   },
   {
@@ -3407,11 +3327,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/explain-development.js', args: { root } })`",
       },
-      lines: [
-        '- mcp-abap://library/analysis/explain-development.js: Explains an object or documents packages or a transport in one run. Reads the corpus and both graphs; stores the record of its runs in a session resource and returns their URIs with counts.',
-        '  args: root?: { type: string, name: string } (with root), packages?: string[], transports?: string[], transport?: string; give root, or packages, or transport',
-        '  returns: { index_uri: string, overview_uri: string, candidates_uri: string, call_graph_uri: string, call_overview_uri: string, dependency_graph_uri: string, runs: integer, failed, gaps, counts, runs_uri: string, system: string, stored_in: string, resources, next, development_uri: string }',
-      ],
     },
   },
   {
@@ -3679,11 +3594,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/impact.js', args: { index } })`",
       },
-      lines: [
-        "- mcp-abap://library/analysis/impact.js: Finds every object that uses the given one — a class (CLAS), interface (INTF), program (PROG), include (INCL), function module (FUNC) or group (FUGR), table (TABL/DT), structure (TABL/DS), table type (TTYP), data element (DTEL), domain (DOMA), CDS view (DDLS) or dictionary view (VIEW/DV) — and builds the finished table of the uses: object, type, package, include, line number, the line of code and the lines that complete its statement. The script itself collects all the data — SAP's where-used list, the active source of each user, the lines that name the object — and builds the table from it: the object's type and name are all it needs, and the table is ready to report. Inside a development also who uses the users (the reverse dependency graph, the impact of a change); stores the result in session resources, returns their URIs.",
-        '  args: index?: string (with index), targets?: { type: string, name: string }[] (with targets), development?: string, packages?: string[] (with a scope), transports?: string[] (with a scope), namespace?: string (with a scope), depth?: integer; give index, or targets',
-        '  returns: { evidence: string, cautions, uses_uri: string, overview_uri: string, gaps_uri: string, graph_uri: string, targets: integer, users: integer, edges: integer, gaps: integer, boundary: integer, stored_in: string, resources, next }',
-      ],
     },
   },
   {
@@ -3909,11 +3819,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/workaround/read-application-logs.js', args: { lognumbers } })`",
       },
-      lines: [
-        '- mcp-abap://library/workaround/read-application-logs.js: Reads application logs (SLG1) with messages; stores each in a session resource, returns the index and counts.',
-        '  args: lognumbers?: string[], object?: string, subobject?: string, external_id?: string, from?: string, to?: string, user?: string, language?: string, package?: string, transport?: string; give lognumbers, or object',
-        '  returns: { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete, detail_refused: string }',
-      ],
     },
   },
   {
@@ -4093,11 +3998,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/workaround/read-class-enhancement.js', args: { enhancement } })`",
       },
-      lines: [
-        '- mcp-abap://library/workaround/read-class-enhancement.js: Reads the code of class enhancements — every include of each: E, EIMP and each EMnnn — via a temporary helper class, by enhancement or by the class they enhance; stores each include in a session resource, returns the index.',
-        '  args: enhancement?: string (with enhancement), class?: string (with class), package?: string, transport?: string; give enhancement, or class',
-        '  returns: { stored_in: string, resources, next, counts, stored: integer, refused, class: string, found_by: "sql"|"class", enhancements, absent, note: string, class_name: string, deleted: boolean, delete_failed: string, incomplete }',
-      ],
     },
   },
   {
@@ -4309,11 +4209,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/workaround/read-documentation.js', args: { documents } })`",
       },
-      lines: [
-        '- mcp-abap://library/workaround/read-documentation.js: Reads object documentation and message long texts (SE61); stores each in a session resource, returns the index and counts.',
-        '  args: documents?: { id: string, object: string, language?: string, type?: "E"|"T" }[], messages?: { class: string, number: integer|string, language?: string }[], language?: string, package?: string, transport?: string; give documents, or messages',
-        '  returns: { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete }',
-      ],
     },
   },
   {
@@ -4483,11 +4378,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/workaround/read-field-catalog.js', args: { objects } })`",
       },
-      lines: [
-        '- mcp-abap://library/workaround/read-field-catalog.js: Reads the field catalog of tables, structures and views (offsets, domains, labels, fixed values); stores each in a session resource, returns the index.',
-        '  args: objects: string[], language?: string, package?: string, transport?: string',
-        '  returns: { stored_in: string, resources, next, counts, stored: integer, refused, class_name: string, deleted: boolean, delete_failed: string }',
-      ],
     },
   },
   {
@@ -4707,11 +4597,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/workaround/read-job-logs.js', args: { jobs } })`",
       },
-      lines: [
-        '- mcp-abap://library/workaround/read-job-logs.js: Reads background jobs (SM37) with their logs; stores each in a session resource, returns the index and counts.',
-        '  args: jobs?: { name: string, count: string }[], name?: string, from?: string, to?: string, user?: string, status?: string, package?: string, transport?: string; give jobs, or name',
-        '  returns: { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete }',
-      ],
     },
   },
   {
@@ -4876,11 +4761,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/workaround/read-sapscript-texts.js', args: { texts } })`",
       },
-      lines: [
-        '- mcp-abap://library/workaround/read-sapscript-texts.js: Reads SAPscript texts with headers and lines; stores each in a session resource, returns the index and counts.',
-        '  args: texts: { object: string, name: string, id: string, language?: string }[], package?: string, transport?: string',
-        '  returns: { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete }',
-      ],
     },
   },
   {
@@ -5025,11 +4905,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/workaround/read-transport-keys.js', args: { requests } })`",
       },
-      lines: [
-        '- mcp-abap://library/workaround/read-transport-keys.js: Reads the table keys (E071K) of transport requests and tasks; stores them in session resources, returns the index and counts.',
-        '  args: requests: string[], package?: string, transport?: string',
-        '  returns: { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete }',
-      ],
     },
   },
   {
@@ -5221,11 +5096,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/workaround/read-version-history.js', args: { name, type } })`",
       },
-      lines: [
-        "- mcp-abap://library/workaround/read-version-history.js: Reads an object's version history from SAP's version directory and, on request, one version's code; stores it in session resources, returns the index.",
-        '  args: name: string, type: string, version?: integer|string, package?: string, transport?: string',
-        '  returns: { stored_in: string, resources, next, counts, stored: integer, refused, name: string, type: string, class_name: string, deleted: boolean, delete_failed: string, note: string }',
-      ],
     },
   },
   {
@@ -5453,11 +5323,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/read-application-logs.js', args: { lognumbers } })`",
       },
-      lines: [
-        '- mcp-abap://library/workaround/read-application-logs.js: Reads application logs (SLG1) with messages; stores each in a session resource, returns the index and counts.',
-        '  args: lognumbers?: string[], object?: string, subobject?: string, external_id?: string, from?: string, to?: string, user?: string, language?: string, package?: string, transport?: string; give lognumbers, or object',
-        '  returns: { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete, detail_refused: string }',
-      ],
     },
   },
   {
@@ -5639,11 +5504,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/read-class-enhancement.js', args: { enhancement } })`",
       },
-      lines: [
-        '- mcp-abap://library/workaround/read-class-enhancement.js: Reads the code of class enhancements — every include of each: E, EIMP and each EMnnn — via a temporary helper class, by enhancement or by the class they enhance; stores each include in a session resource, returns the index.',
-        '  args: enhancement?: string (with enhancement), class?: string (with class), package?: string, transport?: string; give enhancement, or class',
-        '  returns: { stored_in: string, resources, next, counts, stored: integer, refused, class: string, found_by: "sql"|"class", enhancements, absent, note: string, class_name: string, deleted: boolean, delete_failed: string, incomplete }',
-      ],
     },
   },
   {
@@ -5857,11 +5717,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/read-documentation.js', args: { documents } })`",
       },
-      lines: [
-        '- mcp-abap://library/workaround/read-documentation.js: Reads object documentation and message long texts (SE61); stores each in a session resource, returns the index and counts.',
-        '  args: documents?: { id: string, object: string, language?: string, type?: "E"|"T" }[], messages?: { class: string, number: integer|string, language?: string }[], language?: string, package?: string, transport?: string; give documents, or messages',
-        '  returns: { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete }',
-      ],
     },
   },
   {
@@ -6033,11 +5888,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/read-field-catalog.js', args: { objects } })`",
       },
-      lines: [
-        '- mcp-abap://library/workaround/read-field-catalog.js: Reads the field catalog of tables, structures and views (offsets, domains, labels, fixed values); stores each in a session resource, returns the index.',
-        '  args: objects: string[], language?: string, package?: string, transport?: string',
-        '  returns: { stored_in: string, resources, next, counts, stored: integer, refused, class_name: string, deleted: boolean, delete_failed: string }',
-      ],
     },
   },
   {
@@ -6259,11 +6109,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/read-job-logs.js', args: { jobs } })`",
       },
-      lines: [
-        '- mcp-abap://library/workaround/read-job-logs.js: Reads background jobs (SM37) with their logs; stores each in a session resource, returns the index and counts.',
-        '  args: jobs?: { name: string, count: string }[], name?: string, from?: string, to?: string, user?: string, status?: string, package?: string, transport?: string; give jobs, or name',
-        '  returns: { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete }',
-      ],
     },
   },
   {
@@ -6430,11 +6275,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/read-sapscript-texts.js', args: { texts } })`",
       },
-      lines: [
-        '- mcp-abap://library/workaround/read-sapscript-texts.js: Reads SAPscript texts with headers and lines; stores each in a session resource, returns the index and counts.',
-        '  args: texts: { object: string, name: string, id: string, language?: string }[], package?: string, transport?: string',
-        '  returns: { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete }',
-      ],
     },
   },
   {
@@ -6581,11 +6421,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/read-transport-keys.js', args: { requests } })`",
       },
-      lines: [
-        '- mcp-abap://library/workaround/read-transport-keys.js: Reads the table keys (E071K) of transport requests and tasks; stores them in session resources, returns the index and counts.',
-        '  args: requests: string[], package?: string, transport?: string',
-        '  returns: { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete }',
-      ],
     },
   },
   {
@@ -6779,11 +6614,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         script:
           "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/read-version-history.js', args: { name, type } })`",
       },
-      lines: [
-        "- mcp-abap://library/workaround/read-version-history.js: Reads an object's version history from SAP's version directory and, on request, one version's code; stores it in session resources, returns the index.",
-        '  args: name: string, type: string, version?: integer|string, package?: string, transport?: string',
-        '  returns: { stored_in: string, resources, next, counts, stored: integer, refused, name: string, type: string, class_name: string, deleted: boolean, delete_failed: string, note: string }',
-      ],
     },
   },
 ];

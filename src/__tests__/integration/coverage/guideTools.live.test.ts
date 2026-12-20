@@ -1,6 +1,6 @@
 /**
  * The guide tools, live, on both systems, read only: `FindGuide`,
- * `ReadGuide` and `FindTool` through the server's dispatch
+ * `ReadGuide`, `FindTool` and `FindScript` through the server's dispatch
  * (`throughServer`), the server given the resource providers every
  * launcher registers (`launcherResourceProviders`: the guides and the
  * script library) on the run's connection to the system, so each schema
@@ -8,7 +8,8 @@
  *
  * - `FindGuide` with `query: "run sequence"` finds the run-sequence workaround;
  * - `ReadGuide` reads it, its text not empty;
- * - `FindTool` with `query: "where used"` finds a where-used tool.
+ * - `FindTool` with `query: "where used"` finds a where-used tool;
+ * - `FindScript` lists the ready scripts, the one for the uses among them.
  *
  * None of them sends anything to SAP; nothing is created, changed or
  * deleted.
@@ -60,6 +61,20 @@ liveSuite(['onprem', 'cloud'], 'The guide tools', () => {
       assert.ok(
         names.some((name) => name.includes('WhereUsed')),
         names.join(', '),
+      );
+    });
+
+    it('FindScript lists the ready scripts', async () => {
+      const answered = await liveCall('FindScript', {});
+      const answer = succeeded('FindScript', answered);
+      const scripts = member(payloadOf(answer), 'scripts');
+      assert.ok(Array.isArray(scripts), answer.text);
+      assert.ok(
+        scripts.some(
+          (script) =>
+            member(script, 'uri') === 'mcp-abap://library/analysis/impact.js',
+        ),
+        answer.text,
       );
     });
   });

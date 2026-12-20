@@ -230,14 +230,16 @@ function useCasePrompts(kind: string, system: System): readonly string[] {
 
 /**
  * The instructions' lines that changed on purpose since the record (owner,
- * 2026-12-20), each by how the former one starts: they named the task pages.
+ * 2026-12-20), each by how the former one starts: they named the task pages,
+ * and the run tool's description as the list of scripts. `RunScript` stands
+ * for the family's run tool.
  */
 const CHANGED_LINES: ReadonlyArray<readonly [string, readonly string[]]> = [
   [
     'Start here, before any other tool call: ',
     [
+      'See first whether a ready script does the task: FindScript, where served, lists them all, else mcp-abap://library/<group>. Where one does it, run it and answer from its result: no guide is needed for it.',
       "Know an object's structure before you read it; read whole what you must understand, a single unit where the question is about that unit.",
-      'For an analysis, see first whether a ready script does it: mcp-abap://library/analysis lists them.',
     ],
   ],
   [
@@ -249,7 +251,25 @@ const CHANGED_LINES: ReadonlyArray<readonly [string, readonly string[]]> = [
   [
     'To find guidance: ',
     [
-      'To find guidance, ask FindGuide with words of the task, where served, else ListResources with query: a tool hint says how one object class is built, read and changed; find a tool by action, object or words of the task with FindTool, where served, or with mcp-abap://guide/tool-search; the ready scripts are in the library catalogs, mcp-abap://library/<group>.',
+      'To find guidance, ask FindGuide with words of the task, where served, else ListResources with query: a tool hint says how one object class is built, read and changed; find a tool by action, object or words of the task with FindTool, where served, or with mcp-abap://guide/tool-search.',
+    ],
+  ],
+  [
+    'Read mcp-abap://guide/scripts next: ',
+    [
+      'Before you write a script of your own, read mcp-abap://guide/scripts: it names the way to work here, scripts (RunScript) before direct tool calls.',
+    ],
+  ],
+  [
+    'The ready scripts of the library and their interfaces ',
+    [
+      'FindScript, where served, lists every ready script of the library whole — what each does and returns, its args with their types and modes —, else `ListResources` with query `library`: run one with RunScript by its script_uri with those args.',
+    ],
+  ],
+  [
+    'An analysis starts with the analytics scripts, ',
+    [
+      'An analysis starts with the analysis scripts, which read the code once into resources: mcp-abap://library/analysis/corpus.js from the object as its `root`, then call-graph.js and dependency-graph.js on the corpus index, then excerpt.js for the lines that prove each claim; FindScript gives their arguments. Read what their answers name instead of reading the same code again.',
     ],
   ],
 ];
@@ -261,7 +281,10 @@ const TINY_LINE =
 function instructionsNow(kind: string, text: string): string {
   const lines = text.split('\n').flatMap((line) => {
     const changed = CHANGED_LINES.find(([start]) => line.startsWith(start));
-    return changed === undefined ? [scriptNameNow(line)] : [...changed[1]];
+    if (changed === undefined) return [scriptNameNow(line)];
+    return kind.startsWith('compact')
+      ? changed[1].map((now) => now.replaceAll('RunScript', 'HandlerScriptRun'))
+      : [...changed[1]];
   });
   if (kind.startsWith('tiny')) lines.splice(1, 0, TINY_LINE);
   return lines.join('\n');
@@ -279,10 +302,13 @@ function former(kind: string, transport: Transport, system: System): Names {
       names.includes('HandlerSystem') ? ADDED_READS : [],
     );
   };
+  const runs = list(launch.tools).some(
+    (name) => name === 'RunScript' || name === 'HandlerScriptRun',
+  );
   const instructions = FORMER.texts[launch.instructions];
   assert.ok(instructions !== undefined);
   return {
-    tools: list(launch.tools),
+    tools: joined(list(launch.tools), runs ? ['FindScript'] : []),
     scriptTools: joined(
       list(launch.scriptTools),
       list(launch.scriptTools).includes('GetClass') ? ENVELOPE_TOOLS : [],
@@ -611,6 +637,7 @@ describe('each pair against the binary it replaces', () => {
             [
               'DiscardResource',
               'FindGuide',
+              'FindScript',
               'FindTool',
               'HandlerScriptGet',
               'HandlerScriptRun',

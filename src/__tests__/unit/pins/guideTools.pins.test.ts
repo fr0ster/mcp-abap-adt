@@ -1,6 +1,6 @@
 /**
  * The guide tools, pinned (spec §8, "Pinned"): `FindGuide`, `ReadGuide`
- * and `FindTool`, on each variant, through the server's dispatch
+ * `FindTool` and `FindScript`, on each variant, through the server's dispatch
  * (`pinServer` given the resource providers every launcher registers,
  * `launcher-providers`: the guides and the script library). Each answers
  * from the providers through the resource port and sends nothing to SAP:
@@ -66,6 +66,18 @@ function foundWhereUsed(answer: McpResult): void {
   );
 }
 
+/** FindScript with "where used": the script that builds the table of uses. */
+function foundImpact(answer: McpResult): void {
+  const { scripts } = payloadOf(answer);
+  assert.ok(Array.isArray(scripts));
+  assert.ok(
+    scripts.some(
+      (script) => script.uri === 'mcp-abap://library/analysis/impact.js',
+    ),
+    JSON.stringify(scripts),
+  );
+}
+
 describe('onprem', () => {
   statedAs('onprem');
   pinCases([
@@ -95,6 +107,15 @@ describe('onprem', () => {
       args: { query: 'where used' },
       expected: 'none',
       ran: foundWhereUsed,
+    },
+    {
+      tool: 'FindScript',
+      variant: 'onprem',
+      stand: 'server',
+      setup: 'launcher-providers',
+      args: { query: 'where used' },
+      expected: 'none',
+      ran: foundImpact,
     },
   ]);
 });
@@ -128,6 +149,15 @@ describe('cloud', () => {
       args: { query: 'where used' },
       expected: 'none',
       ran: foundWhereUsed,
+    },
+    {
+      tool: 'FindScript',
+      variant: 'cloud',
+      stand: 'server',
+      setup: 'launcher-providers',
+      args: { query: 'where used' },
+      expected: 'none',
+      ran: foundImpact,
     },
   ]);
 });

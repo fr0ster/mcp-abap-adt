@@ -457,7 +457,8 @@ describe('the instruction lines', () => {
     for (const setKind of ['core', 'compact'] as const) {
       const lines =
         provider.instructionLines?.(setKind, { scriptRuns: true }) ?? [];
-      assert.ok(lines[0]?.startsWith("Know an object's structure"));
+      assert.ok(lines[0]?.startsWith('See first whether a ready script'));
+      assert.ok(lines[1]?.startsWith("Know an object's structure"));
       const index = lines.find((each) =>
         each.includes('mcp-abap://guide/index'),
       );

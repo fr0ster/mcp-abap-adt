@@ -8,7 +8,6 @@
  * puts those of the visible scripts in order. Plain code, no pattern.
  */
 import {
-  libraryScriptLines,
   memberTypeText,
   offersValue,
   type ProviderSetKind,
@@ -269,8 +268,6 @@ export interface ScriptPieces {
   readonly block: string;
   /** The last line of its block: its run by the model, or from a script. */
   readonly run: { readonly model: string; readonly script: string };
-  /** Its lines in the run tools' descriptions. */
-  readonly lines: readonly string[];
 }
 
 /** The words of a group's use text, each finished. */
@@ -346,7 +343,6 @@ export function scriptPieces(
     bytes: Buffer.byteLength(script.code, 'utf8'),
     block: scriptBlock(script, section?.text ?? ''),
     run: runLines(script),
-    lines: libraryScriptLines({ uri, header: script.header.script }),
   };
 }
 

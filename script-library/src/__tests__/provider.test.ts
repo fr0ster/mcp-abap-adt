@@ -106,7 +106,7 @@ describe('the script library: what a view serves', () => {
       assert.deepEqual(
         empty.instructionLines?.(setKind, { scriptRuns: true }),
         [
-          `The ready scripts of the library and their interfaces — what each does and returns, its args with their types and modes — are listed in ${run}'s description: run one by its script_uri with those args. \`ListResources\` with query \`library\` lists them too, with each group's catalog.`,
+          `FindScript, where served, lists every ready script of the library whole — what each does and returns, its args with their types and modes —, else \`ListResources\` with query \`library\`: run one with ${run} by its script_uri with those args.`,
         ],
       );
       // The shipped library holds the analysis chain: its line names it.
@@ -120,7 +120,7 @@ describe('the script library: what a view serves', () => {
         '`root`',
         'call-graph.js',
         'excerpt.js',
-        `${run}'s description`,
+        'FindScript',
       ]) {
         assert.ok(lines[1]?.includes(piece), `${piece}\n${lines[1]}`);
       }

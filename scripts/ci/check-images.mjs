@@ -20,7 +20,7 @@
 // lists exactly tiny's model tools (TINY_MODEL), the profile switch and, with the guides on
 // (the default), the guide tools its own @mcp-abap-adt/lib names
 // (GUIDE_TOOL_NAMES, read from the image); with MCP_GUIDES=false tiny's
-// model tools alone. On Streamable HTTP
+// model tools and FindScript, which is the script library's. On Streamable HTTP
 // its call is a long session: SessionOpen, RunScripts in it with the returned
 // state_handle — one script that searches through the stand-in, its item
 // finished with the script's result — and SessionClose answering closed: true.
@@ -95,6 +95,9 @@ const startsOf = (variant) =>
     ...start,
     name: `${variant} ${start.args.join(' ') || '(no set, no profile)'}`,
   }));
+
+/** What stays of them with MCP_GUIDES=false: the script library's own. */
+const GUIDES_OFF = ['FindScript'];
 
 /**
  * The guide tools the image's server adds to every set with the guides on:
@@ -291,7 +294,7 @@ function checkProvenance(variant, image) {
 
 /**
  * `guides`: the guide tools a start under tiny serves on top of its model —
- * GUIDE_TOOL_NAMES with the guides on, none with MCP_GUIDES=false.
+ * GUIDE_TOOL_NAMES with the guides on, FindScript with MCP_GUIDES=false.
  */
 function checkToolList(variant, start, names, guides) {
   check(
@@ -309,9 +312,9 @@ function checkToolList(variant, start, names, guides) {
     const listed = [...names].sort();
     check(
       start.name,
-      guides.length > 0
+      guides.length > GUIDES_OFF.length
         ? "lists exactly the tiny model's tools and the guide tools"
-        : "with MCP_GUIDES=false lists exactly the tiny model's tools",
+        : "with MCP_GUIDES=false lists exactly the tiny model's tools and FindScript",
       listed.length === expected.length &&
         listed.every((name, at) => name === expected[at]),
       listed.join(' '),
@@ -719,7 +722,7 @@ async function checkListener(variant, start, at, image) {
       variant,
       start,
       (offList?.result?.tools ?? []).map((tool) => tool.name),
-      [],
+      GUIDES_OFF,
     );
     docker(['rm', '-f', off]);
     containers.delete(off);
@@ -824,7 +827,7 @@ try {
               ['MCP_GUIDES=false'],
               start.args,
             ),
-            [],
+            GUIDES_OFF,
           );
       }
     } catch (error) {

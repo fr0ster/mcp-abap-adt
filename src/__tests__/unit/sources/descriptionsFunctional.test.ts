@@ -411,6 +411,9 @@ describe('tool descriptions are purely functional', () => {
           if (isNegation(word)) add(negations, `${tool.name}: "${word}"`);
         }
         for (const identifier of new Set(identifiersOf(tool.description))) {
+          // A run tool names the tool that lists the ready scripts (owner,
+          // 2026-12-20): a list in its description is cut by a client.
+          if (identifier === 'FindScript' && isRunTool(tool.name)) continue;
           if (identifier !== tool.name && names.has(identifier)) {
             add(otherTools, `${tool.name}: ${identifier}`);
           }
@@ -459,6 +462,16 @@ describe('tool descriptions are purely functional', () => {
     });
   }
 });
+
+/** Whether `name` starts a script run by its URI. */
+function isRunTool(name: string): boolean {
+  return [
+    'RunScript',
+    'RunScripts',
+    'HandlerScriptRun',
+    'HandlerScriptRuns',
+  ].includes(name);
+}
 
 /**
  * The handler sources that declare a tool, a set serving it or not (the low

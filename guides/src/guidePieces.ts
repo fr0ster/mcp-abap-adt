@@ -558,6 +558,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'FindGuide' },
           { tool: 'ReadGuide' },
           { tool: 'FindTool' },
+          { tool: 'FindScript' },
         ],
       },
     ],
@@ -4733,6 +4734,11 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         actions: ['guide'],
         objects: ['guide'],
       },
+      FindScript: {
+        groups: ['scripts-resources'],
+        actions: ['guide'],
+        objects: ['guide'],
+      },
     },
     prompts: [
       {
@@ -7352,6 +7358,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'FindGuide' },
           { tool: 'ReadGuide' },
           { tool: 'FindTool' },
+          { tool: 'FindScript' },
         ],
       },
     ],
@@ -11368,6 +11375,11 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         objects: ['guide'],
       },
       FindTool: {
+        groups: ['scripts-resources'],
+        actions: ['guide'],
+        objects: ['guide'],
+      },
+      FindScript: {
         groups: ['scripts-resources'],
         actions: ['guide'],
         objects: ['guide'],

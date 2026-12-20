@@ -406,6 +406,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Core `impact.js` runs on an object of a development whose transport requests it reads itself** (2026-12-20). It ended with `settled is not defined`; compact was not affected. A test now finds a name no shipped script declares.
+
 - **`development.js`, `corpus.js` and `impact.js` name what they could not read and read the rest** (2026-12-20), in both families. Now a gap, and no longer silent or the end of the run: a package SAP refused to list and a node it did not load (`contents_unread`, `not_loaded`), an entry of a request without a name (`incomplete_object`), a function module whose group was not found (`function_group_unread`), a part of an outline SAP refused, a program's metadata (`metadata_unread`) or TOP include, and one object of a package, a request or a list (`read_failed`). `corpus.js` and `impact.js` carry on the gaps of the development and the index they are given. An object given twice in `objects` is one.
 
 - **A request that could not be read is no longer taken for a patch** (2026-12-20). Without the SQL read, `development.js` and `corpus.js` took any refused read of a request for a request not in the system, and dropped its marks. Only a `404` says that now; another refusal is a gap `transport_unread`, its marks counted in `markers.dropped_unread` and their objects dropped as `unread_marks`. A task is the development's where its request lists an object under it, and the development's own requests are not read again for the check.

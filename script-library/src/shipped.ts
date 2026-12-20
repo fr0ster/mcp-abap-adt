@@ -10083,6 +10083,15 @@ function balancedGroups(items, count) {
   return groups;
 }
 
+/** What a read of \`tool\` answered: { read }, its data, or { failed }, why it has none. */
+function settled(tool, answer, dataIn = dataOf) {
+  try {
+    return { read: dataIn(tool, answer) };
+  } catch (error) {
+    return { failed: String(error?.message ?? error) };
+  }
+}
+
 // ---- names and their objects ------------------------------------------------
 
 /** The group of a function module, from its URI (\`…/groups/<group>/fmodules/…\`). */

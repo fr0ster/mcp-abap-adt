@@ -2114,6 +2114,26 @@ for (const set of SETS) {
       assert.deepEqual(marks(server, given), marks(inline, computed));
     });
 
+    it('impact given transports reads them itself, with no development computed before', async () => {
+      const server = new FixtureServer();
+      const answer = objectOf(
+        await runScript(
+          codeOf(set, 'impact'),
+          {
+            targets: [{ type: 'CLAS', name: 'ZCL_FIX_B' }],
+            ...DEVELOPMENT,
+            depth: 1,
+          },
+          server,
+        ),
+      );
+      const graph = resourceJson(server, stringOf(answer.graph_uri));
+      assert.deepEqual(objectOf(graph.development).transports, [
+        DEVELOPMENT_TRANSPORT,
+      ]);
+      assert.equal(server.calls.some(transportRead), true);
+    });
+
     it('impact with a development URI stays in that development', async () => {
       const server = new FixtureServer();
       const { answer: development } = await developmentOn(set, server);

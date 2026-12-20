@@ -478,20 +478,42 @@ describe('what a profile holds on one family it holds on the other', () => {
     assert.ok(!grantsOf('core', 'analysis').includes('DebugTakeOverListener'));
   });
 
-  it('creating and changing a package, and leftover sessions, stay out', () => {
+  it('a package is created, changed and checked in development alone, and never deleted', () => {
+    const CHANGES = {
+      core: ['CheckPackage', 'CreatePackage', 'UpdatePackage'],
+      compact: [
+        'HandlerActivate.PACKAGE',
+        'HandlerCheckRun.PACKAGE',
+        'HandlerCreate.PACKAGE',
+        'HandlerLock.PACKAGE',
+        'HandlerUpdate.PACKAGE',
+      ],
+    } as const;
+    for (const family of ['core', 'compact'] as const) {
+      const read = family === 'core' ? 'GetPackage' : 'HandlerGet.PACKAGE';
+      assert.ok(grantsOf(family, 'development').includes(read), family);
+      for (const group of ['analysis', 'development', 'support'] as const) {
+        assert.deepEqual(
+          grantsOf(family, group)
+            .filter(
+              (grant) =>
+                grant !== read &&
+                (grant.endsWith('.PACKAGE') ||
+                  /^(Create|Update|Check|Activate|Delete)Package$/.test(grant)),
+            )
+            .sort(),
+          group === 'development' ? CHANGES[family] : [],
+          `${family}: ${group}`,
+        );
+      }
+    }
+  });
+
+  it('leftover sessions stay out', () => {
     for (const family of ['core', 'compact'] as const) {
       for (const group of ['analysis', 'development', 'support'] as const) {
         assert.deepEqual(
-          grantsOf(family, group).filter(
-            (grant) =>
-              grant.includes('Leftover') ||
-              [
-                'CreatePackage',
-                'UpdatePackage',
-                'HandlerCreate.PACKAGE',
-                'HandlerUpdate.PACKAGE',
-              ].includes(grant),
-          ),
+          grantsOf(family, group).filter((grant) => grant.includes('Leftover')),
           [],
           `${family}: ${group}`,
         );

@@ -48,12 +48,13 @@ const ACTIVATION_RESULT: UseCaseCall = {
 const wanted = (
   request: string,
   object: string,
+  into = 'The existing package new objects go into.',
 ): readonly DescribedArgument[] => [
   { name: 'request', description: request, required: true },
   { name: 'object', description: object, required: false },
   {
     name: 'package',
-    description: 'The existing package new objects go into.',
+    description: into,
     required: false,
   },
 ];
@@ -63,14 +64,16 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     name: 'write-code',
     title: 'Write or change code',
     group: 'development',
-    task: 'Write new ABAP code or change existing code, until it is active and does what is asked: a report, an ALV report too, with its includes, texts and messages; a class or an interface, with the local classes, types and macros of the class; a function module with its group and the includes of the group; the class of an existing BAdI implementation. Objects that belong together are activated together. Where the code misbehaves, the short dump and the debugger show why. A class that implements if_oo_adt_classrun runs, and on premise a report, without selection values; other code runs when such a class calls it. Programs and includes are created and changed on premise only. An include is checked with the program or function group it belongs to. No tool creates a screen or a GUI status. Of a BAdI, the classes that implement its interface are found; which of them an enhancement registers for it stands in the table BADI_IMPL, read on premise where table data may be read; elsewhere name the class. No tool changes that assignment.',
+    task: 'Write new ABAP code or change existing code, until it is active and does what is asked: a report, an ALV report too, with its includes, texts and messages; a class or an interface, with the local classes, types and macros of the class; a function module with its group and the includes of the group; the class of an existing BAdI implementation; and, where new development begins, the package it goes into, or a change of that package. Objects that belong together are activated together. Where the code misbehaves, the short dump and the debugger show why. A class that implements if_oo_adt_classrun runs, and on premise a report, without selection values; other code runs when such a class calls it. Programs and includes are created and changed on premise only. An include is checked with the program or function group it belongs to. No tool creates a screen or a GUI status. Of a BAdI, the classes that implement its interface are found; which of them an enhancement registers for it stands in the table BADI_IMPL, read on premise where table data may be read; elsewhere name the class. No tool changes that assignment.',
     also: {
+      core: 'Of an existing package only the description is changed.',
       compact:
         'An existing include of a function group is changed, and none is created.',
     },
     arguments: wanted(
       'What the code has to do, or what has to change in it, in your own words.',
       'The report, class, interface, function module or BAdI class to change, or the name of the new one, by its type and name.',
+      'The package new objects go into: an existing one, or the name of a new one to create.',
     ),
     onlyWith: {
       core: [
@@ -87,6 +90,20 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     core: [
       { tool: 'SearchObject', args: { object_name: 'ZDEMO*' } },
       { tool: 'GetPackage', args: { package_name: 'ZDEMO' } },
+      {
+        tool: 'CreatePackage',
+        args: {
+          package_name: 'ZDEMO_NEW',
+          description: 'Demo package',
+          super_package: 'ZDEMO',
+        },
+        when: 'the new development gets a package of its own',
+      },
+      {
+        tool: 'UpdatePackage',
+        args: { package_name: 'ZDEMO_NEW', description: 'Demo application' },
+        when: 'the description of a package changes',
+      },
       {
         tool: 'GetPackageTree',
         args: { package_name: 'ZDEMO' },
@@ -368,6 +385,26 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       {
         tool: 'HandlerGet',
         args: { object_type: 'PACKAGE', package_name: 'ZDEMO' },
+      },
+      {
+        tool: 'HandlerCreate',
+        args: {
+          object_type: 'PACKAGE',
+          package_name: 'ZDEMO_NEW',
+          description: 'Demo package',
+          super_package: 'ZDEMO',
+        },
+        when: 'the new development gets a package of its own',
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'PACKAGE',
+          package_name: 'ZDEMO_NEW',
+          source_code: '<the whole metadata document>',
+          lock_handle: '<lock_handle>',
+        },
+        when: 'a package changes',
       },
       {
         tool: 'HandlerSystem',

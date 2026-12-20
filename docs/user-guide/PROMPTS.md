@@ -149,7 +149,7 @@ Write or change code.
 
 - `request` (required): What the code has to do, or what has to change in it, in your own words.
 - `object`: The report, class, interface, function module or BAdI class to change, or the name of the new one, by its type and name.
-- `package`: The existing package new objects go into.
+- `package`: The package new objects go into: an existing one, or the name of a new one to create.
 
 #### `development-build-data-model`
 

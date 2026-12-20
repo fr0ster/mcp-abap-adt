@@ -812,7 +812,7 @@ Five are shipped:
 |---|---|---|---|
 | `tiny` (default) | any work, done by scripts | 13, 26 KB (`rw`: 13, 34 KB) | 13, 26 KB (`rw`: 13, 34 KB) |
 | `analysis` | understanding code and data | 78, 131 KB (`rw`: 78, 139 KB) | 23, 69 KB (`rw`: 23, 77 KB) |
-| `development` | writing, testing and correcting code | 108, 177 KB (`rw`: 158, 275 KB) | 35, 96 KB (`rw`: 41, 136 KB) |
+| `development` | writing, testing and correcting code | 109, 178 KB (`rw`: 161, 279 KB) | 35, 96 KB (`rw`: 41, 138 KB) |
 | `support` | finding a fault | 71, 124 KB (`rw`: 71, 132 KB) | 33, 83 KB (`rw`: 33, 91 KB) |
 | `full` | a client that chooses among all tools itself | 203, 290 KB (`rw`: 320, 462 KB) | 45, 120 KB (`rw`: 53, 174 KB) |
 

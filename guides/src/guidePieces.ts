@@ -1639,7 +1639,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         name: 'development-write-code',
         profile: 'development',
         title: 'Write or change code',
-        task: 'Write new ABAP code or change existing code, until it is active and does what is asked: a report, an ALV report too, with its includes, texts and messages; a class or an interface, with the local classes, types and macros of the class; a function module with its group and the includes of the group; the class of an existing BAdI implementation. Objects that belong together are activated together. Where the code misbehaves, the short dump and the debugger show why. A class that implements if_oo_adt_classrun runs, and on premise a report, without selection values; other code runs when such a class calls it. Programs and includes are created and changed on premise only. An include is checked with the program or function group it belongs to. No tool creates a screen or a GUI status. Of a BAdI, the classes that implement its interface are found; which of them an enhancement registers for it stands in the table BADI_IMPL, read on premise where table data may be read; elsewhere name the class. No tool changes that assignment.',
+        task: 'Write new ABAP code or change existing code, until it is active and does what is asked: a report, an ALV report too, with its includes, texts and messages; a class or an interface, with the local classes, types and macros of the class; a function module with its group and the includes of the group; the class of an existing BAdI implementation; and, where new development begins, the package it goes into, or a change of that package. Objects that belong together are activated together. Where the code misbehaves, the short dump and the debugger show why. A class that implements if_oo_adt_classrun runs, and on premise a report, without selection values; other code runs when such a class calls it. Programs and includes are created and changed on premise only. An include is checked with the program or function group it belongs to. No tool creates a screen or a GUI status. Of a BAdI, the classes that implement its interface are found; which of them an enhancement registers for it stands in the table BADI_IMPL, read on premise where table data may be read; elsewhere name the class. No tool changes that assignment. Of an existing package only the description is changed.',
         arguments: [
           {
             name: 'request',
@@ -1655,13 +1655,16 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
           {
             name: 'package',
-            description: 'The existing package new objects go into.',
+            description:
+              'The package new objects go into: an existing one, or the name of a new one to create.',
             required: false,
           },
         ],
         calls: [
           { tool: 'SearchObject' },
           { tool: 'GetPackage' },
+          { tool: 'CreatePackage' },
+          { tool: 'UpdatePackage' },
           { tool: 'GetPackageTree' },
           { tool: 'SearchSource' },
           { tool: 'GetAbapKeywordDocumentation' },
@@ -8648,7 +8651,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         name: 'development-write-code',
         profile: 'development',
         title: 'Write or change code',
-        task: 'Write new ABAP code or change existing code, until it is active and does what is asked: a report, an ALV report too, with its includes, texts and messages; a class or an interface, with the local classes, types and macros of the class; a function module with its group and the includes of the group; the class of an existing BAdI implementation. Objects that belong together are activated together. Where the code misbehaves, the short dump and the debugger show why. A class that implements if_oo_adt_classrun runs, and on premise a report, without selection values; other code runs when such a class calls it. Programs and includes are created and changed on premise only. An include is checked with the program or function group it belongs to. No tool creates a screen or a GUI status. Of a BAdI, the classes that implement its interface are found; which of them an enhancement registers for it stands in the table BADI_IMPL, read on premise where table data may be read; elsewhere name the class. No tool changes that assignment. An existing include of a function group is changed, and none is created.',
+        task: 'Write new ABAP code or change existing code, until it is active and does what is asked: a report, an ALV report too, with its includes, texts and messages; a class or an interface, with the local classes, types and macros of the class; a function module with its group and the includes of the group; the class of an existing BAdI implementation; and, where new development begins, the package it goes into, or a change of that package. Objects that belong together are activated together. Where the code misbehaves, the short dump and the debugger show why. A class that implements if_oo_adt_classrun runs, and on premise a report, without selection values; other code runs when such a class calls it. Programs and includes are created and changed on premise only. An include is checked with the program or function group it belongs to. No tool creates a screen or a GUI status. Of a BAdI, the classes that implement its interface are found; which of them an enhancement registers for it stands in the table BADI_IMPL, read on premise where table data may be read; elsewhere name the class. No tool changes that assignment. An existing include of a function group is changed, and none is created.',
         arguments: [
           {
             name: 'request',
@@ -8664,13 +8667,16 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
           {
             name: 'package',
-            description: 'The existing package new objects go into.',
+            description:
+              'The package new objects go into: an existing one, or the name of a new one to create.',
             required: false,
           },
         ],
         calls: [
           { tool: 'HandlerSystem', value: 'search_object' },
           { tool: 'HandlerGet', value: 'PACKAGE' },
+          { tool: 'HandlerCreate', value: 'PACKAGE' },
+          { tool: 'HandlerUpdate', value: 'PACKAGE' },
           { tool: 'HandlerSystem', value: 'search_source' },
           { tool: 'HandlerSystem', value: 'keyword_documentation' },
           { tool: 'HandlerSystem', value: 'where_used' },
@@ -8746,6 +8752,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerBatch', value: 'answers', beside: true },
         ],
         onlyWith: [
+          { tool: 'HandlerUpdate', value: 'PACKAGE' },
           { tool: 'HandlerUpdate', value: 'PROGRAM' },
           { tool: 'HandlerUpdate', value: 'INCLUDE' },
           { tool: 'HandlerUpdate', value: 'PROGRAM_TEXT_ELEMENTS' },

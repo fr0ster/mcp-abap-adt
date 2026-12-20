@@ -836,7 +836,7 @@
     "tool": "HandlerSystem",
     "set": "compact",
     "handler": "compact-readonly-entries/src/handlers/handleHandlerSystem.ts#handleHandlerSystem",
-    "sends": "where_used of one object without a type filter and without in_object: POST /sap/bc/adt/repository/informationsystem/usageReferences?uri=… with the default scope; with in_object its code lines are read with the identifiers that answer returns, so it is no entry",
+    "sends": "where_used of one object without a type filter and without in_object: POST /sap/bc/adt/repository/informationsystem/usageReferences?uri=… with the default scope; with in_object its code lines are read with the identifiers that answer returns, and with object_identifiers a usage that came without a line is asked again alone, so neither is an entry",
     "when": [
       {
         "argument": "action",
@@ -860,6 +860,10 @@
       },
       {
         "argument": "in_object",
+        "present": false
+      },
+      {
+        "argument": "object_identifiers",
         "present": false
       },
       {

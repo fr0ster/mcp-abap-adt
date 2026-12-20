@@ -3302,6 +3302,16 @@ function systemProperties(
             'one object that uses it, as a where-used answer names it (type and name): the answer is then its usages only, each with its method or section and source line; once per using object whose code lines are wanted.',
         }),
       ),
+    object_identifiers: z
+      .array(z.string().min(1))
+      .min(1)
+      .optional()
+      .describe(
+        said(actions, {
+          where_used:
+            'the usages whose source lines are wanted, each by its object_identifier as an answer at detail full gives it: only the lines are read, no list, a few per call (4 was fastest, measured); taken alone, not with an object, objects, in_object or a type filter.',
+        }),
+      ),
     package_name: z
       .string()
       .optional()
@@ -3463,6 +3473,7 @@ export const COMPACT_SYSTEM_TAKES = takesOf<SystemProperty, SystemAction>()({
       'enable_only_types',
       'disable_types',
       'in_object',
+      'object_identifiers',
       'detail',
     ],
     package_tree: [

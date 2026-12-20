@@ -207,6 +207,7 @@ per request.
 - `enable_only_types` — where_used: the only ADT object types searched, codes of the object's where-used scope (e.g. 'CLAS/OC', 'DDLS/DF').
 - `disable_types` — where_used: ADT object types removed from the scope (e.g. ['CLAS/OC']).
 - `in_object` — where_used: one object that uses it, as a where-used answer names it (type and name): the answer is then its usages only, each with its method or section and source line; once per using object whose code lines are wanted.
+- `object_identifiers` — where_used: the usages whose source lines are wanted, each by its object_identifier as an answer at detail full gives it: only the lines are read, no list, a few per call (4 was fastest, measured); taken alone, not with an object, objects, in_object or a type filter.
 - `package_name` — package_tree: package name (give this or package_names).
 - `package_names` — package_tree: several package names, read together (give this or package_name).
 - `max_depth` — package_tree: maximum depth of the walk; absent, every level.

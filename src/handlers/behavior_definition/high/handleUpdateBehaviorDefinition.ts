@@ -61,7 +61,9 @@ export const TOOL_DEFINITION = {
     activate: z
       .boolean()
       .optional()
-      .describe('Activate after update. Default: true'),
+      .describe(
+        'Activate after update. Default: true; false where its views and class follow, to activate them together.',
+      ),
     ...DETAIL_SHAPE,
   }),
 } as const;

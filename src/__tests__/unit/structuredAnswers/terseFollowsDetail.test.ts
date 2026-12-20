@@ -507,7 +507,7 @@ const MIXED = new Set(['HandlerGet', 'HandlerSystem']);
  * than its full text by design — where-used's records carry the resolved
  * using objects, their parents and the counted totals; the standard
  * outline's records carry each element's identity beside its links. The
- * analytics scripts read those records at `full`, and no text level carries
+ * analysis scripts read those records at `full`, and no text level carries
  * them as JSON. Each is held to the ratio measured on its fixture (it may
  * not grow); every other route and view, and every other level, is under
  * {@link SIZE_RULE}. Keyed by tool, route ({@link routeOf}) and detail.

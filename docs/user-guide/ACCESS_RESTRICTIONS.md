@@ -948,7 +948,7 @@ table and custom profiles.
 
 **Under a profile** the guides' prompt catalog lists one prompt per use case, of every shipped profile whose use case
 has a tool it needs on this launch, and the prompts that run a library script of the profile's own work
-(`analysis`: `analytics-understand-development-script`, `analytics-change-impact-script`). A prompt of another profile
+(`analysis`: `analysis-explain-development-script`, `analysis-examine-change-script`). A prompt of another profile
 asks the model to switch to it with `UseProfile` first; getting a prompt changes nothing. The operation prompts still
 follow `--tool-prompts`. The server's instructions name the profile in use and what it is for.
 

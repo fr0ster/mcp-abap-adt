@@ -246,7 +246,7 @@ describe('the prompts each binary lists and answers (WRITE_LISTED_PROMPTS=1 rewr
           if (USE_CASES.includes(prompt.name)) continue;
           assert.ok(
             prompt.name.endsWith('-script') ||
-              prompt.name.startsWith('analytics-'),
+              prompt.name.startsWith('analysis-'),
             `${label} ${prompt.name}`,
           );
           assert.equal(

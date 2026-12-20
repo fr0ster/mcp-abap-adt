@@ -107,7 +107,7 @@ describe('the inventory of spec §7', () => {
     for (const name of EVERYTHING.slice(1)) {
       assert.ok(index.includes(`- \`${PREFIX}${name}\``), name);
     }
-    assert.ok(index.includes('- `mcp-abap://library/analytics`'), index);
+    assert.ok(index.includes('- `mcp-abap://library/analysis`'), index);
   });
 
   it('all client hints are served even when a view offers only resource reads', async () => {

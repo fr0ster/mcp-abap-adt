@@ -18,7 +18,7 @@
  *   steps that need a tool, worded as calls inside a script of the model's
  *   own; `support-script-generation-script`, whose scripts are the model's
  *   own, the steps to write one (owner, 2026-12-16); and the seven per-script
- *   prompts (`analytics-<script>`), one per analytics library script.
+ *   prompts (`analysis-<script>`), one per analysis library script.
  *
  * Nothing switched off is shown: a row is listed only on its sets, where
  * the page, the row's requirements and (scripts) its script, a run by URI
@@ -508,7 +508,7 @@ function useCasePrompt(
   };
 }
 
-/** The prompt of one analytics script; `undefined` where it is not served. */
+/** The prompt of one analysis script; `undefined` where it is not served. */
 function perScriptPrompt(
   offer: Offer,
   { name, lead, script: uri, requires }: ScriptPromptPiece,
@@ -518,7 +518,7 @@ function perScriptPrompt(
     ? launchPrompt(
         offer,
         { name, lead, uri },
-        () => `Run the analytics script ${uri}.`,
+        () => `Run the analysis script ${uri}.`,
         () => [],
       )
     : undefined;

@@ -21,14 +21,14 @@ import { fullToolSet } from '@mcp-abap-adt/lib/tool-set';
 import { scriptLibraryProvider } from '../../../script-library/src/provider';
 import { tinyToolSet } from '../../../src/__tests__/helpers/tinySets';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
+import { renderInstruction } from '../../../src/lib/prompts/instruction';
 import {
-  ANALYTICS_CLIENTS,
   EXPLAIN_PARAGRAPH,
   launchParagraph,
+  PROMPT_CLIENTS,
   READ_PARAGRAPH,
   scriptRunParagraph,
-} from '../../../src/lib/prompts/analytics';
-import { renderInstruction } from '../../../src/lib/prompts/instruction';
+} from '../../../src/lib/prompts/launch';
 import {
   guidesProvider,
   PROMPT_ROWS,
@@ -81,18 +81,18 @@ const TOOLS_NAMES = [
 ];
 
 const USE_CASE_SCRIPTS = [
-  'analytics-understand-development-script',
-  'analytics-change-impact-script',
+  'analysis-explain-development-script',
+  'analysis-examine-change-script',
 ];
 
 const PER_SCRIPT = [
-  'analytics-corpus',
-  'analytics-impact',
-  'analytics-development',
-  'analytics-call-graph',
-  'analytics-dependency-graph',
-  'analytics-excerpt',
-  'analytics-classes',
+  'analysis-corpus',
+  'analysis-impact',
+  'analysis-development',
+  'analysis-call-graph',
+  'analysis-dependency-graph',
+  'analysis-excerpt',
+  'analysis-classes',
 ];
 
 /** The scripts prompt whose scripts are the model's own (support/script-generation): no library script. */
@@ -262,7 +262,7 @@ describe('the prompt catalog', () => {
     }
     for (const script of SCRIPT_PROMPTS) {
       assert.ok(
-        library.read(`mcp-abap://library/analytics/${script}.js`, views.core),
+        library.read(`mcp-abap://library/analysis/${script}.js`, views.core),
       );
     }
   });
@@ -313,7 +313,7 @@ describe('the prompt catalog', () => {
     );
   });
 
-  it('nestingDepth 0: no analytics use-case scripts prompt, still the seven per-script prompts', async () => {
+  it('nestingDepth 0: no analysis use-case scripts prompt, still the seven per-script prompts', async () => {
     for (const set of [fullToolSet, compactSet, tinyToolSet]) {
       const names = await namesOf(set, { nestingDepth: 0 });
       assert.deepEqual(
@@ -349,9 +349,9 @@ describe('the prompt catalog', () => {
     ] as const) {
       const prompt = promptNamed(
         promptsOf(await viewOf(set)),
-        'analytics-understand-development-script',
+        'analysis-explain-development-script',
       );
-      for (const client of ANALYTICS_CLIENTS) {
+      for (const client of PROMPT_CLIENTS) {
         const instruction = prompt.instruction({
           client,
           root: '{"type":"PROG","name":"ZREPORT"}',
@@ -364,7 +364,7 @@ describe('the prompt catalog', () => {
             'script_uri',
             {
               from: 'user',
-              value: 'mcp-abap://library/analytics/understand-development.js',
+              value: 'mcp-abap://library/analysis/explain-development.js',
             },
           ],
           [
@@ -379,7 +379,7 @@ describe('the prompt catalog', () => {
         // 7), then lib's read and explain paragraphs.
         assert.deepEqual(instruction.notes, [
           launchParagraph(client, false),
-          'When the run returns a corpus index, take the lines that prove each claim with the excerpt script. The result’s next steps supply the index. — `mcp-abap://library/analytics/excerpt.js`',
+          'When the run returns a corpus index, take the lines that prove each claim with the excerpt script. The result’s next steps supply the index. — `mcp-abap://library/analysis/excerpt.js`',
           READ_PARAGRAPH,
           EXPLAIN_PARAGRAPH,
         ]);
@@ -394,7 +394,7 @@ describe('the prompt catalog', () => {
       );
       assert.equal(prompts.length, SCRIPTS_NAMES.length);
       for (const prompt of prompts) {
-        const remainders = ANALYTICS_CLIENTS.map((client) => {
+        const remainders = PROMPT_CLIENTS.map((client) => {
           const text = renderInstruction(
             prompt.instruction({ ...requiredArgs(prompt), client }),
           );
@@ -425,13 +425,13 @@ describe('the prompt catalog', () => {
       const view = await viewOf(set);
       const prompts = promptsOf(view);
       for (const script of SCRIPT_PROMPTS) {
-        const prompt = promptNamed(prompts, `analytics-${script}`);
+        const prompt = promptNamed(prompts, `analysis-${script}`);
         const [client, ...members] = argumentsOf(prompt);
         assert.equal(client?.name, 'client');
         assert.equal(client?.required, true);
         assert.deepEqual(
           members,
-          headerMembers(view, `mcp-abap://library/analytics/${script}.js`),
+          headerMembers(view, `mcp-abap://library/analysis/${script}.js`),
           script,
         );
       }
@@ -456,7 +456,7 @@ describe('the prompt catalog', () => {
     const view = await viewOf(fullToolSet);
     const scriptWords = new Set(
       (scriptLibraryProvider().scriptInterfaces?.(view) ?? [])
-        .filter((each) => each.group === 'analytics')
+        .filter((each) => each.group === 'analysis')
         .flatMap(({ header }) =>
           (header.input.properties ?? []).flatMap(
             ({ schema }) => schema.description ?? [],
@@ -548,7 +548,7 @@ describe('the prompt catalog', () => {
           .filter((line) => !line.startsWith('In a script of your own'))
           .join('\n');
         assert.ok(!rest.includes('of your own'), prompt.name);
-        if (prompt.name !== 'analytics-corpus') {
+        if (prompt.name !== 'analysis-corpus') {
           assert.ok(!text.includes('corpus.js'), `${prompt.name}: no chain`);
         }
         assert.deepEqual(
@@ -624,7 +624,7 @@ describe('the prompt catalog', () => {
 
   it('an @input member without a description generates no prompt, never an empty argument description', async () => {
     const library = scriptLibraryProvider();
-    const corpus = 'mcp-abap://library/analytics/corpus.js';
+    const corpus = 'mcp-abap://library/analysis/corpus.js';
     const undescribed: ResourceProvider = {
       ...library,
       scriptInterfaces: (view) =>
@@ -652,7 +652,7 @@ describe('the prompt catalog', () => {
         ),
     };
     const prompts = promptsOf(await viewOf(fullToolSet), undescribed);
-    assert.ok(!prompts.some(({ name }) => name === 'analytics-corpus'));
+    assert.ok(!prompts.some(({ name }) => name === 'analysis-corpus'));
     for (const prompt of prompts) {
       for (const { name, description } of argumentsOf(prompt)) {
         assert.ok(
@@ -804,7 +804,7 @@ describe('the scripts prompt of the model’s own scripts (support/script-genera
       assert.equal(client?.name, 'client');
       assert.equal(client?.required, true);
       assert.equal(task?.name, 'task');
-      for (const each of ANALYTICS_CLIENTS) {
+      for (const each of PROMPT_CLIENTS) {
         const instruction = prompt.instruction({ client: each, task: 'X' });
         assert.deepEqual(instruction.notes, [
           scriptRunParagraph(each),

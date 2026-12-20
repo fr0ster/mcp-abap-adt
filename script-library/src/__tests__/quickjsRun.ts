@@ -19,7 +19,7 @@ import type {
   JsonValue,
 } from '../../../script-runs/src/runner/wire';
 import { shippedLibrary } from '../index';
-import type { FixtureServer } from './fixtures/analyticsCorpus';
+import type { FixtureServer } from './fixtures/analysisCorpus';
 
 type Call = Extract<ChildToParent, { type: 'call' }>;
 type End = Extract<ChildToParent, { type: 'done' | 'failed' }>;

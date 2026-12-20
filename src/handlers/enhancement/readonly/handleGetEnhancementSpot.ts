@@ -25,7 +25,11 @@ export const TOOL_DEFINITION = {
     }),
   ),
   inputSchema: z.object({
-    enhancement_spot: z.string().describe('Name of the enhancement spot'),
+    enhancement_spot: z
+      .string()
+      .describe(
+        'Name of the enhancement spot. The classes that implement its BAdI are among the users of the interface of the BAdI.',
+      ),
   }),
 } as const;
 

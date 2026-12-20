@@ -130,12 +130,12 @@ export {
   runtimeDirectory,
   sapAnswerOf,
 } from '../lib/leftoverSessions/index.js';
+export { promptKitOf } from '../lib/prompts/kit.js';
 /**
  * What a provider's prompts (`ResourceProvider.prompts`) are built of: the
  * clients a launch is named for, a prompt's arguments and its instruction.
  */
-export type { AnalyticsClient } from '../lib/prompts/analytics.js';
-export { promptKitOf } from '../lib/prompts/kit.js';
+export type { PromptClient } from '../lib/prompts/launch.js';
 /** The text of a prompt, in XML sections: the shipped use cases' and a user's own are written by it. */
 export { type PromptTextParts, promptText } from '../lib/prompts/promptText.js';
 export type {

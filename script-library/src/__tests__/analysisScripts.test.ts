@@ -1,7 +1,7 @@
 /**
- * The analytics scripts — corpus, dependency-graph, call-graph — in each
+ * The analysis scripts — corpus, dependency-graph, call-graph — in each
  * set, run in QuickJS through script-runs' job pump against the fixture
- * corpus (`fixtures/analyticsCorpus.ts`): what each calls, what it writes
+ * corpus (`fixtures/analysisCorpus.ts`): what each calls, what it writes
  * to resources, what it answers, and how it spreads its calls over the
  * session keys `mcp.parallelCalls` gives it. The catalog hides a graph script a view
  * cannot run.
@@ -38,7 +38,7 @@ import {
   R_TOP,
   TOP_TEXT,
   TRANSPORT,
-} from './fixtures/analyticsCorpus';
+} from './fixtures/analysisCorpus';
 import { hopWhereUsed, sameAsOneKey } from './parallelFixture';
 import {
   inFlightTogether,
@@ -52,17 +52,17 @@ type SetName = (typeof SETS)[number];
 
 const CORPUS = `DEVC ${PACKAGE}`;
 
-/** The shipped code of `analytics/<set>/<name>.js`. */
+/** The shipped code of `analysis/<set>/<name>.js`. */
 function codeOf(set: SetName, name: string): string {
   const script = shippedLibrary().scripts.find(
     (each) =>
-      each.group === 'analytics' && each.set === set && each.name === name,
+      each.group === 'analysis' && each.set === set && each.name === name,
   );
-  assert.ok(script !== undefined, `analytics/${set}/${name}.js is shipped`);
+  assert.ok(script !== undefined, `analysis/${set}/${name}.js is shipped`);
   return script.code;
 }
 
-/** The tools `analytics/<set>/<name>.js` declares in `@calls`. */
+/** The tools `analysis/<set>/<name>.js` declares in `@calls`. */
 function declared(set: SetName, name: string): string[] {
   const header = parseHeader(codeOf(set, name));
   assert.ok(!('problems' in header), JSON.stringify(header));
@@ -141,7 +141,7 @@ function edgesOf(graph: JsonObject): string[] {
 }
 
 for (const set of SETS) {
-  describe(`analytics/${set}/corpus.js`, () => {
+  describe(`analysis/${set}/corpus.js`, () => {
     it('reads a package unit by unit: one resource per unit with its full code', async () => {
       const server = new FixtureServer();
       const answer = await corpusOf(set, server);
@@ -232,7 +232,7 @@ for (const set of SETS) {
       );
       const excerptStep = listOf(answer.next)
         .map(objectOf)
-        .find((step) => step.run === 'mcp-abap://library/analytics/excerpt.js');
+        .find((step) => step.run === 'mcp-abap://library/analysis/excerpt.js');
       assert.ok(excerptStep !== undefined);
       assert.equal(objectOf(excerptStep.args).index, indexUri);
       assert.ok(
@@ -334,7 +334,7 @@ for (const set of SETS) {
     });
   });
 
-  describe(`analytics/${set}/dependency-graph.js`, () => {
+  describe(`analysis/${set}/dependency-graph.js`, () => {
     it('writes the corpus’s dependency graph: ZCL_FIX_A → ZCL_FIX_B, no edge for a dynamic call', async () => {
       const server = new FixtureServer();
       const index = await indexOn(set, server);
@@ -369,7 +369,7 @@ for (const set of SETS) {
     });
   });
 
-  describe(`analytics/${set}/call-graph.js`, () => {
+  describe(`analysis/${set}/call-graph.js`, () => {
     it('writes the corpus’s call graph: the PERFORM and the static method call', async () => {
       const server = new FixtureServer();
       const index = await indexOn(set, server);
@@ -419,7 +419,7 @@ for (const set of SETS) {
     });
   });
 
-  describe(`analytics/${set}: the session keys mcp.parallelCalls gives`, () => {
+  describe(`analysis/${set}: the session keys mcp.parallelCalls gives`, () => {
     for (const name of [
       'corpus',
       'dependency-graph',
@@ -465,7 +465,7 @@ for (const set of SETS) {
   });
 }
 
-describe('the analytics catalog', () => {
+describe('the analysis catalog', () => {
   it('names call-graph and corpus nowhere under a view whose scripts cannot read resources, and keeps development', async () => {
     for (const served of [{}, { set: compactSet }]) {
       const full = await viewOf(served);
@@ -487,16 +487,16 @@ describe('the analytics catalog', () => {
         codeRuns: full.codeRuns,
       });
       const provider = scriptLibraryProvider();
-      const catalog = provider.read('mcp-abap://library/analytics', view);
+      const catalog = provider.read('mcp-abap://library/analysis', view);
       assert.ok(catalog !== undefined, 'the catalog is served');
       assert.ok(
-        catalog.text.includes('mcp-abap://library/analytics/development.js'),
+        catalog.text.includes('mcp-abap://library/analysis/development.js'),
       );
       assert.equal(catalog.text.includes('call-graph'), false, catalog.text);
       assert.equal(catalog.text.includes('corpus.js'), false, catalog.text);
       assert.equal(catalog.entry.description.includes('call-graph'), false);
       assert.equal(
-        provider.read('mcp-abap://library/analytics/call-graph.js', view),
+        provider.read('mcp-abap://library/analysis/call-graph.js', view),
         undefined,
       );
     }
@@ -528,7 +528,7 @@ async function graphOf(
 }
 
 for (const set of SETS) {
-  describe(`analytics/${set}: dynamic calls, chains, templates, types`, () => {
+  describe(`analysis/${set}: dynamic calls, chains, templates, types`, () => {
     it('lists each dynamic call as a candidate and makes none an edge; reads chain members, template expressions, and a SUBMIT as a program', async () => {
       const server = new FixtureServer();
       const answer = await corpusOf(set, server, {
@@ -582,7 +582,7 @@ for (const set of SETS) {
     });
   });
 
-  describe(`analytics/${set}: event blocks read across INCLUDEs`, () => {
+  describe(`analysis/${set}: event blocks read across INCLUDEs`, () => {
     it('keeps each segment’s include and lines, and calls a part with a gap incomplete code, its gap and SAP’s error counted', async () => {
       const server = new FixtureServer();
       const answer = await corpusOf(set, server, {
@@ -647,7 +647,7 @@ for (const set of SETS) {
     });
   });
 
-  describe(`analytics/${set}: over the served outline and parts reads`, () => {
+  describe(`analysis/${set}: over the served outline and parts reads`, () => {
     it('reads the local methods GO (program) and HELP (class) as units, with their calls', async () => {
       // GO calls CALC; END-OF-SELECTION submits a program named as the local class LCL.
       const program = fixture('zprog.abap.txt')
@@ -731,7 +731,7 @@ function entryOf(
 }
 
 for (const set of SETS) {
-  describe(`analytics/${set}/corpus.js from a root`, () => {
+  describe(`analysis/${set}/corpus.js from a root`, () => {
     it('depth 1 reads the root and its direct targets only: the FM’s group, the PERFORM’s and the SUBMIT’s programs, the logical database', async () => {
       const server = new FixtureServer();
       const answer = await corpusOf(set, server, {
@@ -1075,7 +1075,7 @@ for (const set of SETS) {
 }
 
 for (const set of SETS) {
-  describe(`analytics/${set}/corpus.js: a transport, packages and hops, declarations`, () => {
+  describe(`analysis/${set}/corpus.js: a transport, packages and hops, declarations`, () => {
     it('reads a transport’s objects as the corpus: a class for a method, a group for a function module', async () => {
       const server = new FixtureServer();
       const answer = await corpusOf(set, server, { transport: TRANSPORT });
@@ -1127,7 +1127,7 @@ for (const set of SETS) {
 }
 
 for (const set of SETS) {
-  describe(`analytics/${set}/excerpt.js`, () => {
+  describe(`analysis/${set}/excerpt.js`, () => {
     /** The excerpts `take` gives over the corpus of `args`, and the tools the excerpt called. */
     async function excerpts(
       args: JsonObject,
@@ -1254,7 +1254,7 @@ for (const set of SETS) {
 }
 
 for (const set of SETS) {
-  describe(`analytics/${set}/impact.js`, () => {
+  describe(`analysis/${set}/impact.js`, () => {
     /** The reverse graph of `args` on `server`, and the answer. */
     async function impactOf(
       server: FixtureServer,
@@ -1572,7 +1572,7 @@ for (const set of SETS) {
 }
 
 for (const set of SETS) {
-  describe(`analytics/${set}/corpus.js: what a development changes in standard objects`, () => {
+  describe(`analysis/${set}/corpus.js: what a development changes in standard objects`, () => {
     it('reads a modification by its marks: each block of the development’s request a unit, another development’s block left out, the rest of the object one step outside', async () => {
       const server = new FixtureServer();
       const answer = await corpusOf(set, server, {
@@ -1695,7 +1695,7 @@ for (const set of SETS) {
 }
 
 for (const set of SETS) {
-  describe(`analytics/${set}/corpus.js: the development's enhancements in its packages`, () => {
+  describe(`analysis/${set}/corpus.js: the development's enhancements in its packages`, () => {
     it('lists an enhancement implementation of the development’s packages that no hook read answered, unread, as a gap', async () => {
       const server = new FixtureServer();
       const answer = await corpusOf(set, server, {
@@ -1745,7 +1745,7 @@ function memberOf(list: JsonValue | undefined, name: string): JsonObject {
 }
 
 for (const set of SETS) {
-  describe(`analytics/${set}/development.js: the development, its members and its marks`, () => {
+  describe(`analysis/${set}/development.js: the development, its members and its marks`, () => {
     it('a standard root has no development of its own: no package, so no member, whatever its package holds', async () => {
       const server = new FixtureServer();
       const answer = objectOf(
@@ -1924,7 +1924,7 @@ for (const set of SETS) {
     });
   });
 
-  describe(`analytics/${set}: a development URI in corpus and impact`, () => {
+  describe(`analysis/${set}: a development URI in corpus and impact`, () => {
     it('corpus of a development URI alone: its own objects of code, its modifications by the checked marks, its enhancements; no request checked again', async () => {
       const server = new FixtureServer();
       server.sql = true;
@@ -2001,7 +2001,7 @@ for (const set of SETS) {
 }
 
 for (const set of SETS) {
-  describe(`analytics/${set}: the fix round — enhancements, patches, graphs of a development`, () => {
+  describe(`analysis/${set}: the fix round — enhancements, patches, graphs of a development`, () => {
     it('corpus of a development URI alone reads its source code plugins by name, each linked to the object it hooks', async () => {
       const server = new FixtureServer();
       server.sql = true;

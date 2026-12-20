@@ -92,15 +92,15 @@ Each script answers what its header declares: `@output` is the JSON Schema of it
 `@output`, that it returns nothing. Nothing is stored by rule: a script may store nothing and may
 return nothing.
 
-The analytics group ships, beside its single scripts (`development`, `corpus`, `call-graph`,
+The analysis group ships, beside its single scripts (`development`, `corpus`, `call-graph`,
 `dependency-graph`, `impact`, `excerpt`, `classes`), one composing script per use case —
-`understand-development` and `change-impact`. Each runs the scripts
+`explain-development` and `examine-change`. Each runs the scripts
 it composes by their URI, one level down (`RunScript`, compact `HandlerScriptRun`), declares them
 with `@runs`, writes the record of its runs to one resource and answers every URI the runs gave
 with their counts; a run that fails ends it with that run's error as JSON naming the inner script
 (`{ script, state, error }`). Where a script may not run a script they are not listed.
 
-The analytics and workaround scripts shipped today keep what they read out of the model's context:
+The analysis and workaround scripts shipped today keep what they read out of the model's context:
 they store their results in session resources (`WriteResource`), say so in their description, and
 declare in `@output`
 
@@ -154,7 +154,7 @@ header, which any saved script may carry too, is in
  * @calls GetPackageContents
  * @calls ReadResource
  * @set core
- * @group analytics
+ * @group analysis
  */
 ```
 

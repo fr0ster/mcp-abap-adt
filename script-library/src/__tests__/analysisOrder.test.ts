@@ -2,7 +2,7 @@
  * What corpus.js, development.js and impact.js list in an order of their
  * own — gaps, the requests' entries — does not follow the order their reads
  * end in, in each set, against the fixture corpus
- * (`fixtures/analyticsCorpus.ts`): a read made to answer late changes no
+ * (`fixtures/analysisCorpus.ts`): a read made to answer late changes no
  * list, and a run with sixteen keys answers as a run with one key does.
  *
  * Runs in the unit suite: the scripts in a real QuickJS, the server a fake
@@ -14,7 +14,7 @@ import {
   DEVELOPMENT_TRANSPORT,
   NOTE_TRANSPORT,
   PACKAGE,
-} from './fixtures/analyticsCorpus';
+} from './fixtures/analysisCorpus';
 import {
   arg,
   DEVELOPMENT,
@@ -31,7 +31,7 @@ import {
 } from './parallelFixture';
 
 for (const set of SETS) {
-  describe(`analytics/${set}: lists in their own order, not the order reads end in`, () => {
+  describe(`analysis/${set}: lists in their own order, not the order reads end in`, () => {
     it('corpus.js from a root with SQL answers as one key does: its enhancement gaps in the names’ order', async () => {
       await sameAsOneKey(set, 'corpus', { root: ROOT, ...DEVELOPMENT }, true);
       await sameAsOneKey(

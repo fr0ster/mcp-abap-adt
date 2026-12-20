@@ -10,10 +10,7 @@
  */
 import type { LibraryScriptInterface } from '../description/librarySection.js';
 import type { JsonValue } from '../json.js';
-import type {
-  ANALYTICS_CLIENTS,
-  AnalyticsClient,
-} from '../prompts/analytics.js';
+import type { PROMPT_CLIENTS, PromptClient } from '../prompts/launch.js';
 import type {
   PromptArgumentsSchema,
   PromptInstruction,
@@ -77,17 +74,17 @@ export interface PromptKit {
   /** Whether every listed tool declares `state_handle` (`PromptSource.stateHandle`). */
   readonly stateHandle: boolean;
   /** The MCP clients a prompt names a launch for. */
-  readonly clients: typeof ANALYTICS_CLIENTS;
+  readonly clients: typeof PROMPT_CLIENTS;
   /** The required `client` argument: its words, the clients, their completion. */
   readonly clientArgument: () => PromptArgumentsSchema[string];
   /** How the run is launched for `client` (`launchParagraph(client, stateHandle)`). */
-  readonly launchParagraph: (client: AnalyticsClient) => string;
+  readonly launchParagraph: (client: PromptClient) => string;
   /**
    * How the runs of a script the model writes itself fit `client`
    * (`scriptRunParagraph(client)`): one long run as a task, or stages that
    * each fit the client's per-tool time limit.
    */
-  readonly scriptRun: (client: AnalyticsClient) => string;
+  readonly scriptRun: (client: PromptClient) => string;
   /** What is asked after the run: the stored resources read. */
   readonly readParagraph: string;
   /** What is asked of each step: its reason, said first. */
@@ -98,7 +95,7 @@ export interface PromptKit {
   readonly client: (
     name: string,
     args: Readonly<Record<string, string | undefined>>,
-  ) => AnalyticsClient;
+  ) => PromptClient;
   /** A string argument described by `description`, required or optional. */
   readonly argument: (
     description: string,

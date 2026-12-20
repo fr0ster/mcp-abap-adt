@@ -11,7 +11,14 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { toolFamily } from '../../../scripts/lib/toolFamilies';
 import { CLIENT_PIECES, GUIDE_PIECES } from '../guidePieces';
-import { makeClientPieces, makeGuidePieces } from '../makePieces';
+import {
+  checkPages,
+  makeClientPieces,
+  makeGuidePieces,
+  useCasePiece,
+} from '../makePieces';
+import type { Page } from '../pages';
+import { SHIPPED_USE_CASES } from '../useCases';
 
 const REGENERATE =
   'guides/src/guidePieces.ts differs from its sources: run `npm run pieces:generate` and commit the result';
@@ -31,6 +38,74 @@ describe('the guides’ generated pieces', () => {
       );
     });
   }
+
+  it('are not made where a guide names a tool its family does not have: the error names page, step and tool', () => {
+    const page: Page = {
+      name: 'a-guide',
+      title: 'A guide',
+      summary: 'Do it.',
+      requires: [],
+      steps: [
+        {
+          text: 'Read.',
+          needs: [{ tool: { core: 'GetClass', compact: 'HandlerGet' } }],
+        },
+        {
+          text: 'Look.',
+          see: [
+            {
+              anyOf: [
+                { tool: { core: 'GetClas', compact: 'HandlerGot' } },
+                { tool: { core: 'GetClass', compact: 'HandlerGet' } },
+              ],
+            },
+          ],
+        },
+        {
+          text: 'On compact.',
+          only: 'compact',
+          needs: [{ tool: { core: 'GetSet', compact: 'HandlerSet' } }],
+        },
+      ],
+    };
+    assert.throws(() => checkPages(toolFamily('core'), [page]), {
+      message: 'the guide a-guide, step 2, names GetClas, which core has not',
+    });
+    assert.throws(() => checkPages(toolFamily('compact'), [page]), {
+      message: [
+        'the guide a-guide, step 2, names HandlerGot, which compact has not',
+        'the guide a-guide, step 3, names HandlerSet, which compact has not',
+      ].join('\n'),
+    });
+    assert.throws(
+      () =>
+        checkPages(toolFamily('core'), [
+          { ...page, requires: [{ tool: { core: 'GetNothing' } }], steps: [] },
+        ]),
+      {
+        message:
+          'the guide a-guide, its requirements, names GetNothing, which core has not',
+      },
+    );
+    checkPages(toolFamily('core'), [
+      { ...page, steps: page.steps.slice(0, 1) },
+    ]);
+  });
+
+  it('are not made where a use case is offered only with what is none of its calls', () => {
+    const [useCase] = SHIPPED_USE_CASES;
+    assert.ok(useCase !== undefined);
+    assert.throws(
+      () =>
+        useCasePiece(toolFamily('core'), {
+          ...useCase,
+          onlyWith: { core: ['GetNothing'], compact: [] },
+        }),
+      {
+        message: `the use case ${useCase.name} is offered only with GetNothing, which is none of its calls`,
+      },
+    );
+  });
 
   it('hold every client’s lines', () => {
     assert.deepEqual(

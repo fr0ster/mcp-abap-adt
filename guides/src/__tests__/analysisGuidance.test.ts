@@ -2,7 +2,7 @@
  * The guidance the comparison runs asked for (2026-12-13): the scripts hint
  * says how to read an `mcp.call` answer and not to re-read what the corpus
  * read; the where-used hints name a function module `GROUP|MODULE`; the
- * instructions name the catalog of the analytics scripts; the logs
+ * instructions name the catalog of the analysis scripts; the logs
  * workaround points to compact's runtime feeds.
  *
  * Runs in the unit suite: nothing leaves the process.
@@ -25,9 +25,9 @@ afterEach(() => {
   resetProcessLatchForTests();
 });
 
-const LIBRARY = 'mcp-abap://library/analytics';
+const LIBRARY = 'mcp-abap://library/analysis';
 
-/** A library serving the analytics catalog and the scripts named, nothing else. */
+/** A library serving the analysis catalog and the scripts named, nothing else. */
 function stubLibrary(names: readonly string[]): ResourceProvider {
   const entryOf = (uri: string, kind: 'catalog' | 'script'): ProviderEntry => ({
     uri,
@@ -173,7 +173,7 @@ describe('the where-used hints', () => {
 });
 
 describe('the instructions', () => {
-  it('name the catalog of the analytics scripts where scripts run', () => {
+  it('name the catalog of the analysis scripts where scripts run', () => {
     const library = scriptLibraryProvider();
     for (const setKind of ['core', 'compact'] as const) {
       const linesOf = (scriptRuns: boolean) =>

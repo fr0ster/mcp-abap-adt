@@ -1,5 +1,5 @@
 /**
- * The fixture of `analytics/<set>/classes.js`: two made-up classes and the
+ * The fixture of `analysis/<set>/classes.js`: two made-up classes and the
  * interfaces they implement, served by a fake of the reads the script makes —
  * core (`GetClass`, `GetLocalDefinitions`, `GetLocalTypes`, `GetLocalMacros`,
  * `GetLocalTestClass`, `GetInterface`, `GetObjectOutline` with the parts
@@ -26,7 +26,7 @@ import type {
   JsonValue,
   McpResult,
 } from '../../../../script-runs/src/runner/wire';
-import { FixtureServer } from './analyticsCorpus';
+import { FixtureServer } from './analysisCorpus';
 
 /** The texts of each class's includes, line by line. */
 export const ORDER_MAIN = [

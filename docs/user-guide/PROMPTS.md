@@ -49,7 +49,7 @@ Beside the operation prompts, the guides provider offers a prompt per use case o
 
 - **Use cases** — `<profile>-<use case>` (`analysis-explain-development`, `support-analyze-dump`): the goal, the values you give, each passed on as you wrote it, and the profile whose tools reach the goal, in the sections `<goal>`, `<arguments>` and `<profile>`. What you want to know (`purpose`) or ask for (`request`) is stated with the goal. Where another profile is in use the text asks for the switch with `UseProfile` first; under `--profile full` it names no profile. Getting a prompt changes nothing on the server. A required argument that is blank, or none of those of which one is needed, is refused by name (`<prompt>: give a or b.`). Listed on every set, where a tool its goal needs is served: on `--set ro` none that creates, changes or deletes; and, where `UseProfile` is not served, only those of the profile in use.
 - **Workarounds, with tools** — `workaround-<name>` (`workaround-logs`): the steps of the guide `mcp-abap://guide/workaround/<name>` the model takes with the tools it calls itself, every tool named one the model is served (a tool only scripts may call is left out, and so is a step that needs one) and no script at all — a step the page words as work inside a script (`In one script: …`) is left out; listed only where one of its steps can be taken. Listed on core and compact, not on tiny (whose model calls no such tool). Its arguments are the subject the page starts from, in its own words.
-- **Scripts** — `<group>-<name>-script` (`analytics-change-impact-script`, `workaround-logs-script`): the script route alone: one run of a library script, by its URI (`RunScript`, compact `HandlerScriptRun`), what the run does, what follows it (the two composing analytics scripts: the excerpt script on the corpus index the run answered) and the read notes — never the steps of the workaround, which the script takes. On tiny, whose model calls no ABAP tool, the workaround's steps that need a tool are kept, worded as calls inside a script of the model's own, where a script may call that tool. `analytics-understand-development-script` and `analytics-change-impact-script` run a composing script and are listed only where a script may run a script; the workarounds with a script run it. Beside them, the seven per-script prompts `analytics-<script>`, one run of each analytics script. Listed on core, compact and tiny, where the model can run a script by its URI and code runs on the system (not on `legacy`, where nothing runs code through ADT: no scripts prompt and no library script is listed there).
+- **Scripts** — `<group>-<name>-script` (`analysis-examine-change-script`, `workaround-logs-script`): the script route alone: one run of a library script, by its URI (`RunScript`, compact `HandlerScriptRun`), what the run does, what follows it (the two composing analysis scripts: the excerpt script on the corpus index the run answered) and the read notes — never the steps of the workaround, which the script takes. On tiny, whose model calls no ABAP tool, the workaround's steps that need a tool are kept, worded as calls inside a script of the model's own, where a script may call that tool. `analysis-explain-development-script` and `analysis-examine-change-script` run a composing script and are listed only where a script may run a script; the workarounds with a script run it. Beside them, the seven per-script prompts `analysis-<script>`, one run of each analysis script. Listed on core, compact and tiny, where the model can run a script by its URI and code runs on the system (not on `legacy`, where nothing runs code through ADT: no scripts prompt and no library script is listed there).
 
 Nothing switched off is shown: a prompt is listed only where what it needs is served — its tools after the [tool policy](ACCESS_RESTRICTIONS.md), its script (`--script-library`), the system kind (the workarounds that call function modules checked on premise only are not listed on `cloud` or with no kind stated). A scripts prompt's arguments are `client` first (so a client passing arguments by position reaches it), then its script's `@input` members, the required ones before the optional ones (an argument whose type is not a string is written as JSON, e.g. `["ZCL_A","ZCL_B"]`; one that is not JSON is refused `<prompt>: <argument> is written as JSON.`). Every text asks the model to say why it takes each step. A long run is launched as the client runs one ([Long script runs](CLIENT_CONFIGURATION.md#long-script-runs)); `client` picks that paragraph, and the four texts of a prompt differ in it alone; after the run, whoever needs what it stored reads it from the run's index with `ListResources` and `ReadResource`, so a scripts prompt is listed only where the model calls both. A subagent calls from the main agent's session: on stdio through the same server connection; over Streamable HTTP it is handed the long session's `state_handle` (or the `x-mcp-state-handle` header), so the run and the resources it stores live in that session. The four `client` values:
 
@@ -309,9 +309,9 @@ Read the code of a class enhancement (an enhancement implementation of a class),
 
 ### Scripts prompts
 
-#### `analytics-understand-development-script`
+#### `analysis-explain-development-script`
 
-Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport. One run of the library script understand-development.js.
+Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport. One run of the library script explain-development.js.
 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `root`: With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.
@@ -319,9 +319,9 @@ Explain a report, class, function module, CDS or RAP object, or document the obj
 - `transports`: The development's transport requests; none by default: give them to take in the standard sources the development modifies, which are counted only by a mark of one of its requests.
 - `transport`: One transport request whose objects to document, instead of a root or packages.
 
-#### `analytics-change-impact-script`
+#### `analysis-examine-change-script`
 
-List the users of an object or one of its parts, or assess what a change would affect. One run of the library script change-impact.js.
+List the users of an object or one of its parts, or assess what a change would affect. One run of the library script examine-change.js.
 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `root`: With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.
@@ -402,7 +402,7 @@ Read the code of a class enhancement (an enhancement implementation of a class),
 - `package`: The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
 - `transport`: The transport request for a package that is not local.
 
-#### `analytics-corpus`
+#### `analysis-corpus`
 
 Reads ABAP code unit by unit — from a root object, a package, a transport, a list of objects or a development; stores it in session resources and returns the URIs of the index, its overview and the dynamic-call candidates.
 
@@ -419,7 +419,7 @@ Reads ABAP code unit by unit — from a root object, a package, a transport, a l
 - `subpackages`: With package: read its subpackages' objects too (default false).
 - `name`: The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object).
 
-#### `analytics-impact`
+#### `analysis-impact`
 
 Reverse dependency graph of a corpus or targets: what uses them, with call sites; stores it in a session resource, returns its URI.
 
@@ -432,7 +432,7 @@ Reverse dependency graph of a corpus or targets: what uses them, with call sites
 - `namespace`: With a scope: the development's namespace (default the first target's).
 - `depth`: At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).
 
-#### `analytics-development`
+#### `analysis-development`
 
 Computes a development (packages, namespace, transports, members) from a root or packages; stores it in a session resource, returns its URI.
 
@@ -443,7 +443,7 @@ Computes a development (packages, namespace, transports, members) from a root or
 - `namespace`: The development's namespace (default the root's: /NS/, Z or Y; none for standard).
 - `name`: The development's name, which starts its resource's description (default the root, else the first package).
 
-#### `analytics-call-graph`
+#### `analysis-call-graph`
 
 Builds the call graph of a corpus: which unit calls which; stores it in session resources and returns the URIs of the graph and its overview, with counts.
 
@@ -451,7 +451,7 @@ Builds the call graph of a corpus: which unit calls which; stores it in session 
 - `index` (required): The URI of the corpus index the corpus script answered (index_uri).
 - `development`: The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.
 
-#### `analytics-dependency-graph`
+#### `analysis-dependency-graph`
 
 Builds the dependency graph of a corpus: which object uses which; stores it in a session resource and returns its URI, with counts.
 
@@ -459,7 +459,7 @@ Builds the dependency graph of a corpus: which object uses which; stores it in a
 - `index` (required): The URI of the corpus index the corpus script answered (index_uri).
 - `development`: The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.
 
-#### `analytics-excerpt`
+#### `analysis-excerpt`
 
 Excerpts a corpus's stored code by unit, include, line range or text, from the stored resources alone; stores them in a session resource, returns its URI.
 
@@ -468,7 +468,7 @@ Excerpts a corpus's stored code by unit, include, line range or text, from the s
 - `take` (required): What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS <class> / method <method>`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored.
 - `format`: How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line `# <unit>` and then one line per line taken, `<INCLUDE>:<line> <text>` (`+<unit line> <text>` where no include is known), the shortest form to read or quote.
 
-#### `analytics-classes`
+#### `analysis-classes`
 
 Reads classes, each structured; stores them in session resources and returns the URIs written, what each holds, and the next steps.
 
@@ -524,8 +524,8 @@ Reads classes, each structured; stores them in session resources and returns the
 - `workaround-transport-keys`
 - `workaround-version-history`
 - `workaround-class-enhancement`
-- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-logs-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-texts-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -533,13 +533,13 @@ Reads classes, each structured; stores them in session resources and returns the
 - `workaround-transport-keys-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-version-history-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-class-enhancement-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
 ### `mcp-abap-adt --set ro --profile full`, `mcp-abap-adt-http --set ro --profile full`, `mcp-abap-adt-compact --set ro --profile full`, `mcp-abap-adt-compact-http --set ro --profile full`
 
@@ -564,16 +564,16 @@ Reads classes, each structured; stores them in session resources and returns the
 - `support-analyze-failing-request`
 - `support-find-message-origin`
 - `support-find-missing-authorization`
-- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
 ### `mcp-abap-adt-compact --set rw --profile full`, `mcp-abap-adt-compact-http --set rw --profile full`
 
@@ -619,8 +619,8 @@ Reads classes, each structured; stores them in session resources and returns the
 - `workaround-transport-keys`
 - `workaround-version-history`
 - `workaround-class-enhancement`
-- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-logs-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-texts-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -628,13 +628,13 @@ Reads classes, each structured; stores them in session resources and returns the
 - `workaround-transport-keys-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-version-history-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-class-enhancement-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
 ### `mcp-abap-adt --set rw --profile tiny`, `mcp-abap-adt-http --set rw --profile tiny`
 
@@ -662,8 +662,8 @@ Reads classes, each structured; stores them in session resources and returns the
 - `support-analyze-failing-request`
 - `support-find-message-origin`
 - `support-find-missing-authorization`
-- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-logs-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-texts-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -671,13 +671,13 @@ Reads classes, each structured; stores them in session resources and returns the
 - `workaround-transport-keys-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-version-history-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-class-enhancement-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
 ### `mcp-abap-adt --set ro --profile tiny`, `mcp-abap-adt-http --set ro --profile tiny`
 
@@ -697,16 +697,16 @@ Reads classes, each structured; stores them in session resources and returns the
 - `support-analyze-failing-request`
 - `support-find-message-origin`
 - `support-find-missing-authorization`
-- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
 ## Cloud system (`cloud`)
 
@@ -747,16 +747,16 @@ Reads classes, each structured; stores them in session resources and returns the
 - `support-find-missing-authorization`
 - `workaround-helper-class`
 - `workaround-run-sequence`
-- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
 ### `mcp-abap-adt --set ro --profile full`, `mcp-abap-adt-http --set ro --profile full`, `mcp-abap-adt-compact --set ro --profile full`, `mcp-abap-adt-compact-http --set ro --profile full`
 
@@ -781,16 +781,16 @@ Reads classes, each structured; stores them in session resources and returns the
 - `support-analyze-failing-request`
 - `support-find-message-origin`
 - `support-find-missing-authorization`
-- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
 ### `mcp-abap-adt-compact --set rw --profile full`, `mcp-abap-adt-compact-http --set rw --profile full`
 
@@ -829,16 +829,16 @@ Reads classes, each structured; stores them in session resources and returns the
 - `support-find-missing-authorization`
 - `workaround-helper-class`
 - `workaround-run-sequence`
-- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
 ### `mcp-abap-adt --set rw --profile tiny`, `mcp-abap-adt-http --set rw --profile tiny`
 
@@ -866,16 +866,16 @@ Reads classes, each structured; stores them in session resources and returns the
 - `support-analyze-failing-request`
 - `support-find-message-origin`
 - `support-find-missing-authorization`
-- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
 ### `mcp-abap-adt --set ro --profile tiny`, `mcp-abap-adt-http --set ro --profile tiny`
 
@@ -895,16 +895,16 @@ Reads classes, each structured; stores them in session resources and returns the
 - `support-analyze-failing-request`
 - `support-find-message-origin`
 - `support-find-missing-authorization`
-- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
 ## No system kind stated (stdio inspection mode, an embedder that states none)
 
@@ -945,16 +945,16 @@ Reads classes, each structured; stores them in session resources and returns the
 - `support-find-missing-authorization`
 - `workaround-helper-class`
 - `workaround-run-sequence`
-- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
 ### `mcp-abap-adt --set ro --profile full`, `mcp-abap-adt-http --set ro --profile full`, `mcp-abap-adt-compact --set ro --profile full`, `mcp-abap-adt-compact-http --set ro --profile full`
 
@@ -979,16 +979,16 @@ Reads classes, each structured; stores them in session resources and returns the
 - `support-analyze-failing-request`
 - `support-find-message-origin`
 - `support-find-missing-authorization`
-- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
 ### `mcp-abap-adt-compact --set rw --profile full`, `mcp-abap-adt-compact-http --set rw --profile full`
 
@@ -1027,16 +1027,16 @@ Reads classes, each structured; stores them in session resources and returns the
 - `support-find-missing-authorization`
 - `workaround-helper-class`
 - `workaround-run-sequence`
-- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
 ### `mcp-abap-adt --set rw --profile tiny`, `mcp-abap-adt-http --set rw --profile tiny`
 
@@ -1064,16 +1064,16 @@ Reads classes, each structured; stores them in session resources and returns the
 - `support-analyze-failing-request`
 - `support-find-message-origin`
 - `support-find-missing-authorization`
-- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
 ### `mcp-abap-adt --set ro --profile tiny`, `mcp-abap-adt-http --set ro --profile tiny`
 
@@ -1093,16 +1093,16 @@ Reads classes, each structured; stores them in session resources and returns the
 - `support-analyze-failing-request`
 - `support-find-message-origin`
 - `support-find-missing-authorization`
-- `analytics-understand-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-change-impact-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-development` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
-- `analytics-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
 ## Legacy system (`legacy`)
 

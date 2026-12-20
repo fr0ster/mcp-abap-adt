@@ -10,7 +10,7 @@ import type { ShippedPieces } from './makePieces.js';
 
 export const SHIPPED_PIECES: readonly ShippedPieces[] = [
   {
-    group: 'analytics',
+    group: 'analysis',
     set: 'core',
     name: 'call-graph',
     header: {
@@ -114,221 +114,37 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: 'ReadResource' },
           { name: 'calls', text: 'WriteResource' },
           { name: 'set', text: 'core' },
-          { name: 'group', text: 'analytics' },
+          { name: 'group', text: 'analysis' },
         ],
       },
       calls: [{ tool: 'ReadResource' }, { tool: 'WriteResource' }],
       callsWhenServed: [],
       runs: [],
       set: 'core',
-      group: 'analytics',
+      group: 'analysis',
     },
     pieces: {
-      uri: 'mcp-abap://library/analytics/call-graph.js',
+      uri: 'mcp-abap://library/analysis/call-graph.js',
       signature:
         'call-graph(index: string, development?: string) → { graph_uri: string, overview_uri: string, nodes: integer, edges: integer, unresolved: integer, stored_in: string, resources, next } — Builds the call graph of a corpus: which unit calls which; stores it in session resources and returns the URIs of the graph and its overview, with counts.',
-      bytes: 26073,
+      bytes: 26070,
       block:
-        "## call-graph\n\nAnswers: which unit calls which — method, event block, FORM, function module. Use it to follow a\nflow through the code, or to find what reaches a unit.\n\n- **`index`**: the URI of a corpus index.\n- **`development`** (optional): a development URI; each node is then marked `in_development` by\n  that development rather than by the index (a modification or an enhancement keeps the corpus's\n  mark), and the graph keeps it.\n- Example: `{ index: '<index_uri>' }`, or `{ index: '<index_uri>', development: '<development_uri>' }`.\n\nThe calls come from the code of the units: `PERFORM` (in the same program, or `IN PROGRAM`),\n`CALL FUNCTION` with a literal name, static method calls (`ZCL_X=>M( )`, `CALL METHOD`), and calls of\nthe class's own methods (`M( )`, `me->M( )`) — in each member of a chain and each expression inside\na string template. A report's `GET <node>` event has an edge to its logical database's\n`PUT_<node>` form (kind `logical-database`), the program the corpus read from the report's metadata. A call through an instance reference (`lo_x->M( )`) is listed as unresolved,\nsince its class is known at run time. The dynamic part of a call — a name held in a variable,\n`(lv_name)` — is no edge; the statement's other calls are. A chain member's call is at the member's\nown line.\n\nIt returns `{ graph_uri, overview_uri, nodes, edges, unresolved }`: the URIs of the graph and of\nits overview, and counts. Read the overview first: each object of the corpus with its units, its\ncalls and its callers counted and the URI of its slice (and `outside_uri`, the objects it calls but\ndid not read, each with its slice), `<corpus> / call graph of <TYPE> <OBJECT>: its calls and\nits callers` — JSON `{ object, units, calls, called_by }`, the edges from its units and to them\n(unresolved calls marked). \"Who calls X\" is one read of X's slice, not of the whole graph.\n\nIt writes `<corpus> / call graph`: JSON `{ corpus, index_uri, nodes, edges, unresolved,\nincomplete_units }`. A node is a unit, `{ id, object_type, object_name, level, part, uri, in_corpus,\ncomplete }`, its `id` the unit's\ndescription up to the colon (`CLAS ZCL_X / method RUN`); a target outside the corpus is a node with\n`in_corpus: false` and no URI. An edge is `{ from, to, kind, lines }`.\n\n- URI: `mcp-abap://library/analytics/call-graph.js`\n- Interface: `call-graph(index: string, development?: string) → { graph_uri: string, overview_uri: string, nodes: integer, edges: integer, unresolved: integer, stored_in: string, resources, next } — Builds the call graph of a corpus: which unit calls which; stores it in session resources and returns the URIs of the graph and its overview, with counts.`\n- What it does: Builds the call graph of a corpus: which unit calls which — PERFORM, CALL FUNCTION with a literal name, static method calls and the calls of a class's own methods — read from the code of its units — and a report's GET <node> event fed by its logical database's PUT_<node> form. A target held in a variable (a dynamic call) is no edge; a call through an instance reference is listed as unresolved.\n- Args:\n  - `index` (string): The URI of the corpus index the corpus script answered (index_uri).\n  - `development` (string, optional): The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.\n- Returns: The URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, and outside_uri, the objects it calls but did not read, each with its slice (`<corpus> / call graph of <TYPE> <OBJECT>`: JSON { object, units, calls, called_by }, its calls and the calls to it, unresolved ones marked) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }, whole; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.\n  - `graph_uri` (string)\n  - `overview_uri` (string)\n  - `nodes` (integer)\n  - `edges` (integer)\n  - `unresolved` (integer)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `ReadResource`, `WriteResource`",
+        "## call-graph\n\nAnswers: which unit calls which — method, event block, FORM, function module. Use it to follow a\nflow through the code, or to find what reaches a unit.\n\n- **`index`**: the URI of a corpus index.\n- **`development`** (optional): a development URI; each node is then marked `in_development` by\n  that development rather than by the index (a modification or an enhancement keeps the corpus's\n  mark), and the graph keeps it.\n- Example: `{ index: '<index_uri>' }`, or `{ index: '<index_uri>', development: '<development_uri>' }`.\n\nThe calls come from the code of the units: `PERFORM` (in the same program, or `IN PROGRAM`),\n`CALL FUNCTION` with a literal name, static method calls (`ZCL_X=>M( )`, `CALL METHOD`), and calls of\nthe class's own methods (`M( )`, `me->M( )`) — in each member of a chain and each expression inside\na string template. A report's `GET <node>` event has an edge to its logical database's\n`PUT_<node>` form (kind `logical-database`), the program the corpus read from the report's metadata. A call through an instance reference (`lo_x->M( )`) is listed as unresolved,\nsince its class is known at run time. The dynamic part of a call — a name held in a variable,\n`(lv_name)` — is no edge; the statement's other calls are. A chain member's call is at the member's\nown line.\n\nIt returns `{ graph_uri, overview_uri, nodes, edges, unresolved }`: the URIs of the graph and of\nits overview, and counts. Read the overview first: each object of the corpus with its units, its\ncalls and its callers counted and the URI of its slice (and `outside_uri`, the objects it calls but\ndid not read, each with its slice), `<corpus> / call graph of <TYPE> <OBJECT>: its calls and\nits callers` — JSON `{ object, units, calls, called_by }`, the edges from its units and to them\n(unresolved calls marked). \"Who calls X\" is one read of X's slice, not of the whole graph.\n\nIt writes `<corpus> / call graph`: JSON `{ corpus, index_uri, nodes, edges, unresolved,\nincomplete_units }`. A node is a unit, `{ id, object_type, object_name, level, part, uri, in_corpus,\ncomplete }`, its `id` the unit's\ndescription up to the colon (`CLAS ZCL_X / method RUN`); a target outside the corpus is a node with\n`in_corpus: false` and no URI. An edge is `{ from, to, kind, lines }`.\n\n- URI: `mcp-abap://library/analysis/call-graph.js`\n- Interface: `call-graph(index: string, development?: string) → { graph_uri: string, overview_uri: string, nodes: integer, edges: integer, unresolved: integer, stored_in: string, resources, next } — Builds the call graph of a corpus: which unit calls which; stores it in session resources and returns the URIs of the graph and its overview, with counts.`\n- What it does: Builds the call graph of a corpus: which unit calls which — PERFORM, CALL FUNCTION with a literal name, static method calls and the calls of a class's own methods — read from the code of its units — and a report's GET <node> event fed by its logical database's PUT_<node> form. A target held in a variable (a dynamic call) is no edge; a call through an instance reference is listed as unresolved.\n- Args:\n  - `index` (string): The URI of the corpus index the corpus script answered (index_uri).\n  - `development` (string, optional): The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.\n- Returns: The URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, and outside_uri, the objects it calls but did not read, each with its slice (`<corpus> / call graph of <TYPE> <OBJECT>`: JSON { object, units, calls, called_by }, its calls and the calls to it, unresolved ones marked) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }, whole; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.\n  - `graph_uri` (string)\n  - `overview_uri` (string)\n  - `nodes` (integer)\n  - `edges` (integer)\n  - `unresolved` (integer)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `ReadResource`, `WriteResource`",
       run: {
         model:
-          "- Run: `RunScript({ script_uri: 'mcp-abap://library/analytics/call-graph.js', args: { index } })`",
+          "- Run: `RunScript({ script_uri: 'mcp-abap://library/analysis/call-graph.js', args: { index } })`",
         script:
-          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analytics/call-graph.js', args: { index } })`",
+          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analysis/call-graph.js', args: { index } })`",
       },
       lines: [
-        '- mcp-abap://library/analytics/call-graph.js: Builds the call graph of a corpus: which unit calls which; stores it in session resources and returns the URIs of the graph and its overview, with counts.',
+        '- mcp-abap://library/analysis/call-graph.js: Builds the call graph of a corpus: which unit calls which; stores it in session resources and returns the URIs of the graph and its overview, with counts.',
         '  args: index: string, development?: string',
         '  returns: { graph_uri: string, overview_uri: string, nodes: integer, edges: integer, unresolved: integer, stored_in: string, resources, next }',
       ],
     },
   },
   {
-    group: 'analytics',
-    set: 'core',
-    name: 'change-impact',
-    header: {
-      script: {
-        name: 'change-impact',
-        description:
-          'Assesses a change from a root and its corpus, or lists direct users for given targets; stores the record of its runs in a session resource.',
-        input: {
-          types: ['object'],
-          properties: [
-            {
-              name: 'root',
-              schema: {
-                types: ['object'],
-                properties: [
-                  { name: 'type', schema: { types: ['string'] } },
-                  { name: 'name', schema: { types: ['string'] } },
-                ],
-                required: ['type', 'name'],
-                description:
-                  "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.",
-              },
-            },
-            {
-              name: 'depth',
-              schema: {
-                types: ['integer'],
-                description:
-                  'At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).',
-              },
-            },
-            {
-              name: 'targets',
-              schema: {
-                types: ['array'],
-                items: {
-                  types: ['object'],
-                  properties: [
-                    { name: 'type', schema: { types: ['string'] } },
-                    { name: 'name', schema: { types: ['string'] } },
-                  ],
-                  required: ['type', 'name'],
-                },
-                description:
-                  'With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).',
-              },
-            },
-          ],
-          anyOf: [{ required: ['root'] }, { required: ['targets'] }],
-          description:
-            'Give root for a change assessment or targets to list their direct users only.',
-        },
-        inputSource: {
-          type: 'object',
-          description:
-            'Give root for a change assessment or targets to list their direct users only.',
-          properties: {
-            root: {
-              type: 'object',
-              properties: {
-                type: { type: 'string' },
-                name: { type: 'string' },
-              },
-              required: ['type', 'name'],
-              description:
-                "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.",
-            },
-            depth: {
-              type: 'integer',
-              description:
-                'At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).',
-            },
-            targets: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  type: { type: 'string' },
-                  name: { type: 'string' },
-                },
-                required: ['type', 'name'],
-              },
-              description:
-                'With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).',
-            },
-          },
-          anyOf: [{ required: ['root'] }, { required: ['targets'] }],
-        },
-        output: {
-          types: ['object'],
-          properties: [
-            { name: 'index_uri', schema: { types: ['string'] } },
-            { name: 'overview_uri', schema: { types: ['string'] } },
-            { name: 'candidates_uri', schema: { types: ['string'] } },
-            { name: 'graph_uri', schema: { types: ['string'] } },
-            { name: 'runs', schema: { types: ['integer'] } },
-            { name: 'counts', schema: { types: ['object'] } },
-            { name: 'runs_uri', schema: { types: ['string'] } },
-            { name: 'system', schema: { types: ['string'] } },
-            { name: 'stored_in', schema: { types: ['string'] } },
-            { name: 'resources', schema: { types: ['array'] } },
-            { name: 'next', schema: { types: ['array'] } },
-          ],
-          required: [
-            'graph_uri',
-            'runs',
-            'counts',
-            'runs_uri',
-            'stored_in',
-            'resources',
-            'next',
-          ],
-          description:
-            "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the reverse dependency graph (impact) —, runs (how many it made), counts (each run's counts by script) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the reverse graph and the corpus overview to read, excerpt with the index filled in.",
-        },
-        outputSource: {
-          type: 'object',
-          description:
-            "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the reverse dependency graph (impact) —, runs (how many it made), counts (each run's counts by script) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the reverse graph and the corpus overview to read, excerpt with the index filled in.",
-          properties: {
-            index_uri: { type: 'string' },
-            overview_uri: { type: 'string' },
-            candidates_uri: { type: 'string' },
-            graph_uri: { type: 'string' },
-            runs: { type: 'integer' },
-            counts: { type: 'object' },
-            runs_uri: { type: 'string' },
-            system: { type: 'string' },
-            stored_in: { type: 'string' },
-            resources: { type: 'array' },
-            next: { type: 'array' },
-          },
-          required: [
-            'graph_uri',
-            'runs',
-            'counts',
-            'runs_uri',
-            'stored_in',
-            'resources',
-            'next',
-          ],
-        },
-        tags: [
-          { name: 'calls', text: 'RunScript' },
-          { name: 'calls', text: 'ReadResource' },
-          { name: 'calls', text: 'WriteResource' },
-          { name: 'runs', text: 'analytics/corpus' },
-          { name: 'runs', text: 'analytics/impact' },
-          { name: 'set', text: 'core' },
-          { name: 'group', text: 'analytics' },
-        ],
-      },
-      calls: [
-        { tool: 'RunScript' },
-        { tool: 'ReadResource' },
-        { tool: 'WriteResource' },
-      ],
-      callsWhenServed: [],
-      runs: ['analytics/corpus', 'analytics/impact'],
-      set: 'core',
-      group: 'analytics',
-    },
-    pieces: {
-      uri: 'mcp-abap://library/analytics/change-impact.js',
-      signature:
-        'change-impact(root?: { type, name }, depth?: integer, targets?: { type, name }[]; give root, or targets) → { index_uri: string, overview_uri: string, candidates_uri: string, graph_uri: string, runs: integer, counts, runs_uri: string, system: string, stored_in: string, resources, next } — Assesses a change from a root and its corpus, or lists direct users for given targets; stores the record of its runs in a session resource.',
-      bytes: 9604,
-      block:
-        "## change-impact\n\nGive `root` and optionally `depth` to run `corpus` on an object, then run `impact` on\nits index. Read the reverse graph first and use `excerpt` on the index for evidence.\n\nFor a list of direct users, give `targets`. The script runs `impact` directly with\n`depth: 1`. The graph records each usage with its include, line and statement.\n\nBoth branches return the reverse graph URI (`graph_uri`), counts and `runs_uri`.\nThe root branch also returns the corpus URIs.\n\n- URI: `mcp-abap://library/analytics/change-impact.js`\n- Interface: `change-impact(root?: { type, name }, depth?: integer, targets?: { type, name }[]; give root, or targets) → { index_uri: string, overview_uri: string, candidates_uri: string, graph_uri: string, runs: integer, counts, runs_uri: string, system: string, stored_in: string, resources, next } — Assesses a change from a root and its corpus, or lists direct users for given targets; stores the record of its runs in a session resource.`\n- What it does: Give root for a change assessment or targets to list their direct users only.\n- Args:\n  - `root` ({ type, name }, optional): With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.\n  - `depth` (integer, optional): At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).\n  - `targets` ({ type, name }[], optional): With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).\n- Give: root, or targets\n- Returns: The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the reverse dependency graph (impact) —, runs (how many it made), counts (each run's counts by script) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the reverse graph and the corpus overview to read, excerpt with the index filled in.\n  - `index_uri` (string, optional)\n  - `overview_uri` (string, optional)\n  - `candidates_uri` (string, optional)\n  - `graph_uri` (string)\n  - `runs` (integer)\n  - `counts` (object)\n  - `runs_uri` (string)\n  - `system` (string, optional)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `RunScript`, `ReadResource`, `WriteResource`",
-      run: {
-        model:
-          "- Run: `RunScript({ script_uri: 'mcp-abap://library/analytics/change-impact.js', args: { root } })`",
-        script:
-          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analytics/change-impact.js', args: { root } })`",
-      },
-      lines: [
-        '- mcp-abap://library/analytics/change-impact.js: Assesses a change from a root and its corpus, or lists direct users for given targets; stores the record of its runs in a session resource.',
-        '  args: root?: { type: string, name: string } (with root), depth?: integer, targets?: { type: string, name: string }[] (with targets); give root, or targets',
-        '  returns: { index_uri: string, overview_uri: string, candidates_uri: string, graph_uri: string, runs: integer, counts, runs_uri: string, system: string, stored_in: string, resources, next }',
-      ],
-    },
-  },
-  {
-    group: 'analytics',
+    group: 'analysis',
     set: 'core',
     name: 'classes',
     header: {
@@ -412,7 +228,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: 'GetObjectOutline' },
           { name: 'calls', text: 'WriteResource' },
           { name: 'set', text: 'core' },
-          { name: 'group', text: 'analytics' },
+          { name: 'group', text: 'analysis' },
         ],
       },
       calls: [
@@ -428,30 +244,30 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       callsWhenServed: [],
       runs: [],
       set: 'core',
-      group: 'analytics',
+      group: 'analysis',
     },
     pieces: {
-      uri: 'mcp-abap://library/analytics/classes.js',
+      uri: 'mcp-abap://library/analysis/classes.js',
       signature:
         'classes(classes: string[], name?: string) → { stored_in: string, resources, next, unread } — Reads classes, each structured; stores them in session resources and returns the URIs written, what each holds, and the next steps.',
-      bytes: 41651,
+      bytes: 41648,
       block:
-        "## classes\n\nAnswers: what a few classes are — each one, structured, in resources of this session, so a class is\nanalysed from what was stored instead of read again from SAP. Use it to understand or compare\nclasses by name (a handful that work together, say); for a whole package, a development or\neverything one object reaches, use `corpus`.\n\n- **`classes`**: the class names, e.g. `[\"ZCL_ORDER\", \"ZCL_STORE\"]`.\n- **`name`** (optional) names the set in its index's description; by default `CLAS <first class>\n  and N more`.\n- Example: `{ classes: ['ZCL_MY_ORDER', 'ZCL_MY_STORE', 'ZCL_MY_FACTORY'] }`.\n\nFor each class it reads its metadata, its outline (SAP's parts view: each element with its include\nand lines) and its includes — the main source, the local definitions and implementations, the local\nmacros and the test classes —, once each; then each interface the classes implement, once. It writes:\n\n- `CLAS <class> / overview: …` — plain text, the class at a glance: its description, package,\n  dates, statement, superclass, friends; then its interfaces, aliases (with what each names in its\n  interface), attributes, constants, types and events, each with its visibility, level, declaration\n  and its line in the definition; its methods, each with its declaration (an interface method's\n  from its interface) and the URI of its implementation; its local classes, local interfaces and\n  test classes, each with its statement, its components and the URI of its code; and which of the\n  other given classes it uses and is used by — the units that name a class, or an interface of the\n  class's namespace that only it implements (comments left out) —, and its gaps;\n- `CLAS <class> / definition <class>: full code` — the class definition, all its sections;\n- `CLAS <class> / method <METHOD>: full code` — each method implementation (`<INTF>~<METHOD>` for\n  an interface method not aliased);\n- `CLAS <class> / local class <NAME>`, `/ local interface <NAME>`, `/ test class <NAME>: full code`\n  — each local class with its definition and implementation joined (they may sit in two includes),\n  a class of the test classes include being a test class;\n- `CLAS <class> / other code of the <include>: full code` — what no local class covers in a local\n  include (a deferred definition, local friends, local types), when it holds more than comments;\n- `CLAS <class> / object <class>: units` — the units as JSON, each with its include lines;\n- `INTF <interface> / definition: full code` — each interface the classes implement;\n- `<name> / corpus index` — the classes, each with the URI of its overview and of its units, for\n  `excerpt`.\n\nIts declarations are cut by plain code from the statement SAP's outline places each element on: a\nchain's member, a structure from its `BEGIN OF` to its `END OF`. A class SAP does not answer is named\nin `unread` with SAP's words; an include a class lacks (SAP's 404) is no gap, another refusal is\none in its overview.\n\nIt returns `{ resources, next, unread? }`: every resource it wrote with a line saying what it\nholds — each class's overview first, then its other resources —, then the interfaces and the index;\n`next` reads each overview and runs `excerpt` on the index.\n\n- URI: `mcp-abap://library/analytics/classes.js`\n- Interface: `classes(classes: string[], name?: string) → { stored_in: string, resources, next, unread } — Reads classes, each structured; stores them in session resources and returns the URIs written, what each holds, and the next steps.`\n- What it does: Reads classes and stores each one, structured, in resources of this session: an overview per class — its description, package, superclass, interfaces, friends, aliases, attributes, constants, types, events and methods with their declarations and visibility, its local and test classes, and which of the other given classes it uses and is used by — each line pointing to the resource that holds its code; a resource for the class definition, one for each method implementation, one for each local class, local interface and test class, one for each interface the classes implement, and an index for excerpt.\n- Args:\n  - `classes` (string[]): The class names to read, as an array of names.\n  - `name` (string, optional): The name of the set, which starts the description of its index (default CLAS <first class> and N more).\n- Returns: Resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. unread names a class that could not be read, with SAP's words. The overview is plain text; every declaration in it carries its line in the definition resource, and every unit of code the URI of its resource.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `unread` (array, optional)\n- Calls: `GetClass`, `GetLocalDefinitions`, `GetLocalTypes`, `GetLocalMacros`, `GetLocalTestClass`, `GetInterface`, `GetObjectOutline`, `WriteResource`",
+        "## classes\n\nAnswers: what a few classes are — each one, structured, in resources of this session, so a class is\nanalysed from what was stored instead of read again from SAP. Use it to understand or compare\nclasses by name (a handful that work together, say); for a whole package, a development or\neverything one object reaches, use `corpus`.\n\n- **`classes`**: the class names, e.g. `[\"ZCL_ORDER\", \"ZCL_STORE\"]`.\n- **`name`** (optional) names the set in its index's description; by default `CLAS <first class>\n  and N more`.\n- Example: `{ classes: ['ZCL_MY_ORDER', 'ZCL_MY_STORE', 'ZCL_MY_FACTORY'] }`.\n\nFor each class it reads its metadata, its outline (SAP's parts view: each element with its include\nand lines) and its includes — the main source, the local definitions and implementations, the local\nmacros and the test classes —, once each; then each interface the classes implement, once. It writes:\n\n- `CLAS <class> / overview: …` — plain text, the class at a glance: its description, package,\n  dates, statement, superclass, friends; then its interfaces, aliases (with what each names in its\n  interface), attributes, constants, types and events, each with its visibility, level, declaration\n  and its line in the definition; its methods, each with its declaration (an interface method's\n  from its interface) and the URI of its implementation; its local classes, local interfaces and\n  test classes, each with its statement, its components and the URI of its code; and which of the\n  other given classes it uses and is used by — the units that name a class, or an interface of the\n  class's namespace that only it implements (comments left out) —, and its gaps;\n- `CLAS <class> / definition <class>: full code` — the class definition, all its sections;\n- `CLAS <class> / method <METHOD>: full code` — each method implementation (`<INTF>~<METHOD>` for\n  an interface method not aliased);\n- `CLAS <class> / local class <NAME>`, `/ local interface <NAME>`, `/ test class <NAME>: full code`\n  — each local class with its definition and implementation joined (they may sit in two includes),\n  a class of the test classes include being a test class;\n- `CLAS <class> / other code of the <include>: full code` — what no local class covers in a local\n  include (a deferred definition, local friends, local types), when it holds more than comments;\n- `CLAS <class> / object <class>: units` — the units as JSON, each with its include lines;\n- `INTF <interface> / definition: full code` — each interface the classes implement;\n- `<name> / corpus index` — the classes, each with the URI of its overview and of its units, for\n  `excerpt`.\n\nIts declarations are cut by plain code from the statement SAP's outline places each element on: a\nchain's member, a structure from its `BEGIN OF` to its `END OF`. A class SAP does not answer is named\nin `unread` with SAP's words; an include a class lacks (SAP's 404) is no gap, another refusal is\none in its overview.\n\nIt returns `{ resources, next, unread? }`: every resource it wrote with a line saying what it\nholds — each class's overview first, then its other resources —, then the interfaces and the index;\n`next` reads each overview and runs `excerpt` on the index.\n\n- URI: `mcp-abap://library/analysis/classes.js`\n- Interface: `classes(classes: string[], name?: string) → { stored_in: string, resources, next, unread } — Reads classes, each structured; stores them in session resources and returns the URIs written, what each holds, and the next steps.`\n- What it does: Reads classes and stores each one, structured, in resources of this session: an overview per class — its description, package, superclass, interfaces, friends, aliases, attributes, constants, types, events and methods with their declarations and visibility, its local and test classes, and which of the other given classes it uses and is used by — each line pointing to the resource that holds its code; a resource for the class definition, one for each method implementation, one for each local class, local interface and test class, one for each interface the classes implement, and an index for excerpt.\n- Args:\n  - `classes` (string[]): The class names to read, as an array of names.\n  - `name` (string, optional): The name of the set, which starts the description of its index (default CLAS <first class> and N more).\n- Returns: Resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. unread names a class that could not be read, with SAP's words. The overview is plain text; every declaration in it carries its line in the definition resource, and every unit of code the URI of its resource.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `unread` (array, optional)\n- Calls: `GetClass`, `GetLocalDefinitions`, `GetLocalTypes`, `GetLocalMacros`, `GetLocalTestClass`, `GetInterface`, `GetObjectOutline`, `WriteResource`",
       run: {
         model:
-          "- Run: `RunScript({ script_uri: 'mcp-abap://library/analytics/classes.js', args: { classes } })`",
+          "- Run: `RunScript({ script_uri: 'mcp-abap://library/analysis/classes.js', args: { classes } })`",
         script:
-          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analytics/classes.js', args: { classes } })`",
+          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analysis/classes.js', args: { classes } })`",
       },
       lines: [
-        '- mcp-abap://library/analytics/classes.js: Reads classes, each structured; stores them in session resources and returns the URIs written, what each holds, and the next steps.',
+        '- mcp-abap://library/analysis/classes.js: Reads classes, each structured; stores them in session resources and returns the URIs written, what each holds, and the next steps.',
         '  args: classes: string[], name?: string',
         '  returns: { stored_in: string, resources, next, unread }',
       ],
     },
   },
   {
-    group: 'analytics',
+    group: 'analysis',
     set: 'core',
     name: 'corpus',
     header: {
@@ -742,7 +558,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: 'WriteResource' },
           { name: 'calls', text: '[GetSqlQuery]' },
           { name: 'set', text: 'core' },
-          { name: 'group', text: 'analytics' },
+          { name: 'group', text: 'analysis' },
         ],
       },
       calls: [
@@ -763,30 +579,30 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       callsWhenServed: ['GetSqlQuery'],
       runs: [],
       set: 'core',
-      group: 'analytics',
+      group: 'analysis',
     },
     pieces: {
-      uri: 'mcp-abap://library/analytics/corpus.js',
+      uri: 'mcp-abap://library/analysis/corpus.js',
       signature:
         'corpus(package?, objects?: {…}[], transport?, root?: {…}, development?, packages?: string[], transports?: string[], namespace?, depth?: integer, subpackages?: boolean, name?; give package, or objects, or transport, or root, or development) → { index_uri: string, overview_uri: string, candidates_uri: string, objects: integer, units: integer, written: integer, candidates: integer, gaps: integer, unread: integer, stored_in: string, resources, next } — Reads ABAP code unit by unit — from a root object, a package, a transport, a list of objects or a development; stores it in session resources and returns the URIs of the index, its overview and the dynamic-call candidates.',
-      bytes: 92381,
+      bytes: 92378,
       block:
-        "## corpus\n\nAnswers: what code does this package, this set of objects, this development (a transport\nrequest), or everything one report or object reaches hold — unit by unit. Use it before any analysis that reads code, so the code is read from\nSAP once and kept in resources.\n\n- **Scope**, one of five:\n  - `root` — **the way to start from a single report or object** (`{ type, name }`, `type` one of\n    `CLAS`, `INTF`, `PROG`, `FUGR`, or `FUNC` for a function module): the corpus reads the root,\n    then every object its code names statically — a function module's function group, the\n    program of `PERFORM … IN PROGRAM`, the program of `SUBMIT`, the classes and interfaces it calls\n    or uses, the program of a report's logical database — and so on, **inside the development to\n    the full closure, and exactly one step outside it**: an object outside the development is read\n    as its outline alone (its elements and the signatures its outline answers — what an edge to it\n    needs), marked a boundary, and nothing it uses is followed. `depth` (optional) stops it earlier.\n    The root's logical database belongs to the root: it is read whole with it (its units are\n    resources) and its own calls are followed one step, though it stays outside the development\n    (`in_development: false`).\n  - **A standard root** (no namespace: an SAP report or class) has no development of its own\n    unless `packages`, `namespace` or `development` give one: SAP's packages are no development\n    (a standard package such as a report's can hold hundreds of objects that call each other). So\n    the walk reads the root and its logical database whole, and what the root calls — function\n    groups, classes, programs, its own package's included — whole too (`called`, outside the\n    development), each not followed: what a called object calls is not read. What the logical\n    database calls is one step outside, as outlines. A report and its includes, its logical\n    database, and the code of what it calls: what explaining the report needs.\n  - **The development the walk stays in** (with `root`): `development`, the URI `development`\n    answered, or else `packages`, `transports` and `namespace` (each optional), computed here as\n    `development` computes them. An object is inside the development when its package is in the\n    package hierarchy, or when it is in one of the development's transport requests **and** in its\n    namespace (an object merely locked in a request with the development's is not). Each object is\n    read once; one that cannot be read is a gap and the walk goes on. A\n    call whose target is held in a variable is not followed: it stays a candidate. An `INCLUDE` is\n    read with its main program. The names of one hop are resolved together (core: one\n    `DescribeByList`; compact: one search per name, in parallel);\n  - `development` alone — **a development's own code**: the URI `development` answered; its own\n    objects of code are read, with its modifications and enhancements as below;\n  - `transport` — the objects of a transport request (or task). An entry for\n    a part of a class (a method, a section) reads the class; one for a function module, its\n    function group; an entry of another kind is named among the objects not read;\n  - `package` — a package's classes, interfaces, programs and function groups; with\n    `subpackages: true`, its subpackages' too;\n  - `objects` — a list of `{ type, name }`, `type` one of `CLAS`, `INTF`, `PROG`, `FUGR`.\n- **What a development changes in standard SAP** (with `root`, or `development` alone): a\n  standard object is never part of the development, but the change it made is.\n  - A **modification**: each standard include or program in the development's requests is read\n    once, and each block the Modification Assistant marked with a request that counts — in the\n    system, and the development's, as `development` checks it (a development URI's checks are\n    reused) — is a development unit, `<TYPE> <OBJECT> / modification <line>: <KIND> <request>`; the\n    rest of the object stays one step outside. A source marked only by another development's\n    requests is listed outside as `foreign-modification`, no code read; a mark of a request not in\n    the system is dropped. A standard object with no counted block — a change not marked, a\n    note's correction, a function module or method (their marks are not read) — is not the\n    development: it is counted in `dropped_requests`, one entry per request, not a gap.\n  - An **enhancement implementation** of the development's requests or package hierarchy:\n    - a source code plugin (`HOOK_IMPL`): read through the standard objects the walk reached one\n      step outside, else by its name (`GetEnhancementImpl`; on compact `HandlerGet`\n      `ENHANCEMENT_IMPLEMENTATION`), each a development unit\n      `ENHO <NAME> / enhancement <NAME>: full code`, linked to the object it hooks where that is\n      known (the hooked object, or ENHOBJ through the SQL read); one the hooked object's read gives\n      no source of is read by its name, and one no read answers is listed unread, a gap;\n    - a BAdI implementation (`BADI_IMPL`, through the SQL read): listed, linked to its\n      enhancement spot, with `implementation`, its implementing classes, each read as an object of\n      the development; without the SQL read its class is not known, and it is a gap;\n    - a class enhancement: listed unread, a gap `enhancement_unread` — no tool reads its code.\n  - The index marks them `kind: modification | foreign-modification | enhancement`, with\n    `changes`, the standard object they change (or the spot), and keeps `markers`, the marks'\n    counts, and `dropped_requests`.\n- **`name`** (optional) names the corpus; by default `<TYPE> <root> and what it reaches`,\n  `TRANSPORT <request>`, `DEVC <package>`, or the first object.\n- Example: `{ root: { type: 'PROG', name: 'ZMY_REPORT' } }`, or\n  `{ development: '<development_uri>' }`, or\n  `{ transport: 'DEVK900123' }`, or\n  `{ package: 'ZMY_PACKAGE' }`, or\n  `{ objects: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }, { type: 'PROG', name: 'ZMY_REPORT' }] }`.\n\nIt reads each object's outline, then all its units of code in one read: every method\nimplementation (a local class's too), event block, FORM and function module, whole. An event block\nthat holds an `INCLUDE` is read across it, piece by piece. A function group's `L<group>TOP` include,\nand a program's include named `…TOP`, is read too, as the object's `declarations` unit: its types,\nconstants and data. A program's logical database is read from its metadata.\n\nIt returns `{ index_uri, overview_uri, candidates_uri, objects, units, written, candidates, gaps,\nunread, resources, next }`: the URIs of the corpus index, of its overview and of the dynamic-call\ncandidates, counts, `resources` (the three, each with a line saying what it holds) and `next` (the\noverview and the root's own resource to read, `excerpt`, the graphs and `impact` with their\narguments ready). What it read, object by object and hop by hop, is not in the answer: it is in\nthe overview and the index.\n\nIt writes:\n\n- `<TYPE> <OBJECT> / <level> <PART>: full code` for each unit, `level` one of `method`, `event`,\n  `form`, `function`, `declarations` (a method of a local class is `<CLASS>=><METHOD>`; a repeated event block is\n  `<EVENT> (<n>)`), the unit's text as SAP holds it; `…: incomplete code` instead for an event\n  block read across an `INCLUDE` SAP did not answer, the gap in the index;\n- `<TYPE> <OBJECT> / object <OBJECT>: outline and units` for each object, as JSON: its elements,\n  the declarations the outline answers, and its units — each with its URI and description, its\n  level, part, whether it is complete and its segments (each piece's include and lines);\n- `<corpus> / dynamic call candidates`: JSON `{ corpus, candidates }`, each candidate the unit,\n  the line in the unit (and in its include), the statement and its kind — `CALL FUNCTION <var>`,\n  `CALL METHOD (…)`, `PERFORM (…) IN PROGRAM`, `SUBMIT (…)`, `CREATE OBJECT … TYPE (…)`: a call\n  whose target is known only at run time;\n- `<TYPE> <OBJECT> / object <OBJECT>: outline, outside the development` for each boundary object\n  (with `root`): its elements and declarations, no unit;\n- `<corpus> / corpus overview: the objects by role, each with the URI of its resource`, small, to\n  read first: JSON `{ corpus, index_uri, candidates_uri, roles, objects }`, each object `{ role,\n  object, uri, holds, includes? }` — `role` one of `root`, `logical database`, `own` (the\n  development's), `function group called`, `class called`, `interface called`, `program called`\n  (read whole with a standard root), `function group outside`, `class outside`, `interface\n  outside`, `program outside` (outlines), `object` (without `root`), `modification`, `foreign-modification`, `enhancement`;\n  `uri` its own resource (its outline and units, each unit with the URI of its full code); `holds`\n  one line (its units, or outline only, and the reference that reached it); `includes` the\n  includes its units are read from — so one object's code is one read of a known URI;\n- `<corpus> / corpus index`: JSON listing each object's resource with its URI and description, its\n  count of units, its **package**, its **hop** from the root (0 outside `root`), and\n  **`in_development`** and **`boundary`** — so the scope and the edge of the development can be\n  seen without reading a unit —, with `root` the `development` (its packages, namespace, requests\n  and the objects they carry), a program's `logical_database` (with\n  `logical_database_program`) (with `root` also the reference that reached it; the names no search\n  found, in `not_followed`; `by_depth`), the candidates' URI, the objects not read (a table, an\n  include, …) and the gaps (a unit, or an `INCLUDE` of one, SAP did not answer, with SAP's error;\n  with `root`, an object of the walk that could not be read). Every resource the corpus wrote is\n  reached from it: the objects' resources name their units.\n\n- URI: `mcp-abap://library/analytics/corpus.js`\n- Interface: `corpus(package?, objects?: {…}[], transport?, root?: {…}, development?, packages?: string[], transports?: string[], namespace?, depth?: integer, subpackages?: boolean, name?; give package, or objects, or transport, or root, or development) → { index_uri: string, overview_uri: string, candidates_uri: string, objects: integer, units: integer, written: integer, candidates: integer, gaps: integer, unread: integer, stored_in: string, resources, next } — Reads ABAP code unit by unit — from a root object, a package, a transport, a list of objects or a development; stores it in session resources and returns the URIs of the index, its overview and the dynamic-call candidates.`\n- What it does: Reads the ABAP code of a package, of a list of objects, or of everything a root object reaches by its static references, unit by unit into resources: the code of each method (a local class's too), event block, FORM and function module, a resource per object with its outline and the list of its units, the dynamic-call candidates, and an index of the objects.\n- Args:\n  - `package` (string, optional): With package: the package whose objects are read (the mode: give package, objects, transport, root or development).\n  - `objects` ({ type, name }[], optional): With objects: the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F).\n  - `transport` (string, optional): With transport: a transport request (or task): its objects are the corpus — one development. An entry for a part of a class reads the class; one for a function module, its function group.\n  - `root` ({ type, name }, optional): With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.\n  - `development` (string, optional): With development: the URI of a development (development.js's development_uri, or a corpus index with one). Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in — or a scope (packages, transports, namespace) in its place. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace.\n  - `packages` (string[], optional): With root and a scope: the development's packages, each with its subpackages (default the root's main package; none for a standard root).\n  - `transports` (string[], optional): With root and a scope: the development's transport requests (default those in the root's version history in the core script; the compact script takes none by default).\n  - `namespace` (string, optional): With root and a scope: the development's namespace (default the root's: /NS/, Z or Y; none for standard).\n  - `depth` (integer, optional): With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object (for a standard root: the root, its logical database and what the root calls, and what the logical database calls as outlines).\n  - `subpackages` (boolean, optional): With package: read its subpackages' objects too (default false).\n  - `name` (string, optional): The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object).\n- Give: package, or objects, or transport, or root, or development\n- Returns: The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.\n  - `index_uri` (string)\n  - `overview_uri` (string)\n  - `candidates_uri` (string)\n  - `objects` (integer)\n  - `units` (integer)\n  - `written` (integer)\n  - `candidates` (integer)\n  - `gaps` (integer)\n  - `unread` (integer)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `GetPackageContents`, `GetObjectOutline`, `GetSourcePart`, `GetProgram`, `GetInclude`, `ReadTransportObjects`, `DescribeByList`, `GetPackage`, `GetObjectVersions`, `GetEnhancements`, `GetEnhancementImpl`, `ReadResource`, `WriteResource`",
+        "## corpus\n\nAnswers: what code does this package, this set of objects, this development (a transport\nrequest), or everything one report or object reaches hold — unit by unit. Use it before any analysis that reads code, so the code is read from\nSAP once and kept in resources.\n\n- **Scope**, one of five:\n  - `root` — **the way to start from a single report or object** (`{ type, name }`, `type` one of\n    `CLAS`, `INTF`, `PROG`, `FUGR`, or `FUNC` for a function module): the corpus reads the root,\n    then every object its code names statically — a function module's function group, the\n    program of `PERFORM … IN PROGRAM`, the program of `SUBMIT`, the classes and interfaces it calls\n    or uses, the program of a report's logical database — and so on, **inside the development to\n    the full closure, and exactly one step outside it**: an object outside the development is read\n    as its outline alone (its elements and the signatures its outline answers — what an edge to it\n    needs), marked a boundary, and nothing it uses is followed. `depth` (optional) stops it earlier.\n    The root's logical database belongs to the root: it is read whole with it (its units are\n    resources) and its own calls are followed one step, though it stays outside the development\n    (`in_development: false`).\n  - **A standard root** (no namespace: an SAP report or class) has no development of its own\n    unless `packages`, `namespace` or `development` give one: SAP's packages are no development\n    (a standard package such as a report's can hold hundreds of objects that call each other). So\n    the walk reads the root and its logical database whole, and what the root calls — function\n    groups, classes, programs, its own package's included — whole too (`called`, outside the\n    development), each not followed: what a called object calls is not read. What the logical\n    database calls is one step outside, as outlines. A report and its includes, its logical\n    database, and the code of what it calls: what explaining the report needs.\n  - **The development the walk stays in** (with `root`): `development`, the URI `development`\n    answered, or else `packages`, `transports` and `namespace` (each optional), computed here as\n    `development` computes them. An object is inside the development when its package is in the\n    package hierarchy, or when it is in one of the development's transport requests **and** in its\n    namespace (an object merely locked in a request with the development's is not). Each object is\n    read once; one that cannot be read is a gap and the walk goes on. A\n    call whose target is held in a variable is not followed: it stays a candidate. An `INCLUDE` is\n    read with its main program. The names of one hop are resolved together (core: one\n    `DescribeByList`; compact: one search per name, in parallel);\n  - `development` alone — **a development's own code**: the URI `development` answered; its own\n    objects of code are read, with its modifications and enhancements as below;\n  - `transport` — the objects of a transport request (or task). An entry for\n    a part of a class (a method, a section) reads the class; one for a function module, its\n    function group; an entry of another kind is named among the objects not read;\n  - `package` — a package's classes, interfaces, programs and function groups; with\n    `subpackages: true`, its subpackages' too;\n  - `objects` — a list of `{ type, name }`, `type` one of `CLAS`, `INTF`, `PROG`, `FUGR`.\n- **What a development changes in standard SAP** (with `root`, or `development` alone): a\n  standard object is never part of the development, but the change it made is.\n  - A **modification**: each standard include or program in the development's requests is read\n    once, and each block the Modification Assistant marked with a request that counts — in the\n    system, and the development's, as `development` checks it (a development URI's checks are\n    reused) — is a development unit, `<TYPE> <OBJECT> / modification <line>: <KIND> <request>`; the\n    rest of the object stays one step outside. A source marked only by another development's\n    requests is listed outside as `foreign-modification`, no code read; a mark of a request not in\n    the system is dropped. A standard object with no counted block — a change not marked, a\n    note's correction, a function module or method (their marks are not read) — is not the\n    development: it is counted in `dropped_requests`, one entry per request, not a gap.\n  - An **enhancement implementation** of the development's requests or package hierarchy:\n    - a source code plugin (`HOOK_IMPL`): read through the standard objects the walk reached one\n      step outside, else by its name (`GetEnhancementImpl`; on compact `HandlerGet`\n      `ENHANCEMENT_IMPLEMENTATION`), each a development unit\n      `ENHO <NAME> / enhancement <NAME>: full code`, linked to the object it hooks where that is\n      known (the hooked object, or ENHOBJ through the SQL read); one the hooked object's read gives\n      no source of is read by its name, and one no read answers is listed unread, a gap;\n    - a BAdI implementation (`BADI_IMPL`, through the SQL read): listed, linked to its\n      enhancement spot, with `implementation`, its implementing classes, each read as an object of\n      the development; without the SQL read its class is not known, and it is a gap;\n    - a class enhancement: listed unread, a gap `enhancement_unread` — no tool reads its code.\n  - The index marks them `kind: modification | foreign-modification | enhancement`, with\n    `changes`, the standard object they change (or the spot), and keeps `markers`, the marks'\n    counts, and `dropped_requests`.\n- **`name`** (optional) names the corpus; by default `<TYPE> <root> and what it reaches`,\n  `TRANSPORT <request>`, `DEVC <package>`, or the first object.\n- Example: `{ root: { type: 'PROG', name: 'ZMY_REPORT' } }`, or\n  `{ development: '<development_uri>' }`, or\n  `{ transport: 'DEVK900123' }`, or\n  `{ package: 'ZMY_PACKAGE' }`, or\n  `{ objects: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }, { type: 'PROG', name: 'ZMY_REPORT' }] }`.\n\nIt reads each object's outline, then all its units of code in one read: every method\nimplementation (a local class's too), event block, FORM and function module, whole. An event block\nthat holds an `INCLUDE` is read across it, piece by piece. A function group's `L<group>TOP` include,\nand a program's include named `…TOP`, is read too, as the object's `declarations` unit: its types,\nconstants and data. A program's logical database is read from its metadata.\n\nIt returns `{ index_uri, overview_uri, candidates_uri, objects, units, written, candidates, gaps,\nunread, resources, next }`: the URIs of the corpus index, of its overview and of the dynamic-call\ncandidates, counts, `resources` (the three, each with a line saying what it holds) and `next` (the\noverview and the root's own resource to read, `excerpt`, the graphs and `impact` with their\narguments ready). What it read, object by object and hop by hop, is not in the answer: it is in\nthe overview and the index.\n\nIt writes:\n\n- `<TYPE> <OBJECT> / <level> <PART>: full code` for each unit, `level` one of `method`, `event`,\n  `form`, `function`, `declarations` (a method of a local class is `<CLASS>=><METHOD>`; a repeated event block is\n  `<EVENT> (<n>)`), the unit's text as SAP holds it; `…: incomplete code` instead for an event\n  block read across an `INCLUDE` SAP did not answer, the gap in the index;\n- `<TYPE> <OBJECT> / object <OBJECT>: outline and units` for each object, as JSON: its elements,\n  the declarations the outline answers, and its units — each with its URI and description, its\n  level, part, whether it is complete and its segments (each piece's include and lines);\n- `<corpus> / dynamic call candidates`: JSON `{ corpus, candidates }`, each candidate the unit,\n  the line in the unit (and in its include), the statement and its kind — `CALL FUNCTION <var>`,\n  `CALL METHOD (…)`, `PERFORM (…) IN PROGRAM`, `SUBMIT (…)`, `CREATE OBJECT … TYPE (…)`: a call\n  whose target is known only at run time;\n- `<TYPE> <OBJECT> / object <OBJECT>: outline, outside the development` for each boundary object\n  (with `root`): its elements and declarations, no unit;\n- `<corpus> / corpus overview: the objects by role, each with the URI of its resource`, small, to\n  read first: JSON `{ corpus, index_uri, candidates_uri, roles, objects }`, each object `{ role,\n  object, uri, holds, includes? }` — `role` one of `root`, `logical database`, `own` (the\n  development's), `function group called`, `class called`, `interface called`, `program called`\n  (read whole with a standard root), `function group outside`, `class outside`, `interface\n  outside`, `program outside` (outlines), `object` (without `root`), `modification`, `foreign-modification`, `enhancement`;\n  `uri` its own resource (its outline and units, each unit with the URI of its full code); `holds`\n  one line (its units, or outline only, and the reference that reached it); `includes` the\n  includes its units are read from — so one object's code is one read of a known URI;\n- `<corpus> / corpus index`: JSON listing each object's resource with its URI and description, its\n  count of units, its **package**, its **hop** from the root (0 outside `root`), and\n  **`in_development`** and **`boundary`** — so the scope and the edge of the development can be\n  seen without reading a unit —, with `root` the `development` (its packages, namespace, requests\n  and the objects they carry), a program's `logical_database` (with\n  `logical_database_program`) (with `root` also the reference that reached it; the names no search\n  found, in `not_followed`; `by_depth`), the candidates' URI, the objects not read (a table, an\n  include, …) and the gaps (a unit, or an `INCLUDE` of one, SAP did not answer, with SAP's error;\n  with `root`, an object of the walk that could not be read). Every resource the corpus wrote is\n  reached from it: the objects' resources name their units.\n\n- URI: `mcp-abap://library/analysis/corpus.js`\n- Interface: `corpus(package?, objects?: {…}[], transport?, root?: {…}, development?, packages?: string[], transports?: string[], namespace?, depth?: integer, subpackages?: boolean, name?; give package, or objects, or transport, or root, or development) → { index_uri: string, overview_uri: string, candidates_uri: string, objects: integer, units: integer, written: integer, candidates: integer, gaps: integer, unread: integer, stored_in: string, resources, next } — Reads ABAP code unit by unit — from a root object, a package, a transport, a list of objects or a development; stores it in session resources and returns the URIs of the index, its overview and the dynamic-call candidates.`\n- What it does: Reads the ABAP code of a package, of a list of objects, or of everything a root object reaches by its static references, unit by unit into resources: the code of each method (a local class's too), event block, FORM and function module, a resource per object with its outline and the list of its units, the dynamic-call candidates, and an index of the objects.\n- Args:\n  - `package` (string, optional): With package: the package whose objects are read (the mode: give package, objects, transport, root or development).\n  - `objects` ({ type, name }[], optional): With objects: the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F).\n  - `transport` (string, optional): With transport: a transport request (or task): its objects are the corpus — one development. An entry for a part of a class reads the class; one for a function module, its function group.\n  - `root` ({ type, name }, optional): With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.\n  - `development` (string, optional): With development: the URI of a development (development.js's development_uri, or a corpus index with one). Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in — or a scope (packages, transports, namespace) in its place. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace.\n  - `packages` (string[], optional): With root and a scope: the development's packages, each with its subpackages (default the root's main package; none for a standard root).\n  - `transports` (string[], optional): With root and a scope: the development's transport requests (default those in the root's version history in the core script; the compact script takes none by default).\n  - `namespace` (string, optional): With root and a scope: the development's namespace (default the root's: /NS/, Z or Y; none for standard).\n  - `depth` (integer, optional): With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object (for a standard root: the root, its logical database and what the root calls, and what the logical database calls as outlines).\n  - `subpackages` (boolean, optional): With package: read its subpackages' objects too (default false).\n  - `name` (string, optional): The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object).\n- Give: package, or objects, or transport, or root, or development\n- Returns: The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.\n  - `index_uri` (string)\n  - `overview_uri` (string)\n  - `candidates_uri` (string)\n  - `objects` (integer)\n  - `units` (integer)\n  - `written` (integer)\n  - `candidates` (integer)\n  - `gaps` (integer)\n  - `unread` (integer)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `GetPackageContents`, `GetObjectOutline`, `GetSourcePart`, `GetProgram`, `GetInclude`, `ReadTransportObjects`, `DescribeByList`, `GetPackage`, `GetObjectVersions`, `GetEnhancements`, `GetEnhancementImpl`, `ReadResource`, `WriteResource`",
       run: {
         model:
-          "- Run: `RunScript({ script_uri: 'mcp-abap://library/analytics/corpus.js', args: { package } })`",
+          "- Run: `RunScript({ script_uri: 'mcp-abap://library/analysis/corpus.js', args: { package } })`",
         script:
-          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analytics/corpus.js', args: { package } })`",
+          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analysis/corpus.js', args: { package } })`",
       },
       lines: [
-        '- mcp-abap://library/analytics/corpus.js: Reads ABAP code unit by unit — from a root object, a package, a transport, a list of objects or a development; stores it in session resources and returns the URIs of the index, its overview and the dynamic-call candidates.',
+        '- mcp-abap://library/analysis/corpus.js: Reads ABAP code unit by unit — from a root object, a package, a transport, a list of objects or a development; stores it in session resources and returns the URIs of the index, its overview and the dynamic-call candidates.',
         '  args: package?: string (with package), objects?: { type: string, name: string }[] (with objects), transport?: string (with transport), root?: { type: string, name: string } (with root), development?: string (with development), packages?: string[] (with root and a scope), transports?: string[] (with root and a scope), namespace?: string (with root and a scope), depth?: integer (with root), subpackages?: boolean (with package), name?: string; give package, or objects, or transport, or root, or development',
         '  returns: { index_uri: string, overview_uri: string, candidates_uri: string, objects: integer, units: integer, written: integer, candidates: integer, gaps: integer, unread: integer, stored_in: string, resources, next }',
       ],
     },
   },
   {
-    group: 'analytics',
+    group: 'analysis',
     set: 'core',
     name: 'dependency-graph',
     header: {
@@ -882,37 +698,37 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: 'ReadResource' },
           { name: 'calls', text: 'WriteResource' },
           { name: 'set', text: 'core' },
-          { name: 'group', text: 'analytics' },
+          { name: 'group', text: 'analysis' },
         ],
       },
       calls: [{ tool: 'ReadResource' }, { tool: 'WriteResource' }],
       callsWhenServed: [],
       runs: [],
       set: 'core',
-      group: 'analytics',
+      group: 'analysis',
     },
     pieces: {
-      uri: 'mcp-abap://library/analytics/dependency-graph.js',
+      uri: 'mcp-abap://library/analysis/dependency-graph.js',
       signature:
         'dependency-graph(index: string, development?: string) → { graph_uri: string, nodes: integer, edges: integer, stored_in: string, resources, next } — Builds the dependency graph of a corpus: which object uses which; stores it in a session resource and returns its URI, with counts.',
-      bytes: 20879,
+      bytes: 20876,
       block:
-        "## dependency-graph\n\nAnswers: which object uses which, among the corpus's objects and towards the objects they name.\nUse it for impact and order: what a change of an object may touch, what to read or transport\ntogether.\n\n- **`index`**: the URI of a corpus index.\n- **`development`** (optional): a development URI; each node is then marked `in_development` by\n  that development rather than by the index (a modification or an enhancement keeps the corpus's\n  mark), and the graph keeps it.\n- Example: `{ index: '<index_uri>' }`, or `{ index: '<index_uri>', development: '<development_uri>' }`.\n\nThe edges come from the code of the units and the outline's declarations: static method calls and\nattributes (`ZCL_X=>`), `NEW`, `CAST`, `CREATE OBJECT … TYPE`, `TYPE REF TO`, `CALL FUNCTION` with a\nliteral name, `SUBMIT`, `PERFORM … IN PROGRAM`, `INCLUDE`, `INHERITING FROM`, `INTERFACES` — each\nmember of a chain (`CALL FUNCTION: a, b.`) and each expression inside a string template. A name\nreaches only an object of a type its statement allows (`SUBMIT` a program, `INTERFACES` an\ninterface, `ZCL_X=>` a class or an interface). A local class's name is no class edge, and hides no\nprogram or function of that name. The dynamic part of a call — a name held in a variable,\n`(lv_name)` — is no edge; the statement's other names are. An enhancement implementation has an edge\n`enhancement` to what it changes, and a BAdI implementation an edge `implementation` to each of\nits classes.\n\nIt returns `{ graph_uri, nodes, edges }`: the URI of the graph and its counts.\n\nIt writes `<corpus> / dependency graph`: JSON `{ corpus, index_uri, nodes, edges,\nincomplete_units }` — `incomplete_units` the units the corpus could not read whole, read as far as\nthey go. A node is\n`{ id, type, name, in_corpus }` (`id` `<TYPE> <NAME>`, or the name alone where the code does not\ntell a class from an interface); an edge is `{ from, to, kinds, sites }`, each site a unit and its\nline.\n\n- URI: `mcp-abap://library/analytics/dependency-graph.js`\n- Interface: `dependency-graph(index: string, development?: string) → { graph_uri: string, nodes: integer, edges: integer, stored_in: string, resources, next } — Builds the dependency graph of a corpus: which object uses which; stores it in a session resource and returns its URI, with counts.`\n- What it does: Builds the dependency graph of a corpus: which object uses which, read from the code of its units and the declarations of its outlines — static method calls and attributes, NEW, CAST, CREATE OBJECT … TYPE, TYPE REF TO, CALL FUNCTION with a literal name, SUBMIT, PERFORM … IN PROGRAM, INCLUDE, INHERITING FROM and INTERFACES. A target held in a variable (a dynamic call) is no edge.\n- Args:\n  - `index` (string): The URI of the corpus index the corpus script answered (index_uri).\n  - `development` (string, optional): The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.\n- Returns: The URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units }; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.\n  - `graph_uri` (string)\n  - `nodes` (integer)\n  - `edges` (integer)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `ReadResource`, `WriteResource`",
+        "## dependency-graph\n\nAnswers: which object uses which, among the corpus's objects and towards the objects they name.\nUse it for impact and order: what a change of an object may touch, what to read or transport\ntogether.\n\n- **`index`**: the URI of a corpus index.\n- **`development`** (optional): a development URI; each node is then marked `in_development` by\n  that development rather than by the index (a modification or an enhancement keeps the corpus's\n  mark), and the graph keeps it.\n- Example: `{ index: '<index_uri>' }`, or `{ index: '<index_uri>', development: '<development_uri>' }`.\n\nThe edges come from the code of the units and the outline's declarations: static method calls and\nattributes (`ZCL_X=>`), `NEW`, `CAST`, `CREATE OBJECT … TYPE`, `TYPE REF TO`, `CALL FUNCTION` with a\nliteral name, `SUBMIT`, `PERFORM … IN PROGRAM`, `INCLUDE`, `INHERITING FROM`, `INTERFACES` — each\nmember of a chain (`CALL FUNCTION: a, b.`) and each expression inside a string template. A name\nreaches only an object of a type its statement allows (`SUBMIT` a program, `INTERFACES` an\ninterface, `ZCL_X=>` a class or an interface). A local class's name is no class edge, and hides no\nprogram or function of that name. The dynamic part of a call — a name held in a variable,\n`(lv_name)` — is no edge; the statement's other names are. An enhancement implementation has an edge\n`enhancement` to what it changes, and a BAdI implementation an edge `implementation` to each of\nits classes.\n\nIt returns `{ graph_uri, nodes, edges }`: the URI of the graph and its counts.\n\nIt writes `<corpus> / dependency graph`: JSON `{ corpus, index_uri, nodes, edges,\nincomplete_units }` — `incomplete_units` the units the corpus could not read whole, read as far as\nthey go. A node is\n`{ id, type, name, in_corpus }` (`id` `<TYPE> <NAME>`, or the name alone where the code does not\ntell a class from an interface); an edge is `{ from, to, kinds, sites }`, each site a unit and its\nline.\n\n- URI: `mcp-abap://library/analysis/dependency-graph.js`\n- Interface: `dependency-graph(index: string, development?: string) → { graph_uri: string, nodes: integer, edges: integer, stored_in: string, resources, next } — Builds the dependency graph of a corpus: which object uses which; stores it in a session resource and returns its URI, with counts.`\n- What it does: Builds the dependency graph of a corpus: which object uses which, read from the code of its units and the declarations of its outlines — static method calls and attributes, NEW, CAST, CREATE OBJECT … TYPE, TYPE REF TO, CALL FUNCTION with a literal name, SUBMIT, PERFORM … IN PROGRAM, INCLUDE, INHERITING FROM and INTERFACES. A target held in a variable (a dynamic call) is no edge.\n- Args:\n  - `index` (string): The URI of the corpus index the corpus script answered (index_uri).\n  - `development` (string, optional): The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.\n- Returns: The URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units }; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.\n  - `graph_uri` (string)\n  - `nodes` (integer)\n  - `edges` (integer)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `ReadResource`, `WriteResource`",
       run: {
         model:
-          "- Run: `RunScript({ script_uri: 'mcp-abap://library/analytics/dependency-graph.js', args: { index } })`",
+          "- Run: `RunScript({ script_uri: 'mcp-abap://library/analysis/dependency-graph.js', args: { index } })`",
         script:
-          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analytics/dependency-graph.js', args: { index } })`",
+          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analysis/dependency-graph.js', args: { index } })`",
       },
       lines: [
-        '- mcp-abap://library/analytics/dependency-graph.js: Builds the dependency graph of a corpus: which object uses which; stores it in a session resource and returns its URI, with counts.',
+        '- mcp-abap://library/analysis/dependency-graph.js: Builds the dependency graph of a corpus: which object uses which; stores it in a session resource and returns its URI, with counts.',
         '  args: index: string, development?: string',
         '  returns: { graph_uri: string, nodes: integer, edges: integer, stored_in: string, resources, next }',
       ],
     },
   },
   {
-    group: 'analytics',
+    group: 'analysis',
     set: 'core',
     name: 'development',
     header: {
@@ -1080,7 +896,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: 'WriteResource' },
           { name: 'calls', text: '[GetSqlQuery]' },
           { name: 'set', text: 'core' },
-          { name: 'group', text: 'analytics' },
+          { name: 'group', text: 'analysis' },
         ],
       },
       calls: [
@@ -1096,30 +912,214 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       callsWhenServed: ['GetSqlQuery'],
       runs: [],
       set: 'core',
-      group: 'analytics',
+      group: 'analysis',
     },
     pieces: {
-      uri: 'mcp-abap://library/analytics/development.js',
+      uri: 'mcp-abap://library/analysis/development.js',
       signature:
         'development(root?: {…}, packages?: string[], transports?: string[], namespace?, name?; give root, or packages) → { development_uri: string, members, boundary: integer, markers, dropped_requests: integer, gaps: integer, stored_in: string, resources, next } — Computes a development (packages, namespace, transports, members) from a root or packages; stores it in a session resource, returns its URI.',
-      bytes: 37957,
+      bytes: 37954,
       block:
-        "## development\n\nAnswers: what one development is — its packages, namespace and transport requests, and its\nmembers — written to one resource, `<name> / development`. Use it first when the analysis is of a\ndevelopment: `corpus` and `impact` take its URI as `development`.\n\n- **Around**, one or both: `root` (`{ type, name }`, as the corpus takes it) and `packages`; with\n  `transports` and `namespace` (each optional). By default the packages are the root's main package\n  (the top package above the root's package, below its structure package) with all subpackages,\n  the requests those of the root's version history (the core script; the compact script takes none\n  by default — give them as `transports`), the namespace the root's (`/NS/`, `Z`, `Y`; standard SAP has none). A standard\n  root (no namespace) has no package by default either: SAP's packages are no development, so\n  without `packages` its development has no member.\n- **Members**, each with its kind and the requests that list it:\n  - `own` — an object of the package hierarchy (one read of the packages' contents), or one of the\n    requests in the namespace (an object merely locked with the development's is not);\n  - `enhancement` — an enhancement implementation among them. Where the server serves its SQL\n    read, each carries its tool (`HOOK_IMPL`, `BADI_IMPL`, `CLASENH`, …, from ENHHEADER), the\n    objects it names (ENHOBJ), its BAdIs with their implementing classes (BADI_IMPL) and what it\n    changes (`changes`: the object it hooks, else its enhancement spot); a class enhancement is a\n    gap `enhancement_unread`, as no tool reads its code. Without the SQL read, which ones are\n    class enhancements is a gap of its own;\n  - `modification` — a standard include or program of its requests, with each block the\n    Modification Assistant marked (`*{ INSERT|REPLACE|DELETE <request> <n>` … `*}`, read by plain\n    code): its kind, lines and request.\n- **A mark counts only when its request is in the system and is the development's** (one of its\n  requests, or a task of one). A mark of a request not in the system is a trace of a patch and is\n  dropped; a mark of another development's request is dropped from the members and listed at the\n  boundary as `foreign-modification`. The requests are checked once: one SQL read of E070\n  (`trkorr IN (…)`) where the server serves it, else one read of each request over the session\n  keys (that way a task is not known as its request's). `markers` counts the marks found, counted,\n  and dropped by each rule, and names the way they were checked.\n- **A patch is not the development.** A standard object of its requests (outside the namespace)\n  with no counted modification — a note's correction, say — is neither a member nor a gap. Each\n  request with such objects is one entry of `dropped_requests`: the request, how many of its\n  standard objects there are and were dropped, whether all were, and why (`no_marks`,\n  `patch_marks`, `foreign_marks`, `marks_not_read` for any entry but an include or a program,\n  `read_failed`).\n- **`name`** (optional) names the development; by default the root, else `DEVC <first package>`.\n- Example: `{ root: { type: 'PROG', name: 'ZMY_REPORT' } }`, or\n  `{ packages: ['ZMY_PACKAGE'], transports: ['DEVK900123'] }`.\n\nThe resource is JSON `{ name, development, members, boundary, markers, dropped_requests,\nrequests_checked, request_entries, gaps }`; the answer is its URI and its counts. Give the URI as\n`development` to any script below that takes one.\n\n- URI: `mcp-abap://library/analytics/development.js`\n- Interface: `development(root?: {…}, packages?: string[], transports?: string[], namespace?, name?; give root, or packages) → { development_uri: string, members, boundary: integer, markers, dropped_requests: integer, gaps: integer, stored_in: string, resources, next } — Computes a development (packages, namespace, transports, members) from a root or packages; stores it in a session resource, returns its URI.`\n- What it does: Computes a development and writes it as a resource: its packages, namespace and transport requests, and its members — its own objects, its enhancement implementations, and the standard sources it modifies, each modification a block the Modification Assistant marked with one of its requests. A mark whose request is not in the system (a trace of a patch) is dropped; one of a request in the system that is not the development's is listed at the boundary as a foreign modification.\n- Args:\n  - `root` ({ type, name }, optional): With root: the object the development is around, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module); give this or packages.\n  - `packages` (string[], optional): With packages (or beside root): the development's packages, each with its subpackages (default the root's main package; none for a standard root: SAP's packages are no development).\n  - `transports` (string[], optional): The development's transport requests (default those in the root's version history in the core script; the compact script takes none by default).\n  - `namespace` (string, optional): The development's namespace (default the root's: /NS/, Z or Y; none for standard).\n  - `name` (string, optional): The development's name, which starts its resource's description (default the root, else the first package).\n- Give: root, or packages\n- Returns: The URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, gaps }; give its URI to corpus, impact or a graph as development. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.\n  - `development_uri` (string)\n  - `members` (object)\n  - `boundary` (integer)\n  - `markers` (object)\n  - `dropped_requests` (integer)\n  - `gaps` (integer)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `GetPackageContents`, `GetPackage`, `ReadTransportObjects`, `DescribeByList`, `GetObjectVersions`, `GetProgram`, `GetInclude`, `WriteResource`",
+        "## development\n\nAnswers: what one development is — its packages, namespace and transport requests, and its\nmembers — written to one resource, `<name> / development`. Use it first when the analysis is of a\ndevelopment: `corpus` and `impact` take its URI as `development`.\n\n- **Around**, one or both: `root` (`{ type, name }`, as the corpus takes it) and `packages`; with\n  `transports` and `namespace` (each optional). By default the packages are the root's main package\n  (the top package above the root's package, below its structure package) with all subpackages,\n  the requests those of the root's version history (the core script; the compact script takes none\n  by default — give them as `transports`), the namespace the root's (`/NS/`, `Z`, `Y`; standard SAP has none). A standard\n  root (no namespace) has no package by default either: SAP's packages are no development, so\n  without `packages` its development has no member.\n- **Members**, each with its kind and the requests that list it:\n  - `own` — an object of the package hierarchy (one read of the packages' contents), or one of the\n    requests in the namespace (an object merely locked with the development's is not);\n  - `enhancement` — an enhancement implementation among them. Where the server serves its SQL\n    read, each carries its tool (`HOOK_IMPL`, `BADI_IMPL`, `CLASENH`, …, from ENHHEADER), the\n    objects it names (ENHOBJ), its BAdIs with their implementing classes (BADI_IMPL) and what it\n    changes (`changes`: the object it hooks, else its enhancement spot); a class enhancement is a\n    gap `enhancement_unread`, as no tool reads its code. Without the SQL read, which ones are\n    class enhancements is a gap of its own;\n  - `modification` — a standard include or program of its requests, with each block the\n    Modification Assistant marked (`*{ INSERT|REPLACE|DELETE <request> <n>` … `*}`, read by plain\n    code): its kind, lines and request.\n- **A mark counts only when its request is in the system and is the development's** (one of its\n  requests, or a task of one). A mark of a request not in the system is a trace of a patch and is\n  dropped; a mark of another development's request is dropped from the members and listed at the\n  boundary as `foreign-modification`. The requests are checked once: one SQL read of E070\n  (`trkorr IN (…)`) where the server serves it, else one read of each request over the session\n  keys (that way a task is not known as its request's). `markers` counts the marks found, counted,\n  and dropped by each rule, and names the way they were checked.\n- **A patch is not the development.** A standard object of its requests (outside the namespace)\n  with no counted modification — a note's correction, say — is neither a member nor a gap. Each\n  request with such objects is one entry of `dropped_requests`: the request, how many of its\n  standard objects there are and were dropped, whether all were, and why (`no_marks`,\n  `patch_marks`, `foreign_marks`, `marks_not_read` for any entry but an include or a program,\n  `read_failed`).\n- **`name`** (optional) names the development; by default the root, else `DEVC <first package>`.\n- Example: `{ root: { type: 'PROG', name: 'ZMY_REPORT' } }`, or\n  `{ packages: ['ZMY_PACKAGE'], transports: ['DEVK900123'] }`.\n\nThe resource is JSON `{ name, development, members, boundary, markers, dropped_requests,\nrequests_checked, request_entries, gaps }`; the answer is its URI and its counts. Give the URI as\n`development` to any script below that takes one.\n\n- URI: `mcp-abap://library/analysis/development.js`\n- Interface: `development(root?: {…}, packages?: string[], transports?: string[], namespace?, name?; give root, or packages) → { development_uri: string, members, boundary: integer, markers, dropped_requests: integer, gaps: integer, stored_in: string, resources, next } — Computes a development (packages, namespace, transports, members) from a root or packages; stores it in a session resource, returns its URI.`\n- What it does: Computes a development and writes it as a resource: its packages, namespace and transport requests, and its members — its own objects, its enhancement implementations, and the standard sources it modifies, each modification a block the Modification Assistant marked with one of its requests. A mark whose request is not in the system (a trace of a patch) is dropped; one of a request in the system that is not the development's is listed at the boundary as a foreign modification.\n- Args:\n  - `root` ({ type, name }, optional): With root: the object the development is around, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module); give this or packages.\n  - `packages` (string[], optional): With packages (or beside root): the development's packages, each with its subpackages (default the root's main package; none for a standard root: SAP's packages are no development).\n  - `transports` (string[], optional): The development's transport requests (default those in the root's version history in the core script; the compact script takes none by default).\n  - `namespace` (string, optional): The development's namespace (default the root's: /NS/, Z or Y; none for standard).\n  - `name` (string, optional): The development's name, which starts its resource's description (default the root, else the first package).\n- Give: root, or packages\n- Returns: The URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, gaps }; give its URI to corpus, impact or a graph as development. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.\n  - `development_uri` (string)\n  - `members` (object)\n  - `boundary` (integer)\n  - `markers` (object)\n  - `dropped_requests` (integer)\n  - `gaps` (integer)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `GetPackageContents`, `GetPackage`, `ReadTransportObjects`, `DescribeByList`, `GetObjectVersions`, `GetProgram`, `GetInclude`, `WriteResource`",
       run: {
         model:
-          "- Run: `RunScript({ script_uri: 'mcp-abap://library/analytics/development.js', args: { root } })`",
+          "- Run: `RunScript({ script_uri: 'mcp-abap://library/analysis/development.js', args: { root } })`",
         script:
-          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analytics/development.js', args: { root } })`",
+          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analysis/development.js', args: { root } })`",
       },
       lines: [
-        '- mcp-abap://library/analytics/development.js: Computes a development (packages, namespace, transports, members) from a root or packages; stores it in a session resource, returns its URI.',
+        '- mcp-abap://library/analysis/development.js: Computes a development (packages, namespace, transports, members) from a root or packages; stores it in a session resource, returns its URI.',
         '  args: root?: { type: string, name: string } (with root), packages?: string[] (with packages (or beside root)), transports?: string[], namespace?: string, name?: string; give root, or packages',
         '  returns: { development_uri: string, members, boundary: integer, markers, dropped_requests: integer, gaps: integer, stored_in: string, resources, next }',
       ],
     },
   },
   {
-    group: 'analytics',
+    group: 'analysis',
+    set: 'core',
+    name: 'examine-change',
+    header: {
+      script: {
+        name: 'examine-change',
+        description:
+          'Assesses a change from a root and its corpus, or lists direct users for given targets; stores the record of its runs in a session resource.',
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'root',
+              schema: {
+                types: ['object'],
+                properties: [
+                  { name: 'type', schema: { types: ['string'] } },
+                  { name: 'name', schema: { types: ['string'] } },
+                ],
+                required: ['type', 'name'],
+                description:
+                  "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.",
+              },
+            },
+            {
+              name: 'depth',
+              schema: {
+                types: ['integer'],
+                description:
+                  'At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).',
+              },
+            },
+            {
+              name: 'targets',
+              schema: {
+                types: ['array'],
+                items: {
+                  types: ['object'],
+                  properties: [
+                    { name: 'type', schema: { types: ['string'] } },
+                    { name: 'name', schema: { types: ['string'] } },
+                  ],
+                  required: ['type', 'name'],
+                },
+                description:
+                  'With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).',
+              },
+            },
+          ],
+          anyOf: [{ required: ['root'] }, { required: ['targets'] }],
+          description:
+            'Give root for a change assessment or targets to list their direct users only.',
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            'Give root for a change assessment or targets to list their direct users only.',
+          properties: {
+            root: {
+              type: 'object',
+              properties: {
+                type: { type: 'string' },
+                name: { type: 'string' },
+              },
+              required: ['type', 'name'],
+              description:
+                "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.",
+            },
+            depth: {
+              type: 'integer',
+              description:
+                'At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).',
+            },
+            targets: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  type: { type: 'string' },
+                  name: { type: 'string' },
+                },
+                required: ['type', 'name'],
+              },
+              description:
+                'With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).',
+            },
+          },
+          anyOf: [{ required: ['root'] }, { required: ['targets'] }],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            { name: 'index_uri', schema: { types: ['string'] } },
+            { name: 'overview_uri', schema: { types: ['string'] } },
+            { name: 'candidates_uri', schema: { types: ['string'] } },
+            { name: 'graph_uri', schema: { types: ['string'] } },
+            { name: 'runs', schema: { types: ['integer'] } },
+            { name: 'counts', schema: { types: ['object'] } },
+            { name: 'runs_uri', schema: { types: ['string'] } },
+            { name: 'system', schema: { types: ['string'] } },
+            { name: 'stored_in', schema: { types: ['string'] } },
+            { name: 'resources', schema: { types: ['array'] } },
+            { name: 'next', schema: { types: ['array'] } },
+          ],
+          required: [
+            'graph_uri',
+            'runs',
+            'counts',
+            'runs_uri',
+            'stored_in',
+            'resources',
+            'next',
+          ],
+          description:
+            "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the reverse dependency graph (impact) —, runs (how many it made), counts (each run's counts by script) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the reverse graph and the corpus overview to read, excerpt with the index filled in.",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the reverse dependency graph (impact) —, runs (how many it made), counts (each run's counts by script) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the reverse graph and the corpus overview to read, excerpt with the index filled in.",
+          properties: {
+            index_uri: { type: 'string' },
+            overview_uri: { type: 'string' },
+            candidates_uri: { type: 'string' },
+            graph_uri: { type: 'string' },
+            runs: { type: 'integer' },
+            counts: { type: 'object' },
+            runs_uri: { type: 'string' },
+            system: { type: 'string' },
+            stored_in: { type: 'string' },
+            resources: { type: 'array' },
+            next: { type: 'array' },
+          },
+          required: [
+            'graph_uri',
+            'runs',
+            'counts',
+            'runs_uri',
+            'stored_in',
+            'resources',
+            'next',
+          ],
+        },
+        tags: [
+          { name: 'calls', text: 'RunScript' },
+          { name: 'calls', text: 'ReadResource' },
+          { name: 'calls', text: 'WriteResource' },
+          { name: 'runs', text: 'analysis/corpus' },
+          { name: 'runs', text: 'analysis/impact' },
+          { name: 'set', text: 'core' },
+          { name: 'group', text: 'analysis' },
+        ],
+      },
+      calls: [
+        { tool: 'RunScript' },
+        { tool: 'ReadResource' },
+        { tool: 'WriteResource' },
+      ],
+      callsWhenServed: [],
+      runs: ['analysis/corpus', 'analysis/impact'],
+      set: 'core',
+      group: 'analysis',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/analysis/examine-change.js',
+      signature:
+        'examine-change(root?: { type, name }, depth?: integer, targets?: { type, name }[]; give root, or targets) → { index_uri: string, overview_uri: string, candidates_uri: string, graph_uri: string, runs: integer, counts, runs_uri: string, system: string, stored_in: string, resources, next } — Assesses a change from a root and its corpus, or lists direct users for given targets; stores the record of its runs in a session resource.',
+      bytes: 9601,
+      block:
+        "## examine-change\n\nGive `root` and optionally `depth` to run `corpus` on an object, then run `impact` on\nits index. Read the reverse graph first and use `excerpt` on the index for evidence.\n\nFor a list of direct users, give `targets`. The script runs `impact` directly with\n`depth: 1`. The graph records each usage with its include, line and statement.\n\nBoth branches return the reverse graph URI (`graph_uri`), counts and `runs_uri`.\nThe root branch also returns the corpus URIs.\n\n- URI: `mcp-abap://library/analysis/examine-change.js`\n- Interface: `examine-change(root?: { type, name }, depth?: integer, targets?: { type, name }[]; give root, or targets) → { index_uri: string, overview_uri: string, candidates_uri: string, graph_uri: string, runs: integer, counts, runs_uri: string, system: string, stored_in: string, resources, next } — Assesses a change from a root and its corpus, or lists direct users for given targets; stores the record of its runs in a session resource.`\n- What it does: Give root for a change assessment or targets to list their direct users only.\n- Args:\n  - `root` ({ type, name }, optional): With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.\n  - `depth` (integer, optional): At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).\n  - `targets` ({ type, name }[], optional): With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).\n- Give: root, or targets\n- Returns: The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the reverse dependency graph (impact) —, runs (how many it made), counts (each run's counts by script) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the reverse graph and the corpus overview to read, excerpt with the index filled in.\n  - `index_uri` (string, optional)\n  - `overview_uri` (string, optional)\n  - `candidates_uri` (string, optional)\n  - `graph_uri` (string)\n  - `runs` (integer)\n  - `counts` (object)\n  - `runs_uri` (string)\n  - `system` (string, optional)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `RunScript`, `ReadResource`, `WriteResource`",
+      run: {
+        model:
+          "- Run: `RunScript({ script_uri: 'mcp-abap://library/analysis/examine-change.js', args: { root } })`",
+        script:
+          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analysis/examine-change.js', args: { root } })`",
+      },
+      lines: [
+        '- mcp-abap://library/analysis/examine-change.js: Assesses a change from a root and its corpus, or lists direct users for given targets; stores the record of its runs in a session resource.',
+        '  args: root?: { type: string, name: string } (with root), depth?: integer, targets?: { type: string, name: string }[] (with targets); give root, or targets',
+        '  returns: { index_uri: string, overview_uri: string, candidates_uri: string, graph_uri: string, runs: integer, counts, runs_uri: string, system: string, stored_in: string, resources, next }',
+      ],
+    },
+  },
+  {
+    group: 'analysis',
     set: 'core',
     name: 'excerpt',
     header: {
@@ -1248,37 +1248,264 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: 'ReadResource' },
           { name: 'calls', text: 'WriteResource' },
           { name: 'set', text: 'core' },
-          { name: 'group', text: 'analytics' },
+          { name: 'group', text: 'analysis' },
         ],
       },
       calls: [{ tool: 'ReadResource' }, { tool: 'WriteResource' }],
       callsWhenServed: [],
       runs: [],
       set: 'core',
-      group: 'analytics',
+      group: 'analysis',
     },
     pieces: {
-      uri: 'mcp-abap://library/analytics/excerpt.js',
+      uri: 'mcp-abap://library/analysis/excerpt.js',
       signature:
         'excerpt(index: string, take: { unit?, include?, from?, to?, pattern? }[], format?: "json"|"lines") → { excerpts_uri: string, excerpts: integer, lines: integer, stored_in: string, resources, next } — Excerpts a corpus\'s stored code by unit, include, line range or text, from the stored resources alone; stores them in a session resource, returns its URI.',
-      bytes: 8828,
+      bytes: 8827,
       block:
-        "## excerpt\n\nAnswers: the evidence — the lines of code that show a point, each with its include and its line\nthere. Use it to quote code already read: it reads only the corpus's resources, never SAP again.\n\n- **`index`**: the URI of a corpus index.\n- **`take`**: a list, each `{ unit | include, from?, to?, pattern? }`:\n  - `unit` — a unit's id as the corpus names it (`CLAS ZCL_X / method RUN`); `from` and `to` are\n    lines of the unit;\n  - `include` — an include's name or URI; `from` and `to` are lines of the include;\n  - `pattern` — a text a line must hold, case ignored (plain text, never a pattern language). With\n    `pattern` and neither `unit` nor `include`, every unit of the corpus is searched: the search of\n    code already read.\n- **`format`** (optional): `json` (the default) or `lines` — plain text, the shortest to read or\n  quote: each excerpt a line `# <unit>`, then one line per line taken, `<INCLUDE>:<line> <text>`.\n- Example: `{ index: '<index_uri>', take: [{ unit: 'PROG ZMY_REPORT / event START-OF-SELECTION',\n  from: 1, to: 20 }, { pattern: 'BAPI_' }] }`, or with `format: 'lines'`.\n\nA unit's lines are mapped to their include and line through the unit's segments, so a line of an\nevent block read across an `INCLUDE` names the include it is in.\n\nIt returns `{ excerpts_uri, excerpts, lines }`: the URI of the excerpts and their counts.\n\nIt writes `<corpus> / excerpts`: JSON `{ corpus, index_uri, excerpts }`, each excerpt\n`{ take, unit, lines }` and each line `{ unit_line, include, include_line, text }`; with\n`format: 'lines'` the plain text instead.\n\n- URI: `mcp-abap://library/analytics/excerpt.js`\n- Interface: `excerpt(index: string, take: { unit?, include?, from?, to?, pattern? }[], format?: \"json\"|\"lines\") → { excerpts_uri: string, excerpts: integer, lines: integer, stored_in: string, resources, next } — Excerpts a corpus's stored code by unit, include, line range or text, from the stored resources alone; stores them in a session resource, returns its URI.`\n- What it does: Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read.\n- Args:\n  - `index` (string): The URI of the corpus index the corpus script answered (index_uri).\n  - `take` ({ unit?, include?, from?, to?, pattern? }[]): What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS <class> / method <method>`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored.\n  - `format` (\"json\"|\"lines\", optional): How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line `# <unit>` and then one line per line taken, `<INCLUDE>:<line> <text>` (`+<unit line> <text>` where no include is known), the shortest form to read or quote.\n- Returns: The URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }, or with format lines the plain text; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.\n  - `excerpts_uri` (string)\n  - `excerpts` (integer)\n  - `lines` (integer)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `ReadResource`, `WriteResource`",
+        "## excerpt\n\nAnswers: the evidence — the lines of code that show a point, each with its include and its line\nthere. Use it to quote code already read: it reads only the corpus's resources, never SAP again.\n\n- **`index`**: the URI of a corpus index.\n- **`take`**: a list, each `{ unit | include, from?, to?, pattern? }`:\n  - `unit` — a unit's id as the corpus names it (`CLAS ZCL_X / method RUN`); `from` and `to` are\n    lines of the unit;\n  - `include` — an include's name or URI; `from` and `to` are lines of the include;\n  - `pattern` — a text a line must hold, case ignored (plain text, never a pattern language). With\n    `pattern` and neither `unit` nor `include`, every unit of the corpus is searched: the search of\n    code already read.\n- **`format`** (optional): `json` (the default) or `lines` — plain text, the shortest to read or\n  quote: each excerpt a line `# <unit>`, then one line per line taken, `<INCLUDE>:<line> <text>`.\n- Example: `{ index: '<index_uri>', take: [{ unit: 'PROG ZMY_REPORT / event START-OF-SELECTION',\n  from: 1, to: 20 }, { pattern: 'BAPI_' }] }`, or with `format: 'lines'`.\n\nA unit's lines are mapped to their include and line through the unit's segments, so a line of an\nevent block read across an `INCLUDE` names the include it is in.\n\nIt returns `{ excerpts_uri, excerpts, lines }`: the URI of the excerpts and their counts.\n\nIt writes `<corpus> / excerpts`: JSON `{ corpus, index_uri, excerpts }`, each excerpt\n`{ take, unit, lines }` and each line `{ unit_line, include, include_line, text }`; with\n`format: 'lines'` the plain text instead.\n\n- URI: `mcp-abap://library/analysis/excerpt.js`\n- Interface: `excerpt(index: string, take: { unit?, include?, from?, to?, pattern? }[], format?: \"json\"|\"lines\") → { excerpts_uri: string, excerpts: integer, lines: integer, stored_in: string, resources, next } — Excerpts a corpus's stored code by unit, include, line range or text, from the stored resources alone; stores them in a session resource, returns its URI.`\n- What it does: Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read.\n- Args:\n  - `index` (string): The URI of the corpus index the corpus script answered (index_uri).\n  - `take` ({ unit?, include?, from?, to?, pattern? }[]): What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS <class> / method <method>`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored.\n  - `format` (\"json\"|\"lines\", optional): How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line `# <unit>` and then one line per line taken, `<INCLUDE>:<line> <text>` (`+<unit line> <text>` where no include is known), the shortest form to read or quote.\n- Returns: The URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }, or with format lines the plain text; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.\n  - `excerpts_uri` (string)\n  - `excerpts` (integer)\n  - `lines` (integer)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `ReadResource`, `WriteResource`",
       run: {
         model:
-          "- Run: `RunScript({ script_uri: 'mcp-abap://library/analytics/excerpt.js', args: { index, take } })`",
+          "- Run: `RunScript({ script_uri: 'mcp-abap://library/analysis/excerpt.js', args: { index, take } })`",
         script:
-          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analytics/excerpt.js', args: { index, take } })`",
+          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analysis/excerpt.js', args: { index, take } })`",
       },
       lines: [
-        "- mcp-abap://library/analytics/excerpt.js: Excerpts a corpus's stored code by unit, include, line range or text, from the stored resources alone; stores them in a session resource, returns its URI.",
+        "- mcp-abap://library/analysis/excerpt.js: Excerpts a corpus's stored code by unit, include, line range or text, from the stored resources alone; stores them in a session resource, returns its URI.",
         '  args: index: string, take: { unit?: string, include?: string, from?: integer, to?: integer, pattern?: string }[], format?: "json"|"lines"',
         '  returns: { excerpts_uri: string, excerpts: integer, lines: integer, stored_in: string, resources, next }',
       ],
     },
   },
   {
-    group: 'analytics',
+    group: 'analysis',
+    set: 'core',
+    name: 'explain-development',
+    header: {
+      script: {
+        name: 'explain-development',
+        description:
+          'Explains an object or documents packages or a transport in one run. Reads the corpus and both graphs; stores the record of its runs in a session resource and returns their URIs with counts.',
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'root',
+              schema: {
+                types: ['object'],
+                properties: [
+                  { name: 'type', schema: { types: ['string'] } },
+                  { name: 'name', schema: { types: ['string'] } },
+                ],
+                required: ['type', 'name'],
+                description:
+                  "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.",
+              },
+            },
+            {
+              name: 'packages',
+              schema: {
+                types: ['array'],
+                items: { types: ['string'] },
+                description:
+                  "The development's packages, each with its subpackages.",
+              },
+            },
+            {
+              name: 'transports',
+              schema: {
+                types: ['array'],
+                items: { types: ['string'] },
+                description:
+                  "The development's transport requests; none by default: give them to take in the standard sources the development modifies, which are counted only by a mark of one of its requests.",
+              },
+            },
+            {
+              name: 'transport',
+              schema: {
+                types: ['string'],
+                description:
+                  'One transport request whose objects to document, instead of a root or packages.',
+              },
+            },
+          ],
+          anyOf: [
+            { required: ['root'] },
+            { required: ['packages'] },
+            { required: ['transport'] },
+          ],
+          description:
+            'Give one scope: a root for a report, class or function module, packages for development documentation, or a transport for its object inventory. Runs corpus and both graphs. The result names an excerpt run with its index filled in.',
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            'Give one scope: a root for a report, class or function module, packages for development documentation, or a transport for its object inventory. Runs corpus and both graphs. The result names an excerpt run with its index filled in.',
+          properties: {
+            root: {
+              type: 'object',
+              properties: {
+                type: { type: 'string' },
+                name: { type: 'string' },
+              },
+              required: ['type', 'name'],
+              description:
+                "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.",
+            },
+            packages: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                "The development's packages, each with its subpackages.",
+            },
+            transports: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                "The development's transport requests; none by default: give them to take in the standard sources the development modifies, which are counted only by a mark of one of its requests.",
+            },
+            transport: {
+              type: 'string',
+              description:
+                'One transport request whose objects to document, instead of a root or packages.',
+            },
+          },
+          anyOf: [
+            { required: ['root'] },
+            { required: ['packages'] },
+            { required: ['transport'] },
+          ],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            { name: 'index_uri', schema: { types: ['string'] } },
+            { name: 'overview_uri', schema: { types: ['string'] } },
+            { name: 'candidates_uri', schema: { types: ['string'] } },
+            { name: 'call_graph_uri', schema: { types: ['string'] } },
+            { name: 'call_overview_uri', schema: { types: ['string'] } },
+            { name: 'dependency_graph_uri', schema: { types: ['string'] } },
+            { name: 'runs', schema: { types: ['integer'] } },
+            { name: 'counts', schema: { types: ['object'] } },
+            { name: 'runs_uri', schema: { types: ['string'] } },
+            { name: 'system', schema: { types: ['string'] } },
+            { name: 'stored_in', schema: { types: ['string'] } },
+            { name: 'resources', schema: { types: ['array'] } },
+            { name: 'next', schema: { types: ['array'] } },
+            {
+              name: 'development_uri',
+              schema: {
+                types: ['string'],
+                description:
+                  'The development inventory when documenting packages.',
+              },
+            },
+          ],
+          required: [
+            'index_uri',
+            'overview_uri',
+            'candidates_uri',
+            'call_graph_uri',
+            'call_overview_uri',
+            'dependency_graph_uri',
+            'runs',
+            'counts',
+            'runs_uri',
+            'stored_in',
+            'resources',
+            'next',
+          ],
+          description:
+            "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph (dependency-graph) —, runs (how many it made), counts (each run's counts by script) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph (dependency-graph) —, runs (how many it made), counts (each run's counts by script) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.",
+          properties: {
+            index_uri: { type: 'string' },
+            overview_uri: { type: 'string' },
+            candidates_uri: { type: 'string' },
+            call_graph_uri: { type: 'string' },
+            call_overview_uri: { type: 'string' },
+            dependency_graph_uri: { type: 'string' },
+            runs: { type: 'integer' },
+            counts: { type: 'object' },
+            runs_uri: { type: 'string' },
+            system: { type: 'string' },
+            stored_in: { type: 'string' },
+            resources: { type: 'array' },
+            next: { type: 'array' },
+            development_uri: {
+              type: 'string',
+              description:
+                'The development inventory when documenting packages.',
+            },
+          },
+          required: [
+            'index_uri',
+            'overview_uri',
+            'candidates_uri',
+            'call_graph_uri',
+            'call_overview_uri',
+            'dependency_graph_uri',
+            'runs',
+            'counts',
+            'runs_uri',
+            'stored_in',
+            'resources',
+            'next',
+          ],
+        },
+        tags: [
+          { name: 'calls', text: 'RunScript' },
+          { name: 'calls', text: 'ReadResource' },
+          { name: 'calls', text: 'WriteResource' },
+          { name: 'runs', text: 'analysis/development' },
+          { name: 'runs', text: 'analysis/corpus' },
+          { name: 'runs', text: 'analysis/call-graph' },
+          { name: 'runs', text: 'analysis/dependency-graph' },
+          { name: 'set', text: 'core' },
+          { name: 'group', text: 'analysis' },
+        ],
+      },
+      calls: [
+        { tool: 'RunScript' },
+        { tool: 'ReadResource' },
+        { tool: 'WriteResource' },
+      ],
+      callsWhenServed: [],
+      runs: [
+        'analysis/development',
+        'analysis/corpus',
+        'analysis/call-graph',
+        'analysis/dependency-graph',
+      ],
+      set: 'core',
+      group: 'analysis',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/analysis/explain-development.js',
+      signature:
+        'explain-development(root?: {…}, packages?: string[], transports?: string[], transport?; give root, or packages, or transport) → { index_uri: string, overview_uri: string, candidates_uri: string, call_graph_uri: string, call_overview_uri: string, dependency_graph_uri: string, runs: integer, counts, runs_uri: string, system: string, stored_in: string, resources, next, development_uri: string } — Explains an object or documents packages or a transport in one run. Reads the corpus and both graphs; stores the record of its runs in a session resource and returns their URIs with counts.',
+      bytes: 12120,
+      block:
+        "## explain-development\n\nGive one scope. For a report, class or function module, give its `root` to read the\nobject and what it reaches. For package documentation, give `packages` and optionally\n`transports` to include modifications recorded in those requests. The script runs\n`development` and passes its inventory to `corpus`. To document one transport, give\n`transport` and the script passes it directly to `corpus`.\n\nThe script runs `call-graph` and `dependency-graph` on the corpus index. It returns the\nURIs and counts from each run, including `development_uri` for a package scope, and\n`runs_uri` for the record of inputs and answers. Read the corpus overview and graphs.\nUse the `excerpt` run in `next` to collect evidence lines. A failed run reports the\nscript that failed and its error.\n\n- URI: `mcp-abap://library/analysis/explain-development.js`\n- Interface: `explain-development(root?: {…}, packages?: string[], transports?: string[], transport?; give root, or packages, or transport) → { index_uri: string, overview_uri: string, candidates_uri: string, call_graph_uri: string, call_overview_uri: string, dependency_graph_uri: string, runs: integer, counts, runs_uri: string, system: string, stored_in: string, resources, next, development_uri: string } — Explains an object or documents packages or a transport in one run. Reads the corpus and both graphs; stores the record of its runs in a session resource and returns their URIs with counts.`\n- What it does: Give one scope: a root for a report, class or function module, packages for development documentation, or a transport for its object inventory. Runs corpus and both graphs. The result names an excerpt run with its index filled in.\n- Args:\n  - `root` ({ type, name }, optional): With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.\n  - `packages` (string[], optional): The development's packages, each with its subpackages.\n  - `transports` (string[], optional): The development's transport requests; none by default: give them to take in the standard sources the development modifies, which are counted only by a mark of one of its requests.\n  - `transport` (string, optional): One transport request whose objects to document, instead of a root or packages.\n- Give: root, or packages, or transport\n- Returns: The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph (dependency-graph) —, runs (how many it made), counts (each run's counts by script) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.\n  - `index_uri` (string)\n  - `overview_uri` (string)\n  - `candidates_uri` (string)\n  - `call_graph_uri` (string)\n  - `call_overview_uri` (string)\n  - `dependency_graph_uri` (string)\n  - `runs` (integer)\n  - `counts` (object)\n  - `runs_uri` (string)\n  - `system` (string, optional)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `development_uri` (string, optional): The development inventory when documenting packages.\n- Calls: `RunScript`, `ReadResource`, `WriteResource`",
+      run: {
+        model:
+          "- Run: `RunScript({ script_uri: 'mcp-abap://library/analysis/explain-development.js', args: { root } })`",
+        script:
+          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analysis/explain-development.js', args: { root } })`",
+      },
+      lines: [
+        '- mcp-abap://library/analysis/explain-development.js: Explains an object or documents packages or a transport in one run. Reads the corpus and both graphs; stores the record of its runs in a session resource and returns their URIs with counts.',
+        '  args: root?: { type: string, name: string } (with root), packages?: string[], transports?: string[], transport?: string; give root, or packages, or transport',
+        '  returns: { index_uri: string, overview_uri: string, candidates_uri: string, call_graph_uri: string, call_overview_uri: string, dependency_graph_uri: string, runs: integer, counts, runs_uri: string, system: string, stored_in: string, resources, next, development_uri: string }',
+      ],
+    },
+  },
+  {
+    group: 'analysis',
     set: 'core',
     name: 'impact',
     header: {
@@ -1476,7 +1703,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: 'GetObjectVersions' },
           { name: 'calls', text: 'WriteResource' },
           { name: 'set', text: 'core' },
-          { name: 'group', text: 'analytics' },
+          { name: 'group', text: 'analysis' },
         ],
       },
       calls: [
@@ -1491,257 +1718,30 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       callsWhenServed: [],
       runs: [],
       set: 'core',
-      group: 'analytics',
+      group: 'analysis',
     },
     pieces: {
-      uri: 'mcp-abap://library/analytics/impact.js',
+      uri: 'mcp-abap://library/analysis/impact.js',
       signature:
         'impact(index?, targets?: {…}[], development?, packages?: string[], transports?: string[], namespace?, depth?: integer; give index, or targets) → { graph_uri: string, targets: integer, users: integer, edges: integer, gaps: integer, boundary: integer, stored_in: string, resources, next } — Reverse dependency graph of a corpus or targets: what uses them, with call sites; stores it in a session resource, returns its URI.',
-      bytes: 31624,
+      bytes: 31623,
       block:
-        "## impact\n\nAnswers: the impact of a development — what uses its objects, what uses those, and so on: the\nreverse dependency graph. Use it before a change, to see what it may touch. It reports the uses;\nthe judgement of the impact stays with the reader.\n\n- **Targets**, one of two:\n  - `index` — a corpus index: the classes, interfaces and programs of its development, and the\n    function modules of its development's function groups, are the targets (with what its\n    development changes) — a standard object it read only to explain them, called or an outline\n    one step outside, is not (its users are not the corpus's);\n  - `targets` — a list of `{ type, name }`, `type` one of `CLAS`, `INTF`, `PROG`, or `FUNC` for a\n    function module (named `GROUP|FM`, or with `group`, or its group found by a search).\n- **The development** (optional): `development`, the URI `development` answered, or else\n  `packages`, `transports` and `namespace`, as the corpus takes them; by default the index's (a\n  corpus with a development), else the one around the first target. A user inside the development\n  is followed to the closure; a\n  user outside it is shown with its call site, marked a boundary, and its own users are not\n  searched.\n- **`depth`** (optional) stops after that many hops of users.\n- Example: `{ targets: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }] }`, or\n  `{ index: '<index_uri>', depth: 1 }`.\n\nEach hop asks where-used for all its targets — a function module in its `GROUP|FM` form,\nnever by its plain name first — in balanced groups, one call per group, the groups side by side:\nas many groups as the run's parallel calls (`--script-parallel-calls`, 16 by default), never more\nthan targets. One call for many objects is one ADT batch, which SAP answers object after object, so\nthe groups are what runs in parallel; a group whose call fails is a gap `where_used_failed` for\neach of its targets, the other groups' answers kept. Then, for each target and user, where-used inside that one user:\nthe lines it uses the target on, each with its include and line, read by SAP's own snippet read\n(no whole source is read). The users that can themselves be used — classes, interfaces, programs,\nincludes, function modules, structures, tables, table types, data elements, CDS views — are the\nnext hop's targets; each is asked once.\n\nIt returns `{ graph_uri, targets, users, edges, gaps, boundary }`: the URI of the graph and its\ncounts. A standard first target has no development of its own unless `packages`, `namespace` or\n`development` give one: its direct users are shown and not followed.\n\nIt writes `<targets> / reverse dependency graph`, `<targets>` the corpus's name or the first target:\nJSON `{ targets, development, nodes, edges, gaps, by_depth }` (`by_depth`: the targets and users\nof each hop). A node is `{ id, type, name, package, depth,\nin_development, boundary }`; an edge is\n`{ target, user, package, include, line, statement }`, one per line a user uses a target on (a use\nnot in code has no include, line or statement); a gap is a where-used SAP refused.\n\n- URI: `mcp-abap://library/analytics/impact.js`\n- Interface: `impact(index?, targets?: {…}[], development?, packages?: string[], transports?: string[], namespace?, depth?: integer; give index, or targets) → { graph_uri: string, targets: integer, users: integer, edges: integer, gaps: integer, boundary: integer, stored_in: string, resources, next } — Reverse dependency graph of a corpus or targets: what uses them, with call sites; stores it in a session resource, returns its URI.`\n- What it does: The reverse dependency graph — the impact of a development: what uses the objects of a corpus, or of a list of targets, and what uses those, up to the full closure; each use with its using object, its package, and the include, line and statement it is on.\n- Args:\n  - `index` (string, optional): With index: the URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets.\n  - `targets` ({ type, name }[], optional): With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).\n  - `development` (string, optional): The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace — the scope, given in its place. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched.\n  - `packages` (string[], optional): With a scope: the development's packages, each with its subpackages (default the first target's main package; none for a standard target).\n  - `transports` (string[], optional): With a scope: the development's transport requests (default those in the first target's version history in the core script; the compact script takes none by default).\n  - `namespace` (string, optional): With a scope: the development's namespace (default the first target's).\n  - `depth` (integer, optional): At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).\n- Give: index, or targets\n- Returns: The URI of the graph resource and its counts. The graph is JSON { targets, development, nodes, edges, gaps, by_depth } (by_depth: the targets and users of each hop), each edge { target, user, package, include, line, statement }; read it with ReadResource. The judgement of the impact is the reader's. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.\n  - `graph_uri` (string)\n  - `targets` (integer)\n  - `users` (integer)\n  - `edges` (integer)\n  - `gaps` (integer)\n  - `boundary` (integer)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `ReadResource`, `GetWhereUsed`, `DescribeByList`, `GetPackage`, `ReadTransportObjects`, `GetObjectVersions`, `WriteResource`",
+        "## impact\n\nAnswers: the impact of a development — what uses its objects, what uses those, and so on: the\nreverse dependency graph. Use it before a change, to see what it may touch. It reports the uses;\nthe judgement of the impact stays with the reader.\n\n- **Targets**, one of two:\n  - `index` — a corpus index: the classes, interfaces and programs of its development, and the\n    function modules of its development's function groups, are the targets (with what its\n    development changes) — a standard object it read only to explain them, called or an outline\n    one step outside, is not (its users are not the corpus's);\n  - `targets` — a list of `{ type, name }`, `type` one of `CLAS`, `INTF`, `PROG`, or `FUNC` for a\n    function module (named `GROUP|FM`, or with `group`, or its group found by a search).\n- **The development** (optional): `development`, the URI `development` answered, or else\n  `packages`, `transports` and `namespace`, as the corpus takes them; by default the index's (a\n  corpus with a development), else the one around the first target. A user inside the development\n  is followed to the closure; a\n  user outside it is shown with its call site, marked a boundary, and its own users are not\n  searched.\n- **`depth`** (optional) stops after that many hops of users.\n- Example: `{ targets: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }] }`, or\n  `{ index: '<index_uri>', depth: 1 }`.\n\nEach hop asks where-used for all its targets — a function module in its `GROUP|FM` form,\nnever by its plain name first — in balanced groups, one call per group, the groups side by side:\nas many groups as the run's parallel calls (`--script-parallel-calls`, 16 by default), never more\nthan targets. One call for many objects is one ADT batch, which SAP answers object after object, so\nthe groups are what runs in parallel; a group whose call fails is a gap `where_used_failed` for\neach of its targets, the other groups' answers kept. Then, for each target and user, where-used inside that one user:\nthe lines it uses the target on, each with its include and line, read by SAP's own snippet read\n(no whole source is read). The users that can themselves be used — classes, interfaces, programs,\nincludes, function modules, structures, tables, table types, data elements, CDS views — are the\nnext hop's targets; each is asked once.\n\nIt returns `{ graph_uri, targets, users, edges, gaps, boundary }`: the URI of the graph and its\ncounts. A standard first target has no development of its own unless `packages`, `namespace` or\n`development` give one: its direct users are shown and not followed.\n\nIt writes `<targets> / reverse dependency graph`, `<targets>` the corpus's name or the first target:\nJSON `{ targets, development, nodes, edges, gaps, by_depth }` (`by_depth`: the targets and users\nof each hop). A node is `{ id, type, name, package, depth,\nin_development, boundary }`; an edge is\n`{ target, user, package, include, line, statement }`, one per line a user uses a target on (a use\nnot in code has no include, line or statement); a gap is a where-used SAP refused.\n\n- URI: `mcp-abap://library/analysis/impact.js`\n- Interface: `impact(index?, targets?: {…}[], development?, packages?: string[], transports?: string[], namespace?, depth?: integer; give index, or targets) → { graph_uri: string, targets: integer, users: integer, edges: integer, gaps: integer, boundary: integer, stored_in: string, resources, next } — Reverse dependency graph of a corpus or targets: what uses them, with call sites; stores it in a session resource, returns its URI.`\n- What it does: The reverse dependency graph — the impact of a development: what uses the objects of a corpus, or of a list of targets, and what uses those, up to the full closure; each use with its using object, its package, and the include, line and statement it is on.\n- Args:\n  - `index` (string, optional): With index: the URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets.\n  - `targets` ({ type, name }[], optional): With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).\n  - `development` (string, optional): The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace — the scope, given in its place. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched.\n  - `packages` (string[], optional): With a scope: the development's packages, each with its subpackages (default the first target's main package; none for a standard target).\n  - `transports` (string[], optional): With a scope: the development's transport requests (default those in the first target's version history in the core script; the compact script takes none by default).\n  - `namespace` (string, optional): With a scope: the development's namespace (default the first target's).\n  - `depth` (integer, optional): At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).\n- Give: index, or targets\n- Returns: The URI of the graph resource and its counts. The graph is JSON { targets, development, nodes, edges, gaps, by_depth } (by_depth: the targets and users of each hop), each edge { target, user, package, include, line, statement }; read it with ReadResource. The judgement of the impact is the reader's. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.\n  - `graph_uri` (string)\n  - `targets` (integer)\n  - `users` (integer)\n  - `edges` (integer)\n  - `gaps` (integer)\n  - `boundary` (integer)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `ReadResource`, `GetWhereUsed`, `DescribeByList`, `GetPackage`, `ReadTransportObjects`, `GetObjectVersions`, `WriteResource`",
       run: {
         model:
-          "- Run: `RunScript({ script_uri: 'mcp-abap://library/analytics/impact.js', args: { index } })`",
+          "- Run: `RunScript({ script_uri: 'mcp-abap://library/analysis/impact.js', args: { index } })`",
         script:
-          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analytics/impact.js', args: { index } })`",
+          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analysis/impact.js', args: { index } })`",
       },
       lines: [
-        '- mcp-abap://library/analytics/impact.js: Reverse dependency graph of a corpus or targets: what uses them, with call sites; stores it in a session resource, returns its URI.',
+        '- mcp-abap://library/analysis/impact.js: Reverse dependency graph of a corpus or targets: what uses them, with call sites; stores it in a session resource, returns its URI.',
         '  args: index?: string (with index), targets?: { type: string, name: string }[] (with targets), development?: string, packages?: string[] (with a scope), transports?: string[] (with a scope), namespace?: string (with a scope), depth?: integer; give index, or targets',
         '  returns: { graph_uri: string, targets: integer, users: integer, edges: integer, gaps: integer, boundary: integer, stored_in: string, resources, next }',
       ],
     },
   },
   {
-    group: 'analytics',
-    set: 'core',
-    name: 'understand-development',
-    header: {
-      script: {
-        name: 'understand-development',
-        description:
-          'Explains an object or documents packages or a transport in one run. Reads the corpus and both graphs; stores the record of its runs in a session resource and returns their URIs with counts.',
-        input: {
-          types: ['object'],
-          properties: [
-            {
-              name: 'root',
-              schema: {
-                types: ['object'],
-                properties: [
-                  { name: 'type', schema: { types: ['string'] } },
-                  { name: 'name', schema: { types: ['string'] } },
-                ],
-                required: ['type', 'name'],
-                description:
-                  "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.",
-              },
-            },
-            {
-              name: 'packages',
-              schema: {
-                types: ['array'],
-                items: { types: ['string'] },
-                description:
-                  "The development's packages, each with its subpackages.",
-              },
-            },
-            {
-              name: 'transports',
-              schema: {
-                types: ['array'],
-                items: { types: ['string'] },
-                description:
-                  "The development's transport requests; none by default: give them to take in the standard sources the development modifies, which are counted only by a mark of one of its requests.",
-              },
-            },
-            {
-              name: 'transport',
-              schema: {
-                types: ['string'],
-                description:
-                  'One transport request whose objects to document, instead of a root or packages.',
-              },
-            },
-          ],
-          anyOf: [
-            { required: ['root'] },
-            { required: ['packages'] },
-            { required: ['transport'] },
-          ],
-          description:
-            'Give one scope: a root for a report, class or function module, packages for development documentation, or a transport for its object inventory. Runs corpus and both graphs. The result names an excerpt run with its index filled in.',
-        },
-        inputSource: {
-          type: 'object',
-          description:
-            'Give one scope: a root for a report, class or function module, packages for development documentation, or a transport for its object inventory. Runs corpus and both graphs. The result names an excerpt run with its index filled in.',
-          properties: {
-            root: {
-              type: 'object',
-              properties: {
-                type: { type: 'string' },
-                name: { type: 'string' },
-              },
-              required: ['type', 'name'],
-              description:
-                "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.",
-            },
-            packages: {
-              type: 'array',
-              items: { type: 'string' },
-              description:
-                "The development's packages, each with its subpackages.",
-            },
-            transports: {
-              type: 'array',
-              items: { type: 'string' },
-              description:
-                "The development's transport requests; none by default: give them to take in the standard sources the development modifies, which are counted only by a mark of one of its requests.",
-            },
-            transport: {
-              type: 'string',
-              description:
-                'One transport request whose objects to document, instead of a root or packages.',
-            },
-          },
-          anyOf: [
-            { required: ['root'] },
-            { required: ['packages'] },
-            { required: ['transport'] },
-          ],
-        },
-        output: {
-          types: ['object'],
-          properties: [
-            { name: 'index_uri', schema: { types: ['string'] } },
-            { name: 'overview_uri', schema: { types: ['string'] } },
-            { name: 'candidates_uri', schema: { types: ['string'] } },
-            { name: 'call_graph_uri', schema: { types: ['string'] } },
-            { name: 'call_overview_uri', schema: { types: ['string'] } },
-            { name: 'dependency_graph_uri', schema: { types: ['string'] } },
-            { name: 'runs', schema: { types: ['integer'] } },
-            { name: 'counts', schema: { types: ['object'] } },
-            { name: 'runs_uri', schema: { types: ['string'] } },
-            { name: 'system', schema: { types: ['string'] } },
-            { name: 'stored_in', schema: { types: ['string'] } },
-            { name: 'resources', schema: { types: ['array'] } },
-            { name: 'next', schema: { types: ['array'] } },
-            {
-              name: 'development_uri',
-              schema: {
-                types: ['string'],
-                description:
-                  'The development inventory when documenting packages.',
-              },
-            },
-          ],
-          required: [
-            'index_uri',
-            'overview_uri',
-            'candidates_uri',
-            'call_graph_uri',
-            'call_overview_uri',
-            'dependency_graph_uri',
-            'runs',
-            'counts',
-            'runs_uri',
-            'stored_in',
-            'resources',
-            'next',
-          ],
-          description:
-            "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph (dependency-graph) —, runs (how many it made), counts (each run's counts by script) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.",
-        },
-        outputSource: {
-          type: 'object',
-          description:
-            "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph (dependency-graph) —, runs (how many it made), counts (each run's counts by script) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.",
-          properties: {
-            index_uri: { type: 'string' },
-            overview_uri: { type: 'string' },
-            candidates_uri: { type: 'string' },
-            call_graph_uri: { type: 'string' },
-            call_overview_uri: { type: 'string' },
-            dependency_graph_uri: { type: 'string' },
-            runs: { type: 'integer' },
-            counts: { type: 'object' },
-            runs_uri: { type: 'string' },
-            system: { type: 'string' },
-            stored_in: { type: 'string' },
-            resources: { type: 'array' },
-            next: { type: 'array' },
-            development_uri: {
-              type: 'string',
-              description:
-                'The development inventory when documenting packages.',
-            },
-          },
-          required: [
-            'index_uri',
-            'overview_uri',
-            'candidates_uri',
-            'call_graph_uri',
-            'call_overview_uri',
-            'dependency_graph_uri',
-            'runs',
-            'counts',
-            'runs_uri',
-            'stored_in',
-            'resources',
-            'next',
-          ],
-        },
-        tags: [
-          { name: 'calls', text: 'RunScript' },
-          { name: 'calls', text: 'ReadResource' },
-          { name: 'calls', text: 'WriteResource' },
-          { name: 'runs', text: 'analytics/development' },
-          { name: 'runs', text: 'analytics/corpus' },
-          { name: 'runs', text: 'analytics/call-graph' },
-          { name: 'runs', text: 'analytics/dependency-graph' },
-          { name: 'set', text: 'core' },
-          { name: 'group', text: 'analytics' },
-        ],
-      },
-      calls: [
-        { tool: 'RunScript' },
-        { tool: 'ReadResource' },
-        { tool: 'WriteResource' },
-      ],
-      callsWhenServed: [],
-      runs: [
-        'analytics/development',
-        'analytics/corpus',
-        'analytics/call-graph',
-        'analytics/dependency-graph',
-      ],
-      set: 'core',
-      group: 'analytics',
-    },
-    pieces: {
-      uri: 'mcp-abap://library/analytics/understand-development.js',
-      signature:
-        'understand-development(root?: {…}, packages?: string[], transports?: string[], transport?; give root, or packages, or transport) → { index_uri: string, overview_uri: string, candidates_uri: string, call_graph_uri: string, call_overview_uri: string, dependency_graph_uri: string, runs: integer, counts, runs_uri: string, system: string, stored_in: string, resources, next, development_uri: string } — Explains an object or documents packages or a transport in one run. Reads the corpus and both graphs; stores the record of its runs in a session resource and returns their URIs with counts.',
-      bytes: 12133,
-      block:
-        "## understand-development\n\nGive one scope. For a report, class or function module, give its `root` to read the\nobject and what it reaches. For package documentation, give `packages` and optionally\n`transports` to include modifications recorded in those requests. The script runs\n`development` and passes its inventory to `corpus`. To document one transport, give\n`transport` and the script passes it directly to `corpus`.\n\nThe script runs `call-graph` and `dependency-graph` on the corpus index. It returns the\nURIs and counts from each run, including `development_uri` for a package scope, and\n`runs_uri` for the record of inputs and answers. Read the corpus overview and graphs.\nUse the `excerpt` run in `next` to collect evidence lines. A failed run reports the\nscript that failed and its error.\n\n- URI: `mcp-abap://library/analytics/understand-development.js`\n- Interface: `understand-development(root?: {…}, packages?: string[], transports?: string[], transport?; give root, or packages, or transport) → { index_uri: string, overview_uri: string, candidates_uri: string, call_graph_uri: string, call_overview_uri: string, dependency_graph_uri: string, runs: integer, counts, runs_uri: string, system: string, stored_in: string, resources, next, development_uri: string } — Explains an object or documents packages or a transport in one run. Reads the corpus and both graphs; stores the record of its runs in a session resource and returns their URIs with counts.`\n- What it does: Give one scope: a root for a report, class or function module, packages for development documentation, or a transport for its object inventory. Runs corpus and both graphs. The result names an excerpt run with its index filled in.\n- Args:\n  - `root` ({ type, name }, optional): With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.\n  - `packages` (string[], optional): The development's packages, each with its subpackages.\n  - `transports` (string[], optional): The development's transport requests; none by default: give them to take in the standard sources the development modifies, which are counted only by a mark of one of its requests.\n  - `transport` (string, optional): One transport request whose objects to document, instead of a root or packages.\n- Give: root, or packages, or transport\n- Returns: The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph (dependency-graph) —, runs (how many it made), counts (each run's counts by script) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.\n  - `index_uri` (string)\n  - `overview_uri` (string)\n  - `candidates_uri` (string)\n  - `call_graph_uri` (string)\n  - `call_overview_uri` (string)\n  - `dependency_graph_uri` (string)\n  - `runs` (integer)\n  - `counts` (object)\n  - `runs_uri` (string)\n  - `system` (string, optional)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `development_uri` (string, optional): The development inventory when documenting packages.\n- Calls: `RunScript`, `ReadResource`, `WriteResource`",
-      run: {
-        model:
-          "- Run: `RunScript({ script_uri: 'mcp-abap://library/analytics/understand-development.js', args: { root } })`",
-        script:
-          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analytics/understand-development.js', args: { root } })`",
-      },
-      lines: [
-        '- mcp-abap://library/analytics/understand-development.js: Explains an object or documents packages or a transport in one run. Reads the corpus and both graphs; stores the record of its runs in a session resource and returns their URIs with counts.',
-        '  args: root?: { type: string, name: string } (with root), packages?: string[], transports?: string[], transport?: string; give root, or packages, or transport',
-        '  returns: { index_uri: string, overview_uri: string, candidates_uri: string, call_graph_uri: string, call_overview_uri: string, dependency_graph_uri: string, runs: integer, counts, runs_uri: string, system: string, stored_in: string, resources, next, development_uri: string }',
-      ],
-    },
-  },
-  {
-    group: 'analytics',
+    group: 'analysis',
     set: 'compact',
     name: 'call-graph',
     header: {
@@ -1845,221 +1845,37 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: 'ReadResource' },
           { name: 'calls', text: 'WriteResource' },
           { name: 'set', text: 'compact' },
-          { name: 'group', text: 'analytics' },
+          { name: 'group', text: 'analysis' },
         ],
       },
       calls: [{ tool: 'ReadResource' }, { tool: 'WriteResource' }],
       callsWhenServed: [],
       runs: [],
       set: 'compact',
-      group: 'analytics',
+      group: 'analysis',
     },
     pieces: {
-      uri: 'mcp-abap://library/analytics/call-graph.js',
+      uri: 'mcp-abap://library/analysis/call-graph.js',
       signature:
         'call-graph(index: string, development?: string) → { graph_uri: string, overview_uri: string, nodes: integer, edges: integer, unresolved: integer, stored_in: string, resources, next } — Builds the call graph of a corpus: which unit calls which; stores it in session resources and returns the URIs of the graph and its overview, with counts.',
-      bytes: 26076,
+      bytes: 26073,
       block:
-        "## call-graph\n\nAnswers: which unit calls which — method, event block, FORM, function module. Use it to follow a\nflow through the code, or to find what reaches a unit.\n\n- **`index`**: the URI of a corpus index.\n- **`development`** (optional): a development URI; each node is then marked `in_development` by\n  that development rather than by the index (a modification or an enhancement keeps the corpus's\n  mark), and the graph keeps it.\n- Example: `{ index: '<index_uri>' }`, or `{ index: '<index_uri>', development: '<development_uri>' }`.\n\nThe calls come from the code of the units: `PERFORM` (in the same program, or `IN PROGRAM`),\n`CALL FUNCTION` with a literal name, static method calls (`ZCL_X=>M( )`, `CALL METHOD`), and calls of\nthe class's own methods (`M( )`, `me->M( )`) — in each member of a chain and each expression inside\na string template. A report's `GET <node>` event has an edge to its logical database's\n`PUT_<node>` form (kind `logical-database`), the program the corpus read from the report's metadata. A call through an instance reference (`lo_x->M( )`) is listed as unresolved,\nsince its class is known at run time. The dynamic part of a call — a name held in a variable,\n`(lv_name)` — is no edge; the statement's other calls are. A chain member's call is at the member's\nown line.\n\nIt returns `{ graph_uri, overview_uri, nodes, edges, unresolved }`: the URIs of the graph and of\nits overview, and counts. Read the overview first: each object of the corpus with its units, its\ncalls and its callers counted and the URI of its slice (and `outside_uri`, the objects it calls but\ndid not read, each with its slice), `<corpus> / call graph of <TYPE> <OBJECT>: its calls and\nits callers` — JSON `{ object, units, calls, called_by }`, the edges from its units and to them\n(unresolved calls marked). \"Who calls X\" is one read of X's slice, not of the whole graph.\n\nIt writes `<corpus> / call graph`: JSON `{ corpus, index_uri, nodes, edges, unresolved,\nincomplete_units }`. A node is a unit, `{ id, object_type, object_name, level, part, uri, in_corpus,\ncomplete }`, its `id` the unit's\ndescription up to the colon (`CLAS ZCL_X / method RUN`); a target outside the corpus is a node with\n`in_corpus: false` and no URI. An edge is `{ from, to, kind, lines }`.\n\n- URI: `mcp-abap://library/analytics/call-graph.js`\n- Interface: `call-graph(index: string, development?: string) → { graph_uri: string, overview_uri: string, nodes: integer, edges: integer, unresolved: integer, stored_in: string, resources, next } — Builds the call graph of a corpus: which unit calls which; stores it in session resources and returns the URIs of the graph and its overview, with counts.`\n- What it does: Builds the call graph of a corpus: which unit calls which — PERFORM, CALL FUNCTION with a literal name, static method calls and the calls of a class's own methods — read from the code of its units — and a report's GET <node> event fed by its logical database's PUT_<node> form. A target held in a variable (a dynamic call) is no edge; a call through an instance reference is listed as unresolved.\n- Args:\n  - `index` (string): The URI of the corpus index the corpus script answered (index_uri).\n  - `development` (string, optional): The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.\n- Returns: The URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, and outside_uri, the objects it calls but did not read, each with its slice (`<corpus> / call graph of <TYPE> <OBJECT>`: JSON { object, units, calls, called_by }, its calls and the calls to it, unresolved ones marked) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }, whole; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.\n  - `graph_uri` (string)\n  - `overview_uri` (string)\n  - `nodes` (integer)\n  - `edges` (integer)\n  - `unresolved` (integer)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `ReadResource`, `WriteResource`",
+        "## call-graph\n\nAnswers: which unit calls which — method, event block, FORM, function module. Use it to follow a\nflow through the code, or to find what reaches a unit.\n\n- **`index`**: the URI of a corpus index.\n- **`development`** (optional): a development URI; each node is then marked `in_development` by\n  that development rather than by the index (a modification or an enhancement keeps the corpus's\n  mark), and the graph keeps it.\n- Example: `{ index: '<index_uri>' }`, or `{ index: '<index_uri>', development: '<development_uri>' }`.\n\nThe calls come from the code of the units: `PERFORM` (in the same program, or `IN PROGRAM`),\n`CALL FUNCTION` with a literal name, static method calls (`ZCL_X=>M( )`, `CALL METHOD`), and calls of\nthe class's own methods (`M( )`, `me->M( )`) — in each member of a chain and each expression inside\na string template. A report's `GET <node>` event has an edge to its logical database's\n`PUT_<node>` form (kind `logical-database`), the program the corpus read from the report's metadata. A call through an instance reference (`lo_x->M( )`) is listed as unresolved,\nsince its class is known at run time. The dynamic part of a call — a name held in a variable,\n`(lv_name)` — is no edge; the statement's other calls are. A chain member's call is at the member's\nown line.\n\nIt returns `{ graph_uri, overview_uri, nodes, edges, unresolved }`: the URIs of the graph and of\nits overview, and counts. Read the overview first: each object of the corpus with its units, its\ncalls and its callers counted and the URI of its slice (and `outside_uri`, the objects it calls but\ndid not read, each with its slice), `<corpus> / call graph of <TYPE> <OBJECT>: its calls and\nits callers` — JSON `{ object, units, calls, called_by }`, the edges from its units and to them\n(unresolved calls marked). \"Who calls X\" is one read of X's slice, not of the whole graph.\n\nIt writes `<corpus> / call graph`: JSON `{ corpus, index_uri, nodes, edges, unresolved,\nincomplete_units }`. A node is a unit, `{ id, object_type, object_name, level, part, uri, in_corpus,\ncomplete }`, its `id` the unit's\ndescription up to the colon (`CLAS ZCL_X / method RUN`); a target outside the corpus is a node with\n`in_corpus: false` and no URI. An edge is `{ from, to, kind, lines }`.\n\n- URI: `mcp-abap://library/analysis/call-graph.js`\n- Interface: `call-graph(index: string, development?: string) → { graph_uri: string, overview_uri: string, nodes: integer, edges: integer, unresolved: integer, stored_in: string, resources, next } — Builds the call graph of a corpus: which unit calls which; stores it in session resources and returns the URIs of the graph and its overview, with counts.`\n- What it does: Builds the call graph of a corpus: which unit calls which — PERFORM, CALL FUNCTION with a literal name, static method calls and the calls of a class's own methods — read from the code of its units — and a report's GET <node> event fed by its logical database's PUT_<node> form. A target held in a variable (a dynamic call) is no edge; a call through an instance reference is listed as unresolved.\n- Args:\n  - `index` (string): The URI of the corpus index the corpus script answered (index_uri).\n  - `development` (string, optional): The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.\n- Returns: The URIs of the graph and of its overview, and counts. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, and outside_uri, the objects it calls but did not read, each with its slice (`<corpus> / call graph of <TYPE> <OBJECT>`: JSON { object, units, calls, called_by }, its calls and the calls to it, unresolved ones marked) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units }, whole; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.\n  - `graph_uri` (string)\n  - `overview_uri` (string)\n  - `nodes` (integer)\n  - `edges` (integer)\n  - `unresolved` (integer)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `ReadResource`, `WriteResource`",
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analytics/call-graph.js', args: { index } })`",
+          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analysis/call-graph.js', args: { index } })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analytics/call-graph.js', args: { index } })`",
+          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/call-graph.js', args: { index } })`",
       },
       lines: [
-        '- mcp-abap://library/analytics/call-graph.js: Builds the call graph of a corpus: which unit calls which; stores it in session resources and returns the URIs of the graph and its overview, with counts.',
+        '- mcp-abap://library/analysis/call-graph.js: Builds the call graph of a corpus: which unit calls which; stores it in session resources and returns the URIs of the graph and its overview, with counts.',
         '  args: index: string, development?: string',
         '  returns: { graph_uri: string, overview_uri: string, nodes: integer, edges: integer, unresolved: integer, stored_in: string, resources, next }',
       ],
     },
   },
   {
-    group: 'analytics',
-    set: 'compact',
-    name: 'change-impact',
-    header: {
-      script: {
-        name: 'change-impact',
-        description:
-          'Assesses a change from a root and its corpus, or lists direct users for given targets; stores the record of its runs in a session resource.',
-        input: {
-          types: ['object'],
-          properties: [
-            {
-              name: 'root',
-              schema: {
-                types: ['object'],
-                properties: [
-                  { name: 'type', schema: { types: ['string'] } },
-                  { name: 'name', schema: { types: ['string'] } },
-                ],
-                required: ['type', 'name'],
-                description:
-                  "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.",
-              },
-            },
-            {
-              name: 'depth',
-              schema: {
-                types: ['integer'],
-                description:
-                  'At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).',
-              },
-            },
-            {
-              name: 'targets',
-              schema: {
-                types: ['array'],
-                items: {
-                  types: ['object'],
-                  properties: [
-                    { name: 'type', schema: { types: ['string'] } },
-                    { name: 'name', schema: { types: ['string'] } },
-                  ],
-                  required: ['type', 'name'],
-                },
-                description:
-                  'With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).',
-              },
-            },
-          ],
-          anyOf: [{ required: ['root'] }, { required: ['targets'] }],
-          description:
-            'Give root for a change assessment or targets to list their direct users only.',
-        },
-        inputSource: {
-          type: 'object',
-          description:
-            'Give root for a change assessment or targets to list their direct users only.',
-          properties: {
-            root: {
-              type: 'object',
-              properties: {
-                type: { type: 'string' },
-                name: { type: 'string' },
-              },
-              required: ['type', 'name'],
-              description:
-                "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.",
-            },
-            depth: {
-              type: 'integer',
-              description:
-                'At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).',
-            },
-            targets: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  type: { type: 'string' },
-                  name: { type: 'string' },
-                },
-                required: ['type', 'name'],
-              },
-              description:
-                'With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).',
-            },
-          },
-          anyOf: [{ required: ['root'] }, { required: ['targets'] }],
-        },
-        output: {
-          types: ['object'],
-          properties: [
-            { name: 'index_uri', schema: { types: ['string'] } },
-            { name: 'overview_uri', schema: { types: ['string'] } },
-            { name: 'candidates_uri', schema: { types: ['string'] } },
-            { name: 'graph_uri', schema: { types: ['string'] } },
-            { name: 'runs', schema: { types: ['integer'] } },
-            { name: 'counts', schema: { types: ['object'] } },
-            { name: 'runs_uri', schema: { types: ['string'] } },
-            { name: 'system', schema: { types: ['string'] } },
-            { name: 'stored_in', schema: { types: ['string'] } },
-            { name: 'resources', schema: { types: ['array'] } },
-            { name: 'next', schema: { types: ['array'] } },
-          ],
-          required: [
-            'graph_uri',
-            'runs',
-            'counts',
-            'runs_uri',
-            'stored_in',
-            'resources',
-            'next',
-          ],
-          description:
-            "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the reverse dependency graph (impact) —, runs (how many it made), counts (each run's counts by script) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the reverse graph and the corpus overview to read, excerpt with the index filled in.",
-        },
-        outputSource: {
-          type: 'object',
-          description:
-            "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the reverse dependency graph (impact) —, runs (how many it made), counts (each run's counts by script) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the reverse graph and the corpus overview to read, excerpt with the index filled in.",
-          properties: {
-            index_uri: { type: 'string' },
-            overview_uri: { type: 'string' },
-            candidates_uri: { type: 'string' },
-            graph_uri: { type: 'string' },
-            runs: { type: 'integer' },
-            counts: { type: 'object' },
-            runs_uri: { type: 'string' },
-            system: { type: 'string' },
-            stored_in: { type: 'string' },
-            resources: { type: 'array' },
-            next: { type: 'array' },
-          },
-          required: [
-            'graph_uri',
-            'runs',
-            'counts',
-            'runs_uri',
-            'stored_in',
-            'resources',
-            'next',
-          ],
-        },
-        tags: [
-          { name: 'calls', text: 'HandlerScriptRun' },
-          { name: 'calls', text: 'ReadResource' },
-          { name: 'calls', text: 'WriteResource' },
-          { name: 'runs', text: 'analytics/corpus' },
-          { name: 'runs', text: 'analytics/impact' },
-          { name: 'set', text: 'compact' },
-          { name: 'group', text: 'analytics' },
-        ],
-      },
-      calls: [
-        { tool: 'HandlerScriptRun' },
-        { tool: 'ReadResource' },
-        { tool: 'WriteResource' },
-      ],
-      callsWhenServed: [],
-      runs: ['analytics/corpus', 'analytics/impact'],
-      set: 'compact',
-      group: 'analytics',
-    },
-    pieces: {
-      uri: 'mcp-abap://library/analytics/change-impact.js',
-      signature:
-        'change-impact(root?: { type, name }, depth?: integer, targets?: { type, name }[]; give root, or targets) → { index_uri: string, overview_uri: string, candidates_uri: string, graph_uri: string, runs: integer, counts, runs_uri: string, system: string, stored_in: string, resources, next } — Assesses a change from a root and its corpus, or lists direct users for given targets; stores the record of its runs in a session resource.',
-      bytes: 9621,
-      block:
-        "## change-impact\n\nGive `root` and optionally `depth` to run `corpus` on an object, then run `impact` on\nits index. Read the reverse graph first and use `excerpt` on the index for evidence.\n\nFor a list of direct users, give `targets`. The script runs `impact` directly with\n`depth: 1`. The graph records each usage with its include, line and statement.\n\nBoth branches return the reverse graph URI (`graph_uri`), counts and `runs_uri`.\nThe root branch also returns the corpus URIs.\n\n- URI: `mcp-abap://library/analytics/change-impact.js`\n- Interface: `change-impact(root?: { type, name }, depth?: integer, targets?: { type, name }[]; give root, or targets) → { index_uri: string, overview_uri: string, candidates_uri: string, graph_uri: string, runs: integer, counts, runs_uri: string, system: string, stored_in: string, resources, next } — Assesses a change from a root and its corpus, or lists direct users for given targets; stores the record of its runs in a session resource.`\n- What it does: Give root for a change assessment or targets to list their direct users only.\n- Args:\n  - `root` ({ type, name }, optional): With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.\n  - `depth` (integer, optional): At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).\n  - `targets` ({ type, name }[], optional): With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).\n- Give: root, or targets\n- Returns: The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the reverse dependency graph (impact) —, runs (how many it made), counts (each run's counts by script) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the reverse graph and the corpus overview to read, excerpt with the index filled in.\n  - `index_uri` (string, optional)\n  - `overview_uri` (string, optional)\n  - `candidates_uri` (string, optional)\n  - `graph_uri` (string)\n  - `runs` (integer)\n  - `counts` (object)\n  - `runs_uri` (string)\n  - `system` (string, optional)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `HandlerScriptRun`, `ReadResource`, `WriteResource`",
-      run: {
-        model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analytics/change-impact.js', args: { root } })`",
-        script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analytics/change-impact.js', args: { root } })`",
-      },
-      lines: [
-        '- mcp-abap://library/analytics/change-impact.js: Assesses a change from a root and its corpus, or lists direct users for given targets; stores the record of its runs in a session resource.',
-        '  args: root?: { type: string, name: string } (with root), depth?: integer, targets?: { type: string, name: string }[] (with targets); give root, or targets',
-        '  returns: { index_uri: string, overview_uri: string, candidates_uri: string, graph_uri: string, runs: integer, counts, runs_uri: string, system: string, stored_in: string, resources, next }',
-      ],
-    },
-  },
-  {
-    group: 'analytics',
+    group: 'analysis',
     set: 'compact',
     name: 'classes',
     header: {
@@ -2144,7 +1960,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: 'HandlerGetPartial INTERFACE' },
           { name: 'calls', text: 'WriteResource' },
           { name: 'set', text: 'compact' },
-          { name: 'group', text: 'analytics' },
+          { name: 'group', text: 'analysis' },
         ],
       },
       calls: [
@@ -2161,30 +1977,30 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       callsWhenServed: [],
       runs: [],
       set: 'compact',
-      group: 'analytics',
+      group: 'analysis',
     },
     pieces: {
-      uri: 'mcp-abap://library/analytics/classes.js',
+      uri: 'mcp-abap://library/analysis/classes.js',
       signature:
         'classes(classes: string[], name?: string) → { stored_in: string, resources, next, unread } — Reads classes, each structured; stores them in session resources and returns the URIs written, what each holds, and the next steps.',
-      bytes: 41926,
+      bytes: 41923,
       block:
-        "## classes\n\nAnswers: what a few classes are — each one, structured, in resources of this session, so a class is\nanalysed from what was stored instead of read again from SAP. Use it to understand or compare\nclasses by name (a handful that work together, say); for a whole package, a development or\neverything one object reaches, use `corpus`.\n\n- **`classes`**: the class names, e.g. `[\"ZCL_ORDER\", \"ZCL_STORE\"]`.\n- **`name`** (optional) names the set in its index's description; by default `CLAS <first class>\n  and N more`.\n- Example: `{ classes: ['ZCL_MY_ORDER', 'ZCL_MY_STORE', 'ZCL_MY_FACTORY'] }`.\n\nFor each class it reads its metadata, its outline (SAP's parts view: each element with its include\nand lines) and its includes — the main source, the local definitions and implementations, the local\nmacros and the test classes —, once each; then each interface the classes implement, once. It writes:\n\n- `CLAS <class> / overview: …` — plain text, the class at a glance: its description, package,\n  dates, statement, superclass, friends; then its interfaces, aliases (with what each names in its\n  interface), attributes, constants, types and events, each with its visibility, level, declaration\n  and its line in the definition; its methods, each with its declaration (an interface method's\n  from its interface) and the URI of its implementation; its local classes, local interfaces and\n  test classes, each with its statement, its components and the URI of its code; and which of the\n  other given classes it uses and is used by — the units that name a class, or an interface of the\n  class's namespace that only it implements (comments left out) —, and its gaps;\n- `CLAS <class> / definition <class>: full code` — the class definition, all its sections;\n- `CLAS <class> / method <METHOD>: full code` — each method implementation (`<INTF>~<METHOD>` for\n  an interface method not aliased);\n- `CLAS <class> / local class <NAME>`, `/ local interface <NAME>`, `/ test class <NAME>: full code`\n  — each local class with its definition and implementation joined (they may sit in two includes),\n  a class of the test classes include being a test class;\n- `CLAS <class> / other code of the <include>: full code` — what no local class covers in a local\n  include (a deferred definition, local friends, local types), when it holds more than comments;\n- `CLAS <class> / object <class>: units` — the units as JSON, each with its include lines;\n- `INTF <interface> / definition: full code` — each interface the classes implement;\n- `<name> / corpus index` — the classes, each with the URI of its overview and of its units, for\n  `excerpt`.\n\nIts declarations are cut by plain code from the statement SAP's outline places each element on: a\nchain's member, a structure from its `BEGIN OF` to its `END OF`. A class SAP does not answer is named\nin `unread` with SAP's words; an include a class lacks (SAP's 404) is no gap, another refusal is\none in its overview.\n\nIt returns `{ resources, next, unread? }`: every resource it wrote with a line saying what it\nholds — each class's overview first, then its other resources —, then the interfaces and the index;\n`next` reads each overview and runs `excerpt` on the index.\n\n- URI: `mcp-abap://library/analytics/classes.js`\n- Interface: `classes(classes: string[], name?: string) → { stored_in: string, resources, next, unread } — Reads classes, each structured; stores them in session resources and returns the URIs written, what each holds, and the next steps.`\n- What it does: Reads classes and stores each one, structured, in resources of this session: an overview per class — its description, package, superclass, interfaces, friends, aliases, attributes, constants, types, events and methods with their declarations and visibility, its local and test classes, and which of the other given classes it uses and is used by — each line pointing to the resource that holds its code; a resource for the class definition, one for each method implementation, one for each local class, local interface and test class, one for each interface the classes implement, and an index for excerpt.\n- Args:\n  - `classes` (string[]): The class names to read, as an array of names.\n  - `name` (string, optional): The name of the set, which starts the description of its index (default CLAS <first class> and N more).\n- Returns: Resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. unread names a class that could not be read, with SAP's words. The overview is plain text; every declaration in it carries its line in the definition resource, and every unit of code the URI of its resource.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `unread` (array, optional)\n- Calls: `HandlerGet` `CLASS`, `HandlerGet` `INTERFACE`, `HandlerGet` `LOCAL_DEFINITIONS`, `HandlerGet` `LOCAL_TYPES`, `HandlerGet` `LOCAL_MACROS`, `HandlerGet` `LOCAL_TEST_CLASS`, `HandlerGetPartial` `CLASS`, `HandlerGetPartial` `INTERFACE`, `WriteResource`",
+        "## classes\n\nAnswers: what a few classes are — each one, structured, in resources of this session, so a class is\nanalysed from what was stored instead of read again from SAP. Use it to understand or compare\nclasses by name (a handful that work together, say); for a whole package, a development or\neverything one object reaches, use `corpus`.\n\n- **`classes`**: the class names, e.g. `[\"ZCL_ORDER\", \"ZCL_STORE\"]`.\n- **`name`** (optional) names the set in its index's description; by default `CLAS <first class>\n  and N more`.\n- Example: `{ classes: ['ZCL_MY_ORDER', 'ZCL_MY_STORE', 'ZCL_MY_FACTORY'] }`.\n\nFor each class it reads its metadata, its outline (SAP's parts view: each element with its include\nand lines) and its includes — the main source, the local definitions and implementations, the local\nmacros and the test classes —, once each; then each interface the classes implement, once. It writes:\n\n- `CLAS <class> / overview: …` — plain text, the class at a glance: its description, package,\n  dates, statement, superclass, friends; then its interfaces, aliases (with what each names in its\n  interface), attributes, constants, types and events, each with its visibility, level, declaration\n  and its line in the definition; its methods, each with its declaration (an interface method's\n  from its interface) and the URI of its implementation; its local classes, local interfaces and\n  test classes, each with its statement, its components and the URI of its code; and which of the\n  other given classes it uses and is used by — the units that name a class, or an interface of the\n  class's namespace that only it implements (comments left out) —, and its gaps;\n- `CLAS <class> / definition <class>: full code` — the class definition, all its sections;\n- `CLAS <class> / method <METHOD>: full code` — each method implementation (`<INTF>~<METHOD>` for\n  an interface method not aliased);\n- `CLAS <class> / local class <NAME>`, `/ local interface <NAME>`, `/ test class <NAME>: full code`\n  — each local class with its definition and implementation joined (they may sit in two includes),\n  a class of the test classes include being a test class;\n- `CLAS <class> / other code of the <include>: full code` — what no local class covers in a local\n  include (a deferred definition, local friends, local types), when it holds more than comments;\n- `CLAS <class> / object <class>: units` — the units as JSON, each with its include lines;\n- `INTF <interface> / definition: full code` — each interface the classes implement;\n- `<name> / corpus index` — the classes, each with the URI of its overview and of its units, for\n  `excerpt`.\n\nIts declarations are cut by plain code from the statement SAP's outline places each element on: a\nchain's member, a structure from its `BEGIN OF` to its `END OF`. A class SAP does not answer is named\nin `unread` with SAP's words; an include a class lacks (SAP's 404) is no gap, another refusal is\none in its overview.\n\nIt returns `{ resources, next, unread? }`: every resource it wrote with a line saying what it\nholds — each class's overview first, then its other resources —, then the interfaces and the index;\n`next` reads each overview and runs `excerpt` on the index.\n\n- URI: `mcp-abap://library/analysis/classes.js`\n- Interface: `classes(classes: string[], name?: string) → { stored_in: string, resources, next, unread } — Reads classes, each structured; stores them in session resources and returns the URIs written, what each holds, and the next steps.`\n- What it does: Reads classes and stores each one, structured, in resources of this session: an overview per class — its description, package, superclass, interfaces, friends, aliases, attributes, constants, types, events and methods with their declarations and visibility, its local and test classes, and which of the other given classes it uses and is used by — each line pointing to the resource that holds its code; a resource for the class definition, one for each method implementation, one for each local class, local interface and test class, one for each interface the classes implement, and an index for excerpt.\n- Args:\n  - `classes` (string[]): The class names to read, as an array of names.\n  - `name` (string, optional): The name of the set, which starts the description of its index (default CLAS <first class> and N more).\n- Returns: Resources lists every resource written, each { uri, holds } with one line saying what it holds — per class its overview first, then its definition, its method implementations, its local and test classes, its units for excerpt —, then the interfaces and the index; next says to read each class's overview and to find lines with excerpt. unread names a class that could not be read, with SAP's words. The overview is plain text; every declaration in it carries its line in the definition resource, and every unit of code the URI of its resource.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `unread` (array, optional)\n- Calls: `HandlerGet` `CLASS`, `HandlerGet` `INTERFACE`, `HandlerGet` `LOCAL_DEFINITIONS`, `HandlerGet` `LOCAL_TYPES`, `HandlerGet` `LOCAL_MACROS`, `HandlerGet` `LOCAL_TEST_CLASS`, `HandlerGetPartial` `CLASS`, `HandlerGetPartial` `INTERFACE`, `WriteResource`",
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analytics/classes.js', args: { classes } })`",
+          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analysis/classes.js', args: { classes } })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analytics/classes.js', args: { classes } })`",
+          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/classes.js', args: { classes } })`",
       },
       lines: [
-        '- mcp-abap://library/analytics/classes.js: Reads classes, each structured; stores them in session resources and returns the URIs written, what each holds, and the next steps.',
+        '- mcp-abap://library/analysis/classes.js: Reads classes, each structured; stores them in session resources and returns the URIs written, what each holds, and the next steps.',
         '  args: classes: string[], name?: string',
         '  returns: { stored_in: string, resources, next, unread }',
       ],
     },
   },
   {
-    group: 'analytics',
+    group: 'analysis',
     set: 'compact',
     name: 'corpus',
     header: {
@@ -2473,7 +2289,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: 'WriteResource' },
           { name: 'calls', text: '[HandlerGetData]' },
           { name: 'set', text: 'compact' },
-          { name: 'group', text: 'analytics' },
+          { name: 'group', text: 'analysis' },
         ],
       },
       calls: [
@@ -2492,30 +2308,30 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       callsWhenServed: ['HandlerGetData'],
       runs: [],
       set: 'compact',
-      group: 'analytics',
+      group: 'analysis',
     },
     pieces: {
-      uri: 'mcp-abap://library/analytics/corpus.js',
+      uri: 'mcp-abap://library/analysis/corpus.js',
       signature:
         'corpus(package?, objects?: {…}[], transport?, root?: {…}, development?, packages?: string[], transports?: string[], namespace?, depth?: integer, subpackages?: boolean, name?; give package, or objects, or transport, or root, or development) → { index_uri: string, overview_uri: string, candidates_uri: string, objects: integer, units: integer, written: integer, candidates: integer, gaps: integer, unread: integer, stored_in: string, resources, next } — Reads ABAP code unit by unit — from a root object, a package, a transport, a list of objects or a development; stores it in session resources and returns the URIs of the index, its overview and the dynamic-call candidates.',
-      bytes: 91220,
+      bytes: 91217,
       block:
-        "## corpus\n\nAnswers: what code does this package, this set of objects, this development (a transport\nrequest), or everything one report or object reaches hold — unit by unit. Use it before any analysis that reads code, so the code is read from\nSAP once and kept in resources.\n\n- **Scope**, one of five:\n  - `root` — **the way to start from a single report or object** (`{ type, name }`, `type` one of\n    `CLAS`, `INTF`, `PROG`, `FUGR`, or `FUNC` for a function module): the corpus reads the root,\n    then every object its code names statically — a function module's function group, the\n    program of `PERFORM … IN PROGRAM`, the program of `SUBMIT`, the classes and interfaces it calls\n    or uses, the program of a report's logical database — and so on, **inside the development to\n    the full closure, and exactly one step outside it**: an object outside the development is read\n    as its outline alone (its elements and the signatures its outline answers — what an edge to it\n    needs), marked a boundary, and nothing it uses is followed. `depth` (optional) stops it earlier.\n    The root's logical database belongs to the root: it is read whole with it (its units are\n    resources) and its own calls are followed one step, though it stays outside the development\n    (`in_development: false`).\n  - **A standard root** (no namespace: an SAP report or class) has no development of its own\n    unless `packages`, `namespace` or `development` give one: SAP's packages are no development\n    (a standard package such as a report's can hold hundreds of objects that call each other). So\n    the walk reads the root and its logical database whole, and what the root calls — function\n    groups, classes, programs, its own package's included — whole too (`called`, outside the\n    development), each not followed: what a called object calls is not read. What the logical\n    database calls is one step outside, as outlines. A report and its includes, its logical\n    database, and the code of what it calls: what explaining the report needs.\n  - **The development the walk stays in** (with `root`): `development`, the URI `development`\n    answered, or else `packages`, `transports` and `namespace` (each optional), computed here as\n    `development` computes them. An object is inside the development when its package is in the\n    package hierarchy, or when it is in one of the development's transport requests **and** in its\n    namespace (an object merely locked in a request with the development's is not). Each object is\n    read once; one that cannot be read is a gap and the walk goes on. A\n    call whose target is held in a variable is not followed: it stays a candidate. An `INCLUDE` is\n    read with its main program. The names of one hop are resolved together (core: one\n    `DescribeByList`; compact: one search per name, in parallel);\n  - `development` alone — **a development's own code**: the URI `development` answered; its own\n    objects of code are read, with its modifications and enhancements as below;\n  - `transport` — the objects of a transport request (or task). An entry for\n    a part of a class (a method, a section) reads the class; one for a function module, its\n    function group; an entry of another kind is named among the objects not read;\n  - `package` — a package's classes, interfaces, programs and function groups; with\n    `subpackages: true`, its subpackages' too;\n  - `objects` — a list of `{ type, name }`, `type` one of `CLAS`, `INTF`, `PROG`, `FUGR`.\n- **What a development changes in standard SAP** (with `root`, or `development` alone): a\n  standard object is never part of the development, but the change it made is.\n  - A **modification**: each standard include or program in the development's requests is read\n    once, and each block the Modification Assistant marked with a request that counts — in the\n    system, and the development's, as `development` checks it (a development URI's checks are\n    reused) — is a development unit, `<TYPE> <OBJECT> / modification <line>: <KIND> <request>`; the\n    rest of the object stays one step outside. A source marked only by another development's\n    requests is listed outside as `foreign-modification`, no code read; a mark of a request not in\n    the system is dropped. A standard object with no counted block — a change not marked, a\n    note's correction, a function module or method (their marks are not read) — is not the\n    development: it is counted in `dropped_requests`, one entry per request, not a gap.\n  - An **enhancement implementation** of the development's requests or package hierarchy:\n    - a source code plugin (`HOOK_IMPL`): read through the standard objects the walk reached one\n      step outside, else by its name (`GetEnhancementImpl`; on compact `HandlerGet`\n      `ENHANCEMENT_IMPLEMENTATION`), each a development unit\n      `ENHO <NAME> / enhancement <NAME>: full code`, linked to the object it hooks where that is\n      known (the hooked object, or ENHOBJ through the SQL read); one the hooked object's read gives\n      no source of is read by its name, and one no read answers is listed unread, a gap;\n    - a BAdI implementation (`BADI_IMPL`, through the SQL read): listed, linked to its\n      enhancement spot, with `implementation`, its implementing classes, each read as an object of\n      the development; without the SQL read its class is not known, and it is a gap;\n    - a class enhancement: listed unread, a gap `enhancement_unread` — no tool reads its code.\n  - The index marks them `kind: modification | foreign-modification | enhancement`, with\n    `changes`, the standard object they change (or the spot), and keeps `markers`, the marks'\n    counts, and `dropped_requests`.\n- **`name`** (optional) names the corpus; by default `<TYPE> <root> and what it reaches`,\n  `TRANSPORT <request>`, `DEVC <package>`, or the first object.\n- Example: `{ root: { type: 'PROG', name: 'ZMY_REPORT' } }`, or\n  `{ development: '<development_uri>' }`, or\n  `{ transport: 'DEVK900123' }`, or\n  `{ package: 'ZMY_PACKAGE' }`, or\n  `{ objects: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }, { type: 'PROG', name: 'ZMY_REPORT' }] }`.\n\nIt reads each object's outline, then all its units of code in one read: every method\nimplementation (a local class's too), event block, FORM and function module, whole. An event block\nthat holds an `INCLUDE` is read across it, piece by piece. A function group's `L<group>TOP` include,\nand a program's include named `…TOP`, is read too, as the object's `declarations` unit: its types,\nconstants and data. A program's logical database is read from its metadata.\n\nIt returns `{ index_uri, overview_uri, candidates_uri, objects, units, written, candidates, gaps,\nunread, resources, next }`: the URIs of the corpus index, of its overview and of the dynamic-call\ncandidates, counts, `resources` (the three, each with a line saying what it holds) and `next` (the\noverview and the root's own resource to read, `excerpt`, the graphs and `impact` with their\narguments ready). What it read, object by object and hop by hop, is not in the answer: it is in\nthe overview and the index.\n\nIt writes:\n\n- `<TYPE> <OBJECT> / <level> <PART>: full code` for each unit, `level` one of `method`, `event`,\n  `form`, `function`, `declarations` (a method of a local class is `<CLASS>=><METHOD>`; a repeated event block is\n  `<EVENT> (<n>)`), the unit's text as SAP holds it; `…: incomplete code` instead for an event\n  block read across an `INCLUDE` SAP did not answer, the gap in the index;\n- `<TYPE> <OBJECT> / object <OBJECT>: outline and units` for each object, as JSON: its elements,\n  the declarations the outline answers, and its units — each with its URI and description, its\n  level, part, whether it is complete and its segments (each piece's include and lines);\n- `<corpus> / dynamic call candidates`: JSON `{ corpus, candidates }`, each candidate the unit,\n  the line in the unit (and in its include), the statement and its kind — `CALL FUNCTION <var>`,\n  `CALL METHOD (…)`, `PERFORM (…) IN PROGRAM`, `SUBMIT (…)`, `CREATE OBJECT … TYPE (…)`: a call\n  whose target is known only at run time;\n- `<TYPE> <OBJECT> / object <OBJECT>: outline, outside the development` for each boundary object\n  (with `root`): its elements and declarations, no unit;\n- `<corpus> / corpus overview: the objects by role, each with the URI of its resource`, small, to\n  read first: JSON `{ corpus, index_uri, candidates_uri, roles, objects }`, each object `{ role,\n  object, uri, holds, includes? }` — `role` one of `root`, `logical database`, `own` (the\n  development's), `function group called`, `class called`, `interface called`, `program called`\n  (read whole with a standard root), `function group outside`, `class outside`, `interface\n  outside`, `program outside` (outlines), `object` (without `root`), `modification`, `foreign-modification`, `enhancement`;\n  `uri` its own resource (its outline and units, each unit with the URI of its full code); `holds`\n  one line (its units, or outline only, and the reference that reached it); `includes` the\n  includes its units are read from — so one object's code is one read of a known URI;\n- `<corpus> / corpus index`: JSON listing each object's resource with its URI and description, its\n  count of units, its **package**, its **hop** from the root (0 outside `root`), and\n  **`in_development`** and **`boundary`** — so the scope and the edge of the development can be\n  seen without reading a unit —, with `root` the `development` (its packages, namespace, requests\n  and the objects they carry), a program's `logical_database` (with\n  `logical_database_program`) (with `root` also the reference that reached it; the names no search\n  found, in `not_followed`; `by_depth`), the candidates' URI, the objects not read (a table, an\n  include, …) and the gaps (a unit, or an `INCLUDE` of one, SAP did not answer, with SAP's error;\n  with `root`, an object of the walk that could not be read). Every resource the corpus wrote is\n  reached from it: the objects' resources name their units.\n\n- URI: `mcp-abap://library/analytics/corpus.js`\n- Interface: `corpus(package?, objects?: {…}[], transport?, root?: {…}, development?, packages?: string[], transports?: string[], namespace?, depth?: integer, subpackages?: boolean, name?; give package, or objects, or transport, or root, or development) → { index_uri: string, overview_uri: string, candidates_uri: string, objects: integer, units: integer, written: integer, candidates: integer, gaps: integer, unread: integer, stored_in: string, resources, next } — Reads ABAP code unit by unit — from a root object, a package, a transport, a list of objects or a development; stores it in session resources and returns the URIs of the index, its overview and the dynamic-call candidates.`\n- What it does: Reads the ABAP code of a package, of a list of objects, or of everything a root object reaches by its static references, unit by unit into resources: the code of each method (a local class's too), event block, FORM and function module, a resource per object with its outline and the list of its units, the dynamic-call candidates, and an index of the objects.\n- Args:\n  - `package` (string, optional): With package: the package whose objects are read (the mode: give package, objects, transport, root or development).\n  - `objects` ({ type, name }[], optional): With objects: the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F).\n  - `transport` (string, optional): With transport: a transport request (or task): its objects are the corpus — one development. An entry for a part of a class reads the class; one for a function module, its function group.\n  - `root` ({ type, name }, optional): With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.\n  - `development` (string, optional): With development: the URI of a development (development.js's development_uri, or a corpus index with one). Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in — or a scope (packages, transports, namespace) in its place. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace.\n  - `packages` (string[], optional): With root and a scope: the development's packages, each with its subpackages (default the root's main package; none for a standard root).\n  - `transports` (string[], optional): With root and a scope: the development's transport requests (default those in the root's version history in the core script; the compact script takes none by default).\n  - `namespace` (string, optional): With root and a scope: the development's namespace (default the root's: /NS/, Z or Y; none for standard).\n  - `depth` (integer, optional): With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object (for a standard root: the root, its logical database and what the root calls, and what the logical database calls as outlines).\n  - `subpackages` (boolean, optional): With package: read its subpackages' objects too (default false).\n  - `name` (string, optional): The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object).\n- Give: package, or objects, or transport, or root, or development\n- Returns: The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.\n  - `index_uri` (string)\n  - `overview_uri` (string)\n  - `candidates_uri` (string)\n  - `objects` (integer)\n  - `units` (integer)\n  - `written` (integer)\n  - `candidates` (integer)\n  - `gaps` (integer)\n  - `unread` (integer)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `HandlerGet` `PACKAGE`, `HandlerGet` `PROGRAM`, `HandlerGet` `INCLUDE`, `HandlerGet` `TRANSPORT`, `HandlerGet` `CLASS`, `HandlerGet` `FUNCTION_GROUP`, `HandlerGet` `ENHANCEMENT_IMPLEMENTATION`, `HandlerGetPartial`, `HandlerSystem` `search_object`, `ReadResource`, `WriteResource`",
+        "## corpus\n\nAnswers: what code does this package, this set of objects, this development (a transport\nrequest), or everything one report or object reaches hold — unit by unit. Use it before any analysis that reads code, so the code is read from\nSAP once and kept in resources.\n\n- **Scope**, one of five:\n  - `root` — **the way to start from a single report or object** (`{ type, name }`, `type` one of\n    `CLAS`, `INTF`, `PROG`, `FUGR`, or `FUNC` for a function module): the corpus reads the root,\n    then every object its code names statically — a function module's function group, the\n    program of `PERFORM … IN PROGRAM`, the program of `SUBMIT`, the classes and interfaces it calls\n    or uses, the program of a report's logical database — and so on, **inside the development to\n    the full closure, and exactly one step outside it**: an object outside the development is read\n    as its outline alone (its elements and the signatures its outline answers — what an edge to it\n    needs), marked a boundary, and nothing it uses is followed. `depth` (optional) stops it earlier.\n    The root's logical database belongs to the root: it is read whole with it (its units are\n    resources) and its own calls are followed one step, though it stays outside the development\n    (`in_development: false`).\n  - **A standard root** (no namespace: an SAP report or class) has no development of its own\n    unless `packages`, `namespace` or `development` give one: SAP's packages are no development\n    (a standard package such as a report's can hold hundreds of objects that call each other). So\n    the walk reads the root and its logical database whole, and what the root calls — function\n    groups, classes, programs, its own package's included — whole too (`called`, outside the\n    development), each not followed: what a called object calls is not read. What the logical\n    database calls is one step outside, as outlines. A report and its includes, its logical\n    database, and the code of what it calls: what explaining the report needs.\n  - **The development the walk stays in** (with `root`): `development`, the URI `development`\n    answered, or else `packages`, `transports` and `namespace` (each optional), computed here as\n    `development` computes them. An object is inside the development when its package is in the\n    package hierarchy, or when it is in one of the development's transport requests **and** in its\n    namespace (an object merely locked in a request with the development's is not). Each object is\n    read once; one that cannot be read is a gap and the walk goes on. A\n    call whose target is held in a variable is not followed: it stays a candidate. An `INCLUDE` is\n    read with its main program. The names of one hop are resolved together (core: one\n    `DescribeByList`; compact: one search per name, in parallel);\n  - `development` alone — **a development's own code**: the URI `development` answered; its own\n    objects of code are read, with its modifications and enhancements as below;\n  - `transport` — the objects of a transport request (or task). An entry for\n    a part of a class (a method, a section) reads the class; one for a function module, its\n    function group; an entry of another kind is named among the objects not read;\n  - `package` — a package's classes, interfaces, programs and function groups; with\n    `subpackages: true`, its subpackages' too;\n  - `objects` — a list of `{ type, name }`, `type` one of `CLAS`, `INTF`, `PROG`, `FUGR`.\n- **What a development changes in standard SAP** (with `root`, or `development` alone): a\n  standard object is never part of the development, but the change it made is.\n  - A **modification**: each standard include or program in the development's requests is read\n    once, and each block the Modification Assistant marked with a request that counts — in the\n    system, and the development's, as `development` checks it (a development URI's checks are\n    reused) — is a development unit, `<TYPE> <OBJECT> / modification <line>: <KIND> <request>`; the\n    rest of the object stays one step outside. A source marked only by another development's\n    requests is listed outside as `foreign-modification`, no code read; a mark of a request not in\n    the system is dropped. A standard object with no counted block — a change not marked, a\n    note's correction, a function module or method (their marks are not read) — is not the\n    development: it is counted in `dropped_requests`, one entry per request, not a gap.\n  - An **enhancement implementation** of the development's requests or package hierarchy:\n    - a source code plugin (`HOOK_IMPL`): read through the standard objects the walk reached one\n      step outside, else by its name (`GetEnhancementImpl`; on compact `HandlerGet`\n      `ENHANCEMENT_IMPLEMENTATION`), each a development unit\n      `ENHO <NAME> / enhancement <NAME>: full code`, linked to the object it hooks where that is\n      known (the hooked object, or ENHOBJ through the SQL read); one the hooked object's read gives\n      no source of is read by its name, and one no read answers is listed unread, a gap;\n    - a BAdI implementation (`BADI_IMPL`, through the SQL read): listed, linked to its\n      enhancement spot, with `implementation`, its implementing classes, each read as an object of\n      the development; without the SQL read its class is not known, and it is a gap;\n    - a class enhancement: listed unread, a gap `enhancement_unread` — no tool reads its code.\n  - The index marks them `kind: modification | foreign-modification | enhancement`, with\n    `changes`, the standard object they change (or the spot), and keeps `markers`, the marks'\n    counts, and `dropped_requests`.\n- **`name`** (optional) names the corpus; by default `<TYPE> <root> and what it reaches`,\n  `TRANSPORT <request>`, `DEVC <package>`, or the first object.\n- Example: `{ root: { type: 'PROG', name: 'ZMY_REPORT' } }`, or\n  `{ development: '<development_uri>' }`, or\n  `{ transport: 'DEVK900123' }`, or\n  `{ package: 'ZMY_PACKAGE' }`, or\n  `{ objects: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }, { type: 'PROG', name: 'ZMY_REPORT' }] }`.\n\nIt reads each object's outline, then all its units of code in one read: every method\nimplementation (a local class's too), event block, FORM and function module, whole. An event block\nthat holds an `INCLUDE` is read across it, piece by piece. A function group's `L<group>TOP` include,\nand a program's include named `…TOP`, is read too, as the object's `declarations` unit: its types,\nconstants and data. A program's logical database is read from its metadata.\n\nIt returns `{ index_uri, overview_uri, candidates_uri, objects, units, written, candidates, gaps,\nunread, resources, next }`: the URIs of the corpus index, of its overview and of the dynamic-call\ncandidates, counts, `resources` (the three, each with a line saying what it holds) and `next` (the\noverview and the root's own resource to read, `excerpt`, the graphs and `impact` with their\narguments ready). What it read, object by object and hop by hop, is not in the answer: it is in\nthe overview and the index.\n\nIt writes:\n\n- `<TYPE> <OBJECT> / <level> <PART>: full code` for each unit, `level` one of `method`, `event`,\n  `form`, `function`, `declarations` (a method of a local class is `<CLASS>=><METHOD>`; a repeated event block is\n  `<EVENT> (<n>)`), the unit's text as SAP holds it; `…: incomplete code` instead for an event\n  block read across an `INCLUDE` SAP did not answer, the gap in the index;\n- `<TYPE> <OBJECT> / object <OBJECT>: outline and units` for each object, as JSON: its elements,\n  the declarations the outline answers, and its units — each with its URI and description, its\n  level, part, whether it is complete and its segments (each piece's include and lines);\n- `<corpus> / dynamic call candidates`: JSON `{ corpus, candidates }`, each candidate the unit,\n  the line in the unit (and in its include), the statement and its kind — `CALL FUNCTION <var>`,\n  `CALL METHOD (…)`, `PERFORM (…) IN PROGRAM`, `SUBMIT (…)`, `CREATE OBJECT … TYPE (…)`: a call\n  whose target is known only at run time;\n- `<TYPE> <OBJECT> / object <OBJECT>: outline, outside the development` for each boundary object\n  (with `root`): its elements and declarations, no unit;\n- `<corpus> / corpus overview: the objects by role, each with the URI of its resource`, small, to\n  read first: JSON `{ corpus, index_uri, candidates_uri, roles, objects }`, each object `{ role,\n  object, uri, holds, includes? }` — `role` one of `root`, `logical database`, `own` (the\n  development's), `function group called`, `class called`, `interface called`, `program called`\n  (read whole with a standard root), `function group outside`, `class outside`, `interface\n  outside`, `program outside` (outlines), `object` (without `root`), `modification`, `foreign-modification`, `enhancement`;\n  `uri` its own resource (its outline and units, each unit with the URI of its full code); `holds`\n  one line (its units, or outline only, and the reference that reached it); `includes` the\n  includes its units are read from — so one object's code is one read of a known URI;\n- `<corpus> / corpus index`: JSON listing each object's resource with its URI and description, its\n  count of units, its **package**, its **hop** from the root (0 outside `root`), and\n  **`in_development`** and **`boundary`** — so the scope and the edge of the development can be\n  seen without reading a unit —, with `root` the `development` (its packages, namespace, requests\n  and the objects they carry), a program's `logical_database` (with\n  `logical_database_program`) (with `root` also the reference that reached it; the names no search\n  found, in `not_followed`; `by_depth`), the candidates' URI, the objects not read (a table, an\n  include, …) and the gaps (a unit, or an `INCLUDE` of one, SAP did not answer, with SAP's error;\n  with `root`, an object of the walk that could not be read). Every resource the corpus wrote is\n  reached from it: the objects' resources name their units.\n\n- URI: `mcp-abap://library/analysis/corpus.js`\n- Interface: `corpus(package?, objects?: {…}[], transport?, root?: {…}, development?, packages?: string[], transports?: string[], namespace?, depth?: integer, subpackages?: boolean, name?; give package, or objects, or transport, or root, or development) → { index_uri: string, overview_uri: string, candidates_uri: string, objects: integer, units: integer, written: integer, candidates: integer, gaps: integer, unread: integer, stored_in: string, resources, next } — Reads ABAP code unit by unit — from a root object, a package, a transport, a list of objects or a development; stores it in session resources and returns the URIs of the index, its overview and the dynamic-call candidates.`\n- What it does: Reads the ABAP code of a package, of a list of objects, or of everything a root object reaches by its static references, unit by unit into resources: the code of each method (a local class's too), event block, FORM and function module, a resource per object with its outline and the list of its units, the dynamic-call candidates, and an index of the objects.\n- Args:\n  - `package` (string, optional): With package: the package whose objects are read (the mode: give package, objects, transport, root or development).\n  - `objects` ({ type, name }[], optional): With objects: the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F).\n  - `transport` (string, optional): With transport: a transport request (or task): its objects are the corpus — one development. An entry for a part of a class reads the class; one for a function module, its function group.\n  - `root` ({ type, name }, optional): With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.\n  - `development` (string, optional): With development: the URI of a development (development.js's development_uri, or a corpus index with one). Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in — or a scope (packages, transports, namespace) in its place. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace.\n  - `packages` (string[], optional): With root and a scope: the development's packages, each with its subpackages (default the root's main package; none for a standard root).\n  - `transports` (string[], optional): With root and a scope: the development's transport requests (default those in the root's version history in the core script; the compact script takes none by default).\n  - `namespace` (string, optional): With root and a scope: the development's namespace (default the root's: /NS/, Z or Y; none for standard).\n  - `depth` (integer, optional): With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object (for a standard root: the root, its logical database and what the root calls, and what the logical database calls as outlines).\n  - `subpackages` (boolean, optional): With package: read its subpackages' objects too (default false).\n  - `name` (string, optional): The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object).\n- Give: package, or objects, or transport, or root, or development\n- Returns: The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.\n  - `index_uri` (string)\n  - `overview_uri` (string)\n  - `candidates_uri` (string)\n  - `objects` (integer)\n  - `units` (integer)\n  - `written` (integer)\n  - `candidates` (integer)\n  - `gaps` (integer)\n  - `unread` (integer)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `HandlerGet` `PACKAGE`, `HandlerGet` `PROGRAM`, `HandlerGet` `INCLUDE`, `HandlerGet` `TRANSPORT`, `HandlerGet` `CLASS`, `HandlerGet` `FUNCTION_GROUP`, `HandlerGet` `ENHANCEMENT_IMPLEMENTATION`, `HandlerGetPartial`, `HandlerSystem` `search_object`, `ReadResource`, `WriteResource`",
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analytics/corpus.js', args: { package } })`",
+          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analysis/corpus.js', args: { package } })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analytics/corpus.js', args: { package } })`",
+          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/corpus.js', args: { package } })`",
       },
       lines: [
-        '- mcp-abap://library/analytics/corpus.js: Reads ABAP code unit by unit — from a root object, a package, a transport, a list of objects or a development; stores it in session resources and returns the URIs of the index, its overview and the dynamic-call candidates.',
+        '- mcp-abap://library/analysis/corpus.js: Reads ABAP code unit by unit — from a root object, a package, a transport, a list of objects or a development; stores it in session resources and returns the URIs of the index, its overview and the dynamic-call candidates.',
         '  args: package?: string (with package), objects?: { type: string, name: string }[] (with objects), transport?: string (with transport), root?: { type: string, name: string } (with root), development?: string (with development), packages?: string[] (with root and a scope), transports?: string[] (with root and a scope), namespace?: string (with root and a scope), depth?: integer (with root), subpackages?: boolean (with package), name?: string; give package, or objects, or transport, or root, or development',
         '  returns: { index_uri: string, overview_uri: string, candidates_uri: string, objects: integer, units: integer, written: integer, candidates: integer, gaps: integer, unread: integer, stored_in: string, resources, next }',
       ],
     },
   },
   {
-    group: 'analytics',
+    group: 'analysis',
     set: 'compact',
     name: 'dependency-graph',
     header: {
@@ -2611,37 +2427,37 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: 'ReadResource' },
           { name: 'calls', text: 'WriteResource' },
           { name: 'set', text: 'compact' },
-          { name: 'group', text: 'analytics' },
+          { name: 'group', text: 'analysis' },
         ],
       },
       calls: [{ tool: 'ReadResource' }, { tool: 'WriteResource' }],
       callsWhenServed: [],
       runs: [],
       set: 'compact',
-      group: 'analytics',
+      group: 'analysis',
     },
     pieces: {
-      uri: 'mcp-abap://library/analytics/dependency-graph.js',
+      uri: 'mcp-abap://library/analysis/dependency-graph.js',
       signature:
         'dependency-graph(index: string, development?: string) → { graph_uri: string, nodes: integer, edges: integer, stored_in: string, resources, next } — Builds the dependency graph of a corpus: which object uses which; stores it in a session resource and returns its URI, with counts.',
-      bytes: 20882,
+      bytes: 20879,
       block:
-        "## dependency-graph\n\nAnswers: which object uses which, among the corpus's objects and towards the objects they name.\nUse it for impact and order: what a change of an object may touch, what to read or transport\ntogether.\n\n- **`index`**: the URI of a corpus index.\n- **`development`** (optional): a development URI; each node is then marked `in_development` by\n  that development rather than by the index (a modification or an enhancement keeps the corpus's\n  mark), and the graph keeps it.\n- Example: `{ index: '<index_uri>' }`, or `{ index: '<index_uri>', development: '<development_uri>' }`.\n\nThe edges come from the code of the units and the outline's declarations: static method calls and\nattributes (`ZCL_X=>`), `NEW`, `CAST`, `CREATE OBJECT … TYPE`, `TYPE REF TO`, `CALL FUNCTION` with a\nliteral name, `SUBMIT`, `PERFORM … IN PROGRAM`, `INCLUDE`, `INHERITING FROM`, `INTERFACES` — each\nmember of a chain (`CALL FUNCTION: a, b.`) and each expression inside a string template. A name\nreaches only an object of a type its statement allows (`SUBMIT` a program, `INTERFACES` an\ninterface, `ZCL_X=>` a class or an interface). A local class's name is no class edge, and hides no\nprogram or function of that name. The dynamic part of a call — a name held in a variable,\n`(lv_name)` — is no edge; the statement's other names are. An enhancement implementation has an edge\n`enhancement` to what it changes, and a BAdI implementation an edge `implementation` to each of\nits classes.\n\nIt returns `{ graph_uri, nodes, edges }`: the URI of the graph and its counts.\n\nIt writes `<corpus> / dependency graph`: JSON `{ corpus, index_uri, nodes, edges,\nincomplete_units }` — `incomplete_units` the units the corpus could not read whole, read as far as\nthey go. A node is\n`{ id, type, name, in_corpus }` (`id` `<TYPE> <NAME>`, or the name alone where the code does not\ntell a class from an interface); an edge is `{ from, to, kinds, sites }`, each site a unit and its\nline.\n\n- URI: `mcp-abap://library/analytics/dependency-graph.js`\n- Interface: `dependency-graph(index: string, development?: string) → { graph_uri: string, nodes: integer, edges: integer, stored_in: string, resources, next } — Builds the dependency graph of a corpus: which object uses which; stores it in a session resource and returns its URI, with counts.`\n- What it does: Builds the dependency graph of a corpus: which object uses which, read from the code of its units and the declarations of its outlines — static method calls and attributes, NEW, CAST, CREATE OBJECT … TYPE, TYPE REF TO, CALL FUNCTION with a literal name, SUBMIT, PERFORM … IN PROGRAM, INCLUDE, INHERITING FROM and INTERFACES. A target held in a variable (a dynamic call) is no edge.\n- Args:\n  - `index` (string): The URI of the corpus index the corpus script answered (index_uri).\n  - `development` (string, optional): The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.\n- Returns: The URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units }; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.\n  - `graph_uri` (string)\n  - `nodes` (integer)\n  - `edges` (integer)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `ReadResource`, `WriteResource`",
+        "## dependency-graph\n\nAnswers: which object uses which, among the corpus's objects and towards the objects they name.\nUse it for impact and order: what a change of an object may touch, what to read or transport\ntogether.\n\n- **`index`**: the URI of a corpus index.\n- **`development`** (optional): a development URI; each node is then marked `in_development` by\n  that development rather than by the index (a modification or an enhancement keeps the corpus's\n  mark), and the graph keeps it.\n- Example: `{ index: '<index_uri>' }`, or `{ index: '<index_uri>', development: '<development_uri>' }`.\n\nThe edges come from the code of the units and the outline's declarations: static method calls and\nattributes (`ZCL_X=>`), `NEW`, `CAST`, `CREATE OBJECT … TYPE`, `TYPE REF TO`, `CALL FUNCTION` with a\nliteral name, `SUBMIT`, `PERFORM … IN PROGRAM`, `INCLUDE`, `INHERITING FROM`, `INTERFACES` — each\nmember of a chain (`CALL FUNCTION: a, b.`) and each expression inside a string template. A name\nreaches only an object of a type its statement allows (`SUBMIT` a program, `INTERFACES` an\ninterface, `ZCL_X=>` a class or an interface). A local class's name is no class edge, and hides no\nprogram or function of that name. The dynamic part of a call — a name held in a variable,\n`(lv_name)` — is no edge; the statement's other names are. An enhancement implementation has an edge\n`enhancement` to what it changes, and a BAdI implementation an edge `implementation` to each of\nits classes.\n\nIt returns `{ graph_uri, nodes, edges }`: the URI of the graph and its counts.\n\nIt writes `<corpus> / dependency graph`: JSON `{ corpus, index_uri, nodes, edges,\nincomplete_units }` — `incomplete_units` the units the corpus could not read whole, read as far as\nthey go. A node is\n`{ id, type, name, in_corpus }` (`id` `<TYPE> <NAME>`, or the name alone where the code does not\ntell a class from an interface); an edge is `{ from, to, kinds, sites }`, each site a unit and its\nline.\n\n- URI: `mcp-abap://library/analysis/dependency-graph.js`\n- Interface: `dependency-graph(index: string, development?: string) → { graph_uri: string, nodes: integer, edges: integer, stored_in: string, resources, next } — Builds the dependency graph of a corpus: which object uses which; stores it in a session resource and returns its URI, with counts.`\n- What it does: Builds the dependency graph of a corpus: which object uses which, read from the code of its units and the declarations of its outlines — static method calls and attributes, NEW, CAST, CREATE OBJECT … TYPE, TYPE REF TO, CALL FUNCTION with a literal name, SUBMIT, PERFORM … IN PROGRAM, INCLUDE, INHERITING FROM and INTERFACES. A target held in a variable (a dynamic call) is no edge.\n- Args:\n  - `index` (string): The URI of the corpus index the corpus script answered (index_uri).\n  - `development` (string, optional): The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.\n- Returns: The URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units }; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.\n  - `graph_uri` (string)\n  - `nodes` (integer)\n  - `edges` (integer)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `ReadResource`, `WriteResource`",
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analytics/dependency-graph.js', args: { index } })`",
+          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analysis/dependency-graph.js', args: { index } })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analytics/dependency-graph.js', args: { index } })`",
+          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/dependency-graph.js', args: { index } })`",
       },
       lines: [
-        '- mcp-abap://library/analytics/dependency-graph.js: Builds the dependency graph of a corpus: which object uses which; stores it in a session resource and returns its URI, with counts.',
+        '- mcp-abap://library/analysis/dependency-graph.js: Builds the dependency graph of a corpus: which object uses which; stores it in a session resource and returns its URI, with counts.',
         '  args: index: string, development?: string',
         '  returns: { graph_uri: string, nodes: integer, edges: integer, stored_in: string, resources, next }',
       ],
     },
   },
   {
-    group: 'analytics',
+    group: 'analysis',
     set: 'compact',
     name: 'development',
     header: {
@@ -2807,7 +2623,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: 'WriteResource' },
           { name: 'calls', text: '[HandlerGetData]' },
           { name: 'set', text: 'compact' },
-          { name: 'group', text: 'analytics' },
+          { name: 'group', text: 'analysis' },
         ],
       },
       calls: [
@@ -2821,30 +2637,214 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       callsWhenServed: ['HandlerGetData'],
       runs: [],
       set: 'compact',
-      group: 'analytics',
+      group: 'analysis',
     },
     pieces: {
-      uri: 'mcp-abap://library/analytics/development.js',
+      uri: 'mcp-abap://library/analysis/development.js',
       signature:
         'development(root?: {…}, packages?: string[], transports?: string[], namespace?, name?; give root, or packages) → { development_uri: string, members, boundary: integer, markers, dropped_requests: integer, gaps: integer, stored_in: string, resources, next } — Computes a development (packages, namespace, transports, members) from a root or packages; stores it in a session resource, returns its URI.',
-      bytes: 36344,
+      bytes: 36341,
       block:
-        "## development\n\nAnswers: what one development is — its packages, namespace and transport requests, and its\nmembers — written to one resource, `<name> / development`. Use it first when the analysis is of a\ndevelopment: `corpus` and `impact` take its URI as `development`.\n\n- **Around**, one or both: `root` (`{ type, name }`, as the corpus takes it) and `packages`; with\n  `transports` and `namespace` (each optional). By default the packages are the root's main package\n  (the top package above the root's package, below its structure package) with all subpackages,\n  the requests those of the root's version history (the core script; the compact script takes none\n  by default — give them as `transports`), the namespace the root's (`/NS/`, `Z`, `Y`; standard SAP has none). A standard\n  root (no namespace) has no package by default either: SAP's packages are no development, so\n  without `packages` its development has no member.\n- **Members**, each with its kind and the requests that list it:\n  - `own` — an object of the package hierarchy (one read of the packages' contents), or one of the\n    requests in the namespace (an object merely locked with the development's is not);\n  - `enhancement` — an enhancement implementation among them. Where the server serves its SQL\n    read, each carries its tool (`HOOK_IMPL`, `BADI_IMPL`, `CLASENH`, …, from ENHHEADER), the\n    objects it names (ENHOBJ), its BAdIs with their implementing classes (BADI_IMPL) and what it\n    changes (`changes`: the object it hooks, else its enhancement spot); a class enhancement is a\n    gap `enhancement_unread`, as no tool reads its code. Without the SQL read, which ones are\n    class enhancements is a gap of its own;\n  - `modification` — a standard include or program of its requests, with each block the\n    Modification Assistant marked (`*{ INSERT|REPLACE|DELETE <request> <n>` … `*}`, read by plain\n    code): its kind, lines and request.\n- **A mark counts only when its request is in the system and is the development's** (one of its\n  requests, or a task of one). A mark of a request not in the system is a trace of a patch and is\n  dropped; a mark of another development's request is dropped from the members and listed at the\n  boundary as `foreign-modification`. The requests are checked once: one SQL read of E070\n  (`trkorr IN (…)`) where the server serves it, else one read of each request over the session\n  keys (that way a task is not known as its request's). `markers` counts the marks found, counted,\n  and dropped by each rule, and names the way they were checked.\n- **A patch is not the development.** A standard object of its requests (outside the namespace)\n  with no counted modification — a note's correction, say — is neither a member nor a gap. Each\n  request with such objects is one entry of `dropped_requests`: the request, how many of its\n  standard objects there are and were dropped, whether all were, and why (`no_marks`,\n  `patch_marks`, `foreign_marks`, `marks_not_read` for any entry but an include or a program,\n  `read_failed`).\n- **`name`** (optional) names the development; by default the root, else `DEVC <first package>`.\n- Example: `{ root: { type: 'PROG', name: 'ZMY_REPORT' } }`, or\n  `{ packages: ['ZMY_PACKAGE'], transports: ['DEVK900123'] }`.\n\nThe resource is JSON `{ name, development, members, boundary, markers, dropped_requests,\nrequests_checked, request_entries, gaps }`; the answer is its URI and its counts. Give the URI as\n`development` to any script below that takes one.\n\n- URI: `mcp-abap://library/analytics/development.js`\n- Interface: `development(root?: {…}, packages?: string[], transports?: string[], namespace?, name?; give root, or packages) → { development_uri: string, members, boundary: integer, markers, dropped_requests: integer, gaps: integer, stored_in: string, resources, next } — Computes a development (packages, namespace, transports, members) from a root or packages; stores it in a session resource, returns its URI.`\n- What it does: Computes a development and writes it as a resource: its packages, namespace and transport requests, and its members — its own objects, its enhancement implementations, and the standard sources it modifies, each modification a block the Modification Assistant marked with one of its requests. A mark whose request is not in the system (a trace of a patch) is dropped; one of a request in the system that is not the development's is listed at the boundary as a foreign modification.\n- Args:\n  - `root` ({ type, name }, optional): With root: the object the development is around, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module); give this or packages.\n  - `packages` (string[], optional): With packages (or beside root): the development's packages, each with its subpackages (default the root's main package; none for a standard root: SAP's packages are no development).\n  - `transports` (string[], optional): The development's transport requests (default those in the root's version history in the core script; the compact script takes none by default).\n  - `namespace` (string, optional): The development's namespace (default the root's: /NS/, Z or Y; none for standard).\n  - `name` (string, optional): The development's name, which starts its resource's description (default the root, else the first package).\n- Give: root, or packages\n- Returns: The URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, gaps }; give its URI to corpus, impact or a graph as development. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.\n  - `development_uri` (string)\n  - `members` (object)\n  - `boundary` (integer)\n  - `markers` (object)\n  - `dropped_requests` (integer)\n  - `gaps` (integer)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `HandlerGet` `PACKAGE`, `HandlerGet` `PROGRAM`, `HandlerGet` `INCLUDE`, `HandlerGet` `TRANSPORT`, `HandlerSystem` `search_object`, `WriteResource`",
+        "## development\n\nAnswers: what one development is — its packages, namespace and transport requests, and its\nmembers — written to one resource, `<name> / development`. Use it first when the analysis is of a\ndevelopment: `corpus` and `impact` take its URI as `development`.\n\n- **Around**, one or both: `root` (`{ type, name }`, as the corpus takes it) and `packages`; with\n  `transports` and `namespace` (each optional). By default the packages are the root's main package\n  (the top package above the root's package, below its structure package) with all subpackages,\n  the requests those of the root's version history (the core script; the compact script takes none\n  by default — give them as `transports`), the namespace the root's (`/NS/`, `Z`, `Y`; standard SAP has none). A standard\n  root (no namespace) has no package by default either: SAP's packages are no development, so\n  without `packages` its development has no member.\n- **Members**, each with its kind and the requests that list it:\n  - `own` — an object of the package hierarchy (one read of the packages' contents), or one of the\n    requests in the namespace (an object merely locked with the development's is not);\n  - `enhancement` — an enhancement implementation among them. Where the server serves its SQL\n    read, each carries its tool (`HOOK_IMPL`, `BADI_IMPL`, `CLASENH`, …, from ENHHEADER), the\n    objects it names (ENHOBJ), its BAdIs with their implementing classes (BADI_IMPL) and what it\n    changes (`changes`: the object it hooks, else its enhancement spot); a class enhancement is a\n    gap `enhancement_unread`, as no tool reads its code. Without the SQL read, which ones are\n    class enhancements is a gap of its own;\n  - `modification` — a standard include or program of its requests, with each block the\n    Modification Assistant marked (`*{ INSERT|REPLACE|DELETE <request> <n>` … `*}`, read by plain\n    code): its kind, lines and request.\n- **A mark counts only when its request is in the system and is the development's** (one of its\n  requests, or a task of one). A mark of a request not in the system is a trace of a patch and is\n  dropped; a mark of another development's request is dropped from the members and listed at the\n  boundary as `foreign-modification`. The requests are checked once: one SQL read of E070\n  (`trkorr IN (…)`) where the server serves it, else one read of each request over the session\n  keys (that way a task is not known as its request's). `markers` counts the marks found, counted,\n  and dropped by each rule, and names the way they were checked.\n- **A patch is not the development.** A standard object of its requests (outside the namespace)\n  with no counted modification — a note's correction, say — is neither a member nor a gap. Each\n  request with such objects is one entry of `dropped_requests`: the request, how many of its\n  standard objects there are and were dropped, whether all were, and why (`no_marks`,\n  `patch_marks`, `foreign_marks`, `marks_not_read` for any entry but an include or a program,\n  `read_failed`).\n- **`name`** (optional) names the development; by default the root, else `DEVC <first package>`.\n- Example: `{ root: { type: 'PROG', name: 'ZMY_REPORT' } }`, or\n  `{ packages: ['ZMY_PACKAGE'], transports: ['DEVK900123'] }`.\n\nThe resource is JSON `{ name, development, members, boundary, markers, dropped_requests,\nrequests_checked, request_entries, gaps }`; the answer is its URI and its counts. Give the URI as\n`development` to any script below that takes one.\n\n- URI: `mcp-abap://library/analysis/development.js`\n- Interface: `development(root?: {…}, packages?: string[], transports?: string[], namespace?, name?; give root, or packages) → { development_uri: string, members, boundary: integer, markers, dropped_requests: integer, gaps: integer, stored_in: string, resources, next } — Computes a development (packages, namespace, transports, members) from a root or packages; stores it in a session resource, returns its URI.`\n- What it does: Computes a development and writes it as a resource: its packages, namespace and transport requests, and its members — its own objects, its enhancement implementations, and the standard sources it modifies, each modification a block the Modification Assistant marked with one of its requests. A mark whose request is not in the system (a trace of a patch) is dropped; one of a request in the system that is not the development's is listed at the boundary as a foreign modification.\n- Args:\n  - `root` ({ type, name }, optional): With root: the object the development is around, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module); give this or packages.\n  - `packages` (string[], optional): With packages (or beside root): the development's packages, each with its subpackages (default the root's main package; none for a standard root: SAP's packages are no development).\n  - `transports` (string[], optional): The development's transport requests (default those in the root's version history in the core script; the compact script takes none by default).\n  - `namespace` (string, optional): The development's namespace (default the root's: /NS/, Z or Y; none for standard).\n  - `name` (string, optional): The development's name, which starts its resource's description (default the root, else the first package).\n- Give: root, or packages\n- Returns: The URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, gaps }; give its URI to corpus, impact or a graph as development. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.\n  - `development_uri` (string)\n  - `members` (object)\n  - `boundary` (integer)\n  - `markers` (object)\n  - `dropped_requests` (integer)\n  - `gaps` (integer)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `HandlerGet` `PACKAGE`, `HandlerGet` `PROGRAM`, `HandlerGet` `INCLUDE`, `HandlerGet` `TRANSPORT`, `HandlerSystem` `search_object`, `WriteResource`",
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analytics/development.js', args: { root } })`",
+          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analysis/development.js', args: { root } })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analytics/development.js', args: { root } })`",
+          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/development.js', args: { root } })`",
       },
       lines: [
-        '- mcp-abap://library/analytics/development.js: Computes a development (packages, namespace, transports, members) from a root or packages; stores it in a session resource, returns its URI.',
+        '- mcp-abap://library/analysis/development.js: Computes a development (packages, namespace, transports, members) from a root or packages; stores it in a session resource, returns its URI.',
         '  args: root?: { type: string, name: string } (with root), packages?: string[] (with packages (or beside root)), transports?: string[], namespace?: string, name?: string; give root, or packages',
         '  returns: { development_uri: string, members, boundary: integer, markers, dropped_requests: integer, gaps: integer, stored_in: string, resources, next }',
       ],
     },
   },
   {
-    group: 'analytics',
+    group: 'analysis',
+    set: 'compact',
+    name: 'examine-change',
+    header: {
+      script: {
+        name: 'examine-change',
+        description:
+          'Assesses a change from a root and its corpus, or lists direct users for given targets; stores the record of its runs in a session resource.',
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'root',
+              schema: {
+                types: ['object'],
+                properties: [
+                  { name: 'type', schema: { types: ['string'] } },
+                  { name: 'name', schema: { types: ['string'] } },
+                ],
+                required: ['type', 'name'],
+                description:
+                  "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.",
+              },
+            },
+            {
+              name: 'depth',
+              schema: {
+                types: ['integer'],
+                description:
+                  'At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).',
+              },
+            },
+            {
+              name: 'targets',
+              schema: {
+                types: ['array'],
+                items: {
+                  types: ['object'],
+                  properties: [
+                    { name: 'type', schema: { types: ['string'] } },
+                    { name: 'name', schema: { types: ['string'] } },
+                  ],
+                  required: ['type', 'name'],
+                },
+                description:
+                  'With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).',
+              },
+            },
+          ],
+          anyOf: [{ required: ['root'] }, { required: ['targets'] }],
+          description:
+            'Give root for a change assessment or targets to list their direct users only.',
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            'Give root for a change assessment or targets to list their direct users only.',
+          properties: {
+            root: {
+              type: 'object',
+              properties: {
+                type: { type: 'string' },
+                name: { type: 'string' },
+              },
+              required: ['type', 'name'],
+              description:
+                "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.",
+            },
+            depth: {
+              type: 'integer',
+              description:
+                'At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).',
+            },
+            targets: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  type: { type: 'string' },
+                  name: { type: 'string' },
+                },
+                required: ['type', 'name'],
+              },
+              description:
+                'With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).',
+            },
+          },
+          anyOf: [{ required: ['root'] }, { required: ['targets'] }],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            { name: 'index_uri', schema: { types: ['string'] } },
+            { name: 'overview_uri', schema: { types: ['string'] } },
+            { name: 'candidates_uri', schema: { types: ['string'] } },
+            { name: 'graph_uri', schema: { types: ['string'] } },
+            { name: 'runs', schema: { types: ['integer'] } },
+            { name: 'counts', schema: { types: ['object'] } },
+            { name: 'runs_uri', schema: { types: ['string'] } },
+            { name: 'system', schema: { types: ['string'] } },
+            { name: 'stored_in', schema: { types: ['string'] } },
+            { name: 'resources', schema: { types: ['array'] } },
+            { name: 'next', schema: { types: ['array'] } },
+          ],
+          required: [
+            'graph_uri',
+            'runs',
+            'counts',
+            'runs_uri',
+            'stored_in',
+            'resources',
+            'next',
+          ],
+          description:
+            "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the reverse dependency graph (impact) —, runs (how many it made), counts (each run's counts by script) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the reverse graph and the corpus overview to read, excerpt with the index filled in.",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the reverse dependency graph (impact) —, runs (how many it made), counts (each run's counts by script) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the reverse graph and the corpus overview to read, excerpt with the index filled in.",
+          properties: {
+            index_uri: { type: 'string' },
+            overview_uri: { type: 'string' },
+            candidates_uri: { type: 'string' },
+            graph_uri: { type: 'string' },
+            runs: { type: 'integer' },
+            counts: { type: 'object' },
+            runs_uri: { type: 'string' },
+            system: { type: 'string' },
+            stored_in: { type: 'string' },
+            resources: { type: 'array' },
+            next: { type: 'array' },
+          },
+          required: [
+            'graph_uri',
+            'runs',
+            'counts',
+            'runs_uri',
+            'stored_in',
+            'resources',
+            'next',
+          ],
+        },
+        tags: [
+          { name: 'calls', text: 'HandlerScriptRun' },
+          { name: 'calls', text: 'ReadResource' },
+          { name: 'calls', text: 'WriteResource' },
+          { name: 'runs', text: 'analysis/corpus' },
+          { name: 'runs', text: 'analysis/impact' },
+          { name: 'set', text: 'compact' },
+          { name: 'group', text: 'analysis' },
+        ],
+      },
+      calls: [
+        { tool: 'HandlerScriptRun' },
+        { tool: 'ReadResource' },
+        { tool: 'WriteResource' },
+      ],
+      callsWhenServed: [],
+      runs: ['analysis/corpus', 'analysis/impact'],
+      set: 'compact',
+      group: 'analysis',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/analysis/examine-change.js',
+      signature:
+        'examine-change(root?: { type, name }, depth?: integer, targets?: { type, name }[]; give root, or targets) → { index_uri: string, overview_uri: string, candidates_uri: string, graph_uri: string, runs: integer, counts, runs_uri: string, system: string, stored_in: string, resources, next } — Assesses a change from a root and its corpus, or lists direct users for given targets; stores the record of its runs in a session resource.',
+      bytes: 9618,
+      block:
+        "## examine-change\n\nGive `root` and optionally `depth` to run `corpus` on an object, then run `impact` on\nits index. Read the reverse graph first and use `excerpt` on the index for evidence.\n\nFor a list of direct users, give `targets`. The script runs `impact` directly with\n`depth: 1`. The graph records each usage with its include, line and statement.\n\nBoth branches return the reverse graph URI (`graph_uri`), counts and `runs_uri`.\nThe root branch also returns the corpus URIs.\n\n- URI: `mcp-abap://library/analysis/examine-change.js`\n- Interface: `examine-change(root?: { type, name }, depth?: integer, targets?: { type, name }[]; give root, or targets) → { index_uri: string, overview_uri: string, candidates_uri: string, graph_uri: string, runs: integer, counts, runs_uri: string, system: string, stored_in: string, resources, next } — Assesses a change from a root and its corpus, or lists direct users for given targets; stores the record of its runs in a session resource.`\n- What it does: Give root for a change assessment or targets to list their direct users only.\n- Args:\n  - `root` ({ type, name }, optional): With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.\n  - `depth` (integer, optional): At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).\n  - `targets` ({ type, name }[], optional): With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).\n- Give: root, or targets\n- Returns: The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the reverse dependency graph (impact) —, runs (how many it made), counts (each run's counts by script) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the reverse graph and the corpus overview to read, excerpt with the index filled in.\n  - `index_uri` (string, optional)\n  - `overview_uri` (string, optional)\n  - `candidates_uri` (string, optional)\n  - `graph_uri` (string)\n  - `runs` (integer)\n  - `counts` (object)\n  - `runs_uri` (string)\n  - `system` (string, optional)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `HandlerScriptRun`, `ReadResource`, `WriteResource`",
+      run: {
+        model:
+          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analysis/examine-change.js', args: { root } })`",
+        script:
+          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/examine-change.js', args: { root } })`",
+      },
+      lines: [
+        '- mcp-abap://library/analysis/examine-change.js: Assesses a change from a root and its corpus, or lists direct users for given targets; stores the record of its runs in a session resource.',
+        '  args: root?: { type: string, name: string } (with root), depth?: integer, targets?: { type: string, name: string }[] (with targets); give root, or targets',
+        '  returns: { index_uri: string, overview_uri: string, candidates_uri: string, graph_uri: string, runs: integer, counts, runs_uri: string, system: string, stored_in: string, resources, next }',
+      ],
+    },
+  },
+  {
+    group: 'analysis',
     set: 'compact',
     name: 'excerpt',
     header: {
@@ -2973,37 +2973,264 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: 'ReadResource' },
           { name: 'calls', text: 'WriteResource' },
           { name: 'set', text: 'compact' },
-          { name: 'group', text: 'analytics' },
+          { name: 'group', text: 'analysis' },
         ],
       },
       calls: [{ tool: 'ReadResource' }, { tool: 'WriteResource' }],
       callsWhenServed: [],
       runs: [],
       set: 'compact',
-      group: 'analytics',
+      group: 'analysis',
     },
     pieces: {
-      uri: 'mcp-abap://library/analytics/excerpt.js',
+      uri: 'mcp-abap://library/analysis/excerpt.js',
       signature:
         'excerpt(index: string, take: { unit?, include?, from?, to?, pattern? }[], format?: "json"|"lines") → { excerpts_uri: string, excerpts: integer, lines: integer, stored_in: string, resources, next } — Excerpts a corpus\'s stored code by unit, include, line range or text, from the stored resources alone; stores them in a session resource, returns its URI.',
-      bytes: 8831,
+      bytes: 8830,
       block:
-        "## excerpt\n\nAnswers: the evidence — the lines of code that show a point, each with its include and its line\nthere. Use it to quote code already read: it reads only the corpus's resources, never SAP again.\n\n- **`index`**: the URI of a corpus index.\n- **`take`**: a list, each `{ unit | include, from?, to?, pattern? }`:\n  - `unit` — a unit's id as the corpus names it (`CLAS ZCL_X / method RUN`); `from` and `to` are\n    lines of the unit;\n  - `include` — an include's name or URI; `from` and `to` are lines of the include;\n  - `pattern` — a text a line must hold, case ignored (plain text, never a pattern language). With\n    `pattern` and neither `unit` nor `include`, every unit of the corpus is searched: the search of\n    code already read.\n- **`format`** (optional): `json` (the default) or `lines` — plain text, the shortest to read or\n  quote: each excerpt a line `# <unit>`, then one line per line taken, `<INCLUDE>:<line> <text>`.\n- Example: `{ index: '<index_uri>', take: [{ unit: 'PROG ZMY_REPORT / event START-OF-SELECTION',\n  from: 1, to: 20 }, { pattern: 'BAPI_' }] }`, or with `format: 'lines'`.\n\nA unit's lines are mapped to their include and line through the unit's segments, so a line of an\nevent block read across an `INCLUDE` names the include it is in.\n\nIt returns `{ excerpts_uri, excerpts, lines }`: the URI of the excerpts and their counts.\n\nIt writes `<corpus> / excerpts`: JSON `{ corpus, index_uri, excerpts }`, each excerpt\n`{ take, unit, lines }` and each line `{ unit_line, include, include_line, text }`; with\n`format: 'lines'` the plain text instead.\n\n- URI: `mcp-abap://library/analytics/excerpt.js`\n- Interface: `excerpt(index: string, take: { unit?, include?, from?, to?, pattern? }[], format?: \"json\"|\"lines\") → { excerpts_uri: string, excerpts: integer, lines: integer, stored_in: string, resources, next } — Excerpts a corpus's stored code by unit, include, line range or text, from the stored resources alone; stores them in a session resource, returns its URI.`\n- What it does: Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read.\n- Args:\n  - `index` (string): The URI of the corpus index the corpus script answered (index_uri).\n  - `take` ({ unit?, include?, from?, to?, pattern? }[]): What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS <class> / method <method>`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored.\n  - `format` (\"json\"|\"lines\", optional): How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line `# <unit>` and then one line per line taken, `<INCLUDE>:<line> <text>` (`+<unit line> <text>` where no include is known), the shortest form to read or quote.\n- Returns: The URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }, or with format lines the plain text; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.\n  - `excerpts_uri` (string)\n  - `excerpts` (integer)\n  - `lines` (integer)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `ReadResource`, `WriteResource`",
+        "## excerpt\n\nAnswers: the evidence — the lines of code that show a point, each with its include and its line\nthere. Use it to quote code already read: it reads only the corpus's resources, never SAP again.\n\n- **`index`**: the URI of a corpus index.\n- **`take`**: a list, each `{ unit | include, from?, to?, pattern? }`:\n  - `unit` — a unit's id as the corpus names it (`CLAS ZCL_X / method RUN`); `from` and `to` are\n    lines of the unit;\n  - `include` — an include's name or URI; `from` and `to` are lines of the include;\n  - `pattern` — a text a line must hold, case ignored (plain text, never a pattern language). With\n    `pattern` and neither `unit` nor `include`, every unit of the corpus is searched: the search of\n    code already read.\n- **`format`** (optional): `json` (the default) or `lines` — plain text, the shortest to read or\n  quote: each excerpt a line `# <unit>`, then one line per line taken, `<INCLUDE>:<line> <text>`.\n- Example: `{ index: '<index_uri>', take: [{ unit: 'PROG ZMY_REPORT / event START-OF-SELECTION',\n  from: 1, to: 20 }, { pattern: 'BAPI_' }] }`, or with `format: 'lines'`.\n\nA unit's lines are mapped to their include and line through the unit's segments, so a line of an\nevent block read across an `INCLUDE` names the include it is in.\n\nIt returns `{ excerpts_uri, excerpts, lines }`: the URI of the excerpts and their counts.\n\nIt writes `<corpus> / excerpts`: JSON `{ corpus, index_uri, excerpts }`, each excerpt\n`{ take, unit, lines }` and each line `{ unit_line, include, include_line, text }`; with\n`format: 'lines'` the plain text instead.\n\n- URI: `mcp-abap://library/analysis/excerpt.js`\n- Interface: `excerpt(index: string, take: { unit?, include?, from?, to?, pattern? }[], format?: \"json\"|\"lines\") → { excerpts_uri: string, excerpts: integer, lines: integer, stored_in: string, resources, next } — Excerpts a corpus's stored code by unit, include, line range or text, from the stored resources alone; stores them in a session resource, returns its URI.`\n- What it does: Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read.\n- Args:\n  - `index` (string): The URI of the corpus index the corpus script answered (index_uri).\n  - `take` ({ unit?, include?, from?, to?, pattern? }[]): What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS <class> / method <method>`); include, an include's name or URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored.\n  - `format` (\"json\"|\"lines\", optional): How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line `# <unit>` and then one line per line taken, `<INCLUDE>:<line> <text>` (`+<unit line> <text>` where no include is known), the shortest form to read or quote.\n- Returns: The URI of the excerpts resource and its counts. The resource is JSON { corpus, index_uri, excerpts }, each excerpt { take, unit, lines: [{ unit_line, include, include_line, text }] }, or with format lines the plain text; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.\n  - `excerpts_uri` (string)\n  - `excerpts` (integer)\n  - `lines` (integer)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `ReadResource`, `WriteResource`",
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analytics/excerpt.js', args: { index, take } })`",
+          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analysis/excerpt.js', args: { index, take } })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analytics/excerpt.js', args: { index, take } })`",
+          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/excerpt.js', args: { index, take } })`",
       },
       lines: [
-        "- mcp-abap://library/analytics/excerpt.js: Excerpts a corpus's stored code by unit, include, line range or text, from the stored resources alone; stores them in a session resource, returns its URI.",
+        "- mcp-abap://library/analysis/excerpt.js: Excerpts a corpus's stored code by unit, include, line range or text, from the stored resources alone; stores them in a session resource, returns its URI.",
         '  args: index: string, take: { unit?: string, include?: string, from?: integer, to?: integer, pattern?: string }[], format?: "json"|"lines"',
         '  returns: { excerpts_uri: string, excerpts: integer, lines: integer, stored_in: string, resources, next }',
       ],
     },
   },
   {
-    group: 'analytics',
+    group: 'analysis',
+    set: 'compact',
+    name: 'explain-development',
+    header: {
+      script: {
+        name: 'explain-development',
+        description:
+          'Explains an object or documents packages or a transport in one run. Reads the corpus and both graphs; stores the record of its runs in a session resource and returns their URIs with counts.',
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'root',
+              schema: {
+                types: ['object'],
+                properties: [
+                  { name: 'type', schema: { types: ['string'] } },
+                  { name: 'name', schema: { types: ['string'] } },
+                ],
+                required: ['type', 'name'],
+                description:
+                  "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.",
+              },
+            },
+            {
+              name: 'packages',
+              schema: {
+                types: ['array'],
+                items: { types: ['string'] },
+                description:
+                  "The development's packages, each with its subpackages.",
+              },
+            },
+            {
+              name: 'transports',
+              schema: {
+                types: ['array'],
+                items: { types: ['string'] },
+                description:
+                  "The development's transport requests; none by default: give them to take in the standard sources the development modifies, which are counted only by a mark of one of its requests.",
+              },
+            },
+            {
+              name: 'transport',
+              schema: {
+                types: ['string'],
+                description:
+                  'One transport request whose objects to document, instead of a root or packages.',
+              },
+            },
+          ],
+          anyOf: [
+            { required: ['root'] },
+            { required: ['packages'] },
+            { required: ['transport'] },
+          ],
+          description:
+            'Give one scope: a root for a report, class or function module, packages for development documentation, or a transport for its object inventory. Runs corpus and both graphs. The result names an excerpt run with its index filled in.',
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            'Give one scope: a root for a report, class or function module, packages for development documentation, or a transport for its object inventory. Runs corpus and both graphs. The result names an excerpt run with its index filled in.',
+          properties: {
+            root: {
+              type: 'object',
+              properties: {
+                type: { type: 'string' },
+                name: { type: 'string' },
+              },
+              required: ['type', 'name'],
+              description:
+                "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.",
+            },
+            packages: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                "The development's packages, each with its subpackages.",
+            },
+            transports: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                "The development's transport requests; none by default: give them to take in the standard sources the development modifies, which are counted only by a mark of one of its requests.",
+            },
+            transport: {
+              type: 'string',
+              description:
+                'One transport request whose objects to document, instead of a root or packages.',
+            },
+          },
+          anyOf: [
+            { required: ['root'] },
+            { required: ['packages'] },
+            { required: ['transport'] },
+          ],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            { name: 'index_uri', schema: { types: ['string'] } },
+            { name: 'overview_uri', schema: { types: ['string'] } },
+            { name: 'candidates_uri', schema: { types: ['string'] } },
+            { name: 'call_graph_uri', schema: { types: ['string'] } },
+            { name: 'call_overview_uri', schema: { types: ['string'] } },
+            { name: 'dependency_graph_uri', schema: { types: ['string'] } },
+            { name: 'runs', schema: { types: ['integer'] } },
+            { name: 'counts', schema: { types: ['object'] } },
+            { name: 'runs_uri', schema: { types: ['string'] } },
+            { name: 'system', schema: { types: ['string'] } },
+            { name: 'stored_in', schema: { types: ['string'] } },
+            { name: 'resources', schema: { types: ['array'] } },
+            { name: 'next', schema: { types: ['array'] } },
+            {
+              name: 'development_uri',
+              schema: {
+                types: ['string'],
+                description:
+                  'The development inventory when documenting packages.',
+              },
+            },
+          ],
+          required: [
+            'index_uri',
+            'overview_uri',
+            'candidates_uri',
+            'call_graph_uri',
+            'call_overview_uri',
+            'dependency_graph_uri',
+            'runs',
+            'counts',
+            'runs_uri',
+            'stored_in',
+            'resources',
+            'next',
+          ],
+          description:
+            "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph (dependency-graph) —, runs (how many it made), counts (each run's counts by script) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph (dependency-graph) —, runs (how many it made), counts (each run's counts by script) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.",
+          properties: {
+            index_uri: { type: 'string' },
+            overview_uri: { type: 'string' },
+            candidates_uri: { type: 'string' },
+            call_graph_uri: { type: 'string' },
+            call_overview_uri: { type: 'string' },
+            dependency_graph_uri: { type: 'string' },
+            runs: { type: 'integer' },
+            counts: { type: 'object' },
+            runs_uri: { type: 'string' },
+            system: { type: 'string' },
+            stored_in: { type: 'string' },
+            resources: { type: 'array' },
+            next: { type: 'array' },
+            development_uri: {
+              type: 'string',
+              description:
+                'The development inventory when documenting packages.',
+            },
+          },
+          required: [
+            'index_uri',
+            'overview_uri',
+            'candidates_uri',
+            'call_graph_uri',
+            'call_overview_uri',
+            'dependency_graph_uri',
+            'runs',
+            'counts',
+            'runs_uri',
+            'stored_in',
+            'resources',
+            'next',
+          ],
+        },
+        tags: [
+          { name: 'calls', text: 'HandlerScriptRun' },
+          { name: 'calls', text: 'ReadResource' },
+          { name: 'calls', text: 'WriteResource' },
+          { name: 'runs', text: 'analysis/development' },
+          { name: 'runs', text: 'analysis/corpus' },
+          { name: 'runs', text: 'analysis/call-graph' },
+          { name: 'runs', text: 'analysis/dependency-graph' },
+          { name: 'set', text: 'compact' },
+          { name: 'group', text: 'analysis' },
+        ],
+      },
+      calls: [
+        { tool: 'HandlerScriptRun' },
+        { tool: 'ReadResource' },
+        { tool: 'WriteResource' },
+      ],
+      callsWhenServed: [],
+      runs: [
+        'analysis/development',
+        'analysis/corpus',
+        'analysis/call-graph',
+        'analysis/dependency-graph',
+      ],
+      set: 'compact',
+      group: 'analysis',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/analysis/explain-development.js',
+      signature:
+        'explain-development(root?: {…}, packages?: string[], transports?: string[], transport?; give root, or packages, or transport) → { index_uri: string, overview_uri: string, candidates_uri: string, call_graph_uri: string, call_overview_uri: string, dependency_graph_uri: string, runs: integer, counts, runs_uri: string, system: string, stored_in: string, resources, next, development_uri: string } — Explains an object or documents packages or a transport in one run. Reads the corpus and both graphs; stores the record of its runs in a session resource and returns their URIs with counts.',
+      bytes: 12137,
+      block:
+        "## explain-development\n\nGive one scope. For a report, class or function module, give its `root` to read the\nobject and what it reaches. For package documentation, give `packages` and optionally\n`transports` to include modifications recorded in those requests. The script runs\n`development` and passes its inventory to `corpus`. To document one transport, give\n`transport` and the script passes it directly to `corpus`.\n\nThe script runs `call-graph` and `dependency-graph` on the corpus index. It returns the\nURIs and counts from each run, including `development_uri` for a package scope, and\n`runs_uri` for the record of inputs and answers. Read the corpus overview and graphs.\nUse the `excerpt` run in `next` to collect evidence lines. A failed run reports the\nscript that failed and its error.\n\n- URI: `mcp-abap://library/analysis/explain-development.js`\n- Interface: `explain-development(root?: {…}, packages?: string[], transports?: string[], transport?; give root, or packages, or transport) → { index_uri: string, overview_uri: string, candidates_uri: string, call_graph_uri: string, call_overview_uri: string, dependency_graph_uri: string, runs: integer, counts, runs_uri: string, system: string, stored_in: string, resources, next, development_uri: string } — Explains an object or documents packages or a transport in one run. Reads the corpus and both graphs; stores the record of its runs in a session resource and returns their URIs with counts.`\n- What it does: Give one scope: a root for a report, class or function module, packages for development documentation, or a transport for its object inventory. Runs corpus and both graphs. The result names an excerpt run with its index filled in.\n- Args:\n  - `root` ({ type, name }, optional): With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.\n  - `packages` (string[], optional): The development's packages, each with its subpackages.\n  - `transports` (string[], optional): The development's transport requests; none by default: give them to take in the standard sources the development modifies, which are counted only by a mark of one of its requests.\n  - `transport` (string, optional): One transport request whose objects to document, instead of a root or packages.\n- Give: root, or packages, or transport\n- Returns: The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph (dependency-graph) —, runs (how many it made), counts (each run's counts by script) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.\n  - `index_uri` (string)\n  - `overview_uri` (string)\n  - `candidates_uri` (string)\n  - `call_graph_uri` (string)\n  - `call_overview_uri` (string)\n  - `dependency_graph_uri` (string)\n  - `runs` (integer)\n  - `counts` (object)\n  - `runs_uri` (string)\n  - `system` (string, optional)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `development_uri` (string, optional): The development inventory when documenting packages.\n- Calls: `HandlerScriptRun`, `ReadResource`, `WriteResource`",
+      run: {
+        model:
+          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analysis/explain-development.js', args: { root } })`",
+        script:
+          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/explain-development.js', args: { root } })`",
+      },
+      lines: [
+        '- mcp-abap://library/analysis/explain-development.js: Explains an object or documents packages or a transport in one run. Reads the corpus and both graphs; stores the record of its runs in a session resource and returns their URIs with counts.',
+        '  args: root?: { type: string, name: string } (with root), packages?: string[], transports?: string[], transport?: string; give root, or packages, or transport',
+        '  returns: { index_uri: string, overview_uri: string, candidates_uri: string, call_graph_uri: string, call_overview_uri: string, dependency_graph_uri: string, runs: integer, counts, runs_uri: string, system: string, stored_in: string, resources, next, development_uri: string }',
+      ],
+    },
+  },
+  {
+    group: 'analysis',
     set: 'compact',
     name: 'impact',
     header: {
@@ -3200,7 +3427,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: 'HandlerGet TRANSPORT' },
           { name: 'calls', text: 'WriteResource' },
           { name: 'set', text: 'compact' },
-          { name: 'group', text: 'analytics' },
+          { name: 'group', text: 'analysis' },
         ],
       },
       calls: [
@@ -3214,252 +3441,25 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       callsWhenServed: [],
       runs: [],
       set: 'compact',
-      group: 'analytics',
+      group: 'analysis',
     },
     pieces: {
-      uri: 'mcp-abap://library/analytics/impact.js',
+      uri: 'mcp-abap://library/analysis/impact.js',
       signature:
         'impact(index?, targets?: {…}[], development?, packages?: string[], transports?: string[], namespace?, depth?: integer; give index, or targets) → { graph_uri: string, targets: integer, users: integer, edges: integer, gaps: integer, boundary: integer, stored_in: string, resources, next } — Reverse dependency graph of a corpus or targets: what uses them, with call sites; stores it in a session resource, returns its URI.',
-      bytes: 30002,
+      bytes: 30001,
       block:
-        "## impact\n\nAnswers: the impact of a development — what uses its objects, what uses those, and so on: the\nreverse dependency graph. Use it before a change, to see what it may touch. It reports the uses;\nthe judgement of the impact stays with the reader.\n\n- **Targets**, one of two:\n  - `index` — a corpus index: the classes, interfaces and programs of its development, and the\n    function modules of its development's function groups, are the targets (with what its\n    development changes) — a standard object it read only to explain them, called or an outline\n    one step outside, is not (its users are not the corpus's);\n  - `targets` — a list of `{ type, name }`, `type` one of `CLAS`, `INTF`, `PROG`, or `FUNC` for a\n    function module (named `GROUP|FM`, or with `group`, or its group found by a search).\n- **The development** (optional): `development`, the URI `development` answered, or else\n  `packages`, `transports` and `namespace`, as the corpus takes them; by default the index's (a\n  corpus with a development), else the one around the first target. A user inside the development\n  is followed to the closure; a\n  user outside it is shown with its call site, marked a boundary, and its own users are not\n  searched.\n- **`depth`** (optional) stops after that many hops of users.\n- Example: `{ targets: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }] }`, or\n  `{ index: '<index_uri>', depth: 1 }`.\n\nEach hop asks where-used for all its targets — a function module in its `GROUP|FM` form,\nnever by its plain name first — in balanced groups, one call per group, the groups side by side:\nas many groups as the run's parallel calls (`--script-parallel-calls`, 16 by default), never more\nthan targets. One call for many objects is one ADT batch, which SAP answers object after object, so\nthe groups are what runs in parallel; a group whose call fails is a gap `where_used_failed` for\neach of its targets, the other groups' answers kept. Then, for each target and user, where-used inside that one user:\nthe lines it uses the target on, each with its include and line, read by SAP's own snippet read\n(no whole source is read). The users that can themselves be used — classes, interfaces, programs,\nincludes, function modules, structures, tables, table types, data elements, CDS views — are the\nnext hop's targets; each is asked once.\n\nIt returns `{ graph_uri, targets, users, edges, gaps, boundary }`: the URI of the graph and its\ncounts. A standard first target has no development of its own unless `packages`, `namespace` or\n`development` give one: its direct users are shown and not followed.\n\nIt writes `<targets> / reverse dependency graph`, `<targets>` the corpus's name or the first target:\nJSON `{ targets, development, nodes, edges, gaps, by_depth }` (`by_depth`: the targets and users\nof each hop). A node is `{ id, type, name, package, depth,\nin_development, boundary }`; an edge is\n`{ target, user, package, include, line, statement }`, one per line a user uses a target on (a use\nnot in code has no include, line or statement); a gap is a where-used SAP refused.\n\n- URI: `mcp-abap://library/analytics/impact.js`\n- Interface: `impact(index?, targets?: {…}[], development?, packages?: string[], transports?: string[], namespace?, depth?: integer; give index, or targets) → { graph_uri: string, targets: integer, users: integer, edges: integer, gaps: integer, boundary: integer, stored_in: string, resources, next } — Reverse dependency graph of a corpus or targets: what uses them, with call sites; stores it in a session resource, returns its URI.`\n- What it does: The reverse dependency graph — the impact of a development: what uses the objects of a corpus, or of a list of targets, and what uses those, up to the full closure; each use with its using object, its package, and the include, line and statement it is on.\n- Args:\n  - `index` (string, optional): With index: the URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets.\n  - `targets` ({ type, name }[], optional): With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).\n  - `development` (string, optional): The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace — the scope, given in its place. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched.\n  - `packages` (string[], optional): With a scope: the development's packages, each with its subpackages (default the first target's main package; none for a standard target).\n  - `transports` (string[], optional): With a scope: the development's transport requests (default those in the first target's version history in the core script; the compact script takes none by default).\n  - `namespace` (string, optional): With a scope: the development's namespace (default the first target's).\n  - `depth` (integer, optional): At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).\n- Give: index, or targets\n- Returns: The URI of the graph resource and its counts. The graph is JSON { targets, development, nodes, edges, gaps, by_depth } (by_depth: the targets and users of each hop), each edge { target, user, package, include, line, statement }; read it with ReadResource. The judgement of the impact is the reader's. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.\n  - `graph_uri` (string)\n  - `targets` (integer)\n  - `users` (integer)\n  - `edges` (integer)\n  - `gaps` (integer)\n  - `boundary` (integer)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `ReadResource`, `HandlerSystem` `where_used`, `HandlerSystem` `search_object`, `HandlerGet` `PACKAGE`, `HandlerGet` `TRANSPORT`, `WriteResource`",
+        "## impact\n\nAnswers: the impact of a development — what uses its objects, what uses those, and so on: the\nreverse dependency graph. Use it before a change, to see what it may touch. It reports the uses;\nthe judgement of the impact stays with the reader.\n\n- **Targets**, one of two:\n  - `index` — a corpus index: the classes, interfaces and programs of its development, and the\n    function modules of its development's function groups, are the targets (with what its\n    development changes) — a standard object it read only to explain them, called or an outline\n    one step outside, is not (its users are not the corpus's);\n  - `targets` — a list of `{ type, name }`, `type` one of `CLAS`, `INTF`, `PROG`, or `FUNC` for a\n    function module (named `GROUP|FM`, or with `group`, or its group found by a search).\n- **The development** (optional): `development`, the URI `development` answered, or else\n  `packages`, `transports` and `namespace`, as the corpus takes them; by default the index's (a\n  corpus with a development), else the one around the first target. A user inside the development\n  is followed to the closure; a\n  user outside it is shown with its call site, marked a boundary, and its own users are not\n  searched.\n- **`depth`** (optional) stops after that many hops of users.\n- Example: `{ targets: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }] }`, or\n  `{ index: '<index_uri>', depth: 1 }`.\n\nEach hop asks where-used for all its targets — a function module in its `GROUP|FM` form,\nnever by its plain name first — in balanced groups, one call per group, the groups side by side:\nas many groups as the run's parallel calls (`--script-parallel-calls`, 16 by default), never more\nthan targets. One call for many objects is one ADT batch, which SAP answers object after object, so\nthe groups are what runs in parallel; a group whose call fails is a gap `where_used_failed` for\neach of its targets, the other groups' answers kept. Then, for each target and user, where-used inside that one user:\nthe lines it uses the target on, each with its include and line, read by SAP's own snippet read\n(no whole source is read). The users that can themselves be used — classes, interfaces, programs,\nincludes, function modules, structures, tables, table types, data elements, CDS views — are the\nnext hop's targets; each is asked once.\n\nIt returns `{ graph_uri, targets, users, edges, gaps, boundary }`: the URI of the graph and its\ncounts. A standard first target has no development of its own unless `packages`, `namespace` or\n`development` give one: its direct users are shown and not followed.\n\nIt writes `<targets> / reverse dependency graph`, `<targets>` the corpus's name or the first target:\nJSON `{ targets, development, nodes, edges, gaps, by_depth }` (`by_depth`: the targets and users\nof each hop). A node is `{ id, type, name, package, depth,\nin_development, boundary }`; an edge is\n`{ target, user, package, include, line, statement }`, one per line a user uses a target on (a use\nnot in code has no include, line or statement); a gap is a where-used SAP refused.\n\n- URI: `mcp-abap://library/analysis/impact.js`\n- Interface: `impact(index?, targets?: {…}[], development?, packages?: string[], transports?: string[], namespace?, depth?: integer; give index, or targets) → { graph_uri: string, targets: integer, users: integer, edges: integer, gaps: integer, boundary: integer, stored_in: string, resources, next } — Reverse dependency graph of a corpus or targets: what uses them, with call sites; stores it in a session resource, returns its URI.`\n- What it does: The reverse dependency graph — the impact of a development: what uses the objects of a corpus, or of a list of targets, and what uses those, up to the full closure; each use with its using object, its package, and the include, line and statement it is on.\n- Args:\n  - `index` (string, optional): With index: the URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets.\n  - `targets` ({ type, name }[], optional): With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).\n  - `development` (string, optional): The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace — the scope, given in its place. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched.\n  - `packages` (string[], optional): With a scope: the development's packages, each with its subpackages (default the first target's main package; none for a standard target).\n  - `transports` (string[], optional): With a scope: the development's transport requests (default those in the first target's version history in the core script; the compact script takes none by default).\n  - `namespace` (string, optional): With a scope: the development's namespace (default the first target's).\n  - `depth` (integer, optional): At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).\n- Give: index, or targets\n- Returns: The URI of the graph resource and its counts. The graph is JSON { targets, development, nodes, edges, gaps, by_depth } (by_depth: the targets and users of each hop), each edge { target, user, package, include, line, statement }; read it with ReadResource. The judgement of the impact is the reader's. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.\n  - `graph_uri` (string)\n  - `targets` (integer)\n  - `users` (integer)\n  - `edges` (integer)\n  - `gaps` (integer)\n  - `boundary` (integer)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `ReadResource`, `HandlerSystem` `where_used`, `HandlerSystem` `search_object`, `HandlerGet` `PACKAGE`, `HandlerGet` `TRANSPORT`, `WriteResource`",
       run: {
         model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analytics/impact.js', args: { index } })`",
+          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analysis/impact.js', args: { index } })`",
         script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analytics/impact.js', args: { index } })`",
+          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/impact.js', args: { index } })`",
       },
       lines: [
-        '- mcp-abap://library/analytics/impact.js: Reverse dependency graph of a corpus or targets: what uses them, with call sites; stores it in a session resource, returns its URI.',
+        '- mcp-abap://library/analysis/impact.js: Reverse dependency graph of a corpus or targets: what uses them, with call sites; stores it in a session resource, returns its URI.',
         '  args: index?: string (with index), targets?: { type: string, name: string }[] (with targets), development?: string, packages?: string[] (with a scope), transports?: string[] (with a scope), namespace?: string (with a scope), depth?: integer; give index, or targets',
         '  returns: { graph_uri: string, targets: integer, users: integer, edges: integer, gaps: integer, boundary: integer, stored_in: string, resources, next }',
-      ],
-    },
-  },
-  {
-    group: 'analytics',
-    set: 'compact',
-    name: 'understand-development',
-    header: {
-      script: {
-        name: 'understand-development',
-        description:
-          'Explains an object or documents packages or a transport in one run. Reads the corpus and both graphs; stores the record of its runs in a session resource and returns their URIs with counts.',
-        input: {
-          types: ['object'],
-          properties: [
-            {
-              name: 'root',
-              schema: {
-                types: ['object'],
-                properties: [
-                  { name: 'type', schema: { types: ['string'] } },
-                  { name: 'name', schema: { types: ['string'] } },
-                ],
-                required: ['type', 'name'],
-                description:
-                  "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.",
-              },
-            },
-            {
-              name: 'packages',
-              schema: {
-                types: ['array'],
-                items: { types: ['string'] },
-                description:
-                  "The development's packages, each with its subpackages.",
-              },
-            },
-            {
-              name: 'transports',
-              schema: {
-                types: ['array'],
-                items: { types: ['string'] },
-                description:
-                  "The development's transport requests; none by default: give them to take in the standard sources the development modifies, which are counted only by a mark of one of its requests.",
-              },
-            },
-            {
-              name: 'transport',
-              schema: {
-                types: ['string'],
-                description:
-                  'One transport request whose objects to document, instead of a root or packages.',
-              },
-            },
-          ],
-          anyOf: [
-            { required: ['root'] },
-            { required: ['packages'] },
-            { required: ['transport'] },
-          ],
-          description:
-            'Give one scope: a root for a report, class or function module, packages for development documentation, or a transport for its object inventory. Runs corpus and both graphs. The result names an excerpt run with its index filled in.',
-        },
-        inputSource: {
-          type: 'object',
-          description:
-            'Give one scope: a root for a report, class or function module, packages for development documentation, or a transport for its object inventory. Runs corpus and both graphs. The result names an excerpt run with its index filled in.',
-          properties: {
-            root: {
-              type: 'object',
-              properties: {
-                type: { type: 'string' },
-                name: { type: 'string' },
-              },
-              required: ['type', 'name'],
-              description:
-                "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.",
-            },
-            packages: {
-              type: 'array',
-              items: { type: 'string' },
-              description:
-                "The development's packages, each with its subpackages.",
-            },
-            transports: {
-              type: 'array',
-              items: { type: 'string' },
-              description:
-                "The development's transport requests; none by default: give them to take in the standard sources the development modifies, which are counted only by a mark of one of its requests.",
-            },
-            transport: {
-              type: 'string',
-              description:
-                'One transport request whose objects to document, instead of a root or packages.',
-            },
-          },
-          anyOf: [
-            { required: ['root'] },
-            { required: ['packages'] },
-            { required: ['transport'] },
-          ],
-        },
-        output: {
-          types: ['object'],
-          properties: [
-            { name: 'index_uri', schema: { types: ['string'] } },
-            { name: 'overview_uri', schema: { types: ['string'] } },
-            { name: 'candidates_uri', schema: { types: ['string'] } },
-            { name: 'call_graph_uri', schema: { types: ['string'] } },
-            { name: 'call_overview_uri', schema: { types: ['string'] } },
-            { name: 'dependency_graph_uri', schema: { types: ['string'] } },
-            { name: 'runs', schema: { types: ['integer'] } },
-            { name: 'counts', schema: { types: ['object'] } },
-            { name: 'runs_uri', schema: { types: ['string'] } },
-            { name: 'system', schema: { types: ['string'] } },
-            { name: 'stored_in', schema: { types: ['string'] } },
-            { name: 'resources', schema: { types: ['array'] } },
-            { name: 'next', schema: { types: ['array'] } },
-            {
-              name: 'development_uri',
-              schema: {
-                types: ['string'],
-                description:
-                  'The development inventory when documenting packages.',
-              },
-            },
-          ],
-          required: [
-            'index_uri',
-            'overview_uri',
-            'candidates_uri',
-            'call_graph_uri',
-            'call_overview_uri',
-            'dependency_graph_uri',
-            'runs',
-            'counts',
-            'runs_uri',
-            'stored_in',
-            'resources',
-            'next',
-          ],
-          description:
-            "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph (dependency-graph) —, runs (how many it made), counts (each run's counts by script) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.",
-        },
-        outputSource: {
-          type: 'object',
-          description:
-            "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph (dependency-graph) —, runs (how many it made), counts (each run's counts by script) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.",
-          properties: {
-            index_uri: { type: 'string' },
-            overview_uri: { type: 'string' },
-            candidates_uri: { type: 'string' },
-            call_graph_uri: { type: 'string' },
-            call_overview_uri: { type: 'string' },
-            dependency_graph_uri: { type: 'string' },
-            runs: { type: 'integer' },
-            counts: { type: 'object' },
-            runs_uri: { type: 'string' },
-            system: { type: 'string' },
-            stored_in: { type: 'string' },
-            resources: { type: 'array' },
-            next: { type: 'array' },
-            development_uri: {
-              type: 'string',
-              description:
-                'The development inventory when documenting packages.',
-            },
-          },
-          required: [
-            'index_uri',
-            'overview_uri',
-            'candidates_uri',
-            'call_graph_uri',
-            'call_overview_uri',
-            'dependency_graph_uri',
-            'runs',
-            'counts',
-            'runs_uri',
-            'stored_in',
-            'resources',
-            'next',
-          ],
-        },
-        tags: [
-          { name: 'calls', text: 'HandlerScriptRun' },
-          { name: 'calls', text: 'ReadResource' },
-          { name: 'calls', text: 'WriteResource' },
-          { name: 'runs', text: 'analytics/development' },
-          { name: 'runs', text: 'analytics/corpus' },
-          { name: 'runs', text: 'analytics/call-graph' },
-          { name: 'runs', text: 'analytics/dependency-graph' },
-          { name: 'set', text: 'compact' },
-          { name: 'group', text: 'analytics' },
-        ],
-      },
-      calls: [
-        { tool: 'HandlerScriptRun' },
-        { tool: 'ReadResource' },
-        { tool: 'WriteResource' },
-      ],
-      callsWhenServed: [],
-      runs: [
-        'analytics/development',
-        'analytics/corpus',
-        'analytics/call-graph',
-        'analytics/dependency-graph',
-      ],
-      set: 'compact',
-      group: 'analytics',
-    },
-    pieces: {
-      uri: 'mcp-abap://library/analytics/understand-development.js',
-      signature:
-        'understand-development(root?: {…}, packages?: string[], transports?: string[], transport?; give root, or packages, or transport) → { index_uri: string, overview_uri: string, candidates_uri: string, call_graph_uri: string, call_overview_uri: string, dependency_graph_uri: string, runs: integer, counts, runs_uri: string, system: string, stored_in: string, resources, next, development_uri: string } — Explains an object or documents packages or a transport in one run. Reads the corpus and both graphs; stores the record of its runs in a session resource and returns their URIs with counts.',
-      bytes: 12150,
-      block:
-        "## understand-development\n\nGive one scope. For a report, class or function module, give its `root` to read the\nobject and what it reaches. For package documentation, give `packages` and optionally\n`transports` to include modifications recorded in those requests. The script runs\n`development` and passes its inventory to `corpus`. To document one transport, give\n`transport` and the script passes it directly to `corpus`.\n\nThe script runs `call-graph` and `dependency-graph` on the corpus index. It returns the\nURIs and counts from each run, including `development_uri` for a package scope, and\n`runs_uri` for the record of inputs and answers. Read the corpus overview and graphs.\nUse the `excerpt` run in `next` to collect evidence lines. A failed run reports the\nscript that failed and its error.\n\n- URI: `mcp-abap://library/analytics/understand-development.js`\n- Interface: `understand-development(root?: {…}, packages?: string[], transports?: string[], transport?; give root, or packages, or transport) → { index_uri: string, overview_uri: string, candidates_uri: string, call_graph_uri: string, call_overview_uri: string, dependency_graph_uri: string, runs: integer, counts, runs_uri: string, system: string, stored_in: string, resources, next, development_uri: string } — Explains an object or documents packages or a transport in one run. Reads the corpus and both graphs; stores the record of its runs in a session resource and returns their URIs with counts.`\n- What it does: Give one scope: a root for a report, class or function module, packages for development documentation, or a transport for its object inventory. Runs corpus and both graphs. The result names an excerpt run with its index filled in.\n- Args:\n  - `root` ({ type, name }, optional): With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.\n  - `packages` (string[], optional): The development's packages, each with its subpackages.\n  - `transports` (string[], optional): The development's transport requests; none by default: give them to take in the standard sources the development modifies, which are counted only by a mark of one of its requests.\n  - `transport` (string, optional): One transport request whose objects to document, instead of a root or packages.\n- Give: root, or packages, or transport\n- Returns: The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the call graph and its overview (call-graph), the dependency graph (dependency-graph) —, runs (how many it made), counts (each run's counts by script) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the corpus overview and the graphs to read, excerpt with the index filled in.\n  - `index_uri` (string)\n  - `overview_uri` (string)\n  - `candidates_uri` (string)\n  - `call_graph_uri` (string)\n  - `call_overview_uri` (string)\n  - `dependency_graph_uri` (string)\n  - `runs` (integer)\n  - `counts` (object)\n  - `runs_uri` (string)\n  - `system` (string, optional)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `development_uri` (string, optional): The development inventory when documenting packages.\n- Calls: `HandlerScriptRun`, `ReadResource`, `WriteResource`",
-      run: {
-        model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analytics/understand-development.js', args: { root } })`",
-        script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analytics/understand-development.js', args: { root } })`",
-      },
-      lines: [
-        '- mcp-abap://library/analytics/understand-development.js: Explains an object or documents packages or a transport in one run. Reads the corpus and both graphs; stores the record of its runs in a session resource and returns their URIs with counts.',
-        '  args: root?: { type: string, name: string } (with root), packages?: string[], transports?: string[], transport?: string; give root, or packages, or transport',
-        '  returns: { index_uri: string, overview_uri: string, candidates_uri: string, call_graph_uri: string, call_overview_uri: string, dependency_graph_uri: string, runs: integer, counts, runs_uri: string, system: string, stored_in: string, resources, next, development_uri: string }',
       ],
     },
   },
@@ -6498,23 +6498,23 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
 ];
 
 export const SHIPPED_USE_PIECES: Readonly<Record<string, UsePieces>> = {
-  analytics: {
+  analysis: {
     intro:
       "Scripts that analyse ABAP code without bringing it into the conversation. Each reads what it needs,\nwrites what it finds to resources of this session, and answers only what to read next: its counts,\n`resources` — each resource it wrote with one line saying what it holds — and `next` — the steps\nthat read on, each a resource to read (`read`) or a script to run (`run`) with its arguments ready\n(`args`), and what it is for. The corpus also writes an overview — each object it read by its role,\nwith the URI of its own resource —: read the overview, then the one object's resource you need, or\nfind lines with `excerpt`; never read the code again from SAP. Read a\nresource with `ReadResource` when you need its content, or find one with `ListResources` and a\n`query` (a resource of one object is described `<TYPE> <OBJECT> / <level> <PART>: <what>`, one of\na whole analysed set `<name of the set> / <what>`).\n\nEach script's args, with their types, and what it returns are in its block below and in its\n`ListResources` description, one line from its header.\n\n**Running the scripts from a script of your own.** `mcp.call` answers a tool's result, `{ content:\n[{ type: 'text', text }], isError? }`: the data is the JSON in `text`. `ReadResource` answers the\nresource with its metadata, `{ uri, description, kind, mime_type, bytes, text }`: a JSON resource's\ncontent is the JSON in that `text` again. A run tool answers the run, `{ handle, state, result,\n… }`: a script's answer is its `result`. Three helpers cover it (compact: `HandlerScriptRun` for\n`RunScript`):\n\n```js\nconst data = (answer) => {\n  if (answer.isError) throw new Error(answer.content[0].text);\n  return JSON.parse(answer.content[0].text);\n};\nconst read = async (uri) => {\n  const resource = data(await mcp.call('ReadResource', { uri }));\n  return resource.mime_type === 'application/json' ? JSON.parse(resource.text) : resource.text;\n};\nconst run = async (script_uri, args) => {\n  const ran = data(await mcp.call('RunScript', { script_uri, args }));\n  if (ran.state !== 'finished') throw new Error(JSON.stringify(ran));\n  return ran.result;\n};\n// const answer = await run('<script_uri>', { … });   // a library script's answer\n// const overview = await read(answer.overview_uri);   // a resource it names\n```\n\nEvery script spreads its independent calls over the run's session keys, `0` to\n`mcp.parallelCalls` − 1 — the server's bound of calls in flight per run — and takes no argument for\nit. An error of a tool ends the run with that error.",
     compositions: [
       {
         scripts: [
-          'understand-development',
+          'explain-development',
           'development',
           'corpus',
           'call-graph',
           'dependency-graph',
         ],
-        text: '## composition: understand-development, development, corpus, call-graph, dependency-graph\n\nThe package branch passes the development inventory URI to the corpus. All scopes\npass the corpus index URI to both graphs.\n',
+        text: '## composition: explain-development, development, corpus, call-graph, dependency-graph\n\nThe package branch passes the development inventory URI to the corpus. All scopes\npass the corpus index URI to both graphs.\n',
       },
       {
-        scripts: ['change-impact', 'corpus', 'impact'],
-        text: '## composition: change-impact, corpus, impact\n\nThe root branch passes the corpus index to the impact script. The list-only branch\npasses the targets directly to the impact script.\n',
+        scripts: ['examine-change', 'corpus', 'impact'],
+        text: '## composition: examine-change, corpus, impact\n\nThe root branch passes the corpus index to the impact script. The list-only branch\npasses the targets directly to the impact script.\n',
       },
       {
         scripts: ['corpus', 'dependency-graph'],

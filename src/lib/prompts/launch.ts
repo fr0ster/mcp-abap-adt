@@ -13,15 +13,15 @@ import { lowercaseKeyed, matchServed, requiredArgument } from './served.js';
 import type { PromptArgumentsSchema } from './types.js';
 
 /** The MCP clients a prompt names a launch for, and `other` for any else. */
-export const ANALYTICS_CLIENTS = [
+export const PROMPT_CLIENTS = [
   'claude',
   'codex',
   'antigravity',
   'other',
 ] as const;
 
-/** One of {@link ANALYTICS_CLIENTS}. */
-export type AnalyticsClient = (typeof ANALYTICS_CLIENTS)[number];
+/** One of {@link PROMPT_CLIENTS}. */
+export type PromptClient = (typeof PROMPT_CLIENTS)[number];
 
 const CLIENT_WORDS =
   'The MCP client that runs the prompt, which decides how the long run is launched';
@@ -30,7 +30,7 @@ const CLIENT_WORDS =
  * How the run is launched, one paragraph per client: the only paragraph in
  * which a prompt's texts for two clients differ.
  */
-export const LAUNCH_PARAGRAPHS: { readonly [C in AnalyticsClient]: string } = {
+export const LAUNCH_PARAGRAPHS: { readonly [C in PromptClient]: string } = {
   claude:
     'Launch: make the call of step 1 once, with wait absent. Where Claude Code asks for background tasks, the call comes back as an MCP task, and the client follows the task until the run ends: do not call the tool again and do not poll the run; end your turn, and when the task completes, read what the run stored as below and report.',
   codex:
@@ -49,7 +49,7 @@ export const LAUNCH_PARAGRAPHS: { readonly [C in AnalyticsClient]: string } = {
  * stages that each fit.
  */
 export const SCRIPT_RUN_PARAGRAPHS: {
-  readonly [C in AnalyticsClient]: string;
+  readonly [C in PromptClient]: string;
 } = {
   claude:
     'Runs: start each run of your script once, with wait absent. Where Claude Code asks for background tasks, the call comes back as an MCP task, and the client follows the task until the run ends, so one long run fits: do not call the tool again and do not poll the run; end your turn, and when the task completes, read what the run stored and go on.',
@@ -62,7 +62,7 @@ export const SCRIPT_RUN_PARAGRAPHS: {
 };
 
 /** How the runs of a script the model writes fit `client` (`SCRIPT_RUN_PARAGRAPHS`). */
-export function scriptRunParagraph(client: AnalyticsClient): string {
+export function scriptRunParagraph(client: PromptClient): string {
   return SCRIPT_RUN_PARAGRAPHS[client];
 }
 
@@ -89,7 +89,7 @@ export const SUBAGENT_SESSION = {
 
 /** The launch paragraph of `client`, and for a subagent where it calls from: the one paragraph a prompt's four texts differ in. */
 export function launchParagraph(
-  client: AnalyticsClient,
+  client: PromptClient,
   stateHandle: boolean,
 ): string {
   const launch = LAUNCH_PARAGRAPHS[client];
@@ -101,18 +101,18 @@ export function launchParagraph(
 export const EXPLAIN_PARAGRAPH =
   'Before each step — each call, each resource read — say why you take it; then answer from what was read, naming where each statement comes from.';
 
-const CLIENT_BY_NAME = lowercaseKeyed(ANALYTICS_CLIENTS);
+const CLIENT_BY_NAME = lowercaseKeyed(PROMPT_CLIENTS);
 
 /** The required `client` argument: its words, the clients, their completion. */
 export function clientArgument(): PromptArgumentsSchema[string] {
-  return closedRequiredArgument(CLIENT_WORDS, ANALYTICS_CLIENTS);
+  return closedRequiredArgument(CLIENT_WORDS, PROMPT_CLIENTS);
 }
 
 /** The `client` `name` was given: one of the values, else refused. */
 export function clientOf(
   name: string,
   args: Readonly<Record<string, string | undefined>>,
-): AnalyticsClient {
+): PromptClient {
   const given = requiredArgument(args, 'client');
   if (given === undefined) {
     throw promptRefusal(`${name}: client is required.`);
@@ -120,7 +120,7 @@ export function clientOf(
   const client = matchServed(given, CLIENT_BY_NAME);
   if (client === undefined) {
     throw promptRefusal(
-      `${name}: client is one of ${ANALYTICS_CLIENTS.join(', ')}.`,
+      `${name}: client is one of ${PROMPT_CLIENTS.join(', ')}.`,
     );
   }
   return client;

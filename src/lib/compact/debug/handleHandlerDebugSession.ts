@@ -144,7 +144,7 @@ export function handlerDebugSessionDefinition(
               .min(0)
               .optional()
               .describe(
-                'abap listen: how long SAP holds the listen, in seconds; SAP answers at a catch or when the hold ends.',
+                'abap listen: how long SAP holds the listen, in seconds; SAP answers at a catch or when the hold ends. Start the code to catch by a call of its own while the listen holds.',
               ),
           }
         : {}),
@@ -218,7 +218,7 @@ export const TOOL_DEFINITION = {
       .min(0)
       .optional()
       .describe(
-        'abap listen: how long SAP holds the listen, in seconds; SAP answers at a catch or when the hold ends.',
+        'abap listen: how long SAP holds the listen, in seconds; SAP answers at a catch or when the hold ends. Start the code to catch by a call of its own while the listen holds.',
       ),
     take_over: z
       .boolean()

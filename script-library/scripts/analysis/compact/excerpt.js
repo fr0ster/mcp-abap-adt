@@ -27,8 +27,8 @@
  * }
  * @calls ReadResource
  * @calls WriteResource
- * @set core
- * @group analytics
+ * @set compact
+ * @group analysis
  */
 
 /** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */

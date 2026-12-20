@@ -338,7 +338,7 @@ describe('the workarounds', () => {
   it('their scripts are a group of the library beside the three of its tasks', () => {
     assert.deepEqual(
       SHIPPED_USE_TEXTS.map((use) => use.group),
-      ['analytics', 'development', 'support', 'workaround'],
+      ['analysis', 'development', 'support', 'workaround'],
     );
   });
 });

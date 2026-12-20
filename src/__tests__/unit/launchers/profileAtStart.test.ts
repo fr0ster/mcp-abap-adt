@@ -633,7 +633,7 @@ for (const [label, start] of [
         [...profiled.prompts].sort(),
         [...promptNamesOf(ANALYSIS), 'choose-profile'].sort(),
       );
-      assert.ok(profiled.prompts.includes('analytics-change-impact-script'));
+      assert.ok(profiled.prompts.includes('analysis-examine-change-script'));
       const withOperations = surface(
         await start(CORE, [`--profile=${ANALYSIS}`, '--tool-prompts=on']),
       );
@@ -667,8 +667,8 @@ for (const [label, start] of [
     it('refuses a use case or a workaround as a profile, naming those there are', async () => {
       for (const name of [
         'workaround/class-enhancement',
-        'analytics/understand-development',
-        'analytics',
+        'analysis/explain-development',
+        'workaround',
       ]) {
         const refused = stopped(await start(CORE, [`--profile=${name}`]));
         assert.ok(
@@ -1451,7 +1451,7 @@ for (const [label, start] of [
       assert.equal(denied.instructions.includes('guide/scripts'), false);
       const served = surface(await start(CORE, [WHOLE]));
       assert.ok(served.instructions.includes('RunScript'));
-      assert.ok(served.instructions.includes('mcp-abap://library/analytics'));
+      assert.ok(served.instructions.includes('mcp-abap://library/analysis'));
     });
 
     it('instructions: the profile in use and what it is for; none under full, no purpose of a custom one', async () => {

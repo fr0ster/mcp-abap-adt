@@ -394,7 +394,7 @@ It returns `{ resources, next, unread? }`: every resource it wrote with a line s
 holds — each class's overview first, then its other resources —, then the interfaces and the index;
 `next` reads each overview and runs `excerpt` on the index.
 
-## understand-development
+## explain-development
 
 Give one scope. For a report, class or function module, give its `root` to read the
 object and what it reaches. For package documentation, give `packages` and optionally
@@ -408,7 +408,7 @@ URIs and counts from each run, including `development_uri` for a package scope, 
 Use the `excerpt` run in `next` to collect evidence lines. A failed run reports the
 script that failed and its error.
 
-## change-impact
+## examine-change
 
 Give `root` and optionally `depth` to run `corpus` on an object, then run `impact` on
 its index. Read the reverse graph first and use `excerpt` on the index for evidence.
@@ -419,12 +419,12 @@ For a list of direct users, give `targets`. The script runs `impact` directly wi
 Both branches return the reverse graph URI (`graph_uri`), counts and `runs_uri`.
 The root branch also returns the corpus URIs.
 
-## composition: understand-development, development, corpus, call-graph, dependency-graph
+## composition: explain-development, development, corpus, call-graph, dependency-graph
 
 The package branch passes the development inventory URI to the corpus. All scopes
 pass the corpus index URI to both graphs.
 
-## composition: change-impact, corpus, impact
+## composition: examine-change, corpus, impact
 
 The root branch passes the corpus index to the impact script. The list-only branch
 passes the targets directly to the impact script.

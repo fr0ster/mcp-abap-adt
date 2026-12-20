@@ -1,7 +1,7 @@
 /**
  * What a client gets at initialize from a server serving the guides and the
  * library (owner, 2026-12-13): the instructions carry the entry guidance —
- * the finding steps, the catalog of the analytics scripts, the chain pattern — and
+ * the finding steps, the catalog of the analysis scripts, the chain pattern — and
  * the server's description names where its guidance starts.
  *
  * Runs in the unit suite: a real server over the SDK's in-memory transport.
@@ -74,11 +74,11 @@ describe('initialize', () => {
     }
   });
 
-  it('the first guidance line names the analytics catalog; none names a page of a use case', async () => {
+  it('the first guidance line names the analysis catalog; none names a page of a use case', async () => {
     const { instructions } = await initialized();
     const lines = instructions.split('\n');
     const guidance = lines.find((line) => line.includes('mcp-abap://'));
-    assert.ok(guidance?.includes('mcp-abap://library/analytics'), instructions);
+    assert.ok(guidance?.includes('mcp-abap://library/analysis'), instructions);
     assert.ok(!instructions.includes('usecase'), instructions);
     // The library names the analysis chain and its catalog.
     const chain = lines.find((line) => line.includes('corpus.js'));

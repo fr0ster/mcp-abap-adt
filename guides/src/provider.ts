@@ -909,7 +909,7 @@ export function guidesProvider(options: GuidesOptions = {}): ResourceProvider {
         "Know an object's structure before you read it; read whole what you must understand, a single unit where the question is about that unit.",
         ...(scripts
           ? [
-              'For an analysis, see first whether a ready script does it: mcp-abap://library/analytics lists them.',
+              'For an analysis, see first whether a ready script does it: mcp-abap://library/analysis lists them.',
             ]
           : []),
         `Guides: ${GUIDE_PREFIX}index lists them by layer — tool hints by object class, workarounds for what no tool does.`,

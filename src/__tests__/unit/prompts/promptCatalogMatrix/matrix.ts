@@ -77,13 +77,13 @@ import {
   parseScriptOnlyEntry,
 } from '../../../../lib/access/deniedActions';
 import { resetProcessLatchForTests } from '../../../../lib/activeTools';
-import {
-  ANALYTICS_CLIENTS,
-  launchParagraph,
-  scriptRunParagraph,
-} from '../../../../lib/prompts/analytics';
 import { renderInstruction } from '../../../../lib/prompts/instruction';
 import { promptKitOf } from '../../../../lib/prompts/kit';
+import {
+  launchParagraph,
+  PROMPT_CLIENTS,
+  scriptRunParagraph,
+} from '../../../../lib/prompts/launch';
 import type {
   ProvidedPrompt,
   ResourceProvider,
@@ -142,10 +142,10 @@ const TOOLS_NAMES = [
   'workaround-class-enhancement',
 ];
 
-/** The analytics use cases' scripts prompts: each launches a composing script (decision 7). */
+/** The analysis use cases' scripts prompts: each launches a composing script (decision 7). */
 const USE_CASE_SCRIPTS = [
-  'analytics-understand-development-script',
-  'analytics-change-impact-script',
+  'analysis-explain-development-script',
+  'analysis-examine-change-script',
 ];
 
 /**
@@ -165,13 +165,13 @@ const WORKAROUND_SCRIPTS = [
 ];
 
 const PER_SCRIPT = [
-  'analytics-corpus',
-  'analytics-impact',
-  'analytics-development',
-  'analytics-call-graph',
-  'analytics-dependency-graph',
-  'analytics-excerpt',
-  'analytics-classes',
+  'analysis-corpus',
+  'analysis-impact',
+  'analysis-development',
+  'analysis-call-graph',
+  'analysis-dependency-graph',
+  'analysis-excerpt',
+  'analysis-classes',
 ];
 
 const SCRIPTS_NAMES = [
@@ -200,8 +200,8 @@ const ON_PREMISE_NAMES = ON_PREMISE_PAGES.flatMap((page) => [
   `workaround-${page}-script`,
 ]);
 
-/** The composing analytics scripts: each runs scripts by URI (decision 7). */
-const COMPOSING = ['understand-development', 'change-impact'];
+/** The composing analysis scripts: each runs scripts by URI (decision 7). */
+const COMPOSING = ['explain-development', 'examine-change'];
 
 /**
  * What a workaround script calls to run its helper class (decision 5): on
@@ -850,7 +850,7 @@ function checkPrompt(
   const tools = TOOLS_NAMES.includes(prompt.name);
   const own = OWN_SCRIPTS.includes(prompt.name);
   tally.listed += 1;
-  const clients = tools ? [undefined] : [...ANALYTICS_CLIENTS];
+  const clients = tools ? [undefined] : [...PROMPT_CLIENTS];
   const remainders: string[] = [];
   for (const client of clients) {
     const instruction = prompt.instruction(argumentsFor(prompt, client));
@@ -1052,7 +1052,7 @@ function checkLibrary(label: string, view: ProviderView, kind: Kind): void {
   }
   if (!nestedRuns(view)) {
     assert.deepEqual(
-      shown('analytics', COMPOSING),
+      shown('analysis', COMPOSING),
       [],
       `${label}: a composing script needs nested runs`,
     );

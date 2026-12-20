@@ -122,6 +122,22 @@ const RENAMED: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
+ * The group of the library's scripts renamed on purpose since the record,
+ * with two of its scripts (2026-12-20): what the record names by it, as it is
+ * named now.
+ */
+const scriptNameNow = (text: string): string =>
+  text
+    .replaceAll(
+      'analytics-understand-development',
+      'analysis-explain-development',
+    )
+    .replaceAll('analytics-change-impact', 'analysis-examine-change')
+    .replaceAll('the analytics scripts', 'the analysis scripts')
+    .replaceAll('library/analytics', 'library/analysis')
+    .replaceAll('analytics-', 'analysis-');
+
+/**
  * The compact tools added on purpose since the record: the repository reads
  * and the version history, which read only, so both sets serve them. The
  * comparison expects them wherever the record lists compact's reads.
@@ -194,7 +210,7 @@ const CHANGED_LINES: ReadonlyArray<readonly [string, readonly string[]]> = [
     'Start here, before any other tool call: ',
     [
       "Know an object's structure before you read it; read whole what you must understand, a single unit where the question is about that unit.",
-      'For an analysis, see first whether a ready script does it: mcp-abap://library/analytics lists them.',
+      'For an analysis, see first whether a ready script does it: mcp-abap://library/analysis lists them.',
     ],
   ],
   [
@@ -218,7 +234,7 @@ const TINY_LINE =
 function instructionsNow(kind: string, text: string): string {
   const lines = text.split('\n').flatMap((line) => {
     const changed = CHANGED_LINES.find(([start]) => line.startsWith(start));
-    return changed === undefined ? [line] : [...changed[1]];
+    return changed === undefined ? [scriptNameNow(line)] : [...changed[1]];
   });
   if (kind.startsWith('tiny')) lines.splice(1, 0, TINY_LINE);
   return lines.join('\n');
@@ -242,7 +258,7 @@ function former(kind: string, transport: Transport, system: System): Names {
     tools: list(launch.tools),
     scriptTools: list(launch.scriptTools),
     prompts: joined(
-      without(list(launch.prompts), GONE_PROMPTS),
+      without(list(launch.prompts), GONE_PROMPTS).map(scriptNameNow),
       useCasePrompts(kind, system),
     ),
     instructions: instructionsNow(kind, instructions),

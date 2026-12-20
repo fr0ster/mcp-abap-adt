@@ -492,7 +492,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Prompt:** the `create` prompt asks the model to call this tool ([PROMPTS.md](PROMPTS.md)).
 
 **Parameters:**
-- `activate` (boolean, optional) - Activate after creation. Default: true
+- `activate` (boolean, optional) - Activate after creation. Default: true; false where its views and class follow, to activate them together.
 - `description` (string, optional) - Description
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `implementation_type` (string, required, one of: `Managed`, `Unmanaged`, `Abstract`, `Projection`) - Implementation type: 'Managed', 'Unmanaged', 'Abstract', 'Projection'
@@ -546,7 +546,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Prompt:** the `update` prompt asks the model to call this tool ([PROMPTS.md](PROMPTS.md)).
 
 **Parameters:**
-- `activate` (boolean, optional) - Activate after update. Default: true
+- `activate` (boolean, optional) - Activate after update. Default: true; false where its views and class follow, to activate them together.
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
 - `name` (string, required) - Behavior Definition name
 - `source_code` (string, required) - New source code
@@ -2491,7 +2491,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Source:** `src/handlers/script_run/handleRunScript.ts`
 
-**Prompt:** the `analytics-call-graph`, `analytics-change-impact-script`, `analytics-classes`, `analytics-corpus`, `analytics-dependency-graph`, `analytics-development`, `analytics-excerpt`, `analytics-impact`, `analytics-understand-development-script`, `workaround-class-enhancement-script`, `workaround-field-catalog-script`, `workaround-logs-script`, `workaround-texts-script`, `workaround-transport-keys-script`, `workaround-version-history-script` prompts ask the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+**Prompt:** the `analysis-call-graph`, `analysis-classes`, `analysis-corpus`, `analysis-dependency-graph`, `analysis-development`, `analysis-examine-change-script`, `analysis-excerpt`, `analysis-explain-development-script`, `analysis-impact`, `workaround-class-enhancement-script`, `workaround-field-catalog-script`, `workaround-logs-script`, `workaround-texts-script`, `workaround-transport-keys-script`, `workaround-version-history-script` prompts ask the model to call this tool ([PROMPTS.md](PROMPTS.md)).
 
 **Parameters:**
 - `args` (object, optional) - A JSON object the program reads as the global args, with either script or script_uri; absent, args is {}.
@@ -3689,4 +3689,4 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 On `mcp-abap-adt-http` (Streamable HTTP) every tool declares one more, optional argument, `state_handle` (string): "The state_handle SessionOpen (compact HandlerSession open) answered: the call runs inside that long session, on the server instance that holds its state. Without it the call runs on a new instance, and a call that would create state (a lock, a batch, a debug session, a read envelope, a resource, a run) is refused." A tool whose own schema declares `state_handle` (the debugger tools) keeps its own declaration, required where it is required. No stdio binary declares it; the parameters listed per tool on this page are the stdio ones, without it.
 
-*Last updated: 2026-12-19*
+*Last updated: 2026-12-20*

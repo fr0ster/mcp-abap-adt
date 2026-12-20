@@ -16,7 +16,7 @@ import type {
   McpResult,
 } from '../../../script-runs/src/runner/wire';
 import { shippedLibrary } from '../index';
-import { FixtureServer } from './fixtures/analyticsCorpus';
+import { FixtureServer } from './fixtures/analysisCorpus';
 import { overlapOnDistinctKeys, runScript } from './quickjsRun';
 
 /** A JSON object, asserted. */

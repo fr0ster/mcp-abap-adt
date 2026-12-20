@@ -23,7 +23,7 @@ export interface PromptArgument {
 }
 
 /** The groups of the rows: the library's whose scripts they run, and `support`, where the model writes its own. */
-export type PromptGroup = 'analytics' | 'support' | 'workaround';
+export type PromptGroup = 'analysis' | 'support' | 'workaround';
 
 /** One row of the catalog: a task offered as a prompt of one subgroup. */
 export interface PromptRow {
@@ -51,7 +51,7 @@ export interface PromptRow {
    */
   readonly ownScripts?: true;
   /**
-   * Scripts rows: what the model does after the run (the analytics
+   * Scripts rows: what the model does after the run (the analysis
    * excerpt, decision 7), each shown where its links are served, with them
    * named; never a step the script takes.
    */
@@ -81,10 +81,10 @@ export const READS_STORED: readonly Link[] = [
     link: { tool: { core: 'ReadResource', compact: 'ReadResource' } },
   },
 ];
-/** The excerpt step a composing analytics script leaves to the model (decision 7). */
+/** The excerpt step a composing analysis script leaves to the model (decision 7). */
 const EXCERPT_AFTER: Step = {
   text: 'When the run returns a corpus index, take the lines that prove each claim with the excerpt script. The result’s next steps supply the index.',
-  needs: [{ script: 'analytics/excerpt' }],
+  needs: [{ script: 'analysis/excerpt' }],
 };
 
 /** A required string argument of a tools row. */
@@ -213,16 +213,16 @@ export const PROMPT_ROWS: readonly PromptRow[] = [
     [ON_PREMISE],
   ),
   scriptsRow(
-    'analytics',
-    'understand-development',
-    'analytics/understand-development',
+    'analysis',
+    'explain-development',
+    'analysis/explain-development',
     [NESTED],
     [EXCERPT_AFTER],
   ),
   scriptsRow(
-    'analytics',
-    'change-impact',
-    'analytics/change-impact',
+    'analysis',
+    'examine-change',
+    'analysis/examine-change',
     [NESTED],
     [EXCERPT_AFTER],
   ),
@@ -266,7 +266,7 @@ export const PROMPT_ROWS: readonly PromptRow[] = [
   ),
 ];
 
-/** The per-script rows (decision 3): one per analytics library script, its arguments its header's `@input`. */
+/** The per-script rows (decision 3): one per analysis library script, its arguments its header's `@input`. */
 export const SCRIPT_PROMPTS: readonly string[] = [
   'corpus',
   'impact',

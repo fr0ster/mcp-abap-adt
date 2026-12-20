@@ -1,6 +1,6 @@
 /**
  * What the prompts that run a script say of their task, where no guide page
- * does: the two library scripts of `analytics`, and a script of the model's
+ * does: the two library scripts of `analysis`, and a script of the model's
  * own with the steps to write it. No guide is made of them.
  */
 import type { Page } from './pages.js';
@@ -24,7 +24,7 @@ const CODE_RUNS = { codeRuns: true } as const;
 
 export const SCRIPT_PAGES: readonly Page[] = [
   {
-    name: 'understand-development',
+    name: 'explain-development',
     title: 'Understand a development',
     summary:
       'Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport.',
@@ -32,7 +32,7 @@ export const SCRIPT_PAGES: readonly Page[] = [
     steps: [],
   },
   {
-    name: 'change-impact',
+    name: 'examine-change',
     title: 'Find usages and assess change impact',
     summary:
       'List the users of an object or one of its parts, or assess what a change would affect.',

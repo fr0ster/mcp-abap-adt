@@ -39,7 +39,7 @@
  * @calls HandlerGet TRANSPORT
  * @calls WriteResource
  * @set compact
- * @group analytics
+ * @group analysis
  */
 
 /** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */

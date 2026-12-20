@@ -62,7 +62,7 @@ export function profilePurpose(name: string): string | undefined {
   return profile === undefined ? undefined : PROFILE_PURPOSES[profile];
 }
 
-/** The profile whose work the library group `analytics` does. */
+/** The profile whose work the library group `analysis` does. */
 const SCRIPTS_PROFILE: UseCaseProfile = 'analysis';
 
 /**
@@ -83,7 +83,7 @@ export function profilePromptNames(
       .map((each) => each.name),
     ...(name === SCRIPTS_PROFILE
       ? prompts
-          .filter((each) => each.name.startsWith('analytics-'))
+          .filter((each) => each.name.startsWith('analysis-'))
           .map((each) => each.name)
       : []),
   ];

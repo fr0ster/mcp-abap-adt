@@ -12,16 +12,16 @@ import {
   type ServedProfiles,
 } from '../resources/providers.js';
 import type { ProviderView } from '../resources/providerView.js';
+import { jsonLiteral } from './instruction.js';
 import {
-  ANALYTICS_CLIENTS,
   clientArgument,
   clientOf,
   EXPLAIN_PARAGRAPH,
   launchParagraph,
+  PROMPT_CLIENTS,
   READ_PARAGRAPH,
   scriptRunParagraph,
-} from './analytics.js';
-import { jsonLiteral } from './instruction.js';
+} from './launch.js';
 import { promptRefusal } from './refusals.js';
 
 /**
@@ -38,7 +38,7 @@ export function promptKitOf(
     view,
     profiles,
     stateHandle,
-    clients: ANALYTICS_CLIENTS,
+    clients: PROMPT_CLIENTS,
     clientArgument,
     launchParagraph: (client) => launchParagraph(client, stateHandle),
     scriptRun: scriptRunParagraph,

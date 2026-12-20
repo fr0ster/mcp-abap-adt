@@ -401,16 +401,69 @@ function scriptPromptPieces(set: ProviderSetKind): ScriptPromptPiece[] {
   return requires === undefined
     ? []
     : SCRIPT_PROMPTS.map((script) => ({
-        name: `analytics-${script}`,
-        lead: `The analytics script ${script}, for `,
-        script: libraryUri(`analytics/${script}`),
+        name: `analysis-${script}`,
+        lead: `The analysis script ${script}, for `,
+        script: libraryUri(`analysis/${script}`),
         requires,
       }));
 }
 
-/** Every piece of `family`. */
+/** The tools `need` names, at any depth. */
+function toolsNamed(need: Need): readonly string[] {
+  switch (need.kind) {
+    case 'tool':
+      return [need.tool];
+    case 'anyOf':
+      return need.of.flatMap(toolsNamed);
+    case 'caller':
+      return toolsNamed(need.of);
+    default:
+      return [];
+  }
+}
+
+/**
+ * Fails where a page names a tool `family` does not have, naming each page
+ * with the step and the tool: such a step would be left out everywhere,
+ * and nobody would hear of it. A step of the other family is not read.
+ */
+export function checkPages(family: ToolFamily, pages: readonly Page[]): void {
+  const { name: set, tools } = family;
+  const faults = pages.flatMap((page) => {
+    const missing = (links: readonly Link[], where: string): string[] =>
+      links
+        .flatMap((link) => {
+          const need = needOf(link, set);
+          return typeof need === 'string' ? [] : toolsNamed(need);
+        })
+        .filter((tool) => !tools.has(tool))
+        .map(
+          (tool) =>
+            `the guide ${page.name}, ${where}, names ${tool}, which ${set} has not`,
+        );
+    return [
+      ...missing(page.requires, 'its requirements'),
+      ...page.steps.flatMap((step, at) =>
+        step.only !== undefined && step.only !== set
+          ? []
+          : missing(
+              [
+                ...(step.needs ?? []),
+                ...(step.see ?? []),
+                ...(step.unless ?? []),
+              ],
+              `step ${at + 1}`,
+            ),
+      ),
+    ];
+  });
+  if (faults.length > 0) throw new Error(faults.join('\n'));
+}
+
+/** Every piece of `family`; fails where a guide names a tool it does not have. */
 export function makeGuidePieces(family: ToolFamily): GuidePieces {
   const set = family.name;
+  checkPages(family, [...WORKAROUNDS, ...SCRIPT_PAGES]);
   const names = new Set(
     TOOL_GROUPS.flatMap((group) =>
       entriesOf(group, set).map((entry) => entry.tool),

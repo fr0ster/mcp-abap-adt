@@ -179,7 +179,7 @@ describe('FindGuide, ReadGuide and FindTool', () => {
         'mcp-abap://guide/index',
         'mcp-abap://guide/tools/rap',
         'mcp-abap://guide/workaround/logs',
-        'mcp-abap://library/analytics',
+        'mcp-abap://library/analysis',
       ]) {
         assert.ok(read.includes(uri), uri);
       }

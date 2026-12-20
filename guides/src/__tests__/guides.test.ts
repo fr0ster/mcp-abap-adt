@@ -107,10 +107,7 @@ describe('the tool hints', () => {
   it('answer nothing for a URI outside the guides', async () => {
     const view = await core();
     assert.equal(provider.read(uriOf('tools/no-such-group'), view), undefined);
-    assert.equal(
-      provider.read('mcp-abap://library/analytics', view),
-      undefined,
-    );
+    assert.equal(provider.read('mcp-abap://library/analysis', view), undefined);
   });
 });
 

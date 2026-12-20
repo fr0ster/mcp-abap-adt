@@ -390,8 +390,8 @@ describe('the shipped tool profiles', () => {
       );
     const all = SHIPPED_PROFILE_NAMES.flatMap(named);
     const scripts = [
-      'analytics-understand-development-script',
-      'analytics-change-impact-script',
+      'analysis-explain-development-script',
+      'analysis-examine-change-script',
     ];
     for (const name of SHIPPED_PROFILE_NAMES) {
       const own = name === 'analysis' ? scripts : [];

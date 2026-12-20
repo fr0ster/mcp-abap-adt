@@ -1,6 +1,6 @@
 /**
- * `analytics/<set>/classes.js`, run in QuickJS through script-runs' job pump
- * against the class fixture (`fixtures/analyticsClasses.ts`): what it reads,
+ * `analysis/<set>/classes.js`, run in QuickJS through script-runs' job pump
+ * against the class fixture (`fixtures/analysisClasses.ts`): what it reads,
  * the resources it writes — each class's overview, definition, method
  * implementations, local and test classes, the interfaces and the index —,
  * what its overview says of each declaration and use, and that excerpt reads
@@ -24,7 +24,7 @@ import {
   ORDER_INTERFACE,
   ORDER_MAIN,
   ORDER_TESTCLASSES,
-} from './fixtures/analyticsClasses';
+} from './fixtures/analysisClasses';
 import { overlapOnDistinctKeys, runScript } from './quickjsRun';
 
 const SETS = ['core', 'compact'] as const;
@@ -33,9 +33,9 @@ type SetName = (typeof SETS)[number];
 function codeOf(set: SetName, name: string): string {
   const script = shippedLibrary().scripts.find(
     (each) =>
-      each.group === 'analytics' && each.set === set && each.name === name,
+      each.group === 'analysis' && each.set === set && each.name === name,
   );
-  assert.ok(script !== undefined, `analytics/${set}/${name}.js is shipped`);
+  assert.ok(script !== undefined, `analysis/${set}/${name}.js is shipped`);
   return script.code;
 }
 
@@ -121,7 +121,7 @@ async function classesOf(
 }
 
 for (const set of SETS) {
-  describe(`analytics/${set}/classes.js`, () => {
+  describe(`analysis/${set}/classes.js`, () => {
     it('calls exactly the tools its header declares', async () => {
       const server = new ClassesServer();
       await classesOf(set, server);
@@ -185,7 +185,7 @@ for (const set of SETS) {
         [resources[orderAt]?.uri, resources[storeAt]?.uri],
       );
       const excerpt = next.find((step) => step.run !== undefined);
-      assert.equal(excerpt?.run, 'mcp-abap://library/analytics/excerpt.js');
+      assert.equal(excerpt?.run, 'mcp-abap://library/analysis/excerpt.js');
       // A class SAP does not have is named with SAP's words; the others are read.
       assert.deepEqual(answer.unread, [
         {

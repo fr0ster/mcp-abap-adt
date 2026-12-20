@@ -27,11 +27,11 @@
  * @calls ReadResource
  * @calls WriteResource
  * @set core
- * @group analytics
+ * @group analysis
  */
 
-/** The analytics library, whose scripts an answer names as next steps. */
-const LIBRARY = 'mcp-abap://library/analytics/';
+/** The analysis library, whose scripts an answer names as next steps. */
+const LIBRARY = 'mcp-abap://library/analysis/';
 
 /** The session keys the script uses: 0 .. mcp.parallelCalls - 1, the run's bound. */
 const parallel = mcp.parallelCalls;

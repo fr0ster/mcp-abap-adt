@@ -5214,9 +5214,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
-        name: 'analytics-understand-development-script',
+        name: 'analysis-explain-development-script',
         description:
-          'Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport. One run of the library script understand-development.js.',
+          'Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport. One run of the library script explain-development.js.',
         lead: 'The use case "Understand a development", for ',
         subgroup: 'scripts',
         sets: ['core', 'tiny'],
@@ -5239,7 +5239,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
           { kind: 'nestedRuns' },
         ],
-        script: 'mcp-abap://library/analytics/understand-development.js',
+        script: 'mcp-abap://library/analysis/explain-development.js',
         arguments: [],
         after: [
           {
@@ -5247,18 +5247,18 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             needs: [
               {
                 kind: 'script',
-                name: '`mcp-abap://library/analytics/excerpt.js`',
-                uri: 'mcp-abap://library/analytics/excerpt.js',
-                catalog: 'mcp-abap://library/analytics',
+                name: '`mcp-abap://library/analysis/excerpt.js`',
+                uri: 'mcp-abap://library/analysis/excerpt.js',
+                catalog: 'mcp-abap://library/analysis',
               },
             ],
           },
         ],
       },
       {
-        name: 'analytics-change-impact-script',
+        name: 'analysis-examine-change-script',
         description:
-          'List the users of an object or one of its parts, or assess what a change would affect. One run of the library script change-impact.js.',
+          'List the users of an object or one of its parts, or assess what a change would affect. One run of the library script examine-change.js.',
         lead: 'The use case "Find usages and assess change impact", for ',
         subgroup: 'scripts',
         sets: ['core', 'tiny'],
@@ -5287,7 +5287,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
           { kind: 'nestedRuns' },
         ],
-        script: 'mcp-abap://library/analytics/change-impact.js',
+        script: 'mcp-abap://library/analysis/examine-change.js',
         arguments: [],
         after: [
           {
@@ -5295,9 +5295,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             needs: [
               {
                 kind: 'script',
-                name: '`mcp-abap://library/analytics/excerpt.js`',
-                uri: 'mcp-abap://library/analytics/excerpt.js',
-                catalog: 'mcp-abap://library/analytics',
+                name: '`mcp-abap://library/analysis/excerpt.js`',
+                uri: 'mcp-abap://library/analysis/excerpt.js',
+                catalog: 'mcp-abap://library/analysis',
               },
             ],
           },
@@ -5967,9 +5967,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
     ],
     scriptPrompts: [
       {
-        name: 'analytics-corpus',
-        lead: 'The analytics script corpus, for ',
-        script: 'mcp-abap://library/analytics/corpus.js',
+        name: 'analysis-corpus',
+        lead: 'The analysis script corpus, for ',
+        script: 'mcp-abap://library/analysis/corpus.js',
         requires: [
           { kind: 'codeRuns' },
           {
@@ -5989,9 +5989,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
-        name: 'analytics-impact',
-        lead: 'The analytics script impact, for ',
-        script: 'mcp-abap://library/analytics/impact.js',
+        name: 'analysis-impact',
+        lead: 'The analysis script impact, for ',
+        script: 'mcp-abap://library/analysis/impact.js',
         requires: [
           { kind: 'codeRuns' },
           {
@@ -6011,9 +6011,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
-        name: 'analytics-development',
-        lead: 'The analytics script development, for ',
-        script: 'mcp-abap://library/analytics/development.js',
+        name: 'analysis-development',
+        lead: 'The analysis script development, for ',
+        script: 'mcp-abap://library/analysis/development.js',
         requires: [
           { kind: 'codeRuns' },
           {
@@ -6033,9 +6033,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
-        name: 'analytics-call-graph',
-        lead: 'The analytics script call-graph, for ',
-        script: 'mcp-abap://library/analytics/call-graph.js',
+        name: 'analysis-call-graph',
+        lead: 'The analysis script call-graph, for ',
+        script: 'mcp-abap://library/analysis/call-graph.js',
         requires: [
           { kind: 'codeRuns' },
           {
@@ -6055,9 +6055,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
-        name: 'analytics-dependency-graph',
-        lead: 'The analytics script dependency-graph, for ',
-        script: 'mcp-abap://library/analytics/dependency-graph.js',
+        name: 'analysis-dependency-graph',
+        lead: 'The analysis script dependency-graph, for ',
+        script: 'mcp-abap://library/analysis/dependency-graph.js',
         requires: [
           { kind: 'codeRuns' },
           {
@@ -6077,9 +6077,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
-        name: 'analytics-excerpt',
-        lead: 'The analytics script excerpt, for ',
-        script: 'mcp-abap://library/analytics/excerpt.js',
+        name: 'analysis-excerpt',
+        lead: 'The analysis script excerpt, for ',
+        script: 'mcp-abap://library/analysis/excerpt.js',
         requires: [
           { kind: 'codeRuns' },
           {
@@ -6099,9 +6099,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
-        name: 'analytics-classes',
-        lead: 'The analytics script classes, for ',
-        script: 'mcp-abap://library/analytics/classes.js',
+        name: 'analysis-classes',
+        lead: 'The analysis script classes, for ',
+        script: 'mcp-abap://library/analysis/classes.js',
         requires: [
           { kind: 'codeRuns' },
           {
@@ -11641,9 +11641,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
-        name: 'analytics-understand-development-script',
+        name: 'analysis-explain-development-script',
         description:
-          'Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport. One run of the library script understand-development.js.',
+          'Explain a report, class, function module, CDS or RAP object, or document the objects in a package or transport. One run of the library script explain-development.js.',
         lead: 'The use case "Understand a development", for ',
         subgroup: 'scripts',
         sets: ['compact'],
@@ -11666,7 +11666,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
           { kind: 'nestedRuns' },
         ],
-        script: 'mcp-abap://library/analytics/understand-development.js',
+        script: 'mcp-abap://library/analysis/explain-development.js',
         arguments: [],
         after: [
           {
@@ -11674,18 +11674,18 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             needs: [
               {
                 kind: 'script',
-                name: '`mcp-abap://library/analytics/excerpt.js`',
-                uri: 'mcp-abap://library/analytics/excerpt.js',
-                catalog: 'mcp-abap://library/analytics',
+                name: '`mcp-abap://library/analysis/excerpt.js`',
+                uri: 'mcp-abap://library/analysis/excerpt.js',
+                catalog: 'mcp-abap://library/analysis',
               },
             ],
           },
         ],
       },
       {
-        name: 'analytics-change-impact-script',
+        name: 'analysis-examine-change-script',
         description:
-          'List the users of an object or one of its parts, or assess what a change would affect. One run of the library script change-impact.js.',
+          'List the users of an object or one of its parts, or assess what a change would affect. One run of the library script examine-change.js.',
         lead: 'The use case "Find usages and assess change impact", for ',
         subgroup: 'scripts',
         sets: ['compact'],
@@ -11719,7 +11719,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
           { kind: 'nestedRuns' },
         ],
-        script: 'mcp-abap://library/analytics/change-impact.js',
+        script: 'mcp-abap://library/analysis/examine-change.js',
         arguments: [],
         after: [
           {
@@ -11727,9 +11727,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             needs: [
               {
                 kind: 'script',
-                name: '`mcp-abap://library/analytics/excerpt.js`',
-                uri: 'mcp-abap://library/analytics/excerpt.js',
-                catalog: 'mcp-abap://library/analytics',
+                name: '`mcp-abap://library/analysis/excerpt.js`',
+                uri: 'mcp-abap://library/analysis/excerpt.js',
+                catalog: 'mcp-abap://library/analysis',
               },
             ],
           },
@@ -12446,9 +12446,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
     ],
     scriptPrompts: [
       {
-        name: 'analytics-corpus',
-        lead: 'The analytics script corpus, for ',
-        script: 'mcp-abap://library/analytics/corpus.js',
+        name: 'analysis-corpus',
+        lead: 'The analysis script corpus, for ',
+        script: 'mcp-abap://library/analysis/corpus.js',
         requires: [
           { kind: 'codeRuns' },
           {
@@ -12468,9 +12468,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
-        name: 'analytics-impact',
-        lead: 'The analytics script impact, for ',
-        script: 'mcp-abap://library/analytics/impact.js',
+        name: 'analysis-impact',
+        lead: 'The analysis script impact, for ',
+        script: 'mcp-abap://library/analysis/impact.js',
         requires: [
           { kind: 'codeRuns' },
           {
@@ -12490,9 +12490,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
-        name: 'analytics-development',
-        lead: 'The analytics script development, for ',
-        script: 'mcp-abap://library/analytics/development.js',
+        name: 'analysis-development',
+        lead: 'The analysis script development, for ',
+        script: 'mcp-abap://library/analysis/development.js',
         requires: [
           { kind: 'codeRuns' },
           {
@@ -12512,9 +12512,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
-        name: 'analytics-call-graph',
-        lead: 'The analytics script call-graph, for ',
-        script: 'mcp-abap://library/analytics/call-graph.js',
+        name: 'analysis-call-graph',
+        lead: 'The analysis script call-graph, for ',
+        script: 'mcp-abap://library/analysis/call-graph.js',
         requires: [
           { kind: 'codeRuns' },
           {
@@ -12534,9 +12534,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
-        name: 'analytics-dependency-graph',
-        lead: 'The analytics script dependency-graph, for ',
-        script: 'mcp-abap://library/analytics/dependency-graph.js',
+        name: 'analysis-dependency-graph',
+        lead: 'The analysis script dependency-graph, for ',
+        script: 'mcp-abap://library/analysis/dependency-graph.js',
         requires: [
           { kind: 'codeRuns' },
           {
@@ -12556,9 +12556,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
-        name: 'analytics-excerpt',
-        lead: 'The analytics script excerpt, for ',
-        script: 'mcp-abap://library/analytics/excerpt.js',
+        name: 'analysis-excerpt',
+        lead: 'The analysis script excerpt, for ',
+        script: 'mcp-abap://library/analysis/excerpt.js',
         requires: [
           { kind: 'codeRuns' },
           {
@@ -12578,9 +12578,9 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
-        name: 'analytics-classes',
-        lead: 'The analytics script classes, for ',
-        script: 'mcp-abap://library/analytics/classes.js',
+        name: 'analysis-classes',
+        lead: 'The analysis script classes, for ',
+        script: 'mcp-abap://library/analysis/classes.js',
         requires: [
           { kind: 'codeRuns' },
           {

@@ -672,7 +672,9 @@ const GET_PROPERTIES = {
   enhancement_spot: z
     .string()
     .optional()
-    .describe('Name of the enhancement spot.'),
+    .describe(
+      'Name of the enhancement spot. The classes that implement its BAdI are among the users of the interface of the BAdI.',
+    ),
   type_group_name: z
     .string()
     .optional()
@@ -858,7 +860,7 @@ function readPartFor(
       : []),
     ...(enhancementHosts.length > 0
       ? [
-          `enhancements (${enhancementHosts.join(', ')}): active plug-in bindings; supports multiple hosts and nested includes.`,
+          `enhancements (${enhancementHosts.join(', ')}): active plug-in bindings; supports multiple hosts and nested includes.${when(enhancementHosts.includes('CLASS'), ' A class enhancement (ENHO/XH) is not listed: it is among the users of the class.')}`,
         ]
       : []),
     ...(mainPrograms.length > 0
@@ -1553,6 +1555,7 @@ function updateTexts(left: Left) {
     lock_handle: `The lock handle of the object (for a class include, of the class): the write is sent under it.${when(ownLocks.length > 0, ` Required, except for ${listed(ownLocks)}, whose update takes its own locks.`)}`,
     source_code: `The content written: the source${when(metadata.length > 0, `, or for ${listed(metadata)} the whole metadata document`)}.`,
     ddl_code: `Complete DDL source code (for ${left.of<UpdateMember>(['TABLE', 'STRUCTURE']).join('/')} update).`,
+    implementation_code: `Behavior implementation methods source code.${when(left.has('CLASS'), ' The main source of the behavior pool is written as CLASS.')}`,
     test_class_source: `ABAP source of the local test classes (${listed(left.of<UpdateMember>(['UNIT_TEST', 'CDS_UNIT_TEST']))} update).`,
   };
 }
@@ -2636,8 +2639,18 @@ export const COMPACT_LOCK_TAKES = takesOf<
 /** HandlerLock's fields for `members`, before its rule. */
 function lockObject<const M extends readonly LockMember[]>(members: M) {
   const lifecycle = lifecycleObjectSchema(members);
+  // Both members lock the one class: said where both are left.
+  const pool =
+    members.some((member) => member === 'BEHAVIOR_IMPLEMENTATION') &&
+    members.some((member) => member === 'CLASS');
+  const typeWords = `Object type. ${supported(members)}`;
   const properties = {
     ...lifecycle,
+    object_type: lifecycle.object_type.describe(
+      pool
+        ? `${typeWords} The lock of a BEHAVIOR_IMPLEMENTATION is that of its CLASS.`
+        : typeWords,
+    ),
     // A function include is named alone, its group beside it.
     object_name: members.some((member) => member === 'FUNCTION_INCLUDE')
       ? lifecycle.object_name.describe(
@@ -3173,7 +3186,7 @@ function systemProperties(
         said(actions, {
           search_object: "object name or mask (e.g. 'MARA*').",
           where_used:
-            "name of the object (with object_type), a function module as 'GROUP|FM_NAME' or its name alone.",
+            "name of the object (with object_type), a function module as 'GROUP|FM_NAME' or its name alone; a use by a name held in a variable is not listed.",
         }),
       ),
     object_type: z

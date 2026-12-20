@@ -147,7 +147,7 @@ function answersWhenEnded(runTools: readonly string[], one: string): string {
   return `${[lead, ...rest].filter((part) => part !== '').join(' ')}${bound}`;
 }
 
-const ANALYTICS = 'mcp-abap://library/analytics';
+const ANALYSIS = 'mcp-abap://library/analysis';
 
 /**
  * The chain recipe (owner, 2026-12-13): one script of the model's own runs
@@ -161,8 +161,8 @@ function chainItem(
   served: (uri: string) => boolean,
 ): string[] {
   if (
-    !served(`${ANALYTICS}/corpus.js`) ||
-    !served(`${ANALYTICS}/call-graph.js`) ||
+    !served(`${ANALYSIS}/corpus.js`) ||
+    !served(`${ANALYSIS}/call-graph.js`) ||
     !uriRunnable(view, 'script') ||
     view.nestingDepth === undefined ||
     view.nestingDepth < 1
@@ -175,8 +175,8 @@ function chainItem(
       '**Run a library chain in one script.** Write one script that runs the library scripts in order, passes each one’s URI to the next, and returns only a short summary and the URIs:',
       '   ```js',
       `   const run = async (uri, args) => JSON.parse((await mcp.call('${run}', { script_uri: uri, args })).content[0].text).result;`,
-      `   const corpus = await run('${ANALYTICS}/corpus.js', { root: { type: 'PROG', name: 'ZMY_REPORT' } });`,
-      `   const graph = await run('${ANALYTICS}/call-graph.js', { index: corpus.index_uri });`,
+      `   const corpus = await run('${ANALYSIS}/corpus.js', { root: { type: 'PROG', name: 'ZMY_REPORT' } });`,
+      `   const graph = await run('${ANALYSIS}/call-graph.js', { index: corpus.index_uri });`,
       '   return { index: corpus.index_uri, call_graph: graph.graph_uri };',
       '   ```',
     ].join('\n'),
@@ -185,8 +185,8 @@ function chainItem(
 
 /** The evidence rule, where a corpus script is served; the excerpt script named where it is. */
 function evidenceItem(served: (uri: string) => boolean): string[] {
-  if (!served(`${ANALYTICS}/corpus.js`)) return [];
-  const excerpt = `${ANALYTICS}/excerpt.js`;
+  if (!served(`${ANALYSIS}/corpus.js`)) return [];
+  const excerpt = `${ANALYSIS}/excerpt.js`;
   return [
     `**Evidence from the corpus.** Never re-read from SAP an object the corpus already read, and never return raw source to the model${
       served(excerpt) ? `; take evidence lines with \`${excerpt}\`` : ''

@@ -269,11 +269,13 @@ See [Handler Exporter](docs/architecture/HANDLER_EXPORTER.md) for the options, a
 
 The profiles `analysis`, `development` and `support` hold the tools of 24 use cases, and the prompt catalog has a prompt for each.
 
-- **Analytics** — understand a development, assess change impact, investigate data and customizing,
-  analyze authorization, and assess quality and migration readiness.
-- **Development** — change and activate objects, create a RAP business object and service, run code,
-  and prepare a transport.
-- **Support** — debug running code, diagnose an incident, and trace and profile a run.
+- **Analysis** — explain a development, examine a change, write a specification, find where a business rule
+  is decided, the enhancements of a process, a reusable API or the authorization checks, trace a field,
+  describe a package, and check stored data.
+- **Development** — write or change code, build a data model or a RAP service, test code, correct what a
+  check reports, prepare a transport, restore an earlier version, delete objects, and work with abapGit.
+- **Support** — analyze a short dump, a running program or a failing request, and find where a message
+  comes from or which authorization a user is missing.
 
 See the [profile names, scopes and availability](docs/user-guide/ACCESS_RESTRICTIONS.md#tool-profiles).
 
@@ -509,7 +511,7 @@ With the guides, the prompt catalog follows the nine (or stands alone, the defau
 case (`analysis-examine-change`: the goal, your values and the profile whose tools reach it), per workaround a
 tools prompt (`workaround-logs`: the steps with the tools the model calls) and, where it has a library script, a
 scripts prompt (`workaround-logs-script`: one run of the script, its `client` argument picking how the long run is
-launched), and one prompt per analytics script (`analytics-corpus`, …), each listed only where what it needs is
+launched), and one prompt per analysis script (`analysis-corpus`, …), each listed only where what it needs is
 served. The profile `tiny` offers all but the workarounds' tools prompts. Where profile switching is available, the
 catalog also offers `choose-profile`. With `--guides off`, operation prompts still follow `--tool-prompts`. See
 [The prompt catalog](docs/user-guide/PROMPTS.md#the-prompt-catalog).

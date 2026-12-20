@@ -6,14 +6,14 @@
  * HTTP):
  *
  * - `ListResources` lists `mcp-abap://guide/index` and, with the library,
- *   `mcp-abap://library/analytics`; initialize carries `instructions`.
- * - With the library, `mcp-abap://library/analytics/corpus.js` is read by
+ *   `mcp-abap://library/analysis`; initialize carries `instructions`.
+ * - With the library, `mcp-abap://library/analysis/corpus.js` is read by
  *   `ReadResource`, run by its URI with the set's run tool (`RunScript`,
  *   compact `HandlerScriptRun`) and run from a script. Run with no args,
  *   the script ends with its own error about them: a run, not a refusal.
  *   On tiny-http each call goes in a long session (`SessionOpen`), its
  *   handle passed with the parent run.
- * - The guides name a library script (the understand-development use case names
+ * - The guides name a library script (the explain-development use case names
  *   the corpus script) only where the launcher registers the library.
  * - Switched off, the library is not listed, and the same URI answers
  *   `resource_not_available` to `ReadResource`, to the run tool and to a run
@@ -61,8 +61,8 @@ import { readCoreConfig } from '../stdio/config/coreParameters';
 import { launch as launchStdio } from '../stdio/launcher';
 
 const GUIDE_INDEX = 'mcp-abap://guide/index';
-const CATALOG = 'mcp-abap://library/analytics';
-const CORPUS = 'mcp-abap://library/analytics/corpus.js';
+const CATALOG = 'mcp-abap://library/analysis';
+const CORPUS = 'mcp-abap://library/analysis/corpus.js';
 const HELPER_CLASS = 'mcp-abap://guide/workaround/helper-class';
 /**
  * The run tool's refusal when the corpus script is given no args: they

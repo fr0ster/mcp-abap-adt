@@ -108,7 +108,7 @@ workaround leaves out whole a step whose tool, value, hint or workaround is not 
 and links only to what is, a page whose purpose is not served is not listed, and a guide with
 nothing left is neither listed nor read ([Access restrictions](ACCESS_RESTRICTIONS.md#guides)). The server's
 instructions name the profile in use and what it is for, then add the guides' lines: know an object's
-structure before reading it; for an analysis, where the library is served, the analytics catalog first;
+structure before reading it; for an analysis, where the library is served, the analysis catalog first;
 where the index is, with its layers; and that the `scripts`
 guide names the way to work. The library adds the analysis chain where it holds its scripts:
 `corpus.js` from the object as its `root`, then `call-graph.js` and `dependency-graph.js` on the
@@ -207,7 +207,7 @@ an array's items spelled out, an enum's values), `?` after an optional one, the 
 `@output`, as on the interface line). For example:
 
 ```
-- mcp-abap://library/analytics/excerpt.js: Excerpts a corpus's stored code by unit, include, line range or text, from the stored resources alone; stores them in a session resource, returns its URI.
+- mcp-abap://library/analysis/excerpt.js: Excerpts a corpus's stored code by unit, include, line range or text, from the stored resources alone; stores them in a session resource, returns its URI.
   args: index: string, take: { unit?: string, include?: string, from?: integer, to?: integer, pattern?: string }[], format?: "json"|"lines"
   returns: { excerpts_uri: string, excerpts: integer, lines: integer, stored_in: string, resources, next }
 ```
@@ -237,14 +237,14 @@ the tags in [the library's README](../../script-library/README.md#the-header)):
 
 Every script ends with the error of a tool that answers one.
 
-The groups are the use cases' groups, `analytics`, `development` and `support`, and `workaround`,
-which holds the scripts of the workaround guides. Today `analytics` and `workaround` hold scripts;
+The groups are the use cases' groups, `analysis`, `development` and `support`, and `workaround`,
+which holds the scripts of the workaround guides. Today `analysis` and `workaround` hold scripts;
 `development` and `support` hold only their intro, and a group with no script is not listed.
 
 ### What a script answers
 
 Each script answers what its header declares, said in its description and in its catalog block: a
-script may store resources, return a plain value, or return nothing. The analytics and workaround
+script may store resources, return a plain value, or return nothing. The analysis and workaround
 scripts shipped today store what they read in session resources and answer `stored_in` (one
 sentence: "Stored in N resources of this session; read <URI> first."), `resources` (each resource it
 wrote, `{ uri, holds }`, its URI always in the answer's text), `next` (the steps that read on:
@@ -254,13 +254,13 @@ result of any size goes to a resource; no limit of ours applies. The library's u
 every run of a shipped script against its header
 ([the library README](../../script-library/README.md#what-a-script-answers)).
 
-### analytics
+### analysis
 
 Six scripts: `development`, `corpus`, `dependency-graph`, `call-graph`, `excerpt` and `impact`, each in a core and a compact version
 (the compact `corpus` reads through `HandlerGet` and `HandlerGetPartial`), and one composing script per use
-case that runs them in one run — `understand-development` and `change-impact` —, listed only where a
+case that runs them in one run — `explain-development` and `examine-change` —, listed only where a
 script may run a script (a nesting depth of at least 1). The catalog
-`mcp-abap://library/analytics` carries the text below.
+`mcp-abap://library/analysis` carries the text below.
 
 Scripts that analyse ABAP code without bringing it into the conversation. Each reads what it needs,
 writes what it finds to resources of this session, and answers only what to read next: its counts,
@@ -614,7 +614,7 @@ in_development, boundary }`; an edge is
 `{ target, user, package, include, line, statement }`, one per line a user uses a target on (a use
 not in code has no include, line or statement); a gap is a where-used SAP refused.
 
-#### understand-development
+#### explain-development
 
 Give one scope. For a report, class or function module, give its `root` to read the
 object and what it reaches. For package documentation, give `packages` and optionally
@@ -628,7 +628,7 @@ URIs and counts from each run, including `development_uri` for a package scope, 
 Use the `excerpt` run in `next` to collect evidence lines. A failed run reports the
 script that failed and its error.
 
-#### change-impact
+#### examine-change
 
 Give `root` and optionally `depth` to run `corpus` on an object, then run `impact` on
 its index. Read the reverse graph first and use `excerpt` on the index for evidence.
@@ -639,12 +639,12 @@ For a list of direct users, give `targets`. The script runs `impact` directly wi
 Both branches return the reverse graph URI (`graph_uri`), counts and `runs_uri`.
 The root branch also returns the corpus URIs.
 
-#### composition: understand-development, development, corpus, call-graph, dependency-graph
+#### composition: explain-development, development, corpus, call-graph, dependency-graph
 
 The package branch passes the development inventory URI to the corpus. All scopes
 pass the corpus index URI to both graphs.
 
-#### composition: change-impact, corpus, impact
+#### composition: examine-change, corpus, impact
 
 The root branch passes the corpus index to the impact script. The list-only branch
 passes the targets directly to the impact script.
@@ -1031,9 +1031,9 @@ core | compact
 │                  helper-class, run-sequence, customizing, logs, texts,
 │                  field-catalog, transport-keys, version-history, class-enhancement
 └─ scripts      <group>-<name>-script   under every profile
-   ├─ analytics    understand-development, change-impact
+   ├─ analysis     explain-development, examine-change
    │               (each its composing script), and the seven per-script prompts
-   │               analytics-corpus, -impact, -development, -call-graph,
+   │               analysis-corpus, -impact, -development, -call-graph,
    │               -dependency-graph, -excerpt, -classes (one run of that script)
    ├─ support      script-generation (the model's own scripts: the steps to write one)
    └─ workaround   logs, texts, field-catalog, transport-keys, version-history,
@@ -1070,7 +1070,7 @@ and no library script for something the server does not serve:
   is left out;
 - **the run, `ListResources` or `ReadResource` not the model's**: no scripts prompt — the model
   launches the run and reads what it stored;
-- **a nesting depth of 0**: neither `analytics-understand-development-script` nor `analytics-change-impact-script` (their composing
+- **a nesting depth of 0**: neither `analysis-explain-development-script` nor `analysis-examine-change-script` (their composing
   script runs scripts by URI); the seven per-script prompts stay;
 - **`cloud`, or no system kind stated**: no `customizing`, `logs`, `texts`, `field-catalog`,
   `transport-keys` or `version-history` prompt (function modules checked on premise only), and no

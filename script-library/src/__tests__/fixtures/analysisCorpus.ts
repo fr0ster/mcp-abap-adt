@@ -1,7 +1,7 @@
 /**
- * The fixture corpus of the analytics suites: a package `ZFIX_PKG` holding
+ * The fixture corpus of the analysis suites: a package `ZFIX_PKG` holding
  * two classes, a program and a table, served by a fake of the tools the
- * analytics scripts call — core (`GetPackageContents`, `GetObjectOutline`,
+ * analysis scripts call — core (`GetPackageContents`, `GetObjectOutline`,
  * `GetSourcePart`) and compact (`HandlerGet` `contents`,
  * `HandlerGetPartial`), and the resource tools over a store in memory.
  *
@@ -814,7 +814,7 @@ function sourceParts(object: FixtureObject, targets: JsonValue): McpResult {
 }
 
 /**
- * The fake server: answers each tool the analytics scripts call, keeps the
+ * The fake server: answers each tool the analysis scripts call, keeps the
  * resources written, and refuses any other tool or object.
  */
 /** Whether the tool's structured answer follows `detail` (terse: the text only). */

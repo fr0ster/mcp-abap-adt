@@ -1,7 +1,7 @@
 /**
- * The composing analytics scripts in each set, run in QuickJS through
+ * The composing analysis scripts in each set, run in QuickJS through
  * script-runs' job pump against the fixture corpus
- * (`fixtures/analyticsCorpus.ts`): the fake answers the run tool by running
+ * (`fixtures/analysisCorpus.ts`): the fake answers the run tool by running
  * the named library script in QuickJS on the same fake, as a nested run
  * does. What runs each makes, in order and with the URIs of the previous
  * answers; that a failed run ends the script naming it; that the catalog
@@ -23,7 +23,7 @@ import {
   DEVELOPMENT_TRANSPORT,
   FixtureServer,
   PACKAGE,
-} from './fixtures/analyticsCorpus';
+} from './fixtures/analysisCorpus';
 import {
   canonical,
   canonicalResources,
@@ -35,7 +35,7 @@ import { compactSet, viewOf } from './stand';
 const SETS = ['core', 'compact'] as const;
 type SetName = (typeof SETS)[number];
 
-const LIBRARY = 'mcp-abap://library/analytics/';
+const LIBRARY = 'mcp-abap://library/analysis/';
 const SYSTEM = 'FIX';
 
 function objectOf(value: JsonValue | undefined): JsonObject {
@@ -59,13 +59,13 @@ function listOf(value: JsonValue | undefined): JsonValue[] {
   return value;
 }
 
-/** The shipped code of `analytics/<set>/<name>.js`. */
+/** The shipped code of `analysis/<set>/<name>.js`. */
 function codeOf(set: SetName, name: string): string {
   const script = shippedLibrary().scripts.find(
     (each) =>
-      each.group === 'analytics' && each.set === set && each.name === name,
+      each.group === 'analysis' && each.set === set && each.name === name,
   );
-  assert.ok(script !== undefined, `analytics/${set}/${name}.js is shipped`);
+  assert.ok(script !== undefined, `analysis/${set}/${name}.js is shipped`);
   return script.code;
 }
 
@@ -159,7 +159,7 @@ function resultOf(server: RunningServer, name: string): JsonObject {
   return found.result;
 }
 
-/** Runs `analytics/<set>/<name>.js` with `args` on a fresh running server. */
+/** Runs `analysis/<set>/<name>.js` with `args` on a fresh running server. */
 async function useCase(
   set: SetName,
   name: string,
@@ -189,21 +189,21 @@ const USE_CASES: readonly {
   readonly runs: readonly string[];
 }[] = [
   {
-    name: 'understand-development',
+    name: 'explain-development',
     args: { packages: [PACKAGE] },
     runs: ['development', 'corpus', 'call-graph', 'dependency-graph'],
   },
   {
-    name: 'change-impact',
+    name: 'examine-change',
     args: { root: ROOT, depth: 1 },
     runs: ['corpus', 'impact'],
   },
 ];
 
 for (const set of SETS) {
-  describe(`analytics/${set}: the composing scripts`, () => {
+  describe(`analysis/${set}: the composing scripts`, () => {
     it('understanding a root runs corpus from the root, then call-graph and dependency-graph on its index', async () => {
-      const { answer, server } = await useCase(set, 'understand-development', {
+      const { answer, server } = await useCase(set, 'explain-development', {
         root: ROOT,
       });
       const corpus = resultOf(server, 'corpus');
@@ -251,8 +251,8 @@ for (const set of SETS) {
       );
     });
 
-    it('change-impact runs corpus from the root, then impact on its index with the depth', async () => {
-      const { answer, server } = await useCase(set, 'change-impact', {
+    it('examine-change runs corpus from the root, then impact on its index with the depth', async () => {
+      const { answer, server } = await useCase(set, 'examine-change', {
         root: ROOT,
         depth: 1,
       });
@@ -267,7 +267,7 @@ for (const set of SETS) {
       assert.equal(answer.runs, 2);
       holdsNoSource(answer);
       // Without a depth, impact gets none.
-      const open = await useCase(set, 'change-impact', { root: ROOT });
+      const open = await useCase(set, 'examine-change', { root: ROOT });
       assert.deepEqual(runsAsked(set, open.server)[1], [
         `${LIBRARY}impact.js`,
         { index: stringOf(resultOf(open.server, 'corpus').index_uri) },
@@ -275,7 +275,7 @@ for (const set of SETS) {
     });
 
     it('the list-only branch runs impact on the targets, their direct users only', async () => {
-      const { answer, server } = await useCase(set, 'change-impact', {
+      const { answer, server } = await useCase(set, 'examine-change', {
         targets: TARGETS,
       });
       assert.deepEqual(runsAsked(set, server), [
@@ -293,7 +293,7 @@ for (const set of SETS) {
     });
 
     it('documenting a package runs development, corpus on it, then call-graph and dependency-graph on its index', async () => {
-      const { answer, server } = await useCase(set, 'understand-development', {
+      const { answer, server } = await useCase(set, 'explain-development', {
         packages: [PACKAGE],
       });
       const development = stringOf(
@@ -313,7 +313,7 @@ for (const set of SETS) {
       assert.equal(answer.runs, 4);
       holdsNoSource(answer);
       // Transports given: passed on as they are.
-      const given = await useCase(set, 'understand-development', {
+      const given = await useCase(set, 'explain-development', {
         packages: [PACKAGE],
         transports: [DEVELOPMENT_TRANSPORT],
       });
@@ -324,7 +324,7 @@ for (const set of SETS) {
     });
 
     it('documents a transport without requiring packages', async () => {
-      const { answer, server } = await useCase(set, 'understand-development', {
+      const { answer, server } = await useCase(set, 'explain-development', {
         transport: DEVELOPMENT_TRANSPORT,
       });
       assert.deepEqual(runsAsked(set, server)[0], [
@@ -337,12 +337,12 @@ for (const set of SETS) {
 
     for (const { name, args, message } of [
       {
-        name: 'understand-development',
+        name: 'explain-development',
         args: { root: ROOT, packages: [PACKAGE] },
         message: 'Give one of root, packages or transport.',
       },
       {
-        name: 'change-impact',
+        name: 'examine-change',
         args: { root: ROOT, targets: TARGETS },
         message: 'Give one of root or targets.',
       },
@@ -366,7 +366,7 @@ for (const set of SETS) {
         assert.ok(!('problems' in header), JSON.stringify(header));
         assert.deepEqual(
           header.runs,
-          runs.map((each) => `analytics/${each}`),
+          runs.map((each) => `analysis/${each}`),
         );
         assert.deepEqual(
           header.calls.map((call) => call.tool),
@@ -449,12 +449,12 @@ for (const set of SETS) {
 
     for (const { name, args, label } of [
       {
-        name: 'understand-development',
+        name: 'explain-development',
         args: { root: ROOT },
         label: 'PROG ZROOT / object explanation',
       },
       {
-        name: 'understand-development',
+        name: 'explain-development',
         args: { packages: [PACKAGE] },
         label: `DEVC ${PACKAGE} / development documentation`,
       },
@@ -544,7 +544,7 @@ describe('the composing scripts in the catalog', () => {
       const uris = (view: Awaited<ReturnType<typeof viewOf>>): string[] =>
         library.list(view).map((entry) => entry.uri);
       const catalog = (view: Awaited<ReturnType<typeof viewOf>>): string => {
-        const read = library.read('mcp-abap://library/analytics', view);
+        const read = library.read('mcp-abap://library/analysis', view);
         assert.ok(read !== undefined, 'the catalog is served');
         return read.text;
       };

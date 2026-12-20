@@ -115,7 +115,7 @@ const CLOSED: Readonly<Record<string, readonly string[]>> = {
 /**
  * The closed arguments of a prompt of the guides' catalog: a scripts
  * prompt's `client` — required and refused when unknown (its own suites,
- * `promptCatalog.test.ts`, `analyticsPrompts.test.ts`), never asked —, a
+ * `promptCatalog.test.ts`, `scriptPrompts.test.ts`), never asked —, a
  * tools prompt's none.
  */
 function closedOf(prompt: ListedPrompt['prompt']): readonly string[] {

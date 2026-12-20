@@ -1,12 +1,12 @@
 /**
- * The seven per-script analytics prompts (prompt catalog spec §6, decision
+ * The seven per-script analysis prompts (prompt catalog spec §6, decision
  * 3) — provided prompts of the guides' catalog, read over a client of each
  * set's stdio server on `onprem` with the launchers' providers (core
  * `RunScript`, compact `HandlerScriptRun`, tiny `RunScript`):
  *
  * - each set lists the seven, each one run of its script: `client`, then
  *   its script's `@input` members (name, required flag, description, read
- *   from the script's header in `script-library/scripts/analytics/<set>/`),
+ *   from the script's header in `script-library/scripts/analysis/<set>/`),
  *   required before optional; the description is the header's;
  * - `client` completes the four values, and an unknown one is refused;
  * - a text names only its set's tools; its four texts (one per client) are
@@ -32,16 +32,16 @@ import { launcherResourceProviders } from '../../../../server-runtime/src/resour
 import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
 import { parseDeniedEntry } from '../../../lib/access/deniedActions';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
+import { renderInstruction } from '../../../lib/prompts/instruction';
+import { promptKitOf } from '../../../lib/prompts/kit';
 import {
-  ANALYTICS_CLIENTS,
   EXPLAIN_PARAGRAPH,
   LAUNCH_PARAGRAPHS,
   launchParagraph,
+  PROMPT_CLIENTS,
   READ_PARAGRAPH,
   SUBAGENT_SESSION,
-} from '../../../lib/prompts/analytics';
-import { renderInstruction } from '../../../lib/prompts/instruction';
-import { promptKitOf } from '../../../lib/prompts/kit';
+} from '../../../lib/prompts/launch';
 import { parseScriptHeader } from '../../../lib/scriptHeader/header';
 import { fullToolSet, type ToolSet } from '../../../lib/toolSet';
 import { listingScriptRunOwner } from '../../helpers/listingScriptRuns';
@@ -76,7 +76,7 @@ const LIBRARY = path.join(
   repositoryRoot(__dirname),
   'script-library',
   'scripts',
-  'analytics',
+  'analysis',
 );
 
 /** The header of `family`'s `script`. */
@@ -155,7 +155,7 @@ async function clientOf(
   });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await server.start(undefined, serverSide);
-  const client = new Client({ name: 'analytics-prompts', version: '1' });
+  const client = new Client({ name: 'analysis-prompts', version: '1' });
   await client.connect(clientSide);
   return client;
 }
@@ -200,7 +200,7 @@ async function assertRefused(
   });
 }
 
-describe('the per-script analytics prompts', () => {
+describe('the per-script analysis prompts', () => {
   const saved = process.env.SAP_SYSTEM_TYPE;
   const opened: Client[] = [];
   const open = async (
@@ -237,7 +237,7 @@ describe('the per-script analytics prompts', () => {
     client.getServerCapabilities()?.prompts === undefined
       ? []
       : (await client.listPrompts()).prompts.filter(({ name }) =>
-          SCRIPTS.some((script) => name === `analytics-${script}`),
+          SCRIPTS.some((script) => name === `analysis-${script}`),
         );
 
   for (const { family, set, runTool } of SETS) {
@@ -247,12 +247,10 @@ describe('the per-script analytics prompts', () => {
       const listed = await perScript(await open(set));
       assert.deepEqual(
         listed.map(({ name }) => name),
-        SCRIPTS.map((script) => `analytics-${script}`),
+        SCRIPTS.map((script) => `analysis-${script}`),
       );
       for (const script of SCRIPTS) {
-        const prompt = listed.find(
-          ({ name }) => name === `analytics-${script}`,
-        );
+        const prompt = listed.find(({ name }) => name === `analysis-${script}`);
         assert.deepEqual(
           (prompt?.arguments ?? []).map(({ name, required, description }) => ({
             name,
@@ -274,7 +272,7 @@ describe('the per-script analytics prompts', () => {
       const complete = async (value: string) =>
         (
           await client.complete({
-            ref: { type: 'ref/prompt', name: 'analytics-corpus' },
+            ref: { type: 'ref/prompt', name: 'analysis-corpus' },
             argument: { name: 'client', value },
           })
         ).completion.values;
@@ -292,17 +290,17 @@ describe('the per-script analytics prompts', () => {
       const client = await open(set);
       await assertRefused(
         client.getPrompt({
-          name: 'analytics-corpus',
+          name: 'analysis-corpus',
           arguments: { client: 'cursor' },
         }),
-        'analytics-corpus: client is one of claude, codex, antigravity, other.',
+        'analysis-corpus: client is one of claude, codex, antigravity, other.',
       );
       await assertRefused(
         client.getPrompt({
-          name: 'analytics-corpus',
+          name: 'analysis-corpus',
           arguments: { client: '  ' },
         }),
-        'analytics-corpus: client is required.',
+        'analysis-corpus: client is required.',
       );
     });
 
@@ -310,19 +308,19 @@ describe('the per-script analytics prompts', () => {
       const client = await open(set);
       await assertRefused(
         client.getPrompt({
-          name: 'analytics-classes',
+          name: 'analysis-classes',
           arguments: { classes: 'ZCL_A ZCL_B', client: 'other' },
         }),
-        'analytics-classes: classes is written as JSON.',
+        'analysis-classes: classes is written as JSON.',
       );
-      const text = await textOf(client, 'analytics-classes', {
+      const text = await textOf(client, 'analysis-classes', {
         classes: '["ZCL_A","ZCL_B"]',
         name: 'Two classes',
         client: 'other',
       });
       assert.ok(
         text.includes(
-          `1. Script: call ${runTool} with script_uri: "mcp-abap://library/analytics/classes.js", args: {"classes":["ZCL_A","ZCL_B"],"name":"Two classes"}.`,
+          `1. Script: call ${runTool} with script_uri: "mcp-abap://library/analysis/classes.js", args: {"classes":["ZCL_A","ZCL_B"],"name":"Two classes"}.`,
         ),
         text,
       );
@@ -336,9 +334,9 @@ describe('the per-script analytics prompts', () => {
         ...(await toolNames(await open(compactToolSet))),
       ]);
       for (const script of SCRIPTS) {
-        const prompt = `analytics-${script}`;
+        const prompt = `analysis-${script}`;
         const remainders: string[] = [];
-        for (const value of ANALYTICS_CLIENTS) {
+        for (const value of PROMPT_CLIENTS) {
           const text = await textOf(client, prompt, {
             ...requiredArgs(script),
             client: value,
@@ -346,7 +344,7 @@ describe('the per-script analytics prompts', () => {
           assert.ok(text.includes(`Script: call ${runTool} with`), text);
           assert.ok(
             text.includes(
-              `script_uri: "mcp-abap://library/analytics/${script}.js"`,
+              `script_uri: "mcp-abap://library/analysis/${script}.js"`,
             ),
           );
           assert.ok(!text.includes('Partial reads'), text);
@@ -406,9 +404,9 @@ describe('the per-script analytics prompts', () => {
     ] as const) {
       const prompt = guidesProvider({ library: scriptLibraryProvider() })
         .prompts?.(promptKitOf(view, stateHandle))
-        .find(({ name }) => name === 'analytics-corpus');
+        .find(({ name }) => name === 'analysis-corpus');
       assert.ok(prompt);
-      for (const value of ANALYTICS_CLIENTS) {
+      for (const value of PROMPT_CLIENTS) {
         const text = renderInstruction(prompt.instruction({ client: value }));
         const subagent = value === 'codex' || value === 'antigravity';
         assert.equal(text.includes(words), subagent, `${stateHandle} ${value}`);

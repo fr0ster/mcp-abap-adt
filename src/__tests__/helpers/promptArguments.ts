@@ -36,7 +36,7 @@ export function closedArgumentOf(
   return prompt === 'transport' ? 'action' : 'object_type';
 }
 
-/** The stand-ins of the analytics scripts' required arguments written as JSON. */
+/** The stand-ins of the analysis scripts' required arguments written as JSON. */
 const JSON_STAND_INS: Readonly<Record<string, string>> = {
   take: '[{"pattern":"SELECT"}]',
   classes: '["SOME_CLASS"]',

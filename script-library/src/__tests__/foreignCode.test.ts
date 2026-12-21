@@ -55,6 +55,36 @@ const PROCEDURE: WorldObject = {
   ],
 };
 
+/**
+ * {@link PROCEDURE} with lines opening with ENDMETHOD in its last body: in a
+ * comment, a literal and a quoted name, each followed by ABAP words. The
+ * methods are one unit, so the scripts alone find where the body ends.
+ */
+const HIDDEN_ENDS: WorldObject = {
+  ...PROCEDURE,
+  methodsRefused: true,
+  sources: PROCEDURE.sources.map((source) => {
+    const lines = source.text.split('\n');
+    const end = lines.lastIndexOf('  ENDMETHOD.');
+    return {
+      ...source,
+      text: [
+        ...lines.slice(0, end),
+        '    /* a note',
+        'ENDMETHOD.',
+        "    CALL FUNCTION 'Z_BOGUS'. */",
+        "    lv = 'a literal",
+        'ENDMETHOD.',
+        "PERFORM bogus.';",
+        '    lt = select * from "A NAME',
+        'ENDMETHOD.',
+        'SUBMIT zbogus.";',
+        ...lines.slice(end),
+      ].join('\n'),
+    };
+  }),
+};
+
 const NATIVE: WorldObject = {
   type: 'PROG/P',
   name: 'ZNATIVE',
@@ -131,6 +161,17 @@ for (const set of SETS) {
         assert.deepEqual(read.functions, [[18, 'Z_AFTER']]);
       });
     }
+
+    it('a line opening with ENDMETHOD in a comment, a literal or a quoted name of the body ends nothing', async () => {
+      const read = await readOf(set, HIDDEN_ENDS);
+      assert.deepEqual(read.calls, ['function Z_AFTER']);
+      assert.deepEqual(read.uses, [
+        'FUNC Z_AFTER',
+        'INTF IF_AMDP_MARKER_HDB',
+        'ZCL_OTHER',
+      ]);
+      assert.deepEqual(read.functions, [[18, 'Z_AFTER']]);
+    });
 
     it('methods the analyzer refuses: each gap says it is no unit and where its code is', async () => {
       const { corpus } = await readOf(set, {

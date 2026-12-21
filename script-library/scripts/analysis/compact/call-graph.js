@@ -184,18 +184,48 @@ function foreignEnd(tokens) {
 
 /**
  * Where the code from `at` on that is no ABAP ends: at the first line that
- * opens with the word `closer`, or where it closes the line `at` is in; the
- * end of `code` without one.
+ * opens with the word `closer` outside a comment, a literal or a quoted name
+ * of that code, or where it closes the line `at` is in; the end of `code`
+ * without one.
  */
 function foreignUpTo(code, at, closer) {
   const own = code.indexOf('\n', at);
   const rest = code.slice(at, own === -1 ? code.length : own).trimEnd();
   if (rest.toUpperCase().endsWith(`${closer}.`)) return at + rest.length - closer.length - 1;
-  for (let from = own + 1; from > 0; from = code.indexOf('\n', from) + 1) {
-    let to = from;
-    while (code[to] === ' ' || code[to] === '\t') to += 1;
-    const after = to + closer.length;
-    if (code.slice(to, after).toUpperCase() === closer && !isWordChar(code[after] ?? '')) return to;
+  if (own === -1) return code.length;
+  /** Where the text from `from` on runs until the first `end` (with it): the end of `code` without one. */
+  const past = (from, end) => {
+    const found = code.indexOf(end, from);
+    return found === -1 ? code.length : found + end.length;
+  };
+  // From the next line on: a line opening with `closer` ends it, outside a
+  // comment (`--` to the line's end, `/* … */`), a literal or a quoted name
+  // (a doubled quote stays inside).
+  let lineStart = true;
+  let to = own + 1;
+  while (to < code.length) {
+    const c = code[to];
+    if (c === '\n') {
+      lineStart = true;
+      to += 1;
+      continue;
+    }
+    if (c === ' ' || c === '\t' || c === '\r') {
+      to += 1;
+      continue;
+    }
+    if (lineStart) {
+      const after = to + closer.length;
+      if (code.slice(to, after).toUpperCase() === closer && !isWordChar(code[after] ?? '')) return to;
+    }
+    lineStart = false;
+    if (c === '-' && code[to + 1] === '-') to = past(to, '\n') - 1;
+    else if (c === '/' && code[to + 1] === '*') to = past(to + 2, '*/');
+    else if (c === "'" || c === '"') {
+      to += 1;
+      while (to < code.length && (code[to] !== c || code[to + 1] === c)) to += code[to] === c ? 2 : 1;
+      to += 1;
+    } else to += 1;
   }
   return code.length;
 }

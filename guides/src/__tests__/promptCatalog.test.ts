@@ -221,10 +221,13 @@ function without(text: string, paragraph: string): string {
 describe('the prompt catalog', () => {
   it('the table is the guides’', async () => {
     const library = scriptLibraryProvider();
+    // Deep enough for every row's script: one that runs a composing script
+    // reaches two levels below the model's run.
+    const deep = { nestingDepth: 2 };
     const views = {
-      core: await viewOf(fullToolSet),
-      compact: await viewOf(compactSet),
-      tiny: await viewOf(tinyToolSet),
+      core: await viewOf(fullToolSet, deep),
+      compact: await viewOf(compactSet, deep),
+      tiny: await viewOf(tinyToolSet, deep),
     };
     const names = PROMPT_ROWS.map(promptName);
     assert.equal(new Set(names).size, names.length, 'names are unique');
@@ -312,6 +315,53 @@ describe('the prompt catalog', () => {
         'workaround-helper-class',
       ),
     );
+  });
+
+  it('analysis-write-specification-script: listed where its script runs a composing one (nesting depth 2), naming and running the script, then the writing', async () => {
+    const uri = 'mcp-abap://library/analysis/write-specification.js';
+    for (const [set, run] of [
+      [fullToolSet, 'RunScript'],
+      [compactSet, 'HandlerScriptRun'],
+      [tinyToolSet, 'RunScript'],
+    ] as const) {
+      // At depth 1 the composing script it runs could run nothing below it.
+      for (const nestingDepth of [0, 1]) {
+        assert.equal(
+          (await namesOf(set, { nestingDepth })).includes(
+            'analysis-write-specification-script',
+          ),
+          false,
+          `depth ${nestingDepth}`,
+        );
+      }
+      const deep = await viewOf(set, { nestingDepth: 2 });
+      const prompt = promptNamed(
+        promptsOf(deep),
+        'analysis-write-specification-script',
+      );
+      assert.ok(prompt.description.length <= 160, prompt.description);
+      const instruction = prompt.instruction({
+        client: 'other',
+        packages: '["ZPACKAGE"]',
+      });
+      const [step, ...more] = instruction.steps;
+      assert.deepEqual(more, []);
+      assert.equal(step?.tool, run);
+      assert.deepEqual(step?.arguments, [
+        ['script_uri', { from: 'user', value: uri }],
+        ['args', { from: 'user', value: { packages: ['ZPACKAGE'] } }],
+      ]);
+      const text = renderInstruction(instruction);
+      assert.ok(text.includes(`library script ${uri}`), text);
+      assert.ok(text.includes('Write the specification from the answer'), text);
+      // FindScript's list: the script is served to the model in this view.
+      assert.ok(
+        scriptLibraryProvider()
+          .scriptInterfaces?.(deep)
+          .some((each) => each.uri === uri),
+        'the script is listed',
+      );
+    }
   });
 
   it('nestingDepth 0: no analysis use-case scripts prompt, still the seven per-script prompts', async () => {

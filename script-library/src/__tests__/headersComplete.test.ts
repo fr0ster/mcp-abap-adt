@@ -37,6 +37,7 @@ describe('the shipped scripts’ headers', () => {
           'excerpt',
           'explain-development',
           'impact',
+          'write-specification',
         ],
         set,
       );

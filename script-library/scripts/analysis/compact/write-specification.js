@@ -1,0 +1,311 @@
+/**
+ * @script write-specification
+ * @description Collects in one run the facts a specification of an object, packages or a
+ * transport is written from: answers what it is, what it consists of and uses, the tables of
+ * its code facts and what is not known; stores the corpus, both graphs, the tables and the
+ * record of its runs in session resources.
+ * @input {
+ *   "type": "object",
+ *   "description": "Give one scope, as explain-development takes it: a root for a report, class, function group or function module, packages for a development, or a transport for its objects. Runs explain-development, then code-facts on its corpus index. The purpose and the business rules are yours to conclude from the code: the answer holds the facts.",
+ *   "properties": {
+ *     "root": {
+ *       "type": "object",
+ *       "properties": {
+ *         "type": {
+ *           "type": "string"
+ *         },
+ *         "name": {
+ *           "type": "string"
+ *         }
+ *       },
+ *       "required": [
+ *         "type",
+ *         "name"
+ *       ],
+ *       "description": "With root: the object to specify, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module), read whole with what it reaches, as explain-development reads it."
+ *     },
+ *     "packages": {
+ *       "type": "array",
+ *       "items": {
+ *         "type": "string"
+ *       },
+ *       "description": "The development's packages, each with its subpackages."
+ *     },
+ *     "transports": {
+ *       "type": "array",
+ *       "items": {
+ *         "type": "string"
+ *       },
+ *       "description": "With packages: the development's transport requests, to take in the standard sources it modifies."
+ *     },
+ *     "transport": {
+ *       "type": "string",
+ *       "description": "One transport request whose objects to specify, instead of a root or packages."
+ *     }
+ *   },
+ *   "anyOf": [{"required": ["root"]}, {"required": ["packages"]}, {"required": ["transport"]}]
+ * }
+ * @output {
+ *   "type": "object",
+ *   "description": "What a specification is written from. facts, the overview explain-development answers (what it is, what it consists of, its entry points, what it uses, its enhancements, what is not known); tables, the code facts — their overview_uri to read first, facts_uri, gaps_uri, the rows by table and the evidence of how far they go; the URIs of the corpus and both graphs; runs (how many stages finished), counts and gaps by stage, failed (each stage that failed with its error: its URIs are absent, the others' stand; where explain-development fails, its error is the whole answer; code-facts with state not run where explain-development read no corpus index) and runs_uri, the record of the runs; system, the SAP system the runs reached. The source stays in the corpus's resources, and the conclusions — purpose, business rules — are the reader's. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on.",
+ *   "properties": {
+ *     "facts": {
+ *       "type": "object",
+ *       "description": "The facts explain-development answers, as it answers them."
+ *     },
+ *     "tables": {
+ *       "type": "object",
+ *       "description": "The code facts: overview_uri, facts_uri, gaps_uri where something is missing, rows (the rows by table) and evidence (what the run established and where its knowledge ends)."
+ *     },
+ *     "index_uri": {
+ *       "type": "string"
+ *     },
+ *     "overview_uri": {
+ *       "type": "string"
+ *     },
+ *     "candidates_uri": {
+ *       "type": "string"
+ *     },
+ *     "call_graph_uri": {
+ *       "type": "string"
+ *     },
+ *     "call_overview_uri": {
+ *       "type": "string"
+ *     },
+ *     "dependency_graph_uri": {
+ *       "type": "string"
+ *     },
+ *     "dependency_overview_uri": {
+ *       "type": "string"
+ *     },
+ *     "development_uri": {
+ *       "type": "string",
+ *       "description": "The development inventory, with packages."
+ *     },
+ *     "runs": {
+ *       "type": "integer"
+ *     },
+ *     "failed": {
+ *       "type": "array",
+ *       "description": "Only where a stage failed or was not run: each { script, args, state, stopped_by, error }; its URIs are absent, the other stages' stand."
+ *     },
+ *     "gaps": {
+ *       "type": "object",
+ *       "description": "How many gaps each stage states, by script: what it could not read; the gaps themselves are in its resource."
+ *     },
+ *     "counts": {
+ *       "type": "object"
+ *     },
+ *     "runs_uri": {
+ *       "type": "string"
+ *     },
+ *     "system": {
+ *       "type": "string"
+ *     },
+ *     "stored_in": {
+ *       "type": "string"
+ *     },
+ *     "resources": {
+ *       "type": "array"
+ *     },
+ *     "next": {
+ *       "type": "array"
+ *     }
+ *   },
+ *   "required": [
+ *     "runs",
+ *     "counts",
+ *     "gaps",
+ *     "runs_uri",
+ *     "stored_in",
+ *     "resources",
+ *     "next"
+ *   ]
+ * }
+ * @calls HandlerScriptRun
+ * @calls WriteResource
+ * @runs analysis/explain-development
+ * @runs analysis/code-facts
+ * @set compact
+ * @group analysis
+ */
+
+/** The analysis library: the scripts this one runs, and those its answer names. */
+const LIBRARY = 'mcp-abap://library/analysis/';
+/** The tool that runs a script of this set. */
+const RUN_TOOL = 'HandlerScriptRun';
+
+function textOf(answer) {
+  return answer.content
+    .filter((entry) => entry.type === 'text')
+    .map((entry) => entry.text)
+    .join('\n');
+}
+
+/** The runs made, in order: each script's URI, its args and its answer. */
+const made = [];
+/** The runs that failed or could not be made: each script's URI, its args, how it ended and its error. */
+const failed = [];
+/** The SAP system the runs reached, where one named it. */
+let system;
+
+/**
+ * Runs the library script `name` with `input`, one level down, and answers
+ * its result; a run refused or not finished goes to `failed`, and answers
+ * undefined.
+ */
+async function run(name, input) {
+  const script = `${LIBRARY}${name}.js`;
+  const answer = await mcp.call(RUN_TOOL, { script_uri: script, args: input }, { session: 0 });
+  if (answer.isError) {
+    failed.push({ script, args: input, state: 'refused', error: { message: textOf(answer) } });
+    return undefined;
+  }
+  const ran = JSON.parse(textOf(answer));
+  if (ran.state !== 'finished') {
+    failed.push({
+      script,
+      args: input,
+      state: ran.state,
+      ...(ran.stopped_by === undefined ? {} : { stopped_by: ran.stopped_by }),
+      error: ran.error ?? null,
+    });
+    return undefined;
+  }
+  if (system === undefined && typeof ran.system === 'string') system = ran.system;
+  made.push({ script, args: input, answer: ran.result });
+  return ran.result;
+}
+
+/** An answer's counts: its numbers, and its objects of numbers (rows by table). */
+function countsOf(result) {
+  const counts = {};
+  for (const [key, value] of Object.entries(result)) {
+    const numbers =
+      value !== null &&
+      typeof value === 'object' &&
+      !Array.isArray(value) &&
+      Object.values(value).every((each) => typeof each === 'number');
+    if (typeof value === 'number' || numbers) counts[key] = value;
+  }
+  return counts;
+}
+
+/** The URIs of explain-development's answer this one passes on. */
+const EXPLAIN_URIS = [
+  'development_uri',
+  'index_uri',
+  'overview_uri',
+  'candidates_uri',
+  'call_graph_uri',
+  'call_overview_uri',
+  'dependency_graph_uri',
+  'dependency_overview_uri',
+];
+
+const scopes = [args.root, args.packages, args.transport].filter((scope) => scope !== undefined);
+if (scopes.length !== 1) throw new Error('Give one of root, packages or transport.');
+if (args.transports !== undefined && args.packages === undefined) {
+  throw new Error('transports: only applies with packages');
+}
+
+const scope = args.root !== undefined ? { root: args.root } : args.packages !== undefined ? { packages: args.packages, ...(args.transports === undefined ? {} : { transports: args.transports }) } : { transport: args.transport };
+const label =
+  args.root !== undefined
+    ? `${args.root.type} ${args.root.name} / specification facts`
+    : args.packages !== undefined
+      ? `DEVC ${args.packages[0]} / specification facts`
+      : `TRANSPORT ${args.transport} / specification facts`;
+
+const explained = await run('explain-development', scope);
+if (explained === undefined) {
+  // Nothing finished: there is no result to answer, only the stage's error.
+  const { args: _given, ...error } = failed[0];
+  throw new Error(JSON.stringify(error));
+}
+
+// The code facts read the corpus index alone; without one there is nothing to read them from.
+const facts =
+  explained.index_uri === undefined
+    ? undefined
+    : await run('code-facts', { index: explained.index_uri });
+if (explained.index_uri === undefined) {
+  failed.push({
+    script: `${LIBRARY}code-facts.js`,
+    args: {},
+    state: 'not run',
+    error: { message: 'no corpus index was read: explain-development answered none' },
+  });
+}
+
+const written = await mcp.call('WriteResource', {
+  kind: 'transfer',
+  text: JSON.stringify({ use_case: 'write-specification', runs: made, ...(failed.length > 0 ? { failed } : {}) }),
+  description: label,
+  mime_type: 'application/json',
+});
+if (written.isError) throw new Error(`WriteResource: ${textOf(written)}`);
+const record = JSON.parse(textOf(written)).uri;
+
+/** The resource to read first: the tables' overview, else what explain-development names first. */
+const first = facts?.overview_uri ?? explained.overview_uri ?? explained.development_uri ?? explained.runs_uri;
+
+const resources = [];
+const seen = new Set();
+for (const each of [...explained.resources, ...(facts?.resources ?? [])]) {
+  if (seen.has(each.uri)) continue;
+  seen.add(each.uri);
+  resources.push(each);
+}
+resources.push({
+  uri: record,
+  holds: `the record of the ${made.length} runs of this specification: each script with its args and its answer${failed.length > 0 ? `, and of the ${failed.length} that failed, with the error` : ''}`,
+});
+
+const next = [];
+const named = new Set();
+for (const step of [...(facts?.next ?? []), ...explained.next]) {
+  const key = step.read ?? `${step.run} ${JSON.stringify(step.args)}`;
+  if (named.has(key)) continue;
+  named.add(key);
+  next.push(step);
+}
+next.sort((a, b) => (a.read === first ? -1 : b.read === first ? 1 : 0));
+for (const { script, args: input, state } of failed) {
+  if (state === 'not run') continue;
+  next.push({ run: script, args: input, for: `the part this answer lacks: its run ended ${state}` });
+}
+next.push({ read: record, for: 'the runs of this specification, each script with its args and its whole answer' });
+
+const counts = { ...explained.counts };
+const gaps = { ...explained.gaps };
+if (facts !== undefined) {
+  counts['code-facts'] = countsOf(facts);
+  if (facts.gaps > 0) gaps['code-facts'] = facts.gaps;
+}
+const allFailed = [...(explained.failed ?? []), ...failed];
+
+return {
+  ...(explained.facts === undefined ? {} : { facts: explained.facts }),
+  ...(facts === undefined
+    ? {}
+    : {
+        tables: {
+          overview_uri: facts.overview_uri,
+          facts_uri: facts.facts_uri,
+          ...(facts.gaps_uri === undefined ? {} : { gaps_uri: facts.gaps_uri }),
+          rows: facts.counts,
+          evidence: facts.evidence,
+        },
+      }),
+  ...Object.fromEntries(EXPLAIN_URIS.filter((key) => explained[key] !== undefined).map((key) => [key, explained[key]])),
+  runs: explained.runs + (facts === undefined ? 0 : 1),
+  ...(allFailed.length > 0 ? { failed: allFailed } : {}),
+  counts,
+  gaps,
+  runs_uri: record,
+  ...(system === undefined ? {} : { system }),
+  stored_in: `Stored in ${resources.length} resources of this session; read ${first} first.`,
+  resources,
+  next,
+};

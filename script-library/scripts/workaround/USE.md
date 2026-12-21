@@ -184,11 +184,18 @@ then). `route` is `sql` or `helper-class`.
 
 Answers: background jobs (SM37) and their job logs, which ADT does not serve.
 
-The jobs come from the job table `TBTCO` — with the SQL read where it is served (no class is created
-when no job matches), else selected by the helper class itself. Each job's log is read with
-`BAPI_XBP_JOB_JOBLOG_READ` over RFC where allowed (route `sql+rfc`, no class), else with
-`BP_JOBLOG_READ` inside a temporary class (the server's prefix, `RJL_` and 8 hex digits), run
-once for all the jobs and deleted at the end, also when a step failed.
+A plain table read with the SQL read (`--enable-data-tools`; without it the script says so and reads
+nothing): the jobs from the job table `TBTCO`, then each job's log from the job log table `TBTCO`
+names (`JOBLOG` `DB<n>`: `TBTCJOBLOG<n>`), by job name and count, in line order. Each text is built
+from `T100` as `BP_JOBLOG_READ` builds it (`&1` to `&4` by number, each other `&` the next variable),
+in English (`language: 'E'`: a script cannot know the logon language). A stored line that names no
+message is answered as `BP_JOBLOG_READ` answers it, no message and no text, with `blank` saying so;
+a line whose text cannot be built keeps its `variables` and says why in `unread`. A log `TBTCO` marks
+trivial (`TRIV`) has no stored line (`log: []`, `empty`); a job for which `TBTCO` names none is
+`missing`. A log kept in TemSe (any other `JOBLOG`) is not in a table: the job is `missing` with words
+naming the way to it — `BAPI_XBP_JOB_JOBLOG_READ` over RFC, with `BAPI_XMI_LOGON` first on a system
+without the default XBP logon — which belongs to managing background jobs, not to this read. It
+creates nothing and calls nothing over RFC; `route` is `sql`.
 
 - **`jobs`** (optional): each `{ name, count }`, as SM37 shows them.
 - **`name`** (optional): a job name, or a pattern with `*` (a `_` or a `%` in it is itself). Give
@@ -199,10 +206,10 @@ once for all the jobs and deleted at the end, also when a step failed.
   active, `F` finished, `A` cancelled.
 - Example: `{ name: 'Z_NIGHTLY*', from: '2026-12-01', status: 'A' }`.
 
-It returns `{ jobs, route, class_name?, deleted?, delete_failed?, incomplete? }`: each job `{ name, count, status, started?,
-ended?, user, client }` with `log` — each line `{ time, type, message, text }`, the message as
-`ID/number` — or `missing` with the reason its log was not read. A job asked for in `jobs` that is not
-there is `{ name, count, missing }`.
+It returns `{ jobs, route, language?, incomplete? }`: each job `{ name, count, status, started?, ended?,
+user, client }` with `log` — each line `{ time, type, message, text }`, the message as `ID/number` —
+or `missing` with the reason its log was not read. A job asked for in `jobs` that is not there is
+`{ name, count, missing }`.
 
 ## read-application-logs
 

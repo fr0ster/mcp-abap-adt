@@ -31164,7 +31164,7 @@ return stored({
  * stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads background jobs (SM37) and their job logs, which ADT does not serve: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_XBP_JOB_JOBLOG_READ, each log is read with it directly, no class created. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself.",
+ *   "description": "Reads background jobs (SM37) and their job logs, which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named. A log SAP keeps in its job log tables (TBTCO-JOBLOG DB<n>) is read from TBTCJOBLOG<n>, line by line, each text built from T100 as BP_JOBLOG_READ builds it, in English (E: a script cannot know the logon language); a log TBTCO marks trivial (TRIV) has no stored line; a job for which TBTCO names none has no log. A log in TemSe (any other) is not in a table: the job says so and names the way to it (BAPI_XBP_JOB_JOBLOG_READ over RFC), which this read does not take. Creates nothing; no RFC.",
  *   "properties": {
  *     "jobs": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "count": {"type": "string"}}, "required": ["name", "count"]}, "description": "The jobs, each { name, count }: the job name and its job count, as SM37 shows them."},
  *     "name": {"type": "string", "description": "A job name, or a pattern with * for any characters (_ and % in it are themselves); every run of the matching jobs is read."},
@@ -31177,7 +31177,7 @@ return stored({
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; a job asked for in jobs that was not found is { name, count, missing }; route is sql (no job found), sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text, variables?, unread?, blank? }] or missing, empty? }], route, language?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text; a line whose text could not be built carries its variables and unread, why, and a stored line that names no message is answered as SAP answers it, no message and no text, with blank saying so), or why its log was not read; empty says a log TBTCO marks trivial has no stored line; a job asked for in jobs that was not found is { name, count, missing }; route is sql, the one route (the job log tables); language is the language of the texts built, E, where a log was read; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the language) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -31186,21 +31186,13 @@ return stored({
  *     "stored": {"type": "integer"},
  *     "refused": {"type": "array"},
  *     "route": {"type": "string"},
- *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"},
- *     "delete_failed": {"type": "string"},
+ *     "language": {"type": "string"},
  *     "incomplete": {"type": "array"}
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
- * @calls [CreateClass]
- * @calls [UpdateClass]
- * @calls [ActivateClass]
- * @calls [RuntimeRunClass]
- * @calls [DeleteClass]
  * @calls [GetSqlQuery]
  * @calls WriteResource
- * @rfc [BAPI_XBP_JOB_JOBLOG_READ]
  * @kind onprem
  * @set core
  * @group workaround
@@ -31227,7 +31219,7 @@ const UNITS = {
  * refused whole by the store's bound of one resource; and an index of the
  * units, each with its resource's URI and a line saying what it holds. The
  * model is answered the index, the counts and the run's facts (its route,
- * the helper class). A unit the store refuses alone is named in \`refused\`
+ * the language of the texts). A unit the store refuses alone is named in \`refused\`
  * with the store's words, and the others are stored; an index the store
  * refuses whole is stored in halves until each part is taken.
  */
@@ -31353,19 +31345,6 @@ for (const status of statuses) {
   if (!'PSYRFAZ'.includes(status)) throw new Error('status holds job status letters: P, S, Y, R, F, A, Z');
 }
 
-/**
- * Where and under which name a temporary helper class may be created: the
- * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
- * tells it. Without the permission no class is created.
- */
-const temporary = mcp.temporaryObjects;
-
-/** The way through a temporary helper class, as a lacking read names it. */
-const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
-
-/** Whether \`module\` can be called here: an RFC destination whose allow list holds it. */
-const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
-
 /** The error of a read with no way here: what it needs, and each way it could take. */
 function lacking(need, ways) {
   return new Error(\`\${need}: this read needs \${ways.join(', or ')}; none is there, so nothing was read and nothing was created\`);
@@ -31378,19 +31357,6 @@ function textOf(answer) {
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
     .join('\\n');
-}
-
-/** A tool's answer: its structured data, else its text as JSON (or the text). Throws on an error. */
-async function call(tool, input, key) {
-  const answer = await mcp.call(tool, input, { session: key ?? 0 });
-  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
-  const structured = answer.structuredContent?.answer;
-  if (structured !== undefined && structured.kind !== 'unstructured') {
-    if (structured.kind !== 'answer') throw new Error(\`\${tool}: \${JSON.stringify(structured.errors ?? structured)}\`);
-    return structured.data;
-  }
-  const text = textOf(answer);
-  return text.startsWith('{') ? JSON.parse(text) : { output: text };
 }
 
 /** The largest row count SAP's SQL read accepts. */
@@ -31446,59 +31412,6 @@ function cell(row, name) {
   return String(row?.[name] ?? row?.[name.toLowerCase()] ?? '').trimEnd();
 }
 
-// ---- the helper class --------------------------------------------------------
-
-/** A helper class name that says what it is, unlikely to meet another's: 8 hex digits. */
-function helperName(kind) {
-  let suffix = '';
-  for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
-  return \`\${temporary.prefix}\${kind}_\${suffix}\`;
-}
-
-/**
- * Creates the class \`className\` with \`source\`, activates and runs it, and
- * hands its console output to \`read\`; deletes the class at the end, also
- * when a step failed. It answers what \`read\` made of the output and the
- * facts of the class: its name and whether it was deleted, with the words of
- * a deletion that failed. A failed step is an error, which says whether the
- * class was deleted, and names it when it was not.
- */
-async function inHelperClass(className, source, description, read) {
-  if (!temporary.allowed) throw lacking(SCRIPT, [HELPER_WAY]);
-  let created = false;
-  let failure;
-  let result;
-  try {
-    await call('CreateClass', { class_name: className, package_name: temporary.package, description, final: true });
-    created = true;
-    await call('UpdateClass', { class_name: className, source_code: source });
-    await call('ActivateClass', { class_name: className });
-    const ran = await call('RuntimeRunClass', { class_name: className });
-    result = read(String(ran.output ?? ''));
-  } catch (error) {
-    failure = error;
-  }
-  // The class goes, whatever happened above.
-  let deleteFailure;
-  if (created) {
-    try {
-      await call('DeleteClass', { class_name: className });
-    } catch (error) {
-      deleteFailure = error;
-    }
-  }
-  if (failure !== undefined) {
-    const left = deleteFailure === undefined ? (created ? \`; the helper class \${className} was deleted\` : '') : \`; the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`;
-    throw new Error(\`\${failure?.message ?? failure}\${left}\`);
-  }
-  return { result, helper: { class_name: className, ...deletion(deleteFailure) } };
-}
-
-/** What became of the helper class, as the answer says it: deleted, or left with the words of the deletion that failed. */
-function deletion(failure) {
-  return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
-}
-
 // ---- the jobs ------------------------------------------------------------------
 
 /** Whether \`text\` matches \`wanted\`, where * stands for any characters. */
@@ -31532,9 +31445,8 @@ function likePattern(column, value) {
 }
 
 /**
- * The job table's condition, the same in the SQL read and in ABAP SQL, as
- * its parts: joined with blanks it is one condition, and in the helper
- * class each part is a line of its own, so no source line grows long.
+ * The job table's condition, as its parts: joined with blanks they are one
+ * condition of the SQL read.
  */
 function conditionParts() {
   const parts = [];
@@ -31556,7 +31468,7 @@ function conditionParts() {
   return parts;
 }
 
-const COLUMNS = 'jobname, jobcount, status, strtdate, strttime, enddate, endtime, sdluname, authckman';
+const COLUMNS = 'jobname, jobcount, status, strtdate, strttime, enddate, endtime, sdluname, authckman, joblog';
 
 /** \`YYYYMMDD\` and \`HHMMSS\` as \`YYYY-MM-DD HH:MM:SS\`; nothing for an initial date. */
 function momentOf(date, time) {
@@ -31582,141 +31494,143 @@ function jobOf(name, count, status, startDate, startTime, endDate, endTime, sche
   return job;
 }
 
-/** The marker before each line the class writes: lines are told from the run's own text by it. */
-const MARK = 'RJL:';
-
 /**
- * The helper class: the jobs \`listed\` (or, with none, those its own SELECT
- * of TBTCO finds, each written as an H line), each job's log read with
- * BP_JOBLOG_READ and written as \`J<index>;<subrc>\` and its L lines.
+ * What a job whose log lies in TemSe is answered: the way to it, over RFC
+ * with the XBP interface, is job management's, not this read's.
  */
-function helperSource(className, listed) {
-  const lower = className.toLowerCase();
-  const fill =
-    listed === undefined
-      ? [
-          \`    SELECT \${COLUMNS} FROM tbtco\`,
-          '      WHERE',
-          ...conditionParts().map((part) => \`        \${part}\`),
-          '      INTO CORRESPONDING FIELDS OF TABLE @jobs.',
-          '    LOOP AT jobs INTO job.',
-          \`      out->write( |\${MARK}H{ job-jobcount };{ job-status };{ job-strtdate };{ job-strttime };{ job-enddate };{ job-endtime };{ job-sdluname };{ job-authckman };{ job-jobname }| ).\`,
-          '    ENDLOOP.',
-        ]
-      : listed.map((job) => \`    APPEND VALUE #( jobname = \${literal(job.name)} jobcount = \${literal(job.count)} authckman = \${literal(job.client)} ) TO jobs.\`);
-  return [
-    \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
-    '  PUBLIC SECTION.',
-    '    INTERFACES if_oo_adt_classrun.',
-    'ENDCLASS.',
-    '',
-    \`CLASS \${lower} IMPLEMENTATION.\`,
-    '  METHOD if_oo_adt_classrun~main.',
-    '    DATA jobs TYPE STANDARD TABLE OF tbtco WITH DEFAULT KEY.',
-    '    DATA job TYPE tbtco.',
-    '    DATA log TYPE STANDARD TABLE OF tbtc5 WITH DEFAULT KEY.',
-    '    DATA entry TYPE tbtc5.',
-    '    DATA index TYPE i.',
-    ...fill,
-    '    LOOP AT jobs INTO job.',
-    '      index = sy-tabix - 1.',
-    '      CLEAR log.',
-    "      CALL FUNCTION 'BP_JOBLOG_READ'",
-    '        EXPORTING client = job-authckman jobcount = job-jobcount jobname = job-jobname',
-    '        TABLES joblogtbl = log',
-    '        EXCEPTIONS cant_read_joblog = 1 jobcount_missing = 2 joblog_does_not_exist = 3 joblog_is_empty = 4',
-    '                   joblog_name_missing = 5 jobname_missing = 6 job_does_not_exist = 7 OTHERS = 8.',
-    \`      out->write( |\${MARK}J{ index };{ sy-subrc }| ).\`,
-    '      LOOP AT log INTO entry.',
-    \`        out->write( |\${MARK}L{ entry-enterdate };{ entry-entertime };{ entry-msgtype };{ entry-msgid };{ entry-msgno };{ entry-text }| ).\`,
-    '      ENDLOOP.',
-    '    ENDLOOP.',
-    \`    out->write( |\${MARK}END| ).\`,
-    '  ENDMETHOD.',
-    'ENDCLASS.',
-  ].join('\\n');
+const TEMSE =
+  'its log lies in TemSe, outside the job log tables (TBTCJOBLOG0 to 9) this read takes; the way to it is BAPI_XBP_JOB_JOBLOG_READ over RFC (the XBP interface; on a system without the default XBP logon, BAPI_XMI_LOGON first)';
+
+/** The language of the texts built from T100 here: a script cannot know the logon language SAP builds them in. */
+const LANGUAGE = 'E';
+
+/** How TBTCO-JOBLOG starts for a job whose log holds no stored line. */
+const TRIVIAL = 'TRIV';
+
+/** The job log table TBTCO-JOBLOG names ("DB" and its digit), or undefined for a log kept elsewhere. */
+function logTable(joblog) {
+  const digit = joblog.slice(2, 3);
+  return joblog.startsWith('DB') && digit !== '' && '0123456789'.includes(digit) ? \`TBTCJOBLOG\${digit}\` : undefined;
 }
 
-/** BP_JOBLOG_READ's exceptions, by sy-subrc. */
-const REFUSALS = {
-  1: 'the job log cannot be read',
-  2: 'the job count is missing',
-  3: 'the job has no job log',
-  4: 'the job log is empty',
-  5: 'the job log name is missing',
-  6: 'the job name is missing',
-  7: 'no such job',
-  8: 'BP_JOBLOG_READ failed',
-};
+/** So many (job or message) keys in one SQL condition: no statement grows long. */
+const KEYS_PER_READ = 40;
 
-/** The jobs and their logs the class wrote, onto \`listed\` (or the H lines); no end mark is an error. */
-function readOutput(output, listed) {
-  const jobs = listed === undefined ? [] : listed.map((job) => ({ ...job.answer }));
-  let current;
-  let ended = false;
-  for (const raw of output.split('\\n')) {
-    const at = raw.indexOf(MARK);
-    if (at === -1) continue;
-    const rest = raw.slice(at + MARK.length);
-    if (rest.startsWith('H')) {
-      const fields = rest.slice(1).split(';');
-      const name = fields.slice(8).join(';').trimEnd();
-      jobs.push(jobOf(name, fields[0], fields[1], fields[2], fields[3], fields[4], fields[5], fields[6], fields[7]));
-    } else if (rest.startsWith('J')) {
-      const [index, subrc] = rest.slice(1).split(';');
-      current = jobs[Number(index)];
-      if (current === undefined) continue;
-      if (subrc.trim() === '0') current.log = [];
-      else current.missing = REFUSALS[Number(subrc)] ?? \`BP_JOBLOG_READ answered sy-subrc \${subrc}\`;
-    } else if (rest.startsWith('L') && current?.log !== undefined) {
-      const fields = rest.slice(1).split(';');
-      current.log.push({
-        time: momentOf(fields[0], fields[1]) ?? '',
-        type: String(fields[2] ?? '').trim(),
-        message: \`\${String(fields[3] ?? '').trim()}/\${String(fields[4] ?? '').trim()}\`,
-        text: fields.slice(5).join(';').trimEnd(),
-      });
-    } else if (rest.startsWith('END')) {
-      ended = true;
-    }
-  }
-  if (!ended) throw new Error('the helper class wrote no end mark: its output is incomplete');
-  return jobs;
+/** \`list\` in pieces of at most \`size\`. */
+function chunks(list, size) {
+  const pieces = [];
+  for (let at = 0; at < list.length; at += size) pieces.push(list.slice(at, at + size));
+  return pieces;
 }
 
-/** The module that reads a job's log over RFC where allowed. */
-const JOBLOG = 'BAPI_XBP_JOB_JOBLOG_READ';
-
-/** The user the module records for its calls (XBP's external user, CHAR 16). */
-const EXTERNAL_USER = 'MCP-ABAP-ADT';
+/** The incomplete reads, as the answer carries them: only where there is one. */
+function short(lines) {
+  return lines.length === 0 ? {} : { incomplete: lines };
+}
 
 /**
- * The jobs \`listed\`, each with its log read by the module over the run's RFC
- * conversation, one call a job in turn; a job whose log it refuses is
- * missing with the module's words.
+ * \`text\` of T100 with the message's variables put in, as ABAP's MESSAGE ...
+ * INTO puts them: &1 to &4 by number, each other & the next variable in turn,
+ * && an &. The caller drops its trailing blanks, as a text field of ABAP has none.
  */
-async function jobsByRfc(listed) {
-  const plain = (value) => String(value ?? '').trim();
-  const jobs = [];
-  for (const job of listed) {
-    const outputs = await mcp.rfcCall(JOBLOG, { JOBNAME: job.name, JOBCOUNT: job.count, EXTERNAL_USER_NAME: EXTERNAL_USER, PROT_NEW: 'X' });
-    const answer = outputs.RETURN ?? {};
-    if ('EA'.includes(plain(answer.TYPE)) && plain(answer.TYPE) !== '') {
-      jobs.push({ ...job.answer, missing: \`\${JOBLOG} refused: \${plain(answer.ID)}/\${plain(answer.NUMBER)} \${plain(answer.MESSAGE)}\` });
+function messageText(text, variables) {
+  let built = '';
+  let next = 0;
+  for (let at = 0; at < text.length; at += 1) {
+    const character = text[at];
+    if (character !== '&') {
+      built += character;
       continue;
     }
-    const log = (outputs.JOB_PROTOCOL_NEW ?? []).map((entry) => ({
-      time: momentOf(entry.ENTERDATE, entry.ENTERTIME) ?? '',
-      type: plain(entry.MSGTYPE),
-      message: \`\${plain(entry.MSGID)}/\${plain(entry.MSGNO)}\`,
-      text: String(entry.TEXT ?? '').trimEnd(),
-    }));
-    jobs.push({ ...job.answer, log });
+    const after = text[at + 1] ?? '';
+    if (after === '&') {
+      built += '&';
+      at += 1;
+    } else if (after !== '' && '1234'.includes(after)) {
+      built += variables[Number(after) - 1] ?? '';
+      at += 1;
+    } else {
+      built += variables[next] ?? '';
+      next += 1;
+    }
   }
-  return jobs;
+  return built;
 }
 
-/** Whether a job's name matches the pattern, the same way on every route. */
+/** A line of a job log table as the answer carries it, its text from \`texts\` (T100), as BP_JOBLOG_READ builds it. */
+function lineOf(row, texts) {
+  const id = cell(row, 'MSGID');
+  const type = cell(row, 'MSGTYPE');
+  const number = cell(row, 'MSGNO');
+  const variables = ['MSGV1', 'MSGV2', 'MSGV3', 'MSGV4'].map((name) => cell(row, name));
+  const given = variables.some((value) => value !== '') ? { variables } : {};
+  const time = momentOf(cell(row, 'ENTERDATE'), cell(row, 'ENTERTIME')) ?? '';
+  if (id === '' || type === '') {
+    return { time, type: '', message: '', text: '', ...given, blank: 'the stored line names no message (no message class or type): SAP answers it with no message and no text' };
+  }
+  const line = { time, type, message: \`\${id}/\${number}\` };
+  if (texts.refused !== undefined) return { ...line, text: '', ...given, unread: \`its text was not read: \${texts.refused}\` };
+  const text = texts.map.get(\`\${id}/\${number}\`);
+  if (text === undefined) return { ...line, text: '', ...given, unread: \`T100 holds no text of it in language \${LANGUAGE}\` };
+  return { ...line, text: messageText(text, variables).trimEnd() };
+}
+
+/**
+ * The logs of \`inTables\`, each read from the job log table TBTCO names, by
+ * job name and count, in line order, its texts from T100. A job whose table
+ * the SQL read refuses is missing with the words. A read SAP counts more
+ * rows of than came is said in \`incomplete\`.
+ */
+async function jobsBySql(inTables, incomplete) {
+  const jobs = new Map();
+  const rows = new Map();
+  const byTable = new Map();
+  for (const job of inTables) {
+    const table = logTable(job.joblog);
+    byTable.set(table, [...(byTable.get(table) ?? []), job]);
+  }
+  for (const [table, members] of byTable) {
+    for (const piece of chunks(members, KEYS_PER_READ)) {
+      const keys = piece.map((job) => \`( jobname = \${literal(job.name)} AND jobcount = \${literal(job.count)} )\`).join(' OR ');
+      const sql = \`SELECT jobname, jobcount, linenumber, enterdate, entertime, msgid, msgno, msgtype, msgv1, msgv2, msgv3, msgv4 FROM \${table.toLowerCase()} WHERE \${keys}\`;
+      const read = await sqlRows(sql, piece.length * 20, 0, \`the job logs (\${table})\`);
+      if (read.refused !== undefined) {
+        for (const job of piece) jobs.set(job, { ...job.answer, missing: read.refused });
+        continue;
+      }
+      if (read.incomplete !== undefined) incomplete.push(read.incomplete);
+      for (const job of piece) rows.set(job, read.rows.filter((row) => cell(row, 'JOBNAME') === job.name && cell(row, 'JOBCOUNT') === job.count));
+    }
+  }
+  if (rows.size === 0) return { jobs };
+  const texts = await messageTexts([...rows.values()].flat(), incomplete);
+  for (const [job, lines] of rows) {
+    const ordered = [...lines].sort((one, two) => Number(cell(one, 'LINENUMBER')) - Number(cell(two, 'LINENUMBER')));
+    jobs.set(job, ordered.length === 0 ? { ...job.answer, missing: \`TBTCO names \${logTable(job.joblog)} for its log, which holds no line of it\` } : { ...job.answer, log: ordered.map((row) => lineOf(row, texts)) });
+  }
+  return { jobs, language: LANGUAGE };
+}
+
+/** The T100 texts of the messages \`lines\` name, in \`LANGUAGE\`, by \`ID/NUMBER\`; or \`refused\` with the words. */
+async function messageTexts(lines, incomplete) {
+  const keys = new Map();
+  for (const row of lines) {
+    const id = cell(row, 'MSGID');
+    const number = cell(row, 'MSGNO');
+    if (id !== '' && cell(row, 'MSGTYPE') !== '') keys.set(\`\${id}/\${number}\`, { id, number });
+  }
+  const map = new Map();
+  for (const piece of chunks([...keys.values()], KEYS_PER_READ)) {
+    const wantedKeys = piece.map((key) => \`( arbgb = \${literal(key.id)} AND msgnr = \${literal(key.number)} )\`).join(' OR ');
+    const read = await sqlRows(\`SELECT arbgb, msgnr, text FROM t100 WHERE sprsl = \${literal(LANGUAGE)} AND ( \${wantedKeys} )\`, piece.length, 0, 'the message texts (T100)');
+    if (read.refused !== undefined) return { refused: read.refused };
+    if (read.incomplete !== undefined) incomplete.push(read.incomplete);
+    for (const row of read.rows) map.set(\`\${cell(row, 'ARBGB')}/\${cell(row, 'MSGNR')}\`, cell(row, 'TEXT'));
+  }
+  return { map };
+}
+
+/** Whether a job's name matches the pattern, as SQL's LIKE may match more. */
 function wanted(job) {
   return pattern === undefined || matches(pattern, job.name);
 }
@@ -31731,24 +31645,33 @@ function withMissing(jobs, incomplete) {
 }
 
 const read = await sqlRows(\`SELECT \${COLUMNS} FROM tbtco WHERE \${conditionParts().join(' ')}\`, Math.max(named.length, 1), 0, 'the jobs (TBTCO)');
-const className = helperName('RJL');
-if (read.refused !== undefined) {
-  if (!temporary.allowed) throw lacking('the jobs (TBTCO)', ['the SQL read (GetSqlQuery: start the server with --enable-data-tools)', HELPER_WAY]);
-  const { result: jobs, helper } = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads job logs', (output) => readOutput(output, undefined));
-  return stored({ jobs: withMissing(jobs.filter(wanted)), route: 'helper-class', ...helper });
-}
-const short = read.incomplete === undefined ? {} : { incomplete: [read.incomplete] };
+if (read.refused !== undefined) throw lacking('the jobs (TBTCO)', [\`the SQL read (GetSqlQuery: start the server with --enable-data-tools; \${read.refused})\`]);
+const incomplete = read.incomplete === undefined ? [] : [read.incomplete];
 const listed = read.rows
   .map((row) => {
     const answer = jobOf(cell(row, 'JOBNAME'), cell(row, 'JOBCOUNT'), cell(row, 'STATUS'), cell(row, 'STRTDATE'), cell(row, 'STRTTIME'), cell(row, 'ENDDATE'), cell(row, 'ENDTIME'), cell(row, 'SDLUNAME'), cell(row, 'AUTHCKMAN'));
-    return { name: answer.name, count: answer.count, client: answer.client, answer };
+    return { name: answer.name, count: answer.count, joblog: cell(row, 'JOBLOG'), answer };
   })
   .filter((job) => wanted(job.answer));
-if (listed.length === 0) return stored({ jobs: withMissing([], read.incomplete), route: 'sql', ...short });
-if (callable(JOBLOG)) return stored({ jobs: withMissing(await jobsByRfc(listed), read.incomplete), route: 'sql+rfc', ...short });
-if (!temporary.allowed) throw lacking('the job logs', [\`\${JOBLOG} over RFC (an RFC destination whose allow list holds it)\`, HELPER_WAY]);
-const { result: jobs, helper } = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads job logs', (output) => readOutput(output, listed));
-return stored({ jobs: withMissing(jobs, read.incomplete), route: 'sql+helper-class', ...short, ...helper });
+
+// The logs SAP keeps in its job log tables, and those TBTCO says have no line.
+const fromTables = await jobsBySql(listed.filter((job) => logTable(job.joblog) !== undefined), incomplete);
+const done = new Map(fromTables.jobs);
+for (const job of listed) {
+  if (job.joblog === '') done.set(job, { ...job.answer, missing: 'TBTCO names no job log for it' });
+  else if (job.joblog.startsWith(TRIVIAL)) done.set(job, { ...job.answer, log: [], empty: 'TBTCO marks its job log trivial (TRIV): no line of it is stored' });
+}
+
+// A log in TemSe (any other TBTCO-JOBLOG) is not in a table: the job says
+// so and names the way to it, which this read does not take. That way:
+// BAPI_XBP_JOB_JOBLOG_READ (l.174) calls BP_JOBLOG_READ, whose LBTCHF08
+// read_joblog_from_other (l.246) reads it with COMMON_LOG_READ_T100 (l.263).
+for (const job of listed) {
+  if (!done.has(job)) done.set(job, { ...job.answer, missing: TEMSE });
+}
+const jobs = listed.map((job) => done.get(job));
+const language = fromTables.language === undefined ? {} : { language: fromTables.language };
+return stored({ jobs: withMissing(jobs, read.incomplete), route: 'sql', ...language, ...short(incomplete) });
 `,
   },
   {
@@ -38121,7 +38044,7 @@ return stored({
  * stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads background jobs (SM37) and their job logs, which ADT does not serve: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_XBP_JOB_JOBLOG_READ, each log is read with it directly, no class created. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself.",
+ *   "description": "Reads background jobs (SM37) and their job logs, which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named. A log SAP keeps in its job log tables (TBTCO-JOBLOG DB<n>) is read from TBTCJOBLOG<n>, line by line, each text built from T100 as BP_JOBLOG_READ builds it, in English (E: a script cannot know the logon language); a log TBTCO marks trivial (TRIV) has no stored line; a job for which TBTCO names none has no log. A log in TemSe (any other) is not in a table: the job says so and names the way to it (BAPI_XBP_JOB_JOBLOG_READ over RFC), which this read does not take. Creates nothing; no RFC.",
  *   "properties": {
  *     "jobs": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "count": {"type": "string"}}, "required": ["name", "count"]}, "description": "The jobs, each { name, count }: the job name and its job count, as SM37 shows them."},
  *     "name": {"type": "string", "description": "A job name, or a pattern with * for any characters (_ and % in it are themselves); every run of the matching jobs is read."},
@@ -38134,7 +38057,7 @@ return stored({
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; a job asked for in jobs that was not found is { name, count, missing }; route is sql (no job found), sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text, variables?, unread?, blank? }] or missing, empty? }], route, language?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text; a line whose text could not be built carries its variables and unread, why, and a stored line that names no message is answered as SAP answers it, no message and no text, with blank saying so), or why its log was not read; empty says a log TBTCO marks trivial has no stored line; a job asked for in jobs that was not found is { name, count, missing }; route is sql, the one route (the job log tables); language is the language of the texts built, E, where a log was read; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the language) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -38143,22 +38066,13 @@ return stored({
  *     "stored": {"type": "integer"},
  *     "refused": {"type": "array"},
  *     "route": {"type": "string"},
- *     "class_name": {"type": "string"},
- *     "deleted": {"type": "boolean"},
- *     "delete_failed": {"type": "string"},
+ *     "language": {"type": "string"},
  *     "incomplete": {"type": "array"}
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
- * @calls [HandlerCreate]
- * @calls [HandlerLock]
- * @calls [HandlerUpdate]
- * @calls [HandlerActivate]
- * @calls [HandlerProfileRun]
- * @calls [HandlerDelete]
  * @calls [HandlerGetData]
  * @calls WriteResource
- * @rfc [BAPI_XBP_JOB_JOBLOG_READ]
  * @kind onprem
  * @set compact
  * @group workaround
@@ -38185,7 +38099,7 @@ const UNITS = {
  * refused whole by the store's bound of one resource; and an index of the
  * units, each with its resource's URI and a line saying what it holds. The
  * model is answered the index, the counts and the run's facts (its route,
- * the helper class). A unit the store refuses alone is named in \`refused\`
+ * the language of the texts). A unit the store refuses alone is named in \`refused\`
  * with the store's words, and the others are stored; an index the store
  * refuses whole is stored in halves until each part is taken.
  */
@@ -38311,19 +38225,6 @@ for (const status of statuses) {
   if (!'PSYRFAZ'.includes(status)) throw new Error('status holds job status letters: P, S, Y, R, F, A, Z');
 }
 
-/**
- * Where and under which name a temporary helper class may be created: the
- * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
- * tells it. Without the permission no class is created.
- */
-const temporary = mcp.temporaryObjects;
-
-/** The way through a temporary helper class, as a lacking read names it. */
-const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
-
-/** Whether \`module\` can be called here: an RFC destination whose allow list holds it. */
-const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
-
 /** The error of a read with no way here: what it needs, and each way it could take. */
 function lacking(need, ways) {
   return new Error(\`\${need}: this read needs \${ways.join(', or ')}; none is there, so nothing was read and nothing was created\`);
@@ -38336,19 +38237,6 @@ function textOf(answer) {
     .filter((entry) => entry.type === 'text')
     .map((entry) => entry.text)
     .join('\\n');
-}
-
-/** A tool's answer: its structured data, else its text as JSON (or the text). Throws on an error. */
-async function call(tool, input, key) {
-  const answer = await mcp.call(tool, input, { session: key ?? 0 });
-  if (answer.isError) throw new Error(\`\${tool}: \${textOf(answer)}\`);
-  const structured = answer.structuredContent?.answer;
-  if (structured !== undefined && structured.kind !== 'unstructured') {
-    if (structured.kind !== 'answer') throw new Error(\`\${tool}: \${JSON.stringify(structured.errors ?? structured)}\`);
-    return structured.data;
-  }
-  const text = textOf(answer);
-  return text.startsWith('{') ? JSON.parse(text) : { output: text };
 }
 
 /** The largest row count SAP's SQL read accepts. */
@@ -38404,73 +38292,6 @@ function cell(row, name) {
   return String(row?.[name] ?? row?.[name.toLowerCase()] ?? '').trimEnd();
 }
 
-// ---- the helper class --------------------------------------------------------
-
-/** A helper class name that says what it is, unlikely to meet another's: 8 hex digits. */
-function helperName(kind) {
-  let suffix = '';
-  for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
-  return \`\${temporary.prefix}\${kind}_\${suffix}\`;
-}
-
-/**
- * Creates the class \`className\` with \`source\` (written under the lock it
- * takes and releases), activates and runs it, and hands its console output
- * to \`read\`; releases a lock still held and deletes the class at the end,
- * also when a step failed. It answers what \`read\` made of the output and
- * the facts of the class: its name and whether it was deleted, with the
- * words of a deletion that failed. A failed step is an error, which says
- * whether the class was deleted, and names it when it was not.
- */
-async function inHelperClass(className, source, description, read) {
-  if (!temporary.allowed) throw lacking(SCRIPT, [HELPER_WAY]);
-  let created = false;
-  let failure;
-  let result;
-  let lockHandle;
-  try {
-    await call('HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: temporary.package, description });
-    created = true;
-    const locked = await call('HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className });
-    lockHandle = locked.lock_handle;
-    await call('HandlerUpdate', { object_type: 'CLASS', class_name: className, source_code: source, lock_handle: lockHandle });
-    await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
-    lockHandle = undefined;
-    await call('HandlerActivate', { object_type: 'CLASS', object_name: className });
-    const ran = await call('HandlerProfileRun', { target_type: 'CLASS', class_name: className });
-    result = read(String(ran.output ?? ''));
-  } catch (error) {
-    failure = error;
-  }
-  // A lock still held is released before the class is deleted.
-  if (lockHandle !== undefined) {
-    try {
-      await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
-    } catch {
-      // The delete below says whether the class could go.
-    }
-  }
-  // The class goes, whatever happened above.
-  let deleteFailure;
-  if (created) {
-    try {
-      await call('HandlerDelete', { object_type: 'CLASS', class_name: className });
-    } catch (error) {
-      deleteFailure = error;
-    }
-  }
-  if (failure !== undefined) {
-    const left = deleteFailure === undefined ? (created ? \`; the helper class \${className} was deleted\` : '') : \`; the helper class \${className} could not be deleted: \${deleteFailure?.message ?? deleteFailure}\`;
-    throw new Error(\`\${failure?.message ?? failure}\${left}\`);
-  }
-  return { result, helper: { class_name: className, ...deletion(deleteFailure) } };
-}
-
-/** What became of the helper class, as the answer says it: deleted, or left with the words of the deletion that failed. */
-function deletion(failure) {
-  return failure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(failure?.message ?? failure) };
-}
-
 // ---- the jobs ------------------------------------------------------------------
 
 /** Whether \`text\` matches \`wanted\`, where * stands for any characters. */
@@ -38504,9 +38325,8 @@ function likePattern(column, value) {
 }
 
 /**
- * The job table's condition, the same in the SQL read and in ABAP SQL, as
- * its parts: joined with blanks it is one condition, and in the helper
- * class each part is a line of its own, so no source line grows long.
+ * The job table's condition, as its parts: joined with blanks they are one
+ * condition of the SQL read.
  */
 function conditionParts() {
   const parts = [];
@@ -38528,7 +38348,7 @@ function conditionParts() {
   return parts;
 }
 
-const COLUMNS = 'jobname, jobcount, status, strtdate, strttime, enddate, endtime, sdluname, authckman';
+const COLUMNS = 'jobname, jobcount, status, strtdate, strttime, enddate, endtime, sdluname, authckman, joblog';
 
 /** \`YYYYMMDD\` and \`HHMMSS\` as \`YYYY-MM-DD HH:MM:SS\`; nothing for an initial date. */
 function momentOf(date, time) {
@@ -38554,141 +38374,143 @@ function jobOf(name, count, status, startDate, startTime, endDate, endTime, sche
   return job;
 }
 
-/** The marker before each line the class writes: lines are told from the run's own text by it. */
-const MARK = 'RJL:';
-
 /**
- * The helper class: the jobs \`listed\` (or, with none, those its own SELECT
- * of TBTCO finds, each written as an H line), each job's log read with
- * BP_JOBLOG_READ and written as \`J<index>;<subrc>\` and its L lines.
+ * What a job whose log lies in TemSe is answered: the way to it, over RFC
+ * with the XBP interface, is job management's, not this read's.
  */
-function helperSource(className, listed) {
-  const lower = className.toLowerCase();
-  const fill =
-    listed === undefined
-      ? [
-          \`    SELECT \${COLUMNS} FROM tbtco\`,
-          '      WHERE',
-          ...conditionParts().map((part) => \`        \${part}\`),
-          '      INTO CORRESPONDING FIELDS OF TABLE @jobs.',
-          '    LOOP AT jobs INTO job.',
-          \`      out->write( |\${MARK}H{ job-jobcount };{ job-status };{ job-strtdate };{ job-strttime };{ job-enddate };{ job-endtime };{ job-sdluname };{ job-authckman };{ job-jobname }| ).\`,
-          '    ENDLOOP.',
-        ]
-      : listed.map((job) => \`    APPEND VALUE #( jobname = \${literal(job.name)} jobcount = \${literal(job.count)} authckman = \${literal(job.client)} ) TO jobs.\`);
-  return [
-    \`CLASS \${lower} DEFINITION PUBLIC FINAL CREATE PUBLIC.\`,
-    '  PUBLIC SECTION.',
-    '    INTERFACES if_oo_adt_classrun.',
-    'ENDCLASS.',
-    '',
-    \`CLASS \${lower} IMPLEMENTATION.\`,
-    '  METHOD if_oo_adt_classrun~main.',
-    '    DATA jobs TYPE STANDARD TABLE OF tbtco WITH DEFAULT KEY.',
-    '    DATA job TYPE tbtco.',
-    '    DATA log TYPE STANDARD TABLE OF tbtc5 WITH DEFAULT KEY.',
-    '    DATA entry TYPE tbtc5.',
-    '    DATA index TYPE i.',
-    ...fill,
-    '    LOOP AT jobs INTO job.',
-    '      index = sy-tabix - 1.',
-    '      CLEAR log.',
-    "      CALL FUNCTION 'BP_JOBLOG_READ'",
-    '        EXPORTING client = job-authckman jobcount = job-jobcount jobname = job-jobname',
-    '        TABLES joblogtbl = log',
-    '        EXCEPTIONS cant_read_joblog = 1 jobcount_missing = 2 joblog_does_not_exist = 3 joblog_is_empty = 4',
-    '                   joblog_name_missing = 5 jobname_missing = 6 job_does_not_exist = 7 OTHERS = 8.',
-    \`      out->write( |\${MARK}J{ index };{ sy-subrc }| ).\`,
-    '      LOOP AT log INTO entry.',
-    \`        out->write( |\${MARK}L{ entry-enterdate };{ entry-entertime };{ entry-msgtype };{ entry-msgid };{ entry-msgno };{ entry-text }| ).\`,
-    '      ENDLOOP.',
-    '    ENDLOOP.',
-    \`    out->write( |\${MARK}END| ).\`,
-    '  ENDMETHOD.',
-    'ENDCLASS.',
-  ].join('\\n');
+const TEMSE =
+  'its log lies in TemSe, outside the job log tables (TBTCJOBLOG0 to 9) this read takes; the way to it is BAPI_XBP_JOB_JOBLOG_READ over RFC (the XBP interface; on a system without the default XBP logon, BAPI_XMI_LOGON first)';
+
+/** The language of the texts built from T100 here: a script cannot know the logon language SAP builds them in. */
+const LANGUAGE = 'E';
+
+/** How TBTCO-JOBLOG starts for a job whose log holds no stored line. */
+const TRIVIAL = 'TRIV';
+
+/** The job log table TBTCO-JOBLOG names ("DB" and its digit), or undefined for a log kept elsewhere. */
+function logTable(joblog) {
+  const digit = joblog.slice(2, 3);
+  return joblog.startsWith('DB') && digit !== '' && '0123456789'.includes(digit) ? \`TBTCJOBLOG\${digit}\` : undefined;
 }
 
-/** BP_JOBLOG_READ's exceptions, by sy-subrc. */
-const REFUSALS = {
-  1: 'the job log cannot be read',
-  2: 'the job count is missing',
-  3: 'the job has no job log',
-  4: 'the job log is empty',
-  5: 'the job log name is missing',
-  6: 'the job name is missing',
-  7: 'no such job',
-  8: 'BP_JOBLOG_READ failed',
-};
+/** So many (job or message) keys in one SQL condition: no statement grows long. */
+const KEYS_PER_READ = 40;
 
-/** The jobs and their logs the class wrote, onto \`listed\` (or the H lines); no end mark is an error. */
-function readOutput(output, listed) {
-  const jobs = listed === undefined ? [] : listed.map((job) => ({ ...job.answer }));
-  let current;
-  let ended = false;
-  for (const raw of output.split('\\n')) {
-    const at = raw.indexOf(MARK);
-    if (at === -1) continue;
-    const rest = raw.slice(at + MARK.length);
-    if (rest.startsWith('H')) {
-      const fields = rest.slice(1).split(';');
-      const name = fields.slice(8).join(';').trimEnd();
-      jobs.push(jobOf(name, fields[0], fields[1], fields[2], fields[3], fields[4], fields[5], fields[6], fields[7]));
-    } else if (rest.startsWith('J')) {
-      const [index, subrc] = rest.slice(1).split(';');
-      current = jobs[Number(index)];
-      if (current === undefined) continue;
-      if (subrc.trim() === '0') current.log = [];
-      else current.missing = REFUSALS[Number(subrc)] ?? \`BP_JOBLOG_READ answered sy-subrc \${subrc}\`;
-    } else if (rest.startsWith('L') && current?.log !== undefined) {
-      const fields = rest.slice(1).split(';');
-      current.log.push({
-        time: momentOf(fields[0], fields[1]) ?? '',
-        type: String(fields[2] ?? '').trim(),
-        message: \`\${String(fields[3] ?? '').trim()}/\${String(fields[4] ?? '').trim()}\`,
-        text: fields.slice(5).join(';').trimEnd(),
-      });
-    } else if (rest.startsWith('END')) {
-      ended = true;
-    }
-  }
-  if (!ended) throw new Error('the helper class wrote no end mark: its output is incomplete');
-  return jobs;
+/** \`list\` in pieces of at most \`size\`. */
+function chunks(list, size) {
+  const pieces = [];
+  for (let at = 0; at < list.length; at += size) pieces.push(list.slice(at, at + size));
+  return pieces;
 }
 
-/** The module that reads a job's log over RFC where allowed. */
-const JOBLOG = 'BAPI_XBP_JOB_JOBLOG_READ';
-
-/** The user the module records for its calls (XBP's external user, CHAR 16). */
-const EXTERNAL_USER = 'MCP-ABAP-ADT';
+/** The incomplete reads, as the answer carries them: only where there is one. */
+function short(lines) {
+  return lines.length === 0 ? {} : { incomplete: lines };
+}
 
 /**
- * The jobs \`listed\`, each with its log read by the module over the run's RFC
- * conversation, one call a job in turn; a job whose log it refuses is
- * missing with the module's words.
+ * \`text\` of T100 with the message's variables put in, as ABAP's MESSAGE ...
+ * INTO puts them: &1 to &4 by number, each other & the next variable in turn,
+ * && an &. The caller drops its trailing blanks, as a text field of ABAP has none.
  */
-async function jobsByRfc(listed) {
-  const plain = (value) => String(value ?? '').trim();
-  const jobs = [];
-  for (const job of listed) {
-    const outputs = await mcp.rfcCall(JOBLOG, { JOBNAME: job.name, JOBCOUNT: job.count, EXTERNAL_USER_NAME: EXTERNAL_USER, PROT_NEW: 'X' });
-    const answer = outputs.RETURN ?? {};
-    if ('EA'.includes(plain(answer.TYPE)) && plain(answer.TYPE) !== '') {
-      jobs.push({ ...job.answer, missing: \`\${JOBLOG} refused: \${plain(answer.ID)}/\${plain(answer.NUMBER)} \${plain(answer.MESSAGE)}\` });
+function messageText(text, variables) {
+  let built = '';
+  let next = 0;
+  for (let at = 0; at < text.length; at += 1) {
+    const character = text[at];
+    if (character !== '&') {
+      built += character;
       continue;
     }
-    const log = (outputs.JOB_PROTOCOL_NEW ?? []).map((entry) => ({
-      time: momentOf(entry.ENTERDATE, entry.ENTERTIME) ?? '',
-      type: plain(entry.MSGTYPE),
-      message: \`\${plain(entry.MSGID)}/\${plain(entry.MSGNO)}\`,
-      text: String(entry.TEXT ?? '').trimEnd(),
-    }));
-    jobs.push({ ...job.answer, log });
+    const after = text[at + 1] ?? '';
+    if (after === '&') {
+      built += '&';
+      at += 1;
+    } else if (after !== '' && '1234'.includes(after)) {
+      built += variables[Number(after) - 1] ?? '';
+      at += 1;
+    } else {
+      built += variables[next] ?? '';
+      next += 1;
+    }
   }
-  return jobs;
+  return built;
 }
 
-/** Whether a job's name matches the pattern, the same way on every route. */
+/** A line of a job log table as the answer carries it, its text from \`texts\` (T100), as BP_JOBLOG_READ builds it. */
+function lineOf(row, texts) {
+  const id = cell(row, 'MSGID');
+  const type = cell(row, 'MSGTYPE');
+  const number = cell(row, 'MSGNO');
+  const variables = ['MSGV1', 'MSGV2', 'MSGV3', 'MSGV4'].map((name) => cell(row, name));
+  const given = variables.some((value) => value !== '') ? { variables } : {};
+  const time = momentOf(cell(row, 'ENTERDATE'), cell(row, 'ENTERTIME')) ?? '';
+  if (id === '' || type === '') {
+    return { time, type: '', message: '', text: '', ...given, blank: 'the stored line names no message (no message class or type): SAP answers it with no message and no text' };
+  }
+  const line = { time, type, message: \`\${id}/\${number}\` };
+  if (texts.refused !== undefined) return { ...line, text: '', ...given, unread: \`its text was not read: \${texts.refused}\` };
+  const text = texts.map.get(\`\${id}/\${number}\`);
+  if (text === undefined) return { ...line, text: '', ...given, unread: \`T100 holds no text of it in language \${LANGUAGE}\` };
+  return { ...line, text: messageText(text, variables).trimEnd() };
+}
+
+/**
+ * The logs of \`inTables\`, each read from the job log table TBTCO names, by
+ * job name and count, in line order, its texts from T100. A job whose table
+ * the SQL read refuses is missing with the words. A read SAP counts more
+ * rows of than came is said in \`incomplete\`.
+ */
+async function jobsBySql(inTables, incomplete) {
+  const jobs = new Map();
+  const rows = new Map();
+  const byTable = new Map();
+  for (const job of inTables) {
+    const table = logTable(job.joblog);
+    byTable.set(table, [...(byTable.get(table) ?? []), job]);
+  }
+  for (const [table, members] of byTable) {
+    for (const piece of chunks(members, KEYS_PER_READ)) {
+      const keys = piece.map((job) => \`( jobname = \${literal(job.name)} AND jobcount = \${literal(job.count)} )\`).join(' OR ');
+      const sql = \`SELECT jobname, jobcount, linenumber, enterdate, entertime, msgid, msgno, msgtype, msgv1, msgv2, msgv3, msgv4 FROM \${table.toLowerCase()} WHERE \${keys}\`;
+      const read = await sqlRows(sql, piece.length * 20, 0, \`the job logs (\${table})\`);
+      if (read.refused !== undefined) {
+        for (const job of piece) jobs.set(job, { ...job.answer, missing: read.refused });
+        continue;
+      }
+      if (read.incomplete !== undefined) incomplete.push(read.incomplete);
+      for (const job of piece) rows.set(job, read.rows.filter((row) => cell(row, 'JOBNAME') === job.name && cell(row, 'JOBCOUNT') === job.count));
+    }
+  }
+  if (rows.size === 0) return { jobs };
+  const texts = await messageTexts([...rows.values()].flat(), incomplete);
+  for (const [job, lines] of rows) {
+    const ordered = [...lines].sort((one, two) => Number(cell(one, 'LINENUMBER')) - Number(cell(two, 'LINENUMBER')));
+    jobs.set(job, ordered.length === 0 ? { ...job.answer, missing: \`TBTCO names \${logTable(job.joblog)} for its log, which holds no line of it\` } : { ...job.answer, log: ordered.map((row) => lineOf(row, texts)) });
+  }
+  return { jobs, language: LANGUAGE };
+}
+
+/** The T100 texts of the messages \`lines\` name, in \`LANGUAGE\`, by \`ID/NUMBER\`; or \`refused\` with the words. */
+async function messageTexts(lines, incomplete) {
+  const keys = new Map();
+  for (const row of lines) {
+    const id = cell(row, 'MSGID');
+    const number = cell(row, 'MSGNO');
+    if (id !== '' && cell(row, 'MSGTYPE') !== '') keys.set(\`\${id}/\${number}\`, { id, number });
+  }
+  const map = new Map();
+  for (const piece of chunks([...keys.values()], KEYS_PER_READ)) {
+    const wantedKeys = piece.map((key) => \`( arbgb = \${literal(key.id)} AND msgnr = \${literal(key.number)} )\`).join(' OR ');
+    const read = await sqlRows(\`SELECT arbgb, msgnr, text FROM t100 WHERE sprsl = \${literal(LANGUAGE)} AND ( \${wantedKeys} )\`, piece.length, 0, 'the message texts (T100)');
+    if (read.refused !== undefined) return { refused: read.refused };
+    if (read.incomplete !== undefined) incomplete.push(read.incomplete);
+    for (const row of read.rows) map.set(\`\${cell(row, 'ARBGB')}/\${cell(row, 'MSGNR')}\`, cell(row, 'TEXT'));
+  }
+  return { map };
+}
+
+/** Whether a job's name matches the pattern, as SQL's LIKE may match more. */
 function wanted(job) {
   return pattern === undefined || matches(pattern, job.name);
 }
@@ -38703,24 +38525,33 @@ function withMissing(jobs, incomplete) {
 }
 
 const read = await sqlRows(\`SELECT \${COLUMNS} FROM tbtco WHERE \${conditionParts().join(' ')}\`, Math.max(named.length, 1), 0, 'the jobs (TBTCO)');
-const className = helperName('RJL');
-if (read.refused !== undefined) {
-  if (!temporary.allowed) throw lacking('the jobs (TBTCO)', ['the SQL read (HandlerGetData: start the server with --enable-data-tools)', HELPER_WAY]);
-  const { result: jobs, helper } = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads job logs', (output) => readOutput(output, undefined));
-  return stored({ jobs: withMissing(jobs.filter(wanted)), route: 'helper-class', ...helper });
-}
-const short = read.incomplete === undefined ? {} : { incomplete: [read.incomplete] };
+if (read.refused !== undefined) throw lacking('the jobs (TBTCO)', [\`the SQL read (HandlerGetData: start the server with --enable-data-tools; \${read.refused})\`]);
+const incomplete = read.incomplete === undefined ? [] : [read.incomplete];
 const listed = read.rows
   .map((row) => {
     const answer = jobOf(cell(row, 'JOBNAME'), cell(row, 'JOBCOUNT'), cell(row, 'STATUS'), cell(row, 'STRTDATE'), cell(row, 'STRTTIME'), cell(row, 'ENDDATE'), cell(row, 'ENDTIME'), cell(row, 'SDLUNAME'), cell(row, 'AUTHCKMAN'));
-    return { name: answer.name, count: answer.count, client: answer.client, answer };
+    return { name: answer.name, count: answer.count, joblog: cell(row, 'JOBLOG'), answer };
   })
   .filter((job) => wanted(job.answer));
-if (listed.length === 0) return stored({ jobs: withMissing([], read.incomplete), route: 'sql', ...short });
-if (callable(JOBLOG)) return stored({ jobs: withMissing(await jobsByRfc(listed), read.incomplete), route: 'sql+rfc', ...short });
-if (!temporary.allowed) throw lacking('the job logs', [\`\${JOBLOG} over RFC (an RFC destination whose allow list holds it)\`, HELPER_WAY]);
-const { result: jobs, helper } = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads job logs', (output) => readOutput(output, listed));
-return stored({ jobs: withMissing(jobs, read.incomplete), route: 'sql+helper-class', ...short, ...helper });
+
+// The logs SAP keeps in its job log tables, and those TBTCO says have no line.
+const fromTables = await jobsBySql(listed.filter((job) => logTable(job.joblog) !== undefined), incomplete);
+const done = new Map(fromTables.jobs);
+for (const job of listed) {
+  if (job.joblog === '') done.set(job, { ...job.answer, missing: 'TBTCO names no job log for it' });
+  else if (job.joblog.startsWith(TRIVIAL)) done.set(job, { ...job.answer, log: [], empty: 'TBTCO marks its job log trivial (TRIV): no line of it is stored' });
+}
+
+// A log in TemSe (any other TBTCO-JOBLOG) is not in a table: the job says
+// so and names the way to it, which this read does not take. That way:
+// BAPI_XBP_JOB_JOBLOG_READ (l.174) calls BP_JOBLOG_READ, whose LBTCHF08
+// read_joblog_from_other (l.246) reads it with COMMON_LOG_READ_T100 (l.263).
+for (const job of listed) {
+  if (!done.has(job)) done.set(job, { ...job.answer, missing: TEMSE });
+}
+const jobs = listed.map((job) => done.get(job));
+const language = fromTables.language === undefined ? {} : { language: fromTables.language };
+return stored({ jobs: withMissing(jobs, read.incomplete), route: 'sql', ...language, ...short(incomplete) });
 `,
   },
   {
@@ -42864,11 +42695,18 @@ then). \`route\` is \`sql\` or \`helper-class\`.
 
 Answers: background jobs (SM37) and their job logs, which ADT does not serve.
 
-The jobs come from the job table \`TBTCO\` — with the SQL read where it is served (no class is created
-when no job matches), else selected by the helper class itself. Each job's log is read with
-\`BAPI_XBP_JOB_JOBLOG_READ\` over RFC where allowed (route \`sql+rfc\`, no class), else with
-\`BP_JOBLOG_READ\` inside a temporary class (the server's prefix, \`RJL_\` and 8 hex digits), run
-once for all the jobs and deleted at the end, also when a step failed.
+A plain table read with the SQL read (\`--enable-data-tools\`; without it the script says so and reads
+nothing): the jobs from the job table \`TBTCO\`, then each job's log from the job log table \`TBTCO\`
+names (\`JOBLOG\` \`DB<n>\`: \`TBTCJOBLOG<n>\`), by job name and count, in line order. Each text is built
+from \`T100\` as \`BP_JOBLOG_READ\` builds it (\`&1\` to \`&4\` by number, each other \`&\` the next variable),
+in English (\`language: 'E'\`: a script cannot know the logon language). A stored line that names no
+message is answered as \`BP_JOBLOG_READ\` answers it, no message and no text, with \`blank\` saying so;
+a line whose text cannot be built keeps its \`variables\` and says why in \`unread\`. A log \`TBTCO\` marks
+trivial (\`TRIV\`) has no stored line (\`log: []\`, \`empty\`); a job for which \`TBTCO\` names none is
+\`missing\`. A log kept in TemSe (any other \`JOBLOG\`) is not in a table: the job is \`missing\` with words
+naming the way to it — \`BAPI_XBP_JOB_JOBLOG_READ\` over RFC, with \`BAPI_XMI_LOGON\` first on a system
+without the default XBP logon — which belongs to managing background jobs, not to this read. It
+creates nothing and calls nothing over RFC; \`route\` is \`sql\`.
 
 - **\`jobs\`** (optional): each \`{ name, count }\`, as SM37 shows them.
 - **\`name\`** (optional): a job name, or a pattern with \`*\` (a \`_\` or a \`%\` in it is itself). Give
@@ -42879,10 +42717,10 @@ once for all the jobs and deleted at the end, also when a step failed.
   active, \`F\` finished, \`A\` cancelled.
 - Example: \`{ name: 'Z_NIGHTLY*', from: '2026-12-01', status: 'A' }\`.
 
-It returns \`{ jobs, route, class_name?, deleted?, delete_failed?, incomplete? }\`: each job \`{ name, count, status, started?,
-ended?, user, client }\` with \`log\` — each line \`{ time, type, message, text }\`, the message as
-\`ID/number\` — or \`missing\` with the reason its log was not read. A job asked for in \`jobs\` that is not
-there is \`{ name, count, missing }\`.
+It returns \`{ jobs, route, language?, incomplete? }\`: each job \`{ name, count, status, started?, ended?,
+user, client }\` with \`log\` — each line \`{ time, type, message, text }\`, the message as \`ID/number\` —
+or \`missing\` with the reason its log was not read. A job asked for in \`jobs\` that is not there is
+\`{ name, count, missing }\`.
 
 ## read-application-logs
 

@@ -1342,6 +1342,9 @@ class ForgetfulServer extends WorkaroundServer {
   }
 }
 
+/** A job log name TBTCO holds for a log kept outside the job log tables (TemSe): neither DB<n> nor TRIV. */
+const TEMSE_LOG = 'JOBLGX12345678X00001';
+
 /** The store's words for a resource over its bound, as the server gives them. */
 const TOO_LARGE_WORDS =
   "the resource's text and description are larger than 4 MiB together, the bound of one resource; nothing was stored";
@@ -1657,7 +1660,6 @@ for (const set of SETS) {
 for (const set of SETS) {
   describe(`workaround/${set}/read-job-logs.js`, () => {
     const code = () => codeOf(set, 'read-job-logs');
-    const step = STEP[set];
     const JOB = {
       JOBNAME: 'Z_JOB',
       JOBCOUNT: '12345678',
@@ -1668,6 +1670,7 @@ for (const set of SETS) {
       ENDTIME: '101011',
       SDLUNAME: 'DEV',
       AUTHCKMAN: '100',
+      JOBLOG: 'TRIVHG!s70?(6o3gVGQ6',
     };
     const ANSWERED = {
       name: 'Z_JOB',
@@ -1678,134 +1681,300 @@ for (const set of SETS) {
       user: 'DEV',
       client: '100',
     };
+    const TRIVIAL = {
+      log: [],
+      empty: 'TBTCO marks its job log trivial (TRIV): no line of it is stored',
+    };
+    /** A job whose log SAP keeps in TBTCJOBLOG9, its four lines as E19 stored them for BTCTEST, out of order. */
+    const IN_TABLE = {
+      ...JOB,
+      JOBNAME: 'ZBENCH_BTCTEST',
+      JOBCOUNT: '21594500',
+      JOBLOG: 'DB9 F1w93lNWKc4LgIff',
+    };
+    const STORED_LINE = {
+      JOBNAME: 'ZBENCH_BTCTEST',
+      JOBCOUNT: '21594500',
+      ENTERDATE: '20261221',
+      ENTERTIME: '215946',
+      MSGTYPE: 'S',
+    };
+    const STORED = [
+      {
+        ...STORED_LINE,
+        LINENUMBER: 3,
+        MSGID: 'BT',
+        MSGNO: '645',
+        MSGV1: 'BTCTEST is a dummy program',
+      },
+      {
+        ...STORED_LINE,
+        LINENUMBER: 1,
+        MSGID: '00',
+        MSGNO: '516',
+        MSGV1: 'ZBENCH_BTCTEST',
+        MSGV2: '21594500',
+      },
+      {
+        ...STORED_LINE,
+        LINENUMBER: 2,
+        MSGID: '00',
+        MSGNO: '550',
+        MSGV1: '001',
+        MSGV2: 'BTCTEST',
+        MSGV4: 'DEV',
+      },
+      { ...STORED_LINE, LINENUMBER: 4, MSGID: '00', MSGNO: '517' },
+    ];
+    const T100 = [
+      { ARBGB: '00', MSGNR: '516', TEXT: 'Job & & started' },
+      { ARBGB: '00', MSGNR: '517', TEXT: 'Job finished' },
+      {
+        ARBGB: '00',
+        MSGNR: '550',
+        TEXT: 'Step & started (program &, variant &, user ID &)',
+      },
+      { ARBGB: 'BT', MSGNR: '645', TEXT: '& &' },
+      { ARBGB: 'ZX', MSGNR: '001', TEXT: '&2 before &1, && one: &' },
+    ];
+    const LINES = [
+      {
+        time: '2026-12-21 21:59:46',
+        type: 'S',
+        message: '00/516',
+        text: 'Job ZBENCH_BTCTEST 21594500 started',
+      },
+      {
+        time: '2026-12-21 21:59:46',
+        type: 'S',
+        message: '00/550',
+        text: 'Step 001 started (program BTCTEST, variant , user ID DEV)',
+      },
+      {
+        time: '2026-12-21 21:59:46',
+        type: 'S',
+        message: 'BT/645',
+        text: 'BTCTEST is a dummy program',
+      },
+      {
+        time: '2026-12-21 21:59:46',
+        type: 'S',
+        message: '00/517',
+        text: 'Job finished',
+      },
+    ];
+    const IN_TABLE_ANSWERED = {
+      ...ANSWERED,
+      name: 'ZBENCH_BTCTEST',
+      count: '21594500',
+      log: LINES,
+    };
+    const TEMSE_WORDS =
+      'its log lies in TemSe, outside the job log tables (TBTCJOBLOG0 to 9) this read takes; the way to it is BAPI_XBP_JOB_JOBLOG_READ over RFC (the XBP interface; on a system without the default XBP logon, BAPI_XMI_LOGON first)';
 
-    it('with the SQL read: the jobs from TBTCO by pattern, date and status, what LIKE matched beyond it dropped; each log read with BP_JOBLOG_READ in the helper class', async () => {
+    /** The rows of each table the SQL read is asked for, by the table the statement names. */
+    function tables(
+      byTable: Readonly<Record<string, JsonObject[]>>,
+    ): (statement: string) => JsonObject[] {
+      return (statement) => {
+        const from = statement.split(' FROM ')[1]?.split(' ')[0] ?? '';
+        return byTable[from] ?? [];
+      };
+    }
+
+    /** Every tool the run called but the store: the SQL read alone. */
+    function calledTools(server: WorkaroundServer): string[] {
+      return [
+        ...new Set(
+          server.calls
+            .map((call) => call.name)
+            .filter((name) => name !== 'WriteResource'),
+        ),
+      ];
+    }
+
+    it('route sql: a log in a job log table is read from it, in line order, each text built from T100 in E as MESSAGE INTO builds it; the SQL read alone, no RFC', async () => {
       const server = new WorkaroundServer(
         set,
         undefined,
-        [
-          'RJL:J0;0',
-          'RJL:L20261214;101010;S;00;516;Job Z_JOB started & ok',
-          'RJL:END',
-        ].join('\n'),
-        () => [JOB, { ...JOB, JOBNAME: 'ZXJOB' }],
+        '',
+        tables({ tbtco: [IN_TABLE], tbtcjoblog9: STORED, t100: T100 }),
       );
-      const answer = answerObject(
+      const rfc = fakeRfc(['BAPI_XBP_JOB_JOBLOG_READ'], () => ({
+        outputs: {},
+      }));
+      const answer = objectOf(
+        await runStored(code(), { name: 'ZBENCH_BTCTEST' }, server, undefined, {
+          rfc,
+        }),
+      );
+      assert.deepEqual(answer.jobs, [IN_TABLE_ANSWERED]);
+      assert.equal(answer.route, 'sql');
+      assert.equal(answer.language, 'E');
+      const read = server.statements.find((each) =>
+        each.includes('FROM tbtcjoblog9'),
+      );
+      assert.ok(
+        read?.includes(
+          "( jobname = 'ZBENCH_BTCTEST' AND jobcount = '21594500' )",
+        ),
+        read,
+      );
+      const texts = server.statements.find((each) =>
+        each.includes('FROM t100'),
+      );
+      assert.ok(texts?.includes("sprsl = 'E'"), texts);
+      assert.ok(texts?.includes("( arbgb = '00' AND msgnr = '516' )"), texts);
+      assert.deepEqual(rfc.calls, []);
+      assert.deepEqual(calledTools(server), [SQL_TOOL[set]]);
+    });
+
+    it('route sql: &1 to &4 by number, && an &; a line naming no message is answered blank, as BP_JOBLOG_READ answers it; one T100 lacks keeps its variables', async () => {
+      const server = new WorkaroundServer(
+        set,
+        undefined,
+        '',
+        tables({
+          tbtco: [IN_TABLE],
+          tbtcjoblog9: [
+            {
+              ...STORED_LINE,
+              LINENUMBER: 1,
+              MSGID: 'ZX',
+              MSGNO: '001',
+              MSGV1: 'A',
+              MSGV2: 'B',
+            },
+            {
+              ...STORED_LINE,
+              LINENUMBER: 2,
+              MSGID: '',
+              MSGTYPE: '',
+              MSGNO: '000',
+              MSGV1: 'free',
+            },
+            {
+              ...STORED_LINE,
+              LINENUMBER: 3,
+              MSGID: 'ZNONE',
+              MSGNO: '007',
+              MSGV3: 'C',
+            },
+          ],
+          t100: T100,
+        }),
+      );
+      const answer = objectOf(
+        await runStored(code(), { name: 'ZBENCH_BTCTEST' }, server),
+      );
+      const time = '2026-12-21 21:59:46';
+      assert.deepEqual(objectsOf(answer.jobs)[0]?.log, [
+        { time, type: 'S', message: 'ZX/001', text: 'B before A, & one: A' },
+        {
+          time,
+          type: '',
+          message: '',
+          text: '',
+          variables: ['free', '', '', ''],
+          blank:
+            'the stored line names no message (no message class or type): SAP answers it with no message and no text',
+        },
+        {
+          time,
+          type: 'S',
+          message: 'ZNONE/007',
+          text: '',
+          variables: ['', '', 'C', ''],
+          unread: 'T100 holds no text of it in language E',
+        },
+      ]);
+    });
+
+    it('the jobs from TBTCO by pattern, date and status, what LIKE matched beyond it dropped; a trivial log is empty, none named is missing', async () => {
+      const server = new WorkaroundServer(
+        set,
+        undefined,
+        '',
+        tables({
+          tbtco: [
+            JOB,
+            { ...JOB, JOBCOUNT: '00000003', JOBLOG: '' },
+            { ...JOB, JOBNAME: 'ZXJOB' },
+          ],
+        }),
+      );
+      const answer = objectOf(
         await runStored(
           code(),
           { name: 'Z_J*', from: '2026-12-14', status: 'fa' },
           server,
         ),
       );
-      assert.deepEqual(
-        { ...answer, class_name: undefined },
+      assert.deepEqual(answer.jobs, [
+        { ...ANSWERED, ...TRIVIAL },
         {
-          jobs: [
-            {
-              ...ANSWERED,
-              log: [
-                {
-                  time: '2026-12-14 10:10:10',
-                  type: 'S',
-                  message: '00/516',
-                  text: 'Job Z_JOB started & ok',
-                },
-              ],
-            },
-          ],
-          route: 'sql+helper-class',
-          class_name: undefined,
-          deleted: true,
+          ...ANSWERED,
+          count: '00000003',
+          missing: 'TBTCO names no job log for it',
         },
-      );
+      ]);
+      assert.equal(answer.route, 'sql');
+      assert.equal(answer.language, undefined);
       const statement = server.statements[0] ?? '';
       for (const fragment of [
         "jobname LIKE 'Z#_J%' ESCAPE '#'",
         "strtdate >= '20261214'",
         "status IN ( 'F', 'A' )",
+        'joblog',
       ]) {
         assert.ok(statement.includes(fragment), fragment);
       }
-      const source = server.sources[0] ?? '';
+      // No log is read where none is in the job log tables.
       assert.ok(
-        source.includes(
-          "APPEND VALUE #( jobname = 'Z_JOB' jobcount = '12345678' authckman = '100' ) TO jobs.",
-        ),
+        server.statements.every((each) => each.includes('FROM tbtco')),
+        server.statements.join('\n'),
       );
-      assert.equal(source.includes('ZXJOB'), false);
-      assert.ok(source.includes("CALL FUNCTION 'BP_JOBLOG_READ'"));
-      assert.equal(source.includes('FROM tbtco'), false);
-      shortLines(server);
-      assert.deepEqual(classSteps(server), [
-        step.create,
-        step.update,
-        step.activate,
-        step.run,
-        step.delete,
-      ]);
     });
 
-    it('without it: the helper class selects the jobs itself and reads their logs; a job without a log says so', async () => {
+    it('a log in TemSe is answered with words naming the way to it; no RFC call, even where the XBP module is allowed; the table logs beside it are read', async () => {
       const server = new WorkaroundServer(
         set,
         undefined,
-        [
-          'RJL:H12345678;F;20261214;101010;20261214;101011;DEV;100;Z_JOB',
-          'RJL:J0;3',
-          'RJL:END',
-        ].join('\n'),
-        undefined,
+        '',
+        tables({
+          tbtco: [IN_TABLE, { ...JOB, JOBLOG: TEMSE_LOG }],
+          tbtcjoblog9: STORED,
+          t100: T100,
+        }),
       );
-      const answer = answerObject(
-        await runStored(
-          code(),
-          { jobs: [{ name: 'Z_JOB', count: '12345678' }] },
-          server,
-        ),
+      const rfc = fakeRfc(['BAPI_XBP_JOB_JOBLOG_READ'], () => ({
+        outputs: { RETURN: { TYPE: '' }, JOB_PROTOCOL_NEW: [] },
+      }));
+      const answer = objectOf(
+        await runStored(code(), { name: 'Z*' }, server, undefined, { rfc }),
       );
       assert.deepEqual(answer.jobs, [
-        { ...ANSWERED, missing: 'the job has no job log' },
+        IN_TABLE_ANSWERED,
+        { ...ANSWERED, missing: TEMSE_WORDS },
       ]);
-      assert.equal(answer.route, 'helper-class');
-      const source = server.sources[0] ?? '';
-      assert.ok(source.includes('FROM tbtco'));
-      assert.ok(
-        source.includes("( ( jobname = 'Z_JOB' AND jobcount = '12345678' ) )"),
-      );
+      assert.equal(answer.route, 'sql');
+      assert.deepEqual(rfc.calls, []);
+      assert.deepEqual(calledTools(server), [SQL_TOOL[set]]);
     });
 
-    it('a job asked for by name and count that is not there is missing, on both routes', async () => {
+    it('a job asked for by name and count that is not there is missing', async () => {
       const jobs = [
         { name: 'ZGONE', count: '00000001' },
         { name: 'Z_JOB', count: '12345678' },
       ];
-      const expected = [
-        { ...ANSWERED, log: [] },
+      const server = new WorkaroundServer(set, undefined, '', () => [JOB]);
+      const found = objectOf(await runStored(code(), { jobs }, server));
+      assert.deepEqual(found.jobs, [
+        { ...ANSWERED, ...TRIVIAL },
         { name: 'ZGONE', count: '00000001', missing: 'no such job' },
-      ];
-      const sql = new WorkaroundServer(
-        set,
-        undefined,
-        'RJL:J0;0\nRJL:END',
-        () => [JOB],
-      );
-      const bySql = answerObject(await runStored(code(), { jobs }, sql));
-      assert.deepEqual(bySql.jobs, expected);
-      const classRun = new WorkaroundServer(
-        set,
-        undefined,
-        [
-          'RJL:H12345678;F;20261214;101010;20261214;101011;DEV;100;Z_JOB',
-          'RJL:J0;0',
-          'RJL:END',
-        ].join('\n'),
-        undefined,
-      );
-      const byClass = answerObject(await runStored(code(), { jobs }, classRun));
-      assert.deepEqual(byClass.jobs, expected);
-      // None found by SQL: still each named, and no class.
+      ]);
       const none = new WorkaroundServer(set, undefined, '', () => []);
-      const gone = answerObject(
+      const gone = objectOf(
         await runStored(code(), { jobs: jobs.slice(0, 1), user: 'dev' }, none),
       );
       assert.deepEqual(gone.jobs, [
@@ -1815,34 +1984,98 @@ for (const set of SETS) {
           missing: 'no such job that meets the other conditions',
         },
       ]);
-      assert.deepEqual(classSteps(none), []);
     });
 
-    it('a _ and a % of a name pattern are themselves where the helper class selects, before any log is read', async () => {
-      const server = new WorkaroundServer(set, undefined, 'RJL:END', undefined);
-      await runStored(code(), { name: 'A_B%#*' }, server);
-      const source = server.sources[0] ?? '';
-      assert.ok(source.includes("jobname LIKE 'A#_B#%##%' ESCAPE '#'"), source);
+    it('a job log table the SQL read refuses leaves its jobs missing with the words; a table holding no line of a job says so; T100 refused leaves each text unread with the words', async () => {
+      const answerOf = async (server: WorkaroundServer) =>
+        objectOf(await runStored(code(), { name: 'ZBENCH_BTCTEST' }, server));
+      const onlyJobs = new ReplyingServer(set, '', (statement) =>
+        statement.includes('FROM tbtco')
+          ? ok({ rows: [IN_TABLE], total_rows: 1 })
+          : refused('not served'),
+      );
+      const missing = String(
+        objectsOf((await answerOf(onlyJobs)).jobs)[0]?.missing,
+      );
+      assert.ok(
+        missing.startsWith('the job logs (TBTCJOBLOG9): the read was refused:'),
+        missing,
+      );
+      const emptyTable = new WorkaroundServer(
+        set,
+        undefined,
+        '',
+        tables({ tbtco: [IN_TABLE], tbtcjoblog9: [] }),
+      );
+      assert.equal(
+        objectsOf((await answerOf(emptyTable)).jobs)[0]?.missing,
+        'TBTCO names TBTCJOBLOG9 for its log, which holds no line of it',
+      );
+      const noTexts = new ReplyingServer(set, '', (statement) =>
+        statement.includes('FROM t100')
+          ? refused('t100: not served')
+          : ok({
+              rows: statement.includes('FROM tbtco')
+                ? [IN_TABLE]
+                : STORED.slice(3),
+              total_rows: 1,
+            }),
+      );
+      const line = objectsOf(
+        objectsOf((await answerOf(noTexts)).jobs)[0]?.log,
+      )[0];
+      assert.equal(line?.text, '');
+      assert.ok(
+        String(line?.unread).startsWith(
+          'its text was not read: the message texts (T100): the read was refused:',
+        ),
+        String(line?.unread),
+      );
     });
 
-    /** `count` jobs as TBTCO rows, and the helper class's output: each job's log, job 2's `long` characters long. */
+    it('without the SQL read it says so, naming the parameter, and reads nothing else', async () => {
+      const server = new WorkaroundServer(set, undefined, '', undefined);
+      const rfc = fakeRfc(['BAPI_XBP_JOB_JOBLOG_READ'], () => ({
+        outputs: {},
+      }));
+      await assert.rejects(
+        runStored(code(), { name: 'Z_JOB*' }, server, undefined, { rfc }),
+        (error: Error) =>
+          error.message.includes('--enable-data-tools') &&
+          error.message.includes('the jobs (TBTCO)'),
+      );
+      assert.deepEqual(calledTools(server), [SQL_TOOL[set]]);
+      assert.deepEqual(rfc.calls, []);
+    });
+
+    /** `count` jobs as TBTCO rows with their logs in TBTCJOBLOG0, job 2's line `long` characters long. */
     function manyJobs(count: number, long: number) {
       const rows: JsonObject[] = [];
-      const output: string[] = [];
+      const lines: JsonObject[] = [];
       for (let at = 0; at < count; at += 1) {
         const number = String(at + 1).padStart(8, '0');
-        rows.push({ ...JOB, JOBCOUNT: number });
-        output.push(`RJL:J${at};0`);
-        const text = at === 1 ? 'x'.repeat(long) : `line of job ${number}`;
-        output.push(`RJL:L20261214;101010;S;00;516;${text}`);
+        rows.push({ ...JOB, JOBCOUNT: number, JOBLOG: 'DB0 x' });
+        lines.push({
+          JOBNAME: 'Z_JOB',
+          JOBCOUNT: number,
+          LINENUMBER: 1,
+          ENTERDATE: '20261214',
+          ENTERTIME: '101010',
+          MSGID: '00',
+          MSGNO: '516',
+          MSGTYPE: 'S',
+          MSGV1: at === 1 ? 'x'.repeat(long) : `line of job ${number}`,
+        });
       }
-      output.push('RJL:END');
-      return { rows, output: output.join('\n') };
+      return tables({
+        tbtco: rows,
+        tbtcjoblog0: lines,
+        t100: [{ ARBGB: '00', MSGNR: '516', TEXT: '&' }],
+      });
     }
 
     it('a broad read is stored job by job: each job a resource of its own, the index lists them in order; a job the store refuses alone is named with its words, the rest stored', async () => {
-      const { rows, output } = manyJobs(3, 3000);
-      const server = new BoundedStoreServer(set, output, () => rows, 2000);
+      const server = new BoundedStoreServer(set, '', manyJobs(3, 3000), 2000);
       const answer = objectOf(
         await runScript(code(), { name: 'Z_JOB', from: '2026-12-14' }, server),
       );
@@ -1851,12 +2084,12 @@ for (const set of SETS) {
       assert.deepEqual(answer.refused, [
         { of: 'jobs', unit: 'job Z_JOB 00000002', refused: TOO_LARGE_WORDS },
       ]);
-      assert.equal(answer.route, 'sql+helper-class');
+      assert.equal(answer.route, 'sql');
       const parts = objectsOf(answer.resources);
       assert.equal(parts.length, 1);
       const index = objectOf(storedJson(server, parts[0]?.uri));
       assert.equal(index.script, 'read-job-logs');
-      assert.equal(index.route, 'sql+helper-class');
+      assert.equal(index.route, 'sql');
       const units = objectsOf(index.units);
       assert.deepEqual(
         units.map((unit) => unit.unit),
@@ -1891,16 +2124,10 @@ for (const set of SETS) {
           'read-job-logs / job Z_JOB 00000001, finished, started 2026-12-14 10:10:10: 1 log lines',
         ),
       );
-      // The class is gone before anything is stored.
-      const names = server.calls.map((call) => call.name);
-      assert.ok(
-        names.indexOf('WriteResource') > names.lastIndexOf(step.delete),
-      );
     });
 
     it('an index the store refuses whole is stored in halves until each part is taken: every part listed, the jobs in order', async () => {
-      const { rows, output } = manyJobs(8, 10);
-      const server = new BoundedStoreServer(set, output, () => rows, 900);
+      const server = new BoundedStoreServer(set, '', manyJobs(8, 10), 900);
       const answer = objectOf(
         await runScript(code(), { name: 'Z_JOB' }, server),
       );
@@ -1927,27 +2154,30 @@ for (const set of SETS) {
       const result = rebuilt(server, answer);
       assert.deepEqual(
         objectsOf(result.jobs).map((job) => job.count),
-        rows.map((row) => row.JOBCOUNT),
+        [1, 2, 3, 4, 5, 6, 7, 8].map((at) => String(at).padStart(8, '0')),
       );
     });
 
-    it('a store refusal other than its bound fails the run, after the class is gone', async () => {
-      const { rows, output } = manyJobs(2, 10);
-      const server = new BoundedStoreServer(set, output, () => rows, 1e9, true);
+    it('a store refusal other than its bound fails the run', async () => {
+      const server = new BoundedStoreServer(
+        set,
+        '',
+        manyJobs(2, 10),
+        1e9,
+        true,
+      );
       await assert.rejects(
         runScript(code(), { name: 'Z_JOB' }, server),
         /WriteResource: .*resource_store_unavailable/,
       );
-      assert.ok(server.calls.some((call) => call.name === step.delete));
     });
 
-    it('no job found by SQL creates no class; what it cannot take is refused before any call', async () => {
+    it('no job found answers none; what it cannot take is refused before any call', async () => {
       const none = new WorkaroundServer(set, undefined, '', () => []);
       assert.deepEqual(
         answerObject(await runStored(code(), { name: 'ZNONE*' }, none)),
         { jobs: [], route: 'sql' },
       );
-      assert.deepEqual(classSteps(none), []);
       const refusals: Array<[JsonObject, RegExp]> = [
         [{}, /give jobs or name/],
         [
@@ -2944,12 +3174,6 @@ const CLASS_RUNS: ReadonlyArray<{
     output: 'RDO:D0;0;A;00007;E\nRDO:L* text\nRDO:END',
   },
   {
-    script: 'read-job-logs',
-    args: { name: 'Z_JOB' },
-    output:
-      'RJL:H12345678;F;20261214;101010;20261214;101011;DEV;100;Z_JOB\nRJL:J0;0\nRJL:END',
-  },
-  {
     script: 'read-application-logs',
     args: { object: 'ZOBJ' },
     output:
@@ -3295,8 +3519,12 @@ for (const set of SETS) {
     });
 
     it('read-job-logs: jobs fewer than SAP counts are said as incomplete, and one asked for is not said to be none', async () => {
-      const server = short('RJL:J0;0\nRJL:J1;0\nRJL:END', () =>
-        numberedRows(5, 'JOBCOUNT', 8, { JOBNAME: 'Z_JOB', STATUS: 'F' }),
+      const server = short('', () =>
+        numberedRows(5, 'JOBCOUNT', 8, {
+          JOBNAME: 'Z_JOB',
+          STATUS: 'F',
+          JOBLOG: 'TRIV',
+        }),
       );
       const answer = objectOf(
         await runStored(
@@ -3310,7 +3538,7 @@ for (const set of SETS) {
       const jobs = objectsOf(answer.jobs);
       assert.equal(jobs.length, 3);
       assert.equal(jobs[2]?.missing, `not found, but ${said}`);
-      assert.equal(answer.route, 'sql+helper-class');
+      assert.equal(answer.route, 'sql');
     });
 
     it('read-application-logs: headers fewer than SAP counts are said as incomplete, also when none was served', async () => {
@@ -3433,13 +3661,6 @@ for (const set of SETS) {
           { TDOBJECT: 'TEXT', TDNAME: "ZO'NEIL", TDID: 'ST', TDSPRAS: 'E' },
           'RST:X0;TEXT;ST;E;;;ZNAME\nRST:END',
           "tdname = 'ZO''NEIL'",
-        ],
-        [
-          'read-job-logs',
-          { name: 'Z*' },
-          { JOBNAME: "Z'JOB", JOBCOUNT: '12345678', STATUS: 'F' },
-          'RJL:J0;0\nRJL:END',
-          "jobname = 'Z''JOB'",
         ],
         [
           'read-class-enhancement',
@@ -3790,7 +4011,6 @@ const SOME_ARGS: Readonly<Record<string, JsonObject>> = {
     documents: [{ id: 'DE', object: 'ZDTEL', language: 'E' }],
   },
   'read-field-catalog': { objects: ['ZTAB'] },
-  'read-job-logs': { name: 'Z_JOB*' },
   'read-sapscript-texts': {
     texts: [{ object: 'TEXT', name: 'ZTEXT', id: 'ST', language: 'E' }],
   },
@@ -3988,82 +4208,6 @@ for (const set of SETS) {
         server.calls.filter((call) => call.name !== 'WriteResource'),
         [],
       );
-    });
-
-    it('read-job-logs: the jobs by SQL, each log over RFC; a refused one is missing with the module words', async () => {
-      const server = new WorkaroundServer(set, undefined, '', () => [
-        {
-          JOBNAME: 'Z_JOB_A',
-          JOBCOUNT: '11111111',
-          STATUS: 'F',
-          AUTHCKMAN: '100',
-        },
-        {
-          JOBNAME: 'Z_JOB_B',
-          JOBCOUNT: '22222222',
-          STATUS: 'A',
-          AUTHCKMAN: '100',
-        },
-      ]);
-      const rfc = fakeRfc(
-        ['BAPI_XBP_JOB_JOBLOG_READ'],
-        (_module, parameters) =>
-          parameters.JOBNAME === 'Z_JOB_A'
-            ? {
-                outputs: {
-                  RETURN: { TYPE: '' },
-                  JOB_PROTOCOL_NEW: [
-                    {
-                      ENTERDATE: '20261209',
-                      ENTERTIME: '191533',
-                      MSGID: '00',
-                      MSGNO: '516',
-                      MSGTYPE: 'S',
-                      TEXT: 'Job started',
-                    },
-                  ],
-                },
-              }
-            : {
-                outputs: {
-                  RETURN: {
-                    TYPE: 'E',
-                    ID: 'XM',
-                    NUMBER: '049',
-                    MESSAGE: 'Job does not exist',
-                  },
-                  JOB_PROTOCOL_NEW: [],
-                },
-              },
-      );
-      const answer = answerObject(
-        await runStored(
-          codeOf(set, 'read-job-logs'),
-          { name: 'Z_JOB*' },
-          server,
-          undefined,
-          { temporary: NO_TEMPORARY, rfc },
-        ),
-      );
-      assert.equal(answer.route, 'sql+rfc');
-      const jobs = objectsOf(answer.jobs as JsonValue);
-      assert.deepEqual(jobs[0]?.log, [
-        {
-          time: '2026-12-09 19:15:33',
-          type: 'S',
-          message: '00/516',
-          text: 'Job started',
-        },
-      ]);
-      assert.equal(
-        jobs[1]?.missing,
-        'BAPI_XBP_JOB_JOBLOG_READ refused: XM/049 Job does not exist',
-      );
-      assert.deepEqual(
-        rfc.calls.map((call) => call.parameters.JOBNAME),
-        ['Z_JOB_A', 'Z_JOB_B'],
-      );
-      assert.deepEqual(classSteps(server), []);
     });
 
     it('read-version-history: the directory by SQL, a REPS version over RFC, a version SAP lacks missing; no class', async () => {

@@ -112,6 +112,8 @@ export type RunnerParentMessage =
       readonly rfc: RfcStatus;
       /** What `mcp.temporaryObjects` tells the script: whether, where and under which names. */
       readonly temporaryObjects: TemporaryObjectsStatus;
+      /** What `mcp.writes` tells the script: whether the served set writes. */
+      readonly writes: boolean;
     }
   | {
       readonly type: 'answer';
@@ -276,6 +278,8 @@ export interface RunContext {
    * and `mcp.temporaryObjects` tells none allowed.
    */
   readonly temporaryObjects?: RunTemporaryObjects | undefined;
+  /** What `mcp.writes` tells the script: whether the served set writes. Absent: `false`. */
+  readonly writes?: boolean | undefined;
   /**
    * The cleanup's deletion of the temporary classes the run left: the locks
    * its sessions hold released in them first, then each deletion on
@@ -674,6 +678,7 @@ export class ScriptRun {
         temporaryObjects: temporaryObjectsStatus(
           this.context?.temporaryObjects !== undefined,
         ),
+        writes: this.context?.writes === true,
       },
       START_NOT_SENT_WORDS,
     );

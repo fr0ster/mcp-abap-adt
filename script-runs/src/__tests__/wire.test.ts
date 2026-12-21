@@ -50,6 +50,27 @@ describe('the wire reads the session of a call', () => {
   });
 });
 
+describe('the wire reads whether a start writes', () => {
+  const start = (writes: unknown): unknown => ({
+    type: 'start',
+    script: 'return 1;',
+    parallelCalls: 1,
+    writes,
+  });
+
+  it('true and false are read as they are', () => {
+    for (const writes of [true, false]) {
+      assert.deepEqual(readParentMessage(start(writes)), start(writes));
+    }
+  });
+
+  it('anything but a boolean is malformed', () => {
+    for (const writes of ['true', 1, null, {}]) {
+      assert.equal(readParentMessage(start(writes)), undefined, String(writes));
+    }
+  });
+});
+
 describe('the wire reads the temporary objects of a start', () => {
   const start = (temporaryObjects: unknown): unknown => ({
     type: 'start',

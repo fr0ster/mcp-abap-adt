@@ -4596,6 +4596,406 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
   {
     group: 'workaround',
     set: 'core',
+    name: 'background-jobs',
+    header: {
+      script: {
+        name: 'background-jobs',
+        description:
+          "Background jobs (SM37), which ADT does not serve: lists jobs and reads their logs from SAP's tables, or, over RFC with the XBP interface, also reads, starts, stops, copies and deletes them; stores each job in a session resource, returns the index and counts.",
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'action',
+              schema: {
+                types: ['string'],
+                enum: [
+                  'list',
+                  'log',
+                  'read',
+                  'status',
+                  'spool',
+                  'create',
+                  'start',
+                  'abort',
+                  'deschedule',
+                  'delete',
+                  'copy',
+                ],
+                description:
+                  'What is done: list, log, read, status, spool read; create, start, abort, deschedule, delete, copy write (RFC and a server whose set writes).',
+              },
+            },
+            {
+              name: 'jobs',
+              schema: {
+                types: ['array'],
+                items: {
+                  types: ['object'],
+                  properties: [
+                    { name: 'name', schema: { types: ['string'] } },
+                    { name: 'count', schema: { types: ['string'] } },
+                  ],
+                  required: ['name', 'count'],
+                },
+                description:
+                  'list, log, status: the jobs, each { name, count }: the job name and its job count, as SM37 shows them.',
+              },
+            },
+            {
+              name: 'name',
+              schema: {
+                types: ['string'],
+                description:
+                  "list, log: a job name, or a pattern with * for any characters (_ and % in it are themselves), every run of the matching jobs. read, spool, start, abort, deschedule, delete, copy: the job's name, with count. create: the new job's name.",
+              },
+            },
+            {
+              name: 'count',
+              schema: {
+                types: ['string'],
+                description:
+                  'read, spool, start, abort, deschedule, delete, copy: the job count, 8 digits.',
+              },
+            },
+            {
+              name: 'from',
+              schema: {
+                types: ['string'],
+                description: 'list, log: the earliest start date, YYYY-MM-DD.',
+              },
+            },
+            {
+              name: 'to',
+              schema: {
+                types: ['string'],
+                description: 'list, log: the latest start date, YYYY-MM-DD.',
+              },
+            },
+            {
+              name: 'user',
+              schema: {
+                types: ['string'],
+                description:
+                  'list, log: the user who scheduled the job. create: the user the step runs as (default: the logon user).',
+              },
+            },
+            {
+              name: 'status',
+              schema: {
+                types: ['string'],
+                description:
+                  'list, log: the job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).',
+              },
+            },
+            {
+              name: 'step',
+              schema: {
+                types: ['integer'],
+                description:
+                  'spool: the step whose spool list is read. copy: the one step copied (default: all).',
+              },
+            },
+            {
+              name: 'first_page',
+              schema: {
+                types: ['integer'],
+                description: 'spool: the first page read.',
+              },
+            },
+            {
+              name: 'last_page',
+              schema: {
+                types: ['integer'],
+                description: 'spool: the last page read.',
+              },
+            },
+            {
+              name: 'program',
+              schema: {
+                types: ['string'],
+                description: 'create: the ABAP program the step runs.',
+              },
+            },
+            {
+              name: 'variant',
+              schema: {
+                types: ['string'],
+                description: "create: the program's variant.",
+              },
+            },
+            {
+              name: 'language',
+              schema: {
+                types: ['string'],
+                description:
+                  "create: the step's language, one letter (default: the logon language).",
+              },
+            },
+            {
+              name: 'job_class',
+              schema: {
+                types: ['string'],
+                enum: ['A', 'B', 'C'],
+                description: 'create: the job class.',
+              },
+            },
+            {
+              name: 'target_server',
+              schema: {
+                types: ['string'],
+                description:
+                  'create, start: the application server the job runs on (default: any).',
+              },
+            },
+            {
+              name: 'when',
+              schema: {
+                types: ['string'],
+                enum: ['immediately', 'asap'],
+                description:
+                  'start: at once (BAPI_XBP_JOB_START_IMMEDIATELY, refused where no work process is free), or as soon as possible (BAPI_XBP_JOB_START_ASAP).',
+              },
+            },
+            {
+              name: 'target_name',
+              schema: {
+                types: ['string'],
+                description: "copy: the copy's name (default: the job's).",
+              },
+            },
+          ],
+          required: ['action'],
+          description:
+            "Works with background jobs (SM37), which ADT does not serve. action names what is done. Over RFC, with the XBP modules on the server's allow list (mcp.rfc), every action goes through the XBP interface (BAPI_XBP_*, external user MCP-ABAP-ADT): list (BAPI_XBP_JOB_SELECT), log (BAPI_XBP_JOB_JOBLOG_READ, TemSe logs included), read (BAPI_XBP_JOB_READ: header and steps), status (BAPI_XBP_JOB_STATUS_GET), spool (BAPI_XBP_JOB_SPOOLLIST_READ_20), and the writing ones: create (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE: a scheduled job of one ABAP step; a job half made is deleted again), start (BAPI_XBP_JOB_START_IMMEDIATELY or BAPI_XBP_JOB_START_ASAP), abort (BAPI_XBP_JOB_ABORT), deschedule (BAPI_XBP_DESCHEDULE_JOB), delete (BAPI_XBP_JOB_DELETE), copy (BAPI_XBP_JOB_COPY). A system without the default XBP logon answers XM/028; with BAPI_XMI_LOGON allowed the run logs on to XBP 3.0 once, repeats that call and logs off at its end (BAPI_XMI_LOGOFF), else XM/028 is the answer. A writing action runs only where the server's set writes (mcp.writes, --set rw); on an ro server it is refused before any call. Without the XBP module an action needs, list and log are read from SAP's tables with the SQL read (--enable-data-tools): the jobs from TBTCO by name (a * pattern), start date, user and status, or as named; a log SAP keeps in its job log tables (TBTCO-JOBLOG DB<n>) from TBTCJOBLOG<n>, each text built from T100 as BP_JOBLOG_READ builds it, in English (E); a log marked trivial (TRIV) has no stored line; a log in TemSe is not in a table, and the job says so and names the way to it. The other actions have no way without RFC and say so.",
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            "Works with background jobs (SM37), which ADT does not serve. action names what is done. Over RFC, with the XBP modules on the server's allow list (mcp.rfc), every action goes through the XBP interface (BAPI_XBP_*, external user MCP-ABAP-ADT): list (BAPI_XBP_JOB_SELECT), log (BAPI_XBP_JOB_JOBLOG_READ, TemSe logs included), read (BAPI_XBP_JOB_READ: header and steps), status (BAPI_XBP_JOB_STATUS_GET), spool (BAPI_XBP_JOB_SPOOLLIST_READ_20), and the writing ones: create (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE: a scheduled job of one ABAP step; a job half made is deleted again), start (BAPI_XBP_JOB_START_IMMEDIATELY or BAPI_XBP_JOB_START_ASAP), abort (BAPI_XBP_JOB_ABORT), deschedule (BAPI_XBP_DESCHEDULE_JOB), delete (BAPI_XBP_JOB_DELETE), copy (BAPI_XBP_JOB_COPY). A system without the default XBP logon answers XM/028; with BAPI_XMI_LOGON allowed the run logs on to XBP 3.0 once, repeats that call and logs off at its end (BAPI_XMI_LOGOFF), else XM/028 is the answer. A writing action runs only where the server's set writes (mcp.writes, --set rw); on an ro server it is refused before any call. Without the XBP module an action needs, list and log are read from SAP's tables with the SQL read (--enable-data-tools): the jobs from TBTCO by name (a * pattern), start date, user and status, or as named; a log SAP keeps in its job log tables (TBTCO-JOBLOG DB<n>) from TBTCJOBLOG<n>, each text built from T100 as BP_JOBLOG_READ builds it, in English (E); a log marked trivial (TRIV) has no stored line; a log in TemSe is not in a table, and the job says so and names the way to it. The other actions have no way without RFC and say so.",
+          properties: {
+            action: {
+              type: 'string',
+              enum: [
+                'list',
+                'log',
+                'read',
+                'status',
+                'spool',
+                'create',
+                'start',
+                'abort',
+                'deschedule',
+                'delete',
+                'copy',
+              ],
+              description:
+                'What is done: list, log, read, status, spool read; create, start, abort, deschedule, delete, copy write (RFC and a server whose set writes).',
+            },
+            jobs: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  name: { type: 'string' },
+                  count: { type: 'string' },
+                },
+                required: ['name', 'count'],
+              },
+              description:
+                'list, log, status: the jobs, each { name, count }: the job name and its job count, as SM37 shows them.',
+            },
+            name: {
+              type: 'string',
+              description:
+                "list, log: a job name, or a pattern with * for any characters (_ and % in it are themselves), every run of the matching jobs. read, spool, start, abort, deschedule, delete, copy: the job's name, with count. create: the new job's name.",
+            },
+            count: {
+              type: 'string',
+              description:
+                'read, spool, start, abort, deschedule, delete, copy: the job count, 8 digits.',
+            },
+            from: {
+              type: 'string',
+              description: 'list, log: the earliest start date, YYYY-MM-DD.',
+            },
+            to: {
+              type: 'string',
+              description: 'list, log: the latest start date, YYYY-MM-DD.',
+            },
+            user: {
+              type: 'string',
+              description:
+                'list, log: the user who scheduled the job. create: the user the step runs as (default: the logon user).',
+            },
+            status: {
+              type: 'string',
+              description:
+                'list, log: the job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).',
+            },
+            step: {
+              type: 'integer',
+              description:
+                'spool: the step whose spool list is read. copy: the one step copied (default: all).',
+            },
+            first_page: {
+              type: 'integer',
+              description: 'spool: the first page read.',
+            },
+            last_page: {
+              type: 'integer',
+              description: 'spool: the last page read.',
+            },
+            program: {
+              type: 'string',
+              description: 'create: the ABAP program the step runs.',
+            },
+            variant: {
+              type: 'string',
+              description: "create: the program's variant.",
+            },
+            language: {
+              type: 'string',
+              description:
+                "create: the step's language, one letter (default: the logon language).",
+            },
+            job_class: {
+              type: 'string',
+              enum: ['A', 'B', 'C'],
+              description: 'create: the job class.',
+            },
+            target_server: {
+              type: 'string',
+              description:
+                'create, start: the application server the job runs on (default: any).',
+            },
+            when: {
+              type: 'string',
+              enum: ['immediately', 'asap'],
+              description:
+                'start: at once (BAPI_XBP_JOB_START_IMMEDIATELY, refused where no work process is free), or as soon as possible (BAPI_XBP_JOB_START_ASAP).',
+            },
+            target_name: {
+              type: 'string',
+              description: "copy: the copy's name (default: the job's).",
+            },
+          },
+          required: ['action'],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            { name: 'action', schema: { types: ['string'] } },
+            { name: 'route', schema: { types: ['string'] } },
+            { name: 'logon', schema: { types: ['string'] } },
+            { name: 'stored_in', schema: { types: ['string'] } },
+            { name: 'resources', schema: { types: ['array'] } },
+            { name: 'next', schema: { types: ['array'] } },
+            { name: 'counts', schema: { types: ['object'] } },
+            { name: 'stored', schema: { types: ['integer'] } },
+            { name: 'refused', schema: { types: ['array'] } },
+            { name: 'language', schema: { types: ['string'] } },
+            { name: 'incomplete', schema: { types: ['array'] } },
+            { name: 'job', schema: { types: ['object'] } },
+            { name: 'done', schema: { types: ['string'] } },
+            { name: 'step', schema: { types: ['integer'] } },
+            { name: 'copy', schema: { types: ['object'] } },
+          ],
+          required: ['action', 'route'],
+          description:
+            "The result: action and route (rfc, the XBP interface; sql, the job tables), and logon where the run logged on to XBP (BAPI_XMI_LOGON) and off. list and log answer { jobs: [{ name, count, status, started?, ended?, user, client?, log?: [{ time, type, message, text, variables?, unread?, blank? }] or missing, empty? }], language?, incomplete? } stored job by job: each job (with its log, for log) a session resource of its own, an index resource listing each unit as { of, unit, holds, uri } (refused, the store's words, for a unit over the store's bound of one resource); the answer names the index in resources and next says to read it with ReadResource, counts gives the length of each list, stored the units stored, refused each unit the store refused. A log line's time is YYYY-MM-DD HH:MM:SS, message ID/number; over sql its text is built from T100 in E (language E), a line naming no message is answered blank as SAP answers it, one whose text could not be built carries its variables and unread; a job asked for in jobs that was not found is { name, count, missing }; incomplete is there only when an SQL read served fewer rows than SAP counts. status answers jobs the same way, each { name, count, status } or { name, count, missing }. spool is stored as one unit, { name, count, step, lines }; read as one, definition: { name, count, header, steps }, the header and each step as SAP gives them, their empty fields left out. A writing action stores its index alone and answers beside it { job: { name, count }, done }, create also step, copy also copy: the new job's { name, count }; where SAP refuses it the run fails with SAP's message.",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "The result: action and route (rfc, the XBP interface; sql, the job tables), and logon where the run logged on to XBP (BAPI_XMI_LOGON) and off. list and log answer { jobs: [{ name, count, status, started?, ended?, user, client?, log?: [{ time, type, message, text, variables?, unread?, blank? }] or missing, empty? }], language?, incomplete? } stored job by job: each job (with its log, for log) a session resource of its own, an index resource listing each unit as { of, unit, holds, uri } (refused, the store's words, for a unit over the store's bound of one resource); the answer names the index in resources and next says to read it with ReadResource, counts gives the length of each list, stored the units stored, refused each unit the store refused. A log line's time is YYYY-MM-DD HH:MM:SS, message ID/number; over sql its text is built from T100 in E (language E), a line naming no message is answered blank as SAP answers it, one whose text could not be built carries its variables and unread; a job asked for in jobs that was not found is { name, count, missing }; incomplete is there only when an SQL read served fewer rows than SAP counts. status answers jobs the same way, each { name, count, status } or { name, count, missing }. spool is stored as one unit, { name, count, step, lines }; read as one, definition: { name, count, header, steps }, the header and each step as SAP gives them, their empty fields left out. A writing action stores its index alone and answers beside it { job: { name, count }, done }, create also step, copy also copy: the new job's { name, count }; where SAP refuses it the run fails with SAP's message.",
+          properties: {
+            action: { type: 'string' },
+            route: { type: 'string' },
+            logon: { type: 'string' },
+            stored_in: { type: 'string' },
+            resources: { type: 'array' },
+            next: { type: 'array' },
+            counts: { type: 'object' },
+            stored: { type: 'integer' },
+            refused: { type: 'array' },
+            language: { type: 'string' },
+            incomplete: { type: 'array' },
+            job: { type: 'object' },
+            done: { type: 'string' },
+            step: { type: 'integer' },
+            copy: { type: 'object' },
+          },
+          required: ['action', 'route'],
+        },
+        tags: [
+          { name: 'calls', text: '[GetSqlQuery]' },
+          { name: 'calls', text: 'WriteResource' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_SELECT]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_JOBLOG_READ]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_READ]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_STATUS_GET]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_SPOOLLIST_READ_20]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_OPEN]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_ADD_ABAP_STEP]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_CLOSE]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_START_IMMEDIATELY]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_START_ASAP]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_ABORT]' },
+          { name: 'rfc', text: '[BAPI_XBP_DESCHEDULE_JOB]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_DELETE]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_COPY]' },
+          { name: 'rfc', text: '[BAPI_XMI_LOGON]' },
+          { name: 'rfc', text: '[BAPI_XMI_LOGOFF]' },
+          { name: 'kind', text: 'onprem' },
+          { name: 'set', text: 'core' },
+          { name: 'group', text: 'workaround' },
+        ],
+      },
+      calls: [{ tool: 'WriteResource' }],
+      callsWhenServed: ['GetSqlQuery'],
+      runs: [],
+      rfc: [],
+      rfcWhenAllowed: [
+        'BAPI_XBP_JOB_SELECT',
+        'BAPI_XBP_JOB_JOBLOG_READ',
+        'BAPI_XBP_JOB_READ',
+        'BAPI_XBP_JOB_STATUS_GET',
+        'BAPI_XBP_JOB_SPOOLLIST_READ_20',
+        'BAPI_XBP_JOB_OPEN',
+        'BAPI_XBP_JOB_ADD_ABAP_STEP',
+        'BAPI_XBP_JOB_CLOSE',
+        'BAPI_XBP_JOB_START_IMMEDIATELY',
+        'BAPI_XBP_JOB_START_ASAP',
+        'BAPI_XBP_JOB_ABORT',
+        'BAPI_XBP_DESCHEDULE_JOB',
+        'BAPI_XBP_JOB_DELETE',
+        'BAPI_XBP_JOB_COPY',
+        'BAPI_XMI_LOGON',
+        'BAPI_XMI_LOGOFF',
+      ],
+      kind: 'onprem',
+      set: 'core',
+      group: 'workaround',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/workaround/background-jobs.js',
+      signature:
+        'background-jobs(action: "list"|"log"|"read"|"status"|"spool"|"create"|"start"|"abort"|"deschedule"|"delete"|"copy", jobs?: {…}[], name?, count?, from?, to?, user?, status?, step?: integer, first_page?: integer, last_page?: integer, program?, variant?, language?, job_class?: "A"|"B"|"C", target_server?, when?: "immediately"|"asap", target_name?) → { action: string, route: string, logon: string, stored_in: string, resources, next, counts, stored: integer, refused, language: string, incomplete, job, done: string, step: integer, copy } — Background jobs (SM37), which ADT does not serve: lists jobs and reads their logs from SAP\'s tables, or, over RFC with the XBP interface, also reads, starts, stops, copies and deletes them; stores each job in a session resource, returns the index and counts.',
+      bytes: 50149,
+      block:
+        '## background-jobs\n\nAnswers: background jobs (SM37), which ADT does not serve: lists them and reads their logs and,\nover RFC, also reads, starts, stops, copies and deletes them. `action` names what is done.\n\n**Over RFC**, with the XBP modules an action needs on the server\'s allow list (`mcp.rfc`), every\naction goes through the XBP interface (`BAPI_XBP_*`, as the external user `MCP-ABAP-ADT`):\n\n| `action` | Module | Writes |\n| --- | --- | --- |\n| `list` | `BAPI_XBP_JOB_SELECT` | no |\n| `log` | `BAPI_XBP_JOB_JOBLOG_READ` (by `name`, `BAPI_XBP_JOB_SELECT` first): a log in TemSe too, each text as SAP built it | no |\n| `read` | `BAPI_XBP_JOB_READ`: the header and the steps | no |\n| `status` | `BAPI_XBP_JOB_STATUS_GET` | no |\n| `spool` | `BAPI_XBP_JOB_SPOOLLIST_READ_20`: the plain list of one step | no |\n| `create` | `BAPI_XBP_JOB_OPEN`, `BAPI_XBP_JOB_ADD_ABAP_STEP`, `BAPI_XBP_JOB_CLOSE`: a scheduled job of one ABAP step | yes |\n| `start` | `BAPI_XBP_JOB_START_IMMEDIATELY` or `BAPI_XBP_JOB_START_ASAP` (`when`) | yes |\n| `abort` | `BAPI_XBP_JOB_ABORT` | yes |\n| `deschedule` | `BAPI_XBP_DESCHEDULE_JOB` | yes |\n| `delete` | `BAPI_XBP_JOB_DELETE` | yes |\n| `copy` | `BAPI_XBP_JOB_COPY` | yes |\n\nA writing action runs only where the server\'s set writes (`mcp.writes`, a server started with\n`--set rw`); on a server serving `ro` it is refused before any call. Where `create` cannot add the\nstep or close the job, the job it opened is deleted again (`BAPI_XBP_JOB_DELETE`, where allowed),\nand the error says so. A system without the default XBP logon answers `XM/028`: with\n`BAPI_XMI_LOGON` allowed the run logs on to XBP 3.0 once, repeats that call and logs off at its end\n(`BAPI_XMI_LOGOFF`), and `logon` says so; else `XM/028` is the error, naming `BAPI_XMI_LOGON`. A\ncall SAP refuses fails a writing action, `read` and `spool` with SAP\'s message; for `log` and\n`status` the job is `missing` with it.\n\n**Without the XBP modules**, `list` and `log` are a plain table read with the SQL read\n(`--enable-data-tools`; without it the script says so and reads nothing): the jobs from the job\ntable `TBTCO`, then each job\'s log from the job log table `TBTCO` names (`JOBLOG` `DB<n>`:\n`TBTCJOBLOG<n>`), by job name and count, in line order. Each text is built from `T100` as\n`BP_JOBLOG_READ` builds it (`&1` to `&4` by number, each other `&` the next variable), in English\n(`language: \'E\'`: a script cannot know the logon language). A stored line that names no message is\nanswered as `BP_JOBLOG_READ` answers it, no message and no text, with `blank` saying so; a line\nwhose text cannot be built keeps its `variables` and says why in `unread`. A log `TBTCO` marks\ntrivial (`TRIV`) has no stored line (`log: []`, `empty`); a job for which `TBTCO` names none is\n`missing`. A log kept in TemSe (any other `JOBLOG`) is not in a table: the job is `missing` with\nwords naming the way to it, this action over RFC. The other actions have no way without RFC and\nsay so. `route` is `rfc` or `sql`.\n\n- **`action`** (required): `list`, `log`, `read`, `status`, `spool`; `create`, `start`, `abort`,\n  `deschedule`, `delete`, `copy`.\n- **`jobs`** (`list`, `log`, `status`): each `{ name, count }`, as SM37 shows them.\n- **`name`**: for `list` and `log` a job name or a pattern with `*` (a `_` or a `%` in it is\n  itself; give `jobs` or `name`); for an action on one job its name, with **`count`** (8 digits);\n  for `create` the new job\'s name.\n- **`from`**, **`to`**, **`user`**, **`status`** (`list`, `log`): the start dates (`YYYY-MM-DD`),\n  the user who scheduled the job, the status letters to keep (`P` scheduled, `S` released, `Y`\n  ready, `R` active, `F` finished, `A` cancelled).\n- **`step`** (`spool`, required; `copy`: the one step copied), **`first_page`**, **`last_page`**\n  (`spool`).\n- **`program`** (`create`, required), **`variant`**, **`user`** (the step\'s user),\n  **`language`**, **`job_class`** (`A`, `B`, `C`), **`target_server`** (`create`, `start`).\n- **`when`** (`start`, required): `immediately` (refused where no work process is free) or `asap`.\n- **`target_name`** (`copy`): the copy\'s name.\n- Examples: `{ action: \'log\', name: \'Z_NIGHTLY*\', from: \'2026-12-01\', status: \'A\' }`;\n  `{ action: \'start\', name: \'Z_NIGHTLY\', count: \'12345678\', when: \'asap\' }`.\n\nEvery answer is stored by the library\'s contract: `list`, `log` and `status` job by job — each job\n`{ name, count, status, started?, ended?, user, client }`, with `log` for `log` (each line `{ time,\ntype, message, text }`, the message as `ID/number`), or `missing` with the reason; a job asked for\nin `jobs` that is not there is `{ name, count, missing }` —, `read` as one `definition` (`{ name,\ncount, header, steps }`, their empty fields left out), `spool` as one `spool` (`{ name, count, step,\nlines }`). A writing action stores its index alone and answers beside it `{ job, done }`, `create`\nalso `step`, `copy` also `copy` (the new job\'s `{ name, count }`). It returns `{ action, route,\nlogon?, language?, incomplete?, … }` beside the index.\n\n- URI: `mcp-abap://library/workaround/background-jobs.js`\n- Interface: `background-jobs(action: "list"|"log"|"read"|"status"|"spool"|"create"|"start"|"abort"|"deschedule"|"delete"|"copy", jobs?: {…}[], name?, count?, from?, to?, user?, status?, step?: integer, first_page?: integer, last_page?: integer, program?, variant?, language?, job_class?: "A"|"B"|"C", target_server?, when?: "immediately"|"asap", target_name?) → { action: string, route: string, logon: string, stored_in: string, resources, next, counts, stored: integer, refused, language: string, incomplete, job, done: string, step: integer, copy } — Background jobs (SM37), which ADT does not serve: lists jobs and reads their logs from SAP\'s tables, or, over RFC with the XBP interface, also reads, starts, stops, copies and deletes them; stores each job in a session resource, returns the index and counts.`\n- What it does: Works with background jobs (SM37), which ADT does not serve. action names what is done. Over RFC, with the XBP modules on the server\'s allow list (mcp.rfc), every action goes through the XBP interface (BAPI_XBP_*, external user MCP-ABAP-ADT): list (BAPI_XBP_JOB_SELECT), log (BAPI_XBP_JOB_JOBLOG_READ, TemSe logs included), read (BAPI_XBP_JOB_READ: header and steps), status (BAPI_XBP_JOB_STATUS_GET), spool (BAPI_XBP_JOB_SPOOLLIST_READ_20), and the writing ones: create (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE: a scheduled job of one ABAP step; a job half made is deleted again), start (BAPI_XBP_JOB_START_IMMEDIATELY or BAPI_XBP_JOB_START_ASAP), abort (BAPI_XBP_JOB_ABORT), deschedule (BAPI_XBP_DESCHEDULE_JOB), delete (BAPI_XBP_JOB_DELETE), copy (BAPI_XBP_JOB_COPY). A system without the default XBP logon answers XM/028; with BAPI_XMI_LOGON allowed the run logs on to XBP 3.0 once, repeats that call and logs off at its end (BAPI_XMI_LOGOFF), else XM/028 is the answer. A writing action runs only where the server\'s set writes (mcp.writes, --set rw); on an ro server it is refused before any call. Without the XBP module an action needs, list and log are read from SAP\'s tables with the SQL read (--enable-data-tools): the jobs from TBTCO by name (a * pattern), start date, user and status, or as named; a log SAP keeps in its job log tables (TBTCO-JOBLOG DB<n>) from TBTCJOBLOG<n>, each text built from T100 as BP_JOBLOG_READ builds it, in English (E); a log marked trivial (TRIV) has no stored line; a log in TemSe is not in a table, and the job says so and names the way to it. The other actions have no way without RFC and say so.\n- Args:\n  - `action` ("list"|"log"|"read"|"status"|"spool"|"create"|"start"|"abort"|"deschedule"|"delete"|"copy"): What is done: list, log, read, status, spool read; create, start, abort, deschedule, delete, copy write (RFC and a server whose set writes).\n  - `jobs` ({ name, count }[], optional): list, log, status: the jobs, each { name, count }: the job name and its job count, as SM37 shows them.\n  - `name` (string, optional): list, log: a job name, or a pattern with * for any characters (_ and % in it are themselves), every run of the matching jobs. read, spool, start, abort, deschedule, delete, copy: the job\'s name, with count. create: the new job\'s name.\n  - `count` (string, optional): read, spool, start, abort, deschedule, delete, copy: the job count, 8 digits.\n  - `from` (string, optional): list, log: the earliest start date, YYYY-MM-DD.\n  - `to` (string, optional): list, log: the latest start date, YYYY-MM-DD.\n  - `user` (string, optional): list, log: the user who scheduled the job. create: the user the step runs as (default: the logon user).\n  - `status` (string, optional): list, log: the job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).\n  - `step` (integer, optional): spool: the step whose spool list is read. copy: the one step copied (default: all).\n  - `first_page` (integer, optional): spool: the first page read.\n  - `last_page` (integer, optional): spool: the last page read.\n  - `program` (string, optional): create: the ABAP program the step runs.\n  - `variant` (string, optional): create: the program\'s variant.\n  - `language` (string, optional): create: the step\'s language, one letter (default: the logon language).\n  - `job_class` ("A"|"B"|"C", optional): create: the job class.\n  - `target_server` (string, optional): create, start: the application server the job runs on (default: any).\n  - `when` ("immediately"|"asap", optional): start: at once (BAPI_XBP_JOB_START_IMMEDIATELY, refused where no work process is free), or as soon as possible (BAPI_XBP_JOB_START_ASAP).\n  - `target_name` (string, optional): copy: the copy\'s name (default: the job\'s).\n- Returns: The result: action and route (rfc, the XBP interface; sql, the job tables), and logon where the run logged on to XBP (BAPI_XMI_LOGON) and off. list and log answer { jobs: [{ name, count, status, started?, ended?, user, client?, log?: [{ time, type, message, text, variables?, unread?, blank? }] or missing, empty? }], language?, incomplete? } stored job by job: each job (with its log, for log) a session resource of its own, an index resource listing each unit as { of, unit, holds, uri } (refused, the store\'s words, for a unit over the store\'s bound of one resource); the answer names the index in resources and next says to read it with ReadResource, counts gives the length of each list, stored the units stored, refused each unit the store refused. A log line\'s time is YYYY-MM-DD HH:MM:SS, message ID/number; over sql its text is built from T100 in E (language E), a line naming no message is answered blank as SAP answers it, one whose text could not be built carries its variables and unread; a job asked for in jobs that was not found is { name, count, missing }; incomplete is there only when an SQL read served fewer rows than SAP counts. status answers jobs the same way, each { name, count, status } or { name, count, missing }. spool is stored as one unit, { name, count, step, lines }; read as one, definition: { name, count, header, steps }, the header and each step as SAP gives them, their empty fields left out. A writing action stores its index alone and answers beside it { job: { name, count }, done }, create also step, copy also copy: the new job\'s { name, count }; where SAP refuses it the run fails with SAP\'s message.\n  - `action` (string)\n  - `route` (string)\n  - `logon` (string, optional)\n  - `stored_in` (string, optional)\n  - `resources` (array, optional)\n  - `next` (array, optional)\n  - `counts` (object, optional)\n  - `stored` (integer, optional)\n  - `refused` (array, optional)\n  - `language` (string, optional)\n  - `incomplete` (array, optional)\n  - `job` (object, optional)\n  - `done` (string, optional)\n  - `step` (integer, optional)\n  - `copy` (object, optional)\n- Calls: `WriteResource`',
+      run: {
+        model:
+          "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/background-jobs.js', args: { action } })`",
+        script:
+          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/workaround/background-jobs.js', args: { action } })`",
+      },
+    },
+  },
+  {
+    group: 'workaround',
+    set: 'core',
     name: 'read-application-logs',
     header: {
       script: {
@@ -5501,185 +5901,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
   {
     group: 'workaround',
     set: 'core',
-    name: 'read-job-logs',
-    header: {
-      script: {
-        name: 'read-job-logs',
-        description:
-          'Reads background jobs (SM37) with their logs, which ADT does not serve; stores each in a session resource, returns the index and counts.',
-        input: {
-          types: ['object'],
-          properties: [
-            {
-              name: 'jobs',
-              schema: {
-                types: ['array'],
-                items: {
-                  types: ['object'],
-                  properties: [
-                    { name: 'name', schema: { types: ['string'] } },
-                    { name: 'count', schema: { types: ['string'] } },
-                  ],
-                  required: ['name', 'count'],
-                },
-                description:
-                  'The jobs, each { name, count }: the job name and its job count, as SM37 shows them.',
-              },
-            },
-            {
-              name: 'name',
-              schema: {
-                types: ['string'],
-                description:
-                  'A job name, or a pattern with * for any characters (_ and % in it are themselves); every run of the matching jobs is read.',
-              },
-            },
-            {
-              name: 'from',
-              schema: {
-                types: ['string'],
-                description: 'The earliest start date, YYYY-MM-DD.',
-              },
-            },
-            {
-              name: 'to',
-              schema: {
-                types: ['string'],
-                description: 'The latest start date, YYYY-MM-DD.',
-              },
-            },
-            {
-              name: 'user',
-              schema: {
-                types: ['string'],
-                description: 'The user who scheduled the job.',
-              },
-            },
-            {
-              name: 'status',
-              schema: {
-                types: ['string'],
-                description:
-                  'The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).',
-              },
-            },
-          ],
-          anyOf: [{ required: ['jobs'] }, { required: ['name'] }],
-          description:
-            'Reads background jobs (SM37) and their job logs, which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named. A log SAP keeps in its job log tables (TBTCO-JOBLOG DB<n>) is read from TBTCJOBLOG<n>, line by line, each text built from T100 as BP_JOBLOG_READ builds it, in English (E: a script cannot know the logon language); a log TBTCO marks trivial (TRIV) has no stored line; a job for which TBTCO names none has no log. A log in TemSe (any other) is not in a table: the job says so and names the way to it (BAPI_XBP_JOB_JOBLOG_READ over RFC), which this read does not take. Creates nothing; no RFC.',
-        },
-        inputSource: {
-          type: 'object',
-          description:
-            'Reads background jobs (SM37) and their job logs, which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named. A log SAP keeps in its job log tables (TBTCO-JOBLOG DB<n>) is read from TBTCJOBLOG<n>, line by line, each text built from T100 as BP_JOBLOG_READ builds it, in English (E: a script cannot know the logon language); a log TBTCO marks trivial (TRIV) has no stored line; a job for which TBTCO names none has no log. A log in TemSe (any other) is not in a table: the job says so and names the way to it (BAPI_XBP_JOB_JOBLOG_READ over RFC), which this read does not take. Creates nothing; no RFC.',
-          properties: {
-            jobs: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  name: { type: 'string' },
-                  count: { type: 'string' },
-                },
-                required: ['name', 'count'],
-              },
-              description:
-                'The jobs, each { name, count }: the job name and its job count, as SM37 shows them.',
-            },
-            name: {
-              type: 'string',
-              description:
-                'A job name, or a pattern with * for any characters (_ and % in it are themselves); every run of the matching jobs is read.',
-            },
-            from: {
-              type: 'string',
-              description: 'The earliest start date, YYYY-MM-DD.',
-            },
-            to: {
-              type: 'string',
-              description: 'The latest start date, YYYY-MM-DD.',
-            },
-            user: {
-              type: 'string',
-              description: 'The user who scheduled the job.',
-            },
-            status: {
-              type: 'string',
-              description:
-                'The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).',
-            },
-          },
-          anyOf: [{ required: ['jobs'] }, { required: ['name'] }],
-        },
-        output: {
-          types: ['object'],
-          properties: [
-            { name: 'stored_in', schema: { types: ['string'] } },
-            { name: 'resources', schema: { types: ['array'] } },
-            { name: 'next', schema: { types: ['array'] } },
-            { name: 'counts', schema: { types: ['object'] } },
-            { name: 'stored', schema: { types: ['integer'] } },
-            { name: 'refused', schema: { types: ['array'] } },
-            { name: 'route', schema: { types: ['string'] } },
-            { name: 'language', schema: { types: ['string'] } },
-            { name: 'incomplete', schema: { types: ['array'] } },
-          ],
-          required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
-          description:
-            "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text, variables?, unread?, blank? }] or missing, empty? }], route, language?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text; a line whose text could not be built carries its variables and unread, why, and a stored line that names no message is answered as SAP answers it, no message and no text, with blank saying so), or why its log was not read; empty says a log TBTCO marks trivial has no stored line; a job asked for in jobs that was not found is { name, count, missing }; route is sql, the one route (the job log tables); language is the language of the texts built, E, where a log was read; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the language) are answered beside.",
-        },
-        outputSource: {
-          type: 'object',
-          description:
-            "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text, variables?, unread?, blank? }] or missing, empty? }], route, language?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text; a line whose text could not be built carries its variables and unread, why, and a stored line that names no message is answered as SAP answers it, no message and no text, with blank saying so), or why its log was not read; empty says a log TBTCO marks trivial has no stored line; a job asked for in jobs that was not found is { name, count, missing }; route is sql, the one route (the job log tables); language is the language of the texts built, E, where a log was read; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the language) are answered beside.",
-          properties: {
-            stored_in: { type: 'string' },
-            resources: { type: 'array' },
-            next: { type: 'array' },
-            counts: { type: 'object' },
-            stored: { type: 'integer' },
-            refused: { type: 'array' },
-            route: { type: 'string' },
-            language: { type: 'string' },
-            incomplete: { type: 'array' },
-          },
-          required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
-        },
-        tags: [
-          { name: 'calls', text: '[GetSqlQuery]' },
-          { name: 'calls', text: 'WriteResource' },
-          { name: 'kind', text: 'onprem' },
-          { name: 'set', text: 'core' },
-          { name: 'group', text: 'workaround' },
-        ],
-      },
-      calls: [{ tool: 'WriteResource' }],
-      callsWhenServed: ['GetSqlQuery'],
-      runs: [],
-      rfc: [],
-      rfcWhenAllowed: [],
-      kind: 'onprem',
-      set: 'core',
-      group: 'workaround',
-    },
-    pieces: {
-      uri: 'mcp-abap://library/workaround/read-job-logs.js',
-      signature:
-        'read-job-logs(jobs?: { name, count }[], name?: string, from?: string, to?: string, user?: string, status?: string; give jobs, or name) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, language: string, incomplete } — Reads background jobs (SM37) with their logs, which ADT does not serve; stores each in a session resource, returns the index and counts.',
-      bytes: 27456,
-      block:
-        "## read-job-logs\n\nAnswers: background jobs (SM37) and their job logs, which ADT does not serve.\n\nA plain table read with the SQL read (`--enable-data-tools`; without it the script says so and reads\nnothing): the jobs from the job table `TBTCO`, then each job's log from the job log table `TBTCO`\nnames (`JOBLOG` `DB<n>`: `TBTCJOBLOG<n>`), by job name and count, in line order. Each text is built\nfrom `T100` as `BP_JOBLOG_READ` builds it (`&1` to `&4` by number, each other `&` the next variable),\nin English (`language: 'E'`: a script cannot know the logon language). A stored line that names no\nmessage is answered as `BP_JOBLOG_READ` answers it, no message and no text, with `blank` saying so;\na line whose text cannot be built keeps its `variables` and says why in `unread`. A log `TBTCO` marks\ntrivial (`TRIV`) has no stored line (`log: []`, `empty`); a job for which `TBTCO` names none is\n`missing`. A log kept in TemSe (any other `JOBLOG`) is not in a table: the job is `missing` with words\nnaming the way to it — `BAPI_XBP_JOB_JOBLOG_READ` over RFC, with `BAPI_XMI_LOGON` first on a system\nwithout the default XBP logon — which belongs to managing background jobs, not to this read. It\ncreates nothing and calls nothing over RFC; `route` is `sql`.\n\n- **`jobs`** (optional): each `{ name, count }`, as SM37 shows them.\n- **`name`** (optional): a job name, or a pattern with `*` (a `_` or a `%` in it is itself). Give\n  `jobs` or `name`.\n- **`from`**, **`to`** (optional): the start dates, `YYYY-MM-DD`.\n- **`user`** (optional): the user who scheduled the job.\n- **`status`** (optional): the status letters to keep: `P` scheduled, `S` released, `Y` ready, `R`\n  active, `F` finished, `A` cancelled.\n- Example: `{ name: 'Z_NIGHTLY*', from: '2026-12-01', status: 'A' }`.\n\nIt returns `{ jobs, route, language?, incomplete? }`: each job `{ name, count, status, started?, ended?,\nuser, client }` with `log` — each line `{ time, type, message, text }`, the message as `ID/number` —\nor `missing` with the reason its log was not read. A job asked for in `jobs` that is not there is\n`{ name, count, missing }`.\n\n- URI: `mcp-abap://library/workaround/read-job-logs.js`\n- Interface: `read-job-logs(jobs?: { name, count }[], name?: string, from?: string, to?: string, user?: string, status?: string; give jobs, or name) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, language: string, incomplete } — Reads background jobs (SM37) with their logs, which ADT does not serve; stores each in a session resource, returns the index and counts.`\n- What it does: Reads background jobs (SM37) and their job logs, which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named. A log SAP keeps in its job log tables (TBTCO-JOBLOG DB<n>) is read from TBTCJOBLOG<n>, line by line, each text built from T100 as BP_JOBLOG_READ builds it, in English (E: a script cannot know the logon language); a log TBTCO marks trivial (TRIV) has no stored line; a job for which TBTCO names none has no log. A log in TemSe (any other) is not in a table: the job says so and names the way to it (BAPI_XBP_JOB_JOBLOG_READ over RFC), which this read does not take. Creates nothing; no RFC.\n- Args:\n  - `jobs` ({ name, count }[], optional): The jobs, each { name, count }: the job name and its job count, as SM37 shows them.\n  - `name` (string, optional): A job name, or a pattern with * for any characters (_ and % in it are themselves); every run of the matching jobs is read.\n  - `from` (string, optional): The earliest start date, YYYY-MM-DD.\n  - `to` (string, optional): The latest start date, YYYY-MM-DD.\n  - `user` (string, optional): The user who scheduled the job.\n  - `status` (string, optional): The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).\n- Give: jobs, or name\n- Returns: The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text, variables?, unread?, blank? }] or missing, empty? }], route, language?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text; a line whose text could not be built carries its variables and unread, why, and a stored line that names no message is answered as SAP answers it, no message and no text, with blank saying so), or why its log was not read; empty says a log TBTCO marks trivial has no stored line; a job asked for in jobs that was not found is { name, count, missing }; route is sql, the one route (the job log tables); language is the language of the texts built, E, where a log was read; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the language) are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `route` (string, optional)\n  - `language` (string, optional)\n  - `incomplete` (array, optional)\n- Calls: `WriteResource`",
-      run: {
-        model:
-          "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/read-job-logs.js', args: { jobs } })`",
-        script:
-          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/workaround/read-job-logs.js', args: { jobs } })`",
-      },
-    },
-  },
-  {
-    group: 'workaround',
-    set: 'core',
     name: 'read-modifications',
     header: {
       script: {
@@ -6407,6 +6628,406 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/read-version-history.js', args: { name, type } })`",
         script:
           "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/workaround/read-version-history.js', args: { name, type } })`",
+      },
+    },
+  },
+  {
+    group: 'workaround',
+    set: 'compact',
+    name: 'background-jobs',
+    header: {
+      script: {
+        name: 'background-jobs',
+        description:
+          "Background jobs (SM37), which ADT does not serve: lists jobs and reads their logs from SAP's tables, or, over RFC with the XBP interface, also reads, starts, stops, copies and deletes them; stores each job in a session resource, returns the index and counts.",
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'action',
+              schema: {
+                types: ['string'],
+                enum: [
+                  'list',
+                  'log',
+                  'read',
+                  'status',
+                  'spool',
+                  'create',
+                  'start',
+                  'abort',
+                  'deschedule',
+                  'delete',
+                  'copy',
+                ],
+                description:
+                  'What is done: list, log, read, status, spool read; create, start, abort, deschedule, delete, copy write (RFC and a server whose set writes).',
+              },
+            },
+            {
+              name: 'jobs',
+              schema: {
+                types: ['array'],
+                items: {
+                  types: ['object'],
+                  properties: [
+                    { name: 'name', schema: { types: ['string'] } },
+                    { name: 'count', schema: { types: ['string'] } },
+                  ],
+                  required: ['name', 'count'],
+                },
+                description:
+                  'list, log, status: the jobs, each { name, count }: the job name and its job count, as SM37 shows them.',
+              },
+            },
+            {
+              name: 'name',
+              schema: {
+                types: ['string'],
+                description:
+                  "list, log: a job name, or a pattern with * for any characters (_ and % in it are themselves), every run of the matching jobs. read, spool, start, abort, deschedule, delete, copy: the job's name, with count. create: the new job's name.",
+              },
+            },
+            {
+              name: 'count',
+              schema: {
+                types: ['string'],
+                description:
+                  'read, spool, start, abort, deschedule, delete, copy: the job count, 8 digits.',
+              },
+            },
+            {
+              name: 'from',
+              schema: {
+                types: ['string'],
+                description: 'list, log: the earliest start date, YYYY-MM-DD.',
+              },
+            },
+            {
+              name: 'to',
+              schema: {
+                types: ['string'],
+                description: 'list, log: the latest start date, YYYY-MM-DD.',
+              },
+            },
+            {
+              name: 'user',
+              schema: {
+                types: ['string'],
+                description:
+                  'list, log: the user who scheduled the job. create: the user the step runs as (default: the logon user).',
+              },
+            },
+            {
+              name: 'status',
+              schema: {
+                types: ['string'],
+                description:
+                  'list, log: the job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).',
+              },
+            },
+            {
+              name: 'step',
+              schema: {
+                types: ['integer'],
+                description:
+                  'spool: the step whose spool list is read. copy: the one step copied (default: all).',
+              },
+            },
+            {
+              name: 'first_page',
+              schema: {
+                types: ['integer'],
+                description: 'spool: the first page read.',
+              },
+            },
+            {
+              name: 'last_page',
+              schema: {
+                types: ['integer'],
+                description: 'spool: the last page read.',
+              },
+            },
+            {
+              name: 'program',
+              schema: {
+                types: ['string'],
+                description: 'create: the ABAP program the step runs.',
+              },
+            },
+            {
+              name: 'variant',
+              schema: {
+                types: ['string'],
+                description: "create: the program's variant.",
+              },
+            },
+            {
+              name: 'language',
+              schema: {
+                types: ['string'],
+                description:
+                  "create: the step's language, one letter (default: the logon language).",
+              },
+            },
+            {
+              name: 'job_class',
+              schema: {
+                types: ['string'],
+                enum: ['A', 'B', 'C'],
+                description: 'create: the job class.',
+              },
+            },
+            {
+              name: 'target_server',
+              schema: {
+                types: ['string'],
+                description:
+                  'create, start: the application server the job runs on (default: any).',
+              },
+            },
+            {
+              name: 'when',
+              schema: {
+                types: ['string'],
+                enum: ['immediately', 'asap'],
+                description:
+                  'start: at once (BAPI_XBP_JOB_START_IMMEDIATELY, refused where no work process is free), or as soon as possible (BAPI_XBP_JOB_START_ASAP).',
+              },
+            },
+            {
+              name: 'target_name',
+              schema: {
+                types: ['string'],
+                description: "copy: the copy's name (default: the job's).",
+              },
+            },
+          ],
+          required: ['action'],
+          description:
+            "Works with background jobs (SM37), which ADT does not serve. action names what is done. Over RFC, with the XBP modules on the server's allow list (mcp.rfc), every action goes through the XBP interface (BAPI_XBP_*, external user MCP-ABAP-ADT): list (BAPI_XBP_JOB_SELECT), log (BAPI_XBP_JOB_JOBLOG_READ, TemSe logs included), read (BAPI_XBP_JOB_READ: header and steps), status (BAPI_XBP_JOB_STATUS_GET), spool (BAPI_XBP_JOB_SPOOLLIST_READ_20), and the writing ones: create (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE: a scheduled job of one ABAP step; a job half made is deleted again), start (BAPI_XBP_JOB_START_IMMEDIATELY or BAPI_XBP_JOB_START_ASAP), abort (BAPI_XBP_JOB_ABORT), deschedule (BAPI_XBP_DESCHEDULE_JOB), delete (BAPI_XBP_JOB_DELETE), copy (BAPI_XBP_JOB_COPY). A system without the default XBP logon answers XM/028; with BAPI_XMI_LOGON allowed the run logs on to XBP 3.0 once, repeats that call and logs off at its end (BAPI_XMI_LOGOFF), else XM/028 is the answer. A writing action runs only where the server's set writes (mcp.writes, --set rw); on an ro server it is refused before any call. Without the XBP module an action needs, list and log are read from SAP's tables with the SQL read (--enable-data-tools): the jobs from TBTCO by name (a * pattern), start date, user and status, or as named; a log SAP keeps in its job log tables (TBTCO-JOBLOG DB<n>) from TBTCJOBLOG<n>, each text built from T100 as BP_JOBLOG_READ builds it, in English (E); a log marked trivial (TRIV) has no stored line; a log in TemSe is not in a table, and the job says so and names the way to it. The other actions have no way without RFC and say so.",
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            "Works with background jobs (SM37), which ADT does not serve. action names what is done. Over RFC, with the XBP modules on the server's allow list (mcp.rfc), every action goes through the XBP interface (BAPI_XBP_*, external user MCP-ABAP-ADT): list (BAPI_XBP_JOB_SELECT), log (BAPI_XBP_JOB_JOBLOG_READ, TemSe logs included), read (BAPI_XBP_JOB_READ: header and steps), status (BAPI_XBP_JOB_STATUS_GET), spool (BAPI_XBP_JOB_SPOOLLIST_READ_20), and the writing ones: create (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE: a scheduled job of one ABAP step; a job half made is deleted again), start (BAPI_XBP_JOB_START_IMMEDIATELY or BAPI_XBP_JOB_START_ASAP), abort (BAPI_XBP_JOB_ABORT), deschedule (BAPI_XBP_DESCHEDULE_JOB), delete (BAPI_XBP_JOB_DELETE), copy (BAPI_XBP_JOB_COPY). A system without the default XBP logon answers XM/028; with BAPI_XMI_LOGON allowed the run logs on to XBP 3.0 once, repeats that call and logs off at its end (BAPI_XMI_LOGOFF), else XM/028 is the answer. A writing action runs only where the server's set writes (mcp.writes, --set rw); on an ro server it is refused before any call. Without the XBP module an action needs, list and log are read from SAP's tables with the SQL read (--enable-data-tools): the jobs from TBTCO by name (a * pattern), start date, user and status, or as named; a log SAP keeps in its job log tables (TBTCO-JOBLOG DB<n>) from TBTCJOBLOG<n>, each text built from T100 as BP_JOBLOG_READ builds it, in English (E); a log marked trivial (TRIV) has no stored line; a log in TemSe is not in a table, and the job says so and names the way to it. The other actions have no way without RFC and say so.",
+          properties: {
+            action: {
+              type: 'string',
+              enum: [
+                'list',
+                'log',
+                'read',
+                'status',
+                'spool',
+                'create',
+                'start',
+                'abort',
+                'deschedule',
+                'delete',
+                'copy',
+              ],
+              description:
+                'What is done: list, log, read, status, spool read; create, start, abort, deschedule, delete, copy write (RFC and a server whose set writes).',
+            },
+            jobs: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  name: { type: 'string' },
+                  count: { type: 'string' },
+                },
+                required: ['name', 'count'],
+              },
+              description:
+                'list, log, status: the jobs, each { name, count }: the job name and its job count, as SM37 shows them.',
+            },
+            name: {
+              type: 'string',
+              description:
+                "list, log: a job name, or a pattern with * for any characters (_ and % in it are themselves), every run of the matching jobs. read, spool, start, abort, deschedule, delete, copy: the job's name, with count. create: the new job's name.",
+            },
+            count: {
+              type: 'string',
+              description:
+                'read, spool, start, abort, deschedule, delete, copy: the job count, 8 digits.',
+            },
+            from: {
+              type: 'string',
+              description: 'list, log: the earliest start date, YYYY-MM-DD.',
+            },
+            to: {
+              type: 'string',
+              description: 'list, log: the latest start date, YYYY-MM-DD.',
+            },
+            user: {
+              type: 'string',
+              description:
+                'list, log: the user who scheduled the job. create: the user the step runs as (default: the logon user).',
+            },
+            status: {
+              type: 'string',
+              description:
+                'list, log: the job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).',
+            },
+            step: {
+              type: 'integer',
+              description:
+                'spool: the step whose spool list is read. copy: the one step copied (default: all).',
+            },
+            first_page: {
+              type: 'integer',
+              description: 'spool: the first page read.',
+            },
+            last_page: {
+              type: 'integer',
+              description: 'spool: the last page read.',
+            },
+            program: {
+              type: 'string',
+              description: 'create: the ABAP program the step runs.',
+            },
+            variant: {
+              type: 'string',
+              description: "create: the program's variant.",
+            },
+            language: {
+              type: 'string',
+              description:
+                "create: the step's language, one letter (default: the logon language).",
+            },
+            job_class: {
+              type: 'string',
+              enum: ['A', 'B', 'C'],
+              description: 'create: the job class.',
+            },
+            target_server: {
+              type: 'string',
+              description:
+                'create, start: the application server the job runs on (default: any).',
+            },
+            when: {
+              type: 'string',
+              enum: ['immediately', 'asap'],
+              description:
+                'start: at once (BAPI_XBP_JOB_START_IMMEDIATELY, refused where no work process is free), or as soon as possible (BAPI_XBP_JOB_START_ASAP).',
+            },
+            target_name: {
+              type: 'string',
+              description: "copy: the copy's name (default: the job's).",
+            },
+          },
+          required: ['action'],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            { name: 'action', schema: { types: ['string'] } },
+            { name: 'route', schema: { types: ['string'] } },
+            { name: 'logon', schema: { types: ['string'] } },
+            { name: 'stored_in', schema: { types: ['string'] } },
+            { name: 'resources', schema: { types: ['array'] } },
+            { name: 'next', schema: { types: ['array'] } },
+            { name: 'counts', schema: { types: ['object'] } },
+            { name: 'stored', schema: { types: ['integer'] } },
+            { name: 'refused', schema: { types: ['array'] } },
+            { name: 'language', schema: { types: ['string'] } },
+            { name: 'incomplete', schema: { types: ['array'] } },
+            { name: 'job', schema: { types: ['object'] } },
+            { name: 'done', schema: { types: ['string'] } },
+            { name: 'step', schema: { types: ['integer'] } },
+            { name: 'copy', schema: { types: ['object'] } },
+          ],
+          required: ['action', 'route'],
+          description:
+            "The result: action and route (rfc, the XBP interface; sql, the job tables), and logon where the run logged on to XBP (BAPI_XMI_LOGON) and off. list and log answer { jobs: [{ name, count, status, started?, ended?, user, client?, log?: [{ time, type, message, text, variables?, unread?, blank? }] or missing, empty? }], language?, incomplete? } stored job by job: each job (with its log, for log) a session resource of its own, an index resource listing each unit as { of, unit, holds, uri } (refused, the store's words, for a unit over the store's bound of one resource); the answer names the index in resources and next says to read it with ReadResource, counts gives the length of each list, stored the units stored, refused each unit the store refused. A log line's time is YYYY-MM-DD HH:MM:SS, message ID/number; over sql its text is built from T100 in E (language E), a line naming no message is answered blank as SAP answers it, one whose text could not be built carries its variables and unread; a job asked for in jobs that was not found is { name, count, missing }; incomplete is there only when an SQL read served fewer rows than SAP counts. status answers jobs the same way, each { name, count, status } or { name, count, missing }. spool is stored as one unit, { name, count, step, lines }; read as one, definition: { name, count, header, steps }, the header and each step as SAP gives them, their empty fields left out. A writing action stores its index alone and answers beside it { job: { name, count }, done }, create also step, copy also copy: the new job's { name, count }; where SAP refuses it the run fails with SAP's message.",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "The result: action and route (rfc, the XBP interface; sql, the job tables), and logon where the run logged on to XBP (BAPI_XMI_LOGON) and off. list and log answer { jobs: [{ name, count, status, started?, ended?, user, client?, log?: [{ time, type, message, text, variables?, unread?, blank? }] or missing, empty? }], language?, incomplete? } stored job by job: each job (with its log, for log) a session resource of its own, an index resource listing each unit as { of, unit, holds, uri } (refused, the store's words, for a unit over the store's bound of one resource); the answer names the index in resources and next says to read it with ReadResource, counts gives the length of each list, stored the units stored, refused each unit the store refused. A log line's time is YYYY-MM-DD HH:MM:SS, message ID/number; over sql its text is built from T100 in E (language E), a line naming no message is answered blank as SAP answers it, one whose text could not be built carries its variables and unread; a job asked for in jobs that was not found is { name, count, missing }; incomplete is there only when an SQL read served fewer rows than SAP counts. status answers jobs the same way, each { name, count, status } or { name, count, missing }. spool is stored as one unit, { name, count, step, lines }; read as one, definition: { name, count, header, steps }, the header and each step as SAP gives them, their empty fields left out. A writing action stores its index alone and answers beside it { job: { name, count }, done }, create also step, copy also copy: the new job's { name, count }; where SAP refuses it the run fails with SAP's message.",
+          properties: {
+            action: { type: 'string' },
+            route: { type: 'string' },
+            logon: { type: 'string' },
+            stored_in: { type: 'string' },
+            resources: { type: 'array' },
+            next: { type: 'array' },
+            counts: { type: 'object' },
+            stored: { type: 'integer' },
+            refused: { type: 'array' },
+            language: { type: 'string' },
+            incomplete: { type: 'array' },
+            job: { type: 'object' },
+            done: { type: 'string' },
+            step: { type: 'integer' },
+            copy: { type: 'object' },
+          },
+          required: ['action', 'route'],
+        },
+        tags: [
+          { name: 'calls', text: '[HandlerGetData]' },
+          { name: 'calls', text: 'WriteResource' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_SELECT]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_JOBLOG_READ]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_READ]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_STATUS_GET]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_SPOOLLIST_READ_20]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_OPEN]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_ADD_ABAP_STEP]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_CLOSE]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_START_IMMEDIATELY]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_START_ASAP]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_ABORT]' },
+          { name: 'rfc', text: '[BAPI_XBP_DESCHEDULE_JOB]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_DELETE]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_COPY]' },
+          { name: 'rfc', text: '[BAPI_XMI_LOGON]' },
+          { name: 'rfc', text: '[BAPI_XMI_LOGOFF]' },
+          { name: 'kind', text: 'onprem' },
+          { name: 'set', text: 'compact' },
+          { name: 'group', text: 'workaround' },
+        ],
+      },
+      calls: [{ tool: 'WriteResource' }],
+      callsWhenServed: ['HandlerGetData'],
+      runs: [],
+      rfc: [],
+      rfcWhenAllowed: [
+        'BAPI_XBP_JOB_SELECT',
+        'BAPI_XBP_JOB_JOBLOG_READ',
+        'BAPI_XBP_JOB_READ',
+        'BAPI_XBP_JOB_STATUS_GET',
+        'BAPI_XBP_JOB_SPOOLLIST_READ_20',
+        'BAPI_XBP_JOB_OPEN',
+        'BAPI_XBP_JOB_ADD_ABAP_STEP',
+        'BAPI_XBP_JOB_CLOSE',
+        'BAPI_XBP_JOB_START_IMMEDIATELY',
+        'BAPI_XBP_JOB_START_ASAP',
+        'BAPI_XBP_JOB_ABORT',
+        'BAPI_XBP_DESCHEDULE_JOB',
+        'BAPI_XBP_JOB_DELETE',
+        'BAPI_XBP_JOB_COPY',
+        'BAPI_XMI_LOGON',
+        'BAPI_XMI_LOGOFF',
+      ],
+      kind: 'onprem',
+      set: 'compact',
+      group: 'workaround',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/workaround/background-jobs.js',
+      signature:
+        'background-jobs(action: "list"|"log"|"read"|"status"|"spool"|"create"|"start"|"abort"|"deschedule"|"delete"|"copy", jobs?: {…}[], name?, count?, from?, to?, user?, status?, step?: integer, first_page?: integer, last_page?: integer, program?, variant?, language?, job_class?: "A"|"B"|"C", target_server?, when?: "immediately"|"asap", target_name?) → { action: string, route: string, logon: string, stored_in: string, resources, next, counts, stored: integer, refused, language: string, incomplete, job, done: string, step: integer, copy } — Background jobs (SM37), which ADT does not serve: lists jobs and reads their logs from SAP\'s tables, or, over RFC with the XBP interface, also reads, starts, stops, copies and deletes them; stores each job in a session resource, returns the index and counts.',
+      bytes: 50159,
+      block:
+        '## background-jobs\n\nAnswers: background jobs (SM37), which ADT does not serve: lists them and reads their logs and,\nover RFC, also reads, starts, stops, copies and deletes them. `action` names what is done.\n\n**Over RFC**, with the XBP modules an action needs on the server\'s allow list (`mcp.rfc`), every\naction goes through the XBP interface (`BAPI_XBP_*`, as the external user `MCP-ABAP-ADT`):\n\n| `action` | Module | Writes |\n| --- | --- | --- |\n| `list` | `BAPI_XBP_JOB_SELECT` | no |\n| `log` | `BAPI_XBP_JOB_JOBLOG_READ` (by `name`, `BAPI_XBP_JOB_SELECT` first): a log in TemSe too, each text as SAP built it | no |\n| `read` | `BAPI_XBP_JOB_READ`: the header and the steps | no |\n| `status` | `BAPI_XBP_JOB_STATUS_GET` | no |\n| `spool` | `BAPI_XBP_JOB_SPOOLLIST_READ_20`: the plain list of one step | no |\n| `create` | `BAPI_XBP_JOB_OPEN`, `BAPI_XBP_JOB_ADD_ABAP_STEP`, `BAPI_XBP_JOB_CLOSE`: a scheduled job of one ABAP step | yes |\n| `start` | `BAPI_XBP_JOB_START_IMMEDIATELY` or `BAPI_XBP_JOB_START_ASAP` (`when`) | yes |\n| `abort` | `BAPI_XBP_JOB_ABORT` | yes |\n| `deschedule` | `BAPI_XBP_DESCHEDULE_JOB` | yes |\n| `delete` | `BAPI_XBP_JOB_DELETE` | yes |\n| `copy` | `BAPI_XBP_JOB_COPY` | yes |\n\nA writing action runs only where the server\'s set writes (`mcp.writes`, a server started with\n`--set rw`); on a server serving `ro` it is refused before any call. Where `create` cannot add the\nstep or close the job, the job it opened is deleted again (`BAPI_XBP_JOB_DELETE`, where allowed),\nand the error says so. A system without the default XBP logon answers `XM/028`: with\n`BAPI_XMI_LOGON` allowed the run logs on to XBP 3.0 once, repeats that call and logs off at its end\n(`BAPI_XMI_LOGOFF`), and `logon` says so; else `XM/028` is the error, naming `BAPI_XMI_LOGON`. A\ncall SAP refuses fails a writing action, `read` and `spool` with SAP\'s message; for `log` and\n`status` the job is `missing` with it.\n\n**Without the XBP modules**, `list` and `log` are a plain table read with the SQL read\n(`--enable-data-tools`; without it the script says so and reads nothing): the jobs from the job\ntable `TBTCO`, then each job\'s log from the job log table `TBTCO` names (`JOBLOG` `DB<n>`:\n`TBTCJOBLOG<n>`), by job name and count, in line order. Each text is built from `T100` as\n`BP_JOBLOG_READ` builds it (`&1` to `&4` by number, each other `&` the next variable), in English\n(`language: \'E\'`: a script cannot know the logon language). A stored line that names no message is\nanswered as `BP_JOBLOG_READ` answers it, no message and no text, with `blank` saying so; a line\nwhose text cannot be built keeps its `variables` and says why in `unread`. A log `TBTCO` marks\ntrivial (`TRIV`) has no stored line (`log: []`, `empty`); a job for which `TBTCO` names none is\n`missing`. A log kept in TemSe (any other `JOBLOG`) is not in a table: the job is `missing` with\nwords naming the way to it, this action over RFC. The other actions have no way without RFC and\nsay so. `route` is `rfc` or `sql`.\n\n- **`action`** (required): `list`, `log`, `read`, `status`, `spool`; `create`, `start`, `abort`,\n  `deschedule`, `delete`, `copy`.\n- **`jobs`** (`list`, `log`, `status`): each `{ name, count }`, as SM37 shows them.\n- **`name`**: for `list` and `log` a job name or a pattern with `*` (a `_` or a `%` in it is\n  itself; give `jobs` or `name`); for an action on one job its name, with **`count`** (8 digits);\n  for `create` the new job\'s name.\n- **`from`**, **`to`**, **`user`**, **`status`** (`list`, `log`): the start dates (`YYYY-MM-DD`),\n  the user who scheduled the job, the status letters to keep (`P` scheduled, `S` released, `Y`\n  ready, `R` active, `F` finished, `A` cancelled).\n- **`step`** (`spool`, required; `copy`: the one step copied), **`first_page`**, **`last_page`**\n  (`spool`).\n- **`program`** (`create`, required), **`variant`**, **`user`** (the step\'s user),\n  **`language`**, **`job_class`** (`A`, `B`, `C`), **`target_server`** (`create`, `start`).\n- **`when`** (`start`, required): `immediately` (refused where no work process is free) or `asap`.\n- **`target_name`** (`copy`): the copy\'s name.\n- Examples: `{ action: \'log\', name: \'Z_NIGHTLY*\', from: \'2026-12-01\', status: \'A\' }`;\n  `{ action: \'start\', name: \'Z_NIGHTLY\', count: \'12345678\', when: \'asap\' }`.\n\nEvery answer is stored by the library\'s contract: `list`, `log` and `status` job by job — each job\n`{ name, count, status, started?, ended?, user, client }`, with `log` for `log` (each line `{ time,\ntype, message, text }`, the message as `ID/number`), or `missing` with the reason; a job asked for\nin `jobs` that is not there is `{ name, count, missing }` —, `read` as one `definition` (`{ name,\ncount, header, steps }`, their empty fields left out), `spool` as one `spool` (`{ name, count, step,\nlines }`). A writing action stores its index alone and answers beside it `{ job, done }`, `create`\nalso `step`, `copy` also `copy` (the new job\'s `{ name, count }`). It returns `{ action, route,\nlogon?, language?, incomplete?, … }` beside the index.\n\n- URI: `mcp-abap://library/workaround/background-jobs.js`\n- Interface: `background-jobs(action: "list"|"log"|"read"|"status"|"spool"|"create"|"start"|"abort"|"deschedule"|"delete"|"copy", jobs?: {…}[], name?, count?, from?, to?, user?, status?, step?: integer, first_page?: integer, last_page?: integer, program?, variant?, language?, job_class?: "A"|"B"|"C", target_server?, when?: "immediately"|"asap", target_name?) → { action: string, route: string, logon: string, stored_in: string, resources, next, counts, stored: integer, refused, language: string, incomplete, job, done: string, step: integer, copy } — Background jobs (SM37), which ADT does not serve: lists jobs and reads their logs from SAP\'s tables, or, over RFC with the XBP interface, also reads, starts, stops, copies and deletes them; stores each job in a session resource, returns the index and counts.`\n- What it does: Works with background jobs (SM37), which ADT does not serve. action names what is done. Over RFC, with the XBP modules on the server\'s allow list (mcp.rfc), every action goes through the XBP interface (BAPI_XBP_*, external user MCP-ABAP-ADT): list (BAPI_XBP_JOB_SELECT), log (BAPI_XBP_JOB_JOBLOG_READ, TemSe logs included), read (BAPI_XBP_JOB_READ: header and steps), status (BAPI_XBP_JOB_STATUS_GET), spool (BAPI_XBP_JOB_SPOOLLIST_READ_20), and the writing ones: create (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE: a scheduled job of one ABAP step; a job half made is deleted again), start (BAPI_XBP_JOB_START_IMMEDIATELY or BAPI_XBP_JOB_START_ASAP), abort (BAPI_XBP_JOB_ABORT), deschedule (BAPI_XBP_DESCHEDULE_JOB), delete (BAPI_XBP_JOB_DELETE), copy (BAPI_XBP_JOB_COPY). A system without the default XBP logon answers XM/028; with BAPI_XMI_LOGON allowed the run logs on to XBP 3.0 once, repeats that call and logs off at its end (BAPI_XMI_LOGOFF), else XM/028 is the answer. A writing action runs only where the server\'s set writes (mcp.writes, --set rw); on an ro server it is refused before any call. Without the XBP module an action needs, list and log are read from SAP\'s tables with the SQL read (--enable-data-tools): the jobs from TBTCO by name (a * pattern), start date, user and status, or as named; a log SAP keeps in its job log tables (TBTCO-JOBLOG DB<n>) from TBTCJOBLOG<n>, each text built from T100 as BP_JOBLOG_READ builds it, in English (E); a log marked trivial (TRIV) has no stored line; a log in TemSe is not in a table, and the job says so and names the way to it. The other actions have no way without RFC and say so.\n- Args:\n  - `action` ("list"|"log"|"read"|"status"|"spool"|"create"|"start"|"abort"|"deschedule"|"delete"|"copy"): What is done: list, log, read, status, spool read; create, start, abort, deschedule, delete, copy write (RFC and a server whose set writes).\n  - `jobs` ({ name, count }[], optional): list, log, status: the jobs, each { name, count }: the job name and its job count, as SM37 shows them.\n  - `name` (string, optional): list, log: a job name, or a pattern with * for any characters (_ and % in it are themselves), every run of the matching jobs. read, spool, start, abort, deschedule, delete, copy: the job\'s name, with count. create: the new job\'s name.\n  - `count` (string, optional): read, spool, start, abort, deschedule, delete, copy: the job count, 8 digits.\n  - `from` (string, optional): list, log: the earliest start date, YYYY-MM-DD.\n  - `to` (string, optional): list, log: the latest start date, YYYY-MM-DD.\n  - `user` (string, optional): list, log: the user who scheduled the job. create: the user the step runs as (default: the logon user).\n  - `status` (string, optional): list, log: the job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).\n  - `step` (integer, optional): spool: the step whose spool list is read. copy: the one step copied (default: all).\n  - `first_page` (integer, optional): spool: the first page read.\n  - `last_page` (integer, optional): spool: the last page read.\n  - `program` (string, optional): create: the ABAP program the step runs.\n  - `variant` (string, optional): create: the program\'s variant.\n  - `language` (string, optional): create: the step\'s language, one letter (default: the logon language).\n  - `job_class` ("A"|"B"|"C", optional): create: the job class.\n  - `target_server` (string, optional): create, start: the application server the job runs on (default: any).\n  - `when` ("immediately"|"asap", optional): start: at once (BAPI_XBP_JOB_START_IMMEDIATELY, refused where no work process is free), or as soon as possible (BAPI_XBP_JOB_START_ASAP).\n  - `target_name` (string, optional): copy: the copy\'s name (default: the job\'s).\n- Returns: The result: action and route (rfc, the XBP interface; sql, the job tables), and logon where the run logged on to XBP (BAPI_XMI_LOGON) and off. list and log answer { jobs: [{ name, count, status, started?, ended?, user, client?, log?: [{ time, type, message, text, variables?, unread?, blank? }] or missing, empty? }], language?, incomplete? } stored job by job: each job (with its log, for log) a session resource of its own, an index resource listing each unit as { of, unit, holds, uri } (refused, the store\'s words, for a unit over the store\'s bound of one resource); the answer names the index in resources and next says to read it with ReadResource, counts gives the length of each list, stored the units stored, refused each unit the store refused. A log line\'s time is YYYY-MM-DD HH:MM:SS, message ID/number; over sql its text is built from T100 in E (language E), a line naming no message is answered blank as SAP answers it, one whose text could not be built carries its variables and unread; a job asked for in jobs that was not found is { name, count, missing }; incomplete is there only when an SQL read served fewer rows than SAP counts. status answers jobs the same way, each { name, count, status } or { name, count, missing }. spool is stored as one unit, { name, count, step, lines }; read as one, definition: { name, count, header, steps }, the header and each step as SAP gives them, their empty fields left out. A writing action stores its index alone and answers beside it { job: { name, count }, done }, create also step, copy also copy: the new job\'s { name, count }; where SAP refuses it the run fails with SAP\'s message.\n  - `action` (string)\n  - `route` (string)\n  - `logon` (string, optional)\n  - `stored_in` (string, optional)\n  - `resources` (array, optional)\n  - `next` (array, optional)\n  - `counts` (object, optional)\n  - `stored` (integer, optional)\n  - `refused` (array, optional)\n  - `language` (string, optional)\n  - `incomplete` (array, optional)\n  - `job` (object, optional)\n  - `done` (string, optional)\n  - `step` (integer, optional)\n  - `copy` (object, optional)\n- Calls: `WriteResource`',
+      run: {
+        model:
+          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/background-jobs.js', args: { action } })`",
+        script:
+          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/background-jobs.js', args: { action } })`",
       },
     },
   },
@@ -7325,185 +7946,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-field-catalog.js', args: { objects } })`",
         script:
           "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/read-field-catalog.js', args: { objects } })`",
-      },
-    },
-  },
-  {
-    group: 'workaround',
-    set: 'compact',
-    name: 'read-job-logs',
-    header: {
-      script: {
-        name: 'read-job-logs',
-        description:
-          'Reads background jobs (SM37) with their logs, which ADT does not serve; stores each in a session resource, returns the index and counts.',
-        input: {
-          types: ['object'],
-          properties: [
-            {
-              name: 'jobs',
-              schema: {
-                types: ['array'],
-                items: {
-                  types: ['object'],
-                  properties: [
-                    { name: 'name', schema: { types: ['string'] } },
-                    { name: 'count', schema: { types: ['string'] } },
-                  ],
-                  required: ['name', 'count'],
-                },
-                description:
-                  'The jobs, each { name, count }: the job name and its job count, as SM37 shows them.',
-              },
-            },
-            {
-              name: 'name',
-              schema: {
-                types: ['string'],
-                description:
-                  'A job name, or a pattern with * for any characters (_ and % in it are themselves); every run of the matching jobs is read.',
-              },
-            },
-            {
-              name: 'from',
-              schema: {
-                types: ['string'],
-                description: 'The earliest start date, YYYY-MM-DD.',
-              },
-            },
-            {
-              name: 'to',
-              schema: {
-                types: ['string'],
-                description: 'The latest start date, YYYY-MM-DD.',
-              },
-            },
-            {
-              name: 'user',
-              schema: {
-                types: ['string'],
-                description: 'The user who scheduled the job.',
-              },
-            },
-            {
-              name: 'status',
-              schema: {
-                types: ['string'],
-                description:
-                  'The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).',
-              },
-            },
-          ],
-          anyOf: [{ required: ['jobs'] }, { required: ['name'] }],
-          description:
-            'Reads background jobs (SM37) and their job logs, which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named. A log SAP keeps in its job log tables (TBTCO-JOBLOG DB<n>) is read from TBTCJOBLOG<n>, line by line, each text built from T100 as BP_JOBLOG_READ builds it, in English (E: a script cannot know the logon language); a log TBTCO marks trivial (TRIV) has no stored line; a job for which TBTCO names none has no log. A log in TemSe (any other) is not in a table: the job says so and names the way to it (BAPI_XBP_JOB_JOBLOG_READ over RFC), which this read does not take. Creates nothing; no RFC.',
-        },
-        inputSource: {
-          type: 'object',
-          description:
-            'Reads background jobs (SM37) and their job logs, which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named. A log SAP keeps in its job log tables (TBTCO-JOBLOG DB<n>) is read from TBTCJOBLOG<n>, line by line, each text built from T100 as BP_JOBLOG_READ builds it, in English (E: a script cannot know the logon language); a log TBTCO marks trivial (TRIV) has no stored line; a job for which TBTCO names none has no log. A log in TemSe (any other) is not in a table: the job says so and names the way to it (BAPI_XBP_JOB_JOBLOG_READ over RFC), which this read does not take. Creates nothing; no RFC.',
-          properties: {
-            jobs: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  name: { type: 'string' },
-                  count: { type: 'string' },
-                },
-                required: ['name', 'count'],
-              },
-              description:
-                'The jobs, each { name, count }: the job name and its job count, as SM37 shows them.',
-            },
-            name: {
-              type: 'string',
-              description:
-                'A job name, or a pattern with * for any characters (_ and % in it are themselves); every run of the matching jobs is read.',
-            },
-            from: {
-              type: 'string',
-              description: 'The earliest start date, YYYY-MM-DD.',
-            },
-            to: {
-              type: 'string',
-              description: 'The latest start date, YYYY-MM-DD.',
-            },
-            user: {
-              type: 'string',
-              description: 'The user who scheduled the job.',
-            },
-            status: {
-              type: 'string',
-              description:
-                'The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).',
-            },
-          },
-          anyOf: [{ required: ['jobs'] }, { required: ['name'] }],
-        },
-        output: {
-          types: ['object'],
-          properties: [
-            { name: 'stored_in', schema: { types: ['string'] } },
-            { name: 'resources', schema: { types: ['array'] } },
-            { name: 'next', schema: { types: ['array'] } },
-            { name: 'counts', schema: { types: ['object'] } },
-            { name: 'stored', schema: { types: ['integer'] } },
-            { name: 'refused', schema: { types: ['array'] } },
-            { name: 'route', schema: { types: ['string'] } },
-            { name: 'language', schema: { types: ['string'] } },
-            { name: 'incomplete', schema: { types: ['array'] } },
-          ],
-          required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
-          description:
-            "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text, variables?, unread?, blank? }] or missing, empty? }], route, language?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text; a line whose text could not be built carries its variables and unread, why, and a stored line that names no message is answered as SAP answers it, no message and no text, with blank saying so), or why its log was not read; empty says a log TBTCO marks trivial has no stored line; a job asked for in jobs that was not found is { name, count, missing }; route is sql, the one route (the job log tables); language is the language of the texts built, E, where a log was read; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the language) are answered beside.",
-        },
-        outputSource: {
-          type: 'object',
-          description:
-            "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text, variables?, unread?, blank? }] or missing, empty? }], route, language?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text; a line whose text could not be built carries its variables and unread, why, and a stored line that names no message is answered as SAP answers it, no message and no text, with blank saying so), or why its log was not read; empty says a log TBTCO marks trivial has no stored line; a job asked for in jobs that was not found is { name, count, missing }; route is sql, the one route (the job log tables); language is the language of the texts built, E, where a log was read; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the language) are answered beside.",
-          properties: {
-            stored_in: { type: 'string' },
-            resources: { type: 'array' },
-            next: { type: 'array' },
-            counts: { type: 'object' },
-            stored: { type: 'integer' },
-            refused: { type: 'array' },
-            route: { type: 'string' },
-            language: { type: 'string' },
-            incomplete: { type: 'array' },
-          },
-          required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
-        },
-        tags: [
-          { name: 'calls', text: '[HandlerGetData]' },
-          { name: 'calls', text: 'WriteResource' },
-          { name: 'kind', text: 'onprem' },
-          { name: 'set', text: 'compact' },
-          { name: 'group', text: 'workaround' },
-        ],
-      },
-      calls: [{ tool: 'WriteResource' }],
-      callsWhenServed: ['HandlerGetData'],
-      runs: [],
-      rfc: [],
-      rfcWhenAllowed: [],
-      kind: 'onprem',
-      set: 'compact',
-      group: 'workaround',
-    },
-    pieces: {
-      uri: 'mcp-abap://library/workaround/read-job-logs.js',
-      signature:
-        'read-job-logs(jobs?: { name, count }[], name?: string, from?: string, to?: string, user?: string, status?: string; give jobs, or name) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, language: string, incomplete } — Reads background jobs (SM37) with their logs, which ADT does not serve; stores each in a session resource, returns the index and counts.',
-      bytes: 27466,
-      block:
-        "## read-job-logs\n\nAnswers: background jobs (SM37) and their job logs, which ADT does not serve.\n\nA plain table read with the SQL read (`--enable-data-tools`; without it the script says so and reads\nnothing): the jobs from the job table `TBTCO`, then each job's log from the job log table `TBTCO`\nnames (`JOBLOG` `DB<n>`: `TBTCJOBLOG<n>`), by job name and count, in line order. Each text is built\nfrom `T100` as `BP_JOBLOG_READ` builds it (`&1` to `&4` by number, each other `&` the next variable),\nin English (`language: 'E'`: a script cannot know the logon language). A stored line that names no\nmessage is answered as `BP_JOBLOG_READ` answers it, no message and no text, with `blank` saying so;\na line whose text cannot be built keeps its `variables` and says why in `unread`. A log `TBTCO` marks\ntrivial (`TRIV`) has no stored line (`log: []`, `empty`); a job for which `TBTCO` names none is\n`missing`. A log kept in TemSe (any other `JOBLOG`) is not in a table: the job is `missing` with words\nnaming the way to it — `BAPI_XBP_JOB_JOBLOG_READ` over RFC, with `BAPI_XMI_LOGON` first on a system\nwithout the default XBP logon — which belongs to managing background jobs, not to this read. It\ncreates nothing and calls nothing over RFC; `route` is `sql`.\n\n- **`jobs`** (optional): each `{ name, count }`, as SM37 shows them.\n- **`name`** (optional): a job name, or a pattern with `*` (a `_` or a `%` in it is itself). Give\n  `jobs` or `name`.\n- **`from`**, **`to`** (optional): the start dates, `YYYY-MM-DD`.\n- **`user`** (optional): the user who scheduled the job.\n- **`status`** (optional): the status letters to keep: `P` scheduled, `S` released, `Y` ready, `R`\n  active, `F` finished, `A` cancelled.\n- Example: `{ name: 'Z_NIGHTLY*', from: '2026-12-01', status: 'A' }`.\n\nIt returns `{ jobs, route, language?, incomplete? }`: each job `{ name, count, status, started?, ended?,\nuser, client }` with `log` — each line `{ time, type, message, text }`, the message as `ID/number` —\nor `missing` with the reason its log was not read. A job asked for in `jobs` that is not there is\n`{ name, count, missing }`.\n\n- URI: `mcp-abap://library/workaround/read-job-logs.js`\n- Interface: `read-job-logs(jobs?: { name, count }[], name?: string, from?: string, to?: string, user?: string, status?: string; give jobs, or name) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, language: string, incomplete } — Reads background jobs (SM37) with their logs, which ADT does not serve; stores each in a session resource, returns the index and counts.`\n- What it does: Reads background jobs (SM37) and their job logs, which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named. A log SAP keeps in its job log tables (TBTCO-JOBLOG DB<n>) is read from TBTCJOBLOG<n>, line by line, each text built from T100 as BP_JOBLOG_READ builds it, in English (E: a script cannot know the logon language); a log TBTCO marks trivial (TRIV) has no stored line; a job for which TBTCO names none has no log. A log in TemSe (any other) is not in a table: the job says so and names the way to it (BAPI_XBP_JOB_JOBLOG_READ over RFC), which this read does not take. Creates nothing; no RFC.\n- Args:\n  - `jobs` ({ name, count }[], optional): The jobs, each { name, count }: the job name and its job count, as SM37 shows them.\n  - `name` (string, optional): A job name, or a pattern with * for any characters (_ and % in it are themselves); every run of the matching jobs is read.\n  - `from` (string, optional): The earliest start date, YYYY-MM-DD.\n  - `to` (string, optional): The latest start date, YYYY-MM-DD.\n  - `user` (string, optional): The user who scheduled the job.\n  - `status` (string, optional): The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).\n- Give: jobs, or name\n- Returns: The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text, variables?, unread?, blank? }] or missing, empty? }], route, language?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text; a line whose text could not be built carries its variables and unread, why, and a stored line that names no message is answered as SAP answers it, no message and no text, with blank saying so), or why its log was not read; empty says a log TBTCO marks trivial has no stored line; a job asked for in jobs that was not found is { name, count, missing }; route is sql, the one route (the job log tables); language is the language of the texts built, E, where a log was read; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the language) are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `route` (string, optional)\n  - `language` (string, optional)\n  - `incomplete` (array, optional)\n- Calls: `WriteResource`",
-      run: {
-        model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-job-logs.js', args: { jobs } })`",
-        script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/read-job-logs.js', args: { jobs } })`",
       },
     },
   },

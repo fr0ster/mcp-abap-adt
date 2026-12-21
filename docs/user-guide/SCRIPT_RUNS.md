@@ -563,6 +563,12 @@ The `script` argument is the body of an async function. Three names reach outsid
   `script-runs.parallel-calls`, an embedder's `ScriptRunOwner` `parallelCalls`), 16 by default. A
   script that spreads independent calls over session keys uses `0` to `mcp.parallelCalls - 1`,
   instead of guessing the bound or taking it as an argument.
+- **`mcp.writes`** (since 26.6.0) tells whether the server's set writes, a read-only boolean:
+  `true` on a server started with `--set rw`, `false` on one serving `ro` (and wherever an
+  embedder states nothing: its `scriptWrites` option, absent `false`). It tells and bounds nothing
+  — the set bounds the tools, the operator's allow list the RFC modules —: a script with writing
+  actions reads it and refuses them where it is `false`, before any call, as the library's
+  `workaround/background-jobs.js` does.
 - **`console.log(...values)`** writes one line to the run's `log`: strings as they are, any other
   value as JSON (one JSON refuses, as `String(value)`), joined by spaces.
 

@@ -147,6 +147,8 @@ export interface TestMcpServerBaseOptions {
    * strategy asked, no embedder tools) where the registry carries none.
    */
   scriptRuns?: TestScriptRuns;
+  /** What `mcp.writes` tells a script run (BaseMcpServer's `scriptWrites`). Absent: `false`. */
+  scriptWrites?: boolean;
   /**
    * Not read since 26.5.1: a script run belongs to the long session that
    * started it — this instance's session —, never to a principal or a SAP
@@ -569,6 +571,9 @@ export class TestMcpServer extends BaseMcpServer {
               scope: options.scriptRuns.scope,
             },
           }),
+      ...(options.scriptWrites !== undefined && {
+        scriptWrites: options.scriptWrites,
+      }),
       ...(options.sapAnswerStrategy !== undefined && {
         sapAnswerStrategy: options.sapAnswerStrategy,
       }),

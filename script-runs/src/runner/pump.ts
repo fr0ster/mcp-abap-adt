@@ -46,6 +46,8 @@
  * can reach SAP, and the modules the operator allows. `mcp.temporaryObjects`
  * is the start's `{ allowed, package, prefix }`, frozen: whether the server
  * lets the run create temporary objects, where and under which names.
+ * `mcp.writes` is the start's boolean, read-only: whether the server's set
+ * writes (`ro`: `false`; absent: `false`).
  */
 
 import type { Deferred, QuickJS } from 'quickjs-wasi' with {
@@ -139,7 +141,14 @@ export class ScriptPump {
     argsText: string,
     rfcText = NO_RFC_TEXT,
     temporaryText = NO_TEMPORARY_TEXT,
+    writes = false,
   ): void {
+    // `mcp.writes`: whether the server's set writes, read-only.
+    const mcp = this.vm.global.getProp('mcp');
+    this.vm.defineProp(mcp, 'writes', writes ? this.vm.true : this.vm.false, {
+      enumerable: true,
+    });
+    mcp.dispose();
     // `mcp.rfc` and `mcp.temporaryObjects`: the start's statuses, each
     // parsed and frozen by the realm's own intrinsic before any script code
     // runs.

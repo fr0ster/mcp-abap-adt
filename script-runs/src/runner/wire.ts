@@ -78,6 +78,8 @@ export type ParentToChild =
       readonly rfc?: RfcStatus;
       /** What `mcp.temporaryObjects` tells the script; absent, none allowed. */
       readonly temporaryObjects?: TemporaryObjectsStatus;
+      /** What `mcp.writes` tells the script: whether the server's set writes; absent, `false`. */
+      readonly writes?: boolean;
     }
   | {
       readonly type: 'answer';
@@ -340,13 +342,14 @@ function isBound(value: unknown): value is number {
 export function readParentMessage(raw: unknown): ParentToChild | undefined {
   if (!isRecord(raw)) return undefined;
   if (raw.type === 'start') {
-    const { script, args, parallelCalls, rfc, temporaryObjects } = raw;
+    const { script, args, parallelCalls, rfc, temporaryObjects, writes } = raw;
     if (
       typeof script !== 'string' ||
       !isBound(parallelCalls) ||
       (rfc !== undefined && !isRfcStatus(rfc)) ||
       (temporaryObjects !== undefined &&
-        !isTemporaryObjectsStatus(temporaryObjects))
+        !isTemporaryObjectsStatus(temporaryObjects)) ||
+      (writes !== undefined && typeof writes !== 'boolean')
     ) {
       return undefined;
     }
@@ -357,6 +360,7 @@ export function readParentMessage(raw: unknown): ParentToChild | undefined {
       ...(args === undefined ? [] : ['args']),
       ...(rfc === undefined ? [] : ['rfc']),
       ...(temporaryObjects === undefined ? [] : ['temporaryObjects']),
+      ...(writes === undefined ? [] : ['writes']),
     ];
     if (!hasExactKeys(raw, keys)) return undefined;
     if (args !== undefined && !isJsonObject(args)) return undefined;
@@ -367,6 +371,7 @@ export function readParentMessage(raw: unknown): ParentToChild | undefined {
       parallelCalls,
       ...(rfc === undefined ? {} : { rfc }),
       ...(temporaryObjects === undefined ? {} : { temporaryObjects }),
+      ...(writes === undefined ? {} : { writes }),
     };
   }
   if (raw.type === 'rfc-answer') {

@@ -1658,8 +1658,8 @@ for (const set of SETS) {
 }
 
 for (const set of SETS) {
-  describe(`workaround/${set}/read-job-logs.js`, () => {
-    const code = () => codeOf(set, 'read-job-logs');
+  describe(`workaround/${set}/background-jobs.js`, () => {
+    const code = () => codeOf(set, 'background-jobs');
     const JOB = {
       JOBNAME: 'Z_JOB',
       JOBCOUNT: '12345678',
@@ -1770,7 +1770,7 @@ for (const set of SETS) {
       log: LINES,
     };
     const TEMSE_WORDS =
-      'its log lies in TemSe, outside the job log tables (TBTCJOBLOG0 to 9) this read takes; the way to it is BAPI_XBP_JOB_JOBLOG_READ over RFC (the XBP interface; on a system without the default XBP logon, BAPI_XMI_LOGON first)';
+      'its log lies in TemSe, outside the job log tables (TBTCJOBLOG0 to 9) read here; the way to it is this action over RFC, with BAPI_XBP_JOB_JOBLOG_READ on the allow list (the XBP interface; on a system without the default XBP logon, BAPI_XMI_LOGON too)';
 
     /** The rows of each table the SQL read is asked for, by the table the statement names. */
     function tables(
@@ -1804,9 +1804,15 @@ for (const set of SETS) {
         outputs: {},
       }));
       const answer = objectOf(
-        await runStored(code(), { name: 'ZBENCH_BTCTEST' }, server, undefined, {
-          rfc,
-        }),
+        await runStored(
+          code(),
+          { action: 'log', name: 'ZBENCH_BTCTEST' },
+          server,
+          undefined,
+          {
+            rfc,
+          },
+        ),
       );
       assert.deepEqual(answer.jobs, [IN_TABLE_ANSWERED]);
       assert.equal(answer.route, 'sql');
@@ -1865,7 +1871,11 @@ for (const set of SETS) {
         }),
       );
       const answer = objectOf(
-        await runStored(code(), { name: 'ZBENCH_BTCTEST' }, server),
+        await runStored(
+          code(),
+          { action: 'log', name: 'ZBENCH_BTCTEST' },
+          server,
+        ),
       );
       const time = '2026-12-21 21:59:46';
       assert.deepEqual(objectsOf(answer.jobs)[0]?.log, [
@@ -1906,7 +1916,7 @@ for (const set of SETS) {
       const answer = objectOf(
         await runStored(
           code(),
-          { name: 'Z_J*', from: '2026-12-14', status: 'fa' },
+          { action: 'log', name: 'Z_J*', from: '2026-12-14', status: 'fa' },
           server,
         ),
       );
@@ -1951,7 +1961,13 @@ for (const set of SETS) {
         outputs: { RETURN: { TYPE: '' }, JOB_PROTOCOL_NEW: [] },
       }));
       const answer = objectOf(
-        await runStored(code(), { name: 'Z*' }, server, undefined, { rfc }),
+        await runStored(
+          code(),
+          { action: 'log', name: 'Z*' },
+          server,
+          undefined,
+          { rfc },
+        ),
       );
       assert.deepEqual(answer.jobs, [
         IN_TABLE_ANSWERED,
@@ -1968,14 +1984,20 @@ for (const set of SETS) {
         { name: 'Z_JOB', count: '12345678' },
       ];
       const server = new WorkaroundServer(set, undefined, '', () => [JOB]);
-      const found = objectOf(await runStored(code(), { jobs }, server));
+      const found = objectOf(
+        await runStored(code(), { action: 'log', jobs }, server),
+      );
       assert.deepEqual(found.jobs, [
         { ...ANSWERED, ...TRIVIAL },
         { name: 'ZGONE', count: '00000001', missing: 'no such job' },
       ]);
       const none = new WorkaroundServer(set, undefined, '', () => []);
       const gone = objectOf(
-        await runStored(code(), { jobs: jobs.slice(0, 1), user: 'dev' }, none),
+        await runStored(
+          code(),
+          { action: 'log', jobs: jobs.slice(0, 1), user: 'dev' },
+          none,
+        ),
       );
       assert.deepEqual(gone.jobs, [
         {
@@ -1988,7 +2010,13 @@ for (const set of SETS) {
 
     it('a job log table the SQL read refuses leaves its jobs missing with the words; a table holding no line of a job says so; T100 refused leaves each text unread with the words', async () => {
       const answerOf = async (server: WorkaroundServer) =>
-        objectOf(await runStored(code(), { name: 'ZBENCH_BTCTEST' }, server));
+        objectOf(
+          await runStored(
+            code(),
+            { action: 'log', name: 'ZBENCH_BTCTEST' },
+            server,
+          ),
+        );
       const onlyJobs = new ReplyingServer(set, '', (statement) =>
         statement.includes('FROM tbtco')
           ? ok({ rows: [IN_TABLE], total_rows: 1 })
@@ -2039,7 +2067,13 @@ for (const set of SETS) {
         outputs: {},
       }));
       await assert.rejects(
-        runStored(code(), { name: 'Z_JOB*' }, server, undefined, { rfc }),
+        runStored(
+          code(),
+          { action: 'log', name: 'Z_JOB*' },
+          server,
+          undefined,
+          { rfc },
+        ),
         (error: Error) =>
           error.message.includes('--enable-data-tools') &&
           error.message.includes('the jobs (TBTCO)'),
@@ -2077,7 +2111,11 @@ for (const set of SETS) {
     it('a broad read is stored job by job: each job a resource of its own, the index lists them in order; a job the store refuses alone is named with its words, the rest stored', async () => {
       const server = new BoundedStoreServer(set, '', manyJobs(3, 3000), 2000);
       const answer = objectOf(
-        await runScript(code(), { name: 'Z_JOB', from: '2026-12-14' }, server),
+        await runScript(
+          code(),
+          { action: 'log', name: 'Z_JOB', from: '2026-12-14' },
+          server,
+        ),
       );
       assert.deepEqual(answer.counts, { jobs: 3 });
       assert.equal(answer.stored, 2);
@@ -2088,7 +2126,7 @@ for (const set of SETS) {
       const parts = objectsOf(answer.resources);
       assert.equal(parts.length, 1);
       const index = objectOf(storedJson(server, parts[0]?.uri));
-      assert.equal(index.script, 'read-job-logs');
+      assert.equal(index.script, 'background-jobs');
       assert.equal(index.route, 'sql');
       const units = objectsOf(index.units);
       assert.deepEqual(
@@ -2121,7 +2159,7 @@ for (const set of SETS) {
       );
       assert.ok(
         described.includes(
-          'read-job-logs / job Z_JOB 00000001, finished, started 2026-12-14 10:10:10: 1 log lines',
+          'background-jobs / job Z_JOB 00000001, finished, started 2026-12-14 10:10:10: 1 log lines',
         ),
       );
     });
@@ -2129,7 +2167,7 @@ for (const set of SETS) {
     it('an index the store refuses whole is stored in halves until each part is taken: every part listed, the jobs in order', async () => {
       const server = new BoundedStoreServer(set, '', manyJobs(8, 10), 900);
       const answer = objectOf(
-        await runScript(code(), { name: 'Z_JOB' }, server),
+        await runScript(code(), { action: 'log', name: 'Z_JOB' }, server),
       );
       assert.equal(answer.stored, 8);
       assert.equal(answer.refused, undefined);
@@ -2147,7 +2185,7 @@ for (const set of SETS) {
         expected = Number(index.last) + 1;
         assert.equal(
           part.holds,
-          `the index of read-job-logs's result, units ${index.first} to ${index.last}: each unit with what it holds and the URI of its resource, or why the store refused it`,
+          `the index of background-jobs's result, units ${index.first} to ${index.last}: each unit with what it holds and the URI of its resource, or why the store refused it`,
         );
       }
       assert.equal(expected, 9);
@@ -2167,7 +2205,7 @@ for (const set of SETS) {
         true,
       );
       await assert.rejects(
-        runScript(code(), { name: 'Z_JOB' }, server),
+        runScript(code(), { action: 'log', name: 'Z_JOB' }, server),
         /WriteResource: .*resource_store_unavailable/,
       );
     });
@@ -2175,10 +2213,21 @@ for (const set of SETS) {
     it('no job found answers none; what it cannot take is refused before any call', async () => {
       const none = new WorkaroundServer(set, undefined, '', () => []);
       assert.deepEqual(
-        answerObject(await runStored(code(), { name: 'ZNONE*' }, none)),
-        { jobs: [], route: 'sql' },
+        answerObject(
+          await runStored(code(), { action: 'log', name: 'ZNONE*' }, none),
+        ),
+        { jobs: [], route: 'sql', action: 'log' },
       );
       const refusals: Array<[JsonObject, RegExp]> = [
+        [{ action: 'run' }, /action must be one of list, log, read/],
+        [{ action: 'status' }, /status: give jobs/],
+        [{ action: 'read', name: 'Z' }, /read: count must be/],
+        [{ action: 'spool', name: 'Z', count: '12345678' }, /spool: give step/],
+        [{ action: 'create', name: 'Z' }, /create: give program/],
+        [
+          { action: 'start', name: 'Z', count: '12345678', when: 'now' },
+          /when must be immediately or asap/,
+        ],
         [{}, /give jobs or name/],
         [
           { name: 'Z', jobs: [{ name: 'Z', count: '12345678' }] },
@@ -2191,9 +2240,691 @@ for (const set of SETS) {
       ];
       for (const [args, words] of refusals) {
         const server = new WorkaroundServer(set, undefined, '', () => []);
-        await assert.rejects(runStored(code(), args, server), words);
+        await assert.rejects(
+          runStored(code(), { action: 'log', ...args }, server),
+          words,
+        );
         assert.deepEqual(server.calls, []);
       }
+    });
+
+    // ---- over RFC: the XBP interface ----
+
+    const XBP_ALL = [
+      'BAPI_XBP_JOB_SELECT',
+      'BAPI_XBP_JOB_JOBLOG_READ',
+      'BAPI_XBP_JOB_READ',
+      'BAPI_XBP_JOB_STATUS_GET',
+      'BAPI_XBP_JOB_SPOOLLIST_READ_20',
+      'BAPI_XBP_JOB_OPEN',
+      'BAPI_XBP_JOB_ADD_ABAP_STEP',
+      'BAPI_XBP_JOB_CLOSE',
+      'BAPI_XBP_JOB_START_IMMEDIATELY',
+      'BAPI_XBP_JOB_START_ASAP',
+      'BAPI_XBP_JOB_ABORT',
+      'BAPI_XBP_DESCHEDULE_JOB',
+      'BAPI_XBP_JOB_DELETE',
+      'BAPI_XBP_JOB_COPY',
+    ];
+    const LOGONS = ['BAPI_XMI_LOGON', 'BAPI_XMI_LOGOFF'];
+    const OK = { RETURN: { TYPE: '', ID: '', NUMBER: '000', MESSAGE: '' } };
+    const SAP_SAYS = (id: string, number: string, message: string) => ({
+      RETURN: { TYPE: 'E', ID: id, NUMBER: number, MESSAGE: message },
+    });
+    const NOT_LOGGED_ON = SAP_SAYS(
+      'XM',
+      '028',
+      'Not logged on in interface XBP (function BAPI_XBP_JOB_STATUS_GET)',
+    );
+    const USER = { EXTERNAL_USER_NAME: 'MCP-ABAP-ADT' };
+    /** A job's header as BAPI_XBP_JOB_SELECT answers it in JOB_HEAD (BAPIXMJOB); SELECTED_JOBS holds its name and count alone. */
+    const SELECTED = {
+      JOBNAME: 'Z_JOB',
+      JOBCOUNT: '12345678',
+      STATUS: 'F',
+      STRTDATE: '20261214',
+      STRTTIME: '101010',
+      ENDDATE: '20261214',
+      ENDTIME: '101011',
+      SDLUNAME: 'DEV',
+      AUTHCKMAN: '100',
+    };
+    /** A log line as BAPI_XBP_JOB_JOBLOG_READ answers it (TBTC5): SAP's text built. */
+    const PROTOCOL = {
+      ENTERDATE: '20261221',
+      ENTERTIME: '215946',
+      MSGID: '00',
+      MSGNO: '516',
+      MSGTYPE: 'S',
+      MSGV1: 'Z_JOB',
+      MSGV2: '12345678',
+      TEXT: 'Job Z_JOB 12345678 started',
+    };
+
+    /** The calls of `rfc`, each its module. */
+    const modulesOf = (rfc: FakeRfc) => rfc.calls.map((call) => call.module);
+
+    it('route rfc: list selects with BAPI_XBP_JOB_SELECT by pattern, dates, user and status, as the external user; no SQL read', async () => {
+      const server = new WorkaroundServer(set, undefined, '', () => [JOB]);
+      const rfc = fakeRfc(XBP_ALL, () => ({
+        outputs: {
+          ...OK,
+          SELECTED_JOBS: [
+            { JOBNAME: 'Z_JOB', JOBCOUNT: '12345678' },
+            { JOBNAME: 'ZXJOB', JOBCOUNT: '12345678' },
+          ],
+          JOB_HEAD: [SELECTED, { ...SELECTED, JOBNAME: 'ZXJOB' }],
+        },
+      }));
+      const answer = objectOf(
+        await runStored(
+          code(),
+          {
+            action: 'list',
+            name: 'Z_J*',
+            from: '2026-12-14',
+            to: '2026-12-15',
+            user: 'dev',
+            status: 'fa',
+          },
+          server,
+          undefined,
+          { rfc },
+        ),
+      );
+      assert.deepEqual(answer.jobs, [ANSWERED]);
+      assert.equal(answer.route, 'rfc');
+      assert.equal(answer.action, 'list');
+      assert.deepEqual(rfc.calls, [
+        {
+          module: 'BAPI_XBP_JOB_SELECT',
+          parameters: {
+            ...USER,
+            JOB_SELECT_PARAM: {
+              JOBNAME: 'Z_J*',
+              JOBCOUNT: '*',
+              USERNAME: 'DEV',
+              FROM_DATE: '20261214',
+              TO_DATE: '20261215',
+              PRELIM: '',
+              SCHEDUL: '',
+              READY: '',
+              RUNNING: '',
+              FINISHED: 'X',
+              ABORTED: 'X',
+            },
+          },
+        },
+      ]);
+      assert.deepEqual(calledTools(server), []);
+    });
+
+    it('route sql: list without the XBP module reads TBTCO alone, no log', async () => {
+      const server = new WorkaroundServer(
+        set,
+        undefined,
+        '',
+        tables({ tbtco: [IN_TABLE] }),
+      );
+      const rfc = fakeRfc(['BAPI_XBP_JOB_JOBLOG_READ'], () => ({
+        outputs: OK,
+      }));
+      const answer = objectOf(
+        await runStored(
+          code(),
+          { action: 'list', name: 'ZBENCH*' },
+          server,
+          undefined,
+          { rfc },
+        ),
+      );
+      assert.deepEqual(answer.jobs, [
+        { ...ANSWERED, name: 'ZBENCH_BTCTEST', count: '21594500' },
+      ]);
+      assert.equal(answer.route, 'sql');
+      assert.ok(server.statements.every((each) => each.includes('FROM tbtco')));
+      assert.deepEqual(rfc.calls, []);
+    });
+
+    it('route rfc: log reads each named job with BAPI_XBP_JOB_JOBLOG_READ, TemSe or not, SAP texts as given; a refused log is missing with SAP words', async () => {
+      const server = new WorkaroundServer(set, undefined, '', () => []);
+      const rfc = fakeRfc(
+        ['BAPI_XBP_JOB_JOBLOG_READ'],
+        (_module, parameters) => ({
+          outputs:
+            parameters.JOBNAME === 'Z_JOB'
+              ? {
+                  ...OK,
+                  JOB_PROTOCOL_NEW: [
+                    PROTOCOL,
+                    { ...PROTOCOL, MSGID: '', MSGTYPE: '', TEXT: '' },
+                  ],
+                }
+              : SAP_SAYS('XM', '033', 'Job ZGONE 00000001 does not exist'),
+        }),
+      );
+      const jobs = [
+        { name: 'Z_JOB', count: '12345678' },
+        { name: 'ZGONE', count: '00000001' },
+      ];
+      const answer = objectOf(
+        await runStored(code(), { action: 'log', jobs }, server, undefined, {
+          rfc,
+        }),
+      );
+      const time = '2026-12-21 21:59:46';
+      assert.deepEqual(answer.jobs, [
+        {
+          name: 'Z_JOB',
+          count: '12345678',
+          log: [
+            {
+              time,
+              type: 'S',
+              message: '00/516',
+              text: 'Job Z_JOB 12345678 started',
+            },
+            {
+              time,
+              type: '',
+              message: '',
+              text: '',
+              variables: ['Z_JOB', '12345678', '', ''],
+              blank:
+                'the line names no message (no message class or type), as SAP answers it',
+            },
+          ],
+        },
+        {
+          name: 'ZGONE',
+          count: '00000001',
+          missing:
+            'BAPI_XBP_JOB_JOBLOG_READ: Job ZGONE 00000001 does not exist (XM/033)',
+        },
+      ]);
+      assert.equal(answer.route, 'rfc');
+      assert.equal(answer.language, undefined);
+      assert.deepEqual(
+        rfc.calls.map((call) => call.parameters),
+        [
+          { ...USER, JOBNAME: 'Z_JOB', JOBCOUNT: '12345678', PROT_NEW: 'X' },
+          { ...USER, JOBNAME: 'ZGONE', JOBCOUNT: '00000001', PROT_NEW: 'X' },
+        ],
+      );
+      assert.deepEqual(calledTools(server), []);
+    });
+
+    it('route rfc: log by pattern selects first, then reads each log', async () => {
+      const server = new WorkaroundServer(set, undefined, '', () => []);
+      const rfc = fakeRfc(
+        ['BAPI_XBP_JOB_SELECT', 'BAPI_XBP_JOB_JOBLOG_READ'],
+        (module) => ({
+          outputs:
+            module === 'BAPI_XBP_JOB_SELECT'
+              ? {
+                  ...OK,
+                  SELECTED_JOBS: [{ JOBNAME: 'Z_JOB', JOBCOUNT: '12345678' }],
+                  JOB_HEAD: [SELECTED],
+                }
+              : { ...OK, JOB_PROTOCOL_NEW: [PROTOCOL] },
+        }),
+      );
+      const answer = objectOf(
+        await runStored(
+          code(),
+          { action: 'log', name: 'Z_JOB' },
+          server,
+          undefined,
+          { rfc },
+        ),
+      );
+      assert.deepEqual(objectsOf(answer.jobs)[0]?.name, 'Z_JOB');
+      assert.equal(objectsOf(objectsOf(answer.jobs)[0]?.log).length, 1);
+      assert.deepEqual(modulesOf(rfc), [
+        'BAPI_XBP_JOB_SELECT',
+        'BAPI_XBP_JOB_JOBLOG_READ',
+      ]);
+    });
+
+    it('a selection SAP answers with no job is no job; one asked for by name and count is missing', async () => {
+      const server = new WorkaroundServer(set, undefined, '', () => []);
+      const rfc = fakeRfc(['BAPI_XBP_JOB_SELECT'], () => ({
+        outputs: {
+          ...SAP_SAYS('XM', '001', 'No jobs found'),
+          SELECTED_JOBS: [],
+          JOB_HEAD: [],
+        },
+      }));
+      const listed = objectOf(
+        await runStored(
+          code(),
+          { action: 'list', jobs: [{ name: 'ZGONE', count: '00000001' }] },
+          server,
+          undefined,
+          { rfc },
+        ),
+      );
+      assert.deepEqual(listed.jobs, [
+        { name: 'ZGONE', count: '00000001', missing: 'no such job' },
+      ]);
+    });
+
+    it('XM/028 with BAPI_XMI_LOGON allowed: the run logs on to XBP 3.0 once, repeats the call, and logs off at its end', async () => {
+      const server = new WorkaroundServer(set, undefined, '', () => []);
+      let loggedOn = false;
+      const rfc = fakeRfc([...XBP_ALL, ...LOGONS], (module) => {
+        if (module === 'BAPI_XMI_LOGON') {
+          loggedOn = true;
+          return { outputs: { ...OK, SESSIONID: 'S1' } };
+        }
+        if (module === 'BAPI_XMI_LOGOFF') return { outputs: OK };
+        return { outputs: loggedOn ? { ...OK, STATUS: 'F' } : NOT_LOGGED_ON };
+      });
+      const jobs = [
+        { name: 'Z_JOB', count: '12345678' },
+        { name: 'Z_TWO', count: '00000002' },
+      ];
+      const answer = objectOf(
+        await runScript(code(), { action: 'status', jobs }, server, undefined, {
+          rfc,
+        }),
+      );
+      assert.equal(
+        answer.logon,
+        'logged on to XBP 3.0 (BAPI_XMI_LOGON) and off (BAPI_XMI_LOGOFF)',
+      );
+      assert.deepEqual(rebuilt(server, answer), {
+        action: 'status',
+        route: 'rfc',
+        jobs: jobs.map((job) => ({ ...job, status: 'finished' })),
+      });
+      assert.deepEqual(modulesOf(rfc), [
+        'BAPI_XBP_JOB_STATUS_GET',
+        'BAPI_XMI_LOGON',
+        'BAPI_XBP_JOB_STATUS_GET',
+        'BAPI_XBP_JOB_STATUS_GET',
+        'BAPI_XMI_LOGOFF',
+      ]);
+      assert.deepEqual(rfc.calls[1]?.parameters, {
+        EXTCOMPANY: 'MCP-ABAP-ADT',
+        EXTPRODUCT: 'MCP-ABAP-ADT',
+        INTERFACE: 'XBP',
+        VERSION: '3.0',
+      });
+      assert.deepEqual(rfc.calls[4]?.parameters, { INTERFACE: 'XBP' });
+    });
+
+    it('XM/028 without BAPI_XMI_LOGON allowed is the error, naming it; a refused logon is the error with its words', async () => {
+      const server = new WorkaroundServer(set, undefined, '', () => []);
+      const without = fakeRfc(XBP_ALL, () => ({ outputs: NOT_LOGGED_ON }));
+      await assert.rejects(
+        runScript(
+          code(),
+          { action: 'status', jobs: [{ name: 'Z_JOB', count: '12345678' }] },
+          server,
+          undefined,
+          { rfc: without },
+        ),
+        (error: Error) =>
+          error.message.includes('(XM/028)') &&
+          error.message.includes('BAPI_XMI_LOGON is not on the allow list'),
+      );
+      assert.deepEqual(modulesOf(without), ['BAPI_XBP_JOB_STATUS_GET']);
+      const refusedLogon = fakeRfc([...XBP_ALL, ...LOGONS], (module) => ({
+        outputs:
+          module === 'BAPI_XMI_LOGON'
+            ? SAP_SAYS('XM', '014', 'No authorization for XMI logon')
+            : NOT_LOGGED_ON,
+      }));
+      await assert.rejects(
+        runScript(
+          code(),
+          { action: 'read', name: 'Z_JOB', count: '12345678' },
+          server,
+          undefined,
+          { rfc: refusedLogon },
+        ),
+        (error: Error) =>
+          error.message.includes(
+            'BAPI_XMI_LOGON refused it: No authorization for XMI logon (XM/014)',
+          ) && error.message.includes('nothing was done'),
+      );
+      assert.deepEqual(modulesOf(refusedLogon), [
+        'BAPI_XBP_JOB_READ',
+        'BAPI_XMI_LOGON',
+      ]);
+    });
+
+    it('read answers the header and the steps as SAP gives them, their empty fields left out', async () => {
+      const server = new WorkaroundServer(set, undefined, '', () => []);
+      const rfc = fakeRfc(XBP_ALL, () => ({
+        outputs: {
+          ...OK,
+          JOBHEAD: {
+            JOBNAME: 'Z_JOB  ',
+            JOBCOUNT: '12345678',
+            STATUS: 'F',
+            JOBCLASS: '',
+            PRDMINS: 0,
+          },
+          STEPS: [{ PROGRAM: 'BTCTEST', PARAMETER: '', AUTHCKNAM: 'DEV' }],
+        },
+      }));
+      const answer = objectOf(
+        await runStored(
+          code(),
+          { action: 'read', name: 'Z_JOB', count: '12345678' },
+          server,
+          undefined,
+          { rfc },
+        ),
+      );
+      assert.deepEqual(answer, {
+        action: 'read',
+        route: 'rfc',
+        definition: {
+          name: 'Z_JOB',
+          count: '12345678',
+          header: { JOBNAME: 'Z_JOB', JOBCOUNT: '12345678', STATUS: 'F' },
+          steps: [{ PROGRAM: 'BTCTEST', AUTHCKNAM: 'DEV' }],
+        },
+      });
+      assert.deepEqual(rfc.calls[0]?.parameters, {
+        ...USER,
+        JOBNAME: 'Z_JOB',
+        JOBCOUNT: '12345678',
+      });
+    });
+
+    it('spool reads the plain list of one step, stored as one unit', async () => {
+      const server = new WorkaroundServer(set, undefined, '', () => []);
+      const rfc = fakeRfc(XBP_ALL, () => ({
+        outputs: {
+          ...OK,
+          SPOOL_LIST_PLAIN: [{ LINE: 'first   ' }, { LINE: 'second' }],
+        },
+      }));
+      const answer = objectOf(
+        await runStored(
+          code(),
+          {
+            action: 'spool',
+            name: 'Z_JOB',
+            count: '12345678',
+            step: 1,
+            first_page: 2,
+          },
+          server,
+          undefined,
+          { rfc },
+        ),
+      );
+      assert.deepEqual(answer.spool, {
+        name: 'Z_JOB',
+        count: '12345678',
+        step: 1,
+        lines: ['first', 'second'],
+      });
+      assert.deepEqual(rfc.calls[0]?.parameters, {
+        ...USER,
+        JOBNAME: 'Z_JOB',
+        JOBCOUNT: '12345678',
+        STEP_NUMBER: 1,
+        PLAIN: 'X',
+        FIRST_PAGE: 2,
+      });
+    });
+
+    it('a writing action on an ro server (mcp.writes false) is refused before any call, naming the set', async () => {
+      const writing: JsonObject[] = [
+        { action: 'create', name: 'ZBENCH_XBP', program: 'BTCTEST' },
+        { action: 'start', name: 'Z_JOB', count: '12345678', when: 'asap' },
+        { action: 'abort', name: 'Z_JOB', count: '12345678' },
+        { action: 'deschedule', name: 'Z_JOB', count: '12345678' },
+        { action: 'delete', name: 'Z_JOB', count: '12345678' },
+        { action: 'copy', name: 'Z_JOB', count: '12345678' },
+      ];
+      for (const args of writing) {
+        const server = new WorkaroundServer(set, undefined, '', () => []);
+        const rfc = fakeRfc([...XBP_ALL, ...LOGONS], () => ({ outputs: OK }));
+        await assert.rejects(
+          runScript(code(), args, server, undefined, { rfc, writes: false }),
+          (error: Error) =>
+            error.message.includes(
+              `: ${String(args.action)} writes, and this server's set does not`,
+            ) &&
+            error.message.includes('--set rw') &&
+            error.message.includes('nothing was done'),
+        );
+        assert.deepEqual(rfc.calls, []);
+        assert.deepEqual(server.calls, []);
+      }
+    });
+
+    it('without RFC an action other than list and log says what it lacks, and calls nothing', async () => {
+      for (const args of [
+        { action: 'read', name: 'Z_JOB', count: '12345678' },
+        { action: 'status', jobs: [{ name: 'Z_JOB', count: '12345678' }] },
+        { action: 'delete', name: 'Z_JOB', count: '12345678' },
+      ] as JsonObject[]) {
+        const server = new WorkaroundServer(set, undefined, '', () => [JOB]);
+        await assert.rejects(
+          runScript(code(), args, server, undefined, { writes: true }),
+          (error: Error) =>
+            error.message.includes('over RFC') &&
+            error.message.includes(`${String(args.action)} has no other way`),
+        );
+        assert.deepEqual(server.calls, []);
+      }
+    });
+
+    it('create opens the job, adds its ABAP step and closes it, in order, as asked', async () => {
+      const server = new WorkaroundServer(set, undefined, '', () => []);
+      const rfc = fakeRfc(XBP_ALL, (module) => ({
+        outputs:
+          module === 'BAPI_XBP_JOB_OPEN'
+            ? { ...OK, JOBCOUNT: '22000001' }
+            : module === 'BAPI_XBP_JOB_ADD_ABAP_STEP'
+              ? { ...OK, STEP_NUMBER: 1 }
+              : OK,
+      }));
+      const answer = objectOf(
+        await runStored(
+          code(),
+          {
+            action: 'create',
+            name: 'ZBENCH_XBP_1',
+            program: 'btctest',
+            variant: 'v1',
+            user: 'dev',
+            language: 'e',
+            job_class: 'C',
+            target_server: 'host_NPL_00',
+          },
+          server,
+          undefined,
+          { rfc, writes: true },
+        ),
+      );
+      assert.deepEqual(answer, {
+        action: 'create',
+        route: 'rfc',
+        job: { name: 'ZBENCH_XBP_1', count: '22000001' },
+        step: 1,
+        done: 'created, scheduled: it runs once started',
+      });
+      const job = { JOBNAME: 'ZBENCH_XBP_1', JOBCOUNT: '22000001' };
+      assert.deepEqual(rfc.calls, [
+        {
+          module: 'BAPI_XBP_JOB_OPEN',
+          parameters: { ...USER, JOBNAME: 'ZBENCH_XBP_1', JOBCLASS: 'C' },
+        },
+        {
+          module: 'BAPI_XBP_JOB_ADD_ABAP_STEP',
+          parameters: {
+            ...USER,
+            ...job,
+            ABAP_PROGRAM_NAME: 'BTCTEST',
+            ABAP_VARIANT_NAME: 'V1',
+            SAP_USER_NAME: 'DEV',
+            LANGUAGE: 'E',
+          },
+        },
+        {
+          module: 'BAPI_XBP_JOB_CLOSE',
+          parameters: { ...USER, ...job, TARGET_SERVER: 'host_NPL_00' },
+        },
+      ]);
+    });
+
+    it('create: a refused step deletes the job half made and says so; without the delete allowed it says the job is left', async () => {
+      const refusing = (modules: string[]) =>
+        fakeRfc(modules, (module) => ({
+          outputs:
+            module === 'BAPI_XBP_JOB_OPEN'
+              ? { ...OK, JOBCOUNT: '22000001' }
+              : module === 'BAPI_XBP_JOB_ADD_ABAP_STEP'
+                ? SAP_SAYS('XM', '045', 'Program ZNONE does not exist')
+                : OK,
+        }));
+      const args = { action: 'create', name: 'ZBENCH_XBP_1', program: 'ZNONE' };
+      const server = new WorkaroundServer(set, undefined, '', () => []);
+      const deleting = refusing(XBP_ALL);
+      await assert.rejects(
+        runScript(code(), args, server, undefined, {
+          rfc: deleting,
+          writes: true,
+        }),
+        (error: Error) =>
+          error.message.endsWith(
+            ': BAPI_XBP_JOB_ADD_ABAP_STEP: Program ZNONE does not exist (XM/045); the job ZBENCH_XBP_1 22000001 it opened was deleted again',
+          ),
+      );
+      assert.deepEqual(modulesOf(deleting), [
+        'BAPI_XBP_JOB_OPEN',
+        'BAPI_XBP_JOB_ADD_ABAP_STEP',
+        'BAPI_XBP_JOB_DELETE',
+      ]);
+      assert.deepEqual(deleting.calls[2]?.parameters, {
+        ...USER,
+        JOBNAME: 'ZBENCH_XBP_1',
+        JOBCOUNT: '22000001',
+      });
+      const left = refusing(
+        XBP_ALL.filter((module) => module !== 'BAPI_XBP_JOB_DELETE'),
+      );
+      await assert.rejects(
+        runScript(code(), args, server, undefined, { rfc: left, writes: true }),
+        (error: Error) =>
+          error.message.includes('it opened is left') &&
+          error.message.includes(
+            'BAPI_XBP_JOB_DELETE is not on the allow list',
+          ),
+      );
+      assert.deepEqual(modulesOf(left), [
+        'BAPI_XBP_JOB_OPEN',
+        'BAPI_XBP_JOB_ADD_ABAP_STEP',
+      ]);
+    });
+
+    it('start, abort, deschedule, delete and copy call their module with the job; SAP refusing fails the run with its message', async () => {
+      const cases: ReadonlyArray<
+        readonly [JsonObject, string, JsonObject, JsonObject]
+      > = [
+        [
+          { action: 'start', when: 'immediately' },
+          'BAPI_XBP_JOB_START_IMMEDIATELY',
+          { TARGET_SERVER: '' },
+          { done: 'started at once' },
+        ],
+        [
+          { action: 'start', when: 'asap', target_server: 'host_NPL_00' },
+          'BAPI_XBP_JOB_START_ASAP',
+          { TARGET_SERVER: 'host_NPL_00' },
+          { done: 'started as soon as possible' },
+        ],
+        [{ action: 'abort' }, 'BAPI_XBP_JOB_ABORT', {}, { done: 'cancelled' }],
+        [
+          { action: 'deschedule' },
+          'BAPI_XBP_DESCHEDULE_JOB',
+          {},
+          { done: 'descheduled: released no more, it waits as scheduled' },
+        ],
+        [
+          { action: 'delete' },
+          'BAPI_XBP_JOB_DELETE',
+          {},
+          { done: 'deleted, with its log' },
+        ],
+      ];
+      const job = { name: 'Z_JOB', count: '12345678' };
+      for (const [extra, module, parameters, said] of cases) {
+        const server = new WorkaroundServer(set, undefined, '', () => []);
+        const rfc = fakeRfc(XBP_ALL, () => ({ outputs: OK }));
+        const answer = objectOf(
+          await runStored(code(), { ...job, ...extra }, server, undefined, {
+            rfc,
+            writes: true,
+          }),
+        );
+        assert.deepEqual(answer, {
+          action: extra.action,
+          route: 'rfc',
+          job,
+          ...said,
+        });
+        assert.deepEqual(rfc.calls, [
+          {
+            module,
+            parameters: {
+              ...USER,
+              JOBNAME: 'Z_JOB',
+              JOBCOUNT: '12345678',
+              ...parameters,
+            },
+          },
+        ]);
+      }
+      const server = new WorkaroundServer(set, undefined, '', () => []);
+      const copying = fakeRfc(XBP_ALL, () => ({
+        outputs: { ...OK, TARGET_JOBCOUNT: '22000002' },
+      }));
+      const copied = objectOf(
+        await runStored(
+          code(),
+          { ...job, action: 'copy', target_name: 'ZBENCH_COPY', step: 1 },
+          server,
+          undefined,
+          { rfc: copying, writes: true },
+        ),
+      );
+      assert.deepEqual(copied, {
+        action: 'copy',
+        route: 'rfc',
+        job,
+        copy: { name: 'ZBENCH_COPY', count: '22000002' },
+        done: 'copied as job ZBENCH_COPY 22000002, scheduled',
+      });
+      assert.deepEqual(copying.calls[0]?.parameters, {
+        ...USER,
+        SOURCE_JOBNAME: 'Z_JOB',
+        SOURCE_JOBCOUNT: '12345678',
+        TARGET_JOBNAME: 'ZBENCH_COPY',
+        STEP_NUMBER: 1,
+      });
+      const refusing = fakeRfc(XBP_ALL, () => ({
+        outputs: SAP_SAYS('XM', '055', 'Job Z_JOB is not active'),
+      }));
+      await assert.rejects(
+        runScript(code(), { ...job, action: 'abort' }, server, undefined, {
+          rfc: refusing,
+          writes: true,
+        }),
+        (error: Error) =>
+          error.message.endsWith(
+            ': BAPI_XBP_JOB_ABORT: Job Z_JOB is not active (XM/055)',
+          ),
+      );
     });
   });
 }
@@ -3247,13 +3978,13 @@ for (const set of SETS) {
       rowsOf: (statement: string) => JsonObject[],
     ) => new WorkaroundServer(set, undefined, output, rowsOf, {}, 2);
 
-    it('read-job-logs and read-application-logs: what is asked for twice is selected once', async () => {
+    it('background-jobs and read-application-logs: what is asked for twice is selected once', async () => {
       const jobs = new WorkaroundServer(set, undefined, '', () => []);
       const job = { name: 'Z_JOB', count: '12345678' };
       const gone = objectOf(
         await runStored(
-          codeOf(set, 'read-job-logs'),
-          { jobs: [job, { ...job }] },
+          codeOf(set, 'background-jobs'),
+          { action: 'log', jobs: [job, { ...job }] },
           jobs,
         ),
       );
@@ -3518,7 +4249,7 @@ for (const set of SETS) {
       assert.deepEqual(answer.incomplete, [said]);
     });
 
-    it('read-job-logs: jobs fewer than SAP counts are said as incomplete, and one asked for is not said to be none', async () => {
+    it('background-jobs: jobs fewer than SAP counts are said as incomplete, and one asked for is not said to be none', async () => {
       const server = short('', () =>
         numberedRows(5, 'JOBCOUNT', 8, {
           JOBNAME: 'Z_JOB',
@@ -3528,8 +4259,8 @@ for (const set of SETS) {
       );
       const answer = objectOf(
         await runStored(
-          codeOf(set, 'read-job-logs'),
-          { jobs: [{ name: 'ZGONE', count: '00000009' }] },
+          codeOf(set, 'background-jobs'),
+          { action: 'log', jobs: [{ name: 'ZGONE', count: '00000009' }] },
           server,
         ),
       );
@@ -3629,7 +4360,10 @@ for (const set of SETS) {
           'read-documentation',
           { language: 'E', documents: [{ id: 'DE', object: 'ZX' }] },
         ],
-        ['read-job-logs', { jobs: [{ name: 'Z_JOB', count: '12345678' }] }],
+        [
+          'background-jobs',
+          { action: 'log', jobs: [{ name: 'Z_JOB', count: '12345678' }] },
+        ],
         [
           'read-sapscript-texts',
           { texts: [{ object: 'TEXT', name: 'Z*', id: 'ST' }] },
@@ -3838,8 +4572,8 @@ for (const set of SETS) {
             listOf(objectsOf(answer.documents)[0] ?? {}, 'lines').length > 0,
         ],
         [
-          'read-job-logs',
-          { jobs: [{ name: 'Z_JOB', count: '12345678' }] },
+          'background-jobs',
+          { action: 'log', jobs: [{ name: 'Z_JOB', count: '12345678' }] },
           { JOBNAME: 'Z_JOB', JOBCOUNT: '12345678', STATUS: 'F' },
           'RJL:J0;0\nRJL:END',
           (answer) => objectsOf(answer.jobs)[0]?.status !== undefined,

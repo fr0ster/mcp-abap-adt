@@ -62,10 +62,15 @@ export type FakeRfc = {
   ) => { outputs: JsonObject } | { error: JsonObject };
 };
 
-/** Where a script runs beside its fake server: the permission (default on) and an RFC destination (default none). */
+/**
+ * Where a script runs beside its fake server: the permission (default on),
+ * an RFC destination (default none) and whether the server's set writes
+ * (`mcp.writes`, default `false`, as on a server serving `ro`).
+ */
 export type RunEnvironment = {
   readonly temporary?: TemporaryStatus;
   readonly rfc?: FakeRfc;
+  readonly writes?: boolean;
 };
 
 /**
@@ -177,6 +182,7 @@ export async function runScript(
         : { connected: true, modules: environment.rfc.modules },
     ),
     JSON.stringify(environment.temporary ?? TEMPORARY_ALLOWED),
+    environment.writes ?? false,
   );
   const end = await ended;
   if (end.type === 'failed') {

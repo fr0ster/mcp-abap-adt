@@ -69,6 +69,7 @@ describe('a script run starts', () => {
         parallelCalls: 16,
         rfc: { connected: false, modules: [] },
         temporaryObjects: { allowed: false, package: '', prefix: '' },
+        writes: false,
       },
     ]);
   });
@@ -660,6 +661,7 @@ describe('a run built from a context, and its start failures', () => {
         parallelCalls: 16,
         rfc: { connected: false, modules: [] },
         temporaryObjects: { allowed: false, package: '', prefix: '' },
+        writes: false,
       },
     ]);
   });

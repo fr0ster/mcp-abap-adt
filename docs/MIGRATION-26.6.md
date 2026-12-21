@@ -393,7 +393,7 @@ Only with structured delivery on (`--structured-content`), and for direct calls 
 
 ## Workaround scripts and temporary objects (changed)
 
-The library's eight workaround scripts (`workaround/read-*.js`) used to create their helper class
+The library's workaround scripts (`workaround/*.js`) used to create their helper class
 wherever the class write tools were served — `--set rw` — in the package their `package` argument
 named, under the transport their `transport` argument named. Now:
 

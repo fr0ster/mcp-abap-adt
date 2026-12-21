@@ -48,6 +48,7 @@ import {
 import {
   coreToolSets,
   restrictedStart,
+  scriptWritesOf,
   type ToolSet,
   type ToolSets,
 } from '@mcp-abap-adt/lib/tool-set';
@@ -1155,6 +1156,8 @@ async function launchStdio(
       ...(scriptRuns !== undefined && { scriptRunOwner: scriptRuns }),
       // --allow-temporary-objects: the server's rule over its script runs.
       allowTemporaryObjects: config.allowTemporaryObjects === true,
+      // --set: what `mcp.writes` tells a script run (`rw` writes).
+      scriptWrites: scriptWritesOf(toolSet),
       // The guides unless --guides=off, and the script library unless
       // --script-library=off:
       // every instance serves them, each from its own view.

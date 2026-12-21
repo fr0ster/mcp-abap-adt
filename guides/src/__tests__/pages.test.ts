@@ -257,7 +257,7 @@ describe('a page whose requirements are gone', () => {
   it('the logs, texts, field catalog and transport keys workarounds name their scripts, where the library serves them', async () => {
     const named = [
       ['logs', 'read-application-logs'],
-      ['logs', 'read-job-logs'],
+      ['logs', 'background-jobs'],
       ['texts', 'read-documentation'],
       ['texts', 'read-sapscript-texts'],
       ['field-catalog', 'read-field-catalog'],

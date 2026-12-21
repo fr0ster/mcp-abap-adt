@@ -590,6 +590,21 @@ describe('the script runner', () => {
       });
     });
 
+    it('writes reaches the program as mcp.writes; absent, false', async () => {
+      for (const writes of [true, false]) {
+        assert.deepEqual(await endOf('return mcp.writes;', { writes }), {
+          type: 'done',
+          result: writes,
+          log: [],
+        });
+      }
+      assert.deepEqual(await endOf('return mcp.writes;', {}), {
+        type: 'done',
+        result: false,
+        log: [],
+      });
+    });
+
     it('absent: args is {}', async () => {
       assert.deepEqual(await endOf('return args;', {}), {
         type: 'done',

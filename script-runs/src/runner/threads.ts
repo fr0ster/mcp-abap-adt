@@ -47,6 +47,8 @@ export type MainToGuest =
       readonly rfcText: string;
       /** What `mcp.temporaryObjects` tells, as JSON text. */
       readonly temporaryText: string;
+      /** What `mcp.writes` tells. */
+      readonly writes: boolean;
     }
   | {
       /** A tool call's answer (`answer`) or an `rfc` call's (`rfc-answer`), as JSON text. */

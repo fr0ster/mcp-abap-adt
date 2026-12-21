@@ -112,6 +112,11 @@ export interface StdioServerOptions {
    */
   allowTemporaryObjects?: boolean | undefined;
   /**
+   * What `mcp.writes` tells a script run: whether the served set writes
+   * (`--set rw`; BaseMcpServer's `scriptWrites`). Default `false`.
+   */
+  scriptWrites?: boolean | undefined;
+  /**
    * The registry of live session keys (spec §2.3), the launcher's, created
    * beside its stores: the process is the one long session, its key minted
    * at the server's start and retired when the client closes. Absent: the
@@ -304,6 +309,7 @@ export class StdioServer extends BaseMcpServer {
         scriptRunOwner: opts.scriptRunOwner,
       }),
       allowTemporaryObjects: opts?.allowTemporaryObjects === true,
+      scriptWrites: opts?.scriptWrites === true,
       ...(opts?.liveSessionKeys !== undefined && {
         liveSessionKeys: opts.liveSessionKeys,
       }),

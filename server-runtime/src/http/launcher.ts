@@ -33,6 +33,7 @@ import {
   type ToolSets,
 } from '@mcp-abap-adt/lib/tool-set';
 import { listenerSystemTypeRequiredWords } from '@mcp-abap-adt/responsible-rules';
+import { answerInitConf, confFolder } from '../initConf.js';
 import {
   launcherProfileRules,
   launcherSet,
@@ -148,6 +149,11 @@ export async function main(
     answerVersionOrHelp(edges, {
       version: options.version,
       help: () => httpHelp(options),
+    }) ||
+    answerInitConf(edges, {
+      table: httpParameters(options.toolSet, options.program),
+      version: options.version,
+      toolSet: options.toolSet,
     })
   ) {
     return undefined;
@@ -166,6 +172,8 @@ export async function main(
       ),
     // The action lists' faults of every form are told with the profiles'.
     { actionListsAtStart: true },
+    // `--conf @<name>`: a config of the folder that holds the stores.
+    () => confFolder(httpParameters(options.toolSet, options.program), argv),
   );
   if (config === undefined) return undefined;
   return launch(config, options, {
@@ -199,7 +207,7 @@ export async function launch(
     parallelCalls: config.scriptParallelCalls,
     scriptRunsParallel: config.scriptRunsParallel,
     scriptNestingDepth: config.scriptNestingDepth,
-    rfcAllowFile: config.rfcAllowFile,
+    rfcModules: config.rfcModules,
   });
   // The resource directory cannot be used: told with the configuration's
   // faults in one message, and the start stops.

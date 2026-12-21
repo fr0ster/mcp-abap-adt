@@ -243,7 +243,7 @@ describe('parseHeader: @purpose and @route', () => {
     assert.deepEqual(header.routes, [
       {
         name: 'rfc',
-        needs: [{ kind: 'rfc', module: 'RPY_PROGRAM_READ' }],
+        needs: [{ kind: 'rfc', module: 'RPY_PROGRAM_READ', writes: false }],
         when: 'the includes are named',
       },
       {
@@ -292,5 +292,100 @@ describe('parseHeader: @purpose and @route', () => {
       ),
       ['@route sql is given twice'],
     );
+  });
+});
+
+describe('parseHeader: @tables', () => {
+  it('reads the tables, upper-case, each once, in order, over one tag or several', () => {
+    const header = parseHeader(
+      withTags(' * @tables DOKHL, DOKTL', ' * @tables /ABC/T1, DOKHL'),
+    );
+    assert.ok(!('problems' in header), JSON.stringify(header));
+    assert.deepEqual(header.tables, ['DOKHL', 'DOKTL', '/ABC/T1']);
+    const none = parseHeader(FULL);
+    assert.ok(!('problems' in none));
+    assert.deepEqual(none.tables, []);
+  });
+
+  it('refuses an empty tag, a lower-case name, a pattern or a name longer than 30', () => {
+    const words =
+      '@tables names upper-case table names (A-Z, 0-9, _ and /, at most 30), separated by ","';
+    for (const text of [
+      '',
+      'dokhl',
+      'DOK*',
+      'DOKHL,',
+      'DOKHL DOKTL',
+      'A'.repeat(31),
+    ]) {
+      assert.deepEqual(
+        problemsOf(withTags(` * @tables ${text}`.trimEnd())),
+        [words],
+        text,
+      );
+    }
+  });
+
+  it('needs the SQL read tool of its set in @calls', () => {
+    const withoutSql = withTags(' * @tables DOKHL').replace(
+      ' * @calls [GetSqlQuery]\n',
+      '',
+    );
+    assert.deepEqual(problemsOf(withoutSql), [
+      '@tables needs the SQL read tool in @calls: GetSqlQuery or GetTableContents',
+    ]);
+    const tableContents = withoutSql.replace(
+      ' * @calls GetClass',
+      ' * @calls GetClass\n * @calls GetTableContents',
+    );
+    assert.deepEqual(problemsOf(tableContents), []);
+    const compact = withoutSql.replace(' * @set core', ' * @set compact');
+    assert.deepEqual(problemsOf(compact), [
+      '@tables needs the SQL read tool in @calls: HandlerGetData',
+    ]);
+    assert.deepEqual(
+      problemsOf(
+        compact.replace(
+          ' * @calls GetClass',
+          ' * @calls GetClass\n * @calls [HandlerGetData]',
+        ),
+      ),
+      [],
+    );
+  });
+});
+
+describe('parseHeader: @rfc … writes', () => {
+  it('reads the author’s word that a module writes, required or optional, and carries it to the route', () => {
+    const header = parseHeader(
+      withTags(
+        ' * @rfc BAPI_XBP_JOB_DELETE writes',
+        ' * @rfc [BAPI_XBP_JOB_ABORT] writes',
+        ' * @rfc RFC_READ_TEXT',
+        ' * @route rfc: rfc BAPI_XBP_JOB_DELETE, rfc RFC_READ_TEXT',
+      ),
+    );
+    assert.ok(!('problems' in header), JSON.stringify(header));
+    assert.deepEqual(header.rfc, ['BAPI_XBP_JOB_DELETE', 'RFC_READ_TEXT']);
+    assert.deepEqual(header.rfcWhenAllowed, ['BAPI_XBP_JOB_ABORT']);
+    assert.deepEqual(header.rfcWrites, [
+      'BAPI_XBP_JOB_DELETE',
+      'BAPI_XBP_JOB_ABORT',
+    ]);
+    assert.deepEqual(header.routes, [
+      {
+        name: 'rfc',
+        needs: [
+          { kind: 'rfc', module: 'BAPI_XBP_JOB_DELETE', writes: true },
+          { kind: 'rfc', module: 'RFC_READ_TEXT', writes: false },
+        ],
+      },
+    ]);
+  });
+
+  it('refuses another word after the module', () => {
+    assert.deepEqual(problemsOf(withTags(' * @rfc RFC_READ_TEXT reads')), [
+      '@rfc names one function module, or [one] where optional, with writes after it where the module changes the system',
+    ]);
   });
 });

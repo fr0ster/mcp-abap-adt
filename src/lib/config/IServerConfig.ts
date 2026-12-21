@@ -143,11 +143,11 @@ export interface IServerConfig {
    */
   scriptNestingDepth?: number | undefined;
   /**
-   * The YAML file of the function modules a script may call with
-   * `mcp.rfcCall` (`--rfc-allow-file`, `MCP_RFC_ALLOW_FILE`, YAML
-   * `script-runs.rfc-allow-file`); absent, none is called.
+   * The function modules a script may call with `mcp.rfcCall` on an RFC
+   * destination (`rfc.allow` in the config file, `readRfcAllow`); absent,
+   * none is called.
    */
-  rfcAllowFile?: string | undefined;
+  rfcModules?: readonly string[] | undefined;
   /**
    * Whether a script run may create temporary objects
    * (`--allow-temporary-objects`, `MCP_ALLOW_TEMPORARY_OBJECTS`, YAML

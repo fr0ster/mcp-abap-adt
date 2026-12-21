@@ -28018,6 +28018,7 @@ return {
  * @route sql+helper-class: tool GetSqlQuery, temporary-class
  * @route helper-class: temporary-class
  * @kind onprem
+ * @tables BALHDR
  * @set core
  * @group workaround
  */
@@ -28663,6 +28664,7 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
  * @route rfc: rfc RPY_PROGRAM_READ
  * @route helper-class: temporary-class
  * @kind onprem
+ * @tables ENHOBJ, ENHHEADER, TRDIR
  * @set core
  * @group workaround
  */
@@ -29258,6 +29260,7 @@ return stored({
  * @route sql: tool GetSqlQuery
  * @route helper-class: temporary-class
  * @kind onprem
+ * @tables DOKHL, DOKTL
  * @set core
  * @group workaround
  */
@@ -30325,6 +30328,7 @@ return stored({
  * @route sql+helper-class: tool GetSqlQuery, temporary-class
  * @route helper-class: temporary-class
  * @kind onprem
+ * @tables TBTCO
  * @set core
  * @group workaround
  */
@@ -30914,6 +30918,7 @@ return stored({ jobs: withMissing(jobs, read.incomplete), route: 'sql+helper-cla
  * @calls WriteResource
  * @route sql: tool GetSqlQuery
  * @kind onprem
+ * @tables E070, SMODILOG, TADIR
  * @set core
  * @group workaround
  */
@@ -31308,6 +31313,7 @@ return stored({
  * @route sql+helper-class: tool GetSqlQuery, temporary-class
  * @route helper-class: temporary-class
  * @kind onprem
+ * @tables STXH
  * @set core
  * @group workaround
  */
@@ -31865,6 +31871,7 @@ return stored({ texts: withMissing(texts, read.incomplete), route: 'sql+helper-c
  * @route sql: tool GetSqlQuery
  * @route helper-class: temporary-class
  * @kind onprem
+ * @tables D020S, D020T, D021T
  * @set core
  * @group workaround
  */
@@ -32494,6 +32501,7 @@ return stored({ screens, ...absent, ...(sql.gaps.length === 0 ? {} : { gaps: sql
  * @route sql: tool GetSqlQuery
  * @route helper-class: temporary-class
  * @kind onprem
+ * @tables E070, E071K
  * @set core
  * @group workaround
  */
@@ -32976,6 +32984,7 @@ return stored({ requests: answers, route: 'helper-class', ...helper });
  * @route sql+rfc: tool GetSqlQuery, rfc SVRS_GET_VERSION_REPS_40; when a version of a program include (REPS)
  * @route helper-class: temporary-class
  * @kind onprem
+ * @tables VRSD
  * @set core
  * @group workaround
  */
@@ -34001,6 +34010,7 @@ return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.def
  * @route sql+helper-class: tool HandlerGetData, temporary-class
  * @route helper-class: temporary-class
  * @kind onprem
+ * @tables BALHDR
  * @set compact
  * @group workaround
  */
@@ -34661,6 +34671,7 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
  * @route rfc: rfc RPY_PROGRAM_READ
  * @route helper-class: temporary-class
  * @kind onprem
+ * @tables ENHOBJ, ENHHEADER, TRDIR
  * @set compact
  * @group workaround
  */
@@ -35276,6 +35287,7 @@ return stored({
  * @route sql: tool HandlerGetData
  * @route helper-class: temporary-class
  * @kind onprem
+ * @tables DOKHL, DOKTL
  * @set compact
  * @group workaround
  */
@@ -36373,6 +36385,7 @@ return stored({
  * @route sql+helper-class: tool HandlerGetData, temporary-class
  * @route helper-class: temporary-class
  * @kind onprem
+ * @tables TBTCO
  * @set compact
  * @group workaround
  */
@@ -36976,6 +36989,7 @@ return stored({ jobs: withMissing(jobs, read.incomplete), route: 'sql+helper-cla
  * @calls WriteResource
  * @route sql: tool HandlerGetData
  * @kind onprem
+ * @tables E070, SMODILOG, TADIR
  * @set compact
  * @group workaround
  */
@@ -37371,6 +37385,7 @@ return stored({
  * @route sql+helper-class: tool HandlerGetData, temporary-class
  * @route helper-class: temporary-class
  * @kind onprem
+ * @tables STXH
  * @set compact
  * @group workaround
  */
@@ -37943,6 +37958,7 @@ return stored({ texts: withMissing(texts, read.incomplete), route: 'sql+helper-c
  * @route sql: tool HandlerGetData
  * @route helper-class: temporary-class
  * @kind onprem
+ * @tables D020S, D020T, D021T
  * @set compact
  * @group workaround
  */
@@ -38587,6 +38603,7 @@ return stored({ screens, ...absent, ...(sql.gaps.length === 0 ? {} : { gaps: sql
  * @route sql: tool HandlerGetData
  * @route helper-class: temporary-class
  * @kind onprem
+ * @tables E070, E071K
  * @set compact
  * @group workaround
  */
@@ -39084,6 +39101,7 @@ return stored({ requests: answers, route: 'helper-class', ...helper });
  * @route sql+rfc: tool HandlerGetData, rfc SVRS_GET_VERSION_REPS_40; when a version of a program include (REPS)
  * @route helper-class: temporary-class
  * @kind onprem
+ * @tables VRSD
  * @set compact
  * @group workaround
  */

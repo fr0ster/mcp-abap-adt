@@ -4,7 +4,7 @@
  * tools, never through them — no tool, nothing in a tool list.
  *
  * - **The bound is the operator's allow list**: exact function module names
- *   (`--rfc-allow-file`, a YAML file; the lib's `rfcModules` on
+ *   (`rfc.allow` in the config file; the lib's `rfcModules` on
  *   `ScriptRunOwner`). No list, or a module not on it: nothing is called.
  *   No deny list, no read or write sets: the server cannot tell what a
  *   module does, so a module that writes is simply not put on the list.
@@ -37,7 +37,7 @@ import type { ConnectionContext } from '../../embeddable/ConnectionContext';
 import { type ConnectionRecord, siblingRecordOf } from '../connectionFactory';
 import type { JsonObject, JsonValue } from '../json';
 import { parseScriptHeader } from '../scriptHeader/header';
-import { isRfcModuleName } from './rfcAllowFile';
+import { isRfcModuleName } from './rfcModuleName';
 
 export { isRfcModuleName };
 
@@ -94,9 +94,9 @@ const WORDS: { readonly [R in RfcRefusalReason]: string } = {
   rfc_not_connected:
     "rfc_not_connected: the run's connection is not an RFC connection; mcp.rfcCall needs an RFC destination",
   rfc_allow_list_empty:
-    'rfc_allow_list_empty: no RFC allow list is configured (--rfc-allow-file), so no function module is called',
+    'rfc_allow_list_empty: no RFC allow list is configured (rfc.allow in the config file), so no function module is called',
   rfc_module_not_allowed:
-    "rfc_module_not_allowed: the function module is not on the operator's RFC allow list (--rfc-allow-file)",
+    "rfc_module_not_allowed: the function module is not on the operator's RFC allow list (rfc.allow in the config file)",
   rfc_parameters_invalid:
     'rfc_parameters_invalid: a { "$base64": … } value must hold exactly that member, a string in standard padded base64',
   rfc_cancelled: 'rfc_cancelled: the run ended before the call was sent',
@@ -351,25 +351,43 @@ export function rfcOutputOf(outputs: unknown): JsonObject | undefined {
     : undefined;
 }
 
+/** The word after a module that says the module changes the system: `@rfc <MODULE> writes`. */
+export const RFC_WRITES_WORD = 'writes';
+
 /**
  * The function modules a script's typed header declares with `@rfc`:
  * `required` (`@rfc <MODULE>`) and `optional` (`@rfc [<MODULE>]`, the
- * script has another path). None for a script without a typed header.
+ * script has another path); `writes`, those of either declared
+ * `@rfc <MODULE> writes` (`@rfc [<MODULE>] writes`): the script's author
+ * says the module changes the system. None for a script without a typed
+ * header.
  */
 export function declaredRfcModules(header: {
   readonly tags: readonly { readonly name: string; readonly text: string }[];
-}): { readonly required: string[]; readonly optional: string[] } {
+}): {
+  readonly required: string[];
+  readonly optional: string[];
+  readonly writes: string[];
+} {
   const required: string[] = [];
   const optional: string[] = [];
+  const writes: string[] = [];
+  const suffix = ` ${RFC_WRITES_WORD}`;
   for (const tag of header.tags) {
     if (tag.name !== 'rfc' || tag.text === '') continue;
-    if (tag.text.startsWith('[') && tag.text.endsWith(']')) {
-      optional.push(tag.text.slice(1, -1).trim());
+    const writing = tag.text.endsWith(suffix);
+    const text = writing ? tag.text.slice(0, -suffix.length).trim() : tag.text;
+    let name: string;
+    if (text.startsWith('[') && text.endsWith(']')) {
+      name = text.slice(1, -1).trim();
+      optional.push(name);
     } else {
-      required.push(tag.text);
+      name = text;
+      required.push(name);
     }
+    if (writing) writes.push(name);
   }
-  return { required, optional };
+  return { required, optional, writes };
 }
 
 /**
@@ -391,7 +409,7 @@ export function rfcStartRefusal(
   }
   const missing = required.filter((name) => !status.modules.includes(name));
   if (missing.length === 0) return undefined;
-  return `rfc_module_not_allowed: the script declares @rfc ${missing.join(', ')}, not on the operator's RFC allow list (--rfc-allow-file); no script code ran`;
+  return `rfc_module_not_allowed: the script declares @rfc ${missing.join(', ')}, not on the operator's RFC allow list (rfc.allow in the config file); no script code ran`;
 }
 
 /**

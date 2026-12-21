@@ -62,7 +62,7 @@ import {
   parallelCallsRefusal,
 } from './parallelCalls';
 import { nestedScriptRunPorts } from './port';
-import { isRfcModuleName } from './rfcAllowFile';
+import { isRfcModuleName } from './rfcModuleName';
 import type {
   RunnerChild,
   ScriptRun,
@@ -136,7 +136,7 @@ export interface ScriptRunOwnerOptions {
    * destination: exact names (1 to 30 characters of `A`–`Z`, `0`–`9`, `_`,
    * `/`; no pattern). Absent or empty: no module is called. A name that is
    * not one makes the constructor throw (`rfcModuleRefusal`). The launchers
-   * read it from `--rfc-allow-file` (`readRfcAllowFile`).
+   * read it from the config file's `rfc.allow` (`readRfcAllow`).
    */
   readonly rfcModules?: readonly string[] | undefined;
 }

@@ -45,6 +45,7 @@
  * @route sql+rfc: tool GetSqlQuery, rfc SVRS_GET_VERSION_REPS_40; when a version of a program include (REPS)
  * @route helper-class: temporary-class
  * @kind onprem
+ * @tables VRSD
  * @set core
  * @group workaround
  */

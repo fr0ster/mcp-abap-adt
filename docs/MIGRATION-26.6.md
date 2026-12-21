@@ -363,6 +363,14 @@ Nothing to migrate. The server keeps tool profiles, prompts and guides you write
 `WriteResource` lists three more values of `kind`, and `WriteScript` an optional `scope`: a test that pins the schema of
 a tool sees both.
 
+## One config file, written by the server (new)
+
+Nothing to migrate: every flag, variable and config path of 26.5 works as before. New:
+`mcp-abap-adt --init-conf <name>` writes `conf/<name>.yaml` beside `sessions/` — every setting
+commented out, with the tools, actions, tables and function modules to choose from — and
+`--conf @<name>` starts with it. A config file of comments alone now loads as no key (26.5 refused
+it as empty YAML). See [YAML Configuration](configuration/YAML_CONFIG.md#quick-start).
+
 ## Source parts answer terse by default
 
 `GetSourcePart` and compact `HandlerGetPartial` with `targets` now default to `detail: "terse"`.
@@ -400,7 +408,7 @@ named, under the transport their `transport` argument named. Now:
 - **They read the existing ways first**: the SQL read where the server serves it
   (`--enable-data-tools`), and, for application logs, SAPscript texts, job logs and old versions of a
   program include, a function module over RFC where the operator's allow list holds it
-  (`--rfc-allow-file`). Where those reach, no class is created.
+  (`rfc.allow` in the config file). Where those reach, no class is created.
 - **A helper class needs `--allow-temporary-objects`**, on `ro` and `rw` alike. It goes to `$TMP`,
   under the server's prefix `ZCL_TMP_`; the server refuses any other package or name, and deletes in
   the run's cleanup a class a stopped run left. `--set rw` alone no longer lets a workaround create

@@ -135,6 +135,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: [],
       purpose:
         'Builds the call graph of a corpus: which method, event block, FORM and function module calls which.',
       routes: [],
@@ -268,6 +270,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: [],
       purpose:
         'Reads a few classes by name into session resources, each structured: overview, definition, methods and local classes.',
       routes: [],
@@ -425,6 +429,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: [],
       purpose:
         "Extracts the facts a specification is written from out of a corpus's code, one finished table per kind of fact.",
       routes: [],
@@ -788,6 +794,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: ['corpus-index'],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: [],
       purpose:
         'Reads the ABAP code of a root and what it reaches, a package, a transport, objects or a development, unit by unit into resources.',
       routes: [],
@@ -936,6 +944,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: [],
       purpose:
         'Builds the dependency graph of a corpus: which object uses which, from the code of its units and their declarations.',
       routes: [],
@@ -1159,6 +1169,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: ['development'],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: [],
       purpose:
         'Computes a development from a root or packages: its packages, namespace, transports and members, modifications included.',
       routes: [],
@@ -1395,6 +1407,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: ['corpus-index'],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: [],
       purpose:
         'Assesses a change to an object: who uses it, inside its development and outside, from a corpus and its reverse dependency graph.',
       routes: [],
@@ -1566,6 +1580,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: [],
       purpose:
         "Takes excerpts of a corpus's stored code by unit, include, range or text, each with its include and number there.",
       routes: [],
@@ -1849,6 +1865,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: ['corpus-index', 'development'],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: [],
       purpose:
         'Explains an object, packages or a transport in one run: what it is, what it consists of and uses, and what is unknown.',
       routes: [],
@@ -2188,6 +2206,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: [],
       purpose:
         'Finds every user of an object, each use with its place in the code, and inside a development who uses the users.',
       routes: [],
@@ -2470,6 +2490,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: ['corpus-index', 'development'],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: [],
       purpose:
         'Collects in one run the facts a specification of an object, packages or a transport is written from.',
       routes: [],
@@ -2622,6 +2644,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: [],
       purpose:
         'Builds the call graph of a corpus: which method, event block, FORM and function module calls which.',
       routes: [],
@@ -2757,6 +2781,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: [],
       purpose:
         'Reads a few classes by name into session resources, each structured: overview, definition, methods and local classes.',
       routes: [],
@@ -2905,6 +2931,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: [],
       purpose:
         "Extracts the facts a specification is written from out of a corpus's code, one finished table per kind of fact.",
       routes: [],
@@ -3261,6 +3289,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: ['corpus-index'],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: [],
       purpose:
         'Reads the ABAP code of a root and what it reaches, a package, a transport, objects or a development, unit by unit into resources.',
       routes: [],
@@ -3409,6 +3439,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: [],
       purpose:
         'Builds the dependency graph of a corpus: which object uses which, from the code of its units and their declarations.',
       routes: [],
@@ -3627,6 +3659,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: ['development'],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: [],
       purpose:
         'Computes a development from a root or packages: its packages, namespace, transports and members, modifications included.',
       routes: [],
@@ -3863,6 +3897,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: ['corpus-index'],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: [],
       purpose:
         'Assesses a change to an object: who uses it, inside its development and outside, from a corpus and its reverse dependency graph.',
       routes: [],
@@ -4034,6 +4070,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: [],
       purpose:
         "Takes excerpts of a corpus's stored code by unit, include, range or text, each with its include and number there.",
       routes: [],
@@ -4317,6 +4355,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: ['corpus-index', 'development'],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: [],
       purpose:
         'Explains an object, packages or a transport in one run: what it is, what it consists of and uses, and what is unknown.',
       routes: [],
@@ -4621,6 +4661,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: [],
       purpose:
         'Finds every user of an object, each use with its place in the code, and inside a development who uses the users.',
       routes: [],
@@ -4903,6 +4945,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: ['corpus-index', 'development'],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: [],
       purpose:
         'Collects in one run the facts a specification of an object, packages or a transport is written from.',
       routes: [],
@@ -5109,6 +5153,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           },
           { name: 'route', text: 'helper-class: temporary-class' },
           { name: 'kind', text: 'onprem' },
+          { name: 'tables', text: 'BALHDR' },
           { name: 'set', text: 'core' },
           { name: 'group', text: 'workaround' },
         ],
@@ -5126,6 +5171,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: ['BAPI_APPLICATIONLOG_GETDETAIL'],
+      rfcWrites: [],
+      tables: ['BALHDR'],
       purpose:
         'Reads application logs (SLG1) with their messages, by log number or by log object, subobject, external number, date and user.',
       routes: [
@@ -5133,7 +5180,11 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           name: 'sql+rfc',
           needs: [
             { kind: 'tool', tool: 'GetSqlQuery' },
-            { kind: 'rfc', module: 'BAPI_APPLICATIONLOG_GETDETAIL' },
+            {
+              kind: 'rfc',
+              module: 'BAPI_APPLICATIONLOG_GETDETAIL',
+              writes: false,
+            },
           ],
         },
         {
@@ -5153,7 +5204,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-application-logs.js',
       signature:
         'read-application-logs(lognumbers?: string[], object?, subobject?, external_id?, from?, to?, user?, language?; give lognumbers, or object) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete, detail_refused: string } — Reads application logs (SLG1), which ADT does not serve, with their messages; stores each in a session resource, returns the index and counts.',
-      bytes: 32867,
+      bytes: 32885,
       block:
         '## read-application-logs\n\nReads application logs (SLG1) with their messages, by log number or by log object, subobject, external number, date and user.\n\nAnswers: application logs (SLG1) with their messages, which SAP stores compressed.\n\n- Args: lognumbers?: string[], object?: string, subobject?: string, external_id?: string, from?: string, to?: string, user?: string, language?: string; give lognumbers, or object',
       run: {
@@ -5302,6 +5353,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'route', text: 'rfc: rfc RPY_PROGRAM_READ' },
           { name: 'route', text: 'helper-class: temporary-class' },
           { name: 'kind', text: 'onprem' },
+          { name: 'tables', text: 'ENHOBJ, ENHHEADER, TRDIR' },
           { name: 'set', text: 'core' },
           { name: 'group', text: 'workaround' },
         ],
@@ -5319,10 +5371,15 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: ['RPY_PROGRAM_READ'],
+      rfcWrites: [],
+      tables: ['ENHOBJ', 'ENHHEADER', 'TRDIR'],
       purpose:
         'Reads the code of class enhancements, every include of each, by enhancement or by the class they enhance.',
       routes: [
-        { name: 'rfc', needs: [{ kind: 'rfc', module: 'RPY_PROGRAM_READ' }] },
+        {
+          name: 'rfc',
+          needs: [{ kind: 'rfc', module: 'RPY_PROGRAM_READ', writes: false }],
+        },
         { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
       ],
       kind: 'onprem',
@@ -5333,7 +5390,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-class-enhancement.js',
       signature:
         'read-class-enhancement(enhancement?: string, class?: string; give enhancement, or class) → { stored_in: string, resources, next, counts, stored: integer, refused, class: string, found_by: "sql"|"where-used"|"class", enhancements, absent, note: string, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the code of class enhancements, which ADT does not serve — every include of each: E, EIMP and each EMnnn — by enhancement or by the class they enhance; stores each include in a session resource, returns the index.',
-      bytes: 30764,
+      bytes: 30800,
       block:
         '## read-class-enhancement\n\nReads the code of class enhancements, every include of each, by enhancement or by the class they enhance.\n\nAnswers: the code of a class enhancement (an enhancement implementation of a class: its pre-,\npost- and overwrite methods, its added attributes and methods). Use it when an analysis needs that\ncode; `development` and `corpus` list such an enhancement as the gap `enhancement_unread`.\n\n- Args: enhancement?: string (with enhancement), class?: string (with class); give enhancement, or class',
       run: {
@@ -5507,6 +5564,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'route', text: 'sql: tool GetSqlQuery' },
           { name: 'route', text: 'helper-class: temporary-class' },
           { name: 'kind', text: 'onprem' },
+          { name: 'tables', text: 'DOKHL, DOKTL' },
           { name: 'set', text: 'core' },
           { name: 'group', text: 'workaround' },
         ],
@@ -5524,6 +5582,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: ['DOKHL', 'DOKTL'],
       purpose:
         'Reads object documentation and message long texts (SE61), the newest active version of each.',
       routes: [
@@ -5538,7 +5598,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-documentation.js',
       signature:
         'read-documentation(documents?: {…}[], messages?: {…}[], language?; give documents, or messages) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads object documentation and message long texts (SE61), which ADT does not serve; stores each in a session resource, returns the index and counts.',
-      bytes: 29715,
+      bytes: 29739,
       block:
         "## read-documentation\n\nReads object documentation and message long texts (SE61), the newest active version of each.\n\nAnswers: object documentation and message long texts — SE61 documents such as a data element's, a\nfunction module's or a class's documentation, and a message's long text — each document's newest\nactive version, in SAP's ITF.\n\n- Args: documents?: { id: string, object: string, language?: string, type?: \"E\"|\"T\" }[], messages?: { class: string, number: integer|string, language?: string }[], language?: string; give documents, or messages",
       run: {
@@ -5686,6 +5746,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: [],
       purpose:
         'Reads the dictionary facts of each component of tables, structures and views: offsets, domains, check tables, labels and fixed values.',
       routes: [{ name: 'helper-class', needs: [{ kind: 'temporary-class' }] }],
@@ -5887,6 +5949,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           },
           { name: 'route', text: 'helper-class: temporary-class' },
           { name: 'kind', text: 'onprem' },
+          { name: 'tables', text: 'TBTCO' },
           { name: 'set', text: 'core' },
           { name: 'group', text: 'workaround' },
         ],
@@ -5904,6 +5967,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: ['BAPI_XBP_JOB_JOBLOG_READ'],
+      rfcWrites: [],
+      tables: ['TBTCO'],
       purpose:
         'Reads background jobs (SM37) with their job logs, by job, name pattern, start date, user and status.',
       routes: [
@@ -5911,7 +5976,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           name: 'sql+rfc',
           needs: [
             { kind: 'tool', tool: 'GetSqlQuery' },
-            { kind: 'rfc', module: 'BAPI_XBP_JOB_JOBLOG_READ' },
+            { kind: 'rfc', module: 'BAPI_XBP_JOB_JOBLOG_READ', writes: false },
           ],
         },
         {
@@ -5931,7 +5996,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-job-logs.js',
       signature:
         'read-job-logs(jobs?: { name, count }[], name?: string, from?: string, to?: string, user?: string, status?: string; give jobs, or name) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads background jobs (SM37) with their logs, which ADT does not serve; stores each in a session resource, returns the index and counts.',
-      bytes: 30878,
+      bytes: 30895,
       block:
         '## read-job-logs\n\nReads background jobs (SM37) with their job logs, by job, name pattern, start date, user and status.\n\nAnswers: background jobs (SM37) and their job logs.\n\n- Args: jobs?: { name: string, count: string }[], name?: string, from?: string, to?: string, user?: string, status?: string; give jobs, or name',
       run: {
@@ -6086,6 +6151,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: 'WriteResource' },
           { name: 'route', text: 'sql: tool GetSqlQuery' },
           { name: 'kind', text: 'onprem' },
+          { name: 'tables', text: 'E070, SMODILOG, TADIR' },
           { name: 'set', text: 'core' },
           { name: 'group', text: 'workaround' },
         ],
@@ -6096,6 +6162,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: ['E070', 'SMODILOG', 'TADIR'],
       purpose:
         "Reads SAP's modification log (SMODILOG): which objects are changed, in which part, by whom and in which transport.",
       routes: [{ name: 'sql', needs: [{ kind: 'tool', tool: 'GetSqlQuery' }] }],
@@ -6107,7 +6175,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-modifications.js',
       signature:
         "read-modifications(objects?: string[], packages?: string[], requests?: string[]; give objects, or packages, or requests) → { stored_in: string, resources, next, counts, stored: integer, refused, absent, note_corrections: integer, without_request: integer, incomplete } — Reads SAP's log of modifications (SMODILOG), which ADT does not serve: which objects are changed, in which part, by whom and by which request; stores each object in a session resource, returns the index and counts.",
-      bytes: 21210,
+      bytes: 21243,
       block:
         "## read-modifications\n\nReads SAP's modification log (SMODILOG): which objects are changed, in which part, by whom and in which transport.\n\nAnswers: SAP's log of modifications (`SMODILOG`) — which objects are changed, in which part, by\nwhom and by which request. The analysis scripts find a modification by the marks in its source and by\nthe requests of a development; this log also holds a change made outside the Modification\nAssistant, which leaves the source unmarked, a change outside the code (a screen, a table, a\nmessage), and one whose request is unknown.\n\n- Args: objects?: string[] (with objects), packages?: string[] (with packages), requests?: string[] (with requests); give objects, or packages, or requests",
       run: {
@@ -6246,6 +6314,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           },
           { name: 'route', text: 'helper-class: temporary-class' },
           { name: 'kind', text: 'onprem' },
+          { name: 'tables', text: 'STXH' },
           { name: 'set', text: 'core' },
           { name: 'group', text: 'workaround' },
         ],
@@ -6263,19 +6332,21 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: ['RFC_READ_TEXT'],
+      rfcWrites: [],
+      tables: ['STXH'],
       purpose:
         'Reads SAPscript texts, standard texts (SO10) and the long texts of business objects, by key or by name pattern.',
       routes: [
         {
           name: 'rfc',
-          needs: [{ kind: 'rfc', module: 'RFC_READ_TEXT' }],
+          needs: [{ kind: 'rfc', module: 'RFC_READ_TEXT', writes: false }],
           when: 'texts named by their whole key, language included',
         },
         {
           name: 'sql+rfc',
           needs: [
             { kind: 'tool', tool: 'GetSqlQuery' },
-            { kind: 'rfc', module: 'RFC_READ_TEXT' },
+            { kind: 'rfc', module: 'RFC_READ_TEXT', writes: false },
           ],
         },
         {
@@ -6295,7 +6366,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-sapscript-texts.js',
       signature:
         'read-sapscript-texts(texts: { object, name, id, language? }[]) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads SAPscript texts, which ADT does not serve, with headers and lines; stores each in a session resource, returns the index and counts.',
-      bytes: 29368,
+      bytes: 29384,
       block:
         '## read-sapscript-texts\n\nReads SAPscript texts, standard texts (SO10) and the long texts of business objects, by key or by name pattern.\n\nAnswers: SAPscript texts — standard texts (SO10) and the long texts of documents and master data —\nwhose lines SAP stores compressed.\n\n- Args: texts: { object: string, name: string, id: string, language?: string }[]',
       run: {
@@ -6427,6 +6498,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'route', text: 'sql: tool GetSqlQuery' },
           { name: 'route', text: 'helper-class: temporary-class' },
           { name: 'kind', text: 'onprem' },
+          { name: 'tables', text: 'D020S, D020T, D021T' },
           { name: 'set', text: 'core' },
           { name: 'group', text: 'workaround' },
         ],
@@ -6444,6 +6516,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: ['D020S', 'D020T', 'D021T'],
       purpose:
         'Reads the screens of programs: their titles, element texts, header, containers, elements and flow logic.',
       routes: [
@@ -6465,7 +6539,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-screens.js',
       signature:
         'read-screens(programs: string[], screens?: string[]) → { stored_in: string, resources, next, counts, stored: integer, refused, absent, gaps, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the screens of programs, which ADT does not serve: their list, titles and field texts, their fields and flow logic; stores each in a session resource, returns the index and counts.',
-      bytes: 31924,
+      bytes: 31955,
       block:
         '## read-screens\n\nReads the screens of programs: their titles, element texts, header, containers, elements and flow logic.\n\nAnswers: the screens (dynpros) of programs — their list, titles and field texts, their header,\ncontainers, fields and flow logic.\n\n- Args: programs: string[], screens?: string[]',
       run: {
@@ -6572,6 +6646,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'route', text: 'sql: tool GetSqlQuery' },
           { name: 'route', text: 'helper-class: temporary-class' },
           { name: 'kind', text: 'onprem' },
+          { name: 'tables', text: 'E070, E071K' },
           { name: 'set', text: 'core' },
           { name: 'group', text: 'workaround' },
         ],
@@ -6589,6 +6664,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: ['E070', 'E071K'],
       purpose:
         'Reads the table keys (E071K) that transports and their tasks carry for tables, views and customizing objects.',
       routes: [
@@ -6603,7 +6680,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-transport-keys.js',
       signature:
         'read-transport-keys(requests: string[]) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the table keys (E071K) of transport requests and tasks, which ADT does not serve; stores them in session resources, returns the index and counts.',
-      bytes: 23885,
+      bytes: 23908,
       block:
         '## read-transport-keys\n\nReads the table keys (E071K) that transports and their tasks carry for tables, views and customizing objects.\n\nAnswers: the table keys of transport requests (`E071K`) — which entries of a table, a view or a\ncustomizing object a request carries; the transport tools name such an entry, and this script gives\nits keys. A request is read with its tasks.\n\n- Args: requests: string[]',
       run: {
@@ -6766,6 +6843,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           },
           { name: 'route', text: 'helper-class: temporary-class' },
           { name: 'kind', text: 'onprem' },
+          { name: 'tables', text: 'VRSD' },
           { name: 'set', text: 'core' },
           { name: 'group', text: 'workaround' },
         ],
@@ -6783,6 +6861,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: ['SVRS_GET_VERSION_REPS_40'],
+      rfcWrites: [],
+      tables: ['VRSD'],
       purpose:
         "Reads the version history of objects the version tools leave out, and one version's code or definition when asked.",
       routes: [
@@ -6795,7 +6875,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           name: 'sql+rfc',
           needs: [
             { kind: 'tool', tool: 'GetSqlQuery' },
-            { kind: 'rfc', module: 'SVRS_GET_VERSION_REPS_40' },
+            { kind: 'rfc', module: 'SVRS_GET_VERSION_REPS_40', writes: false },
           ],
           when: 'a version of a program include (REPS)',
         },
@@ -6809,7 +6889,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-version-history.js',
       signature:
         "read-version-history(name: string, type: string, version?: integer|string) → { stored_in: string, resources, next, counts, stored: integer, refused, name: string, type: string, route: string, class_name: string, deleted: boolean, delete_failed: string, note: string } — Reads the version history ADT does not serve from SAP's version directory and, on request, one version's code; stores it in session resources, returns the index.",
-      bytes: 52637,
+      bytes: 52653,
       block:
         "## read-version-history\n\nReads the version history of objects the version tools leave out, and one version's code or definition when asked.\n\nAnswers: the version history the version tools leave out — a package, a view, a table, a message\nclass, an enhancement implementation, a data element or a domain — as the version directory lists\nit, and one version's code (a program include, an enhancement implementation) or definition (a data\nelement, a domain). Use it when the version tools refuse the object type or list versions whose\ncontent SAP refuses.\n\n- Args: name: string, type: string, version?: integer|string",
       run: {
@@ -7006,6 +7086,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           },
           { name: 'route', text: 'helper-class: temporary-class' },
           { name: 'kind', text: 'onprem' },
+          { name: 'tables', text: 'BALHDR' },
           { name: 'set', text: 'compact' },
           { name: 'group', text: 'workaround' },
         ],
@@ -7024,6 +7105,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: ['BAPI_APPLICATIONLOG_GETDETAIL'],
+      rfcWrites: [],
+      tables: ['BALHDR'],
       purpose:
         'Reads application logs (SLG1) with their messages, by log number or by log object, subobject, external number, date and user.',
       routes: [
@@ -7031,7 +7114,11 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           name: 'sql+rfc',
           needs: [
             { kind: 'tool', tool: 'HandlerGetData' },
-            { kind: 'rfc', module: 'BAPI_APPLICATIONLOG_GETDETAIL' },
+            {
+              kind: 'rfc',
+              module: 'BAPI_APPLICATIONLOG_GETDETAIL',
+              writes: false,
+            },
           ],
         },
         {
@@ -7051,7 +7138,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-application-logs.js',
       signature:
         'read-application-logs(lognumbers?: string[], object?, subobject?, external_id?, from?, to?, user?, language?; give lognumbers, or object) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete, detail_refused: string } — Reads application logs (SLG1), which ADT does not serve, with their messages; stores each in a session resource, returns the index and counts.',
-      bytes: 33767,
+      bytes: 33785,
       block:
         '## read-application-logs\n\nReads application logs (SLG1) with their messages, by log number or by log object, subobject, external number, date and user.\n\nAnswers: application logs (SLG1) with their messages, which SAP stores compressed.\n\n- Args: lognumbers?: string[], object?: string, subobject?: string, external_id?: string, from?: string, to?: string, user?: string, language?: string; give lognumbers, or object',
       run: {
@@ -7201,6 +7288,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'route', text: 'rfc: rfc RPY_PROGRAM_READ' },
           { name: 'route', text: 'helper-class: temporary-class' },
           { name: 'kind', text: 'onprem' },
+          { name: 'tables', text: 'ENHOBJ, ENHHEADER, TRDIR' },
           { name: 'set', text: 'compact' },
           { name: 'group', text: 'workaround' },
         ],
@@ -7222,10 +7310,15 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: ['RPY_PROGRAM_READ'],
+      rfcWrites: [],
+      tables: ['ENHOBJ', 'ENHHEADER', 'TRDIR'],
       purpose:
         'Reads the code of class enhancements, every include of each, by enhancement or by the class they enhance.',
       routes: [
-        { name: 'rfc', needs: [{ kind: 'rfc', module: 'RPY_PROGRAM_READ' }] },
+        {
+          name: 'rfc',
+          needs: [{ kind: 'rfc', module: 'RPY_PROGRAM_READ', writes: false }],
+        },
         { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
       ],
       kind: 'onprem',
@@ -7236,7 +7329,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-class-enhancement.js',
       signature:
         'read-class-enhancement(enhancement?: string, class?: string; give enhancement, or class) → { stored_in: string, resources, next, counts, stored: integer, refused, class: string, found_by: "sql"|"where-used"|"class", enhancements, absent, note: string, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the code of class enhancements, which ADT does not serve — every include of each: E, EIMP and each EMnnn — by enhancement or by the class they enhance; stores each include in a session resource, returns the index.',
-      bytes: 31603,
+      bytes: 31639,
       block:
         '## read-class-enhancement\n\nReads the code of class enhancements, every include of each, by enhancement or by the class they enhance.\n\nAnswers: the code of a class enhancement (an enhancement implementation of a class: its pre-,\npost- and overwrite methods, its added attributes and methods). Use it when an analysis needs that\ncode; `development` and `corpus` list such an enhancement as the gap `enhancement_unread`.\n\n- Args: enhancement?: string (with enhancement), class?: string (with class); give enhancement, or class',
       run: {
@@ -7411,6 +7504,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'route', text: 'sql: tool HandlerGetData' },
           { name: 'route', text: 'helper-class: temporary-class' },
           { name: 'kind', text: 'onprem' },
+          { name: 'tables', text: 'DOKHL, DOKTL' },
           { name: 'set', text: 'compact' },
           { name: 'group', text: 'workaround' },
         ],
@@ -7429,6 +7523,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: ['DOKHL', 'DOKTL'],
       purpose:
         'Reads object documentation and message long texts (SE61), the newest active version of each.',
       routes: [
@@ -7443,7 +7539,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-documentation.js',
       signature:
         'read-documentation(documents?: {…}[], messages?: {…}[], language?; give documents, or messages) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads object documentation and message long texts (SE61), which ADT does not serve; stores each in a session resource, returns the index and counts.',
-      bytes: 30612,
+      bytes: 30636,
       block:
         "## read-documentation\n\nReads object documentation and message long texts (SE61), the newest active version of each.\n\nAnswers: object documentation and message long texts — SE61 documents such as a data element's, a\nfunction module's or a class's documentation, and a message's long text — each document's newest\nactive version, in SAP's ITF.\n\n- Args: documents?: { id: string, object: string, language?: string, type?: \"E\"|\"T\" }[], messages?: { class: string, number: integer|string, language?: string }[], language?: string; give documents, or messages",
       run: {
@@ -7593,6 +7689,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: [],
       purpose:
         'Reads the dictionary facts of each component of tables, structures and views: offsets, domains, check tables, labels and fixed values.',
       routes: [{ name: 'helper-class', needs: [{ kind: 'temporary-class' }] }],
@@ -7795,6 +7893,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           },
           { name: 'route', text: 'helper-class: temporary-class' },
           { name: 'kind', text: 'onprem' },
+          { name: 'tables', text: 'TBTCO' },
           { name: 'set', text: 'compact' },
           { name: 'group', text: 'workaround' },
         ],
@@ -7813,6 +7912,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: ['BAPI_XBP_JOB_JOBLOG_READ'],
+      rfcWrites: [],
+      tables: ['TBTCO'],
       purpose:
         'Reads background jobs (SM37) with their job logs, by job, name pattern, start date, user and status.',
       routes: [
@@ -7820,7 +7921,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           name: 'sql+rfc',
           needs: [
             { kind: 'tool', tool: 'HandlerGetData' },
-            { kind: 'rfc', module: 'BAPI_XBP_JOB_JOBLOG_READ' },
+            { kind: 'rfc', module: 'BAPI_XBP_JOB_JOBLOG_READ', writes: false },
           ],
         },
         {
@@ -7840,7 +7941,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-job-logs.js',
       signature:
         'read-job-logs(jobs?: { name, count }[], name?: string, from?: string, to?: string, user?: string, status?: string; give jobs, or name) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads background jobs (SM37) with their logs, which ADT does not serve; stores each in a session resource, returns the index and counts.',
-      bytes: 31778,
+      bytes: 31795,
       block:
         '## read-job-logs\n\nReads background jobs (SM37) with their job logs, by job, name pattern, start date, user and status.\n\nAnswers: background jobs (SM37) and their job logs.\n\n- Args: jobs?: { name: string, count: string }[], name?: string, from?: string, to?: string, user?: string, status?: string; give jobs, or name',
       run: {
@@ -7995,6 +8096,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'calls', text: 'WriteResource' },
           { name: 'route', text: 'sql: tool HandlerGetData' },
           { name: 'kind', text: 'onprem' },
+          { name: 'tables', text: 'E070, SMODILOG, TADIR' },
           { name: 'set', text: 'compact' },
           { name: 'group', text: 'workaround' },
         ],
@@ -8005,6 +8107,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: ['E070', 'SMODILOG', 'TADIR'],
       purpose:
         "Reads SAP's modification log (SMODILOG): which objects are changed, in which part, by whom and in which transport.",
       routes: [
@@ -8018,7 +8122,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-modifications.js',
       signature:
         "read-modifications(objects?: string[], packages?: string[], requests?: string[]; give objects, or packages, or requests) → { stored_in: string, resources, next, counts, stored: integer, refused, absent, note_corrections: integer, without_request: integer, incomplete } — Reads SAP's log of modifications (SMODILOG), which ADT does not serve: which objects are changed, in which part, by whom and by which request; stores each object in a session resource, returns the index and counts.",
-      bytes: 21223,
+      bytes: 21256,
       block:
         "## read-modifications\n\nReads SAP's modification log (SMODILOG): which objects are changed, in which part, by whom and in which transport.\n\nAnswers: SAP's log of modifications (`SMODILOG`) — which objects are changed, in which part, by\nwhom and by which request. The analysis scripts find a modification by the marks in its source and by\nthe requests of a development; this log also holds a change made outside the Modification\nAssistant, which leaves the source unmarked, a change outside the code (a screen, a table, a\nmessage), and one whose request is unknown.\n\n- Args: objects?: string[] (with objects), packages?: string[] (with packages), requests?: string[] (with requests); give objects, or packages, or requests",
       run: {
@@ -8158,6 +8262,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           },
           { name: 'route', text: 'helper-class: temporary-class' },
           { name: 'kind', text: 'onprem' },
+          { name: 'tables', text: 'STXH' },
           { name: 'set', text: 'compact' },
           { name: 'group', text: 'workaround' },
         ],
@@ -8176,19 +8281,21 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: ['RFC_READ_TEXT'],
+      rfcWrites: [],
+      tables: ['STXH'],
       purpose:
         'Reads SAPscript texts, standard texts (SO10) and the long texts of business objects, by key or by name pattern.',
       routes: [
         {
           name: 'rfc',
-          needs: [{ kind: 'rfc', module: 'RFC_READ_TEXT' }],
+          needs: [{ kind: 'rfc', module: 'RFC_READ_TEXT', writes: false }],
           when: 'texts named by their whole key, language included',
         },
         {
           name: 'sql+rfc',
           needs: [
             { kind: 'tool', tool: 'HandlerGetData' },
-            { kind: 'rfc', module: 'RFC_READ_TEXT' },
+            { kind: 'rfc', module: 'RFC_READ_TEXT', writes: false },
           ],
         },
         {
@@ -8208,7 +8315,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-sapscript-texts.js',
       signature:
         'read-sapscript-texts(texts: { object, name, id, language? }[]) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads SAPscript texts, which ADT does not serve, with headers and lines; stores each in a session resource, returns the index and counts.',
-      bytes: 30268,
+      bytes: 30284,
       block:
         '## read-sapscript-texts\n\nReads SAPscript texts, standard texts (SO10) and the long texts of business objects, by key or by name pattern.\n\nAnswers: SAPscript texts — standard texts (SO10) and the long texts of documents and master data —\nwhose lines SAP stores compressed.\n\n- Args: texts: { object: string, name: string, id: string, language?: string }[]',
       run: {
@@ -8341,6 +8448,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'route', text: 'sql: tool HandlerGetData' },
           { name: 'route', text: 'helper-class: temporary-class' },
           { name: 'kind', text: 'onprem' },
+          { name: 'tables', text: 'D020S, D020T, D021T' },
           { name: 'set', text: 'compact' },
           { name: 'group', text: 'workaround' },
         ],
@@ -8359,6 +8467,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: ['D020S', 'D020T', 'D021T'],
       purpose:
         'Reads the screens of programs: their titles, element texts, header, containers, elements and flow logic.',
       routes: [
@@ -8380,7 +8490,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-screens.js',
       signature:
         'read-screens(programs: string[], screens?: string[]) → { stored_in: string, resources, next, counts, stored: integer, refused, absent, gaps, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the screens of programs, which ADT does not serve: their list, titles and field texts, their fields and flow logic; stores each in a session resource, returns the index and counts.',
-      bytes: 32824,
+      bytes: 32855,
       block:
         '## read-screens\n\nReads the screens of programs: their titles, element texts, header, containers, elements and flow logic.\n\nAnswers: the screens (dynpros) of programs — their list, titles and field texts, their header,\ncontainers, fields and flow logic.\n\n- Args: programs: string[], screens?: string[]',
       run: {
@@ -8488,6 +8598,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'route', text: 'sql: tool HandlerGetData' },
           { name: 'route', text: 'helper-class: temporary-class' },
           { name: 'kind', text: 'onprem' },
+          { name: 'tables', text: 'E070, E071K' },
           { name: 'set', text: 'compact' },
           { name: 'group', text: 'workaround' },
         ],
@@ -8506,6 +8617,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: ['E070', 'E071K'],
       purpose:
         'Reads the table keys (E071K) that transports and their tasks carry for tables, views and customizing objects.',
       routes: [
@@ -8520,7 +8633,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-transport-keys.js',
       signature:
         'read-transport-keys(requests: string[]) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the table keys (E071K) of transport requests and tasks, which ADT does not serve; stores them in session resources, returns the index and counts.',
-      bytes: 24782,
+      bytes: 24805,
       block:
         '## read-transport-keys\n\nReads the table keys (E071K) that transports and their tasks carry for tables, views and customizing objects.\n\nAnswers: the table keys of transport requests (`E071K`) — which entries of a table, a view or a\ncustomizing object a request carries; the transport tools name such an entry, and this script gives\nits keys. A request is read with its tasks.\n\n- Args: requests: string[]',
       run: {
@@ -8684,6 +8797,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           },
           { name: 'route', text: 'helper-class: temporary-class' },
           { name: 'kind', text: 'onprem' },
+          { name: 'tables', text: 'VRSD' },
           { name: 'set', text: 'compact' },
           { name: 'group', text: 'workaround' },
         ],
@@ -8702,6 +8816,8 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       stores: [],
       rfc: [],
       rfcWhenAllowed: ['SVRS_GET_VERSION_REPS_40'],
+      rfcWrites: [],
+      tables: ['VRSD'],
       purpose:
         "Reads the version history of objects the version tools leave out, and one version's code or definition when asked.",
       routes: [
@@ -8714,7 +8830,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           name: 'sql+rfc',
           needs: [
             { kind: 'tool', tool: 'HandlerGetData' },
-            { kind: 'rfc', module: 'SVRS_GET_VERSION_REPS_40' },
+            { kind: 'rfc', module: 'SVRS_GET_VERSION_REPS_40', writes: false },
           ],
           when: 'a version of a program include (REPS)',
         },
@@ -8728,7 +8844,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       uri: 'mcp-abap://library/workaround/read-version-history.js',
       signature:
         "read-version-history(name: string, type: string, version?: integer|string) → { stored_in: string, resources, next, counts, stored: integer, refused, name: string, type: string, route: string, class_name: string, deleted: boolean, delete_failed: string, note: string } — Reads the version history ADT does not serve from SAP's version directory and, on request, one version's code; stores it in session resources, returns the index.",
-      bytes: 53450,
+      bytes: 53466,
       block:
         "## read-version-history\n\nReads the version history of objects the version tools leave out, and one version's code or definition when asked.\n\nAnswers: the version history the version tools leave out — a package, a view, a table, a message\nclass, an enhancement implementation, a data element or a domain — as the version directory lists\nit, and one version's code (a program include, an enhancement implementation) or definition (a data\nelement, a domain). Use it when the version tools refuse the object type or list versions whose\ncontent SAP refuses.\n\n- Args: name: string, type: string, version?: integer|string",
       run: {

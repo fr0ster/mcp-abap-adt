@@ -918,7 +918,7 @@ return TEXT_LINES.map((line) => line.TDLINE);
   built: the stdio destination's settings, the request headers on the HTTP servers (always HTTP, so
   hidden there), a `ConnectionSource`'s `connectionType`, else the host's `connectionType` option
   (on its server, on `HandlerExporter`). The list is `rfcModules` on `ScriptRunOwner`
-  (`readRfcAllowFile(path)` reads the file form).
+  (`readRfcAllow(yaml)` reads the config file's `rfc.allow`).
 
 ## Temporary objects
 

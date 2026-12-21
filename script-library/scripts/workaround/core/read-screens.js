@@ -43,6 +43,7 @@
  * @route sql: tool GetSqlQuery
  * @route helper-class: temporary-class
  * @kind onprem
+ * @tables D020S, D020T, D021T
  * @set core
  * @group workaround
  */

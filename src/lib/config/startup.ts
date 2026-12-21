@@ -35,11 +35,12 @@ export function readStartupConfig<T>(
     yaml: YamlConfig | null,
   ) => T,
   check?: YamlCheck,
+  folder?: (() => string) | undefined,
 ): T | undefined {
   try {
     // Every argument is read, or the start ends naming the one that is not.
     refuseUnreadArguments(table, argv);
-    const file = readConfigFile(table, argv, check);
+    const file = readConfigFile(table, argv, check, folder);
     if (file.template) {
       edges.stderr(
         '[MCP-CONFIG] Template generated. Edit it and rerun with --conf.',

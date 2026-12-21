@@ -6,11 +6,9 @@
  * every child the owner holds.
  */
 
-import {
-  type IResourceStore,
-  RfcAllowFileRefusal,
-  readRfcAllowFile,
-  type ScriptRunOwner,
+import type {
+  IResourceStore,
+  ScriptRunOwner,
 } from '@mcp-abap-adt/lib/embeddable';
 import type { ToolSet } from '@mcp-abap-adt/lib/tool-set';
 import {
@@ -55,8 +53,8 @@ export interface LauncherResourceSettings {
   readonly scriptRunsParallel?: number | undefined;
   /** `--script-nesting-depth` / `MCP_SCRIPT_NESTING_DEPTH` / YAML `script-runs.nesting-depth`; absent, the default. */
   readonly scriptNestingDepth?: number | undefined;
-  /** `--rfc-allow-file` / `MCP_RFC_ALLOW_FILE` / YAML `script-runs.rfc-allow-file`; absent, no function module is called. */
-  readonly rfcAllowFile?: string | undefined;
+  /** The config file's `rfc.allow` (`readRfcAllow`); absent, no function module is called. */
+  readonly rfcModules?: readonly string[] | undefined;
 }
 
 /** What a launch keeps resources and runs scripts with. */
@@ -114,20 +112,9 @@ export function launcherResources(
     if (!(error instanceof ResourceDirectoryRefusal)) throw error;
     return { fault: RESOURCE_DIRECTORY_FAULT };
   }
-  // The RFC allow list, read once: a file that cannot be used stops the
-  // start, told with the configuration's faults.
-  let rfcModules: readonly string[] | undefined;
-  const rfcAllowFile = settings.rfcAllowFile?.trim();
-  if (toolSet.scriptRuns && rfcAllowFile !== undefined && rfcAllowFile !== '') {
-    try {
-      rfcModules = readRfcAllowFile(rfcAllowFile);
-    } catch (error) {
-      if (!(error instanceof RfcAllowFileRefusal)) throw error;
-      return { fault: error.words };
-    }
-  }
+  // The RFC allow list, read with the configuration (`rfc.allow`).
   const scriptRuns = toolSet.scriptRuns
-    ? ownerOver(store, stderr, settings, rfcModules)
+    ? ownerOver(store, stderr, settings, settings.rfcModules)
     : undefined;
   return {
     scriptRuns,

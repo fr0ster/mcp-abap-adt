@@ -7,7 +7,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { load as parseYaml } from 'js-yaml';
+import { loadAll } from 'js-yaml';
 import { isJsonObject, type JsonObject, jsonValueOf } from '../json';
 import { yamlPosition } from '../yamlText';
 import {
@@ -18,6 +18,7 @@ import {
   validateYamlParameters,
   type YamlCheck,
 } from './authParameters.js';
+import { confFileOf, confNameRefusal, isConfName } from './initConf.js';
 
 /**
  * A loaded config file: its top-level mapping, typed at the parse as JSON
@@ -87,15 +88,23 @@ export function loadYamlConfig(
     // A directory, a file without read permission: fixed words, no message.
     throw new ParameterRefusal(`The config file ${configPath} cannot be read`);
   }
-  let parsed: unknown;
+  let documents: readonly unknown[];
   try {
-    parsed = parseYaml(text);
+    documents = loadAll(text);
   } catch (error) {
     // js-yaml's message quotes the file; only the position is passed on.
     throw new ParameterRefusal(
       `The config file ${configPath} is not valid YAML${yamlPosition(error)}`,
     );
   }
+  // A file of comments alone — what --init-conf writes — states nothing.
+  if (documents.length === 0) return {};
+  if (documents.length > 1) {
+    throw new ParameterRefusal(
+      `The config file ${configPath} is not valid YAML: it holds more than one document`,
+    );
+  }
+  const parsed = documents[0];
   if (parsed === undefined || parsed === null) return {};
   // The parsed document, checked once as JSON writes it: typed from here on.
   const config = jsonValueOf(parsed);
@@ -158,16 +167,61 @@ export type ConfigurationRead =
       readonly yaml: YamlConfig | null;
     };
 
-/** `--conf`: the template written, or the file loaded (null without one). */
+/** The prefix of a config named instead of a path: `--conf @<name>`. */
+export const CONF_NAME_PREFIX = '@';
+
+/**
+ * The file `--conf @<name>` names: `<folder>/conf/<name>.yaml`, which must
+ * be there (`--init-conf <name>` writes it). A name that is none, a start
+ * with no folder of configs, or no such config stops the start.
+ */
+function namedConfig(
+  given: string,
+  folder: (() => string) | undefined,
+): string {
+  const name = given.slice(CONF_NAME_PREFIX.length);
+  if (!isConfName(name)) {
+    throw new ParameterRefusal(confNameRefusal('--conf', given));
+  }
+  if (folder === undefined) {
+    throw new ParameterRefusal(
+      `--conf ${given}: this start has no folder of configs; give the config file's path`,
+    );
+  }
+  const directory = folder();
+  const file = confFileOf(directory, name);
+  if (!fs.existsSync(file)) {
+    throw new ParameterRefusal(
+      `--conf ${given}: there is no config ${name} in ${path.join(directory, 'conf')}: write it with --init-conf ${name}`,
+    );
+  }
+  return file;
+}
+
+/**
+ * `--conf`: the template written, or the file loaded (null without one).
+ * `@<name>` reads the config `name` of `folder` (the folder of the
+ * binary's stores); anything else is a path.
+ */
 export function readConfigFile(
   table: ParameterTable,
   argv: readonly string[],
   check?: YamlCheck,
+  folder?: (() => string) | undefined,
 ): ConfigurationRead {
-  const configFile = parseConfigArg(argv);
-  if (configFile === undefined) {
-    return { template: false, configFile, yaml: null };
+  const given = parseConfigArg(argv);
+  if (given === undefined) {
+    return { template: false, configFile: given, yaml: null };
   }
+  if (given.startsWith(CONF_NAME_PREFIX)) {
+    const named = namedConfig(given, folder);
+    return {
+      template: false,
+      configFile: named,
+      yaml: loadYamlConfig(table, named, check),
+    };
+  }
+  const configFile = given;
   if (generateConfigTemplateIfNeeded(table, configFile)) {
     return { template: true };
   }

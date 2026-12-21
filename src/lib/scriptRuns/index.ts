@@ -63,12 +63,6 @@ export {
   type RfcStatus,
   rfcOpenerOf,
 } from './rfc';
-export {
-  RFC_ALLOW_FILE_CLI,
-  RfcAllowFileRefusal,
-  readRfcAllowFile,
-  rfcAllowListOf,
-} from './rfcAllowFile';
 export type {
   RunnerChild,
   RunnerChildMessage,

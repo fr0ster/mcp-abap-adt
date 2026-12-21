@@ -58,10 +58,20 @@ form carried.
 
 `loadYamlConfig(table, path)`, `validateYamlConfig(table, config)`,
 `generateYamlConfigTemplate(table)`, `generateConfigTemplateIfNeeded(table, path)`,
-`parseConfigArg(argv)`, `readConfigFile(table, argv)`. `readStartupConfig(table, argv, env,
-edges, read)` is a launcher's first step: the config file (its template written when missing, the
-start ending `0`), then the table; a `ParameterRefusal` is written to stderr as `[MCP] <words>`
-and the start ends `1`.
+`parseConfigArg(argv)`, `readConfigFile(table, argv, check?, folder?)`. `readStartupConfig(table,
+argv, env, edges, read, folder?)` is a launcher's first step: the config file (its template written
+when missing, the start ending `0`; `--conf @<name>` read from `conf/<name>.yaml` of `folder()`),
+then the table; a `ParameterRefusal` is written to stderr as `[MCP] <words>` and the start ends `1`.
+A file of comments alone loads as no key.
+
+### The written config (`initConf.ts`) and the RFC list (`rfcAllow.ts`)
+
+`initConfText({ table, version, name, catalogue, library })` is what `--init-conf <name>` writes:
+every row and mapping of the table, commented out, in `CONF_SECTIONS` (`confSectionOf(key)`), the
+catalogue (`actionCatalogue(tools)` of `/tool-set`) under `restrictions.allow-actions`, and the
+library's tables and modules under `restrictions.allowed-tables` and `rfc.allow`.
+`writeInitConf(folder, name, text)` writes it into `conf/`, never over a file; `isConfName`,
+`confFileOf`. `readRfcAllow(yaml)` reads `rfc.allow` (`RFC_MAPPING` in a table's `mappings`).
 
 ### The tables
 

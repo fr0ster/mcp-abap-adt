@@ -60,6 +60,10 @@ const ALLOWED: ReadonlyMap<string, string> = new Map([
     'The words of an argument on what the list leaves out: a class enhancement, which ADT does not expose, by the type SAP answers for it; no table holds it.',
   ],
   [
+    'script-library/src/shipped.ts:ENHO/XH',
+    "read-class-enhancement's type of a class enhancement in a where-used list, as SAP answers it: ADT does not expose the type, so no table holds it; the script keeps the users of that type.",
+  ],
+  [
     'src/lib/compact/compactSchemas.ts:ENHO/XH',
     'The same words on compact: a class enhancement is not listed, by the type SAP answers for it; no table holds it.',
   ],

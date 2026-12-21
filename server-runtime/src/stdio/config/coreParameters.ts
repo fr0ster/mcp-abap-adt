@@ -37,11 +37,12 @@ import {
   REQUESTS_IN_FLIGHT_ROW,
   RESOURCE_MAX_MB_ROW,
   type RemovedParameter,
-  RFC_ALLOW_FILE_ROW,
+  RFC_MAPPING,
   readAccessRestrictions,
   readBufferSettings,
   readOnlyHintActionsValue,
   readParameters,
+  readRfcAllow,
   SCRIPT_LIBRARY_ROW,
   SCRIPT_NESTING_DEPTH_ROW,
   SCRIPT_PARALLEL_CALLS_ROW,
@@ -448,7 +449,6 @@ export function coreParameters(
       SCRIPT_PARALLEL_CALLS_ROW,
       SCRIPT_RUNS_PARALLEL_ROW,
       SCRIPT_NESTING_DEPTH_ROW,
-      RFC_ALLOW_FILE_ROW,
       ALLOW_TEMPORARY_OBJECTS_ROW,
       SCRIPT_LIBRARY_ROW,
       GUIDES_ROW,
@@ -477,7 +477,7 @@ export function coreParameters(
       TLS_OPTIONS_REMOVED,
     ],
     // YAML `profiles`: the config file's own tool profiles.
-    mappings: [PROFILES_MAPPING],
+    mappings: [PROFILES_MAPPING, RFC_MAPPING],
   };
 }
 
@@ -677,7 +677,7 @@ export function readCoreConfig(
     scriptParallelCalls: numberValue(values.scriptParallelCalls),
     scriptRunsParallel: numberValue(values.scriptRunsParallel),
     scriptNestingDepth: numberValue(values.scriptNestingDepth),
-    rfcAllowFile: str(values.rfcAllowFile),
+    rfcModules: readRfcAllow(yaml),
     // Off unless a form switched it on.
     allowTemporaryObjects: values.allowTemporaryObjects === true,
     // On unless a form switched it off.

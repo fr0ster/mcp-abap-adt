@@ -50,6 +50,7 @@
  * @route sql+helper-class: tool HandlerGetData, temporary-class
  * @route helper-class: temporary-class
  * @kind onprem
+ * @tables BALHDR
  * @set compact
  * @group workaround
  */

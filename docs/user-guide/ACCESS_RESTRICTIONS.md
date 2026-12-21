@@ -83,6 +83,11 @@ SAP's authorization of the connected user stays the boundary under all three.
 
 - CLI and environment: entries separated by `,`, each trimmed. YAML: a sequence of strings, or
   one string. CLI beats environment beats YAML.
+- `--init-conf <name>` writes a config whose `restrictions.allow-actions` lists, commented out,
+  every tool, value and action of the binary's family, `(w)` on what changes the system, and whose
+  `allowed-tables` lists the tables each shipped script reads; `deny-actions` and
+  `script-only-actions` take the same names. See
+  [YAML Configuration](../configuration/YAML_CONFIG.md#what-the-written-config-holds).
 - A blank string is absent. An empty YAML sequence is absent except for `allow-actions: []`,
   which gives an empty allowlist.
 - **A malformed entry stops the start** (`[MCP] <words>`, exit `1`), as do denied tables and

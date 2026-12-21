@@ -41,6 +41,7 @@
  * @route sql: tool GetSqlQuery
  * @route helper-class: temporary-class
  * @kind onprem
+ * @tables DOKHL, DOKTL
  * @set core
  * @group workaround
  */

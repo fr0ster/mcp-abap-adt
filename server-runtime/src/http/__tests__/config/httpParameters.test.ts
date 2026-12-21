@@ -533,7 +533,6 @@ describe('the YAML template and validation come from the table', () => {
         'nesting-depth',
         'parallel',
         'parallel-calls',
-        'rfc-allow-file',
       ],
     );
     assert.deepStrictEqual(Object.keys(parsed.annotations as object), [

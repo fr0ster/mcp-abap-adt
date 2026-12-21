@@ -21,10 +21,15 @@
  *                                       .part where it is a part of it: an
  *                                       arg of another script takes it,
  *                                       declared with "dataKind" in @input)
- *  * @rfc <MODULE>                     (one per function module it calls with
+ *  * @rfc <MODULE> [writes]            (one per function module it calls with
  *                                       mcp.rfcCall; `[MODULE]` marks one it
  *                                       calls only where allowed, with
- *                                       another path elsewhere)
+ *                                       another path elsewhere; `writes`,
+ *                                       the author's word that the module
+ *                                       changes the system)
+ *  * @tables <TABLE>[, <TABLE>…]      (the tables it reads with the SQL
+ *                                       read tool of its set, which
+ *                                       @calls names: upper-case names)
  *  * @purpose <one sentence>          (what it does, for the catalog: at
  *                                       most 160 characters, opening with
  *                                       a verb, ending with a full stop)
@@ -61,7 +66,12 @@ export interface LibraryCall {
 /** What a route needs of the server: a tool, a function module, or the permission to create a temporary class. */
 export type RouteMeans =
   | { readonly kind: 'tool'; readonly tool: string }
-  | { readonly kind: 'rfc'; readonly module: string }
+  | {
+      readonly kind: 'rfc';
+      readonly module: string;
+      /** Declared `@rfc <MODULE> writes`: the module changes the system. */
+      readonly writes: boolean;
+    }
   | { readonly kind: 'temporary-class' };
 
 /** One way a script can take (`@route`): its name, what it needs, the case it alone serves. */
@@ -107,6 +117,17 @@ export interface LibraryHeader {
    * does without elsewhere; the catalog does not hide the script for it.
    */
   readonly rfcWhenAllowed: readonly string[];
+  /**
+   * Of `rfc` and `rfcWhenAllowed`, those declared `writes`
+   * (`@rfc <MODULE> writes`): the author's word that the module changes
+   * the system.
+   */
+  readonly rfcWrites: readonly string[];
+  /**
+   * The tables it reads with the SQL read tool (`@tables`), upper-case, in
+   * the order declared: what a table list of the operator meets.
+   */
+  readonly tables: readonly string[];
   /** What it does in one sentence (`@purpose`); absent where the header gives none. */
   readonly purpose?: string;
   /**
@@ -216,6 +237,46 @@ const CLASS_TOOLS = {
   compact: ['HandlerCreate', 'HandlerDelete'],
 } as const;
 
+/** The tools that read tables with SQL, by family: what `@tables` needs declared. */
+const SQL_READ_TOOLS = {
+  core: ['GetSqlQuery', 'GetTableContents'],
+  compact: ['HandlerGetData'],
+} as const;
+
+/** Whether `name` is a table name as `@tables` states one: 1 to 30 of A-Z, 0-9, `_` and `/`. */
+function isTableName(name: string): boolean {
+  return (
+    name.length > 0 &&
+    name.length <= 30 &&
+    [...name].every(
+      (character) =>
+        (character >= 'A' && character <= 'Z') ||
+        (character >= '0' && character <= '9') ||
+        character === '_' ||
+        character === '/',
+    )
+  );
+}
+
+/**
+ * The tables every `@tables` tag names, each once, in order; `undefined`
+ * where a tag is empty or names anything but a table name.
+ */
+function tablesOf(
+  tags: readonly { readonly name: string; readonly text: string }[],
+): readonly string[] | undefined {
+  const tables: string[] = [];
+  for (const tag of tags) {
+    if (tag.name !== 'tables') continue;
+    for (const part of tag.text.split(',')) {
+      const name = part.trim();
+      if (!isTableName(name)) return undefined;
+      if (!tables.includes(name)) tables.push(name);
+    }
+  }
+  return tables;
+}
+
 /** The route name's characters: lower-case letters, `-` and `+`, in non-empty runs. */
 function isRouteName(text: string): boolean {
   return (
@@ -229,8 +290,11 @@ function isRouteName(text: string): boolean {
   );
 }
 
-/** One means of a route as written, or `undefined` where it is none. */
-function meansOf(text: string): RouteMeans | undefined {
+/** One means of a route as written, or `undefined` where it is none; `writes`, the modules declared writing. */
+function meansOf(
+  text: string,
+  writes: readonly string[],
+): RouteMeans | undefined {
   if (text === 'temporary-class') return { kind: 'temporary-class' };
   const space = text.indexOf(' ');
   if (space === -1) return undefined;
@@ -238,12 +302,17 @@ function meansOf(text: string): RouteMeans | undefined {
   const name = text.slice(space + 1);
   if (name === '' || name.includes(' ')) return undefined;
   if (word === 'tool') return { kind: 'tool', tool: name };
-  if (word === 'rfc') return { kind: 'rfc', module: name };
+  if (word === 'rfc') {
+    return { kind: 'rfc', module: name, writes: writes.includes(name) };
+  }
   return undefined;
 }
 
 /** A `@route`'s text read: `<name>: <means>, …[; when <words>]`; `undefined` where it is not that. */
-function routeOf(text: string): LibraryRoute | undefined {
+function routeOf(
+  text: string,
+  writes: readonly string[],
+): LibraryRoute | undefined {
   const colon = text.indexOf(':');
   if (colon === -1) return undefined;
   const name = text.slice(0, colon).trim();
@@ -254,7 +323,7 @@ function routeOf(text: string): LibraryRoute | undefined {
   if (!isRouteName(name)) return undefined;
   const needs: RouteMeans[] = [];
   for (const part of needsText.split(',')) {
-    const means = meansOf(part.trim());
+    const means = meansOf(part.trim(), writes);
     if (means === undefined) return undefined;
     needs.push(means);
   }
@@ -329,7 +398,15 @@ export function parseHeader(
     (tag) => tag.name === 'rfc' && tag.text === '',
   );
   if (emptyRfc || ![...rfc.required, ...rfc.optional].every(isRfcModuleName)) {
-    problems.push('@rfc names one function module, or [one] where optional');
+    problems.push(
+      '@rfc names one function module, or [one] where optional, with writes after it where the module changes the system',
+    );
+  }
+  const tables = tablesOf(script.tags);
+  if (tables === undefined) {
+    problems.push(
+      '@tables names upper-case table names (A-Z, 0-9, _ and /, at most 30), separated by ","',
+    );
   }
   const kindText = first('kind');
   const kind =
@@ -345,11 +422,21 @@ export function parseHeader(
   const purposeText = first('purpose');
   if (purposeText !== '') problems.push(...purposeProblems(purposeText));
   const declaredTools = [...calls.map((call) => call.tool), ...callsWhenServed];
+  if (
+    tables !== undefined &&
+    tables.length > 0 &&
+    set !== undefined &&
+    !SQL_READ_TOOLS[set].some((tool) => declaredTools.includes(tool))
+  ) {
+    problems.push(
+      `@tables needs the SQL read tool in @calls: ${SQL_READ_TOOLS[set].join(' or ')}`,
+    );
+  }
   const declaredModules = [...rfc.required, ...rfc.optional];
   const routes: LibraryRoute[] = [];
   for (const tag of script.tags) {
     if (tag.name !== 'route') continue;
-    const route = routeOf(tag.text);
+    const route = routeOf(tag.text, rfc.writes);
     if (route === undefined) {
       problems.push('@route is <name>: <means>, …[; when <words>]');
       continue;
@@ -389,6 +476,8 @@ export function parseHeader(
     stores,
     rfc: rfc.required,
     rfcWhenAllowed: rfc.optional,
+    rfcWrites: rfc.writes,
+    tables: tables ?? [],
     ...(purposeText === '' ? {} : { purpose: purposeText }),
     routes,
     ...(kind === undefined ? {} : { kind }),

@@ -57,6 +57,7 @@ import {
   thrownAs,
 } from '@mcp-abap-adt/lib/utils';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
+import { answerInitConf, confFolder } from '../initConf.js';
 import {
   launcherProfileRules,
   launcherSet,
@@ -351,6 +352,11 @@ export async function main(
     answerVersionOrHelp(edges, {
       version: options.version,
       help: () => coreHelp(options),
+    }) ||
+    answerInitConf(edges, {
+      table: coreParameters(options.toolSet, options.program),
+      version: options.version,
+      toolSet: options.toolSet,
     })
   ) {
     return;
@@ -370,6 +376,8 @@ export async function main(
       ),
     // The action lists' faults of every form are told with the profiles'.
     { actionListsAtStart: true },
+    // `--conf @<name>`: a config of the folder that holds the stores.
+    () => confFolder(coreParameters(options.toolSet, options.program), argv),
   );
   if (config === undefined) return;
   await launch(config, options, {
@@ -839,7 +847,7 @@ export async function launch(
     parallelCalls: config.scriptParallelCalls,
     scriptRunsParallel: config.scriptRunsParallel,
     scriptNestingDepth: config.scriptNestingDepth,
-    rfcAllowFile: config.rfcAllowFile,
+    rfcModules: config.rfcModules,
   });
   // The resource directory cannot be used: told with the configuration's
   // faults in one message, and the start stops before any transport opens.

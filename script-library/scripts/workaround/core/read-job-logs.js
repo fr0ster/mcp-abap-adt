@@ -46,6 +46,7 @@
  * @route sql+helper-class: tool GetSqlQuery, temporary-class
  * @route helper-class: temporary-class
  * @kind onprem
+ * @tables TBTCO
  * @set core
  * @group workaround
  */

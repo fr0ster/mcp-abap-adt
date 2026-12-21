@@ -343,8 +343,7 @@ See [Script runs](docs/user-guide/SCRIPT_RUNS.md).
 
 On an RFC destination a script also calls a remote-enabled function module itself,
 `mcp.rfcCall(module, parameters)` beside `mcp.call` — no MCP tool. Only the modules the operator
-names in a YAML allow list (`--rfc-allow-file`, `MCP_RFC_ALLOW_FILE`) are called; without one,
-none. See [RFC Setup](docs/installation/RFC_SETUP.md#calling-function-modules-from-a-script).
+names under `rfc.allow` in the config file are called; without the list, none. See [RFC Setup](docs/installation/RFC_SETUP.md#calling-function-modules-from-a-script).
 
 An application embedding the library (`@mcp-abap-adt/lib`) serves script runs on every channel it
 exposes since 26.3.0 — `getHandlerEntries()`, `registerOnServer()` and a server instance — by one

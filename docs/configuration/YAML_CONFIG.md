@@ -8,19 +8,43 @@ it (19.0.0). A binary never reads another binary's environment variables.
 
 ## Quick Start
 
-1. **Generate a template** — the binary you will run writes its own:
+1. **Write the config** — the binary you will run writes every setting it reads, commented out,
+   into `conf/<name>.yaml` of the folder that holds `sessions/` and `service-keys/`
+   (`--auth-broker-path`, else `AUTH_BROKER_PATH`, else `~/.config/mcp-abap-adt` on Linux and
+   macOS, `Documents/mcp-abap-adt` on Windows), and exits:
    ```bash
-   mcp-abap-adt --conf=config.yaml --system-type=<onprem|cloud> # stdio: the destination and login keys
-   mcp-abap-adt-http --conf=http.yaml --system-type=<onprem|cloud> # Streamable HTTP: the http: keys
+   mcp-abap-adt --init-conf dev        # stdio: the destination and login keys
+   mcp-abap-adt-http --init-conf web   # Streamable HTTP: the http: keys too
    ```
-   If the file doesn't exist, the template is written there and the start ends.
+   A file of that name already there is never overwritten: the start stops, naming it. The name
+   is letters, digits, `-` and `_`.
 
-2. **Edit the template:** fill in your configuration values.
+2. **Edit it:** remove `# ` before each line you want stated (a nested key needs its parent
+   stated too). As written the file states nothing.
 
-3. **Run with config:**
+3. **Run with it:**
    ```bash
-   mcp-abap-adt --conf=config.yaml --system-type=<onprem|cloud>
+   mcp-abap-adt --conf @dev
    ```
+   `--conf @<name>` reads `conf/<name>.yaml` of that folder; a missing config, or a name of other
+   characters, stops the start. Any other `--conf` value is a path, as before: a path where no file
+   is gets the binary's template written there (every key with its default), and the start ends.
+
+### What the written config holds
+
+Grouped in sections — `connection`, `server`, `tools`, `restrictions`, `rfc`, `scripts` — each key
+with one line of what it does, its values, and its command-line and environment forms. The values
+come from the server itself:
+
+- `restrictions.allow-actions` lists every tool of the binary's family, each value and action a
+  tool takes (`HandlerDelete.CLASS`, `HandlerGetData.sql`), with its description; `deny-actions`
+  and `script-only-actions` take the same names. `(w)` marks what changes the ABAP system: a tool
+  by its own definition, its values and actions by their tool.
+- `restrictions.allowed-tables` lists, under each shipped script, the tables it reads with the SQL
+  read tool (its `@tables` header).
+- `rfc.allow` lists, under each shipped script, the function modules it calls over RFC (its `@rfc`
+  header); `optional` where the script has another route, `(w)` where its author declares the
+  module writing. See [RFC Setup](../installation/RFC_SETUP.md#calling-function-modules-from-a-script).
 
 ## Command-Line Override
 
@@ -49,9 +73,9 @@ mcp-abap-adt-http --conf=http.yaml --port=8080 --system-type=<onprem|cloud>
 | `set` | string | `ro` | Whether development objects may be changed, by the model, its scripts and its background runs alike: `ro` reads, debugs and runs code (class and program runs, unit tests, profiling, ATC) and changes no development object; `rw` also creates, changes, activates, deletes and transports them. What a program writes when it runs is the program's, under the SAP user's authorizations, under `ro` too. Fixed while the server runs. `ro` or `rw`; anything else refused at startup; `null` (or an empty value) counts as not given. Also `--set`, `MCP_SET`. New in 26.6.0 |
 | `profile` | string | `tiny` | What the model sees within the set (`set`) and `restrictions`: `tiny` (script runs, guides, resources and `UseProfile`), `full` (every tool of the set, no switching), a kind of work (`analysis`, `development`, `support`), a custom entry in `profiles`, or a [profile kept in the server](../user-guide/OWN_PROFILES_PROMPTS_GUIDES.md#a-tool-profile). Scripts reach the whole set under any profile. An unknown profile, or one none of whose tools this launch serves ([the access lists are not counted](../user-guide/ACCESS_RESTRICTIONS.md#a-profile-with-no-tool-left)), is refused at startup. `null` or an empty value counts as unset. Also `--profile`, `MCP_PROFILE`. New in 26.6.0. See [Tool profiles](../user-guide/ACCESS_RESTRICTIONS.md#tool-profiles) |
 | `profiles` | mapping | — (none) | The config file's own tool profiles, by name: each a mapping of `allow-actions`, a sequence of entries (or one string separated by `,`) in the grammar of `restrictions.allow-actions`, and optionally `purpose`, one line on what it is for, shown where a profile is chosen. What is forbidden stands in `restrictions`. Selected with `profile`. A profile serves exactly what it lists, so list the script, guide and resource tools the model should have. Every profile of the file is checked at startup, selected or not: an entry that names nothing among the tools of the binary's family (core or compact, either set, either transport), a missing or empty `allow-actions`, a name a shipped profile has, another key, or a malformed entry is refused, naming the key. A real tool only this launch does not serve (a writing tool under `set: ro`, the long session over stdio) is left out instead. Ready examples: [Tool profiles](../user-guide/ACCESS_RESTRICTIONS.md#tool-profiles). YAML only. New in 26.6.0 |
+| `rfc` | mapping | — (none) | `allow`: the function modules a script may call with `mcp.rfcCall` on an RFC destination: exact names, 1 to 30 characters of `A`–`Z`, `0`–`9`, `_` and `/`; no pattern. Not given (or `null`): no module is called; `[]` the same. Another key under `rfc`, or a malformed entry, stops the start, naming it. YAML only. New in 26.6.0. See [RFC Setup](../installation/RFC_SETUP.md#calling-function-modules-from-a-script) |
 | `script-library.enabled` | boolean | `true` | Whether the script library is served (`mcp-abap://library/…`). `false` (or `off`) hides it: nothing of it is listed, read or run. `true`, `false`, `on` or `off`; anything else refused at startup; `null` (or an empty value) counts as not given. Also `--script-library`, `MCP_SCRIPT_LIBRARY`. New in 26.6.0 |
 | `script-runs.nesting-depth` | number | `3` | How many levels of scripts a script may start below the run the model started: `1` lets a script run scripts and those run none, `3` three levels, `0` none. A whole number of at least 0; anything else refused at startup; `null` (or an empty value) counts as not given. A call beyond it is refused `script_nesting_depth`. Also `--script-nesting-depth`, `MCP_SCRIPT_NESTING_DEPTH`. New in 26.6.0 |
-| `script-runs.rfc-allow-file` | string | none | The YAML file of the function modules a script may call with `mcp.rfcCall` on an RFC destination: one key, `modules`, a list of exact names. Absent: no module is called. A file that cannot be read or is malformed stops the start. Also `--rfc-allow-file`, `MCP_RFC_ALLOW_FILE`. New in 26.6.0. See [RFC Setup](../installation/RFC_SETUP.md#calling-function-modules-from-a-script) |
 | `script-runs.allow-temporary-objects` | boolean | `false` | Whether a script run may create a temporary class in `$TMP` under the server's prefix `ZCL_TMP_` and change, activate, run and delete only the classes that same run created (under `set: ro` the class tools are added to the scripts' tools alone, bound to that rule); a class a run leaves is deleted by its cleanup. Script runs only; nothing on ABAP Cloud. `true` or `false`. Also `--allow-temporary-objects`, `MCP_ALLOW_TEMPORARY_OBJECTS`. New in 26.6.0. See [Temporary objects](../user-guide/SCRIPT_RUNS.md#temporary-objects) |
 | `script-runs.parallel-calls` | number | `16` | How many SAP sessions one script run (`RunScript`) has: a call names one with `{ session: n }`, n from 0 to the bound minus 1, and the calls of one session run in order; sessions run in parallel. A whole number of at least 1; anything else refused at startup; `null` (or an empty value) counts as not given. Also `--script-parallel-calls`, `MCP_SCRIPT_PARALLEL_CALLS`. |
 | `script-runs.parallel` | number | `16` | How many scripts of one `RunScripts` call run at once; the rest wait and start as they end. A whole number of at least 1; anything else refused at startup; `null` (or an empty value) counts as not given. Also `--script-runs-parallel`, `MCP_SCRIPT_RUNS_PARALLEL`. New in 26.6.0 |

@@ -179,7 +179,7 @@ export const DENIED_TABLES_ROW: Parameter = row(
   'MCP_DENIED_TABLES',
   'denied-tables',
   parseTableEntry,
-  'Tables and views whose data is not read through this server (GetTableContents, HandlerGetData by object_name, when the data tools are served): a name or a prefix (ZT*). Not with --allowed-tables. Default: none.',
+  'Tables and views whose data is not read through this server, when the data tools are served: by name (GetTableContents, HandlerGetData by object_name) or in an SQL statement (GetSqlQuery, HandlerGetData sql), which is refused whole when it reads one. A name or a prefix (ZT*). Not with --allowed-tables. Default: none.',
 );
 
 export const ALLOWED_TABLES_ROW: Parameter = row(
@@ -188,7 +188,7 @@ export const ALLOWED_TABLES_ROW: Parameter = row(
   'MCP_ALLOWED_TABLES',
   'allowed-tables',
   parseTableEntry,
-  'The only tables and views whose data is read through this server (GetTableContents, HandlerGetData by object_name, when the data tools are served): a name or a prefix (ZT*). Not with --denied-tables. Default: none.',
+  'The only tables and views whose data is read through this server, when the data tools are served: by name (GetTableContents, HandlerGetData by object_name) or in an SQL statement (GetSqlQuery, HandlerGetData sql), which is refused whole when it reads another. A name or a prefix (ZT*). Not with --denied-tables. Default: none.',
 );
 
 /** The rows, in every binary's table after the shared rows. */

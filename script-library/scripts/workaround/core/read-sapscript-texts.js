@@ -42,6 +42,7 @@
  * @route sql+helper-class: tool GetSqlQuery, temporary-class
  * @route helper-class: temporary-class
  * @kind onprem
+ * @tables STXH
  * @set core
  * @group workaround
  */

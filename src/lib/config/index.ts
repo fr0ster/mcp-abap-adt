@@ -108,9 +108,6 @@ export {
   RESOURCE_MAX_MB_ROW,
   RESOURCE_MAX_MB_YAML,
   type RemovedParameter,
-  RFC_ALLOW_FILE_ENV,
-  RFC_ALLOW_FILE_ROW,
-  RFC_ALLOW_FILE_YAML,
   readBufferMbRefusal,
   readBufferSettings,
   readParameters,
@@ -182,6 +179,19 @@ export {
 } from './binaries.js';
 export type { HandlerSet, IServerConfig, TlsConfig } from './IServerConfig.js';
 export {
+  CONF_SECTIONS,
+  type ConfLibraryScript,
+  type ConfRfcModule,
+  type ConfSection,
+  confFileOf,
+  confNameRefusal,
+  confSectionOf,
+  type InitConfSource,
+  initConfText,
+  isConfName,
+  writeInitConf,
+} from './initConf.js';
+export {
   DESTINATION_KEY_ENV,
   DESTINATION_KEYS,
   type DestinationKey,
@@ -230,6 +240,14 @@ export {
   type ToolAnnotationsOption,
   type ToolPattern,
 } from './readOnlyHint.js';
+export {
+  type ReadRfcAllow,
+  RFC_ALLOW_KEY,
+  RFC_MAPPING,
+  RFC_YAML,
+  readRfcAllow,
+  readRfcAllowList,
+} from './rfcAllow.js';
 export {
   checkDestinationStatement,
   type DestinationAddressCase,

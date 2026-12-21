@@ -38,7 +38,6 @@ import {
   nestingDepthRefusal,
   parallelCallsRefusal,
 } from '../scriptRuns/parallelCalls.js';
-import { RFC_ALLOW_FILE_CLI } from '../scriptRuns/rfcAllowFile';
 import {
   DEFAULT_SESSION_KEEP_ALIVE_MINUTES,
   MAX_SESSION_KEEP_ALIVE_MINUTES,
@@ -959,6 +958,9 @@ ${options.description}
 
   --help, -h                       Show this help message
   --version, -v                    Show the version
+  --init-conf <name>               Write the config <name>, every setting commented out, into
+                                   conf/ of the folder that holds sessions/ and exit; start
+                                   with --conf @<name>
 
   Each parameter has a CLI form, and an environment and a YAML form where listed; the
   CLI wins over the environment, which wins over the YAML file. A flag is --flag (true)
@@ -1058,9 +1060,9 @@ export const CONF_ROW: Parameter = {
   cli: '--conf',
   cliAliases: ['--config'],
   kind: 'string',
-  valueHint: '=<path>',
+  valueHint: '=<path|@name>',
   section: 'OPTIONS',
-  help: 'Path to the YAML config file. If the file does not exist, a template of this binary is written there and the start ends. Command-line arguments and the environment override its values',
+  help: 'The YAML config file: @<name> reads the config <name> that --init-conf <name> wrote into conf/ of the folder that holds sessions/; anything else is a path, and a path where no file is gets a template of this binary written there, and the start ends. Command-line arguments and the environment override its values',
 };
 
 export const STATE_IDLE_CLI = '--state-idle-minutes';
@@ -1523,27 +1525,6 @@ export const SCRIPT_NESTING_DEPTH_ROW: Parameter = {
   default: DEFAULT_SCRIPT_NESTING_DEPTH,
   section: 'OPTIONS',
   help: `How many levels of scripts a script may start below itself (RunScript, or HandlerScriptRun, called from a script in wait mode): 0, no script runs a script. A whole number of at least 0. Default (not given or blank): ${DEFAULT_SCRIPT_NESTING_DEPTH}.`,
-};
-
-export const RFC_ALLOW_FILE_ENV = 'MCP_RFC_ALLOW_FILE';
-export const RFC_ALLOW_FILE_YAML = 'script-runs.rfc-allow-file';
-
-/**
- * `--rfc-allow-file` / `MCP_RFC_ALLOW_FILE` / YAML
- * `script-runs.rfc-allow-file`: the YAML file of the function modules a
- * script may call with `mcp.rfcCall` on an RFC destination
- * (`readRfcAllowFile`, read once at the start). Absent: no module is
- * called. In the table of every binary that serves script runs.
- */
-export const RFC_ALLOW_FILE_ROW: Parameter = {
-  key: 'rfcAllowFile',
-  cli: RFC_ALLOW_FILE_CLI,
-  env: RFC_ALLOW_FILE_ENV,
-  yaml: RFC_ALLOW_FILE_YAML,
-  kind: 'string',
-  valueHint: '=<path>',
-  section: 'OPTIONS',
-  help: 'The YAML file of the function modules a script may call with mcp.rfcCall on an RFC destination: one key, modules, a list of exact names. Read once at the start; a file that cannot be read or names anything but a function module stops it. Not given: no function module is called.',
 };
 
 export const ALLOW_TEMPORARY_OBJECTS_CLI = '--allow-temporary-objects';

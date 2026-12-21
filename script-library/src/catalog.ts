@@ -386,19 +386,38 @@ function neededWords(means: RouteMeans): string {
   return 'temporary objects (--allow-temporary-objects)';
 }
 
-/** What one route does under `view`, which gives all it needs: a read alone, or the temporary class it creates. */
+/** Whether `means` is a function module its script declares writing (`@rfc <MODULE> writes`). */
+function writesOver(means: RouteMeans): boolean {
+  return means.kind === 'rfc' && means.writes;
+}
+
+/**
+ * What one route does under `view`, which gives all it needs: a read alone,
+ * a change over RFC (w) where a module it calls writes, or the temporary
+ * class it creates.
+ */
 function routeEffect(route: LibraryRoute, view: ProviderView): string {
+  const writes = route.needs.filter(writesOver).map(readWords);
   const reads = route.needs
-    .filter((means) => means.kind !== 'temporary-class')
+    .filter((means) => means.kind !== 'temporary-class' && !writesOver(means))
     .map(readWords);
+  const changes =
+    writes.length === 0
+      ? undefined
+      : `changes the system ${writes.join(' and ')} (w)`;
   if (!route.needs.some((means) => means.kind === 'temporary-class')) {
-    return `reads only, ${reads.join(' and ')}`;
+    if (changes === undefined) return `reads only, ${reads.join(' and ')}`;
+    return reads.length === 0
+      ? changes
+      : `${changes}; it also reads ${reads.join(' and ')}`;
   }
   const { package: inPackage, prefix } = view.temporaryObjects;
   const created = `creates a temporary class in ${inPackage} under the prefix ${prefix}, runs it to read, and deletes it at the end`;
-  return reads.length === 0
-    ? created
-    : `${created}; it also reads ${reads.join(' and ')}`;
+  const also = [
+    ...(changes === undefined ? [] : [changes]),
+    ...(reads.length === 0 ? [] : [`it also reads ${reads.join(' and ')}`]),
+  ];
+  return [created, ...also].join('; ');
 }
 
 /** The words of routes none of which `view` gives: each with all it needs. */

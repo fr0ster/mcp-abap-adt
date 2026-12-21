@@ -42,6 +42,7 @@
  * @route sql: tool HandlerGetData
  * @route helper-class: temporary-class
  * @kind onprem
+ * @tables DOKHL, DOKTL
  * @set compact
  * @group workaround
  */

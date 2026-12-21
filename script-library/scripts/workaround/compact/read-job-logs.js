@@ -47,6 +47,7 @@
  * @route sql+helper-class: tool HandlerGetData, temporary-class
  * @route helper-class: temporary-class
  * @kind onprem
+ * @tables TBTCO
  * @set compact
  * @group workaround
  */

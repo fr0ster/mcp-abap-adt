@@ -270,7 +270,7 @@ where a script that answers such a field lacks its `@stores`, or where the two f
 
 **What a run does here.** A workaround script reads by one of several ways, in order of preference:
 the SQL read where it is served to scripts, a function module over the run's RFC destination where
-the operator's allow list holds it (`--rfc-allow-file`), a temporary helper class where the server
+the operator's allow list holds it (`rfc.allow` in the config file), a temporary helper class where the server
 allows temporary objects (`--allow-temporary-objects`). Its catalog block and `FindScript` say, for
 this server, which way it takes and whether a run only reads — "Here it reads only, over RFC with
 RFC_READ_TEXT." — or creates a class: "Here it creates a temporary class in $TMP under the prefix

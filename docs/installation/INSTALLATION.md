@@ -74,6 +74,20 @@ RFC logon is refused with `@mcp-abap-adt/sap-rfc-lite is not available` (at the 
 `--deferred-logon` at the first tool call that needs the connection). The runtime
 settings per platform, building a binding and the SNC prerequisites: [RFC Setup](RFC_SETUP.md).
 
+### Configure once, start by name
+
+The server writes its whole configuration for you, every setting commented out, with the tools,
+actions, tables and function modules to choose from; you uncomment what you need and start by the
+config's name:
+
+```bash
+mcp-abap-adt --init-conf dev     # writes conf/dev.yaml beside sessions/ and service-keys/, then exits
+# edit ~/.config/mcp-abap-adt/conf/dev.yaml (Windows: Documents/mcp-abap-adt/conf/dev.yaml)
+mcp-abap-adt --conf @dev
+```
+
+An existing config is never overwritten. See [YAML Configuration](../configuration/YAML_CONFIG.md#quick-start).
+
 ### Portable build (personal)
 
 One executable per server and platform, with Node.js and your own SAP NW RFC SDK inside: unpack and run,

@@ -69,6 +69,7 @@ import {
   type ToolActionPolicy,
 } from './access/deniedActions';
 import { NarrowedHandlerGroup } from './access/NarrowedHandlerGroup.js';
+import { NARROWINGS } from './access/narrowing';
 import { accessChecksFor } from './access/packageTreeAccessChecks';
 import type { SwitchTarget, ToolProfileSwitch } from './access/profileSwitch';
 import { CHOOSE_PROFILE, USE_PROFILE } from './access/profileSwitch';
@@ -86,6 +87,7 @@ import {
   unmatchedAmong,
   unmatchedAsNamed,
 } from './access/withoutDenied';
+import type { ProjectionVariant } from './adtProjections';
 import { ServerRefusal } from './auth/serverRefusal';
 import { CompactAbapGitHandlersGroup } from './compact/abapGit/group';
 import { CompactBackgroundRunHandlersGroup } from './compact/backgroundRuns/group';
@@ -115,6 +117,10 @@ import {
 } from './config/binaries';
 import { FULL_PROFILE, TINY_PROFILE } from './config/profiles';
 import type { ToolSetName } from './config/toolSetName';
+import {
+  opensWithTag,
+  partsOfDescription,
+} from './description/toolDescription';
 import { BaseHandlerGroup } from './handlers/base/BaseHandlerGroup.js';
 import { AbapGitHandlersGroup } from './handlers/groups/AbapGitHandlersGroup.js';
 import { BackgroundRunHandlersGroup } from './handlers/groups/BackgroundRunHandlersGroup.js';
@@ -1105,6 +1111,146 @@ function servableNames(tools: ToolSets): readonly string[] {
     ...GUIDE_TOOL_NAMES,
     USE_PROFILE,
   ];
+}
+
+/** A tool a binary of a family can serve, with its definition where the family builds one. */
+export interface ServableTool {
+  readonly name: string;
+  /** Its definition's description; absent for a name the family holds as a constant alone. */
+  readonly description?: string;
+  /** Its definition's own read-only mark (`readOnlyHint: true`). */
+  readonly readOnlyHint?: true;
+  /** For a name with no definition: whether it is of the compact modify half. */
+  readonly modifyHalf?: true;
+}
+
+/**
+ * Every tool `servableNames` names for the family `tools` is, each once, in
+ * the order the sets list them, with its definition where one is built:
+ * what the config file's action catalogue lists (`--init-conf`).
+ */
+export function servableTools(tools: ToolSets): readonly ServableTool[] {
+  const context = noConnectionContext();
+  const transports: readonly ServedTransport[] = ['stdio', 'http'];
+  const groups = [
+    ...transports.flatMap((transport) =>
+      [tools.ro, tools.rw].flatMap((set) =>
+        set.groups(context, transport, { dataTools: true }),
+      ),
+    ),
+    new ResourceHandlersGroup(context),
+  ];
+  const listed = new Map<string, ServableTool>();
+  for (const group of groups) {
+    for (const entry of group.getHandlers()) {
+      const definition = entry.toolDefinition;
+      if (listed.has(definition.name)) continue;
+      listed.set(definition.name, {
+        name: definition.name,
+        description: definition.description,
+        ...(definition.readOnlyHint === true
+          ? { readOnlyHint: true as const }
+          : {}),
+      });
+    }
+  }
+  for (const name of servableNames(tools)) {
+    if (listed.has(name)) continue;
+    listed.set(name, {
+      name,
+      ...(COMPACT_MODIFY_TOOL_NAMES.includes(name)
+        ? { modifyHalf: true as const }
+        : {}),
+    });
+  }
+  return [...listed.values()];
+}
+
+/** One line of the config file's action catalogue: an entry an action list takes, and what it is. */
+export interface CatalogueEntry {
+  /** The entry as a list states it: `GetClass`, `HandlerDelete.CLASS`. */
+  readonly text: string;
+  /** Whether its tool changes the ABAP system: a value takes its tool's mark. */
+  readonly writes: boolean;
+  /** What it is, in a few words: the tool's purpose sentence, or the value's tool and kind. */
+  readonly words: string;
+}
+
+/** A description's purpose sentence: the assembled one, else its first sentence without its tag. */
+function purposeOf(description: string): string {
+  const purpose = partsOfDescription(description)?.purpose.text;
+  if (purpose !== undefined) return purpose;
+  let text = description;
+  if (text.startsWith('[')) {
+    const close = text.indexOf('] ');
+    if (close !== -1) text = text.slice(close + 2);
+  }
+  const end = text.indexOf('. ');
+  return end === -1 ? text : text.slice(0, end + 1);
+}
+
+/** The values of a narrowed tool on both variants, each with the one it is on where it is on one alone. */
+function valuesOnBoth(
+  values: (variant: ProjectionVariant) => readonly string[],
+): readonly { readonly value: string; readonly only?: ProjectionVariant }[] {
+  const onprem = values('onprem');
+  const cloud = values('cloud');
+  return [
+    ...onprem.map((value) =>
+      cloud.includes(value) ? { value } : { value, only: 'onprem' as const },
+    ),
+    ...cloud
+      .filter((value) => !onprem.includes(value))
+      .map((value) => ({ value, only: 'cloud' as const })),
+  ];
+}
+
+/**
+ * The action catalogue of the family `tools` is (owner, 2026-12-22): every
+ * tool it can serve (`servableTools`), in order, each followed by its values
+ * and actions where an action list narrows it (`NARROWINGS`) — the names
+ * the action-list check accepts for this family. A tool writes where its
+ * definition is neither tagged `[read-only]` nor marked `readOnlyHint`; a
+ * name with no definition writes where it is of the compact modify half.
+ */
+export function actionCatalogue(tools: ToolSets): readonly CatalogueEntry[] {
+  return servableTools(tools).flatMap((tool) => {
+    const writes =
+      tool.description === undefined
+        ? tool.modifyHalf === true
+        : tool.readOnlyHint !== true &&
+          !opensWithTag(tool.description, 'read-only');
+    const head: CatalogueEntry = {
+      text: tool.name,
+      writes,
+      words:
+        tool.description === undefined
+          ? tool.name
+          : purposeOf(tool.description),
+    };
+    const narrowing = NARROWINGS.get(tool.name);
+    if (narrowing === undefined) return [head];
+    const values = valuesOnBoth((variant) => narrowing.values(variant)).map(
+      ({ value, only }): CatalogueEntry => ({
+        text: `${tool.name}.${value}`,
+        writes,
+        words: `${tool.name} for ${value}${only === undefined ? '' : ` (${only} only)`}`,
+      }),
+    );
+    const actions = (narrowing.actions ?? [])
+      .filter(
+        (action) =>
+          !values.some((each) => each.text === `${tool.name}.${action}`),
+      )
+      .map(
+        (action): CatalogueEntry => ({
+          text: `${tool.name}.${action}`,
+          writes,
+          words: `${tool.name}, action ${action}`,
+        }),
+      );
+    return [head, ...values, ...actions];
+  });
 }
 
 /** The compact sets without the halves their packages build: for their names, which lib holds as constants. */

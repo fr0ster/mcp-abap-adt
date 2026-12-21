@@ -40,6 +40,7 @@
  * @route sql: tool HandlerGetData
  * @route helper-class: temporary-class
  * @kind onprem
+ * @tables E070, E071K
  * @set compact
  * @group workaround
  */

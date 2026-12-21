@@ -43,6 +43,7 @@
  * @route sql+helper-class: tool HandlerGetData, temporary-class
  * @route helper-class: temporary-class
  * @kind onprem
+ * @tables STXH
  * @set compact
  * @group workaround
  */

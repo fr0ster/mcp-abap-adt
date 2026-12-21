@@ -158,29 +158,32 @@ SAP_RESPONSIBLE=<your ABAP user>
 
 On an RFC destination a script run calls a remote-enabled function module with
 `mcp.rfcCall(module, parameters)` ([Script runs](../user-guide/SCRIPT_RUNS.md#rfc-calls-from-a-script));
-it is no MCP tool. The operator decides which modules: a YAML file of exact names, given at the
-start.
+it is no MCP tool. The operator decides which modules: exact names under `rfc.allow` in the
+config file (`--conf`).
 
 ```yaml
-# rfc-allow.yaml
-modules:
-  - RFC_READ_TEXT
-  - STFC_CONNECTION
+rfc:
+  allow:
+    - RFC_READ_TEXT
+    - STFC_CONNECTION
 ```
+
+`--init-conf <name>` writes a config file that lists, commented out, every module the shipped
+scripts declare (`@rfc`), under the script that uses it; a module its script declares writing
+(`@rfc MODULE writes`) is marked `(w)`. Uncomment the ones the destination may call.
 
 | Form | |
 |---|---|
-| `--rfc-allow-file=<path>` | The command line. |
-| `MCP_RFC_ALLOW_FILE` | The environment. |
-| `script-runs.rfc-allow-file` | The YAML configuration (`--conf`). |
-| `rfcModules` on `ScriptRunOwner` | The library: the names themselves; `readRfcAllowFile(path)` reads the file form. |
+| `rfc.allow` | The config file (`--conf`). There is no command-line or environment form. |
+| `rfcModules` on `ScriptRunOwner` | The library: the names themselves; `readRfcAllow(yaml)` reads the config file's form. |
 
-- The file holds one key, `modules`, a list of names of 1 to 30 characters of `A`–`Z`, `0`–`9`,
-  `_` and `/`; a pattern (`RFC_*`) is no name. A file that cannot be read, holds anything else, or
-  names anything but a function module stops the start, naming the entry. An empty list is allowed.
-- **No file, or a module not on it: nothing is called.** There is no deny list and no separate
+- `rfc` holds one key, `allow`, a list of names of 1 to 30 characters of `A`–`Z`, `0`–`9`,
+  `_` and `/`; a pattern (`RFC_*`) is no name. Anything else stops the start, naming the key or
+  the entry. An empty list is allowed.
+- **No list, or a module not on it: nothing is called.** There is no deny list and no separate
   list for reads and writes: the server cannot tell what a module does, so a module that changes
-  data is simply not put on the list.
+  data is simply not put on the list. The `(w)` mark is the script author's declaration, shown to
+  help that choice; the server does not check it.
 - SAP checks the destination user's RFC authorization (`S_RFC`) for each module, in addition to
   the authorization the ADT transport needs (`SADT_REST_RFC_ENDPOINT`).
 - Each script run opens one conversation of its own at its first call, logged on with the

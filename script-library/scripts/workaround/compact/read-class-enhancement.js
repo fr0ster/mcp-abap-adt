@@ -49,6 +49,7 @@
  * @route rfc: rfc RPY_PROGRAM_READ
  * @route helper-class: temporary-class
  * @kind onprem
+ * @tables ENHOBJ, ENHHEADER, TRDIR
  * @set compact
  * @group workaround
  */

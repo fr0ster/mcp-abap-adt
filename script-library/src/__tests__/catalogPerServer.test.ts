@@ -25,6 +25,7 @@ import {
   noteFaults,
   purposeFaults,
 } from '../../../src/__tests__/unit/descriptions/descriptionRules';
+import { hereWords } from '../catalog';
 import {
   parseHeader,
   parseUse,
@@ -207,6 +208,36 @@ describe('every library catalog fits one answer', () => {
 });
 
 describe('what a run of a script does on this server', () => {
+  it('marks a module the script declares writing: the run changes the system (w)', async () => {
+    const view = withRfc(
+      await viewOf({ set: fullToolSet, dataTools: true, library }),
+      rfcOf(['BAPI_XBP_JOB_DELETE', 'RFC_READ_TEXT']),
+    );
+    const header = parseHeader(
+      [
+        '/**',
+        ' * @script delete-jobs',
+        ' * @description Deletes background jobs and returns the count.',
+        ' * @input {"type": "object", "properties": {}}',
+        ' * @output {"type": "object", "properties": {}}',
+        ' * @calls WriteResource',
+        ' * @rfc BAPI_XBP_JOB_DELETE writes',
+        ' * @rfc [RFC_READ_TEXT]',
+        ' * @route rfc: rfc BAPI_XBP_JOB_DELETE, rfc RFC_READ_TEXT',
+        ' * @set core',
+        ' * @group support',
+        ' */',
+      ].join('\n'),
+    );
+    assert.ok(!('problems' in header), JSON.stringify(header));
+    const here = hereWords(header.routes, view);
+    assert.equal(
+      here,
+      'Here it changes the system over RFC with BAPI_XBP_JOB_DELETE (w); it also reads over RFC with RFC_READ_TEXT.',
+    );
+    assert.deepEqual(noteFaults(here ?? '', 'long'), []);
+  });
+
   it('names the RFC route alone where the allow list holds its module: it only reads', async () => {
     for (const set of [compactSet, fullToolSet]) {
       const view = withRfc(

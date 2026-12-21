@@ -4,7 +4,7 @@
  * field texts, their fields and flow logic; stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads the screens (dynpros) of programs, which ADT does not serve: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) with the SQL read where the server serves it; its header, containers, fields and flow logic with RPY_DYNPRO_READ inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Without the permission the list, titles and field texts are answered and gaps names what is lacking; without the SQL read the helper class selects the tables itself; without either it says so and creates nothing.",
+ *   "description": "Reads the screens (dynpros) of programs, which ADT does not serve: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) with the SQL read where the server serves it; its header, containers, fields and flow logic with RPY_DYNPRO_READ inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Without the permission the list, titles and field texts are answered and gaps names what is lacking; without the SQL read the helper class selects the tables itself; without either it says so and creates nothing. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RSC_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. RPY_DYNPRO_READ is callable only inside the system, so the helper class is its one way.",
  *   "properties": {
  *     "programs": {"type": "array", "items": {"type": "string"}, "description": "The programs whose screens are read: a report, a module pool, or a function group's main program (SAPL and the group's name)."},
  *     "screens": {"type": "array", "items": {"type": "string"}, "description": "The screen numbers to read of each program, up to four digits each (absent: every screen of each program)."}
@@ -31,6 +31,7 @@
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
+ * @purpose Reads the screens of programs: their titles, element texts, header, containers, elements and flow logic.
  * @calls [HandlerCreate]
  * @calls [HandlerLock]
  * @calls [HandlerUpdate]
@@ -39,6 +40,9 @@
  * @calls [HandlerDelete]
  * @calls [HandlerGetData]
  * @calls WriteResource
+ * @route sql+helper-class: tool HandlerGetData, temporary-class
+ * @route sql: tool HandlerGetData
+ * @route helper-class: temporary-class
  * @kind onprem
  * @set compact
  * @group workaround

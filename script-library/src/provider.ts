@@ -26,6 +26,7 @@ import {
 } from '@mcp-abap-adt/lib/embeddable';
 import {
   catalogUri,
+  hereWords,
   LIBRARY_PREFIX,
   type LibraryScript,
   renderCatalog,
@@ -132,7 +133,7 @@ export function scriptLibraryProvider(
       {
         uri: catalogUri(group),
         kind: 'catalog',
-        description: `Script library ${group}: ${shown.map((script) => script.name).join(', ')} — what each answers, its args and how to run it.`,
+        description: `Script library ${group}: ${shown.map((script) => script.name).join(', ')} — what each does, its args, what a run does on this server and how to run it.`,
         mime_type: CATALOG_MIME,
       },
       () => renderCatalog(group, shown, uses[group], view),
@@ -173,11 +174,15 @@ export function scriptLibraryProvider(
     },
     scriptInterfaces: (view) =>
       groups.flatMap((group) =>
-        visibleIn(group, view).map((script) => ({
-          group,
-          uri: script.pieces.uri,
-          header: script.header.script,
-        })),
+        visibleIn(group, view).map((script) => {
+          const here = hereWords(script.header.routes, view);
+          return {
+            group,
+            uri: script.pieces.uri,
+            header: script.header.script,
+            ...(here === undefined ? {} : { here }),
+          };
+        }),
       ),
     // No run tool served: nothing of the library to name (owner, 2026-12-16).
     instructionLines: (setKind, scope) =>

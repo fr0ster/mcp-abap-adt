@@ -113,6 +113,8 @@ export class ProviderServer extends BaseMcpServer {
     readonly profile?: InstructionProfile | undefined;
     /** The start's selections a host shares among its instances; absent, the instance's own. */
     readonly startSelections?: StartSelections | undefined;
+    /** `--allow-temporary-objects`; absent, off. */
+    readonly allowTemporaryObjects?: boolean | undefined;
   }) {
     const systemType = options.systemType ?? 'onprem';
     super({
@@ -143,6 +145,9 @@ export class ProviderServer extends BaseMcpServer {
         ? { nativeResources: options.nativeResources }
         : {}),
       toolPrompts: options.toolPrompts === true,
+      ...(options.allowTemporaryObjects === true
+        ? { allowTemporaryObjects: true }
+        : {}),
       ...(options.startSelections !== undefined
         ? { startSelections: options.startSelections }
         : {}),

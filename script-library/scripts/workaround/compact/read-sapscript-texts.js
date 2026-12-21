@@ -4,7 +4,7 @@
  * stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve: each text's header and lines with READ_TEXT, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows RFC_READ_TEXT, the lines are read with it directly, no class created (no title or change then). A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself.",
+ *   "description": "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve: each text's header and lines with READ_TEXT, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows RFC_READ_TEXT, the lines are read with it directly, no class created (no title or change then). A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RST_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
  *   "properties": {
  *     "texts": {"type": "array", "items": {"type": "object", "properties": {"object": {"type": "string"}, "name": {"type": "string"}, "id": {"type": "string"}, "language": {"type": "string"}}, "required": ["object", "name", "id"]}, "description": "The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language)."}
  *   },
@@ -28,6 +28,7 @@
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
+ * @purpose Reads SAPscript texts, standard texts (SO10) and the long texts of business objects, by key or by name pattern.
  * @calls [HandlerCreate]
  * @calls [HandlerLock]
  * @calls [HandlerUpdate]
@@ -37,6 +38,10 @@
  * @calls [HandlerGetData]
  * @calls WriteResource
  * @rfc [RFC_READ_TEXT]
+ * @route rfc: rfc RFC_READ_TEXT; when texts named by their whole key, language included
+ * @route sql+rfc: tool HandlerGetData, rfc RFC_READ_TEXT
+ * @route sql+helper-class: tool HandlerGetData, temporary-class
+ * @route helper-class: temporary-class
  * @kind onprem
  * @set compact
  * @group workaround

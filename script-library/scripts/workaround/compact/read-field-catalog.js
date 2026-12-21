@@ -5,7 +5,7 @@
  * session resource, returns the index.
  * @input {
  *   "type": "object",
- *   "description": "Reads the field catalog of tables, structures and database views: each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values — what the resolved field list of HandlerGet (part fields) does not state — added to that list. The field list comes from HandlerGet (part fields) where it is served, read for every object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE (it writes nothing), called inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.",
+ *   "description": "Reads the field catalog of tables, structures and database views: each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values — what the resolved field list of HandlerGet (part fields) does not state — added to that list. The field list comes from HandlerGet (part fields) where it is served, read for every object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE (it writes nothing), called inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RFD_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. A field's fixed values come from a second call for that field. An object whose field list is unread keeps the catalog's own facts, and one whose catalog SAP refuses keeps its list.",
  *   "properties": {
  *     "objects": {"type": "array", "items": {"type": "string"}, "description": "The tables, structures or database views."},
  *     "language": {"type": "string", "description": "The one-letter SAP language key of the labels and fixed value texts (default the logon language)."}
@@ -28,6 +28,7 @@
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "class_name", "deleted"]
  * }
+ * @purpose Reads the dictionary facts of each component of tables, structures and views: offsets, domains, check tables, labels and fixed values.
  * @calls [HandlerCreate]
  * @calls [HandlerLock]
  * @calls [HandlerUpdate]
@@ -36,6 +37,7 @@
  * @calls [HandlerDelete]
  * @calls [HandlerGet]
  * @calls WriteResource
+ * @route helper-class: temporary-class
  * @kind onprem
  * @set compact
  * @group workaround

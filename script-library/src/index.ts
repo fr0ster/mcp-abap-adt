@@ -15,7 +15,10 @@ export {
 export {
   type LibraryCall,
   type LibraryHeader,
+  type LibraryRoute,
+  PURPOSE_MOST,
   parseHeader,
+  type RouteMeans,
 } from './header.js';
 export {
   type LibraryOptions,

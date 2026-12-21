@@ -185,3 +185,112 @@ describe('parseHeader', () => {
     assert.equal(header.script.output, undefined);
   });
 });
+
+/** `FULL` with `lines` added before its `@set`. */
+function withTags(...lines: readonly string[]): string {
+  return FULL.replace(' * @set core', [...lines, ' * @set core'].join('\n'));
+}
+
+/** The problems of `code`'s header; none where it is complete. */
+function problemsOf(code: string): readonly string[] {
+  const header = parseHeader(code);
+  return 'problems' in header ? header.problems : [];
+}
+
+describe('parseHeader: @purpose and @route', () => {
+  it('reads a purpose: one sentence of at most 160 characters, a verb first', () => {
+    const header = parseHeader(
+      withTags(' * @purpose Reads the classes of a package, one by one.'),
+    );
+    assert.ok(!('problems' in header), JSON.stringify(header));
+    assert.equal(header.purpose, 'Reads the classes of a package, one by one.');
+    const none = parseHeader(FULL);
+    assert.ok(!('problems' in none));
+    assert.equal(none.purpose, undefined);
+    assert.deepEqual(none.routes, []);
+  });
+
+  it('refuses a purpose too long, without a verb first, or of two sentences', () => {
+    assert.deepEqual(
+      problemsOf(withTags(` * @purpose Reads ${'a'.repeat(160)}.`)),
+      ['@purpose is longer than 160 characters'],
+    );
+    assert.deepEqual(
+      problemsOf(withTags(' * @purpose The classes of a package.')),
+      ['@purpose opens with a verb'],
+    );
+    assert.deepEqual(
+      problemsOf(withTags(' * @purpose Reads classes. Stores them.')),
+      ['@purpose is one sentence ending with a full stop'],
+    );
+    assert.deepEqual(problemsOf(withTags(' * @purpose Reads classes')), [
+      '@purpose is one sentence ending with a full stop',
+    ]);
+  });
+
+  it('reads the routes in order, each with its means and its case', () => {
+    const header = parseHeader(
+      withTags(
+        ' * @calls [CreateClass]',
+        ' * @calls [DeleteClass]',
+        ' * @rfc [RPY_PROGRAM_READ]',
+        ' * @route rfc: rfc RPY_PROGRAM_READ; when the includes are named',
+        ' * @route sql+helper-class: tool GetSqlQuery, temporary-class',
+        ' * @route helper-class: temporary-class',
+      ),
+    );
+    assert.ok(!('problems' in header), JSON.stringify(header));
+    assert.deepEqual(header.routes, [
+      {
+        name: 'rfc',
+        needs: [{ kind: 'rfc', module: 'RPY_PROGRAM_READ' }],
+        when: 'the includes are named',
+      },
+      {
+        name: 'sql+helper-class',
+        needs: [
+          { kind: 'tool', tool: 'GetSqlQuery' },
+          { kind: 'temporary-class' },
+        ],
+      },
+      { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+    ]);
+  });
+
+  it('refuses a route written otherwise, or needing what the header leaves undeclared', () => {
+    assert.deepEqual(problemsOf(withTags(' * @route sql GetSqlQuery')), [
+      '@route is <name>: <means>, …[; when <words>]',
+    ]);
+    assert.deepEqual(problemsOf(withTags(' * @route sql: sql')), [
+      '@route is <name>: <means>, …[; when <words>]',
+    ]);
+    assert.deepEqual(
+      problemsOf(withTags(' * @route sql: tool GetSqlQuery; if asked')),
+      ['@route is <name>: <means>, …[; when <words>]'],
+    );
+    assert.deepEqual(problemsOf(withTags(' * @route Sql: tool GetSqlQuery')), [
+      '@route is <name>: <means>, …[; when <words>]',
+    ]);
+    assert.deepEqual(problemsOf(withTags(' * @route sql: tool GetDdl')), [
+      '@route sql needs GetDdl, which no @calls names',
+    ]);
+    assert.deepEqual(problemsOf(withTags(' * @route rfc: rfc RFC_READ_TEXT')), [
+      '@route rfc needs RFC_READ_TEXT, which no @rfc names',
+    ]);
+    assert.deepEqual(
+      problemsOf(withTags(' * @route helper-class: temporary-class')),
+      [
+        '@route helper-class needs a temporary class: @calls names CreateClass and DeleteClass',
+      ],
+    );
+    assert.deepEqual(
+      problemsOf(
+        withTags(
+          ' * @route sql: tool GetSqlQuery',
+          ' * @route sql: tool GetClass',
+        ),
+      ),
+      ['@route sql is given twice'],
+    );
+  });
+});

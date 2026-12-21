@@ -26,7 +26,7 @@ serves others (`LibraryScript[]`, and a `UseText` per group from `parseUse`).
 
 | URI | Kind | What it holds |
 |---|---|---|
-| `mcp-abap://library/<group>` | `catalog` | The group's catalog, generated from the scripts' headers: its use text and, for each script this server lets the caller run, its URI, its interface on one line, what it does, its args with their types, what it returns (or that it returns nothing), the tools it calls and an example run. |
+| `mcp-abap://library/<group>` | `catalog` | The group's catalog, generated from the scripts' headers: its use text and, for each script this server lets the caller run, its `@purpose`, its section of the use text, its args in brief, the kinds of data it stores, the **Here** line (what a run does on this server, from `@route`), an example run and where its header is read whole (`FindScript` by its name, or `ReadResource` of its code). Every catalog holds at most 32,000 bytes under every view (`catalogPerServer.test.ts`): Claude Code keeps a tool answer of up to about 50,000 characters inline and saves a longer one to a file, showing a 2 KB preview (measured in the bench's runs, 2026-12-21). |
 | `mcp-abap://library/<group>/<name>.js` | `script` | The script's code, in the server's set. Its description is its interface on one line. |
 
 `ListResources` lists each catalog, then each visible script of its group, the script's description
@@ -175,10 +175,12 @@ header, which any saved script may carry too, is in
 | `@description` | In words, what the script returns and whether it stores resources, or that it returns nothing. Lines that are not a tag continue it. Required. |
 | `@input <JSON Schema>` | What `args` must be: an object schema; the server checks a run's args against it before the run starts. Required. Its top-level `description` is the catalog's "What it does". |
 | `@output <JSON Schema>` | What the script returns; absent, it returns nothing. |
+| `@purpose <sentence>` | What the script does, in one sentence of at most 160 characters (`PURPOSE_MOST`) opening with a verb and ending with a full stop: the first line of its catalog block. Optional; every shipped script has one. Otherwise refused (`@purpose is longer than 160 characters`, `@purpose opens with a verb`, `@purpose is one sentence ending with a full stop`). |
 | `@calls <tool> [<value>]` | One per tool the script calls. Required, at least one plain. After one space, the one value of a dispatch field (`object_type`, `action`, `operation`, `target_type`) it sends (`@calls HandlerCreate CLASS`); a tool called with several values takes one `@calls` per value; more than one value in one tag is refused (`@calls takes a tool and at most one value`). `[tool]` marks a tool the script calls only where it is served and does without elsewhere: the catalog does not hide the script for it, and names it where it is served. |
 | `@runs <group>/<name>` | One per library script this script runs by its URI (a composing script). Optional. Anything but `<group>/<name>` is refused (`@runs names <group>/<name>`). |
 | `@stores <kind>` | One per kind of data the script stores in a resource, a short kebab-case name (`corpus-index`, `development`), with `.` and a part where it stores a part an arg takes alone (`code-facts.enhancement_calls`). Optional. An arg declares the kind it takes with `"dataKind"` in `@input` (`"index": {"type": "string", "dataKind": "corpus-index", …}`), whoever made that data: a run of this session, a resource of an earlier run, the user. The script's catalog block names the kinds it stores (`- Stores: <kind>`); scripts whose input data is at hand go in one `RunScripts` call (`HandlerScriptRuns` on compact), as the server's instructions say. Words for the model; no run checks a kind. `scriptDataKinds.test.ts` fails where an arg that takes another script's result — its name (`development.js`, `the corpus script`) or a URI field another script answers (`index_uri`) — has no kind, where a kind taken is stored by no shipped script, where a script that answers such a field lacks the `@stores`, or where the two families differ. Anything but a kind is refused (`@stores names a kebab-case kind, with a .part where it stores a part`); so is a `dataKind` of another shape (`must be a kebab-case name, with a .part where it takes a part`). |
 | `@rfc <MODULE>` | One per function module the script calls with `mcp.rfcCall` and cannot do without: the script is listed only on an RFC destination whose allow list holds every one, and a run where one cannot be called is refused before its code runs, naming it. `[MODULE]` marks a module it calls only where allowed, with another path elsewhere: the catalog does not hide the script for it, and names it where allowed. Optional. Anything but an exact function module name is refused (`@rfc names one function module, or [one] where optional`). |
+| `@route <name>: <means>, …[; when <words>]` | One per way the script reads, in order of preference (see "What a run does here"). Optional. Refused: another form (`@route is <name>: <means>, …[; when <words>]`), a name given twice (`@route <name> is given twice`), a tool no `@calls` names, a module no `@rfc` names, `temporary-class` without the class tools in `@calls`. |
 | `@kind onprem\|cloud` | The one system kind the script is listed on. Optional; absent, every kind. Every workaround script carries `@kind onprem`. Another value is refused (`@kind must be onprem or cloud`). |
 | `@set core\|compact` | The set of tools the script is written for. Required. |
 | `@group` | The group it belongs to. Required. |
@@ -187,14 +189,37 @@ The `@script`, `@set` and `@group` must be the script's file and directories
 (`scripts/<group>/<set>/<name>.js`): `npm run library:generate` refuses a script whose header says
 otherwise, naming its file.
 
+### What a run does here: `@route` and the Here line
+
+A script that reads by several ways declares each with `@route`, in order of preference:
+
+```
+ * @route rfc: rfc RFC_READ_TEXT; when texts named by their whole key, language included
+ * @route sql+helper-class: tool GetSqlQuery, temporary-class
+ * @route helper-class: temporary-class
+```
+
+`<name>: <means>, …[; when <words>]` — a name of lowercase letters, `-` and `+`; each means is
+`tool <Tool>` (a tool its `@calls` names, served to scripts), `rfc <MODULE>` (a module its `@rfc`
+names, on the allow list of the run's RFC destination) or `temporary-class` (the server allows
+temporary objects, and `@calls` names the class create and delete tools); `when` names the case the
+route serves. Its catalog block and `FindScript` carry the **Here** line, built from the server's
+view (`hereWords`): the routes this server gives, up to the first that serves every case, each with
+what a run does — "reads only, with T / over RFC with M", or "creates a temporary class in $TMP
+under the prefix ZCL_TMP_, runs it to read, and deletes it at the end" (`view.temporaryObjects`, the
+package and prefix the server states). Where the server gives none, the line names the means each
+route needs ("Runs here once the server gives one of these: …"). A script with no `@route` gets no
+Here line. Every workaround script declares its routes as its code takes them.
+
 ## `USE.md`
 
 Each group has a handwritten `scripts/<group>/USE.md`, its catalog's text:
 
 - **an intro** before the first heading, which names no script;
-- **one section per script**, headed `## <name>`: when to use it and how it combines, with an
-  example. Its args and what it returns are rendered from the header, so the section need not
-  repeat them. It describes only that script;
+- **one section per script**, headed `## <name>`: one paragraph, what it answers and when to use
+  it, rendered under the script's purpose. Everything else — how it works, its args in words, its
+  modes — is in its header (`@input`, its arg descriptions, `@output`), which `FindScript` answers
+  for one script by its name. It describes only that script;
 - **composition sections**, headed `## composition: <name>, <name>…`: how the named scripts combine,
   in which order and what passes between them. They are rendered after the single ones.
 

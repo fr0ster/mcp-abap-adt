@@ -7,6 +7,62 @@ import { typeCodesIn } from '../../../lib/description/purpose';
  * describes form. Adding a marker is a reviewed change of this file.
  */
 
+/** Words of negation, and of replaced or migrated work: none stands in served words. */
+export const NEGATIONS: ReadonlySet<string> = new Set([
+  'not',
+  'no',
+  'never',
+  'nothing',
+  'none',
+  'neither',
+  'nor',
+  'without',
+  'cannot',
+  "can't",
+  "doesn't",
+  "don't",
+  "isn't",
+  "won't",
+  'instead',
+  'formerly',
+  'deprecated',
+  'removed',
+  'replaces',
+  'migrate',
+]);
+
+/** A letter of any script, or an apostrophe (straight or typographic). */
+function isProseCharacter(character: string): boolean {
+  if (character === "'" || character === '’') return true;
+  return character.toLowerCase() !== character.toUpperCase();
+}
+
+/** The description's word tokens, lower-cased, typographic apostrophes straightened. */
+export function wordsOf(text: string): string[] {
+  const words: string[] = [];
+  let current = '';
+  for (const character of text) {
+    if (isProseCharacter(character)) {
+      current += character === '’' ? "'" : character;
+      continue;
+    }
+    if (current !== '') words.push(current.toLowerCase());
+    current = '';
+  }
+  if (current !== '') words.push(current.toLowerCase());
+  return words;
+}
+
+/** A listed word, or any contracted negation (a token ending in n't). */
+export function isNegation(word: string): boolean {
+  return NEGATIONS.has(word) || word.endsWith("n't");
+}
+
+/** The negations `text` holds, each once, in order. */
+export function negationsIn(text: string): string[] {
+  return [...new Set(wordsOf(text).filter(isNegation))];
+}
+
 /** The longest purpose sentence, in characters. */
 export const PURPOSE_LIMIT = 160;
 

@@ -18,6 +18,7 @@ export {
   type WriteTool,
 } from './kinds';
 export {
+  argDescriptions,
   LIBRARY_SECTION_TEXT,
   type LibraryScriptInterface,
   type LibrarySection,

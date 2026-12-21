@@ -31,7 +31,7 @@ export const SHIPPED_SCRIPTS: readonly ShippedScript[] = [
  * overview, with counts.
  * @input {
  *   "type": "object",
- *   "description": "Builds the call graph of a corpus: which unit calls which — PERFORM, CALL FUNCTION with a literal name, static method calls and the calls of a class's own methods — read from the code of its units — and a report's GET <node> event fed by its logical database's PUT_<node> form. A target held in a variable (a dynamic call) is no edge; a call through an instance reference is listed as unresolved.",
+ *   "description": "Builds the call graph of a corpus: which unit calls which — PERFORM, CALL FUNCTION with a literal name, static method calls and the calls of a class's own methods — read from the code of its units — and a report's GET <node> event fed by its logical database's PUT_<node> form. A target held in a variable (a dynamic call) is no edge; a call through an instance reference is listed as unresolved. PERFORM counts in the same program or IN PROGRAM; static method calls as ZCL_X=>M( ) and CALL METHOD; a class's own methods as M( ) and me->M( ) — in each member of a chain and each expression inside a string template. The GET <node> edge has the kind logical-database, to the program the corpus read from the report's metadata. A call through an instance reference (lo_x->M( )) is unresolved, as its class is known at run time alone; the dynamic part of a call, a name held in a variable ((lv_name)), stays outside the edges, the statement's other calls are edges. A chain member's call is at the member's own line. A static method a class inherits is the one of the nearest superclass in the corpus that has it; where the superclasses lead out of the corpus first, the node has implementation null and searched_to, the class the search ended at, so its implementer stays open. Use it to follow a flow through the code, or to find what reaches a unit.",
  *   "properties": {
  *     "index": {"type": "string", "dataKind": "corpus-index", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
  *     "development": {"type": "string", "dataKind": "development", "description": "The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark."}
@@ -40,7 +40,7 @@ export const SHIPPED_SCRIPTS: readonly ShippedScript[] = [
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the graph and of its overview, and counts; not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent and the overview and the slices hold the graph, each object's part. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URIs of the graph and of its overview, and counts; not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent and the overview and the slices hold the graph, each object's part. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. A slice also holds nodes, its units as the graph records them (implementation, searched_to and the other members of a node); every object with a unit has its slice, one whose units call nothing and have zero callers too. Who calls X is one read of X's slice. A slice the store refuses whole is stored in pieces (as impact's record in pieces). A node is a unit, { id, object_type, object_name, level, part, uri, in_corpus, complete }, its id the unit's description up to the colon (CLAS ZCL_X / method RUN); a target outside the corpus is a node with in_corpus false and an empty URI; one the corpus failed to read, an object or a unit its gaps name, has unread true too. Each site is { line, include, include_line }: the line of the unit, the include it is in and the line there; an unresolved call carries the same. A site in lines the development modified in a standard object has in_development true, as its edge, while the node of the unit that holds it stays outside.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "overview_uri": {"type": "string"},
@@ -55,6 +55,7 @@ export const SHIPPED_SCRIPTS: readonly ShippedScript[] = [
  *   },
  *   "required": ["overview_uri", "nodes", "edges", "unresolved", "gaps", "stored_in", "resources", "next"]
  * }
+ * @purpose Builds the call graph of a corpus: which method, event block, FORM and function module calls which.
  * @calls ReadResource
  * @calls WriteResource
  * @set core
@@ -1067,7 +1068,7 @@ return {
  * resources and returns the URIs written, what each holds, and the next steps.
  * @input {
  *   "type": "object",
- *   "description": "Reads classes and stores each one, structured, in resources of this session: an overview per class — its description, package, superclass, interfaces, friends, aliases, attributes, constants, types, events and methods with their declarations and visibility, its local and test classes, and which of the other given classes it uses and is used by — each line pointing to the resource that holds its code; a resource for the class definition, one for each method implementation, one for each local class, local interface and test class, one for each interface the classes implement, and an index for excerpt.",
+ *   "description": "Reads classes and stores each one, structured, in resources of this session: an overview per class — its description, package, superclass, interfaces, friends, aliases, attributes, constants, types, events and methods with their declarations and visibility, its local and test classes, and which of the other given classes it uses and is used by — each line pointing to the resource that holds its code; a resource for the class definition, one for each method implementation, one for each local class, local interface and test class, one for each interface the classes implement, and an index for excerpt. Use it to understand or compare a few classes by name (a handful that work together, say); for a whole package, a development or everything one object reaches, use corpus. For each class it reads its metadata, its outline (each element with its include and lines, without declaration text) and its includes — the main source, the local definitions and implementations, the local macros and the test classes —, once each; then each interface the classes implement, once. It writes CLAS <class> / overview: … (plain text: its description, package, dates, statement, superclass, friends; its interfaces, aliases with what each names in its interface, attributes, constants, types and events, each with its visibility, level, declaration and its line in the class's source; its methods, each with its declaration — an interface method's from its interface — and the URI of its implementation; its local classes, local interfaces and test classes, each with its statement, its components and the URI of its code; which of the other given classes it uses and is used by — the units that name a class, or an interface of the class's namespace that it alone implements, comments left out —, and its gaps); CLAS <class> / definition <class>: full code (all its sections); CLAS <class> / method <METHOD>: full code (<INTF>~<METHOD> for an interface method without an alias); CLAS <class> / local class <NAME>, / local interface <NAME>, / test class <NAME>: full code (definition and implementation joined, a class of the test classes include being a test class); CLAS <class> / other code of the <include>: full code (what the local classes leave of a local include — a deferred definition, local friends, local types —, where it holds more than comments); CLAS <class> / object <class>: units (each unit with its include lines); INTF <interface> / definition: full code; <name> / corpus index (each class with the URI of its overview and of its units, for excerpt). Its declarations are cut by plain code from the statement SAP's outline places each element on: a chain's member, a structure from its BEGIN OF to its END OF. A local include a class lacks (SAP's 404, with an outline that names it empty) is outside the gaps; any other include left unread is a gap, as are the lines of a unit the source read lacks.",
  *   "properties": {
  *     "classes": {"type": "array", "items": {"type": "string"}, "description": "The class names to read, as an array of names."},
  *     "name": {"type": "string", "description": "The name of the set, which starts the description of its index (default CLAS <first class> and N more)."}
@@ -1085,6 +1086,7 @@ return {
  *   },
  *   "required": ["stored_in", "resources", "next"]
  * }
+ * @purpose Reads a few classes by name into session resources, each structured: overview, definition, methods and local classes.
  * @calls GetClass
  * @calls GetLocalDefinitions
  * @calls GetLocalTypes
@@ -2217,7 +2219,7 @@ return {
  * URIs.
  * @input {
  *   "type": "object",
- *   "description": "The facts of the code a corpus holds, as tables, for a specification or a review: which fields a user fills in, which tables the code reads and writes, which messages it gives, what it checks, calls outside itself and puts out. Each row stands for one statement, or for one part of a chained statement (\`PARAMETERS: a, b.\` is two rows), with its include and the line there. A keyword inside a literal, a comment or a string template is text and gives no row. What is held in a variable is marked dynamic. Calls of methods are the call graph's (call-graph.js).",
+ *   "description": "The facts of the code a corpus holds, as tables, for a specification or a review: which fields a user fills in, which tables the code reads and writes, which messages it gives, what it checks, calls outside itself and puts out. Each row stands for one statement, or for one part of a chained statement (\`PARAMETERS: a, b.\` is two rows), with its include and the line there. A keyword inside a literal, a comment or a string template is text and gives no row. What is held in a variable is marked dynamic. Calls of methods are the call graph's (call-graph.js). Use it in place of reading the code for these facts. From SAP it reads the texts and the dictionary, each object once and only what the rows need: the text elements of the objects with a selection field or a text symbol, in one call each with the parts the rows need, the message classes their messages name, and the fields of the tables a field is named of. A statement in a source code plug-in gives rows like any other, enhancement naming the plug-in, include and line those of its own source. The tables and their own columns: inputs — PARAMETERS and SELECT-OPTIONS; the parameters of function modules and public methods (of the method or module, direction); the files opened to be read (OPEN DATASET … FOR INPUT, kind file): kind, name, type, obligatory, default; text, the selection text of a field, with text_from dictionary where it is the dictionary's; a frame title or a comment of the selection screen out of a text symbol is a row of kind screen text. data — each table or view with its access: read (after FROM and every JOIN, subqueries too), insert, update, modify, delete; cluster for a data cluster; a statement on an internal table stays outside; unproven marks a write whose words serve both (MODIFY x FROM wa) and whose name the code read leaves undeclared: each such name is asked of the dictionary once, with the fields, and the mark stays, as the statement may write an internal table of that name; its gap says what the dictionary has: a database table of that name (TABL/DT) is evidence, short of proof, and the fields the code names of it are listed; anything else is outside the database tables; a failed read is told in SAP's words, with zero fields listed. fields — a row is a field the code names of those tables: table, field, description, data_element, type, length, decimals, key as the dictionary has them, and places, each with its object, unit, include, line and clause (SELECT, ON, WHERE, SET, GROUP BY, HAVING, ORDER BY, or by name for TABLE-FIELD); SELECT * is a row with all_fields true, a list or a condition in a variable one with dynamic true, each leaving the table's fields unlisted; a name without its table that two tables of a join have is a row of each, or naming the other; a component of a variable typed as a table stays unfollowed. messages — class, type, number, text as the message class has it; a message whose class is unnamed takes the program's MESSAGE-ID (class_from); free_text for a text in place of a message. authorizations — authorization_object and its fields, each { id, field } or { id, dummy: true }. external_calls — RFC with its destination, background and new tasks, update task, SUBMIT, transactions. function_calls — every CALL FUNCTION, from any unit: name, destination where given, mode (in update task, starting new task, in background); one with either is in external_calls too. enhancement_calls — where code of others can change what the program does: GET BADI, CALL BADI, CL_EXITHANDLER=>GET_INSTANCE and the methods called through its instance, CALL CUSTOMER-FUNCTION: badi where the code proves the name (the declaration of the handle, a literal EXIT_NAME), else null and a gap; handle, method, filters, interface of a classic BAdI, number of a customer function. outputs — lists, ALV, files, forms, mail, IDocs, logs, print, by their statement or by a known function module or class of SAP; a list is one row per unit, lines naming each WRITE. flow — the events in the order a report runs through them, calls what each calls by itself. conditions — each IF, ELSEIF, CASE and CHECK: where a business rule may be. screens — each CALL SCREEN, SET SCREEN and LEAVE TO SCREEN, and the PBO and PAI modules. A row whose statement names a text symbol (TEXT-001, 'a text'(001), one in a string template too) has its text in text_symbols; a list row of several lines has them of all its lines, and text_symbol_lines the lines that name each. <object> / <unit> is the unit's id excerpt takes; unit is null for a declaration of the outline outside every unit.",
  *   "properties": {
  *     "index": {"type": "string", "dataKind": "corpus-index", "description": "The URI of the corpus index the corpus script answered (index_uri)."}
  *   },
@@ -2225,7 +2227,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the tables, their counts and how far they go (evidence). overview_uri, to read first: each table with its URI, its rows and their kinds, and per object how many rows of each table it has, its database tables by access, authorization objects and message classes. Each table is a resource of its own, { corpus, table, columns, macros, rows }, one row a line, absent where it has no row: inputs, data, fields, messages, authorizations, external_calls, function_calls, enhancement_calls, outputs, flow, conditions, screens. Every row has object, unit, include, line and code, the statement as written (of a chain, its keyword and the one part), in_development: true on a line the development modified in a standard object, then the table's own columns, which \`columns\` explains; dynamic: true where a name is held in a variable, the name then null; macro where the statement stands in a macro's definition, the places that call the macro under \`macros\`. A row of fields is a field of a table the code names, with what the dictionary says of it and every place that names it. facts_uri: the same list of tables with every macro, for a script. gaps_uri, where something is missing: what and why — code the corpus does not hold, a database write whose table the code alone cannot prove, a message without a known class, a BAdI the code does not name, a text, message class or table SAP did not answer, with SAP's message. counts: the rows by table. resources lists each resource with a line saying what it holds, and next the steps that read on.",
+ *   "description": "The URIs of the tables, their counts and how far they go (evidence). overview_uri, to read first: each table with its URI, its rows and their kinds, and per object how many rows of each table it has, its database tables by access, authorization objects and message classes. Each table is a resource of its own, { corpus, table, columns, macros, rows }, one row a line, absent where it has no row: inputs, data, fields, messages, authorizations, external_calls, function_calls, enhancement_calls, outputs, flow, conditions, screens. Every row has object, unit, include, line and code, the statement as written (of a chain, its keyword and the one part), in_development: true on a line the development modified in a standard object, then the table's own columns, which \`columns\` explains; dynamic: true where a name is held in a variable, the name then null; macro where the statement stands in a macro's definition, the places that call the macro under \`macros\`. A row of fields is a field of a table the code names, with what the dictionary says of it and every place that names it. facts_uri: the same list of tables with every macro, for a script. gaps_uri, where something is missing: what and why — code the corpus does not hold, a database write whose table the code alone cannot prove, a message without a known class, a BAdI the code does not name, a text, message class or table SAP did not answer, with SAP's message. counts: the rows by table. resources lists each resource with a line saying what it holds, and next the steps that read on. The corpus holds every line of the sources it read, the code outside events, FORMs, modules, function modules and methods as units of level declarations; where a source went unread, its selection screen, macros or REPORT statement with its MESSAGE-ID give zero rows, and the gap code_outside_units names the lines and the includes left out. The other gaps: a write that is unproven, a message whose class is unknown, native SQL, a class whose definition is outside the corpus (the parameters of its methods have visibility null, those of a public method public), and the corpus's own. Where SAP refuses a read, leaves it unserved or lacks such a text, message or field, the row stays, its text or description null, and the gap (texts_unread, text_missing, fields_unread, field_unknown) has SAP's message and the places named_at; a CDS view's fields are among what SAP leaves unserved.",
  *   "properties": {
  *     "evidence": {"type": "string", "description": "What the run established, from its own counts: what is missing first, the code read, the rows found, and where its knowledge ends."},
  *     "overview_uri": {"type": "string"},
@@ -2239,6 +2241,7 @@ return {
  *   },
  *   "required": ["evidence", "overview_uri", "facts_uri", "counts", "gaps", "stored_in", "resources", "next"]
  * }
+ * @purpose Extracts the facts a specification is written from out of a corpus's code, one finished table per kind of fact.
  * @calls ReadResource
  * @calls WriteResource
  * @calls [GetTextElements]
@@ -4710,25 +4713,25 @@ return {
  * candidates.
  * @input {
  *   "type": "object",
- *   "description": "Reads the ABAP code of a package, of a list of objects, or of everything a root object reaches by its static references, unit by unit into resources: the code of each method (a local class's too), event block, FORM, dialog module and function module, the code outside them (declarations, a class definition, a selection screen, macros) as one unit per source, the source code plug-ins hooked into it each as a unit of its own, a resource per object with its outline and the list of its units, the dynamic-call candidates, and an index of the objects.",
+ *   "description": "Reads the ABAP code of a package, of a list of objects, or of everything a root object reaches by its static references, unit by unit into resources: the code of each method (a local class's too), event block, FORM, dialog module and function module, the code outside them (declarations, a class definition, a selection screen, macros) as one unit per source, the source code plug-ins hooked into it each as a unit of its own, a resource per object with its outline and the list of its units, the dynamic-call candidates, and an index of the objects. With root the walk stays inside the development to the full closure and goes exactly one step outside it: an object outside is read as its outline alone (its elements and the signatures its outline gives — what an edge to it needs), marked a boundary, and what it uses stays unfollowed. The root's logical database belongs to the root: read whole with it, its own calls followed one step, while it stays outside the development (in_development false). An object is inside the development when its package is in the package hierarchy, or when it is in one of the development's transport requests and in its namespace (an object a request merely locks stays out). Each object is read once; one that fails to read is a gap and the walk goes on. A call whose target sits in a variable stays a dynamic-call candidate, unfollowed. An INCLUDE is read with its main program. The names of one hop are resolved together (core: one DescribeByList; compact: one search per name, sent together in batches). What a development changes in standard SAP (with root, or development alone) is part of it, the standard object stays outside: in_development is false for the object, true for the modification; with transport, package or objects the scope is the objects alone, modifications unsought. A modification: each standard include or program of the development's requests is read once, and each block the Modification Assistant marked with a request that counts — in the system, and the development's, as development checks it (a development URI's blocks and checks are reused, a source read again only where development failed to read it) — is a development unit, <TYPE> <OBJECT> / modification <line>: <KIND> <request>; the rest of the object stays one step outside. In a source the corpus reads whole its lines stay in the units that hold them. A function module's own include (L<group>Unn) is read as the module: a block marked there stays in the unit of the one module of that group whose code has its lines at its line numbers; where several or zero have them, the block is a unit of its own. A source marked only by another development's requests is listed outside as foreign-modification, its code unread; a mark of a request absent from the system is dropped. A standard object with zero counted blocks — an unmarked change, a note's correction, a function module or method (their marks stay unread) — is counted in dropped_requests, one entry per request, outside the gaps. An enhancement implementation of the development's requests or package hierarchy: a source code plugin (HOOK_IMPL) is read through the objects it hooks — those read whole and those one step outside —, else by its name (GetEnhancementImpl; on compact HandlerGet ENHANCEMENT_IMPLEMENTATION), each a development unit ENHO <NAME> / enhancement <NAME>: full code, linked to the object it hooks where known (one that hooks several places is listed once for each, equal code kept once with the first, each different code a part of its own, enhancement <NAME> (2)); one the hooked object's read leaves without a source is read by its name, and one every read leaves unanswered is listed unread, a gap. A BAdI implementation (BADI_IMPL) is listed, linked to its enhancement spot, with implementation, its implementing classes, each read whole as an object of the development (its metadata names them; where SAP refused it, a gap). SAP's package list files every kind as a class enhancement, so the search names the kind of each; a class enhancement, or a kind ADT reads by other means, is listed unread, the gap enhancement_unread. In every mode the source code plug-ins hooked into the code read whole are read, whoever owns them, listed by main source (or class) for all objects in one call; those hooked into its includes stay unread — SAP parses the whole program for the list of each include —: one gap include_enhancements_unread of the object, includes how many it has; one of the development's own is read by its name all the same. Each is a unit of its own (level enhancement), apart from its host's code, with enhancement, its name; in_development, true, false, or null where the reads leave it open; and hooks, the places it stands in: { object, include, line, option, mode, replacing } — a place SAP left untold has null in the last four, one told without its position null in line; both are the gap enhancement_places_unread. A host whose list SAP refused is the gap enhancements_unread. Each object's outline and all its units of code are read in one call — an include, the outline and the place of a unit are asked once, an object's includes together —: every method implementation (a local class's too), event block, FORM, dialog module and function module, whole. Readable elements of other kinds (a class's definition and sections, a macro) stay outside the units: not_units counts them by kind. An event block that holds an INCLUDE is read across it, piece by piece. The code outside those units is kept too, so every line of a source read is in one unit: the sources of an object are its own (a program's main source, a function group's main program, a class, an interface), every include a program or a function group names — whoever owns it, a logical database's and a standard one among them —, and the four local includes of a class; what the methods, events, FORMs, modules and functions leave of a source is one unit of level declarations, its segments the lines in that source (the REPORT statement, global declarations, a selection screen, macros, code before the first event, a class definition with its sections, an interface's whole text); the include …TOP comes first, the others after the units. An include several programs share is read once; a function module's include (L<group>Unn) is the module's own unit, read once (module_includes). A program's logical database comes from its metadata. Where a read fails — one of its units too — or the outline names a part SAP refused, that is a gap of the object and the rest is kept, its outline and declarations above all; an object whose outline fails is a gap, and the other objects are read. What one request can carry goes to SAP together (a read envelope; on compact a batch), divided evenly over the run's parallel calls: the modified sources and, with more objects than parallel calls, their sources and metadata; on compact also the requests and the searches. With fewer objects each is read on a parallel call of its own, its sources in one request; an object of many sources — at least twice as many as the run has parallel calls — is read after the others, its sources divided over as many parallel calls as get that many reads each, the sources of all such objects together, and it writes the code of its units over the parallel calls too. A request SAP refuses whole is read one by one; a read SAP refused by itself is asked once. The enhancements of all the hooked objects are one call; on compact their places are one read for each host that has some.",
  *   "properties": {
  *     "package": {"type": "string", "description": "With package: the package whose objects are read (the mode: give package, objects, transport, root or development)."},
- *     "objects": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "With objects: the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F)."},
- *     "transport": {"type": "string", "description": "With transport: a transport request (or task): its objects are the corpus — one development. An entry for a part of a class reads the class; one for a function module, its function group."},
- *     "root": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"], "description": "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read."},
- *     "development": {"type": "string", "dataKind": "development", "description": "With development: the URI of a development (development.js's development_uri; a corpus index is refused: it does not keep the members and the request entries). It is the development as it was when development.js ran. Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in — or a scope (packages, transports, namespace) in its place. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace."},
- *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With root and a scope: the development's packages, each with its subpackages (default the root's main package; none for a standard root)."},
+ *     "objects": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "With objects: the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F); one given twice is one."},
+ *     "transport": {"type": "string", "description": "With transport: a transport request (or task): its objects are the corpus — one development. An entry for a part of a class (a method, a section) reads the class; one for a function module, its function group; an entry of another kind is named among the objects left unread."},
+ *     "root": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"], "description": "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (a function module's function group, the program of PERFORM … IN PROGRAM, the program of SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step, its outline alone, and left unfollowed. A standard root (an SAP report or class, outside every namespace) has a development only where packages, namespace or development give one, as SAP's packages are SAP's own (a standard package such as a report's can hold hundreds of objects that call each other): the walk reads the root and its logical database whole, and what the root calls — function groups, classes, programs, its own package's included — whole too (called, outside the development), each left unfollowed; what the logical database calls is one step outside, as outlines. A report and its includes, its logical database, and the code of what it calls: what explaining the report needs."},
+ *     "development": {"type": "string", "dataKind": "development", "description": "With development: the URI of a development (development.js's development_uri; a corpus index is refused, as it keeps neither the members nor the request entries). It is the development as it was when development.js ran. Alone: its own objects of code are the corpus, with its modifications and enhancements. With root: the development the walk stays in — or a scope (packages, transports, namespace) in its place, computed here as development.js computes it. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace."},
+ *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With root and a scope: the development's packages, each with its subpackages (default the root's main package; empty for a standard root)."},
  *     "transports": {"type": "array", "items": {"type": "string"}, "description": "With root and a scope: the development's transport requests (default those in the root's version history)."},
- *     "namespace": {"type": "string", "description": "With root and a scope: the development's namespace (default the root's: /NS/, Z or Y; none for standard)."},
+ *     "namespace": {"type": "string", "description": "With root and a scope: the development's namespace (default the root's: /NS/, Z or Y; empty for standard)."},
  *     "depth": {"type": "integer", "description": "With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object (for a standard root: the root, its logical database and what the root calls, and what the logical database calls as outlines)."},
  *     "subpackages": {"type": "boolean", "description": "With package: read its subpackages' objects too (default false)."},
- *     "name": {"type": "string", "description": "The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object)."}
+ *     "name": {"type": "string", "description": "The corpus's name, which starts the description of its index, candidates and graphs (default <TYPE> <root> and what it reaches, TRANSPORT <request>, DEVC <package>, or the first object)."}
  *   },
  *   "anyOf": [{"required": ["package"]}, {"required": ["objects"]}, {"required": ["transport"]}, {"required": ["root"]}, {"required": ["development"]}]
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code (each line behind its number in its include, \`196: code\`, after a line \`## <INCLUDE>\`), and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, modifications of a standard object (the development's: its blocks, each with the units that hold it), with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.",
+ *   "description": "The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code (each line behind its number in its include, \`196: code\`, after a line \`## <INCLUDE>\`), and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, modifications of a standard object (the development's: its blocks, each with the units that hold it), with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready. What it read, object by object and hop by hop, is in the overview and the index. It writes: <TYPE> <OBJECT> / <level> <PART>: full code for each unit, level one of method, event, form, module, function, declarations, enhancement (a method of a local class is <CLASS>=><METHOD>; a repeated event block <EVENT> (<n>)), the unit's lines as SAP holds them, each behind its number in its include, a line ## <INCLUDE> before the first line of each include (a class's local part as <CLASS> (testclasses)) — the number and the include are what a tool reads that line by; …: incomplete code for an event block read across an INCLUDE SAP left unanswered, the gap in the index. <TYPE> <OBJECT> / object <OBJECT>: outline and units for each object: its elements, the declarations the outline gives, and its units — each with its URI and description, level, part, whether it is complete and its segments (each piece's include and lines) —, sources (each source read with its count of lines), module_includes and not_units. <corpus> / dynamic call candidates: { corpus, candidates }, each candidate the unit, the line in the unit and in its include, the statement and its kind — CALL FUNCTION <var>, CALL METHOD (…), PERFORM (…) IN PROGRAM, SUBMIT (…), CREATE OBJECT … TYPE (…): a call whose target is known at run time alone. <TYPE> <OBJECT> / object <OBJECT>: outline, outside the development for each boundary object (with root): its elements and declarations. The overview { corpus, index_uri, candidates_uri, roles, objects }, each object { role, object, uri, holds, includes? }: role one of root, logical database, own, function group called, class called, interface called, program called (read whole with a standard root), function group outside, class outside, interface outside, program outside (outlines), object (outside root mode), modification, foreign-modification, enhancement, foreign-enhancement (a plug-in of others in code read whole); includes the includes its units are read from (a function group's main program as SAPL<group>). The index lists each object's resource with its URI and description, its count of units, its package, its hop from the root (0 outside root mode), in_development and boundary — the scope and the edge of the development at a glance —, with root the development (its packages, namespace, requests and the objects they carry), a program's logical_database (with logical_database_program and the reference that reached it), the names every search missed (not_followed), by_depth, the candidates' URI, the objects left unread (a table, an include, …), the modifications and enhancements as kind modification | foreign-modification | enhancement with changes (the object they change, or the spot), markers (the marks' counts), dropped_requests, and the gaps: a unit, or an INCLUDE of one, SAP left unanswered, with SAP's error; a part of an outline, an object, a package, a node of a package or an entry of a request left unread; package_lookup_failed, an object whose package lookup failed, so whether the development holds it stays open; the gaps of the development it was given. modifications, in the index and in the resource, lists every block: { kind, request, first_line, last_line, held_by }, held_by the units that hold it with their URIs and lines. Every resource the corpus wrote is reached from the index: the objects' resources name their units.",
  *   "properties": {
  *     "index_uri": {"type": "string"},
  *     "overview_uri": {"type": "string"},
@@ -4745,6 +4748,7 @@ return {
  *   },
  *   "required": ["index_uri", "overview_uri", "candidates_uri", "objects", "units", "written", "candidates", "gaps", "unread", "stored_in", "resources", "next"]
  * }
+ * @purpose Reads the ABAP code of a root and what it reaches, a package, a transport, objects or a development, unit by unit into resources.
  * @calls GetPackageContents
  * @calls GetObjectOutline
  * @calls GetProgram
@@ -8128,7 +8132,7 @@ return {
  * which; stores it in a session resource and returns its URI, with counts.
  * @input {
  *   "type": "object",
- *   "description": "Builds the dependency graph of a corpus: which object uses which, read from the code of its units and the declarations of its outlines — static method calls and attributes, NEW, CAST, CREATE OBJECT … TYPE, TYPE REF TO, CALL FUNCTION with a literal name, SUBMIT, PERFORM … IN PROGRAM, INCLUDE, INHERITING FROM and INTERFACES. A target held in a variable (a dynamic call) is no edge.",
+ *   "description": "Builds the dependency graph of a corpus: which object uses which, read from the code of its units and the declarations of its outlines — static method calls and attributes, NEW, CAST, CREATE OBJECT … TYPE, TYPE REF TO, CALL FUNCTION with a literal name, SUBMIT, PERFORM … IN PROGRAM, INCLUDE, INHERITING FROM and INTERFACES. Each member of a chain (CALL FUNCTION: a, b.) and each expression inside a string template counts. A static method call or attribute is written ZCL_X=>. INCLUDE counts outside the includes SAP writes for a group's function modules. A target held in a variable (a dynamic call, (lv_name)) stays outside the edges; the statement's other names are edges. A reference to a built-in type (TYPE REF TO i) adds zero edges. A name reaches only an object of a type its statement allows (SUBMIT a program, INTERFACES an interface, ZCL_X=> a class or an interface). A local class's name adds zero class edges and hides a program or function of that name from zero edges. An enhancement implementation has an edge enhancement to what it changes, and a BAdI implementation an edge implementation to each of its classes; where it also uses that object by name, the one edge has both kinds and the sites. A function group's main program (SAPL…, /NS/SAPL… in a namespace) stands for its group, and a function module for the group whose outline names it, read whole or not. Use it for impact and order: what a change of an object may touch, what to read or transport together.",
  *   "properties": {
  *     "index": {"type": "string", "dataKind": "corpus-index", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
  *     "development": {"type": "string", "dataKind": "development", "description": "The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark."}
@@ -8137,7 +8141,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the graph and of its overview, and counts. The overview is JSON { corpus, index_uri, development?, objects, incomplete_units, gaps }: each node of the graph with slice { uri, uses, used_by }, the URI of its slice and its edges counted; a slice (\`<corpus> / dependency graph of <TYPE> <OBJECT>\`) is JSON { object, node, uses, used_by, gaps? }, the edges from it and to it, each with at, its place among the graph's edges, gaps what the corpus could not read of it. Read the overview first, then the slice of the one object you need. not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent, the overview and the slices hold it all. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URIs of the graph and of its overview, and counts. The overview is JSON { corpus, index_uri, development?, objects, incomplete_units, gaps }: each node of the graph with slice { uri, uses, used_by }, the URI of its slice and its edges counted; a slice (\`<corpus> / dependency graph of <TYPE> <OBJECT>\`) is JSON { object, node, uses, used_by, gaps? }, the edges from it and to it, each with at, its place among the graph's edges, gaps what the corpus could not read of it. Read the overview first, then the slice of the one object you need. not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent, the overview and the slices hold it all. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. In the overview a node with zero uses and zero users has slice null; the overview and the slices hold the whole graph, so a reader reads the slices it needs. A slice the store refuses whole is stored in pieces (as impact's record in pieces). In the graph a node read whole has its units by kind, counted, and a class or an interface its definition: { superclass, interfaces, public_methods }; incomplete_units the units the corpus read only in part, read as far as they go. A node is { id, type, name, in_corpus, unread? } (unread true for an object the corpus failed to read; id <TYPE> <NAME>, or the name alone where the code leaves a class and an interface apart untold); an edge is { from, to, kinds, sites }, each site a unit and its line; a site in lines the development modified in a standard object has in_development true, as its edge, while the object's node stays outside. Where the store refuses the whole graph, the run goes on and the overview says so too.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "overview_uri": {"type": "string"},
@@ -8151,6 +8155,7 @@ return {
  *   },
  *   "required": ["overview_uri", "nodes", "edges", "gaps", "stored_in", "resources", "next"]
  * }
+ * @purpose Builds the dependency graph of a corpus: which object uses which, from the code of its units and their declarations.
  * @calls ReadResource
  * @calls WriteResource
  * @set core
@@ -9071,19 +9076,19 @@ return {
  * its URI.
  * @input {
  *   "type": "object",
- *   "description": "Computes a development and writes it as a resource: its packages, namespace and transport requests, and its members — its own objects, its enhancement implementations, and the standard sources it modifies, each modification a block the Modification Assistant marked with one of its requests. A mark whose request is not in the system (a trace of a patch) is dropped; one of a request in the system that is not the development's is listed at the boundary as a foreign modification.",
+ *   "description": "Computes a development and writes it as a resource: its packages, namespace and transport requests, and its members — its own objects, its enhancement implementations, and the standard sources it modifies, each modification a block the Modification Assistant marked with one of its requests. A mark whose request is not in the system (a trace of a patch) is dropped; one of a request in the system that is not the development's is listed at the boundary as a foreign modification. Members, each with its kind and the requests that list it: own — an object of the package hierarchy (one read of the packages' contents), or one of the requests in the namespace (an object the development's request merely locks stays out); enhancement — an enhancement implementation among them, with its tool by its ADT type (HOOK_IMPL for ENHO/XHH, a source code plugin; BADI_IMPL for ENHO/XHB, a BAdI implementation; else null), carrying from its metadata the objects it names with SAP's usage code, its BAdIs with their implementing classes and what it changes (changes: the object it hooks, else its enhancement spot); a class enhancement, or a kind ADT reads by other means, is the gap enhancement_unread, and one whose metadata SAP refused the gap enhancement_objects_unread; modification — a standard include or program of its requests, with each block the Modification Assistant marked (*{ INSERT|REPLACE|DELETE <request> <n> … *}, read by plain code): its kind, lines and request. A function module a request lists is its function group, a member with that request. A mark counts only where its request is in the system and is the development's (one of its requests, or a task of one); a mark of a request SAP refused to answer is dropped as unread, and the request is a gap, as it may well be in the system. Each request a mark names is read once, and a task is known by the request it is on; where one is of another development, the development's requests are read once too, as one given may itself be a task. A patch stays outside the development: a standard object of its requests (outside the namespace) with zero counted modifications — a note's correction, say — is dropped, as a member and as a gap; each request with such objects is one entry of dropped_requests.",
  *   "properties": {
  *     "root": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"], "description": "With root: the object the development is around, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module); give this or packages."},
- *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With packages (or beside root): the development's packages, each with its subpackages (default the root's main package; none for a standard root: SAP's packages are no development)."},
+ *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With packages (or beside root): the development's packages, each with its subpackages (default the root's main package: the top package above the root's package, below its structure package; a standard root, outside every namespace, has an empty default, as SAP's packages are a development of SAP's own, and its development then has zero members)."},
  *     "transports": {"type": "array", "items": {"type": "string"}, "description": "The development's transport requests (default those in the root's version history)."},
- *     "namespace": {"type": "string", "description": "The development's namespace (default the root's: /NS/, Z or Y; none for standard)."},
+ *     "namespace": {"type": "string", "description": "The development's namespace (default the root's: /NS/, Z or Y; standard SAP has an empty one)."},
  *     "name": {"type": "string", "description": "The development's name, which starts its resource's description (default the root, else the first package)."}
  *   },
  *   "anyOf": [{"required": ["root"]}, {"required": ["packages"]}]
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, modified_sources, source_outcomes, gaps }; give its URI to corpus, impact or a graph as development. It is the development as it was when this ran: after a change in the system, run development again. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, modified_sources, source_outcomes, gaps }; give its URI to corpus, impact or a graph as development. It is the development as it was when this ran: after a change in the system, run development again. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. Each entry of dropped_requests names the request, how many of its standard objects there are and were dropped, whether all were, and why: no_marks, patch_marks, foreign_marks, unread_marks, marks_not_read (an entry other than an include or a program), read_failed (its source was refused, a gap that names it; corpus reads it again). modified_sources holds each modified source with the code of its blocks, source_outcomes what each source read came to; markers counts the marks found, counted, and dropped by each rule. corpus and impact carry its gaps on as their own. gaps names what is unread, by its code: package_unread, contents_unread (a package SAP refused to list), not_loaded (a node of a package SAP listed and left unloaded), transport_unread, incomplete_object (an entry of a request that lacks its name or type), function_group_unread (a function module of a request whose group stayed unfound), versions_unread, package_lookup_failed (the root's package lookup failed), read_failed (a modified source), enhancement_unread, enhancement_objects_unread and modifications_unknown: a development given by packages or a namespace with zero known transport requests — modifications are found through the entries of its requests alone, so give transports.",
  *   "properties": {
  *     "development_uri": {"type": "string"},
  *     "members": {"type": "object"},
@@ -9097,6 +9102,7 @@ return {
  *   },
  *   "required": ["development_uri", "members", "boundary", "markers", "dropped_requests", "gaps", "stored_in", "resources", "next"]
  * }
+ * @purpose Computes a development from a root or packages: its packages, namespace, transports and members, modifications included.
  * @calls GetPackageContents
  * @calls GetPackage
  * @calls ReadTransportObjects
@@ -10221,7 +10227,7 @@ return {
  * not known; stores the uses and the record of its runs in session resources.
  * @input {
  *   "type": "object",
- *   "description": "Give root for a change assessment or targets to list their direct users only.",
+ *   "description": "Give root for a change assessment or targets to list their direct users only. With root it runs corpus on the object, then impact on its index; read first what the answer names first — the overview of the uses, or the uses of the one object —, then use excerpt on the index for evidence. With targets it runs impact directly with depth 1: each use is a row with its include, line and line of code where its place is known; a use lacking a place (a use outside code, a line SAP left out) has the user alone, and the gaps say which lines are missing. Where impact fails, the corpus URIs stand with failed and gaps, as explain-development has them.",
  *   "properties": {
  *     "root": {
  *       "type": "object",
@@ -10328,6 +10334,7 @@ return {
  *     "next"
  *   ]
  * }
+ * @purpose Assesses a change to an object: who uses it, inside its development and outside, from a corpus and its reverse dependency graph.
  * @calls RunScript
  * @calls ReadResource
  * @calls WriteResource
@@ -10766,7 +10773,7 @@ return await answer({
  * text, from the stored resources alone; stores them in a session resource, returns its URI.
  * @input {
  *   "type": "object",
- *   "description": "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read.",
+ *   "description": "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read. Use it to quote code already read: the evidence, the lines that show a point. A unit's lines are mapped to their include and line through the unit's segments, so a line of an event block read across an INCLUDE names the include it is in. With unit, from and to are lines of the unit, counted from 1; to take lines by the numbers its resource shows, give include. pattern is plain text, never a pattern language.",
  *   "properties": {
  *     "index": {"type": "string", "dataKind": "corpus-index", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
  *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (\`CLAS <class> / method <method>\`); include, an include's name, with its namespace where it has one (\`/NS/INC\`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, counted from 1, or of the include, by the numbers the code resources show; pattern, a text a line must hold, case ignored."},
@@ -10787,6 +10794,7 @@ return await answer({
  *   },
  *   "required": ["excerpts_uri", "excerpts", "lines", "stored_in", "resources", "next"]
  * }
+ * @purpose Takes excerpts of a corpus's stored code by unit, include, range or text, each with its include and number there.
  * @calls ReadResource
  * @calls WriteResource
  * @set core
@@ -11016,7 +11024,7 @@ return {
  * the corpus, both graphs and the record of its runs in session resources.
  * @input {
  *   "type": "object",
- *   "description": "Give one scope: a root for a report, class or function module, packages for development documentation, or a transport for its object inventory. Runs corpus and both graphs. The result names an excerpt run with its index filled in.",
+ *   "description": "Give one scope: a root for a report, class or function module, packages for development documentation, or a transport for its object inventory. Runs corpus and both graphs. The result names an excerpt run with its index filled in. With packages the script runs development and passes its inventory to corpus; a transport goes to corpus directly. A run that fails leaves the others' results standing: failed names it, and next has the step that runs it again.",
  *   "properties": {
  *     "root": {
  *       "type": "object",
@@ -11132,6 +11140,7 @@ return {
  *     "next"
  *   ]
  * }
+ * @purpose Explains an object, packages or a transport in one run: what it is, what it consists of and uses, and what is unknown.
  * @calls RunScript
  * @calls ReadResource
  * @calls WriteResource
@@ -11685,10 +11694,10 @@ return await answer({
  * returns their URIs.
  * @input {
  *   "type": "object",
- *   "description": "Who uses an object, with the line of code of each use: for a list of targets, or for the objects of a corpus, and who uses those users, up to the full closure inside a development (the reverse dependency graph, the impact of a change). Each use has its using object's type, name and package, for a using include the main program SAP's list names with it (one program, though an include can be part of several), the include, the line number, the code of that line and the lines before and after it that complete its ABAP statement. The users are SAP's where-used list: a use the list does not hold is not looked for. A line is found by the target's name in the user's active source, a literal too, so an indirect use, through a variable of the target's type, is not listed beside it. Where the source does not name the target the lines are SAP's.",
+ *   "description": "Who uses an object, with the line of code of each use: for a list of targets, or for the objects of a corpus, and who uses those users, up to the full closure inside a development (the reverse dependency graph, the impact of a change). Each use has its using object's type, name and package, for a using include the main program SAP's list names with it (one program, though an include can be part of several), the include, the line number, the code of that line and the lines before and after it that complete its ABAP statement. The users are SAP's where-used list: a use the list does not hold is not looked for. A line is found by the target's name in the user's active source, a literal too, so an indirect use, through a variable of the target's type, is not listed beside it. Where the source does not name the target the lines are SAP's. Use it to list every user of a class, a function module, an include, a table, …, and before a change, to see what it may touch; it collects all of it itself, so the table is final: the reads before it and after it are done. Each hop asks where-used for all its targets — a function module in its GROUP|FM form, always — in balanced groups, one call per group, the groups side by side: as many groups as the run's parallel calls (--script-parallel-calls, 16 by default), at most one per target. One call for many objects is one ADT batch, which SAP answers object after object, so the groups are what runs in parallel; a group whose call fails is the gap where_used_failed for each of its targets, the other groups' answers kept. A function module goes in a call of its own. Each target's list is read once. Then the sources the usages are in are read, each once for the hop whatever number of usages and targets it has, divided evenly over the run's parallel calls; each sends its sources' reads in one request (a read envelope, in compact a batch). An include of a function group is read alone, apart from its group. Function modules, and in core type groups, are read by themselves, as the envelopes leave them out. A Web Dynpro component, an enhancement and other types without a source tool have SAP's lines, as below. Every line that names the target — the whole word, in either case, outside a comment, a literal too — is a use, found_by name. For a usage whose source omits the target's name, or failed to read, the lines are asked from SAP by the usages' own identifiers, four to a call: found_by sap, with the element (a method) where SAP names one, whose own lines the number counts; where the source was read, the line is found from the element's first line and proved by SAP's text, and line is the include's own number; where proof fails, line is null and line_in_element SAP's number. Of the sources only the lines of the uses' statements are stored. The users that can themselves be used — classes, interfaces, programs, includes, function modules, structures, tables, table types, data elements, CDS views — are the next hop's targets; each is asked once. A use in lines the development modified has in_development true.",
  *   "properties": {
- *     "index": {"type": "string", "dataKind": "corpus-index", "description": "With index: the URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets."},
- *     "targets": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}, "container": {"type": "string", "enum": ["program", "function_group"]}}, "required": ["type", "name"]}, "description": "With targets: the objects whose users are wanted, each { type, name }: type CLAS (class), INTF (interface), PROG (program), INCL (include), FUNC (function module, its name GROUP|FM, or the group found by a search), FUGR (function group), TABL/DT (table), TABL/DS (structure), TTYP (table type), DTEL (data element), DOMA (domain), DDLS (CDS view), VIEW/DV (dictionary view), PROG/PX (text elements, with \`container\`: whose they are, program or function_group), or the ADT code of any other type the where-used list takes."},
+ *     "index": {"type": "string", "dataKind": "corpus-index", "description": "With index: the URI of a corpus index (index_uri): the classes, interfaces and programs of its development, and the function modules of its development's function groups, are the targets (with what its development changes); a standard object it read only to explain them — called, or an outline one step outside — stays out (its users belong elsewhere), as does one another development alone modified. A group's modules are its outline's, those whose source went unread too. Give this or targets."},
+ *     "targets": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}, "container": {"type": "string", "enum": ["program", "function_group"]}}, "required": ["type", "name"]}, "description": "With targets: the objects whose users are wanted, each { type, name }: type CLAS (class), INTF (interface), PROG (program), INCL (include), FUNC (function module, its name GROUP|FM, or with group, or the group found by a search), FUGR (function group), TABL/DT (table), TABL/DS (structure), TTYP (table type), DTEL (data element), DOMA (domain), DDLS (CDS view), VIEW/DV (dictionary view), PROG/PX (text elements, with container: whose they are, program or function_group; a target lacking it is a gap), or the ADT code of any other type the where-used list takes. A target given twice is one; a function module that is missing, or in another group, is a gap and the other targets are searched."},
  *     "development": {"type": "string", "dataKind": "development", "description": "The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace — the scope, given in its place. A user inside it is followed to the closure; a user outside it is shown with its lines, and its own users are not searched."},
  *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With a scope: the development's packages, each with its subpackages (default the first target's main package; none for a standard target)."},
  *     "transports": {"type": "array", "items": {"type": "string"}, "description": "With a scope: the development's transport requests (default those in the first target's version history)."},
@@ -11699,7 +11708,7 @@ return await answer({
  * }
  * @output {
  *   "type": "object",
- *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). graph_parts, where the store refused that record whole for its bound of one resource (not_stored: graph_not_stored with the store's words; graph_uri is then absent): the URIs of its parts in order, the first the record without its edges (where the store refused that too, without its nodes, gaps and edges, then its nodes and its gaps in { first, last, nodes } and { first, last, gaps } parts), each next { first, last, edges }, the edges first to last of it. A list of uses, the gaps or the overview the store refused whole is at its URI in pieces, { description, parts }: the URIs of its parts in order. not_stored also names each item the store refused alone (piece_not_stored), left out. The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
+ *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). graph_parts, where the store refused that record whole for its bound of one resource (not_stored: graph_not_stored with the store's words; graph_uri is then absent): the URIs of its parts in order, the first the record without its edges (where the store refused that too, without its nodes, gaps and edges, then its nodes and its gaps in { first, last, nodes } and { first, last, gaps } parts), each next { first, last, edges }, the edges first to last of it. A list of uses, the gaps or the overview the store refused whole is at its URI in pieces, { description, parts }: the URIs of its parts in order. not_stored also names each item the store refused alone (piece_not_stored), left out. The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on. evidence says in sentences made from the run's counts what was established: what is missing, by name, first; the list the users come from and whether it holds as many usages as SAP counts; how many active sources were read of how many; how many lines were found and in which statements; and where the knowledge ends — the search covers SAP's list alone. counts: targets, users, edges, gaps, boundary. cautions is there only where one applies, with its number of lines: names that stand in a literal alone, lines of SAP's whose statement is unknown. The bounds of a statement are its own, from its periods, its chain colon and commas, its literals and comments; of a chain (INCLUDE: a, b.) a row has the lines of the keyword up to the colon and those of the part the use is in, left_out { first_line, last_line }. note covers a line of SAP's whose source went unread, a use outside code, a CDS source, native SQL. Where the overview is there, stored_in and next send to it first, then to the package or object needed. A record in pieces: each piece the record's other members with first, last and its list's items from first to last, halved until the store takes each (an empty list has zero pieces); the pieces' list carries not_stored too; a slice of call-graph and of dependency-graph is stored so too. graph_uri's record is <targets> / reverse dependency graph, <targets> the corpus's name or the first target; lines says how the lines were found, in words; by_depth the targets and users of each hop. A node is { id, type, name, package, depth, in_development, boundary }, a part of a Web Dynpro component named <COMPONENT>|<NAME>; an edge exists per line a user uses a target on (a use outside code, in a table or a data element, lacks the last five members and is a use, outside the gaps). The gaps by code: where_used_unserved (the corpus's enhancements SAP serves zero where-used lists for, a class enhancement; one gap names them), target_not_found, where_used_failed (SAP refused the list), usages_missing (SAP counts more usages than its list holds), user_unresolved (a usage SAP names zero objects for), package_lookup_failed (a user's or the first target's package lookup failed), lines_failed (the line read was refused, for the usages it was refused for) and line_absent (a usage lacking a line, or a statement SAP gave lacking one), the last two with the user and the addresses of its usages; and the gaps of the corpus index or the development it was given, as they state them.",
  *   "properties": {
  *     "evidence": {"type": "string", "description": "What the run established, from its own counts: what is missing first, where the list comes from and whether it is whole, the sources read, the lines found, and where its knowledge ends."},
  *     "cautions": {"type": "array", "items": {"type": "string"}, "description": "Only where one applies to this result: each with the number of lines it applies to."},
@@ -11720,6 +11729,7 @@ return await answer({
  *   },
  *   "required": ["evidence", "targets", "users", "edges", "gaps", "boundary", "stored_in", "resources", "next"]
  * }
+ * @purpose Finds every user of an object, each use with its place in the code, and inside a development who uses the users.
  * @calls ReadResource
  * @calls GetWhereUsed
  * @calls [CreateReadEnvelope]
@@ -13690,7 +13700,7 @@ return {
  * record of its runs in session resources.
  * @input {
  *   "type": "object",
- *   "description": "Give one scope, as explain-development takes it: a root for a report, class, function group or function module, packages for a development, or a transport for its objects. Runs explain-development, then code-facts on its corpus index. The purpose and the business rules are yours to conclude from the code: the answer holds the facts.",
+ *   "description": "Give one scope, as explain-development takes it: a root for a report, class, function group or function module, packages for a development, or a transport for its objects. Runs explain-development, then code-facts on its corpus index. The purpose and the business rules are yours to conclude from the code: the answer holds the facts. With root, depth defaults to 0: the object with its includes alone; packages and transport read as explain-development reads them. The script only reads SAP. Take the lines each claim rests on with excerpt. A stage that fails leaves the other's results standing: failed names it with its error, and next has the step that runs it again.",
  *   "properties": {
  *     "root": {
  *       "type": "object",
@@ -13810,6 +13820,7 @@ return {
  *     "next"
  *   ]
  * }
+ * @purpose Collects in one run the facts a specification of an object, packages or a transport is written from.
  * @calls RunScript
  * @calls WriteResource
  * @runs analysis/explain-development
@@ -14015,7 +14026,7 @@ return {
  * overview, with counts.
  * @input {
  *   "type": "object",
- *   "description": "Builds the call graph of a corpus: which unit calls which — PERFORM, CALL FUNCTION with a literal name, static method calls and the calls of a class's own methods — read from the code of its units — and a report's GET <node> event fed by its logical database's PUT_<node> form. A target held in a variable (a dynamic call) is no edge; a call through an instance reference is listed as unresolved.",
+ *   "description": "Builds the call graph of a corpus: which unit calls which — PERFORM, CALL FUNCTION with a literal name, static method calls and the calls of a class's own methods — read from the code of its units — and a report's GET <node> event fed by its logical database's PUT_<node> form. A target held in a variable (a dynamic call) is no edge; a call through an instance reference is listed as unresolved. PERFORM counts in the same program or IN PROGRAM; static method calls as ZCL_X=>M( ) and CALL METHOD; a class's own methods as M( ) and me->M( ) — in each member of a chain and each expression inside a string template. The GET <node> edge has the kind logical-database, to the program the corpus read from the report's metadata. A call through an instance reference (lo_x->M( )) is unresolved, as its class is known at run time alone; the dynamic part of a call, a name held in a variable ((lv_name)), stays outside the edges, the statement's other calls are edges. A chain member's call is at the member's own line. A static method a class inherits is the one of the nearest superclass in the corpus that has it; where the superclasses lead out of the corpus first, the node has implementation null and searched_to, the class the search ended at, so its implementer stays open. Use it to follow a flow through the code, or to find what reaches a unit.",
  *   "properties": {
  *     "index": {"type": "string", "dataKind": "corpus-index", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
  *     "development": {"type": "string", "dataKind": "development", "description": "The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark."}
@@ -14024,7 +14035,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the graph and of its overview, and counts; not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent and the overview and the slices hold the graph, each object's part. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URIs of the graph and of its overview, and counts; not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent and the overview and the slices hold the graph, each object's part. The overview is small: each object of the corpus with its units, calls and callers counted and the URI of its slice, gaps the number of its parts not read; unread, the objects it calls that the corpus could not read, each with its slice and its gaps; and outside_uri, the objects it calls outside the corpus, each with its slice (\`<corpus> / call graph of <TYPE> <OBJECT>\`: JSON { object, units, calls, called_by, unread?, gaps? }, its calls and the calls to it, unresolved ones and those to an unread target marked, gaps what was not read of it and of what it calls) — read it first, then one slice. The graph is JSON { corpus, index_uri, nodes, edges, unresolved, incomplete_units, gaps }, whole: each edge { from, to, kind, sites } with the line, the include and the line there of each call, in_development true on one in lines the development modified in a standard object, a node with implementation null for an inherited method whose class is not in the corpus, and gaps what the corpus could not read, as its index lists it: a target named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. A slice also holds nodes, its units as the graph records them (implementation, searched_to and the other members of a node); every object with a unit has its slice, one whose units call nothing and have zero callers too. Who calls X is one read of X's slice. A slice the store refuses whole is stored in pieces (as impact's record in pieces). A node is a unit, { id, object_type, object_name, level, part, uri, in_corpus, complete }, its id the unit's description up to the colon (CLAS ZCL_X / method RUN); a target outside the corpus is a node with in_corpus false and an empty URI; one the corpus failed to read, an object or a unit its gaps name, has unread true too. Each site is { line, include, include_line }: the line of the unit, the include it is in and the line there; an unresolved call carries the same. A site in lines the development modified in a standard object has in_development true, as its edge, while the node of the unit that holds it stays outside.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "overview_uri": {"type": "string"},
@@ -14039,6 +14050,7 @@ return {
  *   },
  *   "required": ["overview_uri", "nodes", "edges", "unresolved", "gaps", "stored_in", "resources", "next"]
  * }
+ * @purpose Builds the call graph of a corpus: which method, event block, FORM and function module calls which.
  * @calls ReadResource
  * @calls WriteResource
  * @set compact
@@ -15051,7 +15063,7 @@ return {
  * resources and returns the URIs written, what each holds, and the next steps.
  * @input {
  *   "type": "object",
- *   "description": "Reads classes and stores each one, structured, in resources of this session: an overview per class — its description, package, superclass, interfaces, friends, aliases, attributes, constants, types, events and methods with their declarations and visibility, its local and test classes, and which of the other given classes it uses and is used by — each line pointing to the resource that holds its code; a resource for the class definition, one for each method implementation, one for each local class, local interface and test class, one for each interface the classes implement, and an index for excerpt.",
+ *   "description": "Reads classes and stores each one, structured, in resources of this session: an overview per class — its description, package, superclass, interfaces, friends, aliases, attributes, constants, types, events and methods with their declarations and visibility, its local and test classes, and which of the other given classes it uses and is used by — each line pointing to the resource that holds its code; a resource for the class definition, one for each method implementation, one for each local class, local interface and test class, one for each interface the classes implement, and an index for excerpt. Use it to understand or compare a few classes by name (a handful that work together, say); for a whole package, a development or everything one object reaches, use corpus. For each class it reads its metadata, its outline (each element with its include and lines, without declaration text) and its includes — the main source, the local definitions and implementations, the local macros and the test classes —, once each; then each interface the classes implement, once. It writes CLAS <class> / overview: … (plain text: its description, package, dates, statement, superclass, friends; its interfaces, aliases with what each names in its interface, attributes, constants, types and events, each with its visibility, level, declaration and its line in the class's source; its methods, each with its declaration — an interface method's from its interface — and the URI of its implementation; its local classes, local interfaces and test classes, each with its statement, its components and the URI of its code; which of the other given classes it uses and is used by — the units that name a class, or an interface of the class's namespace that it alone implements, comments left out —, and its gaps); CLAS <class> / definition <class>: full code (all its sections); CLAS <class> / method <METHOD>: full code (<INTF>~<METHOD> for an interface method without an alias); CLAS <class> / local class <NAME>, / local interface <NAME>, / test class <NAME>: full code (definition and implementation joined, a class of the test classes include being a test class); CLAS <class> / other code of the <include>: full code (what the local classes leave of a local include — a deferred definition, local friends, local types —, where it holds more than comments); CLAS <class> / object <class>: units (each unit with its include lines); INTF <interface> / definition: full code; <name> / corpus index (each class with the URI of its overview and of its units, for excerpt). Its declarations are cut by plain code from the statement SAP's outline places each element on: a chain's member, a structure from its BEGIN OF to its END OF. A local include a class lacks (SAP's 404, with an outline that names it empty) is outside the gaps; any other include left unread is a gap, as are the lines of a unit the source read lacks.",
  *   "properties": {
  *     "classes": {"type": "array", "items": {"type": "string"}, "description": "The class names to read, as an array of names."},
  *     "name": {"type": "string", "description": "The name of the set, which starts the description of its index (default CLAS <first class> and N more)."}
@@ -15069,6 +15081,7 @@ return {
  *   },
  *   "required": ["stored_in", "resources", "next"]
  * }
+ * @purpose Reads a few classes by name into session resources, each structured: overview, definition, methods and local classes.
  * @calls HandlerGet CLASS
  * @calls HandlerGet INTERFACE
  * @calls HandlerGet LOCAL_DEFINITIONS
@@ -16206,7 +16219,7 @@ return {
  * URIs.
  * @input {
  *   "type": "object",
- *   "description": "The facts of the code a corpus holds, as tables, for a specification or a review: which fields a user fills in, which tables the code reads and writes, which messages it gives, what it checks, calls outside itself and puts out. Each row stands for one statement, or for one part of a chained statement (\`PARAMETERS: a, b.\` is two rows), with its include and the line there. A keyword inside a literal, a comment or a string template is text and gives no row. What is held in a variable is marked dynamic. Calls of methods are the call graph's (call-graph.js).",
+ *   "description": "The facts of the code a corpus holds, as tables, for a specification or a review: which fields a user fills in, which tables the code reads and writes, which messages it gives, what it checks, calls outside itself and puts out. Each row stands for one statement, or for one part of a chained statement (\`PARAMETERS: a, b.\` is two rows), with its include and the line there. A keyword inside a literal, a comment or a string template is text and gives no row. What is held in a variable is marked dynamic. Calls of methods are the call graph's (call-graph.js). Use it in place of reading the code for these facts. From SAP it reads the texts and the dictionary, each object once and only what the rows need: the text elements of the objects with a selection field or a text symbol, in one call each with the parts the rows need, the message classes their messages name, and the fields of the tables a field is named of. A statement in a source code plug-in gives rows like any other, enhancement naming the plug-in, include and line those of its own source. The tables and their own columns: inputs — PARAMETERS and SELECT-OPTIONS; the parameters of function modules and public methods (of the method or module, direction); the files opened to be read (OPEN DATASET … FOR INPUT, kind file): kind, name, type, obligatory, default; text, the selection text of a field, with text_from dictionary where it is the dictionary's; a frame title or a comment of the selection screen out of a text symbol is a row of kind screen text. data — each table or view with its access: read (after FROM and every JOIN, subqueries too), insert, update, modify, delete; cluster for a data cluster; a statement on an internal table stays outside; unproven marks a write whose words serve both (MODIFY x FROM wa) and whose name the code read leaves undeclared: each such name is asked of the dictionary once, with the fields, and the mark stays, as the statement may write an internal table of that name; its gap says what the dictionary has: a database table of that name (TABL/DT) is evidence, short of proof, and the fields the code names of it are listed; anything else is outside the database tables; a failed read is told in SAP's words, with zero fields listed. fields — a row is a field the code names of those tables: table, field, description, data_element, type, length, decimals, key as the dictionary has them, and places, each with its object, unit, include, line and clause (SELECT, ON, WHERE, SET, GROUP BY, HAVING, ORDER BY, or by name for TABLE-FIELD); SELECT * is a row with all_fields true, a list or a condition in a variable one with dynamic true, each leaving the table's fields unlisted; a name without its table that two tables of a join have is a row of each, or naming the other; a component of a variable typed as a table stays unfollowed. messages — class, type, number, text as the message class has it; a message whose class is unnamed takes the program's MESSAGE-ID (class_from); free_text for a text in place of a message. authorizations — authorization_object and its fields, each { id, field } or { id, dummy: true }. external_calls — RFC with its destination, background and new tasks, update task, SUBMIT, transactions. function_calls — every CALL FUNCTION, from any unit: name, destination where given, mode (in update task, starting new task, in background); one with either is in external_calls too. enhancement_calls — where code of others can change what the program does: GET BADI, CALL BADI, CL_EXITHANDLER=>GET_INSTANCE and the methods called through its instance, CALL CUSTOMER-FUNCTION: badi where the code proves the name (the declaration of the handle, a literal EXIT_NAME), else null and a gap; handle, method, filters, interface of a classic BAdI, number of a customer function. outputs — lists, ALV, files, forms, mail, IDocs, logs, print, by their statement or by a known function module or class of SAP; a list is one row per unit, lines naming each WRITE. flow — the events in the order a report runs through them, calls what each calls by itself. conditions — each IF, ELSEIF, CASE and CHECK: where a business rule may be. screens — each CALL SCREEN, SET SCREEN and LEAVE TO SCREEN, and the PBO and PAI modules. A row whose statement names a text symbol (TEXT-001, 'a text'(001), one in a string template too) has its text in text_symbols; a list row of several lines has them of all its lines, and text_symbol_lines the lines that name each. <object> / <unit> is the unit's id excerpt takes; unit is null for a declaration of the outline outside every unit.",
  *   "properties": {
  *     "index": {"type": "string", "dataKind": "corpus-index", "description": "The URI of the corpus index the corpus script answered (index_uri)."}
  *   },
@@ -16214,7 +16227,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the tables, their counts and how far they go (evidence). overview_uri, to read first: each table with its URI, its rows and their kinds, and per object how many rows of each table it has, its database tables by access, authorization objects and message classes. Each table is a resource of its own, { corpus, table, columns, macros, rows }, one row a line, absent where it has no row: inputs, data, fields, messages, authorizations, external_calls, function_calls, enhancement_calls, outputs, flow, conditions, screens. Every row has object, unit, include, line and code, the statement as written (of a chain, its keyword and the one part), in_development: true on a line the development modified in a standard object, then the table's own columns, which \`columns\` explains; dynamic: true where a name is held in a variable, the name then null; macro where the statement stands in a macro's definition, the places that call the macro under \`macros\`. A row of fields is a field of a table the code names, with what the dictionary says of it and every place that names it. facts_uri: the same list of tables with every macro, for a script. gaps_uri, where something is missing: what and why — code the corpus does not hold, a database write whose table the code alone cannot prove, a message without a known class, a BAdI the code does not name, a text, message class or table SAP did not answer, with SAP's message. counts: the rows by table. resources lists each resource with a line saying what it holds, and next the steps that read on.",
+ *   "description": "The URIs of the tables, their counts and how far they go (evidence). overview_uri, to read first: each table with its URI, its rows and their kinds, and per object how many rows of each table it has, its database tables by access, authorization objects and message classes. Each table is a resource of its own, { corpus, table, columns, macros, rows }, one row a line, absent where it has no row: inputs, data, fields, messages, authorizations, external_calls, function_calls, enhancement_calls, outputs, flow, conditions, screens. Every row has object, unit, include, line and code, the statement as written (of a chain, its keyword and the one part), in_development: true on a line the development modified in a standard object, then the table's own columns, which \`columns\` explains; dynamic: true where a name is held in a variable, the name then null; macro where the statement stands in a macro's definition, the places that call the macro under \`macros\`. A row of fields is a field of a table the code names, with what the dictionary says of it and every place that names it. facts_uri: the same list of tables with every macro, for a script. gaps_uri, where something is missing: what and why — code the corpus does not hold, a database write whose table the code alone cannot prove, a message without a known class, a BAdI the code does not name, a text, message class or table SAP did not answer, with SAP's message. counts: the rows by table. resources lists each resource with a line saying what it holds, and next the steps that read on. The corpus holds every line of the sources it read, the code outside events, FORMs, modules, function modules and methods as units of level declarations; where a source went unread, its selection screen, macros or REPORT statement with its MESSAGE-ID give zero rows, and the gap code_outside_units names the lines and the includes left out. The other gaps: a write that is unproven, a message whose class is unknown, native SQL, a class whose definition is outside the corpus (the parameters of its methods have visibility null, those of a public method public), and the corpus's own. Where SAP refuses a read, leaves it unserved or lacks such a text, message or field, the row stays, its text or description null, and the gap (texts_unread, text_missing, fields_unread, field_unknown) has SAP's message and the places named_at; a CDS view's fields are among what SAP leaves unserved.",
  *   "properties": {
  *     "evidence": {"type": "string", "description": "What the run established, from its own counts: what is missing first, the code read, the rows found, and where its knowledge ends."},
  *     "overview_uri": {"type": "string"},
@@ -16228,6 +16241,7 @@ return {
  *   },
  *   "required": ["evidence", "overview_uri", "facts_uri", "counts", "gaps", "stored_in", "resources", "next"]
  * }
+ * @purpose Extracts the facts a specification is written from out of a corpus's code, one finished table per kind of fact.
  * @calls ReadResource
  * @calls WriteResource
  * @calls [HandlerGet]
@@ -18707,25 +18721,25 @@ return {
  * candidates.
  * @input {
  *   "type": "object",
- *   "description": "Reads the ABAP code of a package, of a list of objects, or of everything a root object reaches by its static references, unit by unit into resources: the code of each method (a local class's too), event block, FORM, dialog module and function module, the code outside them (declarations, a class definition, a selection screen, macros) as one unit per source, the source code plug-ins hooked into it each as a unit of its own, a resource per object with its outline and the list of its units, the dynamic-call candidates, and an index of the objects.",
+ *   "description": "Reads the ABAP code of a package, of a list of objects, or of everything a root object reaches by its static references, unit by unit into resources: the code of each method (a local class's too), event block, FORM, dialog module and function module, the code outside them (declarations, a class definition, a selection screen, macros) as one unit per source, the source code plug-ins hooked into it each as a unit of its own, a resource per object with its outline and the list of its units, the dynamic-call candidates, and an index of the objects. With root the walk stays inside the development to the full closure and goes exactly one step outside it: an object outside is read as its outline alone (its elements and the signatures its outline gives — what an edge to it needs), marked a boundary, and what it uses stays unfollowed. The root's logical database belongs to the root: read whole with it, its own calls followed one step, while it stays outside the development (in_development false). An object is inside the development when its package is in the package hierarchy, or when it is in one of the development's transport requests and in its namespace (an object a request merely locks stays out). Each object is read once; one that fails to read is a gap and the walk goes on. A call whose target sits in a variable stays a dynamic-call candidate, unfollowed. An INCLUDE is read with its main program. The names of one hop are resolved together (core: one DescribeByList; compact: one search per name, sent together in batches). What a development changes in standard SAP (with root, or development alone) is part of it, the standard object stays outside: in_development is false for the object, true for the modification; with transport, package or objects the scope is the objects alone, modifications unsought. A modification: each standard include or program of the development's requests is read once, and each block the Modification Assistant marked with a request that counts — in the system, and the development's, as development checks it (a development URI's blocks and checks are reused, a source read again only where development failed to read it) — is a development unit, <TYPE> <OBJECT> / modification <line>: <KIND> <request>; the rest of the object stays one step outside. In a source the corpus reads whole its lines stay in the units that hold them. A function module's own include (L<group>Unn) is read as the module: a block marked there stays in the unit of the one module of that group whose code has its lines at its line numbers; where several or zero have them, the block is a unit of its own. A source marked only by another development's requests is listed outside as foreign-modification, its code unread; a mark of a request absent from the system is dropped. A standard object with zero counted blocks — an unmarked change, a note's correction, a function module or method (their marks stay unread) — is counted in dropped_requests, one entry per request, outside the gaps. An enhancement implementation of the development's requests or package hierarchy: a source code plugin (HOOK_IMPL) is read through the objects it hooks — those read whole and those one step outside —, else by its name (GetEnhancementImpl; on compact HandlerGet ENHANCEMENT_IMPLEMENTATION), each a development unit ENHO <NAME> / enhancement <NAME>: full code, linked to the object it hooks where known (one that hooks several places is listed once for each, equal code kept once with the first, each different code a part of its own, enhancement <NAME> (2)); one the hooked object's read leaves without a source is read by its name, and one every read leaves unanswered is listed unread, a gap. A BAdI implementation (BADI_IMPL) is listed, linked to its enhancement spot, with implementation, its implementing classes, each read whole as an object of the development (its metadata names them; where SAP refused it, a gap). SAP's package list files every kind as a class enhancement, so the search names the kind of each; a class enhancement, or a kind ADT reads by other means, is listed unread, the gap enhancement_unread. In every mode the source code plug-ins hooked into the code read whole are read, whoever owns them, listed by main source (or class) for all objects in one call; those hooked into its includes stay unread — SAP parses the whole program for the list of each include —: one gap include_enhancements_unread of the object, includes how many it has; one of the development's own is read by its name all the same. Each is a unit of its own (level enhancement), apart from its host's code, with enhancement, its name; in_development, true, false, or null where the reads leave it open; and hooks, the places it stands in: { object, include, line, option, mode, replacing } — a place SAP left untold has null in the last four, one told without its position null in line; both are the gap enhancement_places_unread. A host whose list SAP refused is the gap enhancements_unread. Each object's outline and all its units of code are read in one call — an include, the outline and the place of a unit are asked once, an object's includes together —: every method implementation (a local class's too), event block, FORM, dialog module and function module, whole. Readable elements of other kinds (a class's definition and sections, a macro) stay outside the units: not_units counts them by kind. An event block that holds an INCLUDE is read across it, piece by piece. The code outside those units is kept too, so every line of a source read is in one unit: the sources of an object are its own (a program's main source, a function group's main program, a class, an interface), every include a program or a function group names — whoever owns it, a logical database's and a standard one among them —, and the four local includes of a class; what the methods, events, FORMs, modules and functions leave of a source is one unit of level declarations, its segments the lines in that source (the REPORT statement, global declarations, a selection screen, macros, code before the first event, a class definition with its sections, an interface's whole text); the include …TOP comes first, the others after the units. An include several programs share is read once; a function module's include (L<group>Unn) is the module's own unit, read once (module_includes). A program's logical database comes from its metadata. Where a read fails — one of its units too — or the outline names a part SAP refused, that is a gap of the object and the rest is kept, its outline and declarations above all; an object whose outline fails is a gap, and the other objects are read. What one request can carry goes to SAP together (a read envelope; on compact a batch), divided evenly over the run's parallel calls: the modified sources and, with more objects than parallel calls, their sources and metadata; on compact also the requests and the searches. With fewer objects each is read on a parallel call of its own, its sources in one request; an object of many sources — at least twice as many as the run has parallel calls — is read after the others, its sources divided over as many parallel calls as get that many reads each, the sources of all such objects together, and it writes the code of its units over the parallel calls too. A request SAP refuses whole is read one by one; a read SAP refused by itself is asked once. The enhancements of all the hooked objects are one call; on compact their places are one read for each host that has some.",
  *   "properties": {
  *     "package": {"type": "string", "description": "With package: the package whose objects are read (the mode: give package, objects, transport, root or development)."},
- *     "objects": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "With objects: the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F)."},
- *     "transport": {"type": "string", "description": "With transport: a transport request (or task): its objects are the corpus — one development. An entry for a part of a class reads the class; one for a function module, its function group."},
- *     "root": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"], "description": "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read."},
- *     "development": {"type": "string", "dataKind": "development", "description": "With development: the URI of a development (development.js's development_uri; a corpus index is refused: it does not keep the members and the request entries). It is the development as it was when development.js ran. Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in — or a scope (packages, transports, namespace) in its place. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace."},
- *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With root and a scope: the development's packages, each with its subpackages (default the root's main package; none for a standard root)."},
+ *     "objects": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"]}, "description": "With objects: the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F); one given twice is one."},
+ *     "transport": {"type": "string", "description": "With transport: a transport request (or task): its objects are the corpus — one development. An entry for a part of a class (a method, a section) reads the class; one for a function module, its function group; an entry of another kind is named among the objects left unread."},
+ *     "root": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"], "description": "With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (a function module's function group, the program of PERFORM … IN PROGRAM, the program of SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step, its outline alone, and left unfollowed. A standard root (an SAP report or class, outside every namespace) has a development only where packages, namespace or development give one, as SAP's packages are SAP's own (a standard package such as a report's can hold hundreds of objects that call each other): the walk reads the root and its logical database whole, and what the root calls — function groups, classes, programs, its own package's included — whole too (called, outside the development), each left unfollowed; what the logical database calls is one step outside, as outlines. A report and its includes, its logical database, and the code of what it calls: what explaining the report needs."},
+ *     "development": {"type": "string", "dataKind": "development", "description": "With development: the URI of a development (development.js's development_uri; a corpus index is refused, as it keeps neither the members nor the request entries). It is the development as it was when development.js ran. Alone: its own objects of code are the corpus, with its modifications and enhancements. With root: the development the walk stays in — or a scope (packages, transports, namespace) in its place, computed here as development.js computes it. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace."},
+ *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With root and a scope: the development's packages, each with its subpackages (default the root's main package; empty for a standard root)."},
  *     "transports": {"type": "array", "items": {"type": "string"}, "description": "With root and a scope: the development's transport requests (default those in the root's version history)."},
- *     "namespace": {"type": "string", "description": "With root and a scope: the development's namespace (default the root's: /NS/, Z or Y; none for standard)."},
+ *     "namespace": {"type": "string", "description": "With root and a scope: the development's namespace (default the root's: /NS/, Z or Y; empty for standard)."},
  *     "depth": {"type": "integer", "description": "With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object (for a standard root: the root, its logical database and what the root calls, and what the logical database calls as outlines)."},
  *     "subpackages": {"type": "boolean", "description": "With package: read its subpackages' objects too (default false)."},
- *     "name": {"type": "string", "description": "The corpus's name, which starts the description of its index, candidates and graphs (default DEVC <package>, or the first object)."}
+ *     "name": {"type": "string", "description": "The corpus's name, which starts the description of its index, candidates and graphs (default <TYPE> <root> and what it reaches, TRANSPORT <request>, DEVC <package>, or the first object)."}
  *   },
  *   "anyOf": [{"required": ["package"]}, {"required": ["objects"]}, {"required": ["transport"]}, {"required": ["root"]}, {"required": ["development"]}]
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code (each line behind its number in its include, \`196: code\`, after a line \`## <INCLUDE>\`), and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, modifications of a standard object (the development's: its blocks, each with the units that hold it), with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready.",
+ *   "description": "The URIs of the corpus index, of its overview and of the dynamic-call candidates, and counts (written: the resources the index lists). The overview is small: each object by role (root, logical database, own, function group / class / interface / program called or outside, modification, enhancement) with the URI of its own resource — its outline and units, each unit with the URI of its full code (each line behind its number in its include, \`196: code\`, after a line \`## <INCLUDE>\`), and how many readable elements of other kinds it has, which are no units — and the includes its units are read from; read it first, then one object's resource. The index is the whole record: each object with its package, hop from the root and units, modifications of a standard object (the development's: its blocks, each with the units that hold it), with root also the development and by_depth (objects and units read at each hop). resources lists the three with a line saying what each holds, and next the steps that read on — the overview and the root's resource to read, excerpt, the graphs and impact with their arguments ready. What it read, object by object and hop by hop, is in the overview and the index. It writes: <TYPE> <OBJECT> / <level> <PART>: full code for each unit, level one of method, event, form, module, function, declarations, enhancement (a method of a local class is <CLASS>=><METHOD>; a repeated event block <EVENT> (<n>)), the unit's lines as SAP holds them, each behind its number in its include, a line ## <INCLUDE> before the first line of each include (a class's local part as <CLASS> (testclasses)) — the number and the include are what a tool reads that line by; …: incomplete code for an event block read across an INCLUDE SAP left unanswered, the gap in the index. <TYPE> <OBJECT> / object <OBJECT>: outline and units for each object: its elements, the declarations the outline gives, and its units — each with its URI and description, level, part, whether it is complete and its segments (each piece's include and lines) —, sources (each source read with its count of lines), module_includes and not_units. <corpus> / dynamic call candidates: { corpus, candidates }, each candidate the unit, the line in the unit and in its include, the statement and its kind — CALL FUNCTION <var>, CALL METHOD (…), PERFORM (…) IN PROGRAM, SUBMIT (…), CREATE OBJECT … TYPE (…): a call whose target is known at run time alone. <TYPE> <OBJECT> / object <OBJECT>: outline, outside the development for each boundary object (with root): its elements and declarations. The overview { corpus, index_uri, candidates_uri, roles, objects }, each object { role, object, uri, holds, includes? }: role one of root, logical database, own, function group called, class called, interface called, program called (read whole with a standard root), function group outside, class outside, interface outside, program outside (outlines), object (outside root mode), modification, foreign-modification, enhancement, foreign-enhancement (a plug-in of others in code read whole); includes the includes its units are read from (a function group's main program as SAPL<group>). The index lists each object's resource with its URI and description, its count of units, its package, its hop from the root (0 outside root mode), in_development and boundary — the scope and the edge of the development at a glance —, with root the development (its packages, namespace, requests and the objects they carry), a program's logical_database (with logical_database_program and the reference that reached it), the names every search missed (not_followed), by_depth, the candidates' URI, the objects left unread (a table, an include, …), the modifications and enhancements as kind modification | foreign-modification | enhancement with changes (the object they change, or the spot), markers (the marks' counts), dropped_requests, and the gaps: a unit, or an INCLUDE of one, SAP left unanswered, with SAP's error; a part of an outline, an object, a package, a node of a package or an entry of a request left unread; package_lookup_failed, an object whose package lookup failed, so whether the development holds it stays open; the gaps of the development it was given. modifications, in the index and in the resource, lists every block: { kind, request, first_line, last_line, held_by }, held_by the units that hold it with their URIs and lines. Every resource the corpus wrote is reached from the index: the objects' resources name their units.",
  *   "properties": {
  *     "index_uri": {"type": "string"},
  *     "overview_uri": {"type": "string"},
@@ -18742,6 +18756,7 @@ return {
  *   },
  *   "required": ["index_uri", "overview_uri", "candidates_uri", "objects", "units", "written", "candidates", "gaps", "unread", "stored_in", "resources", "next"]
  * }
+ * @purpose Reads the ABAP code of a root and what it reaches, a package, a transport, objects or a development, unit by unit into resources.
  * @calls HandlerGet PACKAGE
  * @calls HandlerGet PROGRAM
  * @calls HandlerGet INCLUDE
@@ -22104,7 +22119,7 @@ return {
  * which; stores it in a session resource and returns its URI, with counts.
  * @input {
  *   "type": "object",
- *   "description": "Builds the dependency graph of a corpus: which object uses which, read from the code of its units and the declarations of its outlines — static method calls and attributes, NEW, CAST, CREATE OBJECT … TYPE, TYPE REF TO, CALL FUNCTION with a literal name, SUBMIT, PERFORM … IN PROGRAM, INCLUDE, INHERITING FROM and INTERFACES. A target held in a variable (a dynamic call) is no edge.",
+ *   "description": "Builds the dependency graph of a corpus: which object uses which, read from the code of its units and the declarations of its outlines — static method calls and attributes, NEW, CAST, CREATE OBJECT … TYPE, TYPE REF TO, CALL FUNCTION with a literal name, SUBMIT, PERFORM … IN PROGRAM, INCLUDE, INHERITING FROM and INTERFACES. Each member of a chain (CALL FUNCTION: a, b.) and each expression inside a string template counts. A static method call or attribute is written ZCL_X=>. INCLUDE counts outside the includes SAP writes for a group's function modules. A target held in a variable (a dynamic call, (lv_name)) stays outside the edges; the statement's other names are edges. A reference to a built-in type (TYPE REF TO i) adds zero edges. A name reaches only an object of a type its statement allows (SUBMIT a program, INTERFACES an interface, ZCL_X=> a class or an interface). A local class's name adds zero class edges and hides a program or function of that name from zero edges. An enhancement implementation has an edge enhancement to what it changes, and a BAdI implementation an edge implementation to each of its classes; where it also uses that object by name, the one edge has both kinds and the sites. A function group's main program (SAPL…, /NS/SAPL… in a namespace) stands for its group, and a function module for the group whose outline names it, read whole or not. Use it for impact and order: what a change of an object may touch, what to read or transport together.",
  *   "properties": {
  *     "index": {"type": "string", "dataKind": "corpus-index", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
  *     "development": {"type": "string", "dataKind": "development", "description": "The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark."}
@@ -22113,7 +22128,7 @@ return {
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs of the graph and of its overview, and counts. The overview is JSON { corpus, index_uri, development?, objects, incomplete_units, gaps }: each node of the graph with slice { uri, uses, used_by }, the URI of its slice and its edges counted; a slice (\`<corpus> / dependency graph of <TYPE> <OBJECT>\`) is JSON { object, node, uses, used_by, gaps? }, the edges from it and to it, each with at, its place among the graph's edges, gaps what the corpus could not read of it. Read the overview first, then the slice of the one object you need. not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent, the overview and the slices hold it all. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URIs of the graph and of its overview, and counts. The overview is JSON { corpus, index_uri, development?, objects, incomplete_units, gaps }: each node of the graph with slice { uri, uses, used_by }, the URI of its slice and its edges counted; a slice (\`<corpus> / dependency graph of <TYPE> <OBJECT>\`) is JSON { object, node, uses, used_by, gaps? }, the edges from it and to it, each with at, its place among the graph's edges, gaps what the corpus could not read of it. Read the overview first, then the slice of the one object you need. not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent, the overview and the slices hold it all. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. In the overview a node with zero uses and zero users has slice null; the overview and the slices hold the whole graph, so a reader reads the slices it needs. A slice the store refuses whole is stored in pieces (as impact's record in pieces). In the graph a node read whole has its units by kind, counted, and a class or an interface its definition: { superclass, interfaces, public_methods }; incomplete_units the units the corpus read only in part, read as far as they go. A node is { id, type, name, in_corpus, unread? } (unread true for an object the corpus failed to read; id <TYPE> <NAME>, or the name alone where the code leaves a class and an interface apart untold); an edge is { from, to, kinds, sites }, each site a unit and its line; a site in lines the development modified in a standard object has in_development true, as its edge, while the object's node stays outside. Where the store refuses the whole graph, the run goes on and the overview says so too.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
  *     "overview_uri": {"type": "string"},
@@ -22127,6 +22142,7 @@ return {
  *   },
  *   "required": ["overview_uri", "nodes", "edges", "gaps", "stored_in", "resources", "next"]
  * }
+ * @purpose Builds the dependency graph of a corpus: which object uses which, from the code of its units and their declarations.
  * @calls ReadResource
  * @calls WriteResource
  * @set compact
@@ -23047,19 +23063,19 @@ return {
  * its URI.
  * @input {
  *   "type": "object",
- *   "description": "Computes a development and writes it as a resource: its packages, namespace and transport requests, and its members — its own objects, its enhancement implementations, and the standard sources it modifies, each modification a block the Modification Assistant marked with one of its requests. A mark whose request is not in the system (a trace of a patch) is dropped; one of a request in the system that is not the development's is listed at the boundary as a foreign modification.",
+ *   "description": "Computes a development and writes it as a resource: its packages, namespace and transport requests, and its members — its own objects, its enhancement implementations, and the standard sources it modifies, each modification a block the Modification Assistant marked with one of its requests. A mark whose request is not in the system (a trace of a patch) is dropped; one of a request in the system that is not the development's is listed at the boundary as a foreign modification. Members, each with its kind and the requests that list it: own — an object of the package hierarchy (one read of the packages' contents), or one of the requests in the namespace (an object the development's request merely locks stays out); enhancement — an enhancement implementation among them, with its tool by its ADT type (HOOK_IMPL for ENHO/XHH, a source code plugin; BADI_IMPL for ENHO/XHB, a BAdI implementation; else null), carrying from its metadata the objects it names with SAP's usage code, its BAdIs with their implementing classes and what it changes (changes: the object it hooks, else its enhancement spot); a class enhancement, or a kind ADT reads by other means, is the gap enhancement_unread, and one whose metadata SAP refused the gap enhancement_objects_unread; modification — a standard include or program of its requests, with each block the Modification Assistant marked (*{ INSERT|REPLACE|DELETE <request> <n> … *}, read by plain code): its kind, lines and request. A function module a request lists is its function group, a member with that request. A mark counts only where its request is in the system and is the development's (one of its requests, or a task of one); a mark of a request SAP refused to answer is dropped as unread, and the request is a gap, as it may well be in the system. Each request a mark names is read once, and a task is known by the request it is on; where one is of another development, the development's requests are read once too, as one given may itself be a task. A patch stays outside the development: a standard object of its requests (outside the namespace) with zero counted modifications — a note's correction, say — is dropped, as a member and as a gap; each request with such objects is one entry of dropped_requests.",
  *   "properties": {
  *     "root": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}}, "required": ["type", "name"], "description": "With root: the object the development is around, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module); give this or packages."},
- *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With packages (or beside root): the development's packages, each with its subpackages (default the root's main package; none for a standard root: SAP's packages are no development)."},
+ *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With packages (or beside root): the development's packages, each with its subpackages (default the root's main package: the top package above the root's package, below its structure package; a standard root, outside every namespace, has an empty default, as SAP's packages are a development of SAP's own, and its development then has zero members)."},
  *     "transports": {"type": "array", "items": {"type": "string"}, "description": "The development's transport requests (default those in the root's version history)."},
- *     "namespace": {"type": "string", "description": "The development's namespace (default the root's: /NS/, Z or Y; none for standard)."},
+ *     "namespace": {"type": "string", "description": "The development's namespace (default the root's: /NS/, Z or Y; standard SAP has an empty one)."},
  *     "name": {"type": "string", "description": "The development's name, which starts its resource's description (default the root, else the first package)."}
  *   },
  *   "anyOf": [{"required": ["root"]}, {"required": ["packages"]}]
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, modified_sources, source_outcomes, gaps }; give its URI to corpus, impact or a graph as development. It is the development as it was when this ran: after a change in the system, run development again. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URI of the development resource and its counts — members by kind (own, enhancement, modification), foreign modifications at the boundary, the marks found, counted and dropped by rule (not in the system, another development's), and the requests whose standard objects carry no counted modification (a patch: one entry per request, not a gap per object). The resource is JSON { name, development, members, boundary, markers, dropped_requests, requests_checked, request_entries, modified_sources, source_outcomes, gaps }; give its URI to corpus, impact or a graph as development. It is the development as it was when this ran: after a change in the system, run development again. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready. Each entry of dropped_requests names the request, how many of its standard objects there are and were dropped, whether all were, and why: no_marks, patch_marks, foreign_marks, unread_marks, marks_not_read (an entry other than an include or a program), read_failed (its source was refused, a gap that names it; corpus reads it again). modified_sources holds each modified source with the code of its blocks, source_outcomes what each source read came to; markers counts the marks found, counted, and dropped by each rule. corpus and impact carry its gaps on as their own. gaps names what is unread, by its code: package_unread, contents_unread (a package SAP refused to list), not_loaded (a node of a package SAP listed and left unloaded), transport_unread, incomplete_object (an entry of a request that lacks its name or type), function_group_unread (a function module of a request whose group stayed unfound), versions_unread, package_lookup_failed (the root's package lookup failed), read_failed (a modified source), enhancement_unread, enhancement_objects_unread and modifications_unknown: a development given by packages or a namespace with zero known transport requests — modifications are found through the entries of its requests alone, so give transports.",
  *   "properties": {
  *     "development_uri": {"type": "string"},
  *     "members": {"type": "object"},
@@ -23073,6 +23089,7 @@ return {
  *   },
  *   "required": ["development_uri", "members", "boundary", "markers", "dropped_requests", "gaps", "stored_in", "resources", "next"]
  * }
+ * @purpose Computes a development from a root or packages: its packages, namespace, transports and members, modifications included.
  * @calls HandlerGet PACKAGE
  * @calls HandlerGet PROGRAM
  * @calls HandlerGet INCLUDE
@@ -24169,7 +24186,7 @@ return {
  * not known; stores the uses and the record of its runs in session resources.
  * @input {
  *   "type": "object",
- *   "description": "Give root for a change assessment or targets to list their direct users only.",
+ *   "description": "Give root for a change assessment or targets to list their direct users only. With root it runs corpus on the object, then impact on its index; read first what the answer names first — the overview of the uses, or the uses of the one object —, then use excerpt on the index for evidence. With targets it runs impact directly with depth 1: each use is a row with its include, line and line of code where its place is known; a use lacking a place (a use outside code, a line SAP left out) has the user alone, and the gaps say which lines are missing. Where impact fails, the corpus URIs stand with failed and gaps, as explain-development has them.",
  *   "properties": {
  *     "root": {
  *       "type": "object",
@@ -24276,6 +24293,7 @@ return {
  *     "next"
  *   ]
  * }
+ * @purpose Assesses a change to an object: who uses it, inside its development and outside, from a corpus and its reverse dependency graph.
  * @calls HandlerScriptRun
  * @calls ReadResource
  * @calls WriteResource
@@ -24714,7 +24732,7 @@ return await answer({
  * text, from the stored resources alone; stores them in a session resource, returns its URI.
  * @input {
  *   "type": "object",
- *   "description": "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read.",
+ *   "description": "Takes excerpts of a corpus's code from its resources alone, never reading SAP again: the lines of a unit or of an include by range, or every line that holds a text, each line with its include and its line there. With a text and neither unit nor include it searches every unit of the corpus — the search of code already read. Use it to quote code already read: the evidence, the lines that show a point. A unit's lines are mapped to their include and line through the unit's segments, so a line of an event block read across an INCLUDE names the include it is in. With unit, from and to are lines of the unit, counted from 1; to take lines by the numbers its resource shows, give include. pattern is plain text, never a pattern language.",
  *   "properties": {
  *     "index": {"type": "string", "dataKind": "corpus-index", "description": "The URI of the corpus index the corpus script answered (index_uri)."},
  *     "take": {"type": "array", "items": {"type": "object", "properties": {"unit": {"type": "string"}, "include": {"type": "string"}, "from": {"type": "integer"}, "to": {"type": "integer"}, "pattern": {"type": "string"}}}, "description": "What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (\`CLAS <class> / method <method>\`); include, an include's name, with its namespace where it has one (\`/NS/INC\`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, counted from 1, or of the include, by the numbers the code resources show; pattern, a text a line must hold, case ignored."},
@@ -24735,6 +24753,7 @@ return await answer({
  *   },
  *   "required": ["excerpts_uri", "excerpts", "lines", "stored_in", "resources", "next"]
  * }
+ * @purpose Takes excerpts of a corpus's stored code by unit, include, range or text, each with its include and number there.
  * @calls ReadResource
  * @calls WriteResource
  * @set compact
@@ -24964,7 +24983,7 @@ return {
  * the corpus, both graphs and the record of its runs in session resources.
  * @input {
  *   "type": "object",
- *   "description": "Give one scope: a root for a report, class or function module, packages for development documentation, or a transport for its object inventory. Runs corpus and both graphs. The result names an excerpt run with its index filled in.",
+ *   "description": "Give one scope: a root for a report, class or function module, packages for development documentation, or a transport for its object inventory. Runs corpus and both graphs. The result names an excerpt run with its index filled in. With packages the script runs development and passes its inventory to corpus; a transport goes to corpus directly. A run that fails leaves the others' results standing: failed names it, and next has the step that runs it again.",
  *   "properties": {
  *     "root": {
  *       "type": "object",
@@ -25080,6 +25099,7 @@ return {
  *     "next"
  *   ]
  * }
+ * @purpose Explains an object, packages or a transport in one run: what it is, what it consists of and uses, and what is unknown.
  * @calls HandlerScriptRun
  * @calls ReadResource
  * @calls WriteResource
@@ -25633,10 +25653,10 @@ return await answer({
  * returns their URIs.
  * @input {
  *   "type": "object",
- *   "description": "Who uses an object, with the line of code of each use: for a list of targets, or for the objects of a corpus, and who uses those users, up to the full closure inside a development (the reverse dependency graph, the impact of a change). Each use has its using object's type, name and package, for a using include the main program SAP's list names with it (one program, though an include can be part of several), the include, the line number, the code of that line and the lines before and after it that complete its ABAP statement. The users are SAP's where-used list: a use the list does not hold is not looked for. A line is found by the target's name in the user's active source, a literal too, so an indirect use, through a variable of the target's type, is not listed beside it. Where the source does not name the target the lines are SAP's.",
+ *   "description": "Who uses an object, with the line of code of each use: for a list of targets, or for the objects of a corpus, and who uses those users, up to the full closure inside a development (the reverse dependency graph, the impact of a change). Each use has its using object's type, name and package, for a using include the main program SAP's list names with it (one program, though an include can be part of several), the include, the line number, the code of that line and the lines before and after it that complete its ABAP statement. The users are SAP's where-used list: a use the list does not hold is not looked for. A line is found by the target's name in the user's active source, a literal too, so an indirect use, through a variable of the target's type, is not listed beside it. Where the source does not name the target the lines are SAP's. Use it to list every user of a class, a function module, an include, a table, …, and before a change, to see what it may touch; it collects all of it itself, so the table is final: the reads before it and after it are done. Each hop asks where-used for all its targets — a function module in its GROUP|FM form, always — in balanced groups, one call per group, the groups side by side: as many groups as the run's parallel calls (--script-parallel-calls, 16 by default), at most one per target. One call for many objects is one ADT batch, which SAP answers object after object, so the groups are what runs in parallel; a group whose call fails is the gap where_used_failed for each of its targets, the other groups' answers kept. A function module goes in a call of its own. Each target's list is read once. Then the sources the usages are in are read, each once for the hop whatever number of usages and targets it has, divided evenly over the run's parallel calls; each sends its sources' reads in one request (a read envelope, in compact a batch). An include of a function group is read alone, apart from its group. Function modules, and in core type groups, are read by themselves, as the envelopes leave them out. A Web Dynpro component, an enhancement and other types without a source tool have SAP's lines, as below. Every line that names the target — the whole word, in either case, outside a comment, a literal too — is a use, found_by name. For a usage whose source omits the target's name, or failed to read, the lines are asked from SAP by the usages' own identifiers, four to a call: found_by sap, with the element (a method) where SAP names one, whose own lines the number counts; where the source was read, the line is found from the element's first line and proved by SAP's text, and line is the include's own number; where proof fails, line is null and line_in_element SAP's number. Of the sources only the lines of the uses' statements are stored. The users that can themselves be used — classes, interfaces, programs, includes, function modules, structures, tables, table types, data elements, CDS views — are the next hop's targets; each is asked once. A use in lines the development modified has in_development true.",
  *   "properties": {
- *     "index": {"type": "string", "dataKind": "corpus-index", "description": "With index: the URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets."},
- *     "targets": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}, "container": {"type": "string", "enum": ["program", "function_group"]}}, "required": ["type", "name"]}, "description": "With targets: the objects whose users are wanted, each { type, name }: type CLAS (class), INTF (interface), PROG (program), INCL (include), FUNC (function module, its name GROUP|FM, or the group found by a search), FUGR (function group), TABL/DT (table), TABL/DS (structure), TTYP (table type), DTEL (data element), DOMA (domain), DDLS (CDS view), VIEW/DV (dictionary view), PROG/PX (text elements, with \`container\`: whose they are, program or function_group), or the ADT code of any other type the where-used list takes."},
+ *     "index": {"type": "string", "dataKind": "corpus-index", "description": "With index: the URI of a corpus index (index_uri): the classes, interfaces and programs of its development, and the function modules of its development's function groups, are the targets (with what its development changes); a standard object it read only to explain them — called, or an outline one step outside — stays out (its users belong elsewhere), as does one another development alone modified. A group's modules are its outline's, those whose source went unread too. Give this or targets."},
+ *     "targets": {"type": "array", "items": {"type": "object", "properties": {"type": {"type": "string"}, "name": {"type": "string"}, "container": {"type": "string", "enum": ["program", "function_group"]}}, "required": ["type", "name"]}, "description": "With targets: the objects whose users are wanted, each { type, name }: type CLAS (class), INTF (interface), PROG (program), INCL (include), FUNC (function module, its name GROUP|FM, or with group, or the group found by a search), FUGR (function group), TABL/DT (table), TABL/DS (structure), TTYP (table type), DTEL (data element), DOMA (domain), DDLS (CDS view), VIEW/DV (dictionary view), PROG/PX (text elements, with container: whose they are, program or function_group; a target lacking it is a gap), or the ADT code of any other type the where-used list takes. A target given twice is one; a function module that is missing, or in another group, is a gap and the other targets are searched."},
  *     "development": {"type": "string", "dataKind": "development", "description": "The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace — the scope, given in its place. A user inside it is followed to the closure; a user outside it is shown with its lines, and its own users are not searched."},
  *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With a scope: the development's packages, each with its subpackages (default the first target's main package; none for a standard target)."},
  *     "transports": {"type": "array", "items": {"type": "string"}, "description": "With a scope: the development's transport requests (default those in the first target's version history)."},
@@ -25647,7 +25667,7 @@ return await answer({
  * }
  * @output {
  *   "type": "object",
- *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). graph_parts, where the store refused that record whole for its bound of one resource (not_stored: graph_not_stored with the store's words; graph_uri is then absent): the URIs of its parts in order, the first the record without its edges (where the store refused that too, without its nodes, gaps and edges, then its nodes and its gaps in { first, last, nodes } and { first, last, gaps } parts), each next { first, last, edges }, the edges first to last of it. A list of uses, the gaps or the overview the store refused whole is at its URI in pieces, { description, parts }: the URIs of its parts in order. not_stored also names each item the store refused alone (piece_not_stored), left out. The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on.",
+ *   "description": "What was found and how it was established (evidence), counts, and the URIs. uses_uri, where one target has users: all its uses, one row per use in the order of SAP's list, each { type, name, package, program, include, line, code, before, after } (a function module with its function_group): program, of a program or an include, names the program itself or the one main program SAP's list names with the include, which can be part of others too (the include's own name where SAP names no other); include is there where it is not the object itself; package_of names the main program whose package is given, where SAP names none for the include; code is the source's own line at that number, before and after the other lines of its statement, each { line, text }, absent where the statement is that line alone; left_out names the lines between that belong to other parts of a chain; note says what is not known. overview_uri, where there are several targets or packages: read it first: each target with its counts and the URI of its rows, and of its rows by the users' package, each with its size in characters; uses_uri is then the source for a script or a table a script makes. gaps_uri, where something is missing: what and why. graph_uri: the whole record for a script, JSON { targets, development, lines, nodes, edges, gaps, by_depth }, a node of a program or an include with its program, each edge { target, user, package, include, line, statement, element, found_by }, in_development true in lines the development modified in a standard object: line the number in the include, null with line_in_element (SAP's number, which may count from the start of element, a method) where the include's is not known; found_by 'name' (the line names the target), 'sap' (SAP's own line) or null (a use not in code, or a gap). graph_parts, where the store refused that record whole for its bound of one resource (not_stored: graph_not_stored with the store's words; graph_uri is then absent): the URIs of its parts in order, the first the record without its edges (where the store refused that too, without its nodes, gaps and edges, then its nodes and its gaps in { first, last, nodes } and { first, last, gaps } parts), each next { first, last, edges }, the edges first to last of it. A list of uses, the gaps or the overview the store refused whole is at its URI in pieces, { description, parts }: the URIs of its parts in order. not_stored also names each item the store refused alone (piece_not_stored), left out. The judgement of the impact is the reader's. resources lists the resources to read first with a line saying what each holds, and next the steps that read on. evidence says in sentences made from the run's counts what was established: what is missing, by name, first; the list the users come from and whether it holds as many usages as SAP counts; how many active sources were read of how many; how many lines were found and in which statements; and where the knowledge ends — the search covers SAP's list alone. counts: targets, users, edges, gaps, boundary. cautions is there only where one applies, with its number of lines: names that stand in a literal alone, lines of SAP's whose statement is unknown. The bounds of a statement are its own, from its periods, its chain colon and commas, its literals and comments; of a chain (INCLUDE: a, b.) a row has the lines of the keyword up to the colon and those of the part the use is in, left_out { first_line, last_line }. note covers a line of SAP's whose source went unread, a use outside code, a CDS source, native SQL. Where the overview is there, stored_in and next send to it first, then to the package or object needed. A record in pieces: each piece the record's other members with first, last and its list's items from first to last, halved until the store takes each (an empty list has zero pieces); the pieces' list carries not_stored too; a slice of call-graph and of dependency-graph is stored so too. graph_uri's record is <targets> / reverse dependency graph, <targets> the corpus's name or the first target; lines says how the lines were found, in words; by_depth the targets and users of each hop. A node is { id, type, name, package, depth, in_development, boundary }, a part of a Web Dynpro component named <COMPONENT>|<NAME>; an edge exists per line a user uses a target on (a use outside code, in a table or a data element, lacks the last five members and is a use, outside the gaps). The gaps by code: where_used_unserved (the corpus's enhancements SAP serves zero where-used lists for, a class enhancement; one gap names them), target_not_found, where_used_failed (SAP refused the list), usages_missing (SAP counts more usages than its list holds), user_unresolved (a usage SAP names zero objects for), package_lookup_failed (a user's or the first target's package lookup failed), lines_failed (the line read was refused, for the usages it was refused for) and line_absent (a usage lacking a line, or a statement SAP gave lacking one), the last two with the user and the addresses of its usages; and the gaps of the corpus index or the development it was given, as they state them.",
  *   "properties": {
  *     "evidence": {"type": "string", "description": "What the run established, from its own counts: what is missing first, where the list comes from and whether it is whole, the sources read, the lines found, and where its knowledge ends."},
  *     "cautions": {"type": "array", "items": {"type": "string"}, "description": "Only where one applies to this result: each with the number of lines it applies to."},
@@ -25668,6 +25688,7 @@ return await answer({
  *   },
  *   "required": ["evidence", "targets", "users", "edges", "gaps", "boundary", "stored_in", "resources", "next"]
  * }
+ * @purpose Finds every user of an object, each use with its place in the code, and inside a development who uses the users.
  * @calls ReadResource
  * @calls HandlerSystem where_used
  * @calls [HandlerBatch]
@@ -27627,7 +27648,7 @@ return {
  * record of its runs in session resources.
  * @input {
  *   "type": "object",
- *   "description": "Give one scope, as explain-development takes it: a root for a report, class, function group or function module, packages for a development, or a transport for its objects. Runs explain-development, then code-facts on its corpus index. The purpose and the business rules are yours to conclude from the code: the answer holds the facts.",
+ *   "description": "Give one scope, as explain-development takes it: a root for a report, class, function group or function module, packages for a development, or a transport for its objects. Runs explain-development, then code-facts on its corpus index. The purpose and the business rules are yours to conclude from the code: the answer holds the facts. With root, depth defaults to 0: the object with its includes alone; packages and transport read as explain-development reads them. The script only reads SAP. Take the lines each claim rests on with excerpt. A stage that fails leaves the other's results standing: failed names it with its error, and next has the step that runs it again.",
  *   "properties": {
  *     "root": {
  *       "type": "object",
@@ -27747,6 +27768,7 @@ return {
  *     "next"
  *   ]
  * }
+ * @purpose Collects in one run the facts a specification of an object, packages or a transport is written from.
  * @calls HandlerScriptRun
  * @calls WriteResource
  * @runs analysis/explain-development
@@ -27951,7 +27973,7 @@ return {
  * messages; stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads application logs (SLG1), which ADT does not serve: the log headers from the log table BALHDR, by log object, subobject, external number (a * pattern), date and user, or by log number; then all their messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole list, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_APPLICATIONLOG_GETDETAIL, the messages are read with it directly, no class created. The headers are read with the SQL read where the server serves it (no class is created when no log matches), else by the helper class itself.",
+ *   "description": "Reads application logs (SLG1), which ADT does not serve: the log headers from the log table BALHDR, by log object, subobject, external number (a * pattern), date and user, or by log number; then all their messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole list, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_APPLICATIONLOG_GETDETAIL, the messages are read with it directly, no class created. The headers are read with the SQL read where the server serves it (no class is created when no log matches), else by the helper class itself. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RAL_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
  *   "properties": {
  *     "lognumbers": {"type": "array", "items": {"type": "string"}, "description": "The log numbers, as SLG1 shows them (leading zeros may be left out)."},
  *     "object": {"type": "string", "description": "The log object."},
@@ -27983,6 +28005,7 @@ return {
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
+ * @purpose Reads application logs (SLG1) with their messages, by log number or by log object, subobject, external number, date and user.
  * @calls [CreateClass]
  * @calls [UpdateClass]
  * @calls [ActivateClass]
@@ -27991,6 +28014,9 @@ return {
  * @calls [GetSqlQuery]
  * @calls WriteResource
  * @rfc [BAPI_APPLICATIONLOG_GETDETAIL]
+ * @route sql+rfc: tool GetSqlQuery, rfc BAPI_APPLICATIONLOG_GETDETAIL
+ * @route sql+helper-class: tool GetSqlQuery, temporary-class
+ * @route helper-class: temporary-class
  * @kind onprem
  * @set core
  * @group workaround
@@ -28594,7 +28620,7 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
  * they enhance; stores each include in a session resource, returns the index.
  * @input {
  *   "type": "object",
- *   "description": "Reads the code of class enhancements — which ADT does not serve. Where the run's RFC destination allows RPY_PROGRAM_READ, each include is read with it, no class created: the includes listed in TRDIR by the SQL read where it is served, else E, EIMP and EM001, EM002, … in turn until one is not found. Else through a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): creates it in the package and under the name the server gives, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served; else, over RFC, by the class's where-used list (each class enhancement it names whose E include RPY_PROGRAM_READ finds and whose EIMP makes it a friend of the class); else inside the helper class. The worked example of the helper-class workaround.",
+ *   "description": "Reads the code of class enhancements — which ADT does not serve. Where the run's RFC destination allows RPY_PROGRAM_READ, each include is read with it, no class created: the includes listed in TRDIR by the SQL read where it is served, else E, EIMP and EM001, EM002, … in turn until one is not found. Else through a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): creates it in the package and under the name the server gives, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served; else, over RFC, by the class's where-used list (each class enhancement it names whose E include RPY_PROGRAM_READ finds and whose EIMP makes it a friend of the class); else inside the helper class. The worked example of the helper-class workaround. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RCE_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. Over RFC the module's exception NOT_FOUND ends the EMnnn includes; any other failure of the module is an error. An enhancement given by name with no include is an error.",
  *   "properties": {
  *     "enhancement": {"type": "string", "description": "With enhancement: the class enhancement's name (an enhancement implementation of a class); all its includes are read."},
  *     "class": {"type": "string", "description": "With class: the enhanced class; each of its active class enhancements is found and all its includes read."}
@@ -28624,6 +28650,7 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "enhancements"]
  * }
+ * @purpose Reads the code of class enhancements, every include of each, by enhancement or by the class they enhance.
  * @calls [CreateClass]
  * @calls [UpdateClass]
  * @calls [ActivateClass]
@@ -28633,6 +28660,8 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
  * @calls GetWhereUsed
  * @calls WriteResource
  * @rfc [RPY_PROGRAM_READ]
+ * @route rfc: rfc RPY_PROGRAM_READ
+ * @route helper-class: temporary-class
  * @kind onprem
  * @set core
  * @group workaround
@@ -29192,7 +29221,7 @@ return stored({
  * not serve; stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which ADT does not serve: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.",
+ *   "description": "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which ADT does not serve: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RDO_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
  *   "properties": {
  *     "documents": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "object": {"type": "string"}, "language": {"type": "string"}, "type": {"enum": ["E", "T"]}}, "required": ["id", "object"]}, "description": "The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (without it: where SQL is read, the newest active version of either, E before T in the same version; in the helper class E, as DOCU_GET reads by default, so a document with a T version only is found by SQL alone)."},
  *     "messages": {"type": "array", "items": {"type": "object", "properties": {"class": {"type": "string"}, "number": {"type": ["integer", "string"]}, "language": {"type": "string"}}, "required": ["class", "number"]}, "description": "Message long texts, each { class, number, language? }: the message class and the message number; read as the document NA <class><number>."},
@@ -29218,6 +29247,7 @@ return stored({
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
+ * @purpose Reads object documentation and message long texts (SE61), the newest active version of each.
  * @calls [CreateClass]
  * @calls [UpdateClass]
  * @calls [ActivateClass]
@@ -29225,6 +29255,8 @@ return stored({
  * @calls [DeleteClass]
  * @calls [GetSqlQuery]
  * @calls WriteResource
+ * @route sql: tool GetSqlQuery
+ * @route helper-class: temporary-class
  * @kind onprem
  * @set core
  * @group workaround
@@ -29722,7 +29754,7 @@ return stored({ documents, route: 'helper-class', ...helper });
  * session resource, returns the index.
  * @input {
  *   "type": "object",
- *   "description": "Reads the field catalog of tables, structures and database views: each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values — what the resolved field list of GetDdicFields does not state — added to that list. The field list comes from GetDdicFields where it is served, read for every object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE (it writes nothing), called inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.",
+ *   "description": "Reads the field catalog of tables, structures and database views: each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values — what the resolved field list of GetDdicFields does not state — added to that list. The field list comes from GetDdicFields where it is served, read for every object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE (it writes nothing), called inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RFD_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. A field's fixed values come from a second call for that field. An object whose field list is unread keeps the catalog's own facts, and one whose catalog SAP refuses keeps its list.",
  *   "properties": {
  *     "objects": {"type": "array", "items": {"type": "string"}, "description": "The tables, structures or database views."},
  *     "language": {"type": "string", "description": "The one-letter SAP language key of the labels and fixed value texts (default the logon language)."}
@@ -29745,6 +29777,7 @@ return stored({ documents, route: 'helper-class', ...helper });
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "class_name", "deleted"]
  * }
+ * @purpose Reads the dictionary facts of each component of tables, structures and views: offsets, domains, check tables, labels and fixed values.
  * @calls [CreateClass]
  * @calls [UpdateClass]
  * @calls [ActivateClass]
@@ -29752,6 +29785,7 @@ return stored({ documents, route: 'helper-class', ...helper });
  * @calls [DeleteClass]
  * @calls [GetDdicFields]
  * @calls WriteResource
+ * @route helper-class: temporary-class
  * @kind onprem
  * @set core
  * @group workaround
@@ -30249,7 +30283,7 @@ return stored({
  * stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads background jobs (SM37) and their job logs, which ADT does not serve: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_XBP_JOB_JOBLOG_READ, each log is read with it directly, no class created. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself.",
+ *   "description": "Reads background jobs (SM37) and their job logs, which ADT does not serve: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_XBP_JOB_JOBLOG_READ, each log is read with it directly, no class created. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RJL_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
  *   "properties": {
  *     "jobs": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "count": {"type": "string"}}, "required": ["name", "count"]}, "description": "The jobs, each { name, count }: the job name and its job count, as SM37 shows them."},
  *     "name": {"type": "string", "description": "A job name, or a pattern with * for any characters (_ and % in it are themselves); every run of the matching jobs is read."},
@@ -30278,6 +30312,7 @@ return stored({
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
+ * @purpose Reads background jobs (SM37) with their job logs, by job, name pattern, start date, user and status.
  * @calls [CreateClass]
  * @calls [UpdateClass]
  * @calls [ActivateClass]
@@ -30286,6 +30321,9 @@ return stored({
  * @calls [GetSqlQuery]
  * @calls WriteResource
  * @rfc [BAPI_XBP_JOB_JOBLOG_READ]
+ * @route sql+rfc: tool GetSqlQuery, rfc BAPI_XBP_JOB_JOBLOG_READ
+ * @route sql+helper-class: tool GetSqlQuery, temporary-class
+ * @route helper-class: temporary-class
  * @kind onprem
  * @set core
  * @group workaround
@@ -30846,7 +30884,7 @@ return stored({ jobs: withMissing(jobs, read.incomplete), route: 'sql+helper-cla
  * objects are changed, in which part, by whom and by which request; stores each object in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads the log of modifications SAP keeps (SMODILOG), which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): for objects, the objects of packages, or transport requests, each changed object with its changes — the part changed (a form, a method, a screen, a module of its flow logic …), the operation, the main program and include, the user, the date and time and the request. It also finds changes made without the Modification Assistant, which leave no mark in the source, and changes outside the code, screens included. Corrections of SAP notes (operation NOTE) are counted apart. Creates nothing.",
+ *   "description": "Reads the log of modifications SAP keeps (SMODILOG), which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): for objects, the objects of packages, or transport requests, each changed object with its changes — the part changed (a form, a method, a screen, a module of its flow logic …), the operation, the main program and include, the user, the date and time and the request. It also finds changes made without the Modification Assistant, which leave no mark in the source, and changes outside the code, screens included. Corrections of SAP notes (operation NOTE) are counted apart. Creates nothing. Measured on premise on a user exit include changed outside the Modification Assistant: operation ALL with prot_only X, and the source carries the change with no mark.",
  *   "properties": {
  *     "objects": {"type": "array", "items": {"type": "string"}, "description": "With objects: the changed objects, each a name in the object directory (a program, a function group, a class, a table …); a program also finds the changes logged for its includes."},
  *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With packages: the packages whose objects are read."},
@@ -30871,8 +30909,10 @@ return stored({ jobs: withMissing(jobs, read.incomplete), route: 'sql+helper-cla
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "note_corrections", "without_request"]
  * }
- * @calls [GetSqlQuery]
+ * @purpose Reads SAP's modification log (SMODILOG): which objects are changed, in which part, by whom and in which transport.
+ * @calls GetSqlQuery
  * @calls WriteResource
+ * @route sql: tool GetSqlQuery
  * @kind onprem
  * @set core
  * @group workaround
@@ -31230,7 +31270,7 @@ return stored({
  * stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve: each text's header and lines with READ_TEXT, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows RFC_READ_TEXT, the lines are read with it directly, no class created (no title or change then). A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself.",
+ *   "description": "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve: each text's header and lines with READ_TEXT, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows RFC_READ_TEXT, the lines are read with it directly, no class created (no title or change then). A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RST_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
  *   "properties": {
  *     "texts": {"type": "array", "items": {"type": "object", "properties": {"object": {"type": "string"}, "name": {"type": "string"}, "id": {"type": "string"}, "language": {"type": "string"}}, "required": ["object", "name", "id"]}, "description": "The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language)."}
  *   },
@@ -31254,6 +31294,7 @@ return stored({
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
+ * @purpose Reads SAPscript texts, standard texts (SO10) and the long texts of business objects, by key or by name pattern.
  * @calls [CreateClass]
  * @calls [UpdateClass]
  * @calls [ActivateClass]
@@ -31262,6 +31303,10 @@ return stored({
  * @calls [GetSqlQuery]
  * @calls WriteResource
  * @rfc [RFC_READ_TEXT]
+ * @route rfc: rfc RFC_READ_TEXT; when texts named by their whole key, language included
+ * @route sql+rfc: tool GetSqlQuery, rfc RFC_READ_TEXT
+ * @route sql+helper-class: tool GetSqlQuery, temporary-class
+ * @route helper-class: temporary-class
  * @kind onprem
  * @set core
  * @group workaround
@@ -31781,7 +31826,7 @@ return stored({ texts: withMissing(texts, read.incomplete), route: 'sql+helper-c
  * field texts, their fields and flow logic; stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads the screens (dynpros) of programs, which ADT does not serve: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) with the SQL read where the server serves it; its header, containers, fields and flow logic with RPY_DYNPRO_READ inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Without the permission the list, titles and field texts are answered and gaps names what is lacking; without the SQL read the helper class selects the tables itself; without either it says so and creates nothing.",
+ *   "description": "Reads the screens (dynpros) of programs, which ADT does not serve: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) with the SQL read where the server serves it; its header, containers, fields and flow logic with RPY_DYNPRO_READ inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Without the permission the list, titles and field texts are answered and gaps names what is lacking; without the SQL read the helper class selects the tables itself; without either it says so and creates nothing. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RSC_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. RPY_DYNPRO_READ is callable only inside the system, so the helper class is its one way.",
  *   "properties": {
  *     "programs": {"type": "array", "items": {"type": "string"}, "description": "The programs whose screens are read: a report, a module pool, or a function group's main program (SAPL and the group's name)."},
  *     "screens": {"type": "array", "items": {"type": "string"}, "description": "The screen numbers to read of each program, up to four digits each (absent: every screen of each program)."}
@@ -31808,6 +31853,7 @@ return stored({ texts: withMissing(texts, read.incomplete), route: 'sql+helper-c
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
+ * @purpose Reads the screens of programs: their titles, element texts, header, containers, elements and flow logic.
  * @calls [CreateClass]
  * @calls [UpdateClass]
  * @calls [ActivateClass]
@@ -31815,6 +31861,9 @@ return stored({ texts: withMissing(texts, read.incomplete), route: 'sql+helper-c
  * @calls [DeleteClass]
  * @calls [GetSqlQuery]
  * @calls WriteResource
+ * @route sql+helper-class: tool GetSqlQuery, temporary-class
+ * @route sql: tool GetSqlQuery
+ * @route helper-class: temporary-class
  * @kind onprem
  * @set core
  * @group workaround
@@ -32410,7 +32459,7 @@ return stored({ screens, ...absent, ...(sql.gaps.length === 0 ? {} : { gaps: sql
  * does not serve; stores them in session resources, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which ADT does not serve — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.",
+ *   "description": "Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which ADT does not serve — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RTK_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
  *   "properties": {
  *     "requests": {"type": "array", "items": {"type": "string"}, "description": "The transport requests or tasks."}
  *   },
@@ -32434,6 +32483,7 @@ return stored({ screens, ...absent, ...(sql.gaps.length === 0 ? {} : { gaps: sql
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
+ * @purpose Reads the table keys (E071K) that transports and their tasks carry for tables, views and customizing objects.
  * @calls [CreateClass]
  * @calls [UpdateClass]
  * @calls [ActivateClass]
@@ -32441,6 +32491,8 @@ return stored({ screens, ...absent, ...(sql.gaps.length === 0 ? {} : { gaps: sql
  * @calls [DeleteClass]
  * @calls [GetSqlQuery]
  * @calls WriteResource
+ * @route sql: tool GetSqlQuery
+ * @route helper-class: temporary-class
  * @kind onprem
  * @set core
  * @group workaround
@@ -32883,11 +32935,11 @@ return stored({ requests: answers, route: 'helper-class', ...helper });
  * and, on request, one version's code; stores it in session resources, returns the index.
  * @input {
  *   "type": "object",
- *   "description": "Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): the version directory lists the versions (SVRS_GET_VERSION_DIRECTORY_46 in the helper class) and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. The version directory is read with the SQL read where the server serves it (VRSD), and a program include's version over the run's RFC destination with SVRS_GET_VERSION_REPS_40 where allowed: then no class is created. Everything else runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The executable form of the version-history workaround.",
+ *   "description": "Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): the version directory lists the versions (SVRS_GET_VERSION_DIRECTORY_46 in the helper class) and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. The version directory is read with the SQL read where the server serves it (VRSD), and a program include's version over the run's RFC destination with SVRS_GET_VERSION_REPS_40 where allowed: then no class is created. Everything else runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The executable form of the version-history workaround. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RVH_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. In the helper class, SVRS_GET_REPS_FROM_OBJECT reads a REPS version. An ENHO version gives, by its tool: a class enhancement its E include (built by CL_ENH_TOOL_CLASS=>GET_ENHINCINX_AND_EINCLUDE, which writes nothing), its EIMP include and a summary; a hook implementation each implementation's spot, position and source; a BAdI implementation its spot and each implementation's BAdI definition, implementing class, active and is_default flags and filter values; an interface enhancement its added attributes, methods with their parameters, and events; a function group enhancement each function module with the parameters it adds, by kind (importing, exporting, changing, tables); a Web Dynpro enhancement its controllers with their new code (code_body) and its views; these rows come component by component (RTTI), a table as its row count (<name>_count); any other tool (a Web Dynpro configuration enhancement) is named alone. A DTED or DOMD version (0 the active one, read from the dictionary) is written row by row of DD04V and DD04TV, or DD01V, DD01TV, DD07V and DD07TV: a data element's domain, type, length, decimals, output length, the flags that are set (conversion exit, value table, parameter ID, search help, change document, original language), who changed it last and its texts per language with their lengths; a domain's type, length, decimals, output length, conversion exit, value table and other set flags, who changed it last, its descriptions per language and its fixed values, each a value or an interval with its texts per language. Both modules only read. A definition is missing where SAP keeps no such version, the object has only inactive or deleted forms, or SAP stored the version empty. A directory that lists none is an empty list with a note, and a version asked for is read all the same.",
  *   "properties": {
  *     "name": {"type": "string", "description": "The object's name as the version directory (VRSD) keeps it: a program include padded with = as SAP pads it, a class enhancement by its own name."},
  *     "type": {"type": "string", "description": "The version object type (VRSD-OBJTYPE): DTED data element, DOMD domain, DEVC package, VIED view, TABD table, MSAD message class, MESS message, ENHO enhancement implementation, REPS program or include source; DTEL, DOMA, VIEW, TABL and MSAG are taken for theirs."},
- *     "version": {"type": ["integer", "string"], "description": "A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD."}
+ *     "version": {"type": ["integer", "string"], "description": "A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD; any other type is refused."}
  *   },
  *   "required": ["name", "type"]
  * }
@@ -32911,6 +32963,7 @@ return stored({ requests: answers, route: 'helper-class', ...helper });
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "name", "type", "route"]
  * }
+ * @purpose Reads the version history of objects the version tools leave out, and one version's code or definition when asked.
  * @calls [CreateClass]
  * @calls [UpdateClass]
  * @calls [ActivateClass]
@@ -32919,6 +32972,9 @@ return stored({ requests: answers, route: 'helper-class', ...helper });
  * @calls [GetSqlQuery]
  * @calls WriteResource
  * @rfc [SVRS_GET_VERSION_REPS_40]
+ * @route sql: tool GetSqlQuery; when the version directory alone
+ * @route sql+rfc: tool GetSqlQuery, rfc SVRS_GET_VERSION_REPS_40; when a version of a program include (REPS)
+ * @route helper-class: temporary-class
  * @kind onprem
  * @set core
  * @group workaround
@@ -33899,7 +33955,7 @@ return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.def
  * messages; stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads application logs (SLG1), which ADT does not serve: the log headers from the log table BALHDR, by log object, subobject, external number (a * pattern), date and user, or by log number; then all their messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole list, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_APPLICATIONLOG_GETDETAIL, the messages are read with it directly, no class created. The headers are read with the SQL read where the server serves it (no class is created when no log matches), else by the helper class itself.",
+ *   "description": "Reads application logs (SLG1), which ADT does not serve: the log headers from the log table BALHDR, by log object, subobject, external number (a * pattern), date and user, or by log number; then all their messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole list, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_APPLICATIONLOG_GETDETAIL, the messages are read with it directly, no class created. The headers are read with the SQL read where the server serves it (no class is created when no log matches), else by the helper class itself. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RAL_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
  *   "properties": {
  *     "lognumbers": {"type": "array", "items": {"type": "string"}, "description": "The log numbers, as SLG1 shows them (leading zeros may be left out)."},
  *     "object": {"type": "string", "description": "The log object."},
@@ -33931,6 +33987,7 @@ return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.def
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
+ * @purpose Reads application logs (SLG1) with their messages, by log number or by log object, subobject, external number, date and user.
  * @calls [HandlerCreate]
  * @calls [HandlerLock]
  * @calls [HandlerUpdate]
@@ -33940,6 +33997,9 @@ return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.def
  * @calls [HandlerGetData]
  * @calls WriteResource
  * @rfc [BAPI_APPLICATIONLOG_GETDETAIL]
+ * @route sql+rfc: tool HandlerGetData, rfc BAPI_APPLICATIONLOG_GETDETAIL
+ * @route sql+helper-class: tool HandlerGetData, temporary-class
+ * @route helper-class: temporary-class
  * @kind onprem
  * @set compact
  * @group workaround
@@ -34557,7 +34617,7 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
  * they enhance; stores each include in a session resource, returns the index.
  * @input {
  *   "type": "object",
- *   "description": "Reads the code of class enhancements — which ADT does not serve. Where the run's RFC destination allows RPY_PROGRAM_READ, each include is read with it, no class created: the includes listed in TRDIR by the SQL read where it is served, else E, EIMP and EM001, EM002, … in turn until one is not found. Else through a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): creates it in the package and under the name the server gives, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served; else, over RFC, by the class's where-used list (each class enhancement it names whose E include RPY_PROGRAM_READ finds and whose EIMP makes it a friend of the class); else inside the helper class. The worked example of the helper-class workaround.",
+ *   "description": "Reads the code of class enhancements — which ADT does not serve. Where the run's RFC destination allows RPY_PROGRAM_READ, each include is read with it, no class created: the includes listed in TRDIR by the SQL read where it is served, else E, EIMP and EM001, EM002, … in turn until one is not found. Else through a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): creates it in the package and under the name the server gives, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served; else, over RFC, by the class's where-used list (each class enhancement it names whose E include RPY_PROGRAM_READ finds and whose EIMP makes it a friend of the class); else inside the helper class. The worked example of the helper-class workaround. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RCE_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. Over RFC the module's exception NOT_FOUND ends the EMnnn includes; any other failure of the module is an error. An enhancement given by name with no include is an error.",
  *   "properties": {
  *     "enhancement": {"type": "string", "description": "With enhancement: the class enhancement's name (an enhancement implementation of a class); all its includes are read."},
  *     "class": {"type": "string", "description": "With class: the enhanced class; each of its active class enhancements is found and all its includes read."}
@@ -34587,6 +34647,7 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "enhancements"]
  * }
+ * @purpose Reads the code of class enhancements, every include of each, by enhancement or by the class they enhance.
  * @calls [HandlerCreate]
  * @calls [HandlerLock]
  * @calls [HandlerUpdate]
@@ -34597,6 +34658,8 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
  * @calls HandlerSystem where_used
  * @calls WriteResource
  * @rfc [RPY_PROGRAM_READ]
+ * @route rfc: rfc RPY_PROGRAM_READ
+ * @route helper-class: temporary-class
  * @kind onprem
  * @set compact
  * @group workaround
@@ -35175,7 +35238,7 @@ return stored({
  * not serve; stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which ADT does not serve: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.",
+ *   "description": "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which ADT does not serve: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RDO_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
  *   "properties": {
  *     "documents": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "object": {"type": "string"}, "language": {"type": "string"}, "type": {"enum": ["E", "T"]}}, "required": ["id", "object"]}, "description": "The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (without it: where SQL is read, the newest active version of either, E before T in the same version; in the helper class E, as DOCU_GET reads by default, so a document with a T version only is found by SQL alone)."},
  *     "messages": {"type": "array", "items": {"type": "object", "properties": {"class": {"type": "string"}, "number": {"type": ["integer", "string"]}, "language": {"type": "string"}}, "required": ["class", "number"]}, "description": "Message long texts, each { class, number, language? }: the message class and the message number; read as the document NA <class><number>."},
@@ -35201,6 +35264,7 @@ return stored({
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
+ * @purpose Reads object documentation and message long texts (SE61), the newest active version of each.
  * @calls [HandlerCreate]
  * @calls [HandlerLock]
  * @calls [HandlerUpdate]
@@ -35209,6 +35273,8 @@ return stored({
  * @calls [HandlerDelete]
  * @calls [HandlerGetData]
  * @calls WriteResource
+ * @route sql: tool HandlerGetData
+ * @route helper-class: temporary-class
  * @kind onprem
  * @set compact
  * @group workaround
@@ -35720,7 +35786,7 @@ return stored({ documents, route: 'helper-class', ...helper });
  * session resource, returns the index.
  * @input {
  *   "type": "object",
- *   "description": "Reads the field catalog of tables, structures and database views: each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values — what the resolved field list of HandlerGet (part fields) does not state — added to that list. The field list comes from HandlerGet (part fields) where it is served, read for every object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE (it writes nothing), called inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.",
+ *   "description": "Reads the field catalog of tables, structures and database views: each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values — what the resolved field list of HandlerGet (part fields) does not state — added to that list. The field list comes from HandlerGet (part fields) where it is served, read for every object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE (it writes nothing), called inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RFD_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. A field's fixed values come from a second call for that field. An object whose field list is unread keeps the catalog's own facts, and one whose catalog SAP refuses keeps its list.",
  *   "properties": {
  *     "objects": {"type": "array", "items": {"type": "string"}, "description": "The tables, structures or database views."},
  *     "language": {"type": "string", "description": "The one-letter SAP language key of the labels and fixed value texts (default the logon language)."}
@@ -35743,6 +35809,7 @@ return stored({ documents, route: 'helper-class', ...helper });
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "class_name", "deleted"]
  * }
+ * @purpose Reads the dictionary facts of each component of tables, structures and views: offsets, domains, check tables, labels and fixed values.
  * @calls [HandlerCreate]
  * @calls [HandlerLock]
  * @calls [HandlerUpdate]
@@ -35751,6 +35818,7 @@ return stored({ documents, route: 'helper-class', ...helper });
  * @calls [HandlerDelete]
  * @calls [HandlerGet]
  * @calls WriteResource
+ * @route helper-class: temporary-class
  * @kind onprem
  * @set compact
  * @group workaround
@@ -36262,7 +36330,7 @@ return stored({
  * stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads background jobs (SM37) and their job logs, which ADT does not serve: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_XBP_JOB_JOBLOG_READ, each log is read with it directly, no class created. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself.",
+ *   "description": "Reads background jobs (SM37) and their job logs, which ADT does not serve: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_XBP_JOB_JOBLOG_READ, each log is read with it directly, no class created. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RJL_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
  *   "properties": {
  *     "jobs": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "count": {"type": "string"}}, "required": ["name", "count"]}, "description": "The jobs, each { name, count }: the job name and its job count, as SM37 shows them."},
  *     "name": {"type": "string", "description": "A job name, or a pattern with * for any characters (_ and % in it are themselves); every run of the matching jobs is read."},
@@ -36291,6 +36359,7 @@ return stored({
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
+ * @purpose Reads background jobs (SM37) with their job logs, by job, name pattern, start date, user and status.
  * @calls [HandlerCreate]
  * @calls [HandlerLock]
  * @calls [HandlerUpdate]
@@ -36300,6 +36369,9 @@ return stored({
  * @calls [HandlerGetData]
  * @calls WriteResource
  * @rfc [BAPI_XBP_JOB_JOBLOG_READ]
+ * @route sql+rfc: tool HandlerGetData, rfc BAPI_XBP_JOB_JOBLOG_READ
+ * @route sql+helper-class: tool HandlerGetData, temporary-class
+ * @route helper-class: temporary-class
  * @kind onprem
  * @set compact
  * @group workaround
@@ -36874,7 +36946,7 @@ return stored({ jobs: withMissing(jobs, read.incomplete), route: 'sql+helper-cla
  * objects are changed, in which part, by whom and by which request; stores each object in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads the log of modifications SAP keeps (SMODILOG), which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): for objects, the objects of packages, or transport requests, each changed object with its changes — the part changed (a form, a method, a screen, a module of its flow logic …), the operation, the main program and include, the user, the date and time and the request. It also finds changes made without the Modification Assistant, which leave no mark in the source, and changes outside the code, screens included. Corrections of SAP notes (operation NOTE) are counted apart. Creates nothing.",
+ *   "description": "Reads the log of modifications SAP keeps (SMODILOG), which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): for objects, the objects of packages, or transport requests, each changed object with its changes — the part changed (a form, a method, a screen, a module of its flow logic …), the operation, the main program and include, the user, the date and time and the request. It also finds changes made without the Modification Assistant, which leave no mark in the source, and changes outside the code, screens included. Corrections of SAP notes (operation NOTE) are counted apart. Creates nothing. Measured on premise on a user exit include changed outside the Modification Assistant: operation ALL with prot_only X, and the source carries the change with no mark.",
  *   "properties": {
  *     "objects": {"type": "array", "items": {"type": "string"}, "description": "With objects: the changed objects, each a name in the object directory (a program, a function group, a class, a table …); a program also finds the changes logged for its includes."},
  *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With packages: the packages whose objects are read."},
@@ -36899,8 +36971,10 @@ return stored({ jobs: withMissing(jobs, read.incomplete), route: 'sql+helper-cla
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "note_corrections", "without_request"]
  * }
- * @calls [HandlerGetData]
+ * @purpose Reads SAP's modification log (SMODILOG): which objects are changed, in which part, by whom and in which transport.
+ * @calls HandlerGetData
  * @calls WriteResource
+ * @route sql: tool HandlerGetData
  * @kind onprem
  * @set compact
  * @group workaround
@@ -37258,7 +37332,7 @@ return stored({
  * stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve: each text's header and lines with READ_TEXT, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows RFC_READ_TEXT, the lines are read with it directly, no class created (no title or change then). A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself.",
+ *   "description": "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve: each text's header and lines with READ_TEXT, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows RFC_READ_TEXT, the lines are read with it directly, no class created (no title or change then). A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RST_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
  *   "properties": {
  *     "texts": {"type": "array", "items": {"type": "object", "properties": {"object": {"type": "string"}, "name": {"type": "string"}, "id": {"type": "string"}, "language": {"type": "string"}}, "required": ["object", "name", "id"]}, "description": "The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language)."}
  *   },
@@ -37282,6 +37356,7 @@ return stored({
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
+ * @purpose Reads SAPscript texts, standard texts (SO10) and the long texts of business objects, by key or by name pattern.
  * @calls [HandlerCreate]
  * @calls [HandlerLock]
  * @calls [HandlerUpdate]
@@ -37291,6 +37366,10 @@ return stored({
  * @calls [HandlerGetData]
  * @calls WriteResource
  * @rfc [RFC_READ_TEXT]
+ * @route rfc: rfc RFC_READ_TEXT; when texts named by their whole key, language included
+ * @route sql+rfc: tool HandlerGetData, rfc RFC_READ_TEXT
+ * @route sql+helper-class: tool HandlerGetData, temporary-class
+ * @route helper-class: temporary-class
  * @kind onprem
  * @set compact
  * @group workaround
@@ -37824,7 +37903,7 @@ return stored({ texts: withMissing(texts, read.incomplete), route: 'sql+helper-c
  * field texts, their fields and flow logic; stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads the screens (dynpros) of programs, which ADT does not serve: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) with the SQL read where the server serves it; its header, containers, fields and flow logic with RPY_DYNPRO_READ inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Without the permission the list, titles and field texts are answered and gaps names what is lacking; without the SQL read the helper class selects the tables itself; without either it says so and creates nothing.",
+ *   "description": "Reads the screens (dynpros) of programs, which ADT does not serve: each screen's type, its titles and its field texts in every language from the screen tables (D020S, D020T, D021T) with the SQL read where the server serves it; its header, containers, fields and flow logic with RPY_DYNPRO_READ inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Without the permission the list, titles and field texts are answered and gaps names what is lacking; without the SQL read the helper class selects the tables itself; without either it says so and creates nothing. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RSC_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. RPY_DYNPRO_READ is callable only inside the system, so the helper class is its one way.",
  *   "properties": {
  *     "programs": {"type": "array", "items": {"type": "string"}, "description": "The programs whose screens are read: a report, a module pool, or a function group's main program (SAPL and the group's name)."},
  *     "screens": {"type": "array", "items": {"type": "string"}, "description": "The screen numbers to read of each program, up to four digits each (absent: every screen of each program)."}
@@ -37851,6 +37930,7 @@ return stored({ texts: withMissing(texts, read.incomplete), route: 'sql+helper-c
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
+ * @purpose Reads the screens of programs: their titles, element texts, header, containers, elements and flow logic.
  * @calls [HandlerCreate]
  * @calls [HandlerLock]
  * @calls [HandlerUpdate]
@@ -37859,6 +37939,9 @@ return stored({ texts: withMissing(texts, read.incomplete), route: 'sql+helper-c
  * @calls [HandlerDelete]
  * @calls [HandlerGetData]
  * @calls WriteResource
+ * @route sql+helper-class: tool HandlerGetData, temporary-class
+ * @route sql: tool HandlerGetData
+ * @route helper-class: temporary-class
  * @kind onprem
  * @set compact
  * @group workaround
@@ -38468,7 +38551,7 @@ return stored({ screens, ...absent, ...(sql.gaps.length === 0 ? {} : { gaps: sql
  * does not serve; stores them in session resources, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which ADT does not serve — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.",
+ *   "description": "Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which ADT does not serve — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RTK_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
  *   "properties": {
  *     "requests": {"type": "array", "items": {"type": "string"}, "description": "The transport requests or tasks."}
  *   },
@@ -38492,6 +38575,7 @@ return stored({ screens, ...absent, ...(sql.gaps.length === 0 ? {} : { gaps: sql
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
+ * @purpose Reads the table keys (E071K) that transports and their tasks carry for tables, views and customizing objects.
  * @calls [HandlerCreate]
  * @calls [HandlerLock]
  * @calls [HandlerUpdate]
@@ -38500,6 +38584,8 @@ return stored({ screens, ...absent, ...(sql.gaps.length === 0 ? {} : { gaps: sql
  * @calls [HandlerDelete]
  * @calls [HandlerGetData]
  * @calls WriteResource
+ * @route sql: tool HandlerGetData
+ * @route helper-class: temporary-class
  * @kind onprem
  * @set compact
  * @group workaround
@@ -38956,11 +39042,11 @@ return stored({ requests: answers, route: 'helper-class', ...helper });
  * and, on request, one version's code; stores it in session resources, returns the index.
  * @input {
  *   "type": "object",
- *   "description": "Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): the version directory lists the versions (SVRS_GET_VERSION_DIRECTORY_46 in the helper class) and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. The version directory is read with the SQL read where the server serves it (VRSD), and a program include's version over the run's RFC destination with SVRS_GET_VERSION_REPS_40 where allowed: then no class is created. Everything else runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The executable form of the version-history workaround.",
+ *   "description": "Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): the version directory lists the versions (SVRS_GET_VERSION_DIRECTORY_46 in the helper class) and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. The version directory is read with the SQL read where the server serves it (VRSD), and a program include's version over the run's RFC destination with SVRS_GET_VERSION_REPS_40 where allowed: then no class is created. Everything else runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The executable form of the version-history workaround. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RVH_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there. In the helper class, SVRS_GET_REPS_FROM_OBJECT reads a REPS version. An ENHO version gives, by its tool: a class enhancement its E include (built by CL_ENH_TOOL_CLASS=>GET_ENHINCINX_AND_EINCLUDE, which writes nothing), its EIMP include and a summary; a hook implementation each implementation's spot, position and source; a BAdI implementation its spot and each implementation's BAdI definition, implementing class, active and is_default flags and filter values; an interface enhancement its added attributes, methods with their parameters, and events; a function group enhancement each function module with the parameters it adds, by kind (importing, exporting, changing, tables); a Web Dynpro enhancement its controllers with their new code (code_body) and its views; these rows come component by component (RTTI), a table as its row count (<name>_count); any other tool (a Web Dynpro configuration enhancement) is named alone. A DTED or DOMD version (0 the active one, read from the dictionary) is written row by row of DD04V and DD04TV, or DD01V, DD01TV, DD07V and DD07TV: a data element's domain, type, length, decimals, output length, the flags that are set (conversion exit, value table, parameter ID, search help, change document, original language), who changed it last and its texts per language with their lengths; a domain's type, length, decimals, output length, conversion exit, value table and other set flags, who changed it last, its descriptions per language and its fixed values, each a value or an interval with its texts per language. Both modules only read. A definition is missing where SAP keeps no such version, the object has only inactive or deleted forms, or SAP stored the version empty. A directory that lists none is an empty list with a note, and a version asked for is read all the same.",
  *   "properties": {
  *     "name": {"type": "string", "description": "The object's name as the version directory (VRSD) keeps it: a program include padded with = as SAP pads it, a class enhancement by its own name."},
  *     "type": {"type": "string", "description": "The version object type (VRSD-OBJTYPE): DTED data element, DOMD domain, DEVC package, VIED view, TABD table, MSAD message class, MESS message, ENHO enhancement implementation, REPS program or include source; DTEL, DOMA, VIEW, TABL and MSAG are taken for theirs."},
- *     "version": {"type": ["integer", "string"], "description": "A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD."}
+ *     "version": {"type": ["integer", "string"], "description": "A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD; any other type is refused."}
  *   },
  *   "required": ["name", "type"]
  * }
@@ -38984,6 +39070,7 @@ return stored({ requests: answers, route: 'helper-class', ...helper });
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "name", "type", "route"]
  * }
+ * @purpose Reads the version history of objects the version tools leave out, and one version's code or definition when asked.
  * @calls [HandlerCreate]
  * @calls [HandlerLock]
  * @calls [HandlerUpdate]
@@ -38993,6 +39080,9 @@ return stored({ requests: answers, route: 'helper-class', ...helper });
  * @calls [HandlerGetData]
  * @calls WriteResource
  * @rfc [SVRS_GET_VERSION_REPS_40]
+ * @route sql: tool HandlerGetData; when the version directory alone
+ * @route sql+rfc: tool HandlerGetData, rfc SVRS_GET_VERSION_REPS_40; when a version of a program include (REPS)
+ * @route helper-class: temporary-class
  * @kind onprem
  * @set compact
  * @group workaround
@@ -39998,8 +40088,8 @@ resource with \`ReadResource\` when you need its content, or find one with \`Lis
 \`query\` (a resource of one object is described \`<TYPE> <OBJECT> / <level> <PART>: <what>\`, one of
 a whole analysed set \`<name of the set> / <what>\`).
 
-Each script's args, with their types, and what it returns are in its block below and in its
-\`ListResources\` description, one line from its header.
+Each script's args are in its block below; \`FindScript\` with its name gives each arg in words, how
+it works and what its answer holds.
 
 **Running the scripts from a script of your own.** \`mcp.call\` answers a tool's result, \`{ content:
 [{ type: 'text', text }], isError? }\`: the data is the JSON in \`text\`. \`ReadResource\` answers the
@@ -40036,243 +40126,11 @@ Answers: what one development is — its packages, namespace and transport reque
 members — written to one resource, \`<name> / development\`. Use it first when the analysis is of a
 development: \`corpus\` and \`impact\` take its URI as \`development\`.
 
-- **Around**, one or both: \`root\` (\`{ type, name }\`, as the corpus takes it) and \`packages\`; with
-  \`transports\` and \`namespace\` (each optional). By default the packages are the root's main package
-  (the top package above the root's package, below its structure package) with all subpackages,
-  the requests those of the root's version history, the namespace the root's (\`/NS/\`, \`Z\`, \`Y\`; standard SAP has none). A standard
-  root (no namespace) has no package by default either: SAP's packages are no development, so
-  without \`packages\` its development has no member.
-- **Members**, each with its kind and the requests that list it:
-  - \`own\` — an object of the package hierarchy (one read of the packages' contents), or one of the
-    requests in the namespace (an object merely locked with the development's is not);
-  - \`enhancement\` — an enhancement implementation among them, with its tool by its ADT type:
-    \`HOOK_IMPL\` for \`ENHO/XHH\`, a source code plugin, \`BADI_IMPL\` for \`ENHO/XHB\`, a BAdI
-    implementation, else \`null\`. One of another type — a class enhancement, or another kind ADT
-    has no read for — is a gap \`enhancement_unread\`. Each of the others also carries, from its
-    metadata, the objects it names with SAP's usage code, its BAdIs with their implementing classes
-    and what it changes (\`changes\`: the object it hooks, else its enhancement spot); one whose
-    metadata SAP refused is a gap \`enhancement_objects_unread\` that names it;
-  - \`modification\` — a standard include or program of its requests, with each block the
-    Modification Assistant marked (\`*{ INSERT|REPLACE|DELETE <request> <n>\` … \`*}\`, read by plain
-    code): its kind, lines and request.
-- A function module a request lists is its function group, a member with that request.
-- **A mark counts only when its request is in the system and is the development's** (one of its
-  requests, or a task of one). A mark of a request not in the system is a trace of a patch and is
-  dropped; a mark of another development's request is dropped from the members and listed at the
-  boundary as \`foreign-modification\`; a mark of a request SAP refused to answer is dropped as
-  unread, and the request is a gap: it may well be in the system. Each request a mark names
-  is read once, and a task is known by the request it is on; where one is of another development,
-  the development's requests are read once too, as one given may itself be a task. \`markers\` counts the marks found, counted, and dropped by each rule.
-- **A patch is not the development.** A standard object of its requests (outside the namespace)
-  with no counted modification — a note's correction, say — is neither a member nor a gap. Each
-  request with such objects is one entry of \`dropped_requests\`: the request, how many of its
-  standard objects there are and were dropped, whether all were, and why (\`no_marks\`,
-  \`patch_marks\`, \`foreign_marks\`, \`unread_marks\`, \`marks_not_read\` for any entry but an include or a program,
-  \`read_failed\`: its source was refused, a gap that names it; \`corpus\` reads it again).
-- **\`name\`** (optional) names the development; by default the root, else \`DEVC <first package>\`.
-- Example: \`{ root: { type: 'PROG', name: 'ZMY_REPORT' } }\`, or
-  \`{ packages: ['ZMY_PACKAGE'], transports: ['DEVK900123'] }\`.
-
-The resource is JSON \`{ name, development, members, boundary, markers, dropped_requests,
-requests_checked, request_entries, modified_sources, source_outcomes, gaps }\` (\`modified_sources\`:
-each modified source with the code of its blocks; \`source_outcomes\`: what each source read came
-to); the answer is its URI and its counts. Give the URI as \`development\` to any script below that
-takes one; \`corpus\` and \`impact\` carry its gaps on as their own. It is the development as it was
-when the script ran: after a change in the system, run \`development\` again.
-
-\`gaps\` names what could not be read, by its \`code\`: \`package_unread\`, \`contents_unread\` (a package
-SAP refused to list), \`not_loaded\` (a node of a package SAP listed without loading it),
-\`transport_unread\`, \`incomplete_object\` (an entry of a request without its name or type),
-\`function_group_unread\` (a function module of a request whose group was not found),
-\`versions_unread\`, \`package_lookup_failed\` (the root's package could not be looked up), \`read_failed\`
-(a modified source), \`enhancement_unread\`, \`enhancement_objects_unread\` and \`modifications_unknown\`: a
-development given by packages or a namespace with no transport request known. Modifications are found
-through the entries of its requests alone, so none is looked for; give \`transports\`.
-
 ## corpus
 
 Answers: what code does this package, this set of objects, this development (a transport
 request), or everything one report or object reaches hold — unit by unit. Use it before any analysis that reads code, so the code is read from
 SAP once and kept in resources.
-
-- **Scope**, one of five:
-  - \`root\` — **the way to start from a single report or object** (\`{ type, name }\`, \`type\` one of
-    \`CLAS\`, \`INTF\`, \`PROG\`, \`FUGR\`, or \`FUNC\` for a function module): the corpus reads the root,
-    then every object its code names statically — a function module's function group, the
-    program of \`PERFORM … IN PROGRAM\`, the program of \`SUBMIT\`, the classes and interfaces it calls
-    or uses, the program of a report's logical database — and so on, **inside the development to
-    the full closure, and exactly one step outside it**: an object outside the development is read
-    as its outline alone (its elements and the signatures its outline answers — what an edge to it
-    needs), marked a boundary, and nothing it uses is followed. \`depth\` (optional) stops it earlier.
-    The root's logical database belongs to the root: it is read whole with it (its units are
-    resources) and its own calls are followed one step, though it stays outside the development
-    (\`in_development: false\`).
-  - **A standard root** (no namespace: an SAP report or class) has no development of its own
-    unless \`packages\`, \`namespace\` or \`development\` give one: SAP's packages are no development
-    (a standard package such as a report's can hold hundreds of objects that call each other). So
-    the walk reads the root and its logical database whole, and what the root calls — function
-    groups, classes, programs, its own package's included — whole too (\`called\`, outside the
-    development), each not followed: what a called object calls is not read. What the logical
-    database calls is one step outside, as outlines. A report and its includes, its logical
-    database, and the code of what it calls: what explaining the report needs.
-  - **The development the walk stays in** (with \`root\`): \`development\`, the URI \`development\`
-    answered, or else \`packages\`, \`transports\` and \`namespace\` (each optional), computed here as
-    \`development\` computes them. An object is inside the development when its package is in the
-    package hierarchy, or when it is in one of the development's transport requests **and** in its
-    namespace (an object merely locked in a request with the development's is not). Each object is
-    read once; one that cannot be read is a gap and the walk goes on. A
-    call whose target is held in a variable is not followed: it stays a candidate. An \`INCLUDE\` is
-    read with its main program. The names of one hop are resolved together (core: one
-    \`DescribeByList\`; compact: one search per name, sent together in batches);
-  - \`development\` alone — **a development's own code**: the URI \`development\` answered; its own
-    objects of code are read, with its modifications and enhancements as below. A corpus index is
-    no development and is refused;
-  - \`transport\` — the objects of a transport request (or task). An entry for
-    a part of a class (a method, a section) reads the class; one for a function module, its
-    function group; an entry of another kind is named among the objects not read;
-  - \`package\` — a package's classes, interfaces, programs and function groups; with
-    \`subpackages: true\`, its subpackages' too;
-  - \`objects\` — a list of \`{ type, name }\`, \`type\` one of \`CLAS\`, \`INTF\`, \`PROG\`, \`FUGR\`; one given
-    twice is one.
-- **What a development changes in standard SAP** (with \`root\`, or \`development\` alone): a
-  standard object is never part of the development, but the change it made is: \`in_development\` is
-  \`false\` for the object, \`true\` for the modification. With \`transport\`, \`package\` or \`objects\` no
-  development is computed, and no modification is looked for.
-  - A **modification**: each standard include or program in the development's requests is read
-    once, and each block the Modification Assistant marked with a request that counts — in the
-    system, and the development's, as \`development\` checks it (a development URI's blocks
-    and checks are reused, no source read again but one \`development\` could not read) — is a development unit, \`<TYPE> <OBJECT> / modification <line>: <KIND> <request>\`; the
-    rest of the object stays one step outside. In a source the corpus reads whole its lines stay in
-    the units that hold them and make no second unit. A function module's own include
-    (\`L<group>Unn\`) is read as the module: a block marked there stays in the unit of the one
-    module of that group whose code has its lines at its line numbers, with no read more; where
-    none or several have them, the block is a unit of its own. \`modifications\`, in the index and in the
-    resource, lists every block either way: \`{ kind, request, first_line, last_line, held_by }\`,
-    \`held_by\` the units that hold it with their URIs and lines. A source marked only by another development's
-    requests is listed outside as \`foreign-modification\`, no code read; a mark of a request not in
-    the system is dropped. A standard object with no counted block — a change not marked, a
-    note's correction, a function module or method (their marks are not read) — is not the
-    development: it is counted in \`dropped_requests\`, one entry per request, not a gap.
-  - An **enhancement implementation** of the development's requests or package hierarchy:
-    - a source code plugin (\`HOOK_IMPL\`): read through the objects it hooks — those read whole, as
-      below, and those one step outside —, else by its name (\`GetEnhancementImpl\`; on compact \`HandlerGet\`
-      \`ENHANCEMENT_IMPLEMENTATION\`), each a development unit
-      \`ENHO <NAME> / enhancement <NAME>: full code\`, linked to the object it hooks where that is
-      known (the hooked object, or the one its metadata names; one that hooks several places is listed
-      once for each, equal code kept once, with the first, and each different code as a part of its
-      own, \`enhancement <NAME> (2)\`); one the hooked object's read gives
-      no source of is read by its name, and one no read answers is listed unread, a gap;
-    - a BAdI implementation (\`BADI_IMPL\`): listed, linked to its enhancement spot, with
-      \`implementation\`, its implementing classes, each read whole as an object of the development; its
-      metadata names them, and where SAP refused it that is a gap;
-    - SAP's package list files every kind as a class enhancement, so the search names the kind of each;
-    - one the search names neither — a class enhancement, or another kind ADT has no read for: listed
-      unread, a gap \`enhancement_unread\`.
-- **What hooks into the code read whole**, in every mode: the source code plug-ins of each object
-  read whole, whoever owns them, listed by its main source (or class) for all objects in one call.
-  Those hooked into its includes are not read — SAP parses the whole program for the list of each
-  include —: one gap \`include_enhancements_unread\` of the object, \`includes\` how many it has. One of
-  the development's own is read by its name all the same.
-  Each is a unit of its own (level \`enhancement\`), never part of its host's code, with
-  \`enhancement\`, its name; \`in_development\`, \`true\`, \`false\`, or \`null\` where nothing read tells;
-  and \`hooks\`, the places it stands in: \`{ object, include, line, option, mode, replacing }\`.
-  A place SAP did not tell has \`null\` in the last four, one told without its position \`null\` in
-  \`line\`; both are a gap \`enhancement_places_unread\`.
-  A host whose list SAP refused is a gap \`enhancements_unread\`.
-- The index marks modifications and enhancements \`kind: modification | foreign-modification | enhancement\`, with
-  \`changes\`, the object they change (or the spot), and keeps \`markers\`, the marks' counts, and
-  \`dropped_requests\`.
-- **\`name\`** (optional) names the corpus; by default \`<TYPE> <root> and what it reaches\`,
-  \`TRANSPORT <request>\`, \`DEVC <package>\`, or the first object.
-- Example: \`{ root: { type: 'PROG', name: 'ZMY_REPORT' } }\`, or
-  \`{ development: '<development_uri>' }\`, or
-  \`{ transport: 'DEVK900123' }\`, or
-  \`{ package: 'ZMY_PACKAGE' }\`, or
-  \`{ objects: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }, { type: 'PROG', name: 'ZMY_REPORT' }] }\`.
-
-It reads each object's outline and all its units of code in one call — an include, the outline and
-the place of a unit are asked once, an object's includes together: every method
-implementation (a local class's too), event block, FORM, dialog module and function module, whole.
-Readable elements of other kinds (a class's definition and sections, a macro) are no units of their
-own: \`not_units\` counts them by kind. An event block
-that holds an \`INCLUDE\` is read across it, piece by piece.
-
-The code outside those units is kept too, so every line of a source read is in one unit. The sources
-of an object are its own (a program's main source, a function group's main program, a class, an
-interface), every include a program or a function group names — whoever owns it, a logical
-database's and a standard one among them —, and the four local includes of a class. What no method,
-event, FORM, module or function holds of a source is one unit of level \`declarations\`, its
-\`segments\` the lines in that source: the \`REPORT\` statement, global declarations, a selection
-screen, macros, code before the first event, the definition of a class with its sections, the whole
-text of an interface. The include \`…TOP\` comes first, the others after the units. An include several
-programs share is read once. An include of a function module (\`L<group>Unn\`) is the module's own
-unit and is not read again (\`module_includes\`). An object one step outside stays an outline.
-
-A program's logical database is read from its metadata. Where one of these reads
-fails — the one of its units too — or the outline names a part SAP refused, that is a gap of the
-object and the rest of it is kept, its outline and declarations above all; an object whose outline fails is a gap, and the other objects are read.
-
-What one request can carry goes to SAP together (a read envelope; on compact a batch), divided
-evenly over the run's parallel calls: the modified sources and, where there are more
-objects than parallel calls, their sources and metadata; on compact also the requests
-and the searches. With fewer objects each is read on a parallel call of its own, its sources in one
-request; an object of many sources — at least twice as many as the run has parallel calls — is read
-after the others, its sources then divided over as many parallel calls as get that many reads each,
-the sources of all such objects together; such an object writes the code of its units over the
-parallel calls too, each of them its share when there are several, in the same order. Where such a request is refused whole, its reads go one by one; a read SAP
-refused by itself is not asked again. The
-enhancements of all the hooked objects are one call; on compact their places are one read for each
-host that has some.
-
-It returns \`{ index_uri, overview_uri, candidates_uri, objects, units, written, candidates, gaps,
-unread, resources, next }\`: the URIs of the corpus index, of its overview and of the dynamic-call
-candidates, counts, \`resources\` (the three, each with a line saying what it holds) and \`next\` (the
-overview and the root's own resource to read, \`excerpt\`, the graphs and \`impact\` with their
-arguments ready). What it read, object by object and hop by hop, is not in the answer: it is in
-the overview and the index.
-
-It writes:
-
-- \`<TYPE> <OBJECT> / <level> <PART>: full code\` for each unit, \`level\` one of \`method\`, \`event\`,
-  \`form\`, \`module\`, \`function\`, \`declarations\` (a method of a local class is \`<CLASS>=><METHOD>\`; a repeated event block is
-  \`<EVENT> (<n>)\`), the unit's lines as SAP holds them, each behind its number in its include
-  (\`196: code\`, as the tools answer a part), a line \`## <INCLUDE>\` before the first line of each
-  include (a class's local part as \`<CLASS> (testclasses)\`): the number and the include are what a
-  tool reads that line by; \`…: incomplete code\` instead for an event
-  block read across an \`INCLUDE\` SAP did not answer, the gap in the index;
-- \`<TYPE> <OBJECT> / object <OBJECT>: outline and units\` for each object, as JSON: its elements,
-  the declarations the outline answers, and its units — each with its URI and description, its
-  level, part, whether it is complete and its segments (each piece's include and lines) —,
-  \`sources\` (each source read with its count of lines), \`module_includes\` and \`not_units\`;
-- \`<corpus> / dynamic call candidates\`: JSON \`{ corpus, candidates }\`, each candidate the unit,
-  the line in the unit (and in its include), the statement and its kind — \`CALL FUNCTION <var>\`,
-  \`CALL METHOD (…)\`, \`PERFORM (…) IN PROGRAM\`, \`SUBMIT (…)\`, \`CREATE OBJECT … TYPE (…)\`: a call
-  whose target is known only at run time;
-- \`<TYPE> <OBJECT> / object <OBJECT>: outline, outside the development\` for each boundary object
-  (with \`root\`): its elements and declarations, no unit;
-- \`<corpus> / corpus overview: the objects by role, each with the URI of its resource\`, small, to
-  read first: JSON \`{ corpus, index_uri, candidates_uri, roles, objects }\`, each object \`{ role,
-  object, uri, holds, includes? }\` — \`role\` one of \`root\`, \`logical database\`, \`own\` (the
-  development's), \`function group called\`, \`class called\`, \`interface called\`, \`program called\`
-  (read whole with a standard root), \`function group outside\`, \`class outside\`, \`interface
-  outside\`, \`program outside\` (outlines), \`object\` (without \`root\`), \`modification\`, \`foreign-modification\`,
-  \`enhancement\`, \`foreign-enhancement\` (a plug-in of others in code read whole);
-  \`uri\` its own resource (its outline and units, each unit with the URI of its full code); \`holds\`
-  one line (its units, or outline only, and the reference that reached it); \`includes\` the
-  includes its units are read from (a function group's main program as \`SAPL<group>\`) — so one object's
-  code is one read of a known URI;
-- \`<corpus> / corpus index\`: JSON listing each object's resource with its URI and description, its
-  count of units, its **package**, its **hop** from the root (0 outside \`root\`), and
-  **\`in_development\`** and **\`boundary\`** — so the scope and the edge of the development can be
-  seen without reading a unit —, with \`root\` the \`development\` (its packages, namespace, requests
-  and the objects they carry), a program's \`logical_database\` (with
-  \`logical_database_program\`) (with \`root\` also the reference that reached it; the names no search
-  found, in \`not_followed\`; \`by_depth\`), the candidates' URI, the objects not read (a table, an
-  include, …) and the gaps (a unit, or an \`INCLUDE\` of one, SAP did not answer, with SAP's error;
-  a part of an outline, an object, a package, a node of a package or an entry of a request that was
-  not read; an object whose package could not be looked up, \`package_lookup_failed\`: whether the
-  development holds it is not known; the gaps of the development it was given). Every resource the corpus wrote is
-  reached from it: the objects' resources name their units.
 
 ## dependency-graph
 
@@ -40280,96 +40138,10 @@ Answers: which object uses which, among the corpus's objects and towards the obj
 Use it for impact and order: what a change of an object may touch, what to read or transport
 together.
 
-- **\`index\`**: the URI of a corpus index.
-- **\`development\`** (optional): a development URI; each node is then marked \`in_development\` by
-  that development rather than by the index (a modification or an enhancement keeps the corpus's
-  mark), and the graph keeps it.
-- Example: \`{ index: '<index_uri>' }\`, or \`{ index: '<index_uri>', development: '<development_uri>' }\`.
-
-The edges come from the code of the units and the outline's declarations: static method calls and
-attributes (\`ZCL_X=>\`), \`NEW\`, \`CAST\`, \`CREATE OBJECT … TYPE\`, \`TYPE REF TO\`, \`CALL FUNCTION\` with a
-literal name, \`SUBMIT\`, \`PERFORM … IN PROGRAM\`, \`INCLUDE\` (not of the includes SAP writes for a group's function modules), \`INHERITING FROM\`, \`INTERFACES\` — each
-member of a chain (\`CALL FUNCTION: a, b.\`) and each expression inside a string template. A reference
-to a built-in type (\`TYPE REF TO i\`) is no edge. A name
-reaches only an object of a type its statement allows (\`SUBMIT\` a program, \`INTERFACES\` an
-interface, \`ZCL_X=>\` a class or an interface). A local class's name is no class edge, and hides no
-program or function of that name. The dynamic part of a call — a name held in a variable,
-\`(lv_name)\` — is no edge; the statement's other names are. An enhancement implementation has an edge
-\`enhancement\` to what it changes, and a BAdI implementation an edge \`implementation\` to each of
-its classes; where it also uses that object by name, the one edge has both kinds and the sites. A
-function group's main program (\`SAPL…\`, \`/NS/SAPL…\` in a namespace) stands for its group, and a
-function module for the group whose outline names it, read whole or not.
-
-It returns \`{ graph_uri, overview_uri, nodes, edges, gaps }\`: the URIs of the graph and of its
-overview, and counts. Read the overview first, \`<corpus> / dependency graph overview\`: every node with
-\`slice\` — the URI of its slice and its uses and users counted, \`null\` for a node with neither — and
-\`incomplete_units\`. A slice, \`<corpus> / dependency graph of <TYPE> <NAME>\`, holds the node, \`uses\`
-(the edges from it), \`used_by\` (the edges to it) and its \`gaps\`; each edge has \`at\`, its place among
-the graph's edges. The overview and the slices hold the whole graph, so no reader needs it whole.
-A slice the store refuses whole is stored in pieces (see "A record in pieces" under \`impact\`).
-
-It writes \`<corpus> / dependency graph\`: JSON \`{ corpus, index_uri, nodes, edges,
-incomplete_units, gaps }\` — a node read whole has its \`units\` by kind, counted, and a class or an
-interface its \`definition\`: \`{ superclass, interfaces, public_methods }\`; \`incomplete_units\` the units the corpus could not read whole, read as far
-as they go; \`gaps\` what it could not read, as its index lists it: an object named there is missing
-from the corpus, not outside it. A node is
-\`{ id, type, name, in_corpus, unread? }\` (\`unread: true\` an object the corpus could not read; \`id\` \`<TYPE> <NAME>\`, or the name alone where the code does not
-tell a class from an interface); an edge is \`{ from, to, kinds, sites }\`, each site a unit and its
-line. A line the development modified in a standard object is the development's: its site and the edge have
-\`in_development: true\`, while the object's node stays outside.
-
-Where the store refuses the whole graph for its bound of one resource, the run goes on: \`graph_uri\`
-is absent, \`not_stored\` holds the gap \`graph_not_stored\` with the store's words, and the overview
-says the same.
-
 ## call-graph
 
 Answers: which unit calls which — method, event block, FORM, function module. Use it to follow a
 flow through the code, or to find what reaches a unit.
-
-- **\`index\`**: the URI of a corpus index.
-- **\`development\`** (optional): a development URI; each node is then marked \`in_development\` by
-  that development rather than by the index (a modification or an enhancement keeps the corpus's
-  mark), and the graph keeps it.
-- Example: \`{ index: '<index_uri>' }\`, or \`{ index: '<index_uri>', development: '<development_uri>' }\`.
-
-The calls come from the code of the units: \`PERFORM\` (in the same program, or \`IN PROGRAM\`),
-\`CALL FUNCTION\` with a literal name, static method calls (\`ZCL_X=>M( )\`, \`CALL METHOD\`), and calls of
-the class's own methods (\`M( )\`, \`me->M( )\`) — in each member of a chain and each expression inside
-a string template. A report's \`GET <node>\` event has an edge to its logical database's
-\`PUT_<node>\` form (kind \`logical-database\`), the program the corpus read from the report's metadata. A call through an instance reference (\`lo_x->M( )\`) is listed as unresolved,
-since its class is known at run time. The dynamic part of a call — a name held in a variable,
-\`(lv_name)\` — is no edge; the statement's other calls are. A chain member's call is at the member's
-own line.
-
-It returns \`{ graph_uri, overview_uri, nodes, edges, unresolved, gaps }\`: the URIs of the graph and of
-its overview, and counts. Where the store refuses the whole graph for its bound of one resource,
-\`graph_uri\` is absent and \`not_stored\` holds the gap \`graph_not_stored\`; the overview and the slices
-are written as always. Read the overview first: each object of the corpus with its units, its
-calls and its callers counted, the number of its parts not read (\`gaps\`) and the URI of its slice;
-\`unread\`, the objects it calls that the corpus could not read, each with its slice and its gaps; and
-\`outside_uri\`, the objects it calls outside the corpus, each with its slice. A slice is
-\`<corpus> / call graph of <TYPE> <OBJECT>: its units, its calls and its callers\` — JSON
-\`{ object, units, nodes, calls, called_by, unread?, gaps? }\`: \`nodes\` its units as the graph records
-them (\`implementation\`, \`searched_to\` and the other members of a node), every object with a unit
-having its slice, one whose units call nothing and are called by none too; the edges from its units
-and to them (unresolved calls and calls of an unread target marked), \`gaps\` what was not read of it
-and of what it calls. "Who calls X" is one read of X's slice, not of the whole graph. A slice the
-store refuses whole is stored in pieces (see "A record in pieces" under \`impact\`).
-
-It writes \`<corpus> / call graph\`: JSON \`{ corpus, index_uri, nodes, edges, unresolved,
-incomplete_units, gaps }\`, \`gaps\` what the corpus could not read, as its index lists it. A node is a unit, \`{ id, object_type, object_name, level, part, uri, in_corpus,
-complete }\`, its \`id\` the unit's
-description up to the colon (\`CLAS ZCL_X / method RUN\`); a target outside the corpus is a node with
-\`in_corpus: false\` and no URI; one the corpus could not read, an object or a unit its \`gaps\` name,
-has \`unread: true\` too. An edge is \`{ from, to, kind, sites }\`, each site a call: \`{ line, include, include_line }\`, the line
-of the unit, the include it is in and the line there; an unresolved call carries the same.
-A line the development modified in a standard object is the development's: its site and the edge have
-\`in_development: true\`, while the node of the unit that holds it stays outside.
-
-A static method a class inherits is the one of the nearest superclass in the corpus that has it.
-Where the superclasses lead out of the corpus before that, the node has \`implementation: null\` and
-\`searched_to\`, the class the search ended at: who implements it is not known.
 
 ## code-facts
 
@@ -40378,111 +40150,11 @@ messages, the authorization checks, the calls outside, the outputs, the events, 
 the screens of the code — as finished tables, each row with its include, its line and the statement.
 Use it in place of reading the code for these facts: the code it reads from the corpus's resources.
 
-From SAP it reads the texts and the dictionary, each object once and only what the rows need: the
-text elements of the objects with a selection field or a text symbol, in one call each with the
-parts the rows need, the message classes their messages name, and the fields of the tables a field
-is named of.
-
-- **\`index\`**: the URI of a corpus index.
-- Example: \`{ index: '<index_uri>' }\`.
-
-A statement in a source code plug-in gives rows like any other, \`enhancement\` naming the plug-in,
-\`include\` and \`line\` those of its own source.
-
-Each table is a resource of its own, \`<corpus> / facts: <table>\`: JSON \`{ corpus, index_uri, table,
-columns, macros?, rows }\`, one row a line. Every row has \`object\`, \`unit\`, \`include\`, \`line\` and
-\`code\`, the statement as written; a chained statement gives a row per part, on the part's own line.
-\`<object> / <unit>\` is the unit's id \`excerpt\` takes; \`unit\` is \`null\` for a declaration of the
-outline no unit holds. A row of a line the development modified in a standard object has
-\`in_development: true\`. The tables and their own columns:
-
-- \`inputs\` — \`PARAMETERS\` and \`SELECT-OPTIONS\`; the parameters of function modules and public methods
-  (\`of\` the method or module, \`direction\`); the files opened to be read (\`OPEN DATASET … FOR INPUT\`,
-  kind \`file\`): \`kind\`, \`name\`, \`type\`, \`obligatory\`, \`default\`; \`text\`, the selection text of a field,
-  with \`text_from: dictionary\` where it is the dictionary's; a frame title or a comment of the selection
-  screen out of a text symbol is a row of kind \`screen text\`;
-- \`data\` — each table or view with its \`access\`: \`read\` (after \`FROM\` and every \`JOIN\`, subqueries
-  too), \`insert\`, \`update\`, \`modify\`, \`delete\`; \`cluster\` for a data cluster. A statement on an
-  internal table is none. \`unproven\` marks a write whose words serve both (\`MODIFY x FROM wa\`)
-  and whose name the code read does not declare. Each such name is asked of the dictionary once,
-  with the fields, and the mark stays: the statement may write an internal table of that name. Its
-  gap says what the dictionary has: a table of the database of that name (\`TABL/DT\`) is evidence,
-  not proof, and the fields the code names of it are listed; anything else is no table of the
-  database; no answer is told in SAP's words, and no field is listed for it;
-- \`fields\` — a row is a field the code names of those tables, not a statement: \`table\`, \`field\`,
-  \`description\`, \`data_element\`, \`type\`, \`length\`, \`decimals\`, \`key\` as the dictionary has them, and
-  \`places\`, each with its object, unit, include, line and \`clause\` (\`SELECT\`, \`ON\`, \`WHERE\`, \`SET\`,
-  \`GROUP BY\`, \`HAVING\`, \`ORDER BY\`, or \`by name\` for \`TABLE-FIELD\`). \`SELECT *\` is a row with
-  \`all_fields: true\`, a list or a condition in a variable one with \`dynamic: true\`; neither lists the
-  fields of the table. A name without its table that two tables of a join have is a row of each, \`or\`
-  naming the other. A component of a variable that has the type of a table is not followed;
-- \`messages\` — \`class\`, \`type\`, \`number\`, \`text\` as the message class has it; a message with no class takes the one of the program's
-  \`MESSAGE-ID\` (\`class_from\`); \`free_text\` for a text in place of a message;
-- \`authorizations\` — \`authorization_object\` and its \`fields\`, each \`{ id, field }\` or
-  \`{ id, dummy: true }\`;
-- \`external_calls\` — RFC with its \`destination\`, background and new tasks, update task, \`SUBMIT\`,
-  transactions;
-- \`function_calls\` — every \`CALL FUNCTION\`, from any unit: \`name\`, \`destination\` where given, \`mode\`
-  (\`in update task\`, \`starting new task\`, \`in background\`); one with either is in \`external_calls\` too;
-- \`enhancement_calls\` — where code of others can change what the program does: \`GET BADI\`, \`CALL BADI\`,
-  \`CL_EXITHANDLER=>GET_INSTANCE\` and the methods called through its instance, \`CALL CUSTOMER-FUNCTION\`:
-  \`badi\` where the code proves the name (the declaration of the handle, a literal \`EXIT_NAME\`), else null
-  and a gap; \`handle\`, \`method\`, \`filters\`, \`interface\` of a classic BAdI, \`number\` of a customer function;
-- \`outputs\` — lists, ALV, files, forms, mail, IDocs, logs, print, by their statement or by a known
-  function module or class of SAP; a list is one row per unit, \`lines\` naming each \`WRITE\`;
-- \`flow\` — the events in the order a report runs through them, \`calls\` what each calls by itself;
-- \`conditions\` — each \`IF\`, \`ELSEIF\`, \`CASE\` and \`CHECK\`: where a business rule may be;
-- \`screens\` — each \`CALL SCREEN\`, \`SET SCREEN\` and \`LEAVE TO SCREEN\`, and the PBO and PAI modules.
-
-A row whose statement names a text symbol (\`TEXT-001\`, \`'a text'(001)\`, one in a string template too) has its text in \`text_symbols\`; a list row of several lines has them of all its lines, and \`text_symbol_lines\` the lines that name each.
-
-A name held in a variable is \`dynamic: true\`, the name null. A fact in a macro's definition is one
-row with the \`macro\`'s name, and \`macros\` lists the places that call it. Method calls are
-\`call-graph\`'s.
-
-The corpus holds every line of the sources it read, the code outside events, FORMs, modules,
-function modules and methods as units of level \`declarations\`. Where a source was not read, its
-selection screen, macros or \`REPORT\` statement with its \`MESSAGE-ID\` give no row: the gap
-\`code_outside_units\` names the lines and the includes that are not held. The other gaps: a write that
-is \`unproven\`, a message without a known class, native SQL, a class whose definition is not
-held (the parameters of its methods have \`visibility: null\`, those of a public method \`public\`), and the corpus's own. Where SAP refuses a read, does not serve it
-or has no such text, message or field, the row stays, its text or description null, and the gap
-(\`texts_unread\`, \`text_missing\`, \`fields_unread\`, \`field_unknown\`) has SAP's message and the places
-\`named_at\`; a CDS view's fields are among what is not served.
-
-It returns \`{ evidence, overview_uri, facts_uri, gaps_uri?, counts, gaps }\`. Read the overview first:
-each table with its URI and its rows by kind, and each object with its counts, its database tables by
-access and its authorization objects. \`facts_uri\` is the list of the tables, their columns and all
-macros, for a script.
-
 ## excerpt
 
 Answers: the evidence — the lines of code that show a point, each with its include and its line
-there. Use it to quote code already read: it reads only the corpus's resources, never SAP again.
-
-- **\`index\`**: the URI of a corpus index.
-- **\`take\`**: a list, each \`{ unit | include, from?, to?, pattern? }\`:
-  - \`unit\` — a unit's id as the corpus names it (\`CLAS ZCL_X / method RUN\`); \`from\` and \`to\` are
-    lines of the unit, counted from 1; to take lines by the numbers its resource shows, give \`include\`;
-  - \`include\` — an include's name, with its namespace where it has one (\`/NS/INC\`), a class's local
-    include by its kind (\`definitions\`, \`implementations\`, \`macros\`, \`testclasses\`), or its URI; \`from\`
-    and \`to\` are lines of the include;
-  - \`pattern\` — a text a line must hold, case ignored (plain text, never a pattern language). With
-    \`pattern\` and neither \`unit\` nor \`include\`, every unit of the corpus is searched: the search of
-    code already read.
-- **\`format\`** (optional): \`json\` (the default) or \`lines\` — plain text, the shortest to read or
-  quote: each excerpt a line \`# <unit>\`, then one line per line taken, \`<INCLUDE>:<line> <text>\`.
-- Example: \`{ index: '<index_uri>', take: [{ unit: 'PROG ZMY_REPORT / event START-OF-SELECTION',
-  from: 1, to: 20 }, { pattern: 'BAPI_' }] }\`, or with \`format: 'lines'\`.
-
-A unit's lines are mapped to their include and line through the unit's segments, so a line of an
-event block read across an \`INCLUDE\` names the include it is in.
-
-It returns \`{ excerpts_uri, excerpts, lines }\`: the URI of the excerpts and their counts.
-
-It writes \`<corpus> / excerpts\`: JSON \`{ corpus, index_uri, excerpts }\`, each excerpt
-\`{ take, unit, lines }\` and each line \`{ unit_line, include, include_line, text }\`; with
-\`format: 'lines'\` the plain text instead.
+there. Use it to quote code already read: it reads the corpus's resources alone, and SAP stays
+unread.
 
 ## impact
 
@@ -40490,161 +40162,15 @@ Answers: who uses an object, each use with its line number and its line of code 
 development, what uses its objects, what uses those, and so on: the reverse dependency graph. Use it
 to list every user of a class, a function module, an include, a table, …, and before a change, to
 see what it may touch. The script collects all of it itself — SAP's where-used list, the sources of
-the users, the lines — and builds the finished table: nothing is to be collected before it or read
-from SAP again after it. The judgement of the impact stays with the reader.
-
-- **Targets**, one of two:
-  - \`index\` — a corpus index: the classes, interfaces and programs of its development, and the
-    function modules of its development's function groups, are the targets (with what its
-    development changes) — a standard object it read only to explain them, called or an outline
-    one step outside, is not (its users are not the corpus's), nor is one that only another
-    development modified. A group's modules are its outline's, one whose source was not read too;
-  - \`targets\` — a list of \`{ type, name }\`, \`type\` one of \`CLAS\`, \`INTF\`, \`PROG\`, \`INCL\` (an
-    include), \`FUNC\` for a function module (named \`GROUP|FM\`, or with \`group\`, or its group found
-    by a search), \`FUGR\`, \`TABL/DT\` (a table), \`TABL/DS\` (a structure), \`TTYP\`, \`DTEL\`, \`DOMA\`,
-    \`DDLS\` (a CDS view), \`VIEW/DV\` (a dictionary view), \`PROG/PX\` (text elements, with \`container\`:
-    \`program\` or \`function_group\`, whose they are; without it that target is a gap), or the ADT code
-    of any other type the where-used list takes. A target
-    given twice is one; a function module that is not found, or is in another group, is a gap and
-    the other targets are searched.
-- **The development** (optional): \`development\`, the URI \`development\` answered, or else
-  \`packages\`, \`transports\` and \`namespace\`, as the corpus takes them; by default the index's (a
-  corpus with a development), else the one around the first target. A user inside the development
-  is followed to the closure; a
-  user outside it is shown with its lines, marked a boundary, and its own users are not
-  searched. A use in lines the development modified there has \`in_development: true\`.
-- **\`depth\`** (optional) stops after that many hops of users.
-- Example: \`{ targets: [{ type: 'CLAS', name: 'ZCL_MY_CLASS' }] }\`, or
-  \`{ index: '<index_uri>', depth: 1 }\`.
-
-Each hop asks where-used for all its targets — a function module in its \`GROUP|FM\` form,
-never by its plain name first — in balanced groups, one call per group, the groups side by side:
-as many groups as the run's parallel calls (\`--script-parallel-calls\`, 16 by default), never more
-than targets. One call for many objects is one ADT batch, which SAP answers object after object, so
-the groups are what runs in parallel; a group whose call fails is a gap \`where_used_failed\` for
-each of its targets, the other groups' answers kept. A function module goes in a call of its own.
-Each target's list is read once. Then the sources the usages are in are read, each once for the
-hop whatever number of usages and targets it has, divided evenly over the run's parallel calls; each
-sends its sources' reads in one request (a read envelope, in compact a batch). An include of a
-function group is read alone, not its whole group. Read by themselves, since no such request takes
-them: function modules, and in core type groups. No tool reads the source of a Web Dynpro component, an
-enhancement and other types without a source tool: their lines are SAP's, below. Every line
-that names the target — the whole word, in either case, outside a comment, a literal too — is a
-use, \`found_by: 'name'\`. So the users are SAP's, the line is found by name: a use through a
-variable of the target's type is not listed beside it. For a usage whose source does not name the
-target, or could not be read, the lines are asked from SAP by the usages' own identifiers, four to
-a call: \`found_by: 'sap'\`, with the \`element\` (a method) where SAP names one, whose own lines the
-number counts. Where the source was read, the line is found from the element's first line and proved
-by SAP's text: \`line\` is the include's own number. Where it cannot be proved, \`line\` is \`null\` and
-\`line_in_element\` is SAP's number. Of the sources only the lines of the uses' statements are stored. The users that can themselves be used — classes, interfaces, programs,
-includes, function modules, structures, tables, table types, data elements, CDS views — are the
-next hop's targets; each is asked once.
-
-It returns \`evidence\`, counts (\`targets\`, \`users\`, \`edges\`, \`gaps\`, \`boundary\`) and URIs.
-\`evidence\` says in sentences made from the run's counts what was established: what is missing, by
-name, first; the list the users come from and whether it holds as many usages as SAP counts; how
-many active sources were read of how many; how many lines were found and in which statements; and
-where the knowledge ends — a use SAP's list does not hold is not looked for. \`cautions\` is there only
-where one applies, with its number of lines: names that stand in a literal alone, lines of SAP's whose
-statement is not known. A standard first target has no development of its own unless \`packages\`, \`namespace\` or
-\`development\` give one: its direct users are shown and not followed.
-
-**The uses, as rows.** \`uses_uri\`, where one target has users, is all its uses,
-\`<TYPE> <NAME> / uses: …\`: JSON \`{ target, rows, uses }\`, one row per use in the order of SAP's list,
-ready for a table — \`{ type, name, package, include, line, code }\`, a function module with its
-\`function_group\`. \`code\` is the source's own line at that number, as written. The other lines of
-the ABAP statement it stands in are beside it, each \`{ line, text }\`: \`before\` and \`after\`; a row with
-neither holds the whole statement in \`code\`. The bounds are the statement's own, from its periods, its
-chain colon and commas, its literals and comments. Of a chain (\`INCLUDE: a, b.\`) the row has the lines
-of the keyword up to the colon and those of the part the use is in; \`left_out\` names the lines between
-that belong to other parts, \`{ first_line, last_line }\`. \`note\` says what is not known: a line of SAP's
-whose source was not read, a use not in code, a CDS source, native SQL.
-
-\`overview_uri\`, where several targets have users or the users are in several packages, is small: each
-target with its counts and the URI of its uses, whole and by the users' package, each with its size in
-characters. Where it is there, \`stored_in\` and \`next\` send to it first, then to the package or object
-needed; the whole list is the source for a script, or for a table a script makes. \`gaps_uri\`, where
-something is missing, lists what and why. Read the uses or the overview; the graph is for a script.
-
-A record in pieces: a list of uses, the gaps or the overview the store refuses whole for its bound
-of one resource is stored in pieces — at its URI, \`{ description, parts, not_stored? }\`, the URIs
-of its pieces in order, each the record's other members with \`first\`, \`last\` and its list's items
-from \`first\` to \`last\`, halved until the store takes each (a list with no item has no piece); an
-item the store refuses alone is left out, with the gap \`piece_not_stored\` naming it in
-\`not_stored\` of the answer and of that list of parts. A slice of \`call-graph\` and of
-\`dependency-graph\` is stored so too.
-
-It also writes the whole record, \`<targets> / reverse dependency graph\` (\`graph_uri\`), \`<targets>\` the
-corpus's name or the first target — where the store refuses it whole for its bound of one resource,
-in parts instead (\`graph_parts\`, in order: the record without its \`edges\` — where the store refuses
-that too, without its \`nodes\`, \`gaps\` and \`edges\`, then \`{ first, last, nodes }\` and \`{ first, last,
-gaps }\` parts —, then \`{ first, last, edges }\` parts, halved until the store takes each; an item it
-refuses alone is left out, with the gap \`piece_not_stored\`), with the gap \`graph_not_stored\` in \`not_stored\`: JSON \`{ targets, development, lines, nodes, edges, gaps, by_depth }\` (\`lines\`: how the lines were
-found, in words; \`by_depth\`: the targets and users of each hop). A node is \`{ id, type, name, package, depth,
-in_development, boundary }\`, a part of a Web Dynpro component named \`<COMPONENT>|<NAME>\`; an edge is
-\`{ target, user, package, include, line, line_in_element?, statement, element, found_by }\`, one per line a user uses
-a target on (a use not in code, in a table or a data element, has none of the last five and is no
-gap). A gap is what the graph lacks, by its \`code\`:
-\`where_used_unserved\` (the corpus's enhancements SAP serves no where-used list for, a class
-enhancement: none is asked for; one gap names them),
-\`target_not_found\`, \`where_used_failed\` (SAP refused the list), \`usages_missing\` (SAP counts more
-usages than its list holds), \`user_unresolved\` (a usage SAP names no object for),
-\`package_lookup_failed\` (a user's or the first target's package could not be looked up),
-\`lines_failed\` (the line read was refused, for the usages it was refused for) and \`line_absent\` (a usage without a line, or a statement SAP gave
-without one), the last two with the
-\`user\` and the addresses of its \`usages\`; and the gaps of the corpus index or the development it was
-given, as they state them.
+the users, the lines — and builds the finished table, the last read of SAP for it. The judgement of
+the impact stays with the reader.
 
 ## classes
 
 Answers: what a few classes are — each one, structured, in resources of this session, so a class is
-analysed from what was stored instead of read again from SAP. Use it to understand or compare
-classes by name (a handful that work together, say); for a whole package, a development or
-everything one object reaches, use \`corpus\`.
-
-- **\`classes\`**: the class names, e.g. \`["ZCL_ORDER", "ZCL_STORE"]\`.
-- **\`name\`** (optional) names the set in its index's description; by default \`CLAS <first class>
-  and N more\`.
-- Example: \`{ classes: ['ZCL_MY_ORDER', 'ZCL_MY_STORE', 'ZCL_MY_FACTORY'] }\`.
-
-For each class it reads its metadata, its outline (each element with its include and lines, no
-declaration text) and its includes — the main source, the local definitions and implementations, the local
-macros and the test classes —, once each; then each interface the classes implement, once. It writes:
-
-- \`CLAS <class> / overview: …\` — plain text, the class at a glance: its description, package,
-  dates, statement, superclass, friends; then its interfaces, aliases (with what each names in its
-  interface), attributes, constants, types and events, each with its visibility, level, declaration
-  and its line in the class's source; its methods, each with its declaration (an interface method's
-  from its interface) and the URI of its implementation; its local classes, local interfaces and
-  test classes, each with its statement, its components and the URI of its code; and which of the
-  other given classes it uses and is used by — the units that name a class, or an interface of the
-  class's namespace that only it implements (comments left out) —, and its gaps;
-- \`CLAS <class> / definition <class>: full code\` — the class definition, all its sections; this and
-  every code below has each line behind its number in its include (\`196: code\`), and a line
-  \`## <INCLUDE>\` before the first line of each include, as the corpus's units;
-- \`CLAS <class> / method <METHOD>: full code\` — each method implementation (\`<INTF>~<METHOD>\` for
-  an interface method not aliased);
-- \`CLAS <class> / local class <NAME>\`, \`/ local interface <NAME>\`, \`/ test class <NAME>: full code\`
-  — each local class with its definition and implementation joined (they may sit in two includes),
-  a class of the test classes include being a test class;
-- \`CLAS <class> / other code of the <include>: full code\` — what no local class covers in a local
-  include (a deferred definition, local friends, local types), when it holds more than comments;
-- \`CLAS <class> / object <class>: units\` — the units as JSON, each with its include lines;
-- \`INTF <interface> / definition: full code\` — each interface the classes implement;
-- \`<name> / corpus index\` — the classes, each with the URI of its overview and of its units, for
-  \`excerpt\`.
-
-Its declarations are cut by plain code from the statement SAP's outline places each element on: a
-chain's member, a structure from its \`BEGIN OF\` to its \`END OF\`. A class whose metadata, outline or
-main source SAP does not answer is named in \`unread\` with SAP's words. A local include a class lacks
-(SAP's 404, and its outline names nothing there) is no gap; any other that was not read is one, and so
-are the lines of a unit the source read does not hold: such a unit holds the lines that came, at their
-places, and is described as \`incomplete code\` (\`complete: false\`), or is not written where none came. The overview and the index list the
-gaps.
-
-It returns \`{ resources, next, unread? }\`: every resource it wrote with a line saying what it
-holds — each class's overview first, then its other resources —, then the interfaces and the index;
-\`next\` reads each overview and runs \`excerpt\` on the index.
+analysed from what was stored, one read from SAP. Use it to understand or compare classes by name (a
+handful that work together, say); for a whole package, a development or everything one object
+reaches, use \`corpus\`.
 
 ## explain-development
 
@@ -40655,60 +40181,11 @@ absent the walk reads the full closure inside the development. For package docum
 \`development\` and passes its inventory to \`corpus\`. To document one transport, give
 \`transport\` and the script passes it directly to \`corpus\`.
 
-The script runs \`call-graph\` and \`dependency-graph\` on the corpus index. It returns the
-URIs and counts from each run, including \`development_uri\` for a package scope, and
-\`runs_uri\` for the record of inputs and answers: \`call_overview_uri\` and \`dependency_overview_uri\`
-always, \`call_graph_uri\` and \`dependency_graph_uri\` where the store took the graph whole. Read the
-corpus overview and the graphs' overviews; the facts are the same either way.
-Use the \`excerpt\` run in \`next\` to collect evidence lines.
-
-It returns \`facts\`, what a reader needs first, taken from what the runs stored, with no read of SAP
-more:
-
-- for a \`root\`: \`object\` (type, name, package, description), \`consists_of\` (its units by kind, named,
-  and its sources with their lines; \`modifications\`, below), the \`superclass\` and \`interfaces\` of a class, \`entry_points\`,
-  \`uses\` (the objects its code names outside itself, by type, those in the development apart;
-  \`by_what_it_reaches\` counts those of the other objects) and \`enhanced_by\` (the enhancements that hook
-  into it);
-- \`consists_of.modifications\`: each standard object the development modifies, with its \`blocks\`
-  counted, their \`requests\` and the \`uri\` that says which units hold them;
-- for a \`root\` that was not read: \`object\`, \`{ asked_for, unread }\`, what was asked for and why it
-  was not read;
-- for \`packages\` or a \`transport\`: \`of\`, \`consists_of\` (its own enhancements too), \`entry_points\`,
-  \`uses_outside\` and \`enhanced_by\`, counted by type and package. A transport has no description there: no run reads it;
-- \`other_enhancements\`, those of the other objects, counted;
-- \`not_known\`: the gaps in words — each of the root, the others by their code with the first of them —,
-  the names no search found, and how many calls have a target only a run knows.
-
-What is counted names in \`all\` the URI that holds each one.
-
-A run that fails does not take the others' results with it: the answer has the URIs of those
-that finished, \`failed\` names each that did not with its arguments and its error, and \`next\` has
-the step that runs it again. Where the first run fails there is nothing to answer, and the script
-ends with its error. \`gaps\` says how many gaps each run states; they are in its resource.
-
 ## examine-change
 
 Give \`root\` and optionally \`depth\` to run \`corpus\` on an object, then run \`impact\` on
 its index. Read first what the answer names first — the overview of the uses, or the uses of the one
-object —, not the whole graph, and use \`excerpt\` on the index for evidence.
-
-It returns \`facts\`, what a reader needs first: \`change\`, the object to change — with \`modifications\`, the
-blocks the development has in it, their requests and where to read them; \`{ asked_for, unread }\` where it
-was not read —; \`direct_users\`, those in the development each by name with its package and number of uses,
-in \`in_modifications\` the standard objects that use it in lines the development modified, those outside by type and package,
-one alone by its name; \`users_further\`, counted by hop; \`users_of_the_rest_of_the_corpus\`, those of the
-other objects the corpus holds; \`evidence\`, what the list rests on; and \`not_known\`, in words. What is
-counted names in \`all\` the URI that holds each one.
-
-For a list of direct users, give \`targets\`. The script runs \`impact\` directly with
-\`depth: 1\`. Each use is a row with its include, line and line of code where its place is
-known; one without a place (a use not in code, a line SAP did not give) has the user alone, and the
-gaps say which lines are missing.
-
-Every answer has its counts and \`runs_uri\`, and the reverse graph URI (\`graph_uri\`) where \`impact\`
-finished — its parts (\`graph_parts\`) where the store refused it whole; the facts are the same. The root branch also returns the corpus URIs; where \`impact\` fails, they stand without a
-\`graph_uri\`, with \`failed\` and \`gaps\` as \`explain-development\` has them.
+object —, then the graph where a script needs it whole, and use \`excerpt\` on the index for evidence.
 
 ## write-specification
 
@@ -40716,28 +40193,6 @@ Use it to write a specification of an existing development. Give one scope, as \
 takes it: \`root\` for a report, class, function group or function module, \`packages\` (with
 \`transports\` optionally) for a development, or \`transport\` for the objects of one request. The script
 runs \`explain-development\`, then \`code-facts\` on the corpus index it answered, and answers both.
-
-With \`root\`, \`depth\` defaults to 0: the object with its includes, not the development around it. Give
-\`depth: 1\` to read what the root calls as well, more for further hops; \`depth\` applies with \`root\`
-only. \`packages\` and \`transport\` read as \`explain-development\` reads them.
-
-It answers:
-
-- \`facts\`, the overview \`explain-development\` answers — what it is, what it consists of, its entry
-  points, what it uses, its enhancements and what is not known;
-- \`tables\`, the code facts — \`overview_uri\` to read first, \`facts_uri\`, \`gaps_uri\` where something
-  is missing, \`rows\` by table and \`evidence\`, how far they go;
-- the URIs of the corpus and both graphs, \`counts\` and \`gaps\` by stage, and \`runs_uri\`, the record of
-  its two runs.
-
-The answer holds facts only. The purpose, the business rules and the wording of the specification
-are yours: conclude them from the tables, and take the lines each claim rests on with \`excerpt\`.
-The script creates nothing in SAP.
-
-A stage that fails does not take the other's results with it: \`failed\` names it with its error, and
-\`next\` has the step that runs it again. Where \`explain-development\` reads no corpus index,
-\`code-facts\` is named in \`failed\` with the state \`not run\`. Where \`explain-development\` fails, the
-script ends with its error.
 
 ## composition: write-specification, explain-development, code-facts
 
@@ -40821,360 +40276,77 @@ and logs. The group holds no script yet; until it does, do this work with script
   },
   {
     group: 'workaround',
-    text: `Scripts that read what ADT does not serve. Each takes the existing ways first: the SQL read where
-the server serves it (\`--enable-data-tools\`), and, where a function module is all it takes, a call of
-it over the run's RFC destination where the operator's allow list holds it (\`mcp.rfc\` tells; the
-module is named under each script). Where those do not reach, it creates a temporary class
-implementing \`if_oo_adt_classrun\`, runs it, takes its result from the console output, and deletes it
-at the end, also when a step failed — an error then says whether the class was deleted, and names
-it when it was not. The class is created only where the server was started with
-\`--allow-temporary-objects\`, in the package and under the name the server gives
-(\`mcp.temporaryObjects\`); the server refuses any other, and deletes in the run's cleanup a class a
-stopped run left. Without the permission, and without another way, a script says what it lacks —
-the parameter or the module — and creates nothing. ABAP Cloud has no local package, so there is no
-temporary class there, and these scripts are not listed there.
+    text: `Scripts that read what ADT leaves unserved. Each declares its ways in order of preference — the SQL
+read where the server serves it to scripts, a function module over the run's RFC destination where
+the operator's allow list holds it, and a temporary helper class where the server allows temporary
+objects (\`--allow-temporary-objects\`) — and takes the first this server gives. The **Here** line under
+each script says, for this server, which way it takes and whether a run only reads or creates a
+temporary class (in the server's package, under its prefix, deleted at the end of the run and by the
+run's cleanup); where it names what the server would have to give, a run stops at the start and
+says so. ABAP Cloud lacks a local package, so these scripts are listed on premise alone.
 
-Each stores its result unit by unit — one job, one log, one document, one object, one request, one
-text, one screen, one version list or code read — each a resource of this session (JSON), so a broad read is
-never refused whole by the store's bound of one resource; and an index resource lists every unit as
-\`{ of, unit, holds, uri }\`: the result's field it belongs to, its name, one line saying what it holds,
-its resource. It answers only the index in \`resources\` (in parts, each listing its \`first\` to \`last\`
-unit, when the store refuses it whole), \`next\` — read it with \`ReadResource\`, then the units you
-need —, \`counts\` (the length of each list), \`stored\` (the units stored), and its route and helper
-class. \`incomplete\` is there only where an SQL read served fewer rows than SAP counts, one line for
-each such read: the result is then not all there is, and an object asked for is never said not to
-exist because of it. Where the helper class could not be deleted, what was read is answered all the
-same, with \`deleted: false\`, the reason in \`delete_failed\` and the name in \`class_name\`: the class is
-still there. A unit the store refuses alone (its bound, which the server's operator sets) is named in
-\`refused\` with the store's words, and in the index; the other units are stored. The result each
-section below describes is the units put back in their fields.
-
-Each script's args, with their types, and what it returns are in its block below and in its
-\`ListResources\` description, one line from its header.
+Each stores its result unit by unit, each unit a resource of this session, and answers an index of
+the units: read it with \`ReadResource\`, then the units you need. \`incomplete\` is there only where an
+SQL read served fewer rows than SAP counts: the result is then a part of what there is. Where a
+helper class stays after a failed delete, its name is in \`class_name\` with \`deleted: false\`.
 
 ## read-class-enhancement
 
 Answers: the code of a class enhancement (an enhancement implementation of a class: its pre-,
-post- and overwrite methods, its added attributes and methods), which ADT does not serve. Use it when
-an analysis needs that code; \`development\` and \`corpus\` list such an enhancement as a gap
-\`enhancement_unread\`.
-
-It is the worked example of the helper-class workaround: it creates a temporary class
-(the server's prefix, \`RCE_\` and 8 hex digits) implementing \`if_oo_adt_classrun\`, whose
-\`main\` finds every include of each enhancement — in \`TRDIR\`, the include named after it, padded
-with \`=\` to 30 characters and followed by \`E\`, and every include whose name continues it: \`EIMP\`
-(the method bodies), \`EM001\`, \`EM002\`, … (one per enhanced method) — reads each with
-\`READ REPORT\` and writes its lines out; activates it; runs it and takes the lines from its console
-output; and deletes the class at the end, also when a step failed — an error then says whether the
-class was deleted, and names it when it was not. The class runs as your user.
-
-Where the run's RFC destination allows \`RPY_PROGRAM_READ\` (\`mcp.rfc\`), no class is created: each
-include is read with that module (route \`rfc\`). The includes are those \`TRDIR\` lists under the \`E\`
-include's name, by the SQL read where it is served — one the module does not find is \`missing\`;
-without the SQL read the script reads \`E\` and \`EIMP\` where they are there, then \`EM001\`, \`EM002\`,
-… until the module answers that one is not there (its exception \`NOT_FOUND\`); any other failure of
-the module is an error. Given a \`class\`, its enhancements are found by the SQL read; without it,
-over RFC, by the class's where-used list (\`GetWhereUsed\`, compact \`HandlerSystem\` \`where_used\`):
-each class enhancement (\`ENHO/XH\`) it names is kept where the module finds its \`E\` include and its
-\`EIMP\` makes it a friend of the class (\`CLASS <class> DEFINITION LOCAL FRIENDS\`), as SAP writes it
-for a class enhancement — another class's enhancement that only uses the class is left out.
-
-- **\`enhancement\`**: the enhancement implementation's name; all its includes are read.
-- **\`class\`**: instead, the enhanced class: its active class enhancements (\`ENHOBJ\` with
-  \`ENHHEADER\`, tool \`CLASENH\`) are found — by SQL where the SQL read is served (\`GetSqlQuery\`,
-  compact \`HandlerGetData\`), which creates no class when there is none; else by the same \`SELECT\`
-  inside the helper class — and each is read whole.
-- Example: \`{ enhancement: 'ZMY_CLASS_ENHANCEMENT' }\`, or \`{ class: 'ZCL_MY_CLASS' }\`.
-
-It returns \`{ class?, found_by?, enhancements, absent?, note?, includes, route?, class_name?,
-deleted?, delete_failed?, incomplete? }\`:
-each include as \`{ enhancement, include, lines }\` (its lines as \`READ REPORT\` or \`RPY_PROGRAM_READ\`
-read them) or
-\`{ enhancement, include, missing }\`, in name order; \`absent\` names an enhancement with no
-include; with \`class\`, \`found_by\` says whether SQL, the where-used list or the helper class found
-the enhancements, and
-\`note\` says when the class has none; \`route\` is \`rfc\` or \`helper-class\`, as the includes were read.
-An enhancement given by name with no include is an error.
+post- and overwrite methods, its added attributes and methods). Use it when an analysis needs that
+code; \`development\` and \`corpus\` list such an enhancement as the gap \`enhancement_unread\`.
 
 ## read-version-history
 
-Answers: the version history ADT does not serve — a package, a view, a table, a message class,
-an enhancement implementation, a data element or a domain where the version tools list none — as the version directory lists it, and,
-for a program include or an enhancement implementation, one version's code, and for a data element
-or a domain, one version's definition as text. Use it when the version tools refuse the object type
-or list versions whose content SAP refuses (a data element's or a domain's).
-
-The version directory (\`VRSD\`) is read with the SQL read where it is served, and one version of a
-program include over RFC with \`SVRS_GET_VERSION_REPS_40\` where allowed: then no class is created
-(route \`sql\` or \`sql+rfc\`). Everything else runs inside a temporary class
-(the server's prefix, \`RVH_\` and 8 hex digits) implementing \`if_oo_adt_classrun\`: it creates
-the class, activates it, runs it, takes the result from its console output, and deletes the class
-at the end, also when a step failed — an error then says whether the class was deleted, and names
-it when it was not. The class runs as your user. Its \`main\`:
-
-- lists the versions with \`SVRS_GET_VERSION_DIRECTORY_46\` (0 the active one);
-- reads one version of a program include (\`REPS\`) with \`SVRS_GET_REPS_FROM_OBJECT\`;
-- reads one version of an enhancement implementation (\`ENHO\`), the active one or an older one, the
-  way SAP's own version compare does: \`CL_ENH_FACTORY=>GET_ENHANCEMENT\` with that \`versno\`, then
-  \`GET_DATA\`. A class enhancement gives its \`E\` include (declarations and hooks), built from that
-  version's data by \`CL_ENH_TOOL_CLASS=>GET_ENHINCINX_AND_EINCLUDE\`, which writes nothing; its
-  \`EIMP\` include (method bodies); and a summary of what it adds. A hook implementation gives each
-  implementation's spot, position and source. A BAdI implementation gives its spot and each
-  implementation: BAdI definition, implementing class, \`active\` and \`is_default\`, filter values. An
-  interface enhancement gives its added attributes, methods with their parameters, and events. A
-  function group enhancement gives each function module with the parameters it adds, by kind
-  (\`importing\`, \`exporting\`, \`changing\`, \`tables\`). A Web Dynpro enhancement gives its controllers
-  with their new code (\`code_body\`, line by line) and its views. These rows are read field by field
-  (RTTI): every component that is set, a table as its row count (\`<name>_count\`). Any other tool (a
-  Web Dynpro configuration enhancement) is named, with a plain statement that the script does not
-  read its content yet;
-- reads one version of a data element (\`DTED\`) with \`SVRS_GET_VERSION_DTED_40\` and of a domain
-  (\`DOMD\`) with \`SVRS_GET_VERSION_DOMD_40\` — version \`0\` the active one, read from the dictionary —
-  and writes each row of the tables they fill (\`DD04V\`, \`DD04TV\`; \`DD01V\`, \`DD01TV\`, \`DD07V\`,
-  \`DD07TV\`) field by field. Neither writes anything.
-
-- **\`name\`**: the object's name as the version directory keeps it; an enhancement implementation by
-  its own name.
-- **\`type\`**: the version object type: \`DTED\` data element, \`DOMD\` domain, \`DEVC\` package, \`VIED\`
-  view, \`TABD\` table, \`MSAD\` message class, \`MESS\` message, \`ENHO\` enhancement implementation,
-  \`REPS\` program or include source. \`DTEL\`, \`DOMA\`, \`VIEW\`, \`TABL\` and \`MSAG\` are taken for theirs.
-- **\`version\`** (optional): read that version too (\`0\` or \`'active'\`: the active one): its code for
-  \`REPS\` and \`ENHO\`, its definition for \`DTED\` and \`DOMD\`; refused for any other type.
-- Example: \`{ name: 'ZMY_CLASS_ENHANCEMENT', type: 'ENHO', version: 1 }\`, or
-  \`{ name: 'ZMY_DOMAIN', type: 'DOMA', version: 'active' }\`.
-
-It returns \`{ name, type, versions, note?, code?, enhancement?, definition?, route, class_name?,
-deleted?, delete_failed? }\` (\`route\` \`sql\`, \`sql+rfc\` or \`helper-class\`):
-
-- \`versions\`: each version's number, request, author, date and time. Where the version directory lists
-  none, it is an empty list and a \`note\` that says so, not an error; a \`version\` asked for is read also
-  then, and answered with its content or why it is missing.
-- \`code\`: a program include's lines, a class enhancement's \`E\` and \`EIMP\` includes
-  (\`{ include, version, lines }\`, or \`missing\` with the reason), or a hook implementation's
-  implementations (\`{ hook, spot, position, version, lines }\`).
-- \`enhancement\`: the enhancement's tool; for a class enhancement, its summary (\`class\`,
-  \`attributes\`, \`pre_methods\`, \`post_methods\`, \`overwrite_methods\`, \`new_methods\`, and the counts of
-  \`types\`, \`events\` and \`interfaces\`); for a hook implementation, the object it enhances and its
-  program; for a BAdI implementation \`spot\` and \`implementations\` (each with \`filter_values\`); for
-  an interface enhancement \`interface\`, \`attributes\`, \`methods\` (each with \`parameters\`), \`events\`;
-  for a function group enhancement \`function_group\` and \`functions\` (each with its parameters by
-  kind); for a Web Dynpro enhancement \`component\`, \`controllers\` (each with \`code\`) and \`views\`;
-  \`missing\` with SAP's words when the version cannot be read.
-- \`definition\`: a data element's or a domain's version as lines of text (\`{ version, lines }\`). A
-  data element: its domain, type, length, decimals and output length, the flags that are set
-  (conversion exit, value table, parameter ID, search help, change document, original language),
-  who changed it last, then its texts per language (description and the short, medium, long and
-  heading labels, each with its length). A domain: its type, length, decimals and output length,
-  conversion exit, value table and other set flags, who changed it last, its description per
-  language, then its fixed values (a value or an interval, each with its texts per language).
-  \`{ version, missing }\` says why there is none: SAP keeps no such version (\`no such version\`), the
-  object has no active form (\`no active version\`, a deleted object), or SAP stored the version
-  empty.
+Answers: the version history the version tools leave out — a package, a view, a table, a message
+class, an enhancement implementation, a data element or a domain — as the version directory lists
+it, and one version's code (a program include, an enhancement implementation) or definition (a data
+element, a domain). Use it when the version tools refuse the object type or list versions whose
+content SAP refuses.
 
 ## read-documentation
 
 Answers: object documentation and message long texts — SE61 documents such as a data element's, a
-function module's or a class's documentation, and a message's long text — which ADT does not serve. Each
-document's newest active version, line by line in SAP's ITF.
-
-With the SQL read served (the data tools on), it reads the document tables (\`DOKHL\` for the versions
-and their state, \`DOKTL\` for the lines; both reads side by side) and creates nothing. Without it, it
-calls \`DOCU_GET\` for each document inside a temporary class (the server's prefix, \`RDO_\` and 8 hex digits
-by default), runs it and deletes it at the end, also when a step failed. Either way the version is
-the newest active one (state \`A\` or \`O\`), as \`DOCU_GET\` picks it; a document with no active version
-is answered \`missing\`.
-
-- **\`documents\`** (optional): each \`{ id, object, language?, type? }\` — \`id\` the document class (\`DE\`
-  data element, \`FU\` function module, \`CL\` class, \`NA\` message long text, …), \`object\` its name as
-  SE61 keeps it, \`language\` a one-letter SAP language key, \`type\` \`E\` or \`T\`. Without a \`type\` the
-  route decides: the SQL read takes the newest active version of either type (\`E\` before \`T\` in the
-  same version), the helper class reads \`E\`, as \`DOCU_GET\` does by default — a document with a \`T\`
-  version only is found by SQL alone, so name the type where it matters.
-- **\`messages\`** (optional): message long texts, each \`{ class, number, language? }\`; read as the
-  document \`NA\` \`<class><number>\`.
-- **\`language\`** (optional): the one-letter SAP language key of every document that names none.
-- Example: \`{ language: 'E', documents: [{ id: 'DE', object: 'ZMY_DATA_ELEMENT' }], messages: [{ class: 'ZMY_MESSAGES', number: 1 }] }\`.
-
-It returns \`{ documents, route, class_name?, deleted?, delete_failed?, incomplete? }\`: each document
-as asked, in order, one asked for twice once —
-\`{ id, object, language, type, version, state?, lines }\`, each line its paragraph format (two
-characters) and its text, or \`{ id, object, language, missing }\` with the reason. A document
-whose lines may not all be there says so in its own \`incomplete\`; so does one whose newest active
-version could not be established, as where its lines came without their header (it has no \`state\`
-then). \`route\` is \`sql\` or \`helper-class\`.
+function module's or a class's documentation, and a message's long text — each document's newest
+active version, in SAP's ITF.
 
 ## read-job-logs
 
-Answers: background jobs (SM37) and their job logs, which ADT does not serve.
-
-The jobs come from the job table \`TBTCO\` — with the SQL read where it is served (no class is created
-when no job matches), else selected by the helper class itself. Each job's log is read with
-\`BAPI_XBP_JOB_JOBLOG_READ\` over RFC where allowed (route \`sql+rfc\`, no class), else with
-\`BP_JOBLOG_READ\` inside a temporary class (the server's prefix, \`RJL_\` and 8 hex digits), run
-once for all the jobs and deleted at the end, also when a step failed.
-
-- **\`jobs\`** (optional): each \`{ name, count }\`, as SM37 shows them.
-- **\`name\`** (optional): a job name, or a pattern with \`*\` (a \`_\` or a \`%\` in it is itself). Give
-  \`jobs\` or \`name\`.
-- **\`from\`**, **\`to\`** (optional): the start dates, \`YYYY-MM-DD\`.
-- **\`user\`** (optional): the user who scheduled the job.
-- **\`status\`** (optional): the status letters to keep: \`P\` scheduled, \`S\` released, \`Y\` ready, \`R\`
-  active, \`F\` finished, \`A\` cancelled.
-- Example: \`{ name: 'Z_NIGHTLY*', from: '2026-12-01', status: 'A' }\`.
-
-It returns \`{ jobs, route, class_name?, deleted?, delete_failed?, incomplete? }\`: each job \`{ name, count, status, started?,
-ended?, user, client }\` with \`log\` — each line \`{ time, type, message, text }\`, the message as
-\`ID/number\` — or \`missing\` with the reason its log was not read. A job asked for in \`jobs\` that is not
-there is \`{ name, count, missing }\`.
+Answers: background jobs (SM37) and their job logs.
 
 ## read-application-logs
 
-Answers: application logs (SLG1), which ADT does not serve — their messages are stored compressed.
-
-The headers come from the log table \`BALHDR\` — with the SQL read where it is served (no class is
-created when no log matches), else selected by the helper class itself. All their messages are read
-with one call of \`BAPI_APPLICATIONLOG_GETDETAIL\` for the whole list — over RFC where allowed (route
-\`sql+rfc\`, no class; a message the BAPI answers without text keeps its \`variables\`), else inside a temporary class
-(the server's prefix, \`RAL_\` and 8 hex digits), deleted at the end, also when a step failed. A
-message whose text the BAPI leaves empty is built from its class, number and variables.
-
-- **\`lognumbers\`** (optional): the log numbers (leading zeros may be left out).
-- **\`object\`** (optional): the log object. Give \`lognumbers\` or \`object\`.
-- **\`subobject\`**, **\`external_id\`** (optional): the subobject and the external number, each a value
-  or a pattern with \`*\` (a \`_\` or a \`%\` in it is itself).
-- **\`from\`**, **\`to\`** (optional): the log dates, \`YYYY-MM-DD\`.
-- **\`user\`** (optional): the user who wrote the log.
-- **\`language\`** (optional): the one-letter SAP language key of the message texts.
-- Example: \`{ object: 'ZMY_OBJECT', from: '2026-12-14' }\`.
-
-It returns \`{ logs, route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }\`: each log \`{ number, object, subobject,
-external_id, time, user, transaction, program, message_count }\` with its \`messages\` in order, each
-\`{ type, message, text }\`, and \`unread\` when fewer came than its header counts; a log asked for in
-\`lognumbers\` that is not there is \`{ number, missing }\`. A refusal of the BAPI is in \`detail_refused\`,
-beside the logs that came.
+Answers: application logs (SLG1) with their messages, which SAP stores compressed.
 
 ## read-field-catalog
 
-Answers: what the resolved field list of a table, a structure or a database view does not state —
-each field's offset, domain, check table, internal type and lengths, conversion exit, labels and
-fixed values — added to that list.
-
-The field list comes from \`GetDdicFields\` (compact: \`HandlerGet\` part \`fields\`) where it is served,
-one read per object side by side with the helper class. The rest comes from \`DDIF_FIELDINFO_GET\`
-with \`DO_NOT_WRITE = 'X'\` (so it writes nothing), a field's fixed values from a second call for that
-field, inside a temporary class (the server's prefix, \`RFD_\` and 8 hex digits), deleted at the
-end, also when a step failed. An object whose list is not read gets the catalog's own facts, and one
-whose catalog SAP refuses keeps its list; \`unread\` names the half that is not there, and why.
-
-- **\`objects\`**: the tables, structures or database views.
-- **\`language\`** (optional): the one-letter SAP language key of the labels and fixed value texts.
-- Example: \`{ objects: ['ZMY_TABLE', 'ZMY_STRUCTURE'] }\`.
-
-It returns \`{ objects, class_name, deleted, delete_failed? }\`: each object \`{ name, object_type?,
-description?, unread?, fields, includes? }\`, a field with the list's facts (\`key\`, \`data_element\`, \`type\`, \`length\`,
-\`decimals\`, \`include\`, \`level\`, \`text\`) and the catalog's (\`position\`, \`offset\`, \`domain\`,
-\`check_table\`, \`internal_type\`, \`internal_length\`, \`output_length\`, \`reference\`, \`conversion_exit\`,
-\`lowercase\`, \`labels\` short, medium, long and heading, \`fixed_values\` each \`{ low, high?, text }\`,
-or \`fixed_values_unread\` with the reason they were not read); or \`{ name, missing, unread? }\`.
+Answers: what the resolved field list of a table, a structure or a database view leaves out — each
+field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed
+values — added to that list.
 
 ## read-transport-keys
 
 Answers: the table keys of transport requests (\`E071K\`) — which entries of a table, a view or a
-customizing object a request carries — which ADT does not serve: the transport tools name such an entry,
-never its keys. A request is read with its tasks.
-
-With the SQL read served it reads the request tables (\`E070\`, \`E071K\`; both reads side by side) and
-creates nothing. Without it, the same two SELECTs run inside a temporary class
-(the server's prefix, \`RTK_\` and 8 hex digits), deleted at the end, also when a step failed.
-
-- **\`requests\`**: the transport requests or tasks.
-- Example: \`{ requests: ['<request>'] }\`.
-
-It returns \`{ requests, route, class_name?, deleted?, delete_failed?, incomplete? }\`: each request as
-asked, \`{ request, keys, incomplete? }\` (\`incomplete\`: not all of its keys may be
-there, or the request itself was not among the rows read),
-each key \`{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }\`
-(\`task\` names the task it sits in, \`key\` is the table key, \`*\` a generic one), or
-\`{ request, missing }\` where it is not in the system.
+customizing object a request carries; the transport tools name such an entry, and this script gives
+its keys. A request is read with its tasks.
 
 ## read-sapscript-texts
 
 Answers: SAPscript texts — standard texts (SO10) and the long texts of documents and master data —
-which ADT does not serve: their lines are stored compressed.
-
-Each text's lines are read with \`RFC_READ_TEXT\` over RFC where allowed (route \`rfc\` or \`sql+rfc\`,
-no class; no title or change then), else with \`READ_TEXT\`, its header too, inside a temporary class
-(the server's prefix, \`RST_\` and 8 hex digits), deleted at the end, also when a step failed. A
-text named with a \`*\` pattern, or without its language, is first looked up in the text headers
-(\`STXH\`) with the SQL read where it is served (no class is created when none matches), else by the
-helper class itself.
-
-- **\`texts\`**: each \`{ object, name, id, language? }\` — the text object (\`TEXT\` for a standard
-  text), the text name (a \`*\` pattern finds every matching one; a \`_\` or a \`%\` in it is itself), the text ID (\`ST\` for a standard
-  text) and a one-letter SAP language key (absent: every language).
-- Example: \`{ texts: [{ object: 'TEXT', name: 'ZMY_TEXT*', id: 'ST', language: 'E' }] }\`.
-
-It returns \`{ texts, route, class_name?, deleted?, delete_failed?, incomplete? }\`: each text \`{ object, name, id, language,
-title?, changed_by?, changed_on?, lines }\`, each line its paragraph format (two characters) and its
-text; or, for a text asked for by its full key, \`{ …, missing }\`.
+whose lines SAP stores compressed.
 
 ## read-screens
 
 Answers: the screens (dynpros) of programs — their list, titles and field texts, their header,
-containers, fields and flow logic — which ADT does not serve.
-
-The list (\`D020S\`), the titles (\`D020T\`) and the field texts (\`D021T\`), in every language, are read
-with the SQL read where it is served, side by side, and create nothing. The header, the containers,
-the fields and the flow logic come from \`RPY_DYNPRO_READ\`, which takes no RFC call, so it runs for
-each screen inside a temporary class (the server's prefix, \`RSC_\` and 8 hex digits), deleted at the
-end, also when a step failed. Without \`--allow-temporary-objects\` the list, titles and field texts
-are answered and \`gaps\` names the parameter the rest needs; without the SQL read the helper class
-selects the three tables itself; without either, the script says what it lacks and creates nothing.
-
-- **\`programs\`**: the programs whose screens are read — a report, a module pool, or a function
-  group's main program (\`SAPL\` and the group's name).
-- **\`screens\`** (optional): the screen numbers to read of each program; absent, every screen.
-- Example: \`{ programs: ['ZMY_MODULE_POOL'], screens: ['0100'] }\`.
-
-It returns \`{ screens, absent?, gaps?, route, class_name?, deleted?, delete_failed?, incomplete? }\`:
-each screen \`{ program, screen, type, titles, field_texts, header?, containers?, fields?,
-flow_logic?, params?, unread? }\` — \`type\` from \`D020S\`, else from the header (\`N\` normal, \`M\` modal dialog box, \`I\`
-subscreen, \`S\` selection screen); \`titles\` by language, \`{ E: … }\`; \`field_texts\` by element and
-language, \`{ ELEMENT: { E: … } }\`; \`header\`, \`containers\`, \`fields\` and \`params\` with SAP's
-component names in lower case, as the module gives them, their texts in the logon language;
-\`flow_logic\` its source lines; \`unread\` why the module did not read that screen. \`absent\` names
-each program, or program and screen number, asked for with no screen found.
+containers, fields and flow logic.
 
 ## read-modifications
 
 Answers: SAP's log of modifications (\`SMODILOG\`) — which objects are changed, in which part, by
-whom and by which request — which ADT does not serve. The analysis scripts find a modification by
-the marks in its source and by the requests of a development; this log also holds a change made
-without the Modification Assistant, which leaves no mark in the source, a change outside the code
-(a screen, a table, a message), and one whose request is not known.
-
-It reads the log with the SQL read where it is served (\`--enable-data-tools\`); without it, it says
-so and reads nothing. It creates nothing. Corrections of SAP notes (operation \`NOTE\`) are no
-development's modification: they are counted apart, per object and in all.
-
-- **\`objects\`**: the changed objects, each a name in the object directory; a program also finds
-  the changes logged for its includes (\`MAIN_PROG\`).
-- **\`packages\`**: instead, the packages whose objects are read (the log joined with \`TADIR\`).
-- **\`requests\`**: instead, transport requests or tasks; a task is read as its request, as the log
-  names the request.
-- Example: \`{ objects: ['SAPMV45A'] }\`, or \`{ requests: ['<request>'] }\`.
-
-It returns \`{ objects, absent?, note_corrections, without_request, incomplete? }\`: each object
-\`{ object_type, object, changes, note_corrections }\`, each change \`{ part_type, part, element_type?,
-element?, operation, main_program?, include?, user, date, time, request?, attributes? }\` by date
-and time — \`part_type\` and \`part\` the part changed (\`REPS\` an include, \`METH\` a method, \`DYNP\` a
-screen …), \`element_type\` and \`element\` what in it (\`PU\` a form, \`MODL\` a module of a screen's
-flow logic …), \`operation\` as SAP logs it (\`MOD\` a change made with the Modification Assistant,
-\`ALL\` the whole part, \`NEW\`, \`IMP\` …), \`attributes\` the log's other columns that hold a value, in
-lower case (\`prot_only\` \`X\`: only logged, without upgrade support). Measured on premise on a user
-exit include changed without the Modification Assistant: \`ALL\` with \`prot_only\` \`X\`, and no mark in
-its source. \`request\` is absent where the log holds none, and \`without_request\` counts those
-changes. \`absent\` names each object, package or request asked for with no row in the log.
+whom and by which request. The analysis scripts find a modification by the marks in its source and by
+the requests of a development; this log also holds a change made outside the Modification
+Assistant, which leaves the source unmarked, a change outside the code (a screen, a table, a
+message), and one whose request is unknown.
 `,
   },
 ];

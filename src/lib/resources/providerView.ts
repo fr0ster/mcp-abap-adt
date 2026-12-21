@@ -16,6 +16,10 @@ import {
   registeredFields,
   type ToolFields,
 } from '../schemaFields.js';
+import {
+  type TemporaryObjectsStatus,
+  temporaryObjectsStatus,
+} from '../scriptRuns/temporaryObjects.js';
 import type { AbapSystemKind } from '../systemKind.js';
 import { TOOL_SEARCH_META_KEY } from '../toolSearch/index.js';
 import { READ_RESOURCE } from './group.js';
@@ -201,6 +205,14 @@ export interface ProviderView {
    * library script that needs RFC (`@rfc`) is then not listed.
    */
   readonly rfc: RfcView | undefined;
+  /**
+   * What a script run may create here (`--allow-temporary-objects`, never
+   * on ABAP Cloud): a class in the server's package under its prefix,
+   * deleted at the end of the run — what `mcp.temporaryObjects` tells a
+   * script. The tools alone cannot tell it: the set `rw` serves the class
+   * tools without the permission.
+   */
+  readonly temporaryObjects: TemporaryObjectsStatus;
 }
 
 /** What `providerViewOf` builds a view from. */
@@ -226,6 +238,8 @@ export interface ProviderViewInput {
   readonly codeRuns: boolean;
   /** What a script reaches with `mcp.rfcCall`; absent, `undefined`. */
   readonly rfc?: RfcView | undefined;
+  /** Whether a script run may create temporary objects (`temporaryObjectsServed`); absent, not. */
+  readonly temporaryObjects?: boolean | undefined;
 }
 
 /**
@@ -266,6 +280,7 @@ export function providerViewOf(input: ProviderViewInput): ProviderView {
     systemKind: input.systemKind,
     codeRuns: input.codeRuns,
     rfc: input.rfc,
+    temporaryObjects: temporaryObjectsStatus(input.temporaryObjects === true),
   });
 }
 

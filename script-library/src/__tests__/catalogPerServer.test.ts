@@ -1,0 +1,412 @@
+/**
+ * Every library catalog fits one answer, and what it says of a script is
+ * what a run does on this server (owner, 2026-12-21): a catalog is at most
+ * `CATALOG_BUDGET` bytes under every view; a script that declares its
+ * routes (`@route`) gets a Here line naming only the routes this server
+ * gives, whether a run only reads or creates a temporary class, or, with
+ * none given, what the server would have to give. The words written for it
+ * keep the served-word rules of the tool descriptions
+ * (`descriptionRules.ts`): a purpose by `purposeFaults`, a Here line by
+ * `noteFaults`, every word free of negation.
+ *
+ * Runs in the unit suite: real server instances over the SDK's in-memory
+ * transport; nothing leaves the process.
+ */
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import {
+  type ProviderView,
+  providerViewOf,
+  type RfcView,
+} from '@mcp-abap-adt/lib/embeddable';
+import { fullReadOnlyToolSet, fullToolSet } from '@mcp-abap-adt/lib/tool-set';
+import {
+  negationsIn,
+  noteFaults,
+  purposeFaults,
+} from '../../../src/__tests__/unit/descriptions/descriptionRules';
+import {
+  parseHeader,
+  parseUse,
+  scriptLibraryProvider,
+  shippedLibrary,
+} from '../index';
+import { SHIPPED_USE_TEXTS } from '../shipped';
+import {
+  clientFor,
+  compactReadOnlySet,
+  compactSet,
+  type Served,
+  viewOf,
+} from './stand';
+
+/**
+ * The most bytes a catalog's text may hold. Measured in the bench's
+ * Claude Code runs (2026-12-21): the largest tool answer kept inline held
+ * 47,621 bytes, the smallest saved to a file instead 49.8 KB — the client
+ * cuts at about 50,000 characters and shows a 2 KB preview. Two thirds of
+ * the largest kept leaves room for the answer's JSON escaping, its wrapper
+ * and a group's growth.
+ */
+const CATALOG_BUDGET = 32_000;
+
+/** Every function module a shipped script may call over RFC. */
+const ALL_MODULES = [
+  'RPY_PROGRAM_READ',
+  'BAPI_APPLICATIONLOG_GETDETAIL',
+  'BAPI_XBP_JOB_JOBLOG_READ',
+  'RFC_READ_TEXT',
+  'SVRS_GET_VERSION_REPS_40',
+];
+
+const library = scriptLibraryProvider();
+
+/** `view` with its RFC part replaced: a host states an RFC destination with its allow list. */
+function withRfc(view: ProviderView, rfc: RfcView | undefined): ProviderView {
+  return providerViewOf({
+    setKind: view.setKind,
+    registered: {
+      model: [...view.modelTools.values()],
+      script: [...view.scriptTools.values()],
+    },
+    may: view.may,
+    ceiling: view.ceiling,
+    sessionKeys: view.sessionKeys,
+    nestingDepth: view.nestingDepth,
+    systemKind: view.systemKind,
+    codeRuns: view.codeRuns,
+    temporaryObjects: view.temporaryObjects.allowed,
+    ...(rfc === undefined ? {} : { rfc }),
+  });
+}
+
+/** The RFC part of an RFC destination whose allow list holds `modules`. */
+function rfcOf(modules: readonly string[]): RfcView {
+  return { connected: true, modules: new Set(modules) };
+}
+
+/** The text of `uri` under `view`, which must be served. */
+function textOf(uri: string, view: ProviderView): string {
+  const read = library.read(uri, view);
+  assert.ok(read !== undefined, `${uri} is served`);
+  assert.ok('text' in read);
+  return read.text;
+}
+
+/** The block of script `name` in a catalog: from its heading to the next. */
+function blockOf(text: string, name: string): string {
+  const start = text.indexOf(`\n## ${name}\n`);
+  assert.ok(start !== -1, `${name} is in the catalog`);
+  const next = text.indexOf('\n## ', start + 1);
+  return text.slice(start, next === -1 ? undefined : next);
+}
+
+/** The Here line of a block; `undefined` where it has none. */
+function hereOf(block: string): string | undefined {
+  return block
+    .split('\n')
+    .find((line) => line.startsWith('- Here ') || line.startsWith('- Runs '));
+}
+
+const WORKAROUND = 'mcp-abap://library/workaround';
+const ANALYSIS = 'mcp-abap://library/analysis';
+
+/** The views every catalog is measured under: both families, ro and rw, data tools, RFC, temporary objects. */
+async function everyView(): Promise<
+  readonly { readonly label: string; readonly view: ProviderView }[]
+> {
+  const sets = [
+    ['core rw', fullToolSet],
+    ['core ro', fullReadOnlyToolSet],
+    ['compact rw', compactSet],
+    ['compact ro', compactReadOnlySet],
+  ] as const;
+  const views: { label: string; view: ProviderView }[] = [];
+  for (const [name, set] of sets) {
+    for (const dataTools of [false, true]) {
+      for (const temporaryObjects of [false, true]) {
+        const served: Served = {
+          set,
+          dataTools,
+          temporaryObjects,
+          library,
+          nestingDepth: 2,
+          rfcModules: ALL_MODULES,
+        };
+        const view = await viewOf(served);
+        for (const [rfcName, rfc] of [
+          ['no RFC', undefined],
+          ['RFC with every module', rfcOf(ALL_MODULES)],
+        ] as const) {
+          views.push({
+            label: `${name}, data tools ${dataTools}, temporary objects ${temporaryObjects}, ${rfcName}`,
+            view: withRfc(view, rfc),
+          });
+        }
+      }
+    }
+  }
+  return views;
+}
+
+describe('every library catalog fits one answer', () => {
+  it(`holds at most ${CATALOG_BUDGET} bytes under every view, every group`, async () => {
+    const sizes = new Map<string, number>();
+    for (const { label, view } of await everyView()) {
+      for (const entry of library.list(view)) {
+        if (entry.kind !== 'catalog') continue;
+        const bytes = Buffer.byteLength(textOf(entry.uri, view), 'utf8');
+        sizes.set(entry.uri, Math.max(sizes.get(entry.uri) ?? 0, bytes));
+        assert.ok(
+          bytes <= CATALOG_BUDGET,
+          `${entry.uri} under ${label}: ${bytes} bytes, over ${CATALOG_BUDGET}`,
+        );
+      }
+    }
+    // Both groups with scripts are measured.
+    assert.deepEqual([...sizes.keys()].sort(), [ANALYSIS, WORKAROUND]);
+  });
+
+  it('gives each script its purpose, args, run and where its header is read whole', async () => {
+    const view = await viewOf({ set: compactSet, dataTools: true, library });
+    const block = blockOf(textOf(WORKAROUND, view), 'read-class-enhancement');
+    assert.ok(
+      block.includes(
+        '\nReads the code of class enhancements, every include of each, by enhancement or by the class they enhance.\n',
+      ),
+      block,
+    );
+    assert.ok(
+      block.includes(
+        '\n- Args: enhancement?: string (with enhancement), class?: string (with class); give enhancement, or class\n',
+      ),
+      block,
+    );
+    assert.ok(
+      block.includes(
+        "\n- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-class-enhancement.js', args: { enhancement } })`\n",
+      ),
+      block,
+    );
+    assert.ok(
+      block.includes(
+        "\n- In full: `FindScript({ query: 'read-class-enhancement' })`",
+      ),
+      block,
+    );
+    // The long words of the header and the calls stay out of the catalog.
+    for (const gone of [
+      '- Interface:',
+      '- What it does:',
+      '- Calls:',
+      '- Also calls',
+    ]) {
+      assert.ok(!block.includes(gone), `${gone} stays out: ${block}`);
+    }
+  });
+});
+
+describe('what a run of a script does on this server', () => {
+  it('names the RFC route alone where the allow list holds its module: it only reads', async () => {
+    for (const set of [compactSet, fullToolSet]) {
+      const view = withRfc(
+        await viewOf({ set, dataTools: true, library }),
+        rfcOf(['RPY_PROGRAM_READ']),
+      );
+      const here = hereOf(
+        blockOf(textOf(WORKAROUND, view), 'read-class-enhancement'),
+      );
+      assert.equal(
+        here,
+        '- Here it reads only, over RFC with RPY_PROGRAM_READ.',
+      );
+    }
+  });
+
+  it('names the temporary class where the server allows temporary objects: in $TMP, deleted at the end', async () => {
+    const view = await viewOf({
+      set: compactReadOnlySet,
+      dataTools: true,
+      temporaryObjects: true,
+      library,
+    });
+    assert.equal(
+      hereOf(blockOf(textOf(WORKAROUND, view), 'read-class-enhancement')),
+      '- Here it creates a temporary class in $TMP under the prefix ZCL_TMP_, runs it to read, and deletes it at the end.',
+    );
+    // With the SQL read the documentation is read by SQL: the later route never runs.
+    assert.equal(
+      hereOf(blockOf(textOf(WORKAROUND, view), 'read-documentation')),
+      '- Here it reads only, with HandlerGetData.',
+    );
+  });
+
+  it('keeps the temporary class out on the set rw without the permission, though its tools are served', async () => {
+    const view = await viewOf({ set: compactSet, dataTools: true, library });
+    assert.ok(view.scriptTools.has('HandlerCreate'));
+    assert.equal(view.temporaryObjects.allowed, false);
+    assert.equal(
+      hereOf(blockOf(textOf(WORKAROUND, view), 'read-class-enhancement')),
+      '- Runs here once the server gives one of these: RPY_PROGRAM_READ allowed over the RFC destination; or temporary objects (--allow-temporary-objects).',
+    );
+  });
+
+  it('names, for a route of one case, that case first and the rest after', async () => {
+    const view = withRfc(
+      await viewOf({ set: compactSet, dataTools: true, library }),
+      rfcOf(['RFC_READ_TEXT']),
+    );
+    assert.equal(
+      hereOf(blockOf(textOf(WORKAROUND, view), 'read-sapscript-texts')),
+      '- Here for texts named by their whole key, language included, it reads only, over RFC with RFC_READ_TEXT; else it reads only, with HandlerGetData and over RFC with RFC_READ_TEXT.',
+    );
+    const versions = await viewOf({
+      set: fullToolSet,
+      dataTools: true,
+      library,
+    });
+    assert.equal(
+      hereOf(blockOf(textOf(WORKAROUND, versions), 'read-version-history')),
+      '- Here for the version directory alone, it reads only, with GetSqlQuery; other cases need one of these: temporary objects (--allow-temporary-objects).',
+    );
+  });
+
+  it('answers the same words in FindScript, beside the args in words for one script', async () => {
+    const view = withRfc(
+      await viewOf({ set: compactSet, dataTools: true, library }),
+      rfcOf(['RPY_PROGRAM_READ']),
+    );
+    const found = library
+      .scriptInterfaces?.(view)
+      .find((each) => each.uri.endsWith('/read-class-enhancement.js'));
+    assert.equal(
+      found?.here,
+      'Here it reads only, over RFC with RPY_PROGRAM_READ.',
+    );
+    // An untagged script claims nothing.
+    const corpus = library
+      .scriptInterfaces?.(view)
+      .find((each) => each.uri.endsWith('/corpus.js'));
+    assert.ok(corpus !== undefined && corpus.here === undefined);
+  });
+
+  it("FindScript, by the script's name, answers what a run does here", async () => {
+    const { client } = await clientFor({
+      set: compactReadOnlySet,
+      dataTools: true,
+      temporaryObjects: true,
+      library,
+    });
+    try {
+      const answer = await client.call('FindScript', {
+        query: 'read-class-enhancement',
+      });
+      assert.equal(answer.isError, false, JSON.stringify(answer.payload));
+      const scripts = Reflect.get(Object(answer.payload), 'scripts');
+      assert.ok(Array.isArray(scripts) && scripts.length === 1);
+      assert.equal(
+        Reflect.get(Object(scripts[0]), 'here'),
+        'Here it creates a temporary class in $TMP under the prefix ZCL_TMP_, runs it to read, and deletes it at the end.',
+      );
+    } finally {
+      await client.close();
+    }
+  });
+
+  it('lists read-modifications only where the SQL read is served to scripts', async () => {
+    const names = (view: ProviderView) =>
+      (library.scriptInterfaces?.(view) ?? []).map((each) => each.uri);
+    const uri = 'mcp-abap://library/workaround/read-modifications.js';
+    assert.ok(!names(await viewOf({ set: compactSet, library })).includes(uri));
+    assert.ok(
+      names(
+        await viewOf({ set: compactSet, dataTools: true, library }),
+      ).includes(uri),
+    );
+  });
+});
+
+describe('the words written for the catalog keep the served-word rules', () => {
+  it('every shipped purpose: one sentence of at most 160 characters, a verb first, no form word, no negation', () => {
+    const { scripts } = shippedLibrary();
+    for (const script of scripts) {
+      const purpose = script.header.purpose;
+      assert.ok(
+        purpose !== undefined,
+        `${script.set}/${script.name} has a purpose`,
+      );
+      assert.deepEqual(
+        purposeFaults(purpose),
+        [],
+        `${script.name}: ${purpose}`,
+      );
+      assert.deepEqual(negationsIn(purpose), [], `${script.name}: ${purpose}`);
+    }
+  });
+
+  it('every Here line under every view: no form word, no negation; every route case too', async () => {
+    for (const { label, view } of await everyView()) {
+      for (const entry of library.list(view)) {
+        if (entry.kind !== 'catalog') continue;
+        for (const line of textOf(entry.uri, view).split('\n')) {
+          const here = hereOf(line);
+          if (here === undefined) continue;
+          assert.deepEqual(noteFaults(here, 'long'), [], `${label}: ${here}`);
+          assert.deepEqual(negationsIn(here), [], `${label}: ${here}`);
+        }
+      }
+    }
+  });
+
+  it('every workaround script declares its routes; the words of the use texts carry no negation', () => {
+    const { scripts } = shippedLibrary();
+    for (const script of scripts) {
+      if (script.group !== 'workaround') continue;
+      assert.ok(
+        script.header.routes.length > 0,
+        `${script.name} declares routes`,
+      );
+    }
+    for (const { group, text } of SHIPPED_USE_TEXTS) {
+      const use = parseUse(text);
+      const written = [
+        ...(group === 'workaround' ? [use.intro] : []),
+        ...use.sections
+          .filter((section) => section.scripts.length === 1)
+          .map((section) => section.text),
+      ];
+      for (const words of written) {
+        assert.deepEqual(negationsIn(words), [], `${group}: ${words}`);
+        assert.ok(
+          !words.toLowerCase().includes('returns'),
+          `${group}: ${words}`,
+        );
+      }
+    }
+  });
+
+  it('a script that declares no route gets no Here line', async () => {
+    const code = [
+      '/**',
+      ' * @script plain',
+      ' * @description Reads a class. Stores nothing.',
+      ' * @input {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}',
+      ' * @purpose Reads a class.',
+      ' * @calls HandlerGet',
+      ' * @set compact',
+      ' * @group gp',
+      ' */',
+      "await mcp.call('HandlerGet', {});",
+    ].join('\n');
+    const header = parseHeader(code);
+    assert.ok(!('problems' in header), JSON.stringify(header));
+    const own = scriptLibraryProvider({
+      scripts: [{ group: 'gp', set: 'compact', name: 'plain', header, code }],
+      useTexts: {},
+    });
+    const view = await viewOf({ set: compactSet, library: own });
+    const read = own.read('mcp-abap://library/gp', view);
+    assert.ok(read !== undefined && 'text' in read);
+    assert.equal(hereOf(blockOf(read.text, 'plain')), undefined);
+  });
+});

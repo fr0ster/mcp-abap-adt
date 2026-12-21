@@ -5,7 +5,7 @@
  * not known; stores the uses and the record of its runs in session resources.
  * @input {
  *   "type": "object",
- *   "description": "Give root for a change assessment or targets to list their direct users only.",
+ *   "description": "Give root for a change assessment or targets to list their direct users only. With root it runs corpus on the object, then impact on its index; read first what the answer names first — the overview of the uses, or the uses of the one object —, then use excerpt on the index for evidence. With targets it runs impact directly with depth 1: each use is a row with its include, line and line of code where its place is known; a use lacking a place (a use outside code, a line SAP left out) has the user alone, and the gaps say which lines are missing. Where impact fails, the corpus URIs stand with failed and gaps, as explain-development has them.",
  *   "properties": {
  *     "root": {
  *       "type": "object",
@@ -112,6 +112,7 @@
  *     "next"
  *   ]
  * }
+ * @purpose Assesses a change to an object: who uses it, inside its development and outside, from a corpus and its reverse dependency graph.
  * @calls RunScript
  * @calls ReadResource
  * @calls WriteResource

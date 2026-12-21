@@ -5,7 +5,7 @@
  * the corpus, both graphs and the record of its runs in session resources.
  * @input {
  *   "type": "object",
- *   "description": "Give one scope: a root for a report, class or function module, packages for development documentation, or a transport for its object inventory. Runs corpus and both graphs. The result names an excerpt run with its index filled in.",
+ *   "description": "Give one scope: a root for a report, class or function module, packages for development documentation, or a transport for its object inventory. Runs corpus and both graphs. The result names an excerpt run with its index filled in. With packages the script runs development and passes its inventory to corpus; a transport goes to corpus directly. A run that fails leaves the others' results standing: failed names it, and next has the step that runs it again.",
  *   "properties": {
  *     "root": {
  *       "type": "object",
@@ -121,6 +121,7 @@
  *     "next"
  *   ]
  * }
+ * @purpose Explains an object, packages or a transport in one run: what it is, what it consists of and uses, and what is unknown.
  * @calls RunScript
  * @calls ReadResource
  * @calls WriteResource

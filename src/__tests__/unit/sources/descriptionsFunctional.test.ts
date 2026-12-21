@@ -26,56 +26,7 @@ import {
   servedCatalog,
   TRANSPORTS,
 } from '../descriptions/catalog';
-
-const FORBIDDEN: ReadonlySet<string> = new Set([
-  'not',
-  'no',
-  'never',
-  'nothing',
-  'none',
-  'neither',
-  'nor',
-  'without',
-  'cannot',
-  "can't",
-  "doesn't",
-  "don't",
-  "isn't",
-  "won't",
-  'instead',
-  'formerly',
-  'deprecated',
-  'removed',
-  'replaces',
-  'migrate',
-]);
-
-/** A letter of any script, or an apostrophe (straight or typographic). */
-function isWordCharacter(character: string): boolean {
-  if (character === "'" || character === '’') return true;
-  return character.toLowerCase() !== character.toUpperCase();
-}
-
-/** The description's word tokens, lower-cased, typographic apostrophes straightened. */
-function wordsOf(text: string): string[] {
-  const words: string[] = [];
-  let current = '';
-  for (const character of text) {
-    if (isWordCharacter(character)) {
-      current += character === '’' ? "'" : character;
-      continue;
-    }
-    if (current !== '') words.push(current.toLowerCase());
-    current = '';
-  }
-  if (current !== '') words.push(current.toLowerCase());
-  return words;
-}
-
-/** A listed word, or any contracted negation (a token ending in n't). */
-function isNegation(word: string): boolean {
-  return FORBIDDEN.has(word) || word.endsWith("n't");
-}
+import { isNegation, wordsOf } from '../descriptions/descriptionRules';
 
 /**
  * The tools that change a repository object (source, metadata, transports):

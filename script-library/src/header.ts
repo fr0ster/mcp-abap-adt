@@ -25,6 +25,19 @@
  *                                       mcp.rfcCall; `[MODULE]` marks one it
  *                                       calls only where allowed, with
  *                                       another path elsewhere)
+ *  * @purpose <one sentence>          (what it does, for the catalog: at
+ *                                       most 160 characters, opening with
+ *                                       a verb, ending with a full stop)
+ *  * @route <name>: <means>, …[; when <words>]
+ *                                      (one per way it can take, in its
+ *                                       order of preference; <name> the
+ *                                       route its answer names; a means is
+ *                                       `tool <Tool>` served to scripts,
+ *                                       `rfc <MODULE>` on the RFC allow
+ *                                       list, or `temporary-class`: a
+ *                                       temporary class it creates and
+ *                                       deletes at the end; `when` the
+ *                                       case the route alone serves)
  *  * @kind onprem|cloud                 (listed on that system kind only)
  *  * @set core|compact
  *  * @group <group>
@@ -43,6 +56,22 @@ import {
 export interface LibraryCall {
   readonly tool: string;
   readonly value?: string;
+}
+
+/** What a route needs of the server: a tool, a function module, or the permission to create a temporary class. */
+export type RouteMeans =
+  | { readonly kind: 'tool'; readonly tool: string }
+  | { readonly kind: 'rfc'; readonly module: string }
+  | { readonly kind: 'temporary-class' };
+
+/** One way a script can take (`@route`): its name, what it needs, the case it alone serves. */
+export interface LibraryRoute {
+  /** The route its answer names (`route`). */
+  readonly name: string;
+  /** Every means the route needs, all of them given. */
+  readonly needs: readonly RouteMeans[];
+  /** The case the route alone serves, in words; absent, every case. */
+  readonly when?: string;
 }
 
 /** What a library script's header declares. */
@@ -78,6 +107,14 @@ export interface LibraryHeader {
    * does without elsewhere; the catalog does not hide the script for it.
    */
   readonly rfcWhenAllowed: readonly string[];
+  /** What it does in one sentence (`@purpose`); absent where the header gives none. */
+  readonly purpose?: string;
+  /**
+   * The ways it can take (`@route`), in its order of preference: it takes
+   * the first whose means the server gives. Empty where the header declares
+   * one way alone and that way only reads.
+   */
+  readonly routes: readonly LibraryRoute[];
   /** The one system kind the script is listed on; absent, any. */
   readonly kind?: AbapSystemKind;
   readonly set: 'core' | 'compact';
@@ -134,12 +171,107 @@ function isKind(text: string): boolean {
   );
 }
 
+/** The longest `@purpose`, in characters. */
+export const PURPOSE_MOST = 160;
+
+/** Whether `word` reads as a verb opening a sentence: a capital, then letters, ending in s. */
+function isOpeningVerb(word: string): boolean {
+  const first = word.charAt(0);
+  return (
+    word.length > 2 &&
+    first >= 'A' &&
+    first <= 'Z' &&
+    word.endsWith('s') &&
+    [...word.slice(1)].every(
+      (character) => character >= 'a' && character <= 'z',
+    )
+  );
+}
+
+/** What is wrong with a `@purpose`'s text; none for a good one. */
+function purposeProblems(text: string): string[] {
+  const problems: string[] = [];
+  if (text.length > PURPOSE_MOST) {
+    problems.push(`@purpose is longer than ${PURPOSE_MOST} characters`);
+  }
+  const space = text.indexOf(' ');
+  if (!isOpeningVerb(space === -1 ? text : text.slice(0, space))) {
+    problems.push('@purpose opens with a verb');
+  }
+  const body = text.slice(0, -1);
+  if (
+    !text.endsWith('.') ||
+    body.includes('. ') ||
+    body.includes('? ') ||
+    body.includes('! ')
+  ) {
+    problems.push('@purpose is one sentence ending with a full stop');
+  }
+  return problems;
+}
+
+/** The tools that create and delete a class, by family: what `temporary-class` needs declared. */
+const CLASS_TOOLS = {
+  core: ['CreateClass', 'DeleteClass'],
+  compact: ['HandlerCreate', 'HandlerDelete'],
+} as const;
+
+/** The route name's characters: lower-case letters, `-` and `+`, in non-empty runs. */
+function isRouteName(text: string): boolean {
+  return (
+    text !== '' &&
+    [...text].every(
+      (character) =>
+        (character >= 'a' && character <= 'z') ||
+        character === '-' ||
+        character === '+',
+    )
+  );
+}
+
+/** One means of a route as written, or `undefined` where it is none. */
+function meansOf(text: string): RouteMeans | undefined {
+  if (text === 'temporary-class') return { kind: 'temporary-class' };
+  const space = text.indexOf(' ');
+  if (space === -1) return undefined;
+  const word = text.slice(0, space);
+  const name = text.slice(space + 1);
+  if (name === '' || name.includes(' ')) return undefined;
+  if (word === 'tool') return { kind: 'tool', tool: name };
+  if (word === 'rfc') return { kind: 'rfc', module: name };
+  return undefined;
+}
+
+/** A `@route`'s text read: `<name>: <means>, …[; when <words>]`; `undefined` where it is not that. */
+function routeOf(text: string): LibraryRoute | undefined {
+  const colon = text.indexOf(':');
+  if (colon === -1) return undefined;
+  const name = text.slice(0, colon).trim();
+  const rest = text.slice(colon + 1);
+  const at = rest.indexOf(';');
+  const needsText = at === -1 ? rest : rest.slice(0, at);
+  const whenText = at === -1 ? undefined : rest.slice(at + 1).trim();
+  if (!isRouteName(name)) return undefined;
+  const needs: RouteMeans[] = [];
+  for (const part of needsText.split(',')) {
+    const means = meansOf(part.trim());
+    if (means === undefined) return undefined;
+    needs.push(means);
+  }
+  if (whenText === undefined) return { name, needs };
+  if (!whenText.startsWith('when ')) return undefined;
+  const when = whenText.slice('when '.length).trim();
+  return when === '' ? undefined : { name, needs, when };
+}
+
 /**
  * The header of `code`, or what is wrong with it: the typed header's
  * problems (none at all is `no typed header (@script)`), no `@calls` but
  * `[tool]` ones or a `[]`, a `@calls` with more than a tool and one value,
  * a `@runs` that is not `<group>/<name>`, a `@stores` that names no kind, a
- * `@kind` other than `onprem` or
+ * `@purpose` longer than `PURPOSE_MOST`, with no verb first or of more than
+ * one sentence, a `@route` of another form, given twice or needing what
+ * `@calls` / `@rfc` leave undeclared, a `@kind` other than `onprem` or
  * `cloud`, a `@set` other than `core` or `compact`, no `@group`. A single
  * tag given twice keeps its first.
  */
@@ -210,6 +342,44 @@ export function parseHeader(
   if (set === undefined) problems.push('@set must be core or compact');
   const group = first('group');
   if (group === '') problems.push('@group is missing');
+  const purposeText = first('purpose');
+  if (purposeText !== '') problems.push(...purposeProblems(purposeText));
+  const declaredTools = [...calls.map((call) => call.tool), ...callsWhenServed];
+  const declaredModules = [...rfc.required, ...rfc.optional];
+  const routes: LibraryRoute[] = [];
+  for (const tag of script.tags) {
+    if (tag.name !== 'route') continue;
+    const route = routeOf(tag.text);
+    if (route === undefined) {
+      problems.push('@route is <name>: <means>, …[; when <words>]');
+      continue;
+    }
+    if (routes.some((each) => each.name === route.name)) {
+      problems.push(`@route ${route.name} is given twice`);
+    }
+    for (const means of route.needs) {
+      if (means.kind === 'tool' && !declaredTools.includes(means.tool)) {
+        problems.push(
+          `@route ${route.name} needs ${means.tool}, which no @calls names`,
+        );
+      }
+      if (means.kind === 'rfc' && !declaredModules.includes(means.module)) {
+        problems.push(
+          `@route ${route.name} needs ${means.module}, which no @rfc names`,
+        );
+      }
+      if (
+        means.kind === 'temporary-class' &&
+        set !== undefined &&
+        !CLASS_TOOLS[set].every((tool) => declaredTools.includes(tool))
+      ) {
+        problems.push(
+          `@route ${route.name} needs a temporary class: @calls names ${CLASS_TOOLS[set].join(' and ')}`,
+        );
+      }
+    }
+    routes.push(route);
+  }
   if (problems.length > 0 || set === undefined) return { problems };
   return {
     script,
@@ -219,6 +389,8 @@ export function parseHeader(
     stores,
     rfc: rfc.required,
     rfcWhenAllowed: rfc.optional,
+    ...(purposeText === '' ? {} : { purpose: purposeText }),
+    routes,
     ...(kind === undefined ? {} : { kind }),
     set,
     group,

@@ -4985,6 +4985,11 @@ export abstract class BaseMcpServer extends McpServer {
       systemKind: statedSystemKind(this.statedSystemType()),
       codeRuns: statedCodeRuns(this.statedSystemType()),
       rfc: rfcViewOf(this.connectionType(), owner?.rfcModules),
+      // What a run's snapshot is given (`mcp.temporaryObjects`).
+      temporaryObjects: temporaryObjectsServed(
+        this.allowTemporaryObjects,
+        this.systemType,
+      ),
     });
     this.builtProviderView = view;
     return view;

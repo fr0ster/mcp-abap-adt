@@ -86,6 +86,7 @@ function fixture(
       required: parallel ? ['scope', 'parallel'] : ['scope'],
     })}`,
     ' * @output {"type": "string", "description": "A resource URI."}',
+    ` * @purpose ${summary}`,
     ...calls.map((tool) => ` * @calls ${tool}`),
     ` * @set ${set}`,
     ' * @group ga',
@@ -158,6 +159,8 @@ export interface Served {
   readonly library?: ResourceProvider;
   /** The owner's RFC allow list; absent, none. */
   readonly rfcModules?: readonly string[];
+  /** `--allow-temporary-objects`: served on the set `ro` for scripts too; absent, off. */
+  readonly temporaryObjects?: boolean;
 }
 
 /** A provider stand that hands out the view its instance built. */
@@ -193,7 +196,10 @@ export function serverOf(served: Served = {}): {
   const registry = registryOf(
     served.set ?? fullToolSet,
     'stdio',
-    { dataTools: served.dataTools === true },
+    {
+      dataTools: served.dataTools === true,
+      temporaryObjects: served.temporaryObjects === true,
+    },
     (served.denied ?? []).map((entry) => parseDeniedEntry(entry, 'test')),
     served.scriptOnly === undefined
       ? undefined
@@ -209,6 +215,7 @@ export function serverOf(served: Served = {}): {
       owner: s.owner,
       providers: [served.library ?? provider],
       systemType: served.systemType,
+      allowTemporaryObjects: served.temporaryObjects === true,
     }),
     stand: s,
   };

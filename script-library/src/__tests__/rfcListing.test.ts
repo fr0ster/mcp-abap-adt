@@ -48,6 +48,8 @@ const code = [
   ' * @calls GetClass',
   ' * @rfc RFC_READ_TEXT',
   ' * @rfc [DOCU_GET]',
+  ' * @route docu: rfc DOCU_GET, rfc RFC_READ_TEXT',
+  ' * @route text: rfc RFC_READ_TEXT',
   ' * @set core',
   ' * @group gr',
   ' */',
@@ -82,13 +84,16 @@ describe('the script library: a script that calls over RFC', () => {
     }
   });
 
-  it('is listed where every required module is allowed, naming them, and the optional one where allowed', async () => {
+  it('is listed where every required module is allowed, its Here line naming the route this server gives', async () => {
     const view = await viewOf();
     const only = catalog(
       withRfc(view, { connected: true, modules: new Set(['RFC_READ_TEXT']) }),
     );
     assert.ok(only.includes('## texts'), only);
-    assert.ok(only.includes('RFC_READ_TEXT'), only);
+    assert.ok(
+      only.includes('\n- Here it reads only, over RFC with RFC_READ_TEXT.\n'),
+      only,
+    );
     assert.equal(only.includes('DOCU_GET'), false, only);
     const both = catalog(
       withRfc(view, {
@@ -96,7 +101,12 @@ describe('the script library: a script that calls over RFC', () => {
         modules: new Set(['RFC_READ_TEXT', 'DOCU_GET']),
       }),
     );
-    assert.ok(both.includes('DOCU_GET'), both);
+    assert.ok(
+      both.includes(
+        '\n- Here it reads only, over RFC with DOCU_GET and over RFC with RFC_READ_TEXT.\n',
+      ),
+      both,
+    );
   });
 
   it('refuses an @rfc that is no exact name', () => {

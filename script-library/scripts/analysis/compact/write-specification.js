@@ -6,7 +6,7 @@
  * record of its runs in session resources.
  * @input {
  *   "type": "object",
- *   "description": "Give one scope, as explain-development takes it: a root for a report, class, function group or function module, packages for a development, or a transport for its objects. Runs explain-development, then code-facts on its corpus index. The purpose and the business rules are yours to conclude from the code: the answer holds the facts.",
+ *   "description": "Give one scope, as explain-development takes it: a root for a report, class, function group or function module, packages for a development, or a transport for its objects. Runs explain-development, then code-facts on its corpus index. The purpose and the business rules are yours to conclude from the code: the answer holds the facts. With root, depth defaults to 0: the object with its includes alone; packages and transport read as explain-development reads them. The script only reads SAP. Take the lines each claim rests on with excerpt. A stage that fails leaves the other's results standing: failed names it with its error, and next has the step that runs it again.",
  *   "properties": {
  *     "root": {
  *       "type": "object",
@@ -126,6 +126,7 @@
  *     "next"
  *   ]
  * }
+ * @purpose Collects in one run the facts a specification of an object, packages or a transport is written from.
  * @calls HandlerScriptRun
  * @calls WriteResource
  * @runs analysis/explain-development

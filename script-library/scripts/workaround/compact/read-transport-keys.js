@@ -4,7 +4,7 @@
  * does not serve; stores them in session resources, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which ADT does not serve — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.",
+ *   "description": "Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which ADT does not serve — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RTK_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
  *   "properties": {
  *     "requests": {"type": "array", "items": {"type": "string"}, "description": "The transport requests or tasks."}
  *   },
@@ -28,6 +28,7 @@
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
+ * @purpose Reads the table keys (E071K) that transports and their tasks carry for tables, views and customizing objects.
  * @calls [HandlerCreate]
  * @calls [HandlerLock]
  * @calls [HandlerUpdate]
@@ -36,6 +37,8 @@
  * @calls [HandlerDelete]
  * @calls [HandlerGetData]
  * @calls WriteResource
+ * @route sql: tool HandlerGetData
+ * @route helper-class: temporary-class
  * @kind onprem
  * @set compact
  * @group workaround

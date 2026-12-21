@@ -11,7 +11,12 @@
  */
 import * as z from 'zod';
 import { ServerRefusal, serverRefusalOf } from '../auth/serverRefusal.js';
-import { purpose, scriptWords, toolDescription } from '../description/index.js';
+import {
+  argDescriptions,
+  purpose,
+  scriptWords,
+  toolDescription,
+} from '../description/index.js';
 import type { LibraryScriptInterface } from '../description/librarySection.js';
 import { defineTool, type HandlerEntry } from '../handlers/interfaces.js';
 import type { JsonObject } from '../json.js';
@@ -77,7 +82,7 @@ export function findScript(
           .string()
           .optional()
           .describe(
-            'Words of the task, each matched in a script’s URI or in what it does; where no script has them all, every script is listed. Leave it out to see every script.',
+            'Words of the task, each matched in a script’s URI or in what it does; where no script has them all, every script is listed. A script’s name or URI alone finds that script, with its args in words. Leave it out to see every script.',
           ),
       }),
       outputSchema: z.object({
@@ -102,6 +107,24 @@ export function findScript(
                 .string()
                 .optional()
                 .describe('The fields its answer holds.'),
+              here: z
+                .string()
+                .optional()
+                .describe(
+                  'What a run does on this server: the ways it takes here, and whether it creates anything.',
+                ),
+              how: z
+                .string()
+                .optional()
+                .describe(
+                  'How it works, in words: only where one script is found.',
+                ),
+              arg_descriptions: z
+                .record(z.string(), z.string())
+                .optional()
+                .describe(
+                  'Each arg in words, by name: only where one script is found.',
+                ),
             }),
           )
           .describe('The scripts, by group, own scripts last.'),
@@ -114,21 +137,33 @@ export function findScript(
       }),
     },
     async (context, { query }) => {
-      const shipped = scripts.map(({ uri, group, header }): FoundScript => {
-        const { does, args, returns } = scriptWords(header);
-        return {
-          uri,
-          group,
-          does,
-          args,
-          ...(returns === undefined ? {} : { returns }),
-        };
-      });
+      const shipped = scripts.map(
+        ({ uri, group, header, here }): FoundScript => {
+          const { does, args, returns } = scriptWords(header);
+          return {
+            uri,
+            group,
+            does,
+            args,
+            ...(returns === undefined ? {} : { returns }),
+            ...(here === undefined ? {} : { here }),
+          };
+        },
+      );
       const kept = own ? await ownScripts(context.resources) : [];
       const all = [...shipped, ...(kept ?? [])];
-      const found = all.filter(({ uri, does }) =>
-        matchesQuery({ uri, description: does }, query),
+      // A script's name or URI alone finds that script alone.
+      const named = all.filter(
+        ({ uri }) =>
+          query !== undefined &&
+          (uri === query.trim() || uri.endsWith(`/${query.trim()}.js`)),
       );
+      const found =
+        named.length === 1
+          ? named
+          : all.filter(({ uri, does }) =>
+              matchesQuery({ uri, description: does }, query),
+            );
       const notes = [
         ...(all.length === 0
           ? [NO_SCRIPT_WORDS]
@@ -137,9 +172,27 @@ export function findScript(
             : []),
         ...(kept === undefined ? [OWN_SCRIPTS_UNREAD_WORDS] : []),
       ];
+      // One script found: its args in words too, which no catalog carries.
+      const only = found.length === 1 ? found[0] : undefined;
+      const described =
+        only === undefined
+          ? undefined
+          : scripts.find((script) => script.uri === only.uri);
+      const answered =
+        only === undefined || described === undefined
+          ? found
+          : [
+              {
+                ...only,
+                ...(described.header.input.description === undefined
+                  ? {}
+                  : { how: described.header.input.description }),
+                arg_descriptions: argDescriptions(described.header.input),
+              },
+            ];
       const json: JsonObject = {
         run: `${runTool}({ script_uri: <uri>, args: { … } })`,
-        scripts: [...(found.length === 0 ? all : found)],
+        scripts: [...(found.length === 0 ? all : answered)],
         ...(notes.length === 0 ? {} : { note: notes.join(' ') }),
       };
       return {
@@ -157,6 +210,9 @@ type FoundScript = {
   readonly does: string;
   readonly args?: string;
   readonly returns?: string;
+  readonly here?: string;
+  readonly how?: string;
+  readonly arg_descriptions?: Readonly<Record<string, string>>;
 };
 
 /** The user's own scripts the caller reaches; `undefined` where the store could not be read. */

@@ -345,6 +345,40 @@ describe('the run tools of every binary list the served library scripts', () => 
     }
   });
 
+  it('a script found by its name alone carries its args in words and how it works; several carry neither', async () => {
+    const uri = 'mcp-abap://library/analysis/corpus.js';
+    for (const toolSet of [tinyToolSet, toolSets.stdio.compact]) {
+      const { client } = await clientOf(toolSet, true);
+      clients.push(client);
+      for (const query of ['corpus', uri]) {
+        const { scripts } = await found(client, { query });
+        assert.equal(
+          scripts.length,
+          1,
+          JSON.stringify(scripts.map((each) => memberOf(each, 'uri'))),
+        );
+        const [one] = scripts;
+        assert.equal(memberOf(one, 'uri'), uri);
+        const words = memberOf(one, 'arg_descriptions');
+        assert.ok(String(memberOf(words, 'root')).startsWith('With root:'));
+        assert.ok(
+          String(memberOf(words, 'package')).startsWith('With package:'),
+        );
+        assert.ok(
+          String(memberOf(one, 'how')).startsWith('Reads the ABAP code'),
+        );
+        // A script that declares no route claims nothing of this server.
+        assert.equal(memberOf(one, 'here'), undefined);
+      }
+      const { scripts: several } = await found(client, {});
+      assert.ok(several.length > 1);
+      for (const each of several) {
+        assert.equal(memberOf(each, 'arg_descriptions'), undefined);
+        assert.equal(memberOf(each, 'how'), undefined);
+      }
+    }
+  });
+
   it('a script of the user’s own is listed after the shipped ones, with the words it was stored with', async () => {
     const { client } = await clientOf(tinyToolSet, true);
     clients.push(client);

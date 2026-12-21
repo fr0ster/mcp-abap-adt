@@ -145,7 +145,7 @@ tool.
 | `FindGuide` | `query` (words from the task; also matched in the name and description of the user's own guides) | `{ matches: [{ uri, kind, group, title, description }] }` — the pages `ListResources` lists for the same `query`, with the same descriptions, then the user's own guides; `kind` is `tools`, `workaround`, `library`, `scripts` or `tool`, and `own` for a user's own |
 | `ReadGuide` | `uri`: a served guide page, a library catalog or an own guide | `{ uri, kind, text }` — the text `ReadResource` reads |
 | `FindTool` | `action`, `object` (each an enum of the values this server serves), `query` (words matched in a tool's name, keywords, purpose, advice or registered compact modes; where no tool has them all, in the words of the tasks the tools are called for); at least one | `{ scripts: [{ uri, does }], matches: [{ name, group, actions, objects, purpose, task, route, advice, hint_uri, call, schema_uri }] }` — `scripts`, only with a `query` a ready script's words hold: the scripts that do the whole work; `task`, where the words are of a task: its title and the values the tool is called with for it; `advice` the tool's advice line where its hint has one (what its description does not say: when another tool or a library script serves better) |
-| `FindScript` | `query` (optional words of the task; where no script has them all, every script is listed) | `{ run, scripts: [{ uri, group, does, args, returns }], note }` — every script of the library this server serves, in the library's order, then the user's own stored scripts (`group` is `own`, `does` is the description it was stored with); `run` the call that runs one; `note` only where the words matched none or the store could not be read |
+| `FindScript` | `query` (optional words of the task; where no script has them all, every script is listed; a script's name or URI alone finds that script) | `{ run, scripts: [{ uri, group, does, args, returns, here?, how?, arg_descriptions? }], note }` — every script of the library this server serves, in the library's order, then the user's own stored scripts (`group` is `own`, `does` is the description it was stored with); `here` what a run of it does on this server, where it declares its routes; `how` and `arg_descriptions` (each arg in words) only where one script is found; `run` the call that runs one; `note` only where the words matched none or the store could not be read |
 
 For a match such as `FORM_BODY` or `enable_only_types`, `route` identifies the mode
 of the tool that accepts it. The result gives that mode's hint where available.
@@ -189,7 +189,7 @@ the compact binaries), so their code never enters its context.
 
 | URI | What it holds |
 |---|---|
-| `mcp-abap://library/<group>` | The group's catalog, generated from the scripts' headers: its use text and, for each script this server lets the caller run, its URI, its interface on one line, what it does, its args with their types, what it returns (or that it returns nothing), the tools it calls and an example run. |
+| `mcp-abap://library/<group>` | The group's catalog, generated from the scripts' headers: its use text and, for each script this server lets the caller run, what it does in one sentence, when to use it, its args in brief, the kinds of data it stores, what a run does on this server (the **Here** line), an example run and where its header is read whole (`FindScript` by its name, or `ReadResource` of its code). Each catalog fits one tool answer: at most 32,000 bytes under every view. |
 | `mcp-abap://library/<group>/<name>.js` | A script, in the server's family: core gets its core version, compact its compact one. Run it by this URI. It is listed with its interface on one line as its description. |
 
 `ListResources({ query: "library" })` lists each catalog and then each script of its group, the
@@ -267,6 +267,15 @@ it is words for the model. A test of the library fails where an arg that takes a
 result — its name (`development.js's development_uri`, `the corpus script`) or a URI field another
 script answers (`index_uri`) — has no kind, where a kind an arg takes is stored by no shipped script,
 where a script that answers such a field lacks its `@stores`, or where the two families differ.
+
+**What a run does here.** A workaround script reads by one of several ways, in order of preference:
+the SQL read where it is served to scripts, a function module over the run's RFC destination where
+the operator's allow list holds it (`--rfc-allow-file`), a temporary helper class where the server
+allows temporary objects (`--allow-temporary-objects`). Its catalog block and `FindScript` say, for
+this server, which way it takes and whether a run only reads — "Here it reads only, over RFC with
+RFC_READ_TEXT." — or creates a class: "Here it creates a temporary class in $TMP under the prefix
+ZCL_TMP_, runs it to read, and deletes it at the end." Where the server gives none of its ways, the
+line names what it would have to give: "Runs here once the server gives one of these: …".
 
 The groups are the kinds of work, `analysis`, `development` and `support`, and `workaround`,
 which holds the scripts of the workaround guides. Today `analysis` and `workaround` hold scripts;

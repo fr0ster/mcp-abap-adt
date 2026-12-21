@@ -165,7 +165,10 @@ import {
   viewToolOf,
 } from './resources/providerView';
 import { scriptEligible } from './scriptRuns/eligibility.js';
-import { TEMPORARY_OBJECT_TOOLS } from './scriptRuns/temporaryObjects.js';
+import {
+  TEMPORARY_OBJECT_TOOLS,
+  temporaryObjectsServed,
+} from './scriptRuns/temporaryObjects.js';
 import {
   accessBaseOf,
   isScriptRunTool,
@@ -1307,6 +1310,10 @@ export function setProviderView(
     nestingDepth: runs ? host.nestingDepth : undefined,
     systemKind,
     codeRuns: statedCodeRuns(host.systemType),
+    temporaryObjects: temporaryObjectsServed(
+      served.temporaryObjects,
+      host.systemType,
+    ),
   });
 }
 

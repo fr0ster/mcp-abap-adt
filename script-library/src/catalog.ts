@@ -1,22 +1,23 @@
 /**
  * A group's catalog (spec §4): the group's use text (`USE.md`) and, for
- * each script the view may see, its section and what its typed header
- * declares — its interface on one line, description, args, what it returns
- * —, its calls and the shallowest run the view allows. The words are
+ * each script the view may see, its purpose, the first paragraph of its
+ * section, its args in brief, the kinds it stores, what a run does on this
+ * server ({@link hereWords}, from its `@route`s), the shallowest run the view
+ * allows and where its header is read whole. Every catalog fits one answer
+ * (`catalogPerServer.test.ts`). The words are
  * finished pieces ({@link ScriptPieces}, {@link UsePieces}), generated from
  * the headers and the use texts at build (`shippedPieces.ts`); a catalog
  * puts those of the visible scripts in order. Plain code, no pattern.
  */
 import {
-  memberTypeText,
   offersValue,
   type ProviderSetKind,
   type ProviderView,
-  type ScriptSchema,
   scriptSignature,
+  scriptWords,
   uriRunnable,
 } from '@mcp-abap-adt/lib/embeddable';
-import type { LibraryHeader } from './header.js';
+import type { LibraryHeader, LibraryRoute, RouteMeans } from './header.js';
 
 /**
  * A group's use text, read from its `USE.md`: an intro, which names no
@@ -282,27 +283,6 @@ function runLines(script: LibraryScript): ScriptPieces['run'] {
   };
 }
 
-/** An object schema's members, one line each: name, type, optional, description. */
-function memberLines(schema: ScriptSchema, indent: string): string[] {
-  return (schema.properties ?? []).map((property) => {
-    const optional = (schema.required ?? []).includes(property.name)
-      ? ''
-      : ', optional';
-    const words = property.schema.description;
-    return `${indent}- \`${property.name}\` (${memberTypeText(property.schema)}${optional})${words === undefined ? '' : `: ${words}`}`;
-  });
-}
-
-/** What a script returns, from its `@output`: its words and its members; absent, nothing. */
-function returnsLines(output: ScriptSchema | undefined): string[] {
-  if (output === undefined) return ['- Returns: nothing'];
-  const members = memberLines(output, '  ');
-  return [
-    `- Returns: ${output.description ?? memberTypeText(output)}`,
-    ...members,
-  ];
-}
-
 /** The words of one script, each finished: what the library shows of it, whatever the view. */
 export interface ScriptPieces {
   readonly uri: string;
@@ -310,10 +290,12 @@ export interface ScriptPieces {
   readonly signature: string;
   /** The size of its code in UTF-8 bytes. */
   readonly bytes: number;
-  /** Its block of the catalog: its heading, section and facts, up to the tools it calls. */
+  /** Its block of the catalog: its heading, purpose, its group's words on it, and its args. */
   readonly block: string;
-  /** The last line of its block: its run by the model, or from a script. */
+  /** Its run by the model, or from a script. */
   readonly run: { readonly model: string; readonly script: string };
+  /** Where its header is read whole: by the model's FindScript, or as its code. */
+  readonly full: { readonly model: string; readonly script: string };
 }
 
 /** The words of a group's use text, each finished. */
@@ -343,42 +325,18 @@ export function usePieces(use: UseText): UsePieces {
   };
 }
 
-/** The block of `script`, `section` its group's words on it, up to the tools it calls. */
+/** The block of `script`, `section` its group's words on it: heading, purpose, words, args, the kinds of data it stores. */
 function scriptBlock(script: LibraryScript, section: string): string {
   const { header } = script;
-  const input = header.script.input;
-  const args =
-    (input.properties ?? []).length === 0
-      ? ['- Args: none']
-      : ['- Args:', ...memberLines(input, '  ')];
-  const alternatives = (input.anyOf ?? []).flatMap((alternative) =>
-    (alternative.required ?? []).length === 0
-      ? []
-      : [(alternative.required ?? []).join(' and ')],
-  );
   return [
     `## ${script.name}`,
     '',
+    ...(header.purpose === undefined ? [] : [header.purpose, '']),
     ...(section === '' ? [] : [section, '']),
-    `- URI: \`${scriptUri(script)}\``,
-    `- Interface: \`${scriptSignature(header.script)}\``,
-    ...(input.description === undefined
-      ? []
-      : [`- What it does: ${input.description}`]),
-    ...args,
-    ...(alternatives.length === 0
-      ? []
-      : [`- Give: ${alternatives.join(', or ')}`]),
-    ...returnsLines(header.script.output),
+    `- Args: ${scriptWords(header.script).args}`,
     ...(header.stores.length === 0
       ? []
       : [`- Stores: ${header.stores.map((kind) => `\`${kind}\``).join(', ')}`]),
-    `- Calls: ${header.calls.map((call) => (call.value === undefined ? `\`${call.tool}\`` : `\`${call.tool}\` \`${call.value}\``)).join(', ')}`,
-    ...(header.rfc.length === 0
-      ? []
-      : [
-          `- Calls over RFC (mcp.rfcCall): ${header.rfc.map((module) => `\`${module}\``).join(', ')}`,
-        ]),
   ].join('\n');
 }
 
@@ -397,43 +355,97 @@ export function scriptPieces(
     bytes: Buffer.byteLength(script.code, 'utf8'),
     block: scriptBlock(script, section?.text ?? ''),
     run: runLines(script),
+    full: {
+      model: `- In full: \`FindScript({ query: '${script.name}' })\``,
+      script: `- In full: \`ReadResource({ uri: '${uri}' })\`, its header at the top of its code`,
+    },
   };
 }
 
-/**
- * The tools a script calls only where served, those the view serves: the
- * script does without the others, and the catalog names none of them.
- */
-function whenServed(
-  tools: readonly string[],
-  view: ProviderView,
-): readonly string[] {
-  const served = tools.filter((tool) => view.scriptTools.has(tool));
-  return served.length === 0
-    ? []
-    : [
-        `- Also calls, where served: ${served.map((tool) => `\`${tool}\``).join(', ')}`,
-      ];
+/** Whether `view` gives `means`. */
+function gives(means: RouteMeans, view: ProviderView): boolean {
+  if (means.kind === 'tool') return view.scriptTools.has(means.tool);
+  if (means.kind === 'temporary-class') return view.temporaryObjects.allowed;
+  const rfc = view.rfc;
+  return rfc !== undefined && rfc.connected && rfc.modules.has(means.module);
+}
+
+/** A means the server gives, as the words of a read: with a tool, over RFC. */
+function readWords(means: RouteMeans): string {
+  if (means.kind === 'tool') return `with ${means.tool}`;
+  if (means.kind === 'rfc') return `over RFC with ${means.module}`;
+  return 'through a temporary class';
+}
+
+/** A means the server would have to give, in words: what to start it with. */
+function neededWords(means: RouteMeans): string {
+  if (means.kind === 'tool') return `${means.tool} served to scripts`;
+  if (means.kind === 'rfc') {
+    return `${means.module} allowed over the RFC destination`;
+  }
+  return 'temporary objects (--allow-temporary-objects)';
+}
+
+/** What one route does under `view`, which gives all it needs: a read alone, or the temporary class it creates. */
+function routeEffect(route: LibraryRoute, view: ProviderView): string {
+  const reads = route.needs
+    .filter((means) => means.kind !== 'temporary-class')
+    .map(readWords);
+  if (!route.needs.some((means) => means.kind === 'temporary-class')) {
+    return `reads only, ${reads.join(' and ')}`;
+  }
+  const { package: inPackage, prefix } = view.temporaryObjects;
+  const created = `creates a temporary class in ${inPackage} under the prefix ${prefix}, runs it to read, and deletes it at the end`;
+  return reads.length === 0
+    ? created
+    : `${created}; it also reads ${reads.join(' and ')}`;
+}
+
+/** The words of routes none of which `view` gives: each with all it needs. */
+function neededRoutes(routes: readonly LibraryRoute[]): string {
+  const ways = [
+    ...new Set(
+      routes.map((route) => route.needs.map(neededWords).join(' and ')),
+    ),
+  ];
+  return ways.join('; or ');
 }
 
 /**
- * The function modules a script calls only where allowed, those the view
- * allows on an RFC destination: the script does without the others.
+ * What a run of a script with `routes` does under `view`, in one line:
+ * the routes `view` gives, in the script's order, up to the first that
+ * serves every case — a later one never runs —, each saying whether it
+ * reads only or creates a temporary class; with none given, what the
+ * server would have to give. `undefined` for a script that declares no
+ * route.
  */
-function rfcWhenAllowed(
-  modules: readonly string[],
+export function hereWords(
+  routes: readonly LibraryRoute[],
   view: ProviderView,
-): readonly string[] {
-  const rfc = view.rfc;
-  const allowed =
-    rfc === undefined || !rfc.connected
-      ? []
-      : modules.filter((module) => rfc.modules.has(module));
-  return allowed.length === 0
-    ? []
-    : [
-        `- Also calls over RFC, where allowed: ${allowed.map((module) => `\`${module}\``).join(', ')}`,
-      ];
+): string | undefined {
+  if (routes.length === 0) return undefined;
+  const given = routes.filter((route) =>
+    route.needs.every((means) => gives(means, view)),
+  );
+  const whole = given.findIndex((route) => route.when === undefined);
+  const shown = whole === -1 ? given : given.slice(0, whole + 1);
+  if (shown.length === 0) {
+    return `Runs here once the server gives one of these: ${neededRoutes(routes)}.`;
+  }
+  const clauses = shown.map((route, at) => {
+    const effect = routeEffect(route, view);
+    if (route.when !== undefined) return `for ${route.when}, it ${effect}`;
+    return at === 0 ? `it ${effect}` : `else it ${effect}`;
+  });
+  const rest = routes.filter(
+    (route) => route.when === undefined && !given.includes(route),
+  );
+  const others =
+    whole === -1 && rest.length > 0
+      ? [`other cases need one of these: ${neededRoutes(rest)}`]
+      : [];
+  const text = [...clauses, ...others].join('; ');
+  return `Here ${text}.`;
 }
 
 /** A script of the library with its words. */
@@ -443,7 +455,8 @@ export interface WordedScript extends LibraryScript {
 
 /**
  * The catalog of `group` under `view`: its title and intro, the block of
- * each of `scripts` (visible ones of that group, in order), then each
+ * each of `scripts` (visible ones of that group, in order) with what a run
+ * does here, its run and where its header is read whole, then each
  * composition whose every script is among them.
  */
 export function renderCatalog(
@@ -454,17 +467,23 @@ export function renderCatalog(
 ): string {
   const names = new Set(scripts.map((script) => script.name));
   const caller = uriRunnable(view, 'model') ? 'model' : 'script';
+  const finder = view.modelTools.has(runToolOf(view.setKind))
+    ? 'model'
+    : 'script';
   return [
     `# Script library: ${group}`,
     '',
     ...(use === undefined || use.intro === '' ? [] : [use.intro, '']),
-    ...scripts.flatMap(({ header, pieces }) => [
-      pieces.block,
-      ...whenServed(header.callsWhenServed, view),
-      ...rfcWhenAllowed(header.rfcWhenAllowed, view),
-      pieces.run[caller],
-      '',
-    ]),
+    ...scripts.flatMap(({ header, pieces }) => {
+      const here = hereWords(header.routes, view);
+      return [
+        pieces.block,
+        ...(here === undefined ? [] : [`- ${here}`]),
+        pieces.run[caller],
+        pieces.full[finder],
+        '',
+      ];
+    }),
     ...(use?.compositions ?? [])
       .filter((section) => section.scripts.every((name) => names.has(name)))
       .map((section) => section.text),

@@ -24,6 +24,12 @@ export interface LibraryScriptInterface {
   readonly group: string;
   readonly uri: string;
   readonly header: ScriptHeader;
+  /**
+   * What a run does on this server, in words: the ways its header declares
+   * that the server gives here, and whether a run creates anything; absent
+   * where the provider says nothing of it.
+   */
+  readonly here?: string | undefined;
 }
 
 /** Only this module mints a section. */
@@ -77,6 +83,21 @@ function argsText(input: ScriptSchema): string {
     ...(give === undefined ? [] : [`give ${give.join(', or ')}`]),
   ];
   return parts.join('; ');
+}
+
+/**
+ * The words of each arg `input` declares, by name: its description as the
+ * header writes it; an arg with none is left out.
+ */
+export function argDescriptions(
+  input: ScriptSchema,
+): Readonly<Record<string, string>> {
+  const words: Record<string, string> = {};
+  for (const property of input.properties ?? []) {
+    const description = property.schema.description;
+    if (description !== undefined) words[property.name] = description;
+  }
+  return words;
 }
 
 /** A script's interface in words, from its typed header. */

@@ -4,7 +4,7 @@
  * objects are changed, in which part, by whom and by which request; stores each object in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads the log of modifications SAP keeps (SMODILOG), which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): for objects, the objects of packages, or transport requests, each changed object with its changes — the part changed (a form, a method, a screen, a module of its flow logic …), the operation, the main program and include, the user, the date and time and the request. It also finds changes made without the Modification Assistant, which leave no mark in the source, and changes outside the code, screens included. Corrections of SAP notes (operation NOTE) are counted apart. Creates nothing.",
+ *   "description": "Reads the log of modifications SAP keeps (SMODILOG), which ADT does not serve, with the SQL read where the server serves it (--enable-data-tools; else it says so): for objects, the objects of packages, or transport requests, each changed object with its changes — the part changed (a form, a method, a screen, a module of its flow logic …), the operation, the main program and include, the user, the date and time and the request. It also finds changes made without the Modification Assistant, which leave no mark in the source, and changes outside the code, screens included. Corrections of SAP notes (operation NOTE) are counted apart. Creates nothing. Measured on premise on a user exit include changed outside the Modification Assistant: operation ALL with prot_only X, and the source carries the change with no mark.",
  *   "properties": {
  *     "objects": {"type": "array", "items": {"type": "string"}, "description": "With objects: the changed objects, each a name in the object directory (a program, a function group, a class, a table …); a program also finds the changes logged for its includes."},
  *     "packages": {"type": "array", "items": {"type": "string"}, "description": "With packages: the packages whose objects are read."},
@@ -29,8 +29,10 @@
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "note_corrections", "without_request"]
  * }
- * @calls [GetSqlQuery]
+ * @purpose Reads SAP's modification log (SMODILOG): which objects are changed, in which part, by whom and in which transport.
+ * @calls GetSqlQuery
  * @calls WriteResource
+ * @route sql: tool GetSqlQuery
  * @kind onprem
  * @set core
  * @group workaround

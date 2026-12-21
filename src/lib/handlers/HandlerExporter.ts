@@ -1171,6 +1171,11 @@ export class HandlerExporter {
       systemKind: variant,
       codeRuns: statedCodeRuns(this.systemType),
       rfc: rfcViewOf(this.connectionType, owner?.rfcModules),
+      // What a run's snapshot is given (`mcp.temporaryObjects`).
+      temporaryObjects: temporaryObjectsServed(
+        this.allowTemporaryObjects,
+        this.systemType,
+      ),
     });
   }
 

@@ -4,7 +4,7 @@
  * stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads background jobs (SM37) and their job logs, which ADT does not serve: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_XBP_JOB_JOBLOG_READ, each log is read with it directly, no class created. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself.",
+ *   "description": "Reads background jobs (SM37) and their job logs, which ADT does not serve: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_XBP_JOB_JOBLOG_READ, each log is read with it directly, no class created. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RJL_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
  *   "properties": {
  *     "jobs": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "count": {"type": "string"}}, "required": ["name", "count"]}, "description": "The jobs, each { name, count }: the job name and its job count, as SM37 shows them."},
  *     "name": {"type": "string", "description": "A job name, or a pattern with * for any characters (_ and % in it are themselves); every run of the matching jobs is read."},
@@ -33,6 +33,7 @@
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
+ * @purpose Reads background jobs (SM37) with their job logs, by job, name pattern, start date, user and status.
  * @calls [CreateClass]
  * @calls [UpdateClass]
  * @calls [ActivateClass]
@@ -41,6 +42,9 @@
  * @calls [GetSqlQuery]
  * @calls WriteResource
  * @rfc [BAPI_XBP_JOB_JOBLOG_READ]
+ * @route sql+rfc: tool GetSqlQuery, rfc BAPI_XBP_JOB_JOBLOG_READ
+ * @route sql+helper-class: tool GetSqlQuery, temporary-class
+ * @route helper-class: temporary-class
  * @kind onprem
  * @set core
  * @group workaround

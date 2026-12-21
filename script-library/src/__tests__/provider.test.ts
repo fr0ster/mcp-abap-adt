@@ -220,17 +220,21 @@ describe('the script library: what a view serves', () => {
     assert.ok(text.includes('The ga group: fixtures of the library suites.'));
     const a = blockOf(text, 'a');
     assert.ok(a.includes(A_SECTION));
-    assert.ok(a.includes(`\`${A_URI}\``));
-    assert.ok(a.includes('Reads the classes.'));
-    assert.ok(a.includes('`scope` (string): What the script reads'));
-    assert.ok(
-      a.includes(
-        '- Interface: `a(scope: string, parallel: number) → string — Reads the classes. Returns a resource URI; stores nothing.`',
-      ),
-      a,
-    );
-    assert.ok(a.includes('- Returns: A resource URI.'), a);
-    assert.ok(a.includes('`GetClass`'));
+    // Its purpose, its section, its args in brief, its run and where its
+    // header is read whole; the arg words and the tools it calls stay in
+    // the header (FindScript answers them for one script).
+    assert.ok(a.includes('## a\n\nReads the classes.\n\n'), a);
+    assert.ok(a.includes('\n- Args: scope: string, parallel: number\n'), a);
+    assert.ok(a.includes(`script_uri: '${A_URI}'`), a);
+    assert.ok(a.includes("\n- In full: `FindScript({ query: 'a' })`"), a);
+    for (const gone of [
+      'What the script reads',
+      '- Interface:',
+      '- Returns:',
+      '`GetClass`',
+    ]) {
+      assert.equal(a.includes(gone), false, `${gone}\n${a}`);
+    }
     const composition = blockOf(text, 'composition: a, b');
     assert.ok(composition.includes(COMPOSITION));
     assert.ok(text.indexOf('## composition: a, b') > text.indexOf('## b'));
@@ -360,12 +364,7 @@ describe('the script library: the example follows the view', () => {
       ),
       withKeys,
     );
-    assert.ok(
-      withKeys.includes(
-        '`objects` (array, optional): The objects to read instead',
-      ),
-      withKeys,
-    );
+    assert.ok(withKeys.includes('objects?: '), withKeys);
   });
 
   it('shows only the model’s direct run where both runs are possible', async () => {
@@ -402,7 +401,7 @@ describe('the script library: the example follows the view', () => {
   });
 });
 
-describe('the script library: a tool called only where served', () => {
+describe('the script library: a tool called only where served, a way it reads', () => {
   const code = [
     '/**',
     ' * @script d',
@@ -411,6 +410,8 @@ describe('the script library: a tool called only where served', () => {
     ' * @output {"type": "string", "description": "A resource URI."}',
     ' * @calls GetClass',
     ' * @calls [GetSqlQuery]',
+    ' * @route sql: tool GetSqlQuery',
+    ' * @route class: tool GetClass',
     ' * @set core',
     ' * @group gd',
     ' */',
@@ -423,11 +424,15 @@ describe('the script library: a tool called only where served', () => {
     useTexts: {},
   });
 
-  it('keeps the script where the tool is not served, and names the tool where it is', async () => {
+  it('keeps the script where the tool is not served, and names the route through it where it is', async () => {
     const without = own.read('mcp-abap://library/gd', await viewOf())?.text;
     assert.ok(without !== undefined);
     assert.ok(without.includes('## d'), without);
     assert.equal(without.includes('GetSqlQuery'), false, without);
+    assert.ok(
+      without.includes('\n- Here it reads only, with GetClass.\n'),
+      without,
+    );
 
     const withData = own.read(
       'mcp-abap://library/gd',
@@ -435,7 +440,7 @@ describe('the script library: a tool called only where served', () => {
     )?.text;
     assert.ok(withData !== undefined);
     assert.ok(
-      withData.includes('- Also calls, where served: `GetSqlQuery`'),
+      withData.includes('\n- Here it reads only, with GetSqlQuery.\n'),
       withData,
     );
   });
@@ -570,7 +575,11 @@ describe('the script library: the system kind, a dispatch value and the scripts 
 
   for (const set of ['core', 'compact'] as const) {
     it(`${set}: every workaround script is listed and read on onprem only, never on cloud or with no kind`, async () => {
-      const served = set === 'compact' ? { set: compactSet } : {};
+      // Data tools on: read-modifications reads by the SQL read alone.
+      const served =
+        set === 'compact'
+          ? { set: compactSet, dataTools: true }
+          : { dataTools: true };
       const onprem = await viewOf(served);
       const listed = library.list(onprem).map((entry) => entry.uri);
       for (const name of workarounds) {
@@ -581,6 +590,7 @@ describe('the script library: the system kind, a dispatch value and the scripts 
       // The set ro serves them too: the class tools are optional.
       const readOnly = await viewOf({
         set: set === 'compact' ? compactReadOnlySet : fullReadOnlyToolSet,
+        dataTools: true,
       });
       const listedOnRo = library.list(readOnly).map((entry) => entry.uri);
       for (const name of workarounds) {
@@ -614,7 +624,11 @@ describe('the script library: the system kind, a dispatch value and the scripts 
   }
 
   it('compact: a workaround script stays listed where HandlerCreate CLASS is denied: its class is optional, the denial is met at the call', async () => {
-    const served = { set: compactSet, denied: ['HandlerCreate.CLASS'] };
+    const served = {
+      set: compactSet,
+      dataTools: true,
+      denied: ['HandlerCreate.CLASS'],
+    };
     const view = await viewOf(served);
     assert.ok(view.scriptTools.has('HandlerCreate'));
     for (const name of workarounds) {

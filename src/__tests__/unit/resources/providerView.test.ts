@@ -39,6 +39,7 @@ import { scriptEligible } from '../../../lib/scriptRuns/eligibility';
 import {
   compactToolSetOf,
   fullToolSet,
+  setProviderView,
   type ToolSet,
 } from '../../../lib/toolSet';
 import { registryOf, tinyToolSet } from '../../helpers/tinySets';
@@ -71,6 +72,8 @@ interface Served {
   readonly batches?: true;
   /** The system type the server states; absent, `onprem`. */
   readonly systemType?: 'onprem' | 'cloud' | 'legacy' | 'none';
+  /** `--allow-temporary-objects`; absent, off. */
+  readonly allowTemporaryObjects?: true;
 }
 
 function registryFor(set: ToolSet, served: Served): CompositeHandlersRegistry {
@@ -110,6 +113,7 @@ async function viewOf(
       providers: [provider],
       systemType: served.systemType,
       batches: served.batches,
+      allowTemporaryObjects: served.allowTemporaryObjects,
     }),
   );
   try {
@@ -383,6 +387,70 @@ describe('the provider view', () => {
       assert.equal(
         (await viewOf(fullToolSet, { systemType })).codeRuns,
         runs,
+        systemType,
+      );
+    }
+  });
+
+  it('states what a script run may create: a class in $TMP under ZCL_TMP_ where temporary objects are allowed, never on ABAP Cloud', async () => {
+    const none = { allowed: false, package: '', prefix: '' };
+    const allowed = { allowed: true, package: '$TMP', prefix: 'ZCL_TMP_' };
+    assert.deepEqual((await viewOf(fullToolSet, {})).temporaryObjects, none);
+    for (const [systemType, status] of [
+      ['onprem', allowed],
+      ['cloud', none],
+    ] as const) {
+      assert.deepEqual(
+        (
+          await viewOf(fullToolSet, {
+            systemType,
+            allowTemporaryObjects: true,
+          })
+        ).temporaryObjects,
+        status,
+        systemType,
+      );
+    }
+    for (const [allowTemporaryObjects, status] of [
+      [true, allowed],
+      [false, none],
+    ] as const) {
+      const provider = fakeProvider();
+      const entries = new HandlerExporter({
+        systemType: 'onprem',
+        allowTemporaryObjects,
+        resourceProviders: [provider],
+      }).getHandlerEntries();
+      const list = entries.find(
+        (entry) => entry.toolDefinition.name === 'ListResources',
+      );
+      assert.ok(list !== undefined);
+      await list.call(
+        { connection: sapConnection('from', 'RUN_USER'), logger: noopLogger },
+        {},
+      );
+      assert.deepEqual(provider.views.at(-1)?.temporaryObjects, status);
+    }
+    // A launcher's view of a set, before any server is built.
+    for (const [systemType, status] of [
+      ['onprem', allowed],
+      ['cloud', none],
+    ] as const) {
+      const host = {
+        resourceTools: true,
+        scriptRuns: true,
+        sessionKeys: 16,
+        nestingDepth: 1,
+        systemType,
+      };
+      assert.deepEqual(
+        setProviderView(
+          fullToolSet,
+          'stdio',
+          { dataTools: false, temporaryObjects: true },
+          host,
+        ).temporaryObjects,
+        status,
         systemType,
       );
     }

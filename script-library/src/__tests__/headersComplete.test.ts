@@ -84,11 +84,17 @@ describe('the shipped scripts’ headers', () => {
       core: await viewOf({ dataTools: true }),
       compact: await viewOf({ set: compactSet, dataTools: true }),
     };
+    // The scripts that read by the SQL read alone: listed only where data
+    // tools are served to scripts (owner, 2026-12-21).
+    const dataReads = new Set(['workaround/read-modifications']);
     for (const script of SHIPPED_SCRIPTS) {
       const header = parseHeader(script.code);
       assert.ok(!('problems' in header));
+      const served = dataReads.has(`${script.group}/${script.name}`)
+        ? fullViews
+        : views;
       for (const call of header.calls) {
-        const tool = views[script.set].scriptTools.get(call.tool);
+        const tool = served[script.set].scriptTools.get(call.tool);
         assert.ok(
           tool !== undefined,
           `${script.group}/${script.set}/${script.name}.js calls ${call.tool}`,

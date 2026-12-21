@@ -57,6 +57,8 @@ export const SHIPPED_SCRIPTS: readonly ShippedScript[] = [
  * }
  * @calls ReadResource
  * @calls WriteResource
+ * @after analysis/corpus
+ * @after analysis/development
  * @set core
  * @group analysis
  */
@@ -2246,6 +2248,7 @@ return {
  * @calls [GetDdicFields]
  * @calls [CreateReadEnvelope]
  * @calls [ExecuteReadEnvelope]
+ * @after analysis/corpus
  * @set core
  * @group analysis
  */
@@ -4767,6 +4770,7 @@ return {
  * @calls WriteResource
  * @calls [CreateReadEnvelope]
  * @calls [ExecuteReadEnvelope]
+ * @after analysis/development
  * @set core
  * @group analysis
  */
@@ -8152,6 +8156,8 @@ return {
  * }
  * @calls ReadResource
  * @calls WriteResource
+ * @after analysis/corpus
+ * @after analysis/development
  * @set core
  * @group analysis
  */
@@ -10786,6 +10792,7 @@ return await answer({
  * }
  * @calls ReadResource
  * @calls WriteResource
+ * @after analysis/corpus
  * @set core
  * @group analysis
  */
@@ -11740,6 +11747,8 @@ return await answer({
  * @calls ReadTransportObjects
  * @calls GetObjectVersions
  * @calls WriteResource
+ * @after analysis/corpus
+ * @after analysis/development
  * @set core
  * @group analysis
  */
@@ -14034,6 +14043,8 @@ return {
  * }
  * @calls ReadResource
  * @calls WriteResource
+ * @after analysis/corpus
+ * @after analysis/development
  * @set compact
  * @group analysis
  */
@@ -16225,6 +16236,7 @@ return {
  * @calls WriteResource
  * @calls [HandlerGet]
  * @calls [HandlerBatch]
+ * @after analysis/corpus
  * @set compact
  * @group analysis
  */
@@ -18753,6 +18765,7 @@ return {
  * @calls ReadResource
  * @calls WriteResource
  * @calls [HandlerBatch]
+ * @after analysis/development
  * @set compact
  * @group analysis
  */
@@ -22121,6 +22134,8 @@ return {
  * }
  * @calls ReadResource
  * @calls WriteResource
+ * @after analysis/corpus
+ * @after analysis/development
  * @set compact
  * @group analysis
  */
@@ -24727,6 +24742,7 @@ return await answer({
  * }
  * @calls ReadResource
  * @calls WriteResource
+ * @after analysis/corpus
  * @set compact
  * @group analysis
  */
@@ -25665,6 +25681,8 @@ return await answer({
  * @calls [HandlerGet]
  * @calls HandlerGet TRANSPORT
  * @calls WriteResource
+ * @after analysis/corpus
+ * @after analysis/development
  * @set compact
  * @group analysis
  */
@@ -40763,9 +40781,10 @@ the index) and \`<corpus> / call graph\`. The candidates are the calls the graph
 
 Documenting a development: run \`corpus\` with \`root\` (from its report or main object) or with
 \`transport\` (its request), then \`dependency-graph\` and \`call-graph\` on the \`index_uri\` it answered,
-then \`excerpt\` on the same index for the evidence — the lines each point of the documentation rests
+and \`excerpt\` on the same index for the evidence — the lines each point of the documentation rests
 on, with their includes and lines. The index is all that passes between them; the graphs and the
-excerpts read only the corpus's resources. The chain leaves in resources the corpus, the two graphs
+excerpts read only the corpus's resources, so the three wait for \`corpus\` alone and go together in one
+\`RunScripts\` call (\`HandlerScriptRuns\` on compact). The chain leaves in resources the corpus, the two graphs
 and \`<corpus> / excerpts\`.
 
 ## composition: development, corpus, impact
@@ -40778,8 +40797,9 @@ name are checked once, by \`development\`; the corpus and the impact reuse that.
 ## composition: corpus, impact, excerpt
 
 The impact of a development: run \`corpus\` (\`transport\`, \`root\` or \`objects\`) on it, then \`impact\`
-with the \`index_uri\` it answered — the reverse dependency graph of its objects —, then \`excerpt\` on
-the same index for the lines of the development that the users depend on. The chain leaves in
+with the \`index_uri\` it answered — the reverse dependency graph of its objects —, and \`excerpt\` on
+the same index for the lines of the development that the users depend on: both wait for \`corpus\`
+alone and go together in one \`RunScripts\` call (\`HandlerScriptRuns\` on compact). The chain leaves in
 resources the corpus, \`<corpus> / reverse dependency graph\` and \`<corpus> / excerpts\`; the uses in
 the reverse graph name their own includes and lines.
 

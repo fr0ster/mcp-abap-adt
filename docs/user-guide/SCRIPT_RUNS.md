@@ -406,6 +406,28 @@ while it goes on; those runs count against the session's limit and live in the h
 call `RunScripts`; it runs scripts side by side itself, with `RunScript` on several session keys
 ([A script runs scripts](#a-script-runs-scripts)). Who may use it: [Access restrictions](ACCESS_RESTRICTIONS.md#the-script-run-tools).
 
+**Which scripts go together** (owner, 2026-12-21: scripts that can run in parallel run in parallel,
+within the call's bound). A script that takes another one's result waits for it, in a later call; the
+library declares each such wait with `@after <group>/<name>` in the waiting script's header
+([the tags](../../script-library/README.md#the-header)), and the `scripts` guide and the workaround guides
+list them from there ([Guides and the script library](GUIDES_AND_LIBRARY.md#the-script-library)).
+Scripts with no wait between them — several library scripts, or one on several inputs — go in one
+`RunScripts` call.
+
+Data is the only dependency declared. Shared SAP resources were measured on premise (2026-12-21,
+the installed packages, stdio) and called for no tag: the workarounds that create a temporary class
+(`--allow-temporary-objects`) and those that read over RFC ran side by side in one call with the
+same results, unit for unit, as each alone, every class created and deleted by its own run (each
+name carries a random suffix), no lock or activation error, `$TMP` as before:
+
+| One call, side by side | Over | The call | The scripts alone, one after another |
+|---|---|---|---|
+| `read-version-history` and `read-transport-keys`, each through its temporary class | HTTP, core | 9.2 s | 5.2 s + 5.8 s |
+| the same | HTTP, compact | 8.4 s | 6.1 s + 5.7 s |
+| two `read-transport-keys` and a `read-version-history`, three temporary classes | HTTP, core | 10.8 s | 5.8 s + 6.0 s + 5.2 s |
+| `read-version-history` (an include's version, `SVRS_GET_VERSION_REPS_40`) and two `read-class-enhancement` (`RPY_PROGRAM_READ`) | RFC, core | 4.7 s | 3.4 s + 3.8 s + 4.0 s |
+| `read-version-history` and `read-transport-keys`, each through its temporary class | RFC, core | 12.9 s | 7.9 s + 7.7 s |
+
 #### Parallel calls by client
 
 Whether several tool calls run at once is each client's choice:

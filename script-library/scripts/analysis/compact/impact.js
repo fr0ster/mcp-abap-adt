@@ -57,6 +57,8 @@
  * @calls [HandlerGet]
  * @calls HandlerGet TRANSPORT
  * @calls WriteResource
+ * @after analysis/corpus
+ * @after analysis/development
  * @set compact
  * @group analysis
  */

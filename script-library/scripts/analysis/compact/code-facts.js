@@ -41,6 +41,7 @@
  * @calls WriteResource
  * @calls [HandlerGet]
  * @calls [HandlerBatch]
+ * @after analysis/corpus
  * @set compact
  * @group analysis
  */

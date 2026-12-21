@@ -788,9 +788,10 @@ the index) and `<corpus> / call graph`. The candidates are the calls the graph c
 
 Documenting a development: run `corpus` with `root` (from its report or main object) or with
 `transport` (its request), then `dependency-graph` and `call-graph` on the `index_uri` it answered,
-then `excerpt` on the same index for the evidence — the lines each point of the documentation rests
+and `excerpt` on the same index for the evidence — the lines each point of the documentation rests
 on, with their includes and lines. The index is all that passes between them; the graphs and the
-excerpts read only the corpus's resources. The chain leaves in resources the corpus, the two graphs
+excerpts read only the corpus's resources, so the three wait for `corpus` alone and go together in one
+`RunScripts` call (`HandlerScriptRuns` on compact). The chain leaves in resources the corpus, the two graphs
 and `<corpus> / excerpts`.
 
 ## composition: development, corpus, impact
@@ -803,8 +804,9 @@ name are checked once, by `development`; the corpus and the impact reuse that.
 ## composition: corpus, impact, excerpt
 
 The impact of a development: run `corpus` (`transport`, `root` or `objects`) on it, then `impact`
-with the `index_uri` it answered — the reverse dependency graph of its objects —, then `excerpt` on
-the same index for the lines of the development that the users depend on. The chain leaves in
+with the `index_uri` it answered — the reverse dependency graph of its objects —, and `excerpt` on
+the same index for the lines of the development that the users depend on: both wait for `corpus`
+alone and go together in one `RunScripts` call (`HandlerScriptRuns` on compact). The chain leaves in
 resources the corpus, `<corpus> / reverse dependency graph` and `<corpus> / excerpts`; the uses in
 the reverse graph name their own includes and lines.
 

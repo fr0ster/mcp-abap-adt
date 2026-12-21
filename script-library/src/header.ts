@@ -16,6 +16,8 @@
  *                                       where it sends one; `[tool]` marks
  *                                       one it calls only where served)
  *  * @runs <group>/<name>               (one per library script it runs)
+ *  * @after <group>/<name>              (one per library script whose result
+ *                                       an arg takes: it runs after that one)
  *  * @rfc <MODULE>                     (one per function module it calls with
  *                                       mcp.rfcCall; `[MODULE]` marks one it
  *                                       calls only where allowed, with
@@ -56,6 +58,12 @@ export interface LibraryHeader {
   readonly callsWhenServed: readonly string[];
   /** The library scripts it runs by their URI, each `<group>/<name>`. */
   readonly runs: readonly string[];
+  /**
+   * The library scripts whose result one of its args takes (`@after
+   * <group>/<name>`): it runs after each of them, never beside it. A script
+   * with none between it and another may run beside that one.
+   */
+  readonly after: readonly string[];
   /**
    * The function modules it calls with `mcp.rfcCall` and cannot do without
    * (`@rfc <MODULE>`): it is listed only on an RFC destination whose allow
@@ -98,7 +106,7 @@ function isScriptPath(text: string): boolean {
  * The header of `code`, or what is wrong with it: the typed header's
  * problems (none at all is `no typed header (@script)`), no `@calls` but
  * `[tool]` ones or a `[]`, a `@calls` with more than a tool and one value,
- * a `@runs` that is not `<group>/<name>`, a `@kind` other than `onprem` or
+ * a `@runs` or `@after` that is not `<group>/<name>`, a `@kind` other than `onprem` or
  * `cloud`, a `@set` other than `core` or `compact`, no `@group`. A single
  * tag given twice keeps its first.
  */
@@ -116,6 +124,8 @@ export function parseHeader(
   const calls: LibraryCall[] = [];
   const callsWhenServed: string[] = [];
   const runs: string[] = [];
+  const after: string[] = [];
+  let badAfter = false;
   let badCall = false;
   let callTooLong = false;
   let badRun = false;
@@ -123,6 +133,10 @@ export function parseHeader(
     if (tag.name === 'runs' && tag.text !== '') {
       if (isScriptPath(tag.text)) runs.push(tag.text);
       else badRun = true;
+    }
+    if (tag.name === 'after') {
+      if (isScriptPath(tag.text)) after.push(tag.text);
+      else badAfter = true;
     }
     if (tag.name !== 'calls' || tag.text === '') continue;
     if (tag.text.startsWith('[') && tag.text.endsWith(']')) {
@@ -140,6 +154,7 @@ export function parseHeader(
   if (calls.length === 0 || badCall) problems.push('@calls is missing');
   if (callTooLong) problems.push('@calls takes a tool and at most one value');
   if (badRun) problems.push('@runs names <group>/<name>');
+  if (badAfter) problems.push('@after names <group>/<name>');
   const rfc = declaredRfcModules(script);
   const emptyRfc = script.tags.some(
     (tag) => tag.name === 'rfc' && tag.text === '',
@@ -164,6 +179,7 @@ export function parseHeader(
     calls,
     callsWhenServed,
     runs,
+    after,
     rfc: rfc.required,
     rfcWhenAllowed: rfc.optional,
     ...(kind === undefined ? {} : { kind }),

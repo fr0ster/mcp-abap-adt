@@ -59,6 +59,7 @@
  * @calls ReadResource
  * @calls WriteResource
  * @calls [HandlerBatch]
+ * @after analysis/development
  * @set compact
  * @group analysis
  */

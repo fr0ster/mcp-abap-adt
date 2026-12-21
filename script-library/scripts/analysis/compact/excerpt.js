@@ -27,6 +27,7 @@
  * }
  * @calls ReadResource
  * @calls WriteResource
+ * @after analysis/corpus
  * @set compact
  * @group analysis
  */

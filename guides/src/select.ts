@@ -3,7 +3,8 @@
  * page of those it does, in order. Everything is looked up in what the view
  * already holds — its tools by name, the fields of a registered schema
  * (lib's `toolFields`), the library beside the guides —; no word is
- * written here but the steps' numbers.
+ * written here but the steps' numbers and, on a workaround guide, the words
+ * of `together.ts`.
  */
 import {
   type Caller,
@@ -16,6 +17,7 @@ import {
 import type { ToolGroup } from './groups.js';
 import { SCRIPTS_GUIDE } from './needs.js';
 import type { Need, PagePiece, StepPiece, ToolNeed } from './pieces.js';
+import { togetherText } from './together.js';
 
 /** Where a choice looks up what a piece needs. */
 export interface Links {
@@ -179,22 +181,43 @@ function catalogsOf(links: Links, steps: readonly StepPiece[]): string[] {
     .map((uri) => `\`${uri}\``);
 }
 
-/** The text of `page`; `undefined` where it is not served. */
-export function pageText(links: Links, page: PagePiece): string | undefined {
+/** The URIs of the library scripts `steps` name, where served. */
+function scriptsOf(links: Links, steps: readonly StepPiece[]): string[] {
+  const uris = new Set<string>();
+  for (const step of steps) {
+    for (const need of [...(step.needs ?? []), ...(step.see ?? [])]) {
+      if (need.kind === 'script' && served(links, need)) uris.add(need.uri);
+    }
+  }
+  return [...uris];
+}
+
+/**
+ * The text of `page`; `undefined` where it is not served. `together`: the
+ * page says which of the library scripts it names run together in one
+ * call (a workaround guide).
+ */
+export function pageText(
+  links: Links,
+  page: PagePiece,
+  together = false,
+): string | undefined {
   if (!allServed(links, page.requires)) return undefined;
   const shown = page.steps.flatMap((step) => {
     const line = stepLine(links, step);
     return line === undefined ? [] : [{ step, line }];
   });
   if (shown.length === 0) return undefined;
-  const catalogs = catalogsOf(
-    links,
-    shown.map((each) => each.step),
-  );
+  const steps = shown.map((each) => each.step);
+  const catalogs = catalogsOf(links, steps);
+  const side = together
+    ? togetherText(links.view, links.library, scriptsOf(links, steps))
+    : undefined;
   return [
     `# ${page.title}`,
     '',
     ...shown.map((each, at) => `${at + 1}. ${each.line}`),
+    ...(side === undefined ? [] : ['', side]),
     ...(catalogs.length === 0
       ? []
       : [

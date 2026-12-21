@@ -102,7 +102,11 @@ of your own: [Your own profiles, prompts and guides](OWN_PROFILES_PROMPTS_GUIDES
   model has them, the session keys a script may use (`{ session: n }`, n from 0 to the bound minus
   one), sub-runs and the debugger's wait from a script only where a script may call them, and a run
   by URI (a library script, a sub-run's `script_uri`) only where the caller may start one; on
-  compact it shows a `mcp.call('HandlerGet', { object_type, … })` example.
+  compact it shows a `mcp.call('HandlerGet', { object_type, … })` example. Where the model has
+  `RunScripts` (`HandlerScriptRuns`) and the library is served, it says that independent scripts go
+  together in one such call and lists which waits for which, from their `@after`
+  ([Which scripts run together](#the-script-library)); each workaround guide says the same of the
+  scripts it names.
 
 The guides follow the access configuration: a denied tool is neither listed nor described (the
 fixed words of a guide name a tool only where the caller has it), a compact hint shows only the
@@ -242,6 +246,18 @@ the tags in [the library's README](../../script-library/README.md#the-header)):
 - it can be run by its URI, by the model or by a script.
 
 Every script ends with the error of a tool that answers one.
+
+**Which scripts run together** (owner, 2026-12-21). A script whose args take another library script's
+result declares it with `@after <group>/<name>` ([the tags](../../script-library/README.md#the-header)):
+`corpus` waits for `development`; `call-graph`, `dependency-graph` and `impact` for `corpus` and
+`development`; `code-facts` and `excerpt` for `corpus`. Every other pair is independent: those scripts —
+several of them, or one on several inputs — go together in one `RunScripts` call (`HandlerScriptRuns`
+on compact), as many at once as its description states ([`RunScripts`](SCRIPT_RUNS.md#runscripts)). The
+`scripts` guide says so and lists the waits of the scripts this server shows; each workaround guide
+says it of the scripts it names (none of the workaround scripts waits for another). Both are
+generated from the tags, the same words on both families. A test of the library fails where an arg's
+description takes another script's result — its name (`development.js's development_uri`, `the
+corpus script`) or a URI field that script makes (`index_uri`) — and the script lacks the `@after`.
 
 The groups are the kinds of work, `analysis`, `development` and `support`, and `workaround`,
 which holds the scripts of the workaround guides. Today `analysis` and `workaround` hold scripts;
@@ -1019,9 +1035,10 @@ the index) and `<corpus> / call graph`. The candidates are the calls the graph c
 
 Documenting a development: run `corpus` with `root` (from its report or main object) or with
 `transport` (its request), then `dependency-graph` and `call-graph` on the `index_uri` it answered,
-then `excerpt` on the same index for the evidence — the lines each point of the documentation rests
+and `excerpt` on the same index for the evidence — the lines each point of the documentation rests
 on, with their includes and lines. The index is all that passes between them; the graphs and the
-excerpts read only the corpus's resources. The chain leaves in resources the corpus, the two graphs
+excerpts read only the corpus's resources, so the three wait for `corpus` alone and go together in one
+`RunScripts` call (`HandlerScriptRuns` on compact). The chain leaves in resources the corpus, the two graphs
 and `<corpus> / excerpts`.
 
 #### composition: development, corpus, impact
@@ -1034,8 +1051,9 @@ name are checked once, by `development`; the corpus and the impact reuse that.
 #### composition: corpus, impact, excerpt
 
 The impact of a development: run `corpus` (`transport`, `root` or `objects`) on it, then `impact`
-with the `index_uri` it answered — the reverse dependency graph of its objects —, then `excerpt` on
-the same index for the lines of the development that the users depend on. The chain leaves in
+with the `index_uri` it answered — the reverse dependency graph of its objects —, and `excerpt` on
+the same index for the lines of the development that the users depend on: both wait for `corpus`
+alone and go together in one `RunScripts` call (`HandlerScriptRuns` on compact). The chain leaves in
 resources the corpus, `<corpus> / reverse dependency graph` and `<corpus> / excerpts`; the uses in
 the reverse graph name their own includes and lines.
 

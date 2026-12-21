@@ -44,6 +44,7 @@
  * @calls [GetDdicFields]
  * @calls [CreateReadEnvelope]
  * @calls [ExecuteReadEnvelope]
+ * @after analysis/corpus
  * @set core
  * @group analysis
  */

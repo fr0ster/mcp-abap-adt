@@ -55,6 +55,12 @@ export interface BatchEntry {
   sends: string;
   when?: WhenRule;
   connection?: 'http';
+  /**
+   * The entry's arguments in words, said in place of its rules where those
+   * would name a word of form (a `part` called `fields`): what the call
+   * reads, in ABAP's terms.
+   */
+  words?: string;
 }
 
 export type Eligibility =
@@ -146,6 +152,11 @@ export function batchEntryOf(value: JsonValue, at: number): BatchEntry {
   if (connection !== undefined) {
     if (connection !== 'http') throw malformed();
     entry.connection = connection;
+  }
+  const words = jsonAt(value, 'words');
+  if (words !== undefined) {
+    if (typeof words !== 'string' || words.trim() === '') throw malformed();
+    entry.words = words;
   }
   return entry;
 }

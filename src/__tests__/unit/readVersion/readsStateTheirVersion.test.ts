@@ -650,6 +650,8 @@ function takesVersion(entry: HandlerEntry, args: Record<string, unknown>) {
     args.part !== 'run' &&
     // The draft part reads its own three versions, whatever is given.
     args.part !== 'draft' &&
+    // The element info has no version (GetDdicFields declares none).
+    args.part !== 'fields' &&
     args.part !== 'object_structure' &&
     args.part !== 'node_structure'
   );

@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Compact `HandlerGet` reads of a table's or a structure's components go into a batch** (2026-12-21, owner), as the full set's `GetDdicFields` goes into an envelope: `part: fields` with `object_type` `TABLE` or `STRUCTURE` is recordable, one request each. Its batch sentence says so in those words. `code-facts.js` of the compact family reads the fields of the tables it names in one batch per key, as the core family reads them in one envelope.
+
 - **A script calls a function module over RFC: `mcp.rfcCall(module, parameters)`** (2026-12-21, owner), beside `mcp.call`, in every script of both families; no MCP tool, nothing in a tool list. Only the modules on the operator's allow list are called: a YAML file of exact names (`modules:`), given as `--rfc-allow-file` / `MCP_RFC_ALLOW_FILE` / YAML `script-runs.rfc-allow-file`, or as `rfcModules` on `ScriptRunOwner` (`readRfcAllowFile` reads the file). No list, or a module not on it: nothing is called. No deny list, no read and write sets.
   - `mcp.rfc` is `{ connected, modules }`: whether the run's connection is an RFC one, and what is allowed. Without an RFC connection a call answers `rfc_not_connected`.
   - The outputs come back as JSON, a binary field as `{ "$base64": … }` both ways. A failure rejects with an `Error` naming why, with the ABAP exception's or RFC error's key, message class, type, number and variables. Nothing of the logon reaches an answer or a log line.

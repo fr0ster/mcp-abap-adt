@@ -545,7 +545,10 @@ describe('code-facts.js: the texts of the messages', () => {
       compact.filter((name) => name === 'HandlerGet MESSAGE_CLASS').length,
       40,
     );
-    assert.equal(compact.includes('HandlerGet TABLE'), false);
+    assert.equal(
+      compact.filter((name) => name === 'HandlerGet TABLE').length,
+      2,
+    );
     assert.equal(compact.includes('HandlerGet PROGRAM_TEXT_ELEMENTS'), false);
   });
 

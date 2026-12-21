@@ -90,12 +90,14 @@ function ruleWords(tool: string, rule: WhenRule[number]): string[] {
 
 /**
  * One entry's arguments and connection, in words — `''` for an entry that
- * admits every call (the eligibility page renders the table with it).
+ * admits every call (the eligibility page renders the table with it); an
+ * entry's own `words` in place of its rules where it gives them.
  */
 export function entryWords(entry: BatchEntry): string {
-  const rules = (entry.when ?? []).flatMap((rule) =>
-    ruleWords(entry.tool, rule),
-  );
+  const rules =
+    entry.words === undefined
+      ? (entry.when ?? []).flatMap((rule) => ruleWords(entry.tool, rule))
+      : [entry.words];
   if (entry.connection === 'http') rules.push('the connection is HTTP');
   return rules.join(' and ');
 }

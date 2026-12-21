@@ -272,7 +272,7 @@ const READS = {
     return { tool: 'HandlerGet', input: { object_type, [argument]: name, part: 'source', parts }, together: kind === 'class' };
   },
   messages: (name) => ({ tool: 'HandlerGet', input: { object_type: 'MESSAGE_CLASS', message_class_name: name, part: 'metadata' }, together: true }),
-  fields: (name) => ({ tool: 'HandlerGet', input: { object_type: 'TABLE', table_name: name, part: 'fields' } }),
+  fields: (name) => ({ tool: 'HandlerGet', input: { object_type: 'TABLE', table_name: name, part: 'fields' }, together: true }),
 };
 
 // ---- ABAP statements, read by plain code -------------------------------

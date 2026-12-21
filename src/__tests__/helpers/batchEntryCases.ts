@@ -533,6 +533,14 @@ const COMPACT: BatchEntryCase[] = [
     tool: 'HandlerGet',
     args: { part, run_id: 'RUN_A' },
   })),
+  ...[
+    { object_type: 'TABLE', table_name: 'TAB_A' },
+    { object_type: 'STRUCTURE', structure_name: 'TAB_A' },
+  ].map((named) => ({
+    tool: 'HandlerGet',
+    args: { ...named, part: 'fields' },
+    body: TABLE_DOCUMENT,
+  })),
   {
     tool: 'HandlerRepository',
     args: { action: 'inactive_objects' },

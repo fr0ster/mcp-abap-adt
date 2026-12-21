@@ -196,6 +196,23 @@
     ]
   },
   {
+    "tool": "HandlerGet",
+    "set": "compact",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerGet.ts#handleHandlerGet",
+    "sends": "one request: GET the object's element info (as the full set's GetDdicFields)",
+    "when": [
+      {
+        "argument": "part",
+        "equals": ["fields"]
+      },
+      {
+        "argument": "object_type",
+        "equals": ["TABLE", "STRUCTURE"]
+      }
+    ],
+    "words": "the call reads a table's or a structure's components"
+  },
+  {
     "tool": "HandlerGetData",
     "set": "compact",
     "handler": "compact-readonly-entries/src/handlers/handleHandlerGetData.ts#handleHandlerGetData",

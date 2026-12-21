@@ -26,7 +26,7 @@ import {
   SETS,
   type SetName,
 } from './parallelFixture';
-import { runScript } from './quickjsRun';
+import { canonicalResources, runScript } from './quickjsRun';
 
 const abap = (...lines: string[]): string => `${lines.join('\n')}\n`;
 
@@ -445,8 +445,13 @@ const CROWD: readonly WorldObject[] = Array.from({ length: 20 }, (_, at) => ({
   ],
 }));
 
-async function corpusOf(set: SetName, world: readonly WorldObject[]) {
+async function corpusOf(
+  set: SetName,
+  world: readonly WorldObject[],
+  carries = false,
+) {
   const server = new WorldServer(world);
+  server.carries = carries;
   const answer = objectOf(
     await runScript(
       codeOf(set, 'corpus'),
@@ -570,6 +575,35 @@ for (const set of SETS) {
         assert.deepEqual(faultsOf(object, unitsOf(object.name), textOf), []);
       }
       assert.equal(server.asked.get('include ZSHARED'), 1);
+    });
+
+    it('a class or program source the units outline carried is not read again, and what is stored is the same', async () => {
+      const carried = await corpusOf(set, [CLASS, TRICKY], true);
+      const read = await corpusOf(set, [CLASS, TRICKY]);
+      const sources = (server: WorldServer) =>
+        [...server.asked.keys()]
+          .filter((key) => key.startsWith('source '))
+          .sort();
+      // The outline carries the main source, the local implementations and
+      // the test classes, whose units it was read from; the definitions and
+      // the macros hold none and are read. The program's own source and its
+      // include hold units: neither is read.
+      assert.deepEqual(sources(carried.server), [
+        'source ZCL_ALL definitions',
+        'source ZCL_ALL macros',
+      ]);
+      assert.deepEqual(sources(read.server), [
+        'source ZCL_ALL',
+        'source ZCL_ALL definitions',
+        'source ZCL_ALL implementations',
+        'source ZCL_ALL macros',
+        'source ZCL_ALL testclasses',
+        'source ZTRICKY',
+      ]);
+      assert.deepEqual(
+        canonicalResources(carried.server.resources),
+        canonicalResources(read.server.resources),
+      );
     });
 
     it('the code outside the other units is one unit a source, at its own lines', async () => {

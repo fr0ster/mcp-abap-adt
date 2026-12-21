@@ -31,7 +31,7 @@ import {
   structuredLocatedFailure,
 } from '../structuredAnswers';
 import { addressFields, failedEntry, refusalAnswer } from './answers';
-import type { OnceAnalyzer } from './codeAnalyzer';
+import type { HeldText, OnceAnalyzer } from './codeAnalyzer';
 import { shortRefsOf } from './shortRefs';
 import type {
   CodeAnalyzer,
@@ -422,6 +422,7 @@ export type ElementSources = (
   wanted: readonly WantedElement[],
   version: AdtReadVersion,
   outline: SourceOutline,
+  heldText: (include: string) => HeldText | undefined,
 ) => Promise<
   Located<{
     parts: (
@@ -465,7 +466,14 @@ async function elementSources(
     ),
     version,
   );
-  const sources = await read(once.analyzer, object, targets, version, outline);
+  const sources = await read(
+    once.analyzer,
+    object,
+    targets,
+    version,
+    outline,
+    (include) => once.heldText(include, version),
+  );
   return sources.kind === 'ok'
     ? {
         parts: sources.value.parts,

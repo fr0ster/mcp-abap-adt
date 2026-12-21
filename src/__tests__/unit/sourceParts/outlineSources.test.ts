@@ -149,6 +149,21 @@ describe('GetObjectOutline: source_of', () => {
       },
     ],
     [
+      'a program with an event handler that crosses an INCLUDE holding no unit',
+      PROG,
+      PROG_UNITS,
+      {
+        texts: {
+          [PROGRAM]: fixture('zprog.abap.txt').replace(
+            "  WRITE 'one'.",
+            '  INCLUDE zprog_i02.',
+          ),
+          '/sap/bc/adt/programs/includes/zprog_i02/source/main':
+            "  WRITE 'two'.\n",
+        },
+      },
+    ],
+    [
       'a program one include of which is refused',
       PROG,
       PROG_UNITS,
@@ -190,21 +205,32 @@ describe('GetObjectOutline: source_of', () => {
       assert.deepStrictEqual(parts, expected.parts);
       assert.deepStrictEqual(part_errors, expected.errors);
       assert.deepStrictEqual(view, expected.view);
-      // Each include a part was read from, once, whole: every part is its
-      // lines, with its etag.
+      // Each include a part was read from, once, whole — an expanded part's
+      // included sources too: every part and every segment is its lines,
+      // with its etag.
       const texts: { include: string; etag?: string; text: string }[] =
         include_texts;
-      const located: {
+      type Lines = {
         kind: string;
         include: string;
         etag?: string;
         first_line: number;
         last_line: number;
         text: string;
-      }[] = parts.filter((each: { kind: string }) => each.kind === 'part');
+      };
+      const located: Lines[] = [
+        ...parts.filter((each: { kind: string }) => each.kind === 'part'),
+        ...parts.flatMap((each: { kind: string; segments?: Lines[] }) =>
+          each.kind === 'expanded'
+            ? (each.segments ?? []).filter(
+                (segment) => segment.kind === 'source',
+              )
+            : [],
+        ),
+      ];
       assert.deepStrictEqual(
-        texts.map((each) => each.include),
-        [...new Set(located.map((each) => each.include))],
+        [...texts.map((each) => each.include)].sort(),
+        [...new Set(located.map((each) => each.include))].sort(),
       );
       for (const part of located) {
         const whole = texts.find((each) => each.include === part.include);

@@ -261,8 +261,12 @@ function cutsOf(object: WorldObject): Cut[] {
   return cuts;
 }
 
-/** The outline with the units' sources beside it. */
-function outlineOf(object: WorldObject): McpResult {
+/**
+ * The outline with the units' sources beside it; with `carries`, each source
+ * a unit of one piece was read from, whole (`include_texts`), as the server
+ * answers it.
+ */
+function outlineOf(object: WorldObject, carries = false): McpResult {
   const cuts = cutsOf(object);
   const isRefused = (cut: Cut) =>
     object.methodsRefused === true && cut.type === 'CLAS/OM';
@@ -326,6 +330,7 @@ function outlineOf(object: WorldObject): McpResult {
             };
       return [part];
     }),
+    ...(carries ? { include_texts: carriedTexts(object, cuts) } : {}),
     part_errors: cuts.flatMap((cut, at): JsonObject[] =>
       isRefused(cut)
         ? [
@@ -369,8 +374,26 @@ const anchorIn = (host: string, plugin: WorldPlugin): JsonObject => ({
       }),
 });
 
+/** Each source a unit of one piece of `cuts` was read from, once, whole. */
+function carriedTexts(object: WorldObject, cuts: readonly Cut[]): JsonObject[] {
+  const texts = new Map<string, string>();
+  for (const cut of cuts) {
+    const [only] = cut.segments;
+    const include = only?.include;
+    if (cut.segments.length !== 1 || only?.kind !== 'source') continue;
+    if (typeof include !== 'string') continue;
+    const source = object.sources.find(
+      (each) => addressOf(object, each) === include,
+    );
+    if (source !== undefined) texts.set(include, source.text);
+  }
+  return [...texts].map(([include, text]) => ({ include, text }));
+}
+
 export class WorldServer extends FixtureServer {
   readonly asked = new Map<string, number>();
+  /** The units outline carries the sources its units were read from (`include_texts`). */
+  carries = false;
 
   constructor(private readonly world: readonly WorldObject[]) {
     super();
@@ -467,7 +490,7 @@ export class WorldServer extends FixtureServer {
       const object = named(argument(args, 'object_name'));
       if (object === undefined) return sapRefusal(404, 'no such object');
       this.count(`outline ${object.name}`);
-      return outlineOf(object);
+      return outlineOf(object, this.carries);
     }
     if (argument(args, 'part') === 'metadata') {
       const object = named(argument(args, 'program_name'));

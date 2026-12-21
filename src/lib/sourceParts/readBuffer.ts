@@ -229,7 +229,7 @@ export function keyOf(
 }
 
 /** The `ETag` SAP sent with an answer; headers come from the wire. */
-function etagOf(answer: IAdtWireResponse): string | undefined {
+export function etagOf(answer: IAdtWireResponse): string | undefined {
   for (const [name, value] of Object.entries(answer.headers))
     if (name.toLowerCase() === 'etag' && typeof value === 'string')
       return value;

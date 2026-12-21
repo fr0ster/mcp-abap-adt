@@ -49,7 +49,12 @@ import {
   includeReadOf,
   readingOnce,
 } from './heldReads';
-import { bufferedMembers, keepRead, type ReadBufferScope } from './readBuffer';
+import {
+  bufferedMembers,
+  etagOf,
+  keepRead,
+  type ReadBufferScope,
+} from './readBuffer';
 import type { CodeAnalyzer, CodeAnalyzerFactory } from './types';
 
 /**
@@ -330,6 +335,18 @@ export interface OnceAnalyzer {
    * buffer every answer read here is kept in it, as a read alone is.
    */
   together(includes: Iterable<string>, version: AdtReadVersion): Promise<void>;
+  /**
+   * The whole text of the include `include` (`version`) and its `etag`, as
+   * the analyzer's calls of this tool call read it; `undefined` where none
+   * read it, or its answer was no text.
+   */
+  heldText(include: string, version: AdtReadVersion): HeldText | undefined;
+}
+
+/** An include's whole text as one read answered it, and that read's `etag`. */
+export interface HeldText {
+  readonly text: string;
+  readonly etag?: string | undefined;
 }
 
 /** The analyzer of one call as `codeAnalyzerOf` gives it, each source and navigation read once over the analyzer's calls. */
@@ -391,6 +408,16 @@ export function onceAnalyzerOf(context: HandlerContext): OnceAnalyzer {
         },
         async () => {},
       );
+    },
+    heldText(include, version) {
+      const read = includeReadOf(include, version);
+      const answer =
+        read === undefined ? undefined : held.sources.get(read.key);
+      if (answer === undefined || !answer.ok) return undefined;
+      const value = answer.getResult().value;
+      if (typeof value.data !== 'string') return undefined;
+      const etag = etagOf(value);
+      return { text: value.data, ...(etag === undefined ? {} : { etag }) };
     },
   };
 }

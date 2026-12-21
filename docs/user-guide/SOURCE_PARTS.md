@@ -37,7 +37,8 @@ anything is sent (`not_served_on_legacy`).
    `part_errors` for the elements refused. A definition is left out: its text
    is its interface. Where no source could be read, `source_refused` says why
    and the view is kept. `include_texts` hands back each include the parts
-   were read from, once, whole (`include`, `etag`, `text`), so the code
+   were read from, an `INCLUDE` an event handler crosses included, once,
+   whole (`include`, `etag`, `text`), so the code
    outside the units needs no second read of it. One call with `source_of`
    reads the outline, each include and each position once; a view and a
    `GetSourcePart` after it read them twice.

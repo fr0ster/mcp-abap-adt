@@ -838,7 +838,9 @@ called, without reading any of them:
   conditional part), and so does a class's own source, which stands on the class metadata.
 - **The includes it read, handed back (26.6.0).** With `source_of`, the parts view answers each
   include its parts were read from once, whole, in `include_texts` (`{ include, etag?, text }`,
-  the text with LF line ends as a whole source read answers it), so a caller that wants the code
+  the text with LF line ends as a whole source read answers it) — and each include an expanded
+  event handler reached through `INCLUDE`, from the read its segment was cut from (the call reads
+  each include once) —, so a caller that wants the code
   outside the units need not read the include again. It is part of the answer, not a resource:
   no answer is cut or switched by size (§9), and a resource has a bound and needs a store. An include known
   only during the analysis is read then: the one a local class's methods turn out to be in (those

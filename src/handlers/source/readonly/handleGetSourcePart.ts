@@ -41,7 +41,10 @@ import {
   failedEntry,
   refusalAnswer,
 } from '../../../lib/sourceParts/answers';
-import { codeAnalyzerOf } from '../../../lib/sourceParts/codeAnalyzer';
+import {
+  codeAnalyzerOf,
+  type HeldText,
+} from '../../../lib/sourceParts/codeAnalyzer';
 import { legacyRefusal } from '../../../lib/sourceParts/legacy';
 import {
   PART_DETAIL_SHAPE,
@@ -694,6 +697,7 @@ export async function sourcesOfElements(
   }[],
   version: AdtReadVersion,
   outline: SourceOutline,
+  heldText: (include: string) => HeldText | undefined,
 ): Promise<
   Located<{
     parts: PartRecord[];
@@ -727,7 +731,11 @@ export async function sourcesOfElements(
   }
   return {
     kind: 'ok',
-    value: { parts, errors, includes: includeTexts(located.parts) },
+    value: {
+      parts,
+      errors,
+      includes: includeTexts(located.parts, reads, heldText),
+    },
   };
 }
 
@@ -735,10 +743,14 @@ export async function sourcesOfElements(
  * Each include the located parts were read from, once, in order: its whole
  * text as the analyzer read it (LF line ends, as a whole source read
  * answers it) and the `etag` SAP sent with it — so a caller that wants the
- * whole include need not read it again.
+ * whole include need not read it again. Then each include an expanded part
+ * reached through `INCLUDE`, as `heldText` gives it: the call reads each
+ * include once, so that is the answer its segment was cut from.
  */
 function includeTexts(
   parts: readonly Located<LocatedPart>[],
+  reads: readonly TargetRead[],
+  heldText: (include: string) => HeldText | undefined,
 ): z.infer<typeof IncludeText>[] {
   const texts = new Map<string, z.infer<typeof IncludeText>>();
   for (const each of parts) {
@@ -749,6 +761,19 @@ function includeTexts(
       ...(etag === undefined ? {} : { etag }),
       text: withLfLineEnds(text),
     });
+  }
+  for (const read of reads) {
+    if (read.kind !== 'expanded') continue;
+    for (const segment of read.value.segments) {
+      if (segment.kind !== 'source' || texts.has(segment.include)) continue;
+      const held = heldText(segment.include);
+      if (held === undefined) continue;
+      texts.set(segment.include, {
+        include: segment.include,
+        ...(held.etag === undefined ? {} : { etag: held.etag }),
+        text: withLfLineEnds(held.text),
+      });
+    }
   }
   return [...texts.values()];
 }

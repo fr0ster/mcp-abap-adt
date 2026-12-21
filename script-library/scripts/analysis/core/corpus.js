@@ -1122,7 +1122,8 @@ const carriedIn = new WeakMap();
  * `outline`, the units outline of `object`, with the sources it carries held
  * in `asked`: the outline call answers each include it read the units from
  * once, whole (`include_texts`), so the read `sourcesOf` asks for it — an
- * include's, the program's own source — is not sent again. A source it does
+ * include's, a program's own source, a class's own source or local include —
+ * is not sent again. A source it does
  * not carry is read as before. What it carries is kept for `object` too
  * (`carriedIn`): its units and the code outside them are cut from the one
  * revision its units were read from, whichever revision another object's
@@ -1130,12 +1131,17 @@ const carriedIn = new WeakMap();
  */
 function carriedBy(object, outline) {
   const carried = new Map();
-  const own = object.type === 'PROG/P' ? `${addressAt('programs/programs', object.name)}/source/main` : undefined;
+  // A program's own source, a class's and each of its local includes, by their address.
+  const owned = new Map(
+    sourcesOf(object, outline)
+      .filter(({ id }) => id.startsWith(`${object.type} `) && (object.type === 'PROG/P' || object.type === 'CLAS/OC'))
+      .map(({ id, address }) => [address.toLowerCase(), id]),
+  );
   for (const { include, text } of outline.include_texts ?? []) {
     const address = String(include).split('?')[0];
     const parts = address.split('/');
     const isInclude = parts.at(-1) === 'main' && parts.at(-2) === 'source' && parts.at(-4) === 'includes' && (parts.at(-5) === 'programs' || parts.at(-6) === 'groups');
-    const id = isInclude ? `include ${includeName(address)}` : address.toLowerCase() === own ? `${object.type} ${object.name}` : undefined;
+    const id = isInclude ? `include ${includeName(address)}` : owned.get(address.toLowerCase());
     if (id === undefined) continue;
     carried.set(id, carriedAnswer(text));
     if (!asked.has(id)) asked.set(id, Promise.resolve(carriedAnswer(text)));

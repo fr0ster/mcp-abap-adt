@@ -1585,7 +1585,8 @@ for (const { unit, at, text } of read) {
       ...(unit.level === 'enhancement' ? { enhancement: unit.object_name } : {}),
     };
     const lineOf = (line) => placeOf(unit.segments, line).include_line ?? null;
-    const base = { at, unit, tokens, depths: depthsOf(tokens), text: statement.text, where, lineOf };
+    // The text symbols are read from every token, a string template's expressions among them.
+    const base = { at, unit, tokens, symbolTokens: statement.tokens, depths: depthsOf(tokens), text: statement.text, where, lineOf };
     const closer = foreignEnd(tokens);
     const native = closer === 'ENDEXEC';
     const procedure = closer === 'ENDMETHOD';
@@ -1652,15 +1653,20 @@ const hostOf = (unit) => {
 const isVariableOf = (at, unit, name) =>
   facts[at].variables.has(name) || facts[at].local.get(unit.unit).has(name) || hostOf(unit)?.variables.has(name) === true;
 
-/** The rows with a text of the object's text elements: { made, part, key, literal? }, the selection field's name or the symbol's key. */
+/** The rows with a text of the object's text elements: { made, part, key, literal?, line? }, the selection field's name or the symbol's key, `line` the one naming a symbol. */
 const textRows = [];
 
+/** Adds the text symbols `tokens` name to the row `made`, from line `line`. */
+function symbolRows(made, at, unit, tokens, line) {
+  for (const symbol of symbolsIn(tokens)) if (!isVariableOf(at, unit, 'TEXT')) textRows.push({ made, part: 'symbols', ...symbol, line });
+}
+
 /** Adds a row to `table`: the place, the code, the table's own columns, and the macro its statement stands in. */
-function row(table, { at, unit, where, text, macro, tokens = [] }, columns, place = {}) {
+function row(table, { at, unit, where, text, macro, tokens = [], symbolTokens = tokens }, columns, place = {}) {
   const made = { ...where, code: text, ...place, ...columns, ...(macro === undefined ? {} : { macro }) };
   if (!made.object.startsWith('CLAS') && isModified(made.include, made.line)) made.in_development = true;
   rowsOf[table].push(made);
-  for (const symbol of symbolsIn(tokens)) if (!isVariableOf(at, unit, 'TEXT')) textRows.push({ made, part: 'symbols', ...symbol });
+  symbolRows(made, at, unit, symbolTokens, made.line);
   return made;
 }
 
@@ -1950,8 +1956,11 @@ for (const statement of statements) {
   if (output !== undefined) {
     const { list, ...columns } = output;
     const key = `${unit.unit}\n${where.include}\n${macro}`;
-    if (list && lists.has(key)) lists.get(key).lines.push(where.line);
-    else {
+    if (list && lists.has(key)) {
+      const listed = lists.get(key);
+      listed.lines.push(where.line);
+      symbolRows(listed, statement.at, unit, statement.symbolTokens, where.line);
+    } else {
       const made = row('outputs', statement, { ...columns, ...(list ? { lines: [where.line] } : {}) });
       if (list) lists.set(key, made);
     }
@@ -2127,7 +2136,7 @@ const lacks = (code, target, name, message, place) => {
   lacking.get(key).named_at.push(placeIn(place));
 };
 
-for (const { made, part, key, literal } of textRows) {
+for (const { made, part, key, literal, line } of textRows) {
   const answer = textsOf.get(made.object);
   const target = `text elements of ${made.object}`;
   let text = literal;
@@ -2144,6 +2153,12 @@ for (const { made, part, key, literal } of textRows) {
   }
   if (part === 'selections' || made.kind === 'screen text') made.text = text ?? null;
   if (part === 'symbols') made.text_symbols = { ...made.text_symbols, [`TEXT-${key}`]: text ?? null };
+  // A row of several lines (a list) says which of them name each symbol.
+  if (part === 'symbols' && made.lines !== undefined) {
+    const name = `TEXT-${key}`;
+    const lines = made.text_symbol_lines?.[name] ?? [];
+    if (!lines.includes(line)) made.text_symbol_lines = { ...made.text_symbol_lines, [name]: [...lines, line] };
+  }
 }
 
 /** The attributes of the elements `name` of `xml`, by their names without a prefix. */
@@ -2278,7 +2293,7 @@ const COLUMNS = {
   external_calls: 'kind (RFC, asynchronous RFC, background RFC, new task, update task, submit, transaction); target; destination, or destination_from the variable that holds it',
   function_calls: 'name; destination, or destination_from the variable that holds it; mode (in update task, starting new task, in background); a call with a destination or a mode is also in external_calls',
   enhancement_calls: 'kind (get badi, call badi, classic badi: CL_EXITHANDLER=>GET_INSTANCE, classic badi call: a method called through such an instance, customer function); badi: the name of the BAdI, null where the code does not prove it; handle: its variable; method; filters, each { filter, value }, filter_table, context of GET BADI; badi_from: the variable that holds the name; interface: the one the variable of a classic BAdI refers to; number of a customer function',
-  outputs: 'kind (list, alv, file, form, mail, idoc, log, print); target; a list has one row per unit and include, at its first WRITE, ULINE or SKIP, lines naming them all',
+  outputs: 'kind (list, alv, file, form, mail, idoc, log, print); target; a list has one row per unit and include, at its first WRITE, ULINE or SKIP, lines naming them all, text_symbol_lines the lines that name each text symbol',
   flow: 'event, in the order a report runs through its events; calls: what the event calls by itself, each { call, name, program, line }, include where it is another',
   conditions: 'kind (IF, ELSEIF, CASE, CHECK)',
   screens: 'kind (call screen, call selection screen, set screen, leave to screen, PBO module, PAI module); name: the number of the screen or the name of the module',

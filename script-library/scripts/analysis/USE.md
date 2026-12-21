@@ -441,7 +441,7 @@ outline no unit holds. A row of a line the development modified in a standard ob
 - `conditions` — each `IF`, `ELSEIF`, `CASE` and `CHECK`: where a business rule may be;
 - `screens` — each `CALL SCREEN`, `SET SCREEN` and `LEAVE TO SCREEN`, and the PBO and PAI modules.
 
-A row whose statement names a text symbol (`TEXT-001`, `'a text'(001)`) has its text in `text_symbols`.
+A row whose statement names a text symbol (`TEXT-001`, `'a text'(001)`, one in a string template too) has its text in `text_symbols`; a list row of several lines has them of all its lines, and `text_symbol_lines` the lines that name each.
 
 A name held in a variable is `dynamic: true`, the name null. A fact in a macro's definition is one
 row with the `macro`'s name, and `macros` lists the places that call it. Method calls are

@@ -794,6 +794,47 @@ describe('code-facts.js: the fields of the tables', () => {
   );
 });
 
+describe('code-facts.js: the text symbols of a list', () => {
+  inBoth(
+    'a symbol in a string template and one on a later line of the list are kept, each with its lines',
+    async (set) => {
+      const server = new SapServer({
+        texts: {
+          [OF]: {
+            symbols: [
+              { key: '001', text: 'One', max_length: 10 },
+              { key: '002', text: 'Two', max_length: 10 },
+            ],
+            selections: [],
+          },
+        },
+      });
+      const { rows, sapGaps } = await factsOf(
+        set,
+        program(
+          'REPORT zcf_main.',
+          'WRITE |{ text-001 }|.',
+          'WRITE text-002.',
+          'WRITE / text-001.',
+        ),
+        [],
+        server,
+      );
+      assert.deepEqual(
+        pick(rows('outputs'), 'lines', 'text_symbols', 'text_symbol_lines'),
+        [
+          {
+            lines: [2, 3, 4],
+            text_symbols: { 'TEXT-001': 'One', 'TEXT-002': 'Two' },
+            text_symbol_lines: { 'TEXT-001': [2, 4], 'TEXT-002': [3] },
+          },
+        ],
+      );
+      assert.deepEqual(sapGaps, []);
+    },
+  );
+});
+
 describe('code-facts.js: the writes the code alone does not prove', () => {
   const UNDECLARED =
     'is not declared as a variable in the code read: a table of the database, or an internal table declared where the corpus has no code';

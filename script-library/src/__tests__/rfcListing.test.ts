@@ -9,12 +9,15 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import {
   type ProviderView,
   providerViewOf,
   type RfcView,
 } from '@mcp-abap-adt/lib/embeddable';
 import { sapConnection } from '../../../src/__tests__/unit/scriptRuns/runHarness';
+import { createAbapConnection } from '../../../src/lib/connectionFactory';
+import { credentialFromDestination } from '../../../src/lib/credentialSources';
 import { headerContext } from '../../../src/lib/httpTransport/headerSource';
 import { parseHeader, scriptLibraryProvider } from '../index';
 import { serverOf, viewOf } from './stand';
@@ -148,7 +151,7 @@ describe("the script library: an instance lists @rfc by its own connection's typ
     assert.equal(text.includes('## texts'), false, text);
   });
 
-  it('a source stating rfc, or an injected RFC connection: listed', async () => {
+  it('a source stating rfc, or an injected connection the factory built for RFC: listed', async () => {
     const built = await catalogOn((server) =>
       server.use({
         kind: 'built',
@@ -161,12 +164,36 @@ describe("the script library: an instance lists @rfc by its own connection's typ
       }),
     );
     assert.ok(built.includes('## texts'), built);
-    const injected = await catalogOn((server) => {
-      const connection = sapConnection('rfc', 'EMBEDDED_SAP');
+    const injected = await catalogOn((server) =>
+      server.use({
+        kind: 'injected',
+        connection: createAbapConnection(
+          {
+            connectionType: 'rfc',
+            ashost: '127.0.0.1',
+            sysnr: '00',
+            client: '001',
+            language: 'EN',
+            authType: 'basic',
+          },
+          credentialFromDestination(new BasicAuthProvider('USER', 'secret')),
+          undefined,
+          undefined,
+          undefined,
+          'onprem',
+        ),
+      }),
+    );
+    assert.ok(injected.includes('## texts'), injected);
+  });
+
+  it('an injected connection saying rfc that the factory did not build: hidden, as its run has no RFC', async () => {
+    const text = await catalogOn((server) => {
+      const connection = sapConnection('says-rfc', 'EMBEDDED_SAP');
       connection.getConfig = () => ({ connectionType: 'rfc' }) as never;
       server.use({ kind: 'injected', connection });
     });
-    assert.ok(injected.includes('## texts'), injected);
+    assert.equal(text.includes('## texts'), false, text);
   });
 
   it('an injected connection stating no type is an HTTP one: hidden', async () => {

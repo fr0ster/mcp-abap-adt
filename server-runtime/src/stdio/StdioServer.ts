@@ -403,7 +403,7 @@ export class StdioServer extends BaseMcpServer {
    */
   async connectAtStart(destination: string): Promise<StartedConnection> {
     if (!this.destinations) throw new ServerRefusal('inspection_only');
-    this.serve(destination);
+    await this.serve(destination);
     const startup = new AbortController();
     try {
       return await this.bornAtStart(startup.signal);
@@ -436,7 +436,7 @@ export class StdioServer extends BaseMcpServer {
     transport: Transport = this.stdioTransport(),
   ): Promise<void> {
     if (destination !== undefined && this.destinations) {
-      this.serve(destination);
+      await this.serve(destination);
     }
     this.registerHandlers(this.handlersRegistry);
     await this.connect(
@@ -446,17 +446,27 @@ export class StdioServer extends BaseMcpServer {
     );
   }
 
-  /** The destination's source, set once. */
-  private serve(destination: string): void {
+  /**
+   * The destination's source, set once, stating the destination's transport
+   * read from its settings (read once per process by the factory), so the
+   * listing of `@rfc` scripts knows it before any call. Settings that cannot
+   * be read state none: the first call that needs them reports why.
+   */
+  private async serve(destination: string): Promise<void> {
     if (this.destination !== undefined || !this.destinations) return;
     this.destination = destination;
+    const destinations = this.destinations;
+    const connectionType = await destinations.settingsFor(destination).then(
+      (settings) => settings.connectionType ?? 'http',
+      () => undefined,
+    );
     this.setConnectionContext({
       kind: 'built',
       // The user is fixed for the process: getProvider answers the same
       // provider while the session is renewed (refresh, or a new login when
       // the refresh fails) and written back, so the connection is replaced
       // only when SAP lost its session.
-      source: destinationSource(destination, this.destinations),
+      source: destinationSource(destination, destinations, connectionType),
       // Who calls, for the leftover sessions: on stdio the destination —
       // its user and credential are fixed for the process.
       destination,

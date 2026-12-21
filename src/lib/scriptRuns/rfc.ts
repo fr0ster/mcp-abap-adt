@@ -33,6 +33,7 @@ import {
   rfcConversationFrom,
 } from '@mcp-abap-adt/connection';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
+import type { ConnectionContext } from '../../embeddable/ConnectionContext';
 import { type ConnectionRecord, siblingRecordOf } from '../connectionFactory';
 import type { JsonObject, JsonValue } from '../json';
 import { parseScriptHeader } from '../scriptHeader/header';
@@ -115,7 +116,9 @@ export function rfcRefusal(reason: RfcRefusalReason): RfcAnswer {
 
 /**
  * The opener of `connection`'s destination, where the server built that
- * connection for an RFC destination; `undefined` for any other.
+ * connection for an RFC destination (its factory record); `undefined` for
+ * any other. The one test of "RFC is there": a run opens its conversation
+ * by it, and an instance lists `@rfc` scripts by it (`rfcConnectionTypeOf`).
  */
 export function rfcOpenerOf(
   connection: IAbapConnection,
@@ -126,6 +129,24 @@ export function rfcOpenerOf(
   }
   const settings = record.settings;
   return () => openWith(record, settings);
+}
+
+/**
+ * The transport an instance's runs get RFC by, for its listing — the run's
+ * own test (`rfcOpenerOf`) applied before any run: a built source's
+ * connections are built by the factory from the settings it resolves, so
+ * its statement (`connectionType`), else the host's (`stated`), is what
+ * the record will hold; an injected connection is `rfc` only when the
+ * factory built it for an RFC destination, whatever its `getConfig()`
+ * says. `undefined`: no context, nothing stated.
+ */
+export function rfcConnectionTypeOf(
+  context: ConnectionContext | null,
+  stated: 'http' | 'rfc' | undefined,
+): 'http' | 'rfc' | undefined {
+  if (context === null) return stated;
+  if (context.kind === 'built') return context.source.connectionType ?? stated;
+  return rfcOpenerOf(context.connection) !== undefined ? 'rfc' : 'http';
 }
 
 /** Logs on with the record's credential and opens a conversation over its settings. */

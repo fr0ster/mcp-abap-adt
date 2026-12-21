@@ -325,6 +325,7 @@ import {
 } from '../lib/scriptRuns/identity.js';
 import type { ScriptRunOwner } from '../lib/scriptRuns/owner.js';
 import { scriptRunPorts } from '../lib/scriptRuns/port.js';
+import { rfcConnectionTypeOf } from '../lib/scriptRuns/rfc.js';
 import {
   FRESH_CONNECTION_NOT_NEW_WORDS,
   ScriptStartFailure,
@@ -1132,11 +1133,11 @@ export abstract class BaseMcpServer extends McpServer {
      * The connection type of the destination the instance serves, as the
      * host states it (`http` or `rfc`): a library script that needs RFC
      * (`@rfc`) is listed only on `rfc`, and only with its modules on the
-     * owner's allow list (`ScriptRunOwner.rfcModules`). Absent: the
-     * instance's connection context states it — its source's
-     * `connectionType`, an injected connection's `getConfig()` — and where
-     * neither does, such a script is not listed; a run's `mcp.rfcCall`
-     * reads its own connection either way.
+     * owner's allow list (`ScriptRunOwner.rfcModules`). Read where the
+     * connection context does not tell (`rfcConnectionTypeOf`): a built
+     * source stating no `connectionType`. An injected connection decides by
+     * its factory record, as its runs do; none stated, such a script is not
+     * listed.
      */
     connectionType?: 'http' | 'rfc' | undefined;
     /**
@@ -2010,18 +2011,15 @@ export abstract class BaseMcpServer extends McpServer {
   }
 
   /**
-   * The transport of the instance's connections: the host's statement, else
-   * its context's — a source's `connectionType`, an injected connection's
-   * `getConfig()` (`http` when it states none); `undefined` with neither.
+   * The transport the instance's runs get RFC by, as its listing reads it:
+   * the run's own test (`rfcConnectionTypeOf`) — a built source's statement,
+   * else the host's; an injected connection by its factory record.
    */
   private connectionType(): 'http' | 'rfc' | undefined {
-    if (this.statedConnectionType !== undefined) {
-      return this.statedConnectionType;
-    }
-    const context = this.connectionContext;
-    if (context === null) return undefined;
-    if (context.kind === 'built') return context.source.connectionType;
-    return context.connection.getConfig?.().connectionType ?? 'http';
+    return rfcConnectionTypeOf(
+      this.connectionContext,
+      this.statedConnectionType,
+    );
   }
 
   /**
@@ -5185,6 +5183,10 @@ export abstract class BaseMcpServer extends McpServer {
       const debuggerPolicy = this.debuggerOptions().breakpointConflict;
       const snapshot: ScriptRunSnapshot = {
         tools,
+        // The run's RFC conversation opens on the starting connection's
+        // destination: the record the listing read (`rfcConnectionTypeOf`),
+        // whatever connection the host's fresh-connection factory makes.
+        rfcConnection: connection,
         ...(debuggerPolicy !== undefined
           ? { debuggerBreakpointConflict: debuggerPolicy }
           : {}),

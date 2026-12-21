@@ -46,8 +46,11 @@ function copyOf(settings: SapConfig): SapConfig {
 export function destinationSource(
   destination: string,
   destinations: IDestinations,
+  /** The destination's transport, read from its settings once; absent, unstated. */
+  connectionType?: 'http' | 'rfc' | undefined,
 ): ConnectionSource {
   return {
+    ...(connectionType !== undefined ? { connectionType } : {}),
     async resolve(signal: AbortSignal) {
       const settings = await raceRequestSignal(
         destinations.settingsFor(destination),

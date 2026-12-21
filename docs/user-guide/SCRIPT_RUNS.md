@@ -874,13 +874,16 @@ return TEXT_LINES.map((line) => line.TDLINE);
   another path elsewhere; it refuses nothing. The script library lists a script with `@rfc` only
   where it can run ([the library README](../../script-library/README.md#the-header)). A script
   without `@rfc` simply calls, and gets the error where RFC is absent.
-- **Where RFC is there.** The run's own connection decides: one the server built for an RFC
-  destination (`--connection-type=rfc`). An embedder's connection the server did not build answers
-  `rfc_not_connected`. Every instance lists `@rfc` scripts by its own connection's type: the stdio
-  destination's, the request headers' on the HTTP servers (always HTTP, so hidden there), a
-  `ConnectionSource`'s `connectionType`, an injected connection's `getConfig()`; an embedder may
-  state it instead (`connectionType` on its server, on `HandlerExporter`). The list is
-  `rfcModules` on `ScriptRunOwner` (`readRfcAllowFile(path)` reads the file form).
+- **Where RFC is there.** One test decides both the run and the listing: the instance's starting
+  connection was built by the server for an RFC destination (`--connection-type=rfc`). The run opens
+  its conversation on that connection's destination and credential, whatever connection a host's
+  fresh-connection factory makes for its ADT calls. An injected connection the server did not build
+  is no RFC one, whatever its `getConfig()` says: its runs answer `rfc_not_connected` and its
+  instance lists no `@rfc` script. Before any connection exists, an instance lists by what will be
+  built: the stdio destination's settings, the request headers on the HTTP servers (always HTTP, so
+  hidden there), a `ConnectionSource`'s `connectionType`, else the host's `connectionType` option
+  (on its server, on `HandlerExporter`). The list is `rfcModules` on `ScriptRunOwner`
+  (`readRfcAllowFile(path)` reads the file form).
 
 ## Many reads in one request
 

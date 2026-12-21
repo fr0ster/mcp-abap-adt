@@ -1287,6 +1287,24 @@ class WorkaroundServer extends ClassRunServer {
   }
 }
 
+/** A server with no SQL read whose where-used list of a class is `query`; it records each where-used call's arguments. */
+class WhereUsedServer extends WorkaroundServer {
+  readonly whereUsed: JsonValue[] = [];
+  constructor(
+    set: SetName,
+    private readonly query: JsonObject,
+  ) {
+    super(set, undefined, '', undefined);
+  }
+
+  override async answer(name: string, args: JsonValue): Promise<McpResult> {
+    const tool = this.setName === 'core' ? 'GetWhereUsed' : 'HandlerSystem';
+    if (name !== tool) return super.answer(name, args);
+    this.whereUsed.push(args);
+    return ok({ queries: [this.query] });
+  }
+}
+
 /** An SQL read answered by `reply`, from its statement and how often it was asked before. */
 class ReplyingServer extends WorkaroundServer {
   constructor(
@@ -4677,13 +4695,136 @@ for (const set of SETS) {
           { class: 'ZCL_X' },
           new WorkaroundServer(set, undefined, '', undefined),
           undefined,
-          { temporary: NO_TEMPORARY, rfc: programReader({}) },
+          {
+            temporary: NO_TEMPORARY,
+            rfc: fakeRfc([], () => ({ outputs: {} })),
+          },
         ),
         (error: Error) =>
           error.message.includes('RPY_PROGRAM_READ over RFC') &&
-          error.message.includes('--enable-data-tools') &&
+          !error.message.includes('--enable-data-tools') &&
           error.message.includes('--allow-temporary-objects') &&
           error.message.includes('nothing was created'),
+      );
+    });
+
+    it('a class without the SQL read: the class enhancements its where-used list names, each kept only where its E include is there and its EIMP makes it a friend of the class', async () => {
+      const server = new WhereUsedServer(set, {
+        items: [
+          { role: 'result', object_type: 'ENHO/XH', object_name: 'ZENH_A' },
+          { role: 'result', object_type: 'ENHO/XH', object_name: 'zenh_a' },
+          // Another class's enhancement that uses this class.
+          { role: 'result', object_type: 'ENHO/XH', object_name: 'ZENH_B' },
+          // Named by the list, no E include: not one.
+          { role: 'result', object_type: 'ENHO/XH', object_name: 'ZENH_C' },
+          { role: 'result', object_type: 'ENHO/XHH', object_name: 'ZENH_H' },
+          { role: 'result', object_type: 'PROG/P', object_name: 'ZPROG' },
+          { role: 'parent', object_type: 'ENHO/XH', object_name: 'ZENH_P' },
+        ],
+        totals: { references_sap: 7, references_returned: 7 },
+      });
+      const rfc = programReader({
+        [includeOf('ZENH_A')]: ['ENHANCEMENT 1 .'],
+        [includeOf('ZENH_A', 'IMP')]: [
+          'CLASS lcl_zenh_a DEFINITION DEFERRED.',
+          'CLASS zcl_x  DEFINITION LOCAL FRIENDS lcl_zenh_a.',
+        ],
+        [includeOf('ZENH_A', 'M001')]: ['METHOD m.'],
+        [includeOf('ZENH_B')]: ['ENHANCEMENT 1 .'],
+        [includeOf('ZENH_B', 'IMP')]: [
+          'CLASS zcl_other DEFINITION LOCAL FRIENDS lcl_zenh_b.',
+          'DATA core_object TYPE REF TO zcl_x.',
+        ],
+        [includeOf('ZENH_C', 'IMP')]: [
+          'CLASS zcl_x DEFINITION LOCAL FRIENDS lcl_zenh_c.',
+        ],
+      });
+      const answer = answerObject(
+        await runStored(code(), { class: 'ZCL_X' }, server, undefined, {
+          temporary: NO_TEMPORARY,
+          rfc,
+        }),
+      );
+      assert.deepEqual(answer, {
+        class: 'ZCL_X',
+        found_by: 'where-used',
+        enhancements: ['ZENH_A'],
+        includes: [
+          {
+            enhancement: 'ZENH_A',
+            include: includeOf('ZENH_A'),
+            lines: ['ENHANCEMENT 1 .'],
+          },
+          {
+            enhancement: 'ZENH_A',
+            include: includeOf('ZENH_A', 'IMP'),
+            lines: [
+              'CLASS lcl_zenh_a DEFINITION DEFERRED.',
+              'CLASS zcl_x  DEFINITION LOCAL FRIENDS lcl_zenh_a.',
+            ],
+          },
+          {
+            enhancement: 'ZENH_A',
+            include: includeOf('ZENH_A', 'M001'),
+            lines: ['METHOD m.'],
+          },
+        ],
+        route: 'rfc',
+      });
+      // The module is asked only about the class enhancements the list names.
+      assert.deepEqual(
+        [
+          ...new Set(
+            rfc.calls.map((call) =>
+              String(call.parameters.PROGRAM_NAME).slice(0, 30),
+            ),
+          ),
+        ],
+        ['ZENH_A', 'ZENH_B', 'ZENH_C'].map((name) => name.padEnd(30, '=')),
+      );
+      assert.deepEqual(server.whereUsed, [
+        {
+          ...(set === 'compact' ? { action: 'where_used' } : {}),
+          objects: [{ object_type: 'CLAS/OC', object_name: 'ZCL_X' }],
+          detail: 'full',
+        },
+      ]);
+      assert.deepEqual(classSteps(server), []);
+    });
+
+    it('a where-used list that holds fewer usages than SAP counts says so; one naming none answers the note; one not read is an error', async () => {
+      const short = new WhereUsedServer(set, {
+        items: [],
+        totals: { references_sap: 3, references_returned: 1 },
+      });
+      const answer = answerObject(
+        await runStored(code(), { class: 'ZCL_X' }, short, undefined, {
+          temporary: NO_TEMPORARY,
+          rfc: programReader({}),
+        }),
+      );
+      assert.deepEqual(answer, {
+        class: 'ZCL_X',
+        found_by: 'where-used',
+        enhancements: [],
+        note: 'the class has no active class enhancement',
+        includes: [],
+        route: 'rfc',
+        incomplete: [
+          'the where-used list of ZCL_X: SAP counts 3 usages, its list holds 1',
+        ],
+      });
+      const failing = new WhereUsedServer(set, {
+        items: [],
+        totals: { references_sap: 0, references_returned: 0 },
+        errors: [{ code: 'not_found', message: 'ZCL_X does not exist' }],
+      });
+      await assert.rejects(
+        runStored(code(), { class: 'ZCL_X' }, failing, undefined, {
+          temporary: NO_TEMPORARY,
+          rfc: programReader({}),
+        }),
+        /ZCL_X: the where-used list of the class was not read: ZCL_X does not exist/,
       );
     });
 

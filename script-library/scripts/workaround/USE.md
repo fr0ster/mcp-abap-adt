@@ -50,8 +50,11 @@ include is read with that module (route `rfc`). The includes are those `TRDIR` l
 include's name, by the SQL read where it is served — one the module does not find is `missing`;
 without the SQL read the script reads `E` and `EIMP` where they are there, then `EM001`, `EM002`,
 … until the module answers that one is not there (its exception `NOT_FOUND`); any other failure of
-the module is an error. Given a `class`, its enhancements are found by the SQL read; without it the
-helper class finds them, so over RFC alone a `class` needs the SQL read or the permission.
+the module is an error. Given a `class`, its enhancements are found by the SQL read; without it,
+over RFC, by the class's where-used list (`GetWhereUsed`, compact `HandlerSystem` `where_used`):
+each class enhancement (`ENHO/XH`) it names is kept where the module finds its `E` include and its
+`EIMP` makes it a friend of the class (`CLASS <class> DEFINITION LOCAL FRIENDS`), as SAP writes it
+for a class enhancement — another class's enhancement that only uses the class is left out.
 
 - **`enhancement`**: the enhancement implementation's name; all its includes are read.
 - **`class`**: instead, the enhanced class: its active class enhancements (`ENHOBJ` with
@@ -65,7 +68,8 @@ deleted?, delete_failed?, incomplete? }`:
 each include as `{ enhancement, include, lines }` (its lines as `READ REPORT` or `RPY_PROGRAM_READ`
 read them) or
 `{ enhancement, include, missing }`, in name order; `absent` names an enhancement with no
-include; with `class`, `found_by` says whether SQL or the helper class found the enhancements, and
+include; with `class`, `found_by` says whether SQL, the where-used list or the helper class found
+the enhancements, and
 `note` says when the class has none; `route` is `rfc` or `helper-class`, as the includes were read.
 An enhancement given by name with no include is an error.
 

@@ -306,6 +306,14 @@ export function toolSetNameOf(set: ToolSet): ToolSetName {
 }
 
 /**
+ * Whether a script run on a server serving `set` is told it may write
+ * (`mcp.writes`): the set `rw`, never `ro`.
+ */
+export function scriptWritesOf(set: ToolSet): boolean {
+  return toolSetNameOf(set) === 'rw';
+}
+
+/**
  * What a binary's configuration adds to its set: the data tools —
  * `GetSqlQuery` and `GetTableContents`, compact `HandlerGetData` — only when
  * `dataTools` is `true` (`--enable-data-tools`, `MCP_ENABLE_DATA_TOOLS`,

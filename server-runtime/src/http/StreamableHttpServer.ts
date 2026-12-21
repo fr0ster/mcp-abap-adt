@@ -238,6 +238,12 @@ export interface StreamableHttpServerOptions {
    */
   allowTemporaryObjects?: boolean | undefined;
   /**
+   * What `mcp.writes` tells a script run: whether the served set writes
+   * (`--set rw`), handed to every instance (BaseMcpServer's
+   * `scriptWrites`). Default `false`.
+   */
+  scriptWrites?: boolean | undefined;
+  /**
    * The registry of live session keys (spec §2.3), handed to every
    * instance: created by the host beside its stores (the launcher's), the
    * one port to them. Absent: this server makes its own over the stores
@@ -472,6 +478,8 @@ export class StreamableHttpServer extends BaseMcpServer {
   private readonly instanceScriptRunOwner: ScriptRunOwner | undefined;
   /** Whether a script run may create temporary objects (`allowTemporaryObjects`). */
   private readonly instanceAllowTemporaryObjects: boolean;
+  /** What `mcp.writes` tells a script run (`scriptWrites`). */
+  private readonly instanceScriptWrites: boolean;
   /**
    * The live session keys, shared by every pooled instance: a long
    * session's key is minted at its `SessionOpen` and retired at its end
@@ -554,6 +562,7 @@ export class StreamableHttpServer extends BaseMcpServer {
     this.backgroundRunsStore = opts?.backgroundRuns;
     this.instanceScriptRunOwner = opts?.scriptRunOwner;
     this.instanceAllowTemporaryObjects = opts?.allowTemporaryObjects === true;
+    this.instanceScriptWrites = opts?.scriptWrites === true;
     this.instanceSessionKeys =
       opts?.liveSessionKeys ??
       new LiveSessionKeys({
@@ -1208,6 +1217,7 @@ export class StreamableHttpServer extends BaseMcpServer {
           backgroundRunOwner?: BackgroundRunOwner;
           scriptRunOwner?: ScriptRunOwner;
           allowTemporaryObjects?: boolean;
+          scriptWrites?: boolean;
           sapAnswerStrategy?: SapAnswerStrategy;
           lineMatchStrategy?: LineMatchStrategy;
           codeAnalyzer?: CodeAnalyzerFactory;
@@ -1338,6 +1348,7 @@ export class StreamableHttpServer extends BaseMcpServer {
           scriptRunOwner: this.instanceScriptRunOwner,
         }),
         allowTemporaryObjects: this.instanceAllowTemporaryObjects,
+        scriptWrites: this.instanceScriptWrites,
         // Batch mode: this pooled instance's own, never shared with another.
         ...(this.batchSettings !== undefined && {
           batch: new InstanceBatch(this.batchSettings),

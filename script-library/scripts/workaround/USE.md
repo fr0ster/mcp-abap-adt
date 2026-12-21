@@ -32,9 +32,11 @@ Answers: object documentation and message long texts — SE61 documents such as 
 function module's or a class's documentation, and a message's long text — each document's newest
 active version, in SAP's ITF.
 
-## read-job-logs
+## background-jobs
 
-Answers: background jobs (SM37) and their job logs.
+Answers: background jobs (SM37) — lists them and reads their logs, and over RFC, through the XBP
+interface, also reads, starts, stops, copies and deletes them. Job control is bound by the RFC
+allow list, module by module, whatever the server's set.
 
 ## read-application-logs
 

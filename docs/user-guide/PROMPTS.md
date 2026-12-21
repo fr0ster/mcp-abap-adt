@@ -304,7 +304,7 @@ Customizing whose value standard logic computes (number range levels, the factor
 
 #### `workaround-logs`
 
-Read the logs no tool reads: application log messages (SLG1) and background job logs (SM37), through a helper class. Step by step, with this server's tools.
+Read the logs no tool reads: application log messages (SLG1), through a helper class, and background job logs (SM37), from their tables or over RFC. Step by step, with this server's tools.
 
 - `log` (required): The log to read: an application log (its object, subobject, external number, date or user, or its log numbers) or a background job (its name).
 
@@ -380,7 +380,7 @@ Write and run a script of your own where no library script does the work: reuse 
 
 #### `workaround-logs-script`
 
-Read the logs no tool reads: application log messages (SLG1) and background job logs (SM37), through a helper class. One run of the library script read-application-logs.js.
+Read the logs no tool reads: application log messages (SLG1), through a helper class, and background job logs (SM37), from their tables or over RFC. One run of the library script read-application-logs.js.
 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `lognumbers`: The log numbers, as SLG1 shows them (leading zeros may be left out).

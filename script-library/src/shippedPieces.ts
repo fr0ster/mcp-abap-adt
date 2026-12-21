@@ -4976,6 +4976,491 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
   {
     group: 'workaround',
     set: 'core',
+    name: 'background-jobs',
+    header: {
+      script: {
+        name: 'background-jobs',
+        description:
+          "Background jobs (SM37), which ADT does not serve: lists jobs and reads their logs from SAP's tables, or, over RFC with the XBP interface, also reads, starts, stops, copies and deletes them; stores each job in a session resource, returns the index and counts.",
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'action',
+              schema: {
+                types: ['string'],
+                enum: [
+                  'list',
+                  'log',
+                  'read',
+                  'status',
+                  'spool',
+                  'create',
+                  'start',
+                  'abort',
+                  'deschedule',
+                  'delete',
+                  'copy',
+                ],
+                description:
+                  'What is done: list, log, read, status, spool read; create, start, abort, deschedule, delete, copy change jobs (RFC only).',
+              },
+            },
+            {
+              name: 'jobs',
+              schema: {
+                types: ['array'],
+                items: {
+                  types: ['object'],
+                  properties: [
+                    { name: 'name', schema: { types: ['string'] } },
+                    { name: 'count', schema: { types: ['string'] } },
+                  ],
+                  required: ['name', 'count'],
+                },
+                description:
+                  'list, log, status: the jobs, each { name, count }: the job name and its job count, as SM37 shows them.',
+              },
+            },
+            {
+              name: 'name',
+              schema: {
+                types: ['string'],
+                description:
+                  "list, log: a job name, or a pattern with * for any characters (_ and % in it are themselves), every run of the matching jobs. read, spool, start, abort, deschedule, delete, copy: the job's name, with count. create: the new job's name.",
+              },
+            },
+            {
+              name: 'count',
+              schema: {
+                types: ['string'],
+                description:
+                  'read, spool, start, abort, deschedule, delete, copy: the job count, 8 digits.',
+              },
+            },
+            {
+              name: 'from',
+              schema: {
+                types: ['string'],
+                description: 'list, log: the earliest start date, YYYY-MM-DD.',
+              },
+            },
+            {
+              name: 'to',
+              schema: {
+                types: ['string'],
+                description: 'list, log: the latest start date, YYYY-MM-DD.',
+              },
+            },
+            {
+              name: 'user',
+              schema: {
+                types: ['string'],
+                description:
+                  'list, log: the user who scheduled the job. create: the user the step runs as (default: the logon user).',
+              },
+            },
+            {
+              name: 'status',
+              schema: {
+                types: ['string'],
+                description:
+                  'list, log: the job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).',
+              },
+            },
+            {
+              name: 'step',
+              schema: {
+                types: ['integer'],
+                description:
+                  'spool: the step whose spool list is read. copy: the one step copied (default: all).',
+              },
+            },
+            {
+              name: 'first_page',
+              schema: {
+                types: ['integer'],
+                description: 'spool: the first page read.',
+              },
+            },
+            {
+              name: 'last_page',
+              schema: {
+                types: ['integer'],
+                description: 'spool: the last page read.',
+              },
+            },
+            {
+              name: 'program',
+              schema: {
+                types: ['string'],
+                description: 'create: the ABAP program the step runs.',
+              },
+            },
+            {
+              name: 'variant',
+              schema: {
+                types: ['string'],
+                description: "create: the program's variant.",
+              },
+            },
+            {
+              name: 'language',
+              schema: {
+                types: ['string'],
+                description:
+                  "create: the step's language, one letter (default: the logon language).",
+              },
+            },
+            {
+              name: 'job_class',
+              schema: {
+                types: ['string'],
+                enum: ['A', 'B', 'C'],
+                description: 'create: the job class.',
+              },
+            },
+            {
+              name: 'target_server',
+              schema: {
+                types: ['string'],
+                description:
+                  'create, start: the application server the job runs on (default: any).',
+              },
+            },
+            {
+              name: 'when',
+              schema: {
+                types: ['string'],
+                enum: ['immediately', 'asap'],
+                description:
+                  'start: at once (BAPI_XBP_JOB_START_IMMEDIATELY, refused where no work process is free), or as soon as possible (BAPI_XBP_JOB_START_ASAP).',
+              },
+            },
+            {
+              name: 'target_name',
+              schema: {
+                types: ['string'],
+                description: "copy: the copy's name (default: the job's).",
+              },
+            },
+          ],
+          required: ['action'],
+          description:
+            "Works with background jobs (SM37), which ADT does not serve. action names what is done. Over RFC, with the XBP modules on the server's allow list (mcp.rfc), every action goes through the XBP interface (BAPI_XBP_*, external user MCP-ABAP-ADT): list (BAPI_XBP_JOB_SELECT), log (BAPI_XBP_JOB_JOBLOG_READ, TemSe logs included), read (BAPI_XBP_JOB_READ: header and steps), status (BAPI_XBP_JOB_STATUS_GET), spool (BAPI_XBP_JOB_SPOOLLIST_READ_20), and the writing ones: create (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE: a scheduled job of one ABAP step; a job half made is deleted again), start (BAPI_XBP_JOB_START_IMMEDIATELY or BAPI_XBP_JOB_START_ASAP), abort (BAPI_XBP_JOB_ABORT), deschedule (BAPI_XBP_DESCHEDULE_JOB), delete (BAPI_XBP_JOB_DELETE), copy (BAPI_XBP_JOB_COPY). A system without the default XBP logon answers XM/028; with BAPI_XMI_LOGON allowed the run logs on to XBP 3.0 once, repeats that call and logs off at its end (BAPI_XMI_LOGOFF), else XM/028 is the answer. Job control is not a development object: the server's set (ro or rw) does not bound it; the allow list does, module by module. Without the XBP module an action needs, list and log are read from SAP's tables with the SQL read (--enable-data-tools): the jobs from TBTCO by name (a * pattern), start date, user and status, or as named; a log SAP keeps in its job log tables (TBTCO-JOBLOG DB<n>) from TBTCJOBLOG<n>, each text built from T100 as BP_JOBLOG_READ builds it, in English (E); a log marked trivial (TRIV) has no stored line; a log in TemSe is not in a table, and the job says so and names the way to it. The other actions have no way without RFC and say so.",
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            "Works with background jobs (SM37), which ADT does not serve. action names what is done. Over RFC, with the XBP modules on the server's allow list (mcp.rfc), every action goes through the XBP interface (BAPI_XBP_*, external user MCP-ABAP-ADT): list (BAPI_XBP_JOB_SELECT), log (BAPI_XBP_JOB_JOBLOG_READ, TemSe logs included), read (BAPI_XBP_JOB_READ: header and steps), status (BAPI_XBP_JOB_STATUS_GET), spool (BAPI_XBP_JOB_SPOOLLIST_READ_20), and the writing ones: create (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE: a scheduled job of one ABAP step; a job half made is deleted again), start (BAPI_XBP_JOB_START_IMMEDIATELY or BAPI_XBP_JOB_START_ASAP), abort (BAPI_XBP_JOB_ABORT), deschedule (BAPI_XBP_DESCHEDULE_JOB), delete (BAPI_XBP_JOB_DELETE), copy (BAPI_XBP_JOB_COPY). A system without the default XBP logon answers XM/028; with BAPI_XMI_LOGON allowed the run logs on to XBP 3.0 once, repeats that call and logs off at its end (BAPI_XMI_LOGOFF), else XM/028 is the answer. Job control is not a development object: the server's set (ro or rw) does not bound it; the allow list does, module by module. Without the XBP module an action needs, list and log are read from SAP's tables with the SQL read (--enable-data-tools): the jobs from TBTCO by name (a * pattern), start date, user and status, or as named; a log SAP keeps in its job log tables (TBTCO-JOBLOG DB<n>) from TBTCJOBLOG<n>, each text built from T100 as BP_JOBLOG_READ builds it, in English (E); a log marked trivial (TRIV) has no stored line; a log in TemSe is not in a table, and the job says so and names the way to it. The other actions have no way without RFC and say so.",
+          properties: {
+            action: {
+              type: 'string',
+              enum: [
+                'list',
+                'log',
+                'read',
+                'status',
+                'spool',
+                'create',
+                'start',
+                'abort',
+                'deschedule',
+                'delete',
+                'copy',
+              ],
+              description:
+                'What is done: list, log, read, status, spool read; create, start, abort, deschedule, delete, copy change jobs (RFC only).',
+            },
+            jobs: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  name: { type: 'string' },
+                  count: { type: 'string' },
+                },
+                required: ['name', 'count'],
+              },
+              description:
+                'list, log, status: the jobs, each { name, count }: the job name and its job count, as SM37 shows them.',
+            },
+            name: {
+              type: 'string',
+              description:
+                "list, log: a job name, or a pattern with * for any characters (_ and % in it are themselves), every run of the matching jobs. read, spool, start, abort, deschedule, delete, copy: the job's name, with count. create: the new job's name.",
+            },
+            count: {
+              type: 'string',
+              description:
+                'read, spool, start, abort, deschedule, delete, copy: the job count, 8 digits.',
+            },
+            from: {
+              type: 'string',
+              description: 'list, log: the earliest start date, YYYY-MM-DD.',
+            },
+            to: {
+              type: 'string',
+              description: 'list, log: the latest start date, YYYY-MM-DD.',
+            },
+            user: {
+              type: 'string',
+              description:
+                'list, log: the user who scheduled the job. create: the user the step runs as (default: the logon user).',
+            },
+            status: {
+              type: 'string',
+              description:
+                'list, log: the job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).',
+            },
+            step: {
+              type: 'integer',
+              description:
+                'spool: the step whose spool list is read. copy: the one step copied (default: all).',
+            },
+            first_page: {
+              type: 'integer',
+              description: 'spool: the first page read.',
+            },
+            last_page: {
+              type: 'integer',
+              description: 'spool: the last page read.',
+            },
+            program: {
+              type: 'string',
+              description: 'create: the ABAP program the step runs.',
+            },
+            variant: {
+              type: 'string',
+              description: "create: the program's variant.",
+            },
+            language: {
+              type: 'string',
+              description:
+                "create: the step's language, one letter (default: the logon language).",
+            },
+            job_class: {
+              type: 'string',
+              enum: ['A', 'B', 'C'],
+              description: 'create: the job class.',
+            },
+            target_server: {
+              type: 'string',
+              description:
+                'create, start: the application server the job runs on (default: any).',
+            },
+            when: {
+              type: 'string',
+              enum: ['immediately', 'asap'],
+              description:
+                'start: at once (BAPI_XBP_JOB_START_IMMEDIATELY, refused where no work process is free), or as soon as possible (BAPI_XBP_JOB_START_ASAP).',
+            },
+            target_name: {
+              type: 'string',
+              description: "copy: the copy's name (default: the job's).",
+            },
+          },
+          required: ['action'],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            { name: 'action', schema: { types: ['string'] } },
+            { name: 'route', schema: { types: ['string'] } },
+            { name: 'logon', schema: { types: ['string'] } },
+            { name: 'stored_in', schema: { types: ['string'] } },
+            { name: 'resources', schema: { types: ['array'] } },
+            { name: 'next', schema: { types: ['array'] } },
+            { name: 'counts', schema: { types: ['object'] } },
+            { name: 'stored', schema: { types: ['integer'] } },
+            { name: 'refused', schema: { types: ['array'] } },
+            { name: 'language', schema: { types: ['string'] } },
+            { name: 'incomplete', schema: { types: ['array'] } },
+            { name: 'job', schema: { types: ['object'] } },
+            { name: 'done', schema: { types: ['string'] } },
+            { name: 'step', schema: { types: ['integer'] } },
+            { name: 'copy', schema: { types: ['object'] } },
+          ],
+          required: ['action', 'route'],
+          description:
+            "The result: action and route (rfc, the XBP interface; sql, the job tables), and logon where the run logged on to XBP (BAPI_XMI_LOGON) and off. list and log answer { jobs: [{ name, count, status, started?, ended?, user, client?, log?: [{ time, type, message, text, variables?, unread?, blank? }] or missing, empty? }], language?, incomplete? } stored job by job: each job (with its log, for log) a session resource of its own, an index resource listing each unit as { of, unit, holds, uri } (refused, the store's words, for a unit over the store's bound of one resource); the answer names the index in resources and next says to read it with ReadResource, counts gives the length of each list, stored the units stored, refused each unit the store refused. A log line's time is YYYY-MM-DD HH:MM:SS, message ID/number; over sql its text is built from T100 in E (language E), a line naming no message is answered blank as SAP answers it, one whose text could not be built carries its variables and unread; a job asked for in jobs that was not found is { name, count, missing }; incomplete is there only when an SQL read served fewer rows than SAP counts. status answers jobs the same way, each { name, count, status } or { name, count, missing }. spool is stored as one unit, { name, count, step, lines }; read as one, definition: { name, count, header, steps }, the header and each step as SAP gives them, their empty fields left out. A writing action stores its index alone and answers beside it { job: { name, count }, done }, create also step, copy also copy: the new job's { name, count }; where SAP refuses it the run fails with SAP's message.",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "The result: action and route (rfc, the XBP interface; sql, the job tables), and logon where the run logged on to XBP (BAPI_XMI_LOGON) and off. list and log answer { jobs: [{ name, count, status, started?, ended?, user, client?, log?: [{ time, type, message, text, variables?, unread?, blank? }] or missing, empty? }], language?, incomplete? } stored job by job: each job (with its log, for log) a session resource of its own, an index resource listing each unit as { of, unit, holds, uri } (refused, the store's words, for a unit over the store's bound of one resource); the answer names the index in resources and next says to read it with ReadResource, counts gives the length of each list, stored the units stored, refused each unit the store refused. A log line's time is YYYY-MM-DD HH:MM:SS, message ID/number; over sql its text is built from T100 in E (language E), a line naming no message is answered blank as SAP answers it, one whose text could not be built carries its variables and unread; a job asked for in jobs that was not found is { name, count, missing }; incomplete is there only when an SQL read served fewer rows than SAP counts. status answers jobs the same way, each { name, count, status } or { name, count, missing }. spool is stored as one unit, { name, count, step, lines }; read as one, definition: { name, count, header, steps }, the header and each step as SAP gives them, their empty fields left out. A writing action stores its index alone and answers beside it { job: { name, count }, done }, create also step, copy also copy: the new job's { name, count }; where SAP refuses it the run fails with SAP's message.",
+          properties: {
+            action: { type: 'string' },
+            route: { type: 'string' },
+            logon: { type: 'string' },
+            stored_in: { type: 'string' },
+            resources: { type: 'array' },
+            next: { type: 'array' },
+            counts: { type: 'object' },
+            stored: { type: 'integer' },
+            refused: { type: 'array' },
+            language: { type: 'string' },
+            incomplete: { type: 'array' },
+            job: { type: 'object' },
+            done: { type: 'string' },
+            step: { type: 'integer' },
+            copy: { type: 'object' },
+          },
+          required: ['action', 'route'],
+        },
+        tags: [
+          {
+            name: 'purpose',
+            text: 'Lists background jobs (SM37) and reads their logs; over RFC through XBP it also reads, starts, stops, copies and deletes them.',
+          },
+          { name: 'calls', text: '[GetSqlQuery]' },
+          { name: 'calls', text: 'WriteResource' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_SELECT]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_JOBLOG_READ]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_READ]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_STATUS_GET]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_SPOOLLIST_READ_20]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_OPEN] writes' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_ADD_ABAP_STEP] writes' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_CLOSE] writes' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_START_IMMEDIATELY] writes' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_START_ASAP] writes' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_ABORT] writes' },
+          { name: 'rfc', text: '[BAPI_XBP_DESCHEDULE_JOB] writes' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_DELETE] writes' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_COPY] writes' },
+          { name: 'rfc', text: '[BAPI_XMI_LOGON] writes' },
+          { name: 'rfc', text: '[BAPI_XMI_LOGOFF] writes' },
+          {
+            name: 'route',
+            text: 'rfc: rfc BAPI_XBP_JOB_SELECT, rfc BAPI_XBP_JOB_JOBLOG_READ, rfc BAPI_XBP_JOB_READ, rfc BAPI_XBP_JOB_STATUS_GET, rfc BAPI_XBP_JOB_SPOOLLIST_READ_20, rfc BAPI_XBP_JOB_OPEN, rfc BAPI_XBP_JOB_ADD_ABAP_STEP, rfc BAPI_XBP_JOB_CLOSE, rfc BAPI_XBP_JOB_START_IMMEDIATELY, rfc BAPI_XBP_JOB_START_ASAP, rfc BAPI_XBP_JOB_ABORT, rfc BAPI_XBP_DESCHEDULE_JOB, rfc BAPI_XBP_JOB_DELETE, rfc BAPI_XBP_JOB_COPY',
+          },
+          {
+            name: 'route',
+            text: 'sql: tool GetSqlQuery; when list and log, read from the job tables',
+          },
+          { name: 'kind', text: 'onprem' },
+          {
+            name: 'tables',
+            text: 'T100, TBTCO, TBTCJOBLOG0, TBTCJOBLOG1, TBTCJOBLOG2, TBTCJOBLOG3, TBTCJOBLOG4, TBTCJOBLOG5, TBTCJOBLOG6, TBTCJOBLOG7, TBTCJOBLOG8, TBTCJOBLOG9',
+          },
+          { name: 'set', text: 'core' },
+          { name: 'group', text: 'workaround' },
+        ],
+      },
+      calls: [{ tool: 'WriteResource' }],
+      callsWhenServed: ['GetSqlQuery'],
+      runs: [],
+      stores: [],
+      rfc: [],
+      rfcWhenAllowed: [
+        'BAPI_XBP_JOB_SELECT',
+        'BAPI_XBP_JOB_JOBLOG_READ',
+        'BAPI_XBP_JOB_READ',
+        'BAPI_XBP_JOB_STATUS_GET',
+        'BAPI_XBP_JOB_SPOOLLIST_READ_20',
+        'BAPI_XBP_JOB_OPEN',
+        'BAPI_XBP_JOB_ADD_ABAP_STEP',
+        'BAPI_XBP_JOB_CLOSE',
+        'BAPI_XBP_JOB_START_IMMEDIATELY',
+        'BAPI_XBP_JOB_START_ASAP',
+        'BAPI_XBP_JOB_ABORT',
+        'BAPI_XBP_DESCHEDULE_JOB',
+        'BAPI_XBP_JOB_DELETE',
+        'BAPI_XBP_JOB_COPY',
+        'BAPI_XMI_LOGON',
+        'BAPI_XMI_LOGOFF',
+      ],
+      rfcWrites: [
+        'BAPI_XBP_JOB_OPEN',
+        'BAPI_XBP_JOB_ADD_ABAP_STEP',
+        'BAPI_XBP_JOB_CLOSE',
+        'BAPI_XBP_JOB_START_IMMEDIATELY',
+        'BAPI_XBP_JOB_START_ASAP',
+        'BAPI_XBP_JOB_ABORT',
+        'BAPI_XBP_DESCHEDULE_JOB',
+        'BAPI_XBP_JOB_DELETE',
+        'BAPI_XBP_JOB_COPY',
+        'BAPI_XMI_LOGON',
+        'BAPI_XMI_LOGOFF',
+      ],
+      tables: [
+        'T100',
+        'TBTCO',
+        'TBTCJOBLOG0',
+        'TBTCJOBLOG1',
+        'TBTCJOBLOG2',
+        'TBTCJOBLOG3',
+        'TBTCJOBLOG4',
+        'TBTCJOBLOG5',
+        'TBTCJOBLOG6',
+        'TBTCJOBLOG7',
+        'TBTCJOBLOG8',
+        'TBTCJOBLOG9',
+      ],
+      purpose:
+        'Lists background jobs (SM37) and reads their logs; over RFC through XBP it also reads, starts, stops, copies and deletes them.',
+      routes: [
+        {
+          name: 'rfc',
+          needs: [
+            { kind: 'rfc', module: 'BAPI_XBP_JOB_SELECT', writes: false },
+            { kind: 'rfc', module: 'BAPI_XBP_JOB_JOBLOG_READ', writes: false },
+            { kind: 'rfc', module: 'BAPI_XBP_JOB_READ', writes: false },
+            { kind: 'rfc', module: 'BAPI_XBP_JOB_STATUS_GET', writes: false },
+            {
+              kind: 'rfc',
+              module: 'BAPI_XBP_JOB_SPOOLLIST_READ_20',
+              writes: false,
+            },
+            { kind: 'rfc', module: 'BAPI_XBP_JOB_OPEN', writes: true },
+            { kind: 'rfc', module: 'BAPI_XBP_JOB_ADD_ABAP_STEP', writes: true },
+            { kind: 'rfc', module: 'BAPI_XBP_JOB_CLOSE', writes: true },
+            {
+              kind: 'rfc',
+              module: 'BAPI_XBP_JOB_START_IMMEDIATELY',
+              writes: true,
+            },
+            { kind: 'rfc', module: 'BAPI_XBP_JOB_START_ASAP', writes: true },
+            { kind: 'rfc', module: 'BAPI_XBP_JOB_ABORT', writes: true },
+            { kind: 'rfc', module: 'BAPI_XBP_DESCHEDULE_JOB', writes: true },
+            { kind: 'rfc', module: 'BAPI_XBP_JOB_DELETE', writes: true },
+            { kind: 'rfc', module: 'BAPI_XBP_JOB_COPY', writes: true },
+          ],
+        },
+        {
+          name: 'sql',
+          needs: [{ kind: 'tool', tool: 'GetSqlQuery' }],
+          when: 'list and log, read from the job tables',
+        },
+      ],
+      kind: 'onprem',
+      set: 'core',
+      group: 'workaround',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/workaround/background-jobs.js',
+      signature:
+        'background-jobs(action: "list"|"log"|"read"|"status"|"spool"|"create"|"start"|"abort"|"deschedule"|"delete"|"copy", jobs?: {…}[], name?, count?, from?, to?, user?, status?, step?: integer, first_page?: integer, last_page?: integer, program?, variant?, language?, job_class?: "A"|"B"|"C", target_server?, when?: "immediately"|"asap", target_name?) → { action: string, route: string, logon: string, stored_in: string, resources, next, counts, stored: integer, refused, language: string, incomplete, job, done: string, step: integer, copy } — Background jobs (SM37), which ADT does not serve: lists jobs and reads their logs from SAP\'s tables, or, over RFC with the XBP interface, also reads, starts, stops, copies and deletes them; stores each job in a session resource, returns the index and counts.',
+      bytes: 50902,
+      block:
+        '## background-jobs\n\nLists background jobs (SM37) and reads their logs; over RFC through XBP it also reads, starts, stops, copies and deletes them.\n\nAnswers: background jobs (SM37) — lists them and reads their logs, and over RFC, through the XBP\ninterface, also reads, starts, stops, copies and deletes them. Job control is bound by the RFC\nallow list, module by module, whatever the server\'s set.\n\n- Args: action: "list"|"log"|"read"|"status"|"spool"|"create"|"start"|"abort"|"deschedule"|"delete"|"copy", jobs?: { name: string, count: string }[], name?: string, count?: string, from?: string, to?: string, user?: string, status?: string, step?: integer, first_page?: integer, last_page?: integer, program?: string, variant?: string, language?: string, job_class?: "A"|"B"|"C", target_server?: string, when?: "immediately"|"asap", target_name?: string',
+      run: {
+        model:
+          "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/background-jobs.js', args: { action } })`",
+        script:
+          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/workaround/background-jobs.js', args: { action } })`",
+      },
+      full: {
+        model: "- In full: `FindScript({ query: 'background-jobs' })`",
+        script:
+          "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/background-jobs.js' })`, its header at the top of its code",
+      },
+    },
+  },
+  {
+    group: 'workaround',
+    set: 'core',
     name: 'read-application-logs',
     header: {
       script: {
@@ -5617,6 +6102,254 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
   {
     group: 'workaround',
     set: 'core',
+    name: 'read-enhancements',
+    header: {
+      script: {
+        name: 'read-enhancements',
+        description:
+          'Reads the implementations of BAdIs and customer exits, which ADT does not list: for each its spot, interface, implementations with their classes and whether each is active; stores each in a session resource, returns the index and counts.',
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'badis',
+              schema: {
+                types: ['array'],
+                items: { types: ['string', 'object'] },
+                description:
+                  'With badis: new BAdIs (BAdI definitions of an enhancement spot), each its name, or { name, interface?, spot? } where the interface or the spot is known: a value given is used as it is.',
+              },
+            },
+            {
+              name: 'classic',
+              schema: {
+                types: ['array'],
+                items: { types: ['string', 'object'] },
+                description:
+                  'With classic: classic BAdIs (BAdI definitions of SE18 of old), each its name, or { name, interface? } where the interface is known.',
+              },
+            },
+            {
+              name: 'functions',
+              schema: {
+                types: ['array'],
+                items: { types: ['string'] },
+                description:
+                  'With functions: customer exit function modules (EXIT_<program>_<number>) by name.',
+              },
+            },
+            {
+              name: 'facts',
+              schema: {
+                types: ['string'],
+                description:
+                  'With facts: the URI of the enhancement_calls table a code-facts run stored; each BAdI named there, new or classic, with its interface where the row has it, and each customer function (EXIT_<program>_<number>) is read.',
+              },
+            },
+          ],
+          anyOf: [
+            { required: ['badis'] },
+            { required: ['classic'] },
+            { required: ['functions'] },
+            { required: ['facts'] },
+          ],
+          description:
+            "Reads the implementations of enhancements, which ADT lists for none of them, by the fullest way the server serves, named in route. sql (--enable-data-tools): SAP's tables — for a new BAdI BADI_MAIN, BADI_SPOT and BADI_IMPL (an implementation there is active), each inactive one from the metadata ADT reads of the spot's other enhancement implementations (ENHOBJ); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR. helper-class (--allow-temporary-objects, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt (neither): ADT alone — a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names; what only the tables hold is a named gap. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            "Reads the implementations of enhancements, which ADT lists for none of them, by the fullest way the server serves, named in route. sql (--enable-data-tools): SAP's tables — for a new BAdI BADI_MAIN, BADI_SPOT and BADI_IMPL (an implementation there is active), each inactive one from the metadata ADT reads of the spot's other enhancement implementations (ENHOBJ); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR. helper-class (--allow-temporary-objects, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt (neither): ADT alone — a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names; what only the tables hold is a named gap. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
+          properties: {
+            badis: {
+              type: 'array',
+              items: { type: ['string', 'object'] },
+              description:
+                'With badis: new BAdIs (BAdI definitions of an enhancement spot), each its name, or { name, interface?, spot? } where the interface or the spot is known: a value given is used as it is.',
+            },
+            classic: {
+              type: 'array',
+              items: { type: ['string', 'object'] },
+              description:
+                'With classic: classic BAdIs (BAdI definitions of SE18 of old), each its name, or { name, interface? } where the interface is known.',
+            },
+            functions: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                'With functions: customer exit function modules (EXIT_<program>_<number>) by name.',
+            },
+            facts: {
+              type: 'string',
+              description:
+                'With facts: the URI of the enhancement_calls table a code-facts run stored; each BAdI named there, new or classic, with its interface where the row has it, and each customer function (EXIT_<program>_<number>) is read.',
+            },
+          },
+          anyOf: [
+            { required: ['badis'] },
+            { required: ['classic'] },
+            { required: ['functions'] },
+            { required: ['facts'] },
+          ],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            { name: 'stored_in', schema: { types: ['string'] } },
+            { name: 'resources', schema: { types: ['array'] } },
+            { name: 'next', schema: { types: ['array'] } },
+            { name: 'counts', schema: { types: ['object'] } },
+            { name: 'stored', schema: { types: ['integer'] } },
+            { name: 'refused', schema: { types: ['array'] } },
+            { name: 'route', schema: { enum: ['sql', 'helper-class', 'adt'] } },
+            { name: 'absent', schema: { types: ['array'] } },
+            { name: 'gaps', schema: { types: ['array'] } },
+            { name: 'incomplete', schema: { types: ['array'] } },
+            { name: 'class_name', schema: { types: ['string'] } },
+            { name: 'deleted', schema: { types: ['boolean'] } },
+            { name: 'delete_failed', schema: { types: ['string'] } },
+          ],
+          required: [
+            'stored_in',
+            'resources',
+            'next',
+            'counts',
+            'stored',
+            'route',
+          ],
+          description:
+            "The result, JSON { route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: route sql, helper-class or adt, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. On sql and helper-class: a new BAdI's implementations from BADI_IMPL are active, an inactive one comes from ADT's metadata of the spot's other enhancement implementations (one that sits beside an active implementation of the same BAdI in one enhancement implementation is not found); a classic one's active as SXC_ATTR has it; a project is active where MODATTR has status A. On adt: a new BAdI's implementations, classes and active state from ADT; a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement and project of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "The result, JSON { route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: route sql, helper-class or adt, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. On sql and helper-class: a new BAdI's implementations from BADI_IMPL are active, an inactive one comes from ADT's metadata of the spot's other enhancement implementations (one that sits beside an active implementation of the same BAdI in one enhancement implementation is not found); a classic one's active as SXC_ATTR has it; a project is active where MODATTR has status A. On adt: a new BAdI's implementations, classes and active state from ADT; a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement and project of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+          properties: {
+            stored_in: { type: 'string' },
+            resources: { type: 'array' },
+            next: { type: 'array' },
+            counts: { type: 'object' },
+            stored: { type: 'integer' },
+            refused: { type: 'array' },
+            route: { enum: ['sql', 'helper-class', 'adt'] },
+            absent: { type: 'array' },
+            gaps: { type: 'array' },
+            incomplete: { type: 'array' },
+            class_name: { type: 'string' },
+            deleted: { type: 'boolean' },
+            delete_failed: { type: 'string' },
+          },
+          required: [
+            'stored_in',
+            'resources',
+            'next',
+            'counts',
+            'stored',
+            'route',
+          ],
+        },
+        tags: [
+          {
+            name: 'purpose',
+            text: 'Reads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits and projects of customer exits.',
+          },
+          { name: 'calls', text: '[CreateClass]' },
+          { name: 'calls', text: '[UpdateClass]' },
+          { name: 'calls', text: '[ActivateClass]' },
+          { name: 'calls', text: '[RuntimeRunClass]' },
+          { name: 'calls', text: '[DeleteClass]' },
+          { name: 'calls', text: '[GetSqlQuery]' },
+          { name: 'calls', text: 'GetEnhancementImpl' },
+          { name: 'calls', text: 'SearchObject' },
+          { name: 'calls', text: 'GetEnhancementSpot' },
+          { name: 'calls', text: 'GetWhereUsed' },
+          { name: 'calls', text: 'GetFunctionModule' },
+          { name: 'calls', text: 'GetInclude' },
+          { name: 'calls', text: 'ReadResource' },
+          { name: 'calls', text: 'WriteResource' },
+          { name: 'route', text: 'sql: tool GetSqlQuery' },
+          { name: 'route', text: 'helper-class: temporary-class' },
+          {
+            name: 'route',
+            text: 'adt: tool GetEnhancementImpl, tool SearchObject, tool GetEnhancementSpot, tool GetWhereUsed, tool GetFunctionModule, tool GetInclude',
+          },
+          { name: 'kind', text: 'onprem' },
+          {
+            name: 'tables',
+            text: 'BADI_SPOT, ENHHEADER, MODACT, MODSAP, SXC_EXIT',
+          },
+          { name: 'set', text: 'core' },
+          { name: 'group', text: 'workaround' },
+        ],
+      },
+      calls: [
+        { tool: 'GetEnhancementImpl' },
+        { tool: 'SearchObject' },
+        { tool: 'GetEnhancementSpot' },
+        { tool: 'GetWhereUsed' },
+        { tool: 'GetFunctionModule' },
+        { tool: 'GetInclude' },
+        { tool: 'ReadResource' },
+        { tool: 'WriteResource' },
+      ],
+      callsWhenServed: [
+        'CreateClass',
+        'UpdateClass',
+        'ActivateClass',
+        'RuntimeRunClass',
+        'DeleteClass',
+        'GetSqlQuery',
+      ],
+      runs: [],
+      stores: [],
+      rfc: [],
+      rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: ['BADI_SPOT', 'ENHHEADER', 'MODACT', 'MODSAP', 'SXC_EXIT'],
+      purpose:
+        'Reads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits and projects of customer exits.',
+      routes: [
+        { name: 'sql', needs: [{ kind: 'tool', tool: 'GetSqlQuery' }] },
+        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+        {
+          name: 'adt',
+          needs: [
+            { kind: 'tool', tool: 'GetEnhancementImpl' },
+            { kind: 'tool', tool: 'SearchObject' },
+            { kind: 'tool', tool: 'GetEnhancementSpot' },
+            { kind: 'tool', tool: 'GetWhereUsed' },
+            { kind: 'tool', tool: 'GetFunctionModule' },
+            { kind: 'tool', tool: 'GetInclude' },
+          ],
+        },
+      ],
+      kind: 'onprem',
+      set: 'core',
+      group: 'workaround',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/workaround/read-enhancements.js',
+      signature:
+        'read-enhancements(badis?: (string|object)[], classic?: (string|object)[], functions?: string[], facts?; give badis, or classic, or functions, or facts) → { stored_in: string, resources, next, counts, stored: integer, refused, route: "sql"|"helper-class"|"adt", absent, gaps, incomplete, class_name: string, deleted: boolean, delete_failed: string } — Reads the implementations of BAdIs and customer exits, which ADT does not list: for each its spot, interface, implementations with their classes and whether each is active; stores each in a session resource, returns the index and counts.',
+      bytes: 48394,
+      block:
+        '## read-enhancements\n\nReads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits and projects of customer exits.\n\n- Args: badis?: (string|object)[] (with badis), classic?: (string|object)[] (with classic), functions?: string[] (with functions), facts?: string (with facts); give badis, or classic, or functions, or facts',
+      run: {
+        model:
+          "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/read-enhancements.js', args: { badis } })`",
+        script:
+          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/workaround/read-enhancements.js', args: { badis } })`",
+      },
+      full: {
+        model: "- In full: `FindScript({ query: 'read-enhancements' })`",
+        script:
+          "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/read-enhancements.js' })`, its header at the top of its code",
+      },
+    },
+  },
+  {
+    group: 'workaround',
+    set: 'core',
     name: 'read-field-catalog',
     header: {
       script: {
@@ -5772,243 +6505,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         model: "- In full: `FindScript({ query: 'read-field-catalog' })`",
         script:
           "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/read-field-catalog.js' })`, its header at the top of its code",
-      },
-    },
-  },
-  {
-    group: 'workaround',
-    set: 'core',
-    name: 'read-job-logs',
-    header: {
-      script: {
-        name: 'read-job-logs',
-        description:
-          'Reads background jobs (SM37) with their logs, which ADT does not serve; stores each in a session resource, returns the index and counts.',
-        input: {
-          types: ['object'],
-          properties: [
-            {
-              name: 'jobs',
-              schema: {
-                types: ['array'],
-                items: {
-                  types: ['object'],
-                  properties: [
-                    { name: 'name', schema: { types: ['string'] } },
-                    { name: 'count', schema: { types: ['string'] } },
-                  ],
-                  required: ['name', 'count'],
-                },
-                description:
-                  'The jobs, each { name, count }: the job name and its job count, as SM37 shows them.',
-              },
-            },
-            {
-              name: 'name',
-              schema: {
-                types: ['string'],
-                description:
-                  'A job name, or a pattern with * for any characters (_ and % in it are themselves); every run of the matching jobs is read.',
-              },
-            },
-            {
-              name: 'from',
-              schema: {
-                types: ['string'],
-                description: 'The earliest start date, YYYY-MM-DD.',
-              },
-            },
-            {
-              name: 'to',
-              schema: {
-                types: ['string'],
-                description: 'The latest start date, YYYY-MM-DD.',
-              },
-            },
-            {
-              name: 'user',
-              schema: {
-                types: ['string'],
-                description: 'The user who scheduled the job.',
-              },
-            },
-            {
-              name: 'status',
-              schema: {
-                types: ['string'],
-                description:
-                  'The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).',
-              },
-            },
-          ],
-          anyOf: [{ required: ['jobs'] }, { required: ['name'] }],
-          description:
-            "Reads background jobs (SM37) and their job logs, which ADT does not serve: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_XBP_JOB_JOBLOG_READ, each log is read with it directly, no class created. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RJL_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
-        },
-        inputSource: {
-          type: 'object',
-          description:
-            "Reads background jobs (SM37) and their job logs, which ADT does not serve: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_XBP_JOB_JOBLOG_READ, each log is read with it directly, no class created. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RJL_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
-          properties: {
-            jobs: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  name: { type: 'string' },
-                  count: { type: 'string' },
-                },
-                required: ['name', 'count'],
-              },
-              description:
-                'The jobs, each { name, count }: the job name and its job count, as SM37 shows them.',
-            },
-            name: {
-              type: 'string',
-              description:
-                'A job name, or a pattern with * for any characters (_ and % in it are themselves); every run of the matching jobs is read.',
-            },
-            from: {
-              type: 'string',
-              description: 'The earliest start date, YYYY-MM-DD.',
-            },
-            to: {
-              type: 'string',
-              description: 'The latest start date, YYYY-MM-DD.',
-            },
-            user: {
-              type: 'string',
-              description: 'The user who scheduled the job.',
-            },
-            status: {
-              type: 'string',
-              description:
-                'The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).',
-            },
-          },
-          anyOf: [{ required: ['jobs'] }, { required: ['name'] }],
-        },
-        output: {
-          types: ['object'],
-          properties: [
-            { name: 'stored_in', schema: { types: ['string'] } },
-            { name: 'resources', schema: { types: ['array'] } },
-            { name: 'next', schema: { types: ['array'] } },
-            { name: 'counts', schema: { types: ['object'] } },
-            { name: 'stored', schema: { types: ['integer'] } },
-            { name: 'refused', schema: { types: ['array'] } },
-            { name: 'route', schema: { types: ['string'] } },
-            { name: 'class_name', schema: { types: ['string'] } },
-            { name: 'deleted', schema: { types: ['boolean'] } },
-            { name: 'delete_failed', schema: { types: ['string'] } },
-            { name: 'incomplete', schema: { types: ['array'] } },
-          ],
-          required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
-          description:
-            "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; a job asked for in jobs that was not found is { name, count, missing }; route is sql (no job found), sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
-        },
-        outputSource: {
-          type: 'object',
-          description:
-            "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; a job asked for in jobs that was not found is { name, count, missing }; route is sql (no job found), sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
-          properties: {
-            stored_in: { type: 'string' },
-            resources: { type: 'array' },
-            next: { type: 'array' },
-            counts: { type: 'object' },
-            stored: { type: 'integer' },
-            refused: { type: 'array' },
-            route: { type: 'string' },
-            class_name: { type: 'string' },
-            deleted: { type: 'boolean' },
-            delete_failed: { type: 'string' },
-            incomplete: { type: 'array' },
-          },
-          required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
-        },
-        tags: [
-          {
-            name: 'purpose',
-            text: 'Reads background jobs (SM37) with their job logs, by job, name pattern, start date, user and status.',
-          },
-          { name: 'calls', text: '[CreateClass]' },
-          { name: 'calls', text: '[UpdateClass]' },
-          { name: 'calls', text: '[ActivateClass]' },
-          { name: 'calls', text: '[RuntimeRunClass]' },
-          { name: 'calls', text: '[DeleteClass]' },
-          { name: 'calls', text: '[GetSqlQuery]' },
-          { name: 'calls', text: 'WriteResource' },
-          { name: 'rfc', text: '[BAPI_XBP_JOB_JOBLOG_READ]' },
-          {
-            name: 'route',
-            text: 'sql+rfc: tool GetSqlQuery, rfc BAPI_XBP_JOB_JOBLOG_READ',
-          },
-          {
-            name: 'route',
-            text: 'sql+helper-class: tool GetSqlQuery, temporary-class',
-          },
-          { name: 'route', text: 'helper-class: temporary-class' },
-          { name: 'kind', text: 'onprem' },
-          { name: 'tables', text: 'TBTCO' },
-          { name: 'set', text: 'core' },
-          { name: 'group', text: 'workaround' },
-        ],
-      },
-      calls: [{ tool: 'WriteResource' }],
-      callsWhenServed: [
-        'CreateClass',
-        'UpdateClass',
-        'ActivateClass',
-        'RuntimeRunClass',
-        'DeleteClass',
-        'GetSqlQuery',
-      ],
-      runs: [],
-      stores: [],
-      rfc: [],
-      rfcWhenAllowed: ['BAPI_XBP_JOB_JOBLOG_READ'],
-      rfcWrites: [],
-      tables: ['TBTCO'],
-      purpose:
-        'Reads background jobs (SM37) with their job logs, by job, name pattern, start date, user and status.',
-      routes: [
-        {
-          name: 'sql+rfc',
-          needs: [
-            { kind: 'tool', tool: 'GetSqlQuery' },
-            { kind: 'rfc', module: 'BAPI_XBP_JOB_JOBLOG_READ', writes: false },
-          ],
-        },
-        {
-          name: 'sql+helper-class',
-          needs: [
-            { kind: 'tool', tool: 'GetSqlQuery' },
-            { kind: 'temporary-class' },
-          ],
-        },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
-      ],
-      kind: 'onprem',
-      set: 'core',
-      group: 'workaround',
-    },
-    pieces: {
-      uri: 'mcp-abap://library/workaround/read-job-logs.js',
-      signature:
-        'read-job-logs(jobs?: { name, count }[], name?: string, from?: string, to?: string, user?: string, status?: string; give jobs, or name) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads background jobs (SM37) with their logs, which ADT does not serve; stores each in a session resource, returns the index and counts.',
-      bytes: 30895,
-      block:
-        '## read-job-logs\n\nReads background jobs (SM37) with their job logs, by job, name pattern, start date, user and status.\n\nAnswers: background jobs (SM37) and their job logs.\n\n- Args: jobs?: { name: string, count: string }[], name?: string, from?: string, to?: string, user?: string, status?: string; give jobs, or name',
-      run: {
-        model:
-          "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/read-job-logs.js', args: { jobs } })`",
-        script:
-          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/workaround/read-job-logs.js', args: { jobs } })`",
-      },
-      full: {
-        model: "- In full: `FindScript({ query: 'read-job-logs' })`",
-        script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/read-job-logs.js' })`, its header at the top of its code",
       },
     },
   },
@@ -6908,6 +7404,491 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
   {
     group: 'workaround',
     set: 'compact',
+    name: 'background-jobs',
+    header: {
+      script: {
+        name: 'background-jobs',
+        description:
+          "Background jobs (SM37), which ADT does not serve: lists jobs and reads their logs from SAP's tables, or, over RFC with the XBP interface, also reads, starts, stops, copies and deletes them; stores each job in a session resource, returns the index and counts.",
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'action',
+              schema: {
+                types: ['string'],
+                enum: [
+                  'list',
+                  'log',
+                  'read',
+                  'status',
+                  'spool',
+                  'create',
+                  'start',
+                  'abort',
+                  'deschedule',
+                  'delete',
+                  'copy',
+                ],
+                description:
+                  'What is done: list, log, read, status, spool read; create, start, abort, deschedule, delete, copy change jobs (RFC only).',
+              },
+            },
+            {
+              name: 'jobs',
+              schema: {
+                types: ['array'],
+                items: {
+                  types: ['object'],
+                  properties: [
+                    { name: 'name', schema: { types: ['string'] } },
+                    { name: 'count', schema: { types: ['string'] } },
+                  ],
+                  required: ['name', 'count'],
+                },
+                description:
+                  'list, log, status: the jobs, each { name, count }: the job name and its job count, as SM37 shows them.',
+              },
+            },
+            {
+              name: 'name',
+              schema: {
+                types: ['string'],
+                description:
+                  "list, log: a job name, or a pattern with * for any characters (_ and % in it are themselves), every run of the matching jobs. read, spool, start, abort, deschedule, delete, copy: the job's name, with count. create: the new job's name.",
+              },
+            },
+            {
+              name: 'count',
+              schema: {
+                types: ['string'],
+                description:
+                  'read, spool, start, abort, deschedule, delete, copy: the job count, 8 digits.',
+              },
+            },
+            {
+              name: 'from',
+              schema: {
+                types: ['string'],
+                description: 'list, log: the earliest start date, YYYY-MM-DD.',
+              },
+            },
+            {
+              name: 'to',
+              schema: {
+                types: ['string'],
+                description: 'list, log: the latest start date, YYYY-MM-DD.',
+              },
+            },
+            {
+              name: 'user',
+              schema: {
+                types: ['string'],
+                description:
+                  'list, log: the user who scheduled the job. create: the user the step runs as (default: the logon user).',
+              },
+            },
+            {
+              name: 'status',
+              schema: {
+                types: ['string'],
+                description:
+                  'list, log: the job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).',
+              },
+            },
+            {
+              name: 'step',
+              schema: {
+                types: ['integer'],
+                description:
+                  'spool: the step whose spool list is read. copy: the one step copied (default: all).',
+              },
+            },
+            {
+              name: 'first_page',
+              schema: {
+                types: ['integer'],
+                description: 'spool: the first page read.',
+              },
+            },
+            {
+              name: 'last_page',
+              schema: {
+                types: ['integer'],
+                description: 'spool: the last page read.',
+              },
+            },
+            {
+              name: 'program',
+              schema: {
+                types: ['string'],
+                description: 'create: the ABAP program the step runs.',
+              },
+            },
+            {
+              name: 'variant',
+              schema: {
+                types: ['string'],
+                description: "create: the program's variant.",
+              },
+            },
+            {
+              name: 'language',
+              schema: {
+                types: ['string'],
+                description:
+                  "create: the step's language, one letter (default: the logon language).",
+              },
+            },
+            {
+              name: 'job_class',
+              schema: {
+                types: ['string'],
+                enum: ['A', 'B', 'C'],
+                description: 'create: the job class.',
+              },
+            },
+            {
+              name: 'target_server',
+              schema: {
+                types: ['string'],
+                description:
+                  'create, start: the application server the job runs on (default: any).',
+              },
+            },
+            {
+              name: 'when',
+              schema: {
+                types: ['string'],
+                enum: ['immediately', 'asap'],
+                description:
+                  'start: at once (BAPI_XBP_JOB_START_IMMEDIATELY, refused where no work process is free), or as soon as possible (BAPI_XBP_JOB_START_ASAP).',
+              },
+            },
+            {
+              name: 'target_name',
+              schema: {
+                types: ['string'],
+                description: "copy: the copy's name (default: the job's).",
+              },
+            },
+          ],
+          required: ['action'],
+          description:
+            "Works with background jobs (SM37), which ADT does not serve. action names what is done. Over RFC, with the XBP modules on the server's allow list (mcp.rfc), every action goes through the XBP interface (BAPI_XBP_*, external user MCP-ABAP-ADT): list (BAPI_XBP_JOB_SELECT), log (BAPI_XBP_JOB_JOBLOG_READ, TemSe logs included), read (BAPI_XBP_JOB_READ: header and steps), status (BAPI_XBP_JOB_STATUS_GET), spool (BAPI_XBP_JOB_SPOOLLIST_READ_20), and the writing ones: create (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE: a scheduled job of one ABAP step; a job half made is deleted again), start (BAPI_XBP_JOB_START_IMMEDIATELY or BAPI_XBP_JOB_START_ASAP), abort (BAPI_XBP_JOB_ABORT), deschedule (BAPI_XBP_DESCHEDULE_JOB), delete (BAPI_XBP_JOB_DELETE), copy (BAPI_XBP_JOB_COPY). A system without the default XBP logon answers XM/028; with BAPI_XMI_LOGON allowed the run logs on to XBP 3.0 once, repeats that call and logs off at its end (BAPI_XMI_LOGOFF), else XM/028 is the answer. Job control is not a development object: the server's set (ro or rw) does not bound it; the allow list does, module by module. Without the XBP module an action needs, list and log are read from SAP's tables with the SQL read (--enable-data-tools): the jobs from TBTCO by name (a * pattern), start date, user and status, or as named; a log SAP keeps in its job log tables (TBTCO-JOBLOG DB<n>) from TBTCJOBLOG<n>, each text built from T100 as BP_JOBLOG_READ builds it, in English (E); a log marked trivial (TRIV) has no stored line; a log in TemSe is not in a table, and the job says so and names the way to it. The other actions have no way without RFC and say so.",
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            "Works with background jobs (SM37), which ADT does not serve. action names what is done. Over RFC, with the XBP modules on the server's allow list (mcp.rfc), every action goes through the XBP interface (BAPI_XBP_*, external user MCP-ABAP-ADT): list (BAPI_XBP_JOB_SELECT), log (BAPI_XBP_JOB_JOBLOG_READ, TemSe logs included), read (BAPI_XBP_JOB_READ: header and steps), status (BAPI_XBP_JOB_STATUS_GET), spool (BAPI_XBP_JOB_SPOOLLIST_READ_20), and the writing ones: create (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE: a scheduled job of one ABAP step; a job half made is deleted again), start (BAPI_XBP_JOB_START_IMMEDIATELY or BAPI_XBP_JOB_START_ASAP), abort (BAPI_XBP_JOB_ABORT), deschedule (BAPI_XBP_DESCHEDULE_JOB), delete (BAPI_XBP_JOB_DELETE), copy (BAPI_XBP_JOB_COPY). A system without the default XBP logon answers XM/028; with BAPI_XMI_LOGON allowed the run logs on to XBP 3.0 once, repeats that call and logs off at its end (BAPI_XMI_LOGOFF), else XM/028 is the answer. Job control is not a development object: the server's set (ro or rw) does not bound it; the allow list does, module by module. Without the XBP module an action needs, list and log are read from SAP's tables with the SQL read (--enable-data-tools): the jobs from TBTCO by name (a * pattern), start date, user and status, or as named; a log SAP keeps in its job log tables (TBTCO-JOBLOG DB<n>) from TBTCJOBLOG<n>, each text built from T100 as BP_JOBLOG_READ builds it, in English (E); a log marked trivial (TRIV) has no stored line; a log in TemSe is not in a table, and the job says so and names the way to it. The other actions have no way without RFC and say so.",
+          properties: {
+            action: {
+              type: 'string',
+              enum: [
+                'list',
+                'log',
+                'read',
+                'status',
+                'spool',
+                'create',
+                'start',
+                'abort',
+                'deschedule',
+                'delete',
+                'copy',
+              ],
+              description:
+                'What is done: list, log, read, status, spool read; create, start, abort, deschedule, delete, copy change jobs (RFC only).',
+            },
+            jobs: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  name: { type: 'string' },
+                  count: { type: 'string' },
+                },
+                required: ['name', 'count'],
+              },
+              description:
+                'list, log, status: the jobs, each { name, count }: the job name and its job count, as SM37 shows them.',
+            },
+            name: {
+              type: 'string',
+              description:
+                "list, log: a job name, or a pattern with * for any characters (_ and % in it are themselves), every run of the matching jobs. read, spool, start, abort, deschedule, delete, copy: the job's name, with count. create: the new job's name.",
+            },
+            count: {
+              type: 'string',
+              description:
+                'read, spool, start, abort, deschedule, delete, copy: the job count, 8 digits.',
+            },
+            from: {
+              type: 'string',
+              description: 'list, log: the earliest start date, YYYY-MM-DD.',
+            },
+            to: {
+              type: 'string',
+              description: 'list, log: the latest start date, YYYY-MM-DD.',
+            },
+            user: {
+              type: 'string',
+              description:
+                'list, log: the user who scheduled the job. create: the user the step runs as (default: the logon user).',
+            },
+            status: {
+              type: 'string',
+              description:
+                'list, log: the job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).',
+            },
+            step: {
+              type: 'integer',
+              description:
+                'spool: the step whose spool list is read. copy: the one step copied (default: all).',
+            },
+            first_page: {
+              type: 'integer',
+              description: 'spool: the first page read.',
+            },
+            last_page: {
+              type: 'integer',
+              description: 'spool: the last page read.',
+            },
+            program: {
+              type: 'string',
+              description: 'create: the ABAP program the step runs.',
+            },
+            variant: {
+              type: 'string',
+              description: "create: the program's variant.",
+            },
+            language: {
+              type: 'string',
+              description:
+                "create: the step's language, one letter (default: the logon language).",
+            },
+            job_class: {
+              type: 'string',
+              enum: ['A', 'B', 'C'],
+              description: 'create: the job class.',
+            },
+            target_server: {
+              type: 'string',
+              description:
+                'create, start: the application server the job runs on (default: any).',
+            },
+            when: {
+              type: 'string',
+              enum: ['immediately', 'asap'],
+              description:
+                'start: at once (BAPI_XBP_JOB_START_IMMEDIATELY, refused where no work process is free), or as soon as possible (BAPI_XBP_JOB_START_ASAP).',
+            },
+            target_name: {
+              type: 'string',
+              description: "copy: the copy's name (default: the job's).",
+            },
+          },
+          required: ['action'],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            { name: 'action', schema: { types: ['string'] } },
+            { name: 'route', schema: { types: ['string'] } },
+            { name: 'logon', schema: { types: ['string'] } },
+            { name: 'stored_in', schema: { types: ['string'] } },
+            { name: 'resources', schema: { types: ['array'] } },
+            { name: 'next', schema: { types: ['array'] } },
+            { name: 'counts', schema: { types: ['object'] } },
+            { name: 'stored', schema: { types: ['integer'] } },
+            { name: 'refused', schema: { types: ['array'] } },
+            { name: 'language', schema: { types: ['string'] } },
+            { name: 'incomplete', schema: { types: ['array'] } },
+            { name: 'job', schema: { types: ['object'] } },
+            { name: 'done', schema: { types: ['string'] } },
+            { name: 'step', schema: { types: ['integer'] } },
+            { name: 'copy', schema: { types: ['object'] } },
+          ],
+          required: ['action', 'route'],
+          description:
+            "The result: action and route (rfc, the XBP interface; sql, the job tables), and logon where the run logged on to XBP (BAPI_XMI_LOGON) and off. list and log answer { jobs: [{ name, count, status, started?, ended?, user, client?, log?: [{ time, type, message, text, variables?, unread?, blank? }] or missing, empty? }], language?, incomplete? } stored job by job: each job (with its log, for log) a session resource of its own, an index resource listing each unit as { of, unit, holds, uri } (refused, the store's words, for a unit over the store's bound of one resource); the answer names the index in resources and next says to read it with ReadResource, counts gives the length of each list, stored the units stored, refused each unit the store refused. A log line's time is YYYY-MM-DD HH:MM:SS, message ID/number; over sql its text is built from T100 in E (language E), a line naming no message is answered blank as SAP answers it, one whose text could not be built carries its variables and unread; a job asked for in jobs that was not found is { name, count, missing }; incomplete is there only when an SQL read served fewer rows than SAP counts. status answers jobs the same way, each { name, count, status } or { name, count, missing }. spool is stored as one unit, { name, count, step, lines }; read as one, definition: { name, count, header, steps }, the header and each step as SAP gives them, their empty fields left out. A writing action stores its index alone and answers beside it { job: { name, count }, done }, create also step, copy also copy: the new job's { name, count }; where SAP refuses it the run fails with SAP's message.",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "The result: action and route (rfc, the XBP interface; sql, the job tables), and logon where the run logged on to XBP (BAPI_XMI_LOGON) and off. list and log answer { jobs: [{ name, count, status, started?, ended?, user, client?, log?: [{ time, type, message, text, variables?, unread?, blank? }] or missing, empty? }], language?, incomplete? } stored job by job: each job (with its log, for log) a session resource of its own, an index resource listing each unit as { of, unit, holds, uri } (refused, the store's words, for a unit over the store's bound of one resource); the answer names the index in resources and next says to read it with ReadResource, counts gives the length of each list, stored the units stored, refused each unit the store refused. A log line's time is YYYY-MM-DD HH:MM:SS, message ID/number; over sql its text is built from T100 in E (language E), a line naming no message is answered blank as SAP answers it, one whose text could not be built carries its variables and unread; a job asked for in jobs that was not found is { name, count, missing }; incomplete is there only when an SQL read served fewer rows than SAP counts. status answers jobs the same way, each { name, count, status } or { name, count, missing }. spool is stored as one unit, { name, count, step, lines }; read as one, definition: { name, count, header, steps }, the header and each step as SAP gives them, their empty fields left out. A writing action stores its index alone and answers beside it { job: { name, count }, done }, create also step, copy also copy: the new job's { name, count }; where SAP refuses it the run fails with SAP's message.",
+          properties: {
+            action: { type: 'string' },
+            route: { type: 'string' },
+            logon: { type: 'string' },
+            stored_in: { type: 'string' },
+            resources: { type: 'array' },
+            next: { type: 'array' },
+            counts: { type: 'object' },
+            stored: { type: 'integer' },
+            refused: { type: 'array' },
+            language: { type: 'string' },
+            incomplete: { type: 'array' },
+            job: { type: 'object' },
+            done: { type: 'string' },
+            step: { type: 'integer' },
+            copy: { type: 'object' },
+          },
+          required: ['action', 'route'],
+        },
+        tags: [
+          {
+            name: 'purpose',
+            text: 'Lists background jobs (SM37) and reads their logs; over RFC through XBP it also reads, starts, stops, copies and deletes them.',
+          },
+          { name: 'calls', text: '[HandlerGetData]' },
+          { name: 'calls', text: 'WriteResource' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_SELECT]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_JOBLOG_READ]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_READ]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_STATUS_GET]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_SPOOLLIST_READ_20]' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_OPEN] writes' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_ADD_ABAP_STEP] writes' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_CLOSE] writes' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_START_IMMEDIATELY] writes' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_START_ASAP] writes' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_ABORT] writes' },
+          { name: 'rfc', text: '[BAPI_XBP_DESCHEDULE_JOB] writes' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_DELETE] writes' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_COPY] writes' },
+          { name: 'rfc', text: '[BAPI_XMI_LOGON] writes' },
+          { name: 'rfc', text: '[BAPI_XMI_LOGOFF] writes' },
+          {
+            name: 'route',
+            text: 'rfc: rfc BAPI_XBP_JOB_SELECT, rfc BAPI_XBP_JOB_JOBLOG_READ, rfc BAPI_XBP_JOB_READ, rfc BAPI_XBP_JOB_STATUS_GET, rfc BAPI_XBP_JOB_SPOOLLIST_READ_20, rfc BAPI_XBP_JOB_OPEN, rfc BAPI_XBP_JOB_ADD_ABAP_STEP, rfc BAPI_XBP_JOB_CLOSE, rfc BAPI_XBP_JOB_START_IMMEDIATELY, rfc BAPI_XBP_JOB_START_ASAP, rfc BAPI_XBP_JOB_ABORT, rfc BAPI_XBP_DESCHEDULE_JOB, rfc BAPI_XBP_JOB_DELETE, rfc BAPI_XBP_JOB_COPY',
+          },
+          {
+            name: 'route',
+            text: 'sql: tool HandlerGetData; when list and log, read from the job tables',
+          },
+          { name: 'kind', text: 'onprem' },
+          {
+            name: 'tables',
+            text: 'T100, TBTCO, TBTCJOBLOG0, TBTCJOBLOG1, TBTCJOBLOG2, TBTCJOBLOG3, TBTCJOBLOG4, TBTCJOBLOG5, TBTCJOBLOG6, TBTCJOBLOG7, TBTCJOBLOG8, TBTCJOBLOG9',
+          },
+          { name: 'set', text: 'compact' },
+          { name: 'group', text: 'workaround' },
+        ],
+      },
+      calls: [{ tool: 'WriteResource' }],
+      callsWhenServed: ['HandlerGetData'],
+      runs: [],
+      stores: [],
+      rfc: [],
+      rfcWhenAllowed: [
+        'BAPI_XBP_JOB_SELECT',
+        'BAPI_XBP_JOB_JOBLOG_READ',
+        'BAPI_XBP_JOB_READ',
+        'BAPI_XBP_JOB_STATUS_GET',
+        'BAPI_XBP_JOB_SPOOLLIST_READ_20',
+        'BAPI_XBP_JOB_OPEN',
+        'BAPI_XBP_JOB_ADD_ABAP_STEP',
+        'BAPI_XBP_JOB_CLOSE',
+        'BAPI_XBP_JOB_START_IMMEDIATELY',
+        'BAPI_XBP_JOB_START_ASAP',
+        'BAPI_XBP_JOB_ABORT',
+        'BAPI_XBP_DESCHEDULE_JOB',
+        'BAPI_XBP_JOB_DELETE',
+        'BAPI_XBP_JOB_COPY',
+        'BAPI_XMI_LOGON',
+        'BAPI_XMI_LOGOFF',
+      ],
+      rfcWrites: [
+        'BAPI_XBP_JOB_OPEN',
+        'BAPI_XBP_JOB_ADD_ABAP_STEP',
+        'BAPI_XBP_JOB_CLOSE',
+        'BAPI_XBP_JOB_START_IMMEDIATELY',
+        'BAPI_XBP_JOB_START_ASAP',
+        'BAPI_XBP_JOB_ABORT',
+        'BAPI_XBP_DESCHEDULE_JOB',
+        'BAPI_XBP_JOB_DELETE',
+        'BAPI_XBP_JOB_COPY',
+        'BAPI_XMI_LOGON',
+        'BAPI_XMI_LOGOFF',
+      ],
+      tables: [
+        'T100',
+        'TBTCO',
+        'TBTCJOBLOG0',
+        'TBTCJOBLOG1',
+        'TBTCJOBLOG2',
+        'TBTCJOBLOG3',
+        'TBTCJOBLOG4',
+        'TBTCJOBLOG5',
+        'TBTCJOBLOG6',
+        'TBTCJOBLOG7',
+        'TBTCJOBLOG8',
+        'TBTCJOBLOG9',
+      ],
+      purpose:
+        'Lists background jobs (SM37) and reads their logs; over RFC through XBP it also reads, starts, stops, copies and deletes them.',
+      routes: [
+        {
+          name: 'rfc',
+          needs: [
+            { kind: 'rfc', module: 'BAPI_XBP_JOB_SELECT', writes: false },
+            { kind: 'rfc', module: 'BAPI_XBP_JOB_JOBLOG_READ', writes: false },
+            { kind: 'rfc', module: 'BAPI_XBP_JOB_READ', writes: false },
+            { kind: 'rfc', module: 'BAPI_XBP_JOB_STATUS_GET', writes: false },
+            {
+              kind: 'rfc',
+              module: 'BAPI_XBP_JOB_SPOOLLIST_READ_20',
+              writes: false,
+            },
+            { kind: 'rfc', module: 'BAPI_XBP_JOB_OPEN', writes: true },
+            { kind: 'rfc', module: 'BAPI_XBP_JOB_ADD_ABAP_STEP', writes: true },
+            { kind: 'rfc', module: 'BAPI_XBP_JOB_CLOSE', writes: true },
+            {
+              kind: 'rfc',
+              module: 'BAPI_XBP_JOB_START_IMMEDIATELY',
+              writes: true,
+            },
+            { kind: 'rfc', module: 'BAPI_XBP_JOB_START_ASAP', writes: true },
+            { kind: 'rfc', module: 'BAPI_XBP_JOB_ABORT', writes: true },
+            { kind: 'rfc', module: 'BAPI_XBP_DESCHEDULE_JOB', writes: true },
+            { kind: 'rfc', module: 'BAPI_XBP_JOB_DELETE', writes: true },
+            { kind: 'rfc', module: 'BAPI_XBP_JOB_COPY', writes: true },
+          ],
+        },
+        {
+          name: 'sql',
+          needs: [{ kind: 'tool', tool: 'HandlerGetData' }],
+          when: 'list and log, read from the job tables',
+        },
+      ],
+      kind: 'onprem',
+      set: 'compact',
+      group: 'workaround',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/workaround/background-jobs.js',
+      signature:
+        'background-jobs(action: "list"|"log"|"read"|"status"|"spool"|"create"|"start"|"abort"|"deschedule"|"delete"|"copy", jobs?: {…}[], name?, count?, from?, to?, user?, status?, step?: integer, first_page?: integer, last_page?: integer, program?, variant?, language?, job_class?: "A"|"B"|"C", target_server?, when?: "immediately"|"asap", target_name?) → { action: string, route: string, logon: string, stored_in: string, resources, next, counts, stored: integer, refused, language: string, incomplete, job, done: string, step: integer, copy } — Background jobs (SM37), which ADT does not serve: lists jobs and reads their logs from SAP\'s tables, or, over RFC with the XBP interface, also reads, starts, stops, copies and deletes them; stores each job in a session resource, returns the index and counts.',
+      bytes: 50915,
+      block:
+        '## background-jobs\n\nLists background jobs (SM37) and reads their logs; over RFC through XBP it also reads, starts, stops, copies and deletes them.\n\nAnswers: background jobs (SM37) — lists them and reads their logs, and over RFC, through the XBP\ninterface, also reads, starts, stops, copies and deletes them. Job control is bound by the RFC\nallow list, module by module, whatever the server\'s set.\n\n- Args: action: "list"|"log"|"read"|"status"|"spool"|"create"|"start"|"abort"|"deschedule"|"delete"|"copy", jobs?: { name: string, count: string }[], name?: string, count?: string, from?: string, to?: string, user?: string, status?: string, step?: integer, first_page?: integer, last_page?: integer, program?: string, variant?: string, language?: string, job_class?: "A"|"B"|"C", target_server?: string, when?: "immediately"|"asap", target_name?: string',
+      run: {
+        model:
+          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/background-jobs.js', args: { action } })`",
+        script:
+          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/background-jobs.js', args: { action } })`",
+      },
+      full: {
+        model: "- In full: `FindScript({ query: 'background-jobs' })`",
+        script:
+          "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/background-jobs.js' })`, its header at the top of its code",
+      },
+    },
+  },
+  {
+    group: 'workaround',
+    set: 'compact',
     name: 'read-application-logs',
     header: {
       script: {
@@ -7558,6 +8539,249 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
   {
     group: 'workaround',
     set: 'compact',
+    name: 'read-enhancements',
+    header: {
+      script: {
+        name: 'read-enhancements',
+        description:
+          'Reads the implementations of BAdIs and customer exits, which ADT does not list: for each its spot, interface, implementations with their classes and whether each is active; stores each in a session resource, returns the index and counts.',
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'badis',
+              schema: {
+                types: ['array'],
+                items: { types: ['string', 'object'] },
+                description:
+                  'With badis: new BAdIs (BAdI definitions of an enhancement spot), each its name, or { name, interface?, spot? } where the interface or the spot is known: a value given is used as it is.',
+              },
+            },
+            {
+              name: 'classic',
+              schema: {
+                types: ['array'],
+                items: { types: ['string', 'object'] },
+                description:
+                  'With classic: classic BAdIs (BAdI definitions of SE18 of old), each its name, or { name, interface? } where the interface is known.',
+              },
+            },
+            {
+              name: 'functions',
+              schema: {
+                types: ['array'],
+                items: { types: ['string'] },
+                description:
+                  'With functions: customer exit function modules (EXIT_<program>_<number>) by name.',
+              },
+            },
+            {
+              name: 'facts',
+              schema: {
+                types: ['string'],
+                description:
+                  'With facts: the URI of the enhancement_calls table a code-facts run stored; each BAdI named there, new or classic, with its interface where the row has it, and each customer function (EXIT_<program>_<number>) is read.',
+              },
+            },
+          ],
+          anyOf: [
+            { required: ['badis'] },
+            { required: ['classic'] },
+            { required: ['functions'] },
+            { required: ['facts'] },
+          ],
+          description:
+            "Reads the implementations of enhancements, which ADT lists for none of them, by the fullest way the server serves, named in route. sql (--enable-data-tools): SAP's tables — for a new BAdI BADI_MAIN, BADI_SPOT and BADI_IMPL (an implementation there is active), each inactive one from the metadata ADT reads of the spot's other enhancement implementations (ENHOBJ); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR. helper-class (--allow-temporary-objects, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt (neither): ADT alone — a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names; what only the tables hold is a named gap. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            "Reads the implementations of enhancements, which ADT lists for none of them, by the fullest way the server serves, named in route. sql (--enable-data-tools): SAP's tables — for a new BAdI BADI_MAIN, BADI_SPOT and BADI_IMPL (an implementation there is active), each inactive one from the metadata ADT reads of the spot's other enhancement implementations (ENHOBJ); for a classic BAdI SXS_ATTR, SXS_INTER and SXC_EXIT, SXC_ATTR, SXC_CLASS; for a customer exit function MODSAP, MODACT and MODATTR. helper-class (--allow-temporary-objects, no SQL read): the same tables read by a temporary helper class in the package and under the name the server gives, deleted at the end, also when a step failed. adt (neither): ADT alone — a new BAdI's definition found by its exact name, its spot and interface read, the interface's where-used list naming its enhancement implementations, each read for its implementations, classes and active state; a classic BAdI's interface IF_EX_<name> (SAP's convention) and the classes its where-used list names, SAP's proxy left out; a customer exit's function, its group and the code of the includes it names; what only the tables hold is a named gap. Takes the names, or the enhancement_calls table of a code-facts run. Creates nothing but the helper class.",
+          properties: {
+            badis: {
+              type: 'array',
+              items: { type: ['string', 'object'] },
+              description:
+                'With badis: new BAdIs (BAdI definitions of an enhancement spot), each its name, or { name, interface?, spot? } where the interface or the spot is known: a value given is used as it is.',
+            },
+            classic: {
+              type: 'array',
+              items: { type: ['string', 'object'] },
+              description:
+                'With classic: classic BAdIs (BAdI definitions of SE18 of old), each its name, or { name, interface? } where the interface is known.',
+            },
+            functions: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                'With functions: customer exit function modules (EXIT_<program>_<number>) by name.',
+            },
+            facts: {
+              type: 'string',
+              description:
+                'With facts: the URI of the enhancement_calls table a code-facts run stored; each BAdI named there, new or classic, with its interface where the row has it, and each customer function (EXIT_<program>_<number>) is read.',
+            },
+          },
+          anyOf: [
+            { required: ['badis'] },
+            { required: ['classic'] },
+            { required: ['functions'] },
+            { required: ['facts'] },
+          ],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            { name: 'stored_in', schema: { types: ['string'] } },
+            { name: 'resources', schema: { types: ['array'] } },
+            { name: 'next', schema: { types: ['array'] } },
+            { name: 'counts', schema: { types: ['object'] } },
+            { name: 'stored', schema: { types: ['integer'] } },
+            { name: 'refused', schema: { types: ['array'] } },
+            { name: 'route', schema: { enum: ['sql', 'helper-class', 'adt'] } },
+            { name: 'absent', schema: { types: ['array'] } },
+            { name: 'gaps', schema: { types: ['array'] } },
+            { name: 'incomplete', schema: { types: ['array'] } },
+            { name: 'class_name', schema: { types: ['string'] } },
+            { name: 'deleted', schema: { types: ['boolean'] } },
+            { name: 'delete_failed', schema: { types: ['string'] } },
+          ],
+          required: [
+            'stored_in',
+            'resources',
+            'next',
+            'counts',
+            'stored',
+            'route',
+          ],
+          description:
+            "The result, JSON { route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: route sql, helper-class or adt, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. On sql and helper-class: a new BAdI's implementations from BADI_IMPL are active, an inactive one comes from ADT's metadata of the spot's other enhancement implementations (one that sits beside an active implementation of the same BAdI in one enhancement implementation is not found); a classic one's active as SXC_ATTR has it; a project is active where MODATTR has status A. On adt: a new BAdI's implementations, classes and active state from ADT; a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement and project of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "The result, JSON { route, badis: [{ badi, spot?, interface?, single_use?, default_class?, implementations: [{ implementation, enhancement, class?, default?, active? }] }], classic: [{ badi, interface?, interface_by?, multiple_use?, filter_type?, internal?, migrated_to?, implementations?: [{ implementation, class?, active }], classes?: [], example_classes?: [] }], functions: [{ function, enhancement?, projects?: [{ project, status, active }], function_group?, includes?: [{ include, lines?, created? }] }], absent?, gaps?, incomplete?, class_name?, deleted?, delete_failed? }: route sql, helper-class or adt, as said in the input; each enhancement asked for that SAP knows, with its implementations, none where none is there. On sql and helper-class: a new BAdI's implementations from BADI_IMPL are active, an inactive one comes from ADT's metadata of the spot's other enhancement implementations (one that sits beside an active implementation of the same BAdI in one enhancement implementation is not found); a classic one's active as SXC_ATTR has it; a project is active where MODATTR has status A. On adt: a new BAdI's implementations, classes and active state from ADT; a classic one's classes those its interface's where-used list names, SAP's proxy CL_EX_ left out — its implementing classes, SAP's example class CL_EXM_IM_ also named in example_classes, and any class that uses it —, interface_by convention where the interface was taken as IF_EX_<name>; a customer exit's group and the code of each include its function names, created false for one never created; what only the tables hold (single use, default class, a classic implementation, its activity and whether it uses SAP's example class, the SAP enhancement and project of a customer exit) is a gap. absent names each name SAP knows nothing of; gaps names each thing not known, { target, code, message }; incomplete is there only when a read served fewer rows or usages than SAP counts, a line for each such read, and the result is then not all there is; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each enhancement a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+          properties: {
+            stored_in: { type: 'string' },
+            resources: { type: 'array' },
+            next: { type: 'array' },
+            counts: { type: 'object' },
+            stored: { type: 'integer' },
+            refused: { type: 'array' },
+            route: { enum: ['sql', 'helper-class', 'adt'] },
+            absent: { type: 'array' },
+            gaps: { type: 'array' },
+            incomplete: { type: 'array' },
+            class_name: { type: 'string' },
+            deleted: { type: 'boolean' },
+            delete_failed: { type: 'string' },
+          },
+          required: [
+            'stored_in',
+            'resources',
+            'next',
+            'counts',
+            'stored',
+            'route',
+          ],
+        },
+        tags: [
+          {
+            name: 'purpose',
+            text: 'Reads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits and projects of customer exits.',
+          },
+          { name: 'calls', text: '[HandlerCreate]' },
+          { name: 'calls', text: '[HandlerLock]' },
+          { name: 'calls', text: '[HandlerUpdate]' },
+          { name: 'calls', text: '[HandlerActivate]' },
+          { name: 'calls', text: '[HandlerProfileRun]' },
+          { name: 'calls', text: '[HandlerDelete]' },
+          { name: 'calls', text: '[HandlerGetData]' },
+          { name: 'calls', text: 'HandlerGet ENHANCEMENT_IMPLEMENTATION' },
+          { name: 'calls', text: 'HandlerSystem search_object' },
+          { name: 'calls', text: 'HandlerGet ENHANCEMENT_SPOT' },
+          { name: 'calls', text: 'HandlerSystem where_used' },
+          { name: 'calls', text: 'HandlerGet FUNCTION_MODULE' },
+          { name: 'calls', text: 'HandlerGet INCLUDE' },
+          { name: 'calls', text: 'ReadResource' },
+          { name: 'calls', text: 'WriteResource' },
+          { name: 'route', text: 'sql: tool HandlerGetData' },
+          { name: 'route', text: 'helper-class: temporary-class' },
+          { name: 'route', text: 'adt: tool HandlerGet, tool HandlerSystem' },
+          { name: 'kind', text: 'onprem' },
+          {
+            name: 'tables',
+            text: 'BADI_SPOT, ENHHEADER, MODACT, MODSAP, SXC_EXIT',
+          },
+          { name: 'set', text: 'compact' },
+          { name: 'group', text: 'workaround' },
+        ],
+      },
+      calls: [
+        { tool: 'HandlerGet', value: 'ENHANCEMENT_IMPLEMENTATION' },
+        { tool: 'HandlerSystem', value: 'search_object' },
+        { tool: 'HandlerGet', value: 'ENHANCEMENT_SPOT' },
+        { tool: 'HandlerSystem', value: 'where_used' },
+        { tool: 'HandlerGet', value: 'FUNCTION_MODULE' },
+        { tool: 'HandlerGet', value: 'INCLUDE' },
+        { tool: 'ReadResource' },
+        { tool: 'WriteResource' },
+      ],
+      callsWhenServed: [
+        'HandlerCreate',
+        'HandlerLock',
+        'HandlerUpdate',
+        'HandlerActivate',
+        'HandlerProfileRun',
+        'HandlerDelete',
+        'HandlerGetData',
+      ],
+      runs: [],
+      stores: [],
+      rfc: [],
+      rfcWhenAllowed: [],
+      rfcWrites: [],
+      tables: ['BADI_SPOT', 'ENHHEADER', 'MODACT', 'MODSAP', 'SXC_EXIT'],
+      purpose:
+        'Reads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits and projects of customer exits.',
+      routes: [
+        { name: 'sql', needs: [{ kind: 'tool', tool: 'HandlerGetData' }] },
+        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
+        {
+          name: 'adt',
+          needs: [
+            { kind: 'tool', tool: 'HandlerGet' },
+            { kind: 'tool', tool: 'HandlerSystem' },
+          ],
+        },
+      ],
+      kind: 'onprem',
+      set: 'compact',
+      group: 'workaround',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/workaround/read-enhancements.js',
+      signature:
+        'read-enhancements(badis?: (string|object)[], classic?: (string|object)[], functions?: string[], facts?; give badis, or classic, or functions, or facts) → { stored_in: string, resources, next, counts, stored: integer, refused, route: "sql"|"helper-class"|"adt", absent, gaps, incomplete, class_name: string, deleted: boolean, delete_failed: string } — Reads the implementations of BAdIs and customer exits, which ADT does not list: for each its spot, interface, implementations with their classes and whether each is active; stores each in a session resource, returns the index and counts.',
+      bytes: 49400,
+      block:
+        '## read-enhancements\n\nReads the implementations of BAdIs and customer exits: new and classic BAdIs, their classes, and the exits and projects of customer exits.\n\n- Args: badis?: (string|object)[] (with badis), classic?: (string|object)[] (with classic), functions?: string[] (with functions), facts?: string (with facts); give badis, or classic, or functions, or facts',
+      run: {
+        model:
+          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-enhancements.js', args: { badis } })`",
+        script:
+          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/read-enhancements.js', args: { badis } })`",
+      },
+      full: {
+        model: "- In full: `FindScript({ query: 'read-enhancements' })`",
+        script:
+          "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/read-enhancements.js' })`, its header at the top of its code",
+      },
+    },
+  },
+  {
+    group: 'workaround',
+    set: 'compact',
     name: 'read-field-catalog',
     header: {
       script: {
@@ -7715,245 +8939,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
         model: "- In full: `FindScript({ query: 'read-field-catalog' })`",
         script:
           "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/read-field-catalog.js' })`, its header at the top of its code",
-      },
-    },
-  },
-  {
-    group: 'workaround',
-    set: 'compact',
-    name: 'read-job-logs',
-    header: {
-      script: {
-        name: 'read-job-logs',
-        description:
-          'Reads background jobs (SM37) with their logs, which ADT does not serve; stores each in a session resource, returns the index and counts.',
-        input: {
-          types: ['object'],
-          properties: [
-            {
-              name: 'jobs',
-              schema: {
-                types: ['array'],
-                items: {
-                  types: ['object'],
-                  properties: [
-                    { name: 'name', schema: { types: ['string'] } },
-                    { name: 'count', schema: { types: ['string'] } },
-                  ],
-                  required: ['name', 'count'],
-                },
-                description:
-                  'The jobs, each { name, count }: the job name and its job count, as SM37 shows them.',
-              },
-            },
-            {
-              name: 'name',
-              schema: {
-                types: ['string'],
-                description:
-                  'A job name, or a pattern with * for any characters (_ and % in it are themselves); every run of the matching jobs is read.',
-              },
-            },
-            {
-              name: 'from',
-              schema: {
-                types: ['string'],
-                description: 'The earliest start date, YYYY-MM-DD.',
-              },
-            },
-            {
-              name: 'to',
-              schema: {
-                types: ['string'],
-                description: 'The latest start date, YYYY-MM-DD.',
-              },
-            },
-            {
-              name: 'user',
-              schema: {
-                types: ['string'],
-                description: 'The user who scheduled the job.',
-              },
-            },
-            {
-              name: 'status',
-              schema: {
-                types: ['string'],
-                description:
-                  'The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).',
-              },
-            },
-          ],
-          anyOf: [{ required: ['jobs'] }, { required: ['name'] }],
-          description:
-            "Reads background jobs (SM37) and their job logs, which ADT does not serve: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_XBP_JOB_JOBLOG_READ, each log is read with it directly, no class created. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RJL_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
-        },
-        inputSource: {
-          type: 'object',
-          description:
-            "Reads background jobs (SM37) and their job logs, which ADT does not serve: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_XBP_JOB_JOBLOG_READ, each log is read with it directly, no class created. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself. The helper class implements if_oo_adt_classrun, is named with the server's prefix, RJL_ and 8 hex digits, runs as the user, and its result comes from its console output; an error says whether it was deleted, and names it where it is still there.",
-          properties: {
-            jobs: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  name: { type: 'string' },
-                  count: { type: 'string' },
-                },
-                required: ['name', 'count'],
-              },
-              description:
-                'The jobs, each { name, count }: the job name and its job count, as SM37 shows them.',
-            },
-            name: {
-              type: 'string',
-              description:
-                'A job name, or a pattern with * for any characters (_ and % in it are themselves); every run of the matching jobs is read.',
-            },
-            from: {
-              type: 'string',
-              description: 'The earliest start date, YYYY-MM-DD.',
-            },
-            to: {
-              type: 'string',
-              description: 'The latest start date, YYYY-MM-DD.',
-            },
-            user: {
-              type: 'string',
-              description: 'The user who scheduled the job.',
-            },
-            status: {
-              type: 'string',
-              description:
-                'The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).',
-            },
-          },
-          anyOf: [{ required: ['jobs'] }, { required: ['name'] }],
-        },
-        output: {
-          types: ['object'],
-          properties: [
-            { name: 'stored_in', schema: { types: ['string'] } },
-            { name: 'resources', schema: { types: ['array'] } },
-            { name: 'next', schema: { types: ['array'] } },
-            { name: 'counts', schema: { types: ['object'] } },
-            { name: 'stored', schema: { types: ['integer'] } },
-            { name: 'refused', schema: { types: ['array'] } },
-            { name: 'route', schema: { types: ['string'] } },
-            { name: 'class_name', schema: { types: ['string'] } },
-            { name: 'deleted', schema: { types: ['boolean'] } },
-            { name: 'delete_failed', schema: { types: ['string'] } },
-            { name: 'incomplete', schema: { types: ['array'] } },
-          ],
-          required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
-          description:
-            "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; a job asked for in jobs that was not found is { name, count, missing }; route is sql (no job found), sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
-        },
-        outputSource: {
-          type: 'object',
-          description:
-            "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; a job asked for in jobs that was not found is { name, count, missing }; route is sql (no job found), sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
-          properties: {
-            stored_in: { type: 'string' },
-            resources: { type: 'array' },
-            next: { type: 'array' },
-            counts: { type: 'object' },
-            stored: { type: 'integer' },
-            refused: { type: 'array' },
-            route: { type: 'string' },
-            class_name: { type: 'string' },
-            deleted: { type: 'boolean' },
-            delete_failed: { type: 'string' },
-            incomplete: { type: 'array' },
-          },
-          required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
-        },
-        tags: [
-          {
-            name: 'purpose',
-            text: 'Reads background jobs (SM37) with their job logs, by job, name pattern, start date, user and status.',
-          },
-          { name: 'calls', text: '[HandlerCreate]' },
-          { name: 'calls', text: '[HandlerLock]' },
-          { name: 'calls', text: '[HandlerUpdate]' },
-          { name: 'calls', text: '[HandlerActivate]' },
-          { name: 'calls', text: '[HandlerProfileRun]' },
-          { name: 'calls', text: '[HandlerDelete]' },
-          { name: 'calls', text: '[HandlerGetData]' },
-          { name: 'calls', text: 'WriteResource' },
-          { name: 'rfc', text: '[BAPI_XBP_JOB_JOBLOG_READ]' },
-          {
-            name: 'route',
-            text: 'sql+rfc: tool HandlerGetData, rfc BAPI_XBP_JOB_JOBLOG_READ',
-          },
-          {
-            name: 'route',
-            text: 'sql+helper-class: tool HandlerGetData, temporary-class',
-          },
-          { name: 'route', text: 'helper-class: temporary-class' },
-          { name: 'kind', text: 'onprem' },
-          { name: 'tables', text: 'TBTCO' },
-          { name: 'set', text: 'compact' },
-          { name: 'group', text: 'workaround' },
-        ],
-      },
-      calls: [{ tool: 'WriteResource' }],
-      callsWhenServed: [
-        'HandlerCreate',
-        'HandlerLock',
-        'HandlerUpdate',
-        'HandlerActivate',
-        'HandlerProfileRun',
-        'HandlerDelete',
-        'HandlerGetData',
-      ],
-      runs: [],
-      stores: [],
-      rfc: [],
-      rfcWhenAllowed: ['BAPI_XBP_JOB_JOBLOG_READ'],
-      rfcWrites: [],
-      tables: ['TBTCO'],
-      purpose:
-        'Reads background jobs (SM37) with their job logs, by job, name pattern, start date, user and status.',
-      routes: [
-        {
-          name: 'sql+rfc',
-          needs: [
-            { kind: 'tool', tool: 'HandlerGetData' },
-            { kind: 'rfc', module: 'BAPI_XBP_JOB_JOBLOG_READ', writes: false },
-          ],
-        },
-        {
-          name: 'sql+helper-class',
-          needs: [
-            { kind: 'tool', tool: 'HandlerGetData' },
-            { kind: 'temporary-class' },
-          ],
-        },
-        { name: 'helper-class', needs: [{ kind: 'temporary-class' }] },
-      ],
-      kind: 'onprem',
-      set: 'compact',
-      group: 'workaround',
-    },
-    pieces: {
-      uri: 'mcp-abap://library/workaround/read-job-logs.js',
-      signature:
-        'read-job-logs(jobs?: { name, count }[], name?: string, from?: string, to?: string, user?: string, status?: string; give jobs, or name) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads background jobs (SM37) with their logs, which ADT does not serve; stores each in a session resource, returns the index and counts.',
-      bytes: 31795,
-      block:
-        '## read-job-logs\n\nReads background jobs (SM37) with their job logs, by job, name pattern, start date, user and status.\n\nAnswers: background jobs (SM37) and their job logs.\n\n- Args: jobs?: { name: string, count: string }[], name?: string, from?: string, to?: string, user?: string, status?: string; give jobs, or name',
-      run: {
-        model:
-          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-job-logs.js', args: { jobs } })`",
-        script:
-          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/workaround/read-job-logs.js', args: { jobs } })`",
-      },
-      full: {
-        model: "- In full: `FindScript({ query: 'read-job-logs' })`",
-        script:
-          "- In full: `ReadResource({ uri: 'mcp-abap://library/workaround/read-job-logs.js' })`, its header at the top of its code",
       },
     },
   },

@@ -371,6 +371,7 @@ describe('RunScript (spec §2.1)', () => {
           parallelCalls: 16,
           rfc: { connected: false, modules: [] },
           temporaryObjects: { allowed: false, package: '', prefix: '' },
+          writes: false,
         },
       ]);
     } finally {

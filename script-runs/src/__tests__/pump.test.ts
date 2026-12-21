@@ -41,6 +41,7 @@ async function started(
   bound: number,
   rfcText?: string,
   temporaryText?: string,
+  writes?: boolean,
 ): Promise<Harness> {
   const engine = await import('quickjs-wasi');
   const vm = await engine.QuickJS.create({
@@ -71,7 +72,7 @@ async function started(
     },
     bound,
   );
-  pump.start(script, '{}', rfcText, temporaryText);
+  pump.start(script, '{}', rfcText, temporaryText, writes);
   return { pump, calls, rfcCalls, ended: () => last, end };
 }
 
@@ -289,6 +290,30 @@ describe('mcp.temporaryObjects', () => {
     assert.deepEqual(await none.end, {
       type: 'done',
       result: { allowed: false, package: '', prefix: '' },
+      log: [],
+    });
+  });
+});
+
+describe('mcp.writes', () => {
+  it('is the start value, read-only; absent, false', async () => {
+    const script = [
+      "const own = Object.getOwnPropertyDescriptor(mcp, 'writes');",
+      'try { mcp.writes = !mcp.writes; } catch {}',
+      'return [mcp.writes, typeof mcp.writes, own.writable, own.configurable];',
+    ].join('\n');
+    for (const writes of [true, false]) {
+      const told = await started(script, 1, undefined, undefined, writes);
+      assert.deepEqual(await told.end, {
+        type: 'done',
+        result: [writes, 'boolean', false, false],
+        log: [],
+      });
+    }
+    const none = await started(script, 1);
+    assert.deepEqual(await none.end, {
+      type: 'done',
+      result: [false, 'boolean', false, false],
       log: [],
     });
   });

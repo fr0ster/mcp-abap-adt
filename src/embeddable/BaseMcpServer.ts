@@ -861,6 +861,8 @@ export abstract class BaseMcpServer extends McpServer {
   private readonly scriptRunStrategy: IScriptTools | undefined;
   /** Whether a script run may create temporary objects (`allowTemporaryObjects`). */
   private readonly allowTemporaryObjects: boolean;
+  /** What `mcp.writes` tells a script run (`scriptWrites`). */
+  private readonly scriptWrites: boolean;
 
   /**
    * The listed long tools this instance lists without `background`: it
@@ -1186,6 +1188,13 @@ export abstract class BaseMcpServer extends McpServer {
      * them (`registryOf` with `served.temporaryObjects`). Default `false`.
      */
     allowTemporaryObjects?: boolean | undefined;
+    /**
+     * What `mcp.writes` tells every script run of this instance: whether
+     * the set it serves writes (the launchers: `--set rw`). It tells, and
+     * bounds nothing: a script that writes reads it and refuses its own
+     * writing actions where it is `false`. Default `false`.
+     */
+    scriptWrites?: boolean | undefined;
     /**
      * Read-only resources served beside the store (spec §1): each
      * provider's entries are listed by `ListResources` after the store's,
@@ -1521,6 +1530,7 @@ export abstract class BaseMcpServer extends McpServer {
     this.scriptRunTools = options.scriptRunTools;
     this.scriptRunStrategy = options.scriptRunStrategy;
     this.allowTemporaryObjects = options.allowTemporaryObjects === true;
+    this.scriptWrites = options.scriptWrites === true;
     this.state = new InstanceState({
       idleMinutes: options.stateIdleMinutes,
       ...(options.isStateHandleTaken !== undefined && {
@@ -5273,6 +5283,7 @@ export abstract class BaseMcpServer extends McpServer {
           this.allowTemporaryObjects,
           this.systemType,
         ),
+        writes: this.scriptWrites,
       };
       return { caller, snapshot };
     });

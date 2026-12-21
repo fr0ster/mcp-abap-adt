@@ -60,7 +60,7 @@ const READ_VERSION_HISTORY = {
 const READ_APPLICATION_LOGS = {
   script: 'workaround/read-application-logs',
 } as const;
-const READ_JOB_LOGS = { script: 'workaround/read-job-logs' } as const;
+const BACKGROUND_JOBS = { script: 'workaround/background-jobs' } as const;
 const READ_DOCUMENTATION = { script: 'workaround/read-documentation' } as const;
 const READ_SAPSCRIPT_TEXTS = {
   script: 'workaround/read-sapscript-texts',
@@ -186,7 +186,7 @@ export const WORKAROUNDS: readonly Page[] = [
     name: 'logs',
     title: 'Read application logs and job logs',
     summary:
-      'Read the logs no tool reads: application log messages (SLG1) and background job logs (SM37), through a helper class.',
+      'Read the logs no tool reads: application log messages (SLG1), through a helper class, and background job logs (SM37), from their tables or over RFC.',
     requires: [HELPER_CLASS],
     steps: [
       {
@@ -194,16 +194,16 @@ export const WORKAROUNDS: readonly Page[] = [
         needs: [HELPER_CLASS],
       },
       {
-        text: "Background jobs (SM37): the jobs are rows of TBTCO (or BP_JOB_SELECT selects them); a helper class reads a job's log with BP_JOBLOG_READ (its name and count), and writes each line.",
-        needs: [HELPER_CLASS],
+        text: "Background jobs (SM37): the jobs are rows of TBTCO; a job's log, where SAP keeps it in its tables, is rows of the job log table TBTCO-JOBLOG names (DB<n>: TBTCJOBLOG<n>), each text built from T100. A log in TemSe, and the rest of job management (status, spool, start, cancel, deschedule, delete, copy), go through the XBP interface over RFC (BAPI_XBP_JOB_*, a logon with BAPI_XMI_LOGON where the system answers XM/028).",
+        facts: true,
       },
       {
         text: 'Each in one script, which reads the log headers (BALHDR) and their messages and deletes any helper class it creates at the end:',
         needs: [READ_APPLICATION_LOGS],
       },
       {
-        text: 'The same for background jobs (TBTCO) and their logs:',
-        needs: [READ_JOB_LOGS],
+        text: 'One script for background jobs: list and log from the tables, and over RFC everything through XBP, as far as the allow list reaches:',
+        needs: [BACKGROUND_JOBS],
       },
       {
         text: 'Use the runtime feeds for short dumps, system messages and SAP Gateway errors. When the incident includes a short dump, note its ID and correlate its timestamp with the application or job log.',

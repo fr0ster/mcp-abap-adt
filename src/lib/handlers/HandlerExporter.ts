@@ -701,6 +701,13 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
    */
   allowTemporaryObjects?: boolean | undefined;
   /**
+   * What `mcp.writes` tells every script run of this exporter: whether the
+   * groups it hands out write (the launchers: `--set rw`). It tells, and
+   * bounds nothing: a script that writes reads it and refuses its own
+   * writing actions where it is `false`. Default `false`.
+   */
+  scriptWrites?: boolean | undefined;
+  /**
    * Read-only resources served beside the store (spec §1): each provider's
    * entries are listed by `ListResources` after the store's, a URI under
    * its prefix is read from it — a provider `script` entry runs by its URI
@@ -780,6 +787,8 @@ export class HandlerExporter {
   private readonly systemType: SapEnvironment | undefined;
   /** Whether a script run may create temporary objects (`allowTemporaryObjects`). */
   private readonly allowTemporaryObjects: boolean;
+  /** What `mcp.writes` tells a script run (`scriptWrites`). */
+  private readonly scriptWrites: boolean;
   private readonly connectionType: 'http' | 'rfc' | undefined;
   private readonly sapAnswerStrategy: SapAnswerStrategy | undefined;
   private readonly lineMatchStrategy: LineMatchStrategy | undefined;
@@ -838,6 +847,7 @@ export class HandlerExporter {
     this.sqlLineBreak = options?.sqlLineBreak;
     this.systemType = options?.systemType;
     this.allowTemporaryObjects = options?.allowTemporaryObjects === true;
+    this.scriptWrites = options?.scriptWrites === true;
     this.connectionType = options?.connectionType;
     this.systemContextResolver = options?.systemContextResolver ?? null;
     this.systemContextRules = options?.systemContextRules ?? null;
@@ -1606,6 +1616,7 @@ export class HandlerExporter {
               this.allowTemporaryObjects,
               this.systemType,
             ),
+            writes: this.scriptWrites,
             // A sub-run's saved script, where the script view reads
             // resources: under the session this run is started in.
             ...(resources !== undefined &&

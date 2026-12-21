@@ -402,6 +402,7 @@ describe('a script run ends', () => {
       parallelCalls: 16,
       rfc: { connected: false, modules: [] },
       temporaryObjects: { allowed: false, package: '', prefix: '' },
+      writes: false,
     });
     const bounded = stand({ parallelCalls: 3 });
     const b = await running(bounded);
@@ -411,6 +412,7 @@ describe('a script run ends', () => {
       parallelCalls: 3,
       rfc: { connected: false, modules: [] },
       temporaryObjects: { allowed: false, package: '', prefix: '' },
+      writes: false,
     });
   });
 

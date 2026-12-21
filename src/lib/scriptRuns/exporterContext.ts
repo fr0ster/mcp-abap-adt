@@ -194,6 +194,8 @@ export interface ExporterRunInput {
    * deletes what it left. Absent: no permission.
    */
   readonly temporaryObjects?: boolean | undefined;
+  /** What `mcp.writes` tells the run: whether the served set writes. Absent: `false`. */
+  readonly writes?: boolean | undefined;
 }
 
 /**
@@ -415,6 +417,7 @@ export function exporterRunContext(input: ExporterRunInput): RunContextBuilder {
         }
       },
       logger: exporter.logger,
+      writes: input.writes === true,
       ...(input.temporaryObjects === true
         ? {
             temporaryObjects: new RunTemporaryObjects(

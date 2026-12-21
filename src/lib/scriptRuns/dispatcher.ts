@@ -211,6 +211,8 @@ export interface ScriptRunSnapshot {
    * deletes what it left. Absent: no permission.
    */
   readonly temporaryObjects?: boolean | undefined;
+  /** What `mcp.writes` tells the run: whether the served set writes. Absent: `false`. */
+  readonly writes?: boolean | undefined;
   /** The SAP user the starting session's connection authenticates as. */
   readonly expectedUser: string;
   /** The SAP user a connection authenticates as (`sapUserOf`). */
@@ -1124,6 +1126,7 @@ export function detachedContext(
     debuggerShutdown: () => debug.shutdown(),
     dispose: () => locks.dispose(),
     logger: snapshot.logger,
+    writes: snapshot.writes === true,
     ...(snapshot.temporaryObjects === true
       ? {
           temporaryObjects: new RunTemporaryObjects(

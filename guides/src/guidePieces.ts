@@ -972,7 +972,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'workaround/logs',
         description:
-          'Workaround: Read the logs no tool reads: application log messages (SLG1) and background job logs (SM37), through a helper class.',
+          'Workaround: Read the logs no tool reads: application log messages (SLG1), through a helper class, and background job logs (SM37), from their tables or over RFC.',
         title: 'Read application logs and job logs',
         requires: [
           {
@@ -994,14 +994,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             callable: true,
           },
           {
-            text: "Background jobs (SM37): the jobs are rows of TBTCO (or BP_JOB_SELECT selects them); a helper class reads a job's log with BP_JOBLOG_READ (its name and count), and writes each line.",
-            needs: [
-              {
-                kind: 'workaround',
-                name: '`mcp-abap://guide/workaround/helper-class`',
-                page: 'helper-class',
-              },
-            ],
+            text: "Background jobs (SM37): the jobs are rows of TBTCO; a job's log, where SAP keeps it in its tables, is rows of the job log table TBTCO-JOBLOG names (DB<n>: TBTCJOBLOG<n>), each text built from T100. A log in TemSe, and the rest of job management (status, spool, start, cancel, deschedule, delete, copy), go through the XBP interface over RFC (BAPI_XBP_JOB_*, a logon with BAPI_XMI_LOGON where the system answers XM/028).",
             callable: true,
           },
           {
@@ -1016,12 +1009,12 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             ],
           },
           {
-            text: 'The same for background jobs (TBTCO) and their logs:',
+            text: 'One script for background jobs: list and log from the tables, and over RFC everything through XBP, as far as the allow list reaches:',
             needs: [
               {
                 kind: 'script',
-                name: '`mcp-abap://library/workaround/read-job-logs.js`',
-                uri: 'mcp-abap://library/workaround/read-job-logs.js',
+                name: '`mcp-abap://library/workaround/background-jobs.js`',
+                uri: 'mcp-abap://library/workaround/background-jobs.js',
                 catalog: 'mcp-abap://library/workaround',
               },
             ],
@@ -5466,7 +5459,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'workaround-logs',
         description:
-          "Read the logs no tool reads: application log messages (SLG1) and background job logs (SM37), through a helper class. Step by step, with this server's tools.",
+          "Read the logs no tool reads: application log messages (SLG1), through a helper class, and background job logs (SM37), from their tables or over RFC. Step by step, with this server's tools.",
         lead: 'The use case "Read application logs and job logs", for ',
         group: 'workaround',
         subgroup: 'tools',
@@ -5493,14 +5486,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               callable: true,
             },
             {
-              text: "Background jobs (SM37): the jobs are rows of TBTCO (or BP_JOB_SELECT selects them); a helper class reads a job's log with BP_JOBLOG_READ (its name and count), and writes each line.",
-              needs: [
-                {
-                  kind: 'workaround',
-                  name: '`mcp-abap://guide/workaround/helper-class`',
-                  page: 'helper-class',
-                },
-              ],
+              text: "Background jobs (SM37): the jobs are rows of TBTCO; a job's log, where SAP keeps it in its tables, is rows of the job log table TBTCO-JOBLOG names (DB<n>: TBTCJOBLOG<n>), each text built from T100. A log in TemSe, and the rest of job management (status, spool, start, cancel, deschedule, delete, copy), go through the XBP interface over RFC (BAPI_XBP_JOB_*, a logon with BAPI_XMI_LOGON where the system answers XM/028).",
               callable: true,
             },
             {
@@ -5515,12 +5501,12 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               ],
             },
             {
-              text: 'The same for background jobs (TBTCO) and their logs:',
+              text: 'One script for background jobs: list and log from the tables, and over RFC everything through XBP, as far as the allow list reaches:',
               needs: [
                 {
                   kind: 'script',
-                  name: '`mcp-abap://library/workaround/read-job-logs.js`',
-                  uri: 'mcp-abap://library/workaround/read-job-logs.js',
+                  name: '`mcp-abap://library/workaround/background-jobs.js`',
+                  uri: 'mcp-abap://library/workaround/background-jobs.js',
                   catalog: 'mcp-abap://library/workaround',
                 },
               ],
@@ -6217,7 +6203,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'workaround-logs-script',
         description:
-          'Read the logs no tool reads: application log messages (SLG1) and background job logs (SM37), through a helper class. One run of the library script read-application-logs.js.',
+          'Read the logs no tool reads: application log messages (SLG1), through a helper class, and background job logs (SM37), from their tables or over RFC. One run of the library script read-application-logs.js.',
         lead: 'The use case "Read application logs and job logs", for ',
         group: 'workaround',
         subgroup: 'scripts',
@@ -6244,14 +6230,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               callable: true,
             },
             {
-              text: "Background jobs (SM37): the jobs are rows of TBTCO (or BP_JOB_SELECT selects them); a helper class reads a job's log with BP_JOBLOG_READ (its name and count), and writes each line.",
-              needs: [
-                {
-                  kind: 'workaround',
-                  name: '`mcp-abap://guide/workaround/helper-class`',
-                  page: 'helper-class',
-                },
-              ],
+              text: "Background jobs (SM37): the jobs are rows of TBTCO; a job's log, where SAP keeps it in its tables, is rows of the job log table TBTCO-JOBLOG names (DB<n>: TBTCJOBLOG<n>), each text built from T100. A log in TemSe, and the rest of job management (status, spool, start, cancel, deschedule, delete, copy), go through the XBP interface over RFC (BAPI_XBP_JOB_*, a logon with BAPI_XMI_LOGON where the system answers XM/028).",
               callable: true,
             },
             {
@@ -6266,12 +6245,12 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               ],
             },
             {
-              text: 'The same for background jobs (TBTCO) and their logs:',
+              text: 'One script for background jobs: list and log from the tables, and over RFC everything through XBP, as far as the allow list reaches:',
               needs: [
                 {
                   kind: 'script',
-                  name: '`mcp-abap://library/workaround/read-job-logs.js`',
-                  uri: 'mcp-abap://library/workaround/read-job-logs.js',
+                  name: '`mcp-abap://library/workaround/background-jobs.js`',
+                  uri: 'mcp-abap://library/workaround/background-jobs.js',
                   catalog: 'mcp-abap://library/workaround',
                 },
               ],
@@ -8419,7 +8398,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'workaround/logs',
         description:
-          'Workaround: Read the logs no tool reads: application log messages (SLG1) and background job logs (SM37), through a helper class.',
+          'Workaround: Read the logs no tool reads: application log messages (SLG1), through a helper class, and background job logs (SM37), from their tables or over RFC.',
         title: 'Read application logs and job logs',
         requires: [
           {
@@ -8441,14 +8420,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             callable: true,
           },
           {
-            text: "Background jobs (SM37): the jobs are rows of TBTCO (or BP_JOB_SELECT selects them); a helper class reads a job's log with BP_JOBLOG_READ (its name and count), and writes each line.",
-            needs: [
-              {
-                kind: 'workaround',
-                name: '`mcp-abap://guide/workaround/helper-class`',
-                page: 'helper-class',
-              },
-            ],
+            text: "Background jobs (SM37): the jobs are rows of TBTCO; a job's log, where SAP keeps it in its tables, is rows of the job log table TBTCO-JOBLOG names (DB<n>: TBTCJOBLOG<n>), each text built from T100. A log in TemSe, and the rest of job management (status, spool, start, cancel, deschedule, delete, copy), go through the XBP interface over RFC (BAPI_XBP_JOB_*, a logon with BAPI_XMI_LOGON where the system answers XM/028).",
             callable: true,
           },
           {
@@ -8463,12 +8435,12 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             ],
           },
           {
-            text: 'The same for background jobs (TBTCO) and their logs:',
+            text: 'One script for background jobs: list and log from the tables, and over RFC everything through XBP, as far as the allow list reaches:',
             needs: [
               {
                 kind: 'script',
-                name: '`mcp-abap://library/workaround/read-job-logs.js`',
-                uri: 'mcp-abap://library/workaround/read-job-logs.js',
+                name: '`mcp-abap://library/workaround/background-jobs.js`',
+                uri: 'mcp-abap://library/workaround/background-jobs.js',
                 catalog: 'mcp-abap://library/workaround',
               },
             ],
@@ -12852,7 +12824,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'workaround-logs',
         description:
-          "Read the logs no tool reads: application log messages (SLG1) and background job logs (SM37), through a helper class. Step by step, with this server's tools.",
+          "Read the logs no tool reads: application log messages (SLG1), through a helper class, and background job logs (SM37), from their tables or over RFC. Step by step, with this server's tools.",
         lead: 'The use case "Read application logs and job logs", for ',
         group: 'workaround',
         subgroup: 'tools',
@@ -12879,14 +12851,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               callable: true,
             },
             {
-              text: "Background jobs (SM37): the jobs are rows of TBTCO (or BP_JOB_SELECT selects them); a helper class reads a job's log with BP_JOBLOG_READ (its name and count), and writes each line.",
-              needs: [
-                {
-                  kind: 'workaround',
-                  name: '`mcp-abap://guide/workaround/helper-class`',
-                  page: 'helper-class',
-                },
-              ],
+              text: "Background jobs (SM37): the jobs are rows of TBTCO; a job's log, where SAP keeps it in its tables, is rows of the job log table TBTCO-JOBLOG names (DB<n>: TBTCJOBLOG<n>), each text built from T100. A log in TemSe, and the rest of job management (status, spool, start, cancel, deschedule, delete, copy), go through the XBP interface over RFC (BAPI_XBP_JOB_*, a logon with BAPI_XMI_LOGON where the system answers XM/028).",
               callable: true,
             },
             {
@@ -12901,12 +12866,12 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               ],
             },
             {
-              text: 'The same for background jobs (TBTCO) and their logs:',
+              text: 'One script for background jobs: list and log from the tables, and over RFC everything through XBP, as far as the allow list reaches:',
               needs: [
                 {
                   kind: 'script',
-                  name: '`mcp-abap://library/workaround/read-job-logs.js`',
-                  uri: 'mcp-abap://library/workaround/read-job-logs.js',
+                  name: '`mcp-abap://library/workaround/background-jobs.js`',
+                  uri: 'mcp-abap://library/workaround/background-jobs.js',
                   catalog: 'mcp-abap://library/workaround',
                 },
               ],
@@ -13655,7 +13620,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
       {
         name: 'workaround-logs-script',
         description:
-          'Read the logs no tool reads: application log messages (SLG1) and background job logs (SM37), through a helper class. One run of the library script read-application-logs.js.',
+          'Read the logs no tool reads: application log messages (SLG1), through a helper class, and background job logs (SM37), from their tables or over RFC. One run of the library script read-application-logs.js.',
         lead: 'The use case "Read application logs and job logs", for ',
         group: 'workaround',
         subgroup: 'scripts',
@@ -13682,14 +13647,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               callable: true,
             },
             {
-              text: "Background jobs (SM37): the jobs are rows of TBTCO (or BP_JOB_SELECT selects them); a helper class reads a job's log with BP_JOBLOG_READ (its name and count), and writes each line.",
-              needs: [
-                {
-                  kind: 'workaround',
-                  name: '`mcp-abap://guide/workaround/helper-class`',
-                  page: 'helper-class',
-                },
-              ],
+              text: "Background jobs (SM37): the jobs are rows of TBTCO; a job's log, where SAP keeps it in its tables, is rows of the job log table TBTCO-JOBLOG names (DB<n>: TBTCJOBLOG<n>), each text built from T100. A log in TemSe, and the rest of job management (status, spool, start, cancel, deschedule, delete, copy), go through the XBP interface over RFC (BAPI_XBP_JOB_*, a logon with BAPI_XMI_LOGON where the system answers XM/028).",
               callable: true,
             },
             {
@@ -13704,12 +13662,12 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               ],
             },
             {
-              text: 'The same for background jobs (TBTCO) and their logs:',
+              text: 'One script for background jobs: list and log from the tables, and over RFC everything through XBP, as far as the allow list reaches:',
               needs: [
                 {
                   kind: 'script',
-                  name: '`mcp-abap://library/workaround/read-job-logs.js`',
-                  uri: 'mcp-abap://library/workaround/read-job-logs.js',
+                  name: '`mcp-abap://library/workaround/background-jobs.js`',
+                  uri: 'mcp-abap://library/workaround/background-jobs.js',
                   catalog: 'mcp-abap://library/workaround',
                 },
               ],

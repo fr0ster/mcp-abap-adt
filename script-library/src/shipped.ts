@@ -4293,15 +4293,19 @@ for (const made of numbered) {
 /** A table's field \`name\` as the dictionary has it: { at (its place there), … }, undefined where it has none or was not read. */
 const dictionary = new Map([...fieldsOf].map(([table, { read }]) => [table, new Map((read?.fields ?? []).map((each, at) => [each.name, { ...each, at }]))]));
 const isRead = (table) => fieldsOf.get(table)?.read !== undefined;
+/** Whether the dictionary has \`table\` as a table of the database (TABL/DT). */
+const inDatabase = (table) => fieldsOf.get(table)?.read?.object_type === 'TABL/DT';
 
-// An unproven write whose table the dictionary has is one of the database;
-// one it did not answer for stays unproven, its gap with SAP's words.
-const unconfirmed = (table) => unprovenTables.has(table) && !databaseTables.has(table) && !isRead(table);
+// The dictionary proves no write: the statement may name an internal table
+// of the same name. An unproven write stays so, its gap saying what the
+// dictionary had: a table of the database is evidence, not proof; anything
+// else is no table of the database; no answer is told in SAP's words.
+const unconfirmed = (table) => unprovenTables.has(table) && !databaseTables.has(table) && !inDatabase(table);
 for (const { made, gap } of unprovenWrites) {
-  if (isRead(made.table)) {
-    delete made.unproven;
-    gaps.splice(gaps.indexOf(gap), 1);
-  } else gap.message = \`\${gap.message}; the dictionary did not answer for it: \${fieldsOf.get(made.table).failed}\`;
+  const { read, failed } = fieldsOf.get(made.table);
+  if (read === undefined) gap.message = \`\${gap.message}; the dictionary did not answer for it: \${failed}\`;
+  else if (inDatabase(made.table)) gap.message = \`\${gap.message}; the dictionary has a table of the database of this name (TABL/DT), which does not prove the statement writes it\`;
+  else gap.message = \`\${gap.message}; the dictionary has it as \${read.object_type ?? 'an object of no stated type'}, no table of the database\`;
 }
 /** The names of fields of the tables the code names: a table the dictionary did not confirm is none of them. */
 const fieldMentions = mentions.flatMap((each) => {
@@ -17638,15 +17642,19 @@ for (const made of numbered) {
 /** A table's field \`name\` as the dictionary has it: { at (its place there), … }, undefined where it has none or was not read. */
 const dictionary = new Map([...fieldsOf].map(([table, { read }]) => [table, new Map((read?.fields ?? []).map((each, at) => [each.name, { ...each, at }]))]));
 const isRead = (table) => fieldsOf.get(table)?.read !== undefined;
+/** Whether the dictionary has \`table\` as a table of the database (TABL/DT). */
+const inDatabase = (table) => fieldsOf.get(table)?.read?.object_type === 'TABL/DT';
 
-// An unproven write whose table the dictionary has is one of the database;
-// one it did not answer for stays unproven, its gap with SAP's words.
-const unconfirmed = (table) => unprovenTables.has(table) && !databaseTables.has(table) && !isRead(table);
+// The dictionary proves no write: the statement may name an internal table
+// of the same name. An unproven write stays so, its gap saying what the
+// dictionary had: a table of the database is evidence, not proof; anything
+// else is no table of the database; no answer is told in SAP's words.
+const unconfirmed = (table) => unprovenTables.has(table) && !databaseTables.has(table) && !inDatabase(table);
 for (const { made, gap } of unprovenWrites) {
-  if (isRead(made.table)) {
-    delete made.unproven;
-    gaps.splice(gaps.indexOf(gap), 1);
-  } else gap.message = \`\${gap.message}; the dictionary did not answer for it: \${fieldsOf.get(made.table).failed}\`;
+  const { read, failed } = fieldsOf.get(made.table);
+  if (read === undefined) gap.message = \`\${gap.message}; the dictionary did not answer for it: \${failed}\`;
+  else if (inDatabase(made.table)) gap.message = \`\${gap.message}; the dictionary has a table of the database of this name (TABL/DT), which does not prove the statement writes it\`;
+  else gap.message = \`\${gap.message}; the dictionary has it as \${read.object_type ?? 'an object of no stated type'}, no table of the database\`;
 }
 /** The names of fields of the tables the code names: a table the dictionary did not confirm is none of them. */
 const fieldMentions = mentions.flatMap((each) => {
@@ -36184,11 +36192,12 @@ outline no unit holds. A row of a line the development modified in a standard ob
   screen out of a text symbol is a row of kind \`screen text\`;
 - \`data\` — each table or view with its \`access\`: \`read\` (after \`FROM\` and every \`JOIN\`, subqueries
   too), \`insert\`, \`update\`, \`modify\`, \`delete\`; \`cluster\` for a data cluster. A statement on an
-  internal table is none. \`unproven\` marks a write whose words serve both (\`MODIFY x FROM wa\`),
-  whose name the code read does not declare and which the dictionary does not confirm: each such
-  name is asked of the dictionary once, with the fields; one it has is a table of the database, the
-  write a row as any other, and one it does not answer for stays \`unproven\`, its gap with SAP's
-  words, and no field is listed for it;
+  internal table is none. \`unproven\` marks a write whose words serve both (\`MODIFY x FROM wa\`)
+  and whose name the code read does not declare. Each such name is asked of the dictionary once,
+  with the fields, and the mark stays: the statement may write an internal table of that name. Its
+  gap says what the dictionary has: a table of the database of that name (\`TABL/DT\`) is evidence,
+  not proof, and the fields the code names of it are listed; anything else is no table of the
+  database; no answer is told in SAP's words, and no field is listed for it;
 - \`fields\` — a row is a field the code names of those tables, not a statement: \`table\`, \`field\`,
   \`description\`, \`data_element\`, \`type\`, \`length\`, \`decimals\`, \`key\` as the dictionary has them, and
   \`places\`, each with its object, unit, include, line and \`clause\` (\`SELECT\`, \`ON\`, \`WHERE\`, \`SET\`,

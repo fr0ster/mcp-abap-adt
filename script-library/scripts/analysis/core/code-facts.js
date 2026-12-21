@@ -2163,15 +2163,19 @@ for (const made of numbered) {
 /** A table's field `name` as the dictionary has it: { at (its place there), … }, undefined where it has none or was not read. */
 const dictionary = new Map([...fieldsOf].map(([table, { read }]) => [table, new Map((read?.fields ?? []).map((each, at) => [each.name, { ...each, at }]))]));
 const isRead = (table) => fieldsOf.get(table)?.read !== undefined;
+/** Whether the dictionary has `table` as a table of the database (TABL/DT). */
+const inDatabase = (table) => fieldsOf.get(table)?.read?.object_type === 'TABL/DT';
 
-// An unproven write whose table the dictionary has is one of the database;
-// one it did not answer for stays unproven, its gap with SAP's words.
-const unconfirmed = (table) => unprovenTables.has(table) && !databaseTables.has(table) && !isRead(table);
+// The dictionary proves no write: the statement may name an internal table
+// of the same name. An unproven write stays so, its gap saying what the
+// dictionary had: a table of the database is evidence, not proof; anything
+// else is no table of the database; no answer is told in SAP's words.
+const unconfirmed = (table) => unprovenTables.has(table) && !databaseTables.has(table) && !inDatabase(table);
 for (const { made, gap } of unprovenWrites) {
-  if (isRead(made.table)) {
-    delete made.unproven;
-    gaps.splice(gaps.indexOf(gap), 1);
-  } else gap.message = `${gap.message}; the dictionary did not answer for it: ${fieldsOf.get(made.table).failed}`;
+  const { read, failed } = fieldsOf.get(made.table);
+  if (read === undefined) gap.message = `${gap.message}; the dictionary did not answer for it: ${failed}`;
+  else if (inDatabase(made.table)) gap.message = `${gap.message}; the dictionary has a table of the database of this name (TABL/DT), which does not prove the statement writes it`;
+  else gap.message = `${gap.message}; the dictionary has it as ${read.object_type ?? 'an object of no stated type'}, no table of the database`;
 }
 /** The names of fields of the tables the code names: a table the dictionary did not confirm is none of them. */
 const fieldMentions = mentions.flatMap((each) => {

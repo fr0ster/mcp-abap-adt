@@ -45,6 +45,8 @@ interface World {
   };
   /** By table: its fields. */
   readonly fields?: { readonly [name: string]: readonly JsonObject[] };
+  /** By table: its ADT type where it is not a table of the database (TABL/DT). */
+  readonly types?: { readonly [name: string]: string };
 }
 
 const TEXT_OBJECTS: { readonly [type: string]: readonly [string, string] } = {
@@ -105,7 +107,12 @@ class SapServer extends FixtureServer {
               },
             ],
           }
-        : ok({ success: true, name: of, fields: [...found] });
+        : ok({
+            success: true,
+            name: of,
+            object_type: this.world.types?.[of] ?? 'TABL/DT',
+            fields: [...found],
+          });
     }
     return super.answer(name, args);
   }
@@ -788,14 +795,21 @@ describe('code-facts.js: the fields of the tables', () => {
 });
 
 describe('code-facts.js: the writes the code alone does not prove', () => {
+  const UNDECLARED =
+    'is not declared as a variable in the code read: a table of the database, or an internal table declared where the corpus has no code';
+  const refused = (table: string) =>
+    `${table} is a DDLS/STOB, not a database table, structure or database view.`;
+
   inBoth(
-    'the dictionary is asked once per table: one it has is of the database, one it did not answer for stays unproven with SAP’s words',
+    'the dictionary is asked once per name, and its answer proves no write: each stays unproven, with what the dictionary said',
     async (set) => {
       const sap = new SapServer({
         fields: {
           BKPF: [{ name: 'WAERS', type: 'cuky', length: 5 }],
           ZT_ONLY: [],
+          ZSALES: [{ name: 'AMOUNT', type: 'curr', length: 15 }],
         },
+        types: { ZSALES: 'TABL/DS' },
       });
       const { rows, gaps, sapGaps } = await factsOf(
         set,
@@ -810,6 +824,8 @@ describe('code-facts.js: the writes the code alone does not prove', () => {
           'SELECT waers FROM zt_db INTO TABLE @lt.',
           'MODIFY zt_db FROM wa.',
           'DELETE zt_only FROM wa.',
+          'MODIFY zsales FROM wa.',
+          'WRITE zsales-amount.',
         ),
         [],
         sap,
@@ -822,30 +838,36 @@ describe('code-facts.js: the writes the code alone does not prove', () => {
           row.unproven ?? false,
         ]),
         [
-          [2, 'modify', 'BKPF', false],
+          [2, 'modify', 'BKPF', true],
           [3, 'delete', 'ZT_INT', true],
-          [4, 'modify', 'BKPF', false],
+          [4, 'modify', 'BKPF', true],
           [5, 'delete', 'ZT_INT', true],
           [8, 'read', 'ZT_DB', false],
           [9, 'modify', 'ZT_DB', true],
-          [10, 'delete', 'ZT_ONLY', false],
+          [10, 'delete', 'ZT_ONLY', true],
+          [11, 'modify', 'ZSALES', true],
         ],
       );
-      const words =
-        'ZT_INT is not declared as a variable in the code read: a table of the database, or an internal table declared where the corpus has no code; the dictionary did not answer for it: ZT_INT is a DDLS/STOB, not a database table, structure or database view.';
-      const refused = (table: string) =>
-        `${table} is a DDLS/STOB, not a database table, structure or database view.`;
+      const database = (table: string) =>
+        `${table} ${UNDECLARED}; the dictionary has a table of the database of this name (TABL/DT), which does not prove the statement writes it`;
+      const unanswered = (table: string) =>
+        `${table} ${UNDECLARED}; the dictionary did not answer for it: ${refused(table)}`;
       assert.deepEqual(pick(gaps, 'code', 'line', 'message'), [
-        { code: 'write_unproven', line: 3, message: words },
-        { code: 'write_unproven', line: 5, message: words },
+        { code: 'write_unproven', line: 2, message: database('BKPF') },
+        { code: 'write_unproven', line: 3, message: unanswered('ZT_INT') },
+        { code: 'write_unproven', line: 4, message: database('BKPF') },
+        { code: 'write_unproven', line: 5, message: unanswered('ZT_INT') },
+        { code: 'write_unproven', line: 9, message: unanswered('ZT_DB') },
+        { code: 'write_unproven', line: 10, message: database('ZT_ONLY') },
         {
           code: 'write_unproven',
-          line: 9,
-          message: `ZT_DB is not declared as a variable in the code read: a table of the database, or an internal table declared where the corpus has no code; the dictionary did not answer for it: ${refused('ZT_DB')}`,
+          line: 11,
+          message: `ZSALES ${UNDECLARED}; the dictionary has it as TABL/DS, no table of the database`,
         },
       ]);
-      // A field of a table the dictionary has is a row; of one it did not answer for, none and no gap,
-      // but where the code reads that table, the field is a row with its gap.
+      // A field of a name the dictionary has as a table of the database is a
+      // row; of a structure, or of one it did not answer for, none and no
+      // gap, but where the code reads that table, the field is a row with its gap.
       assert.deepEqual(named(rows('fields')), [
         'BKPF-WAERS: 6 by name',
         'ZT_DB-WAERS: 8 SELECT',
@@ -855,6 +877,7 @@ describe('code-facts.js: the writes the code alone does not prove', () => {
       ]);
       assert.deepEqual([...sap.asked].sort(), [
         'fields BKPF',
+        'fields ZSALES',
         'fields ZT_DB',
         'fields ZT_INT',
         'fields ZT_ONLY',

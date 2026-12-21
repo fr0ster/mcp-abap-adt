@@ -200,9 +200,10 @@ for (const set of SETS) {
       const { answer, server } = await specify(set, { root: ROOT });
       const corpus = resultOf(server, 'corpus');
       const index = stringOf(corpus.index_uri);
+      // A root without depth reads the object with its includes: depth 0.
       assert.deepEqual(runsAsked(set, server), [
-        [`${LIBRARY}explain-development.js`, { root: ROOT }],
-        [`${LIBRARY}corpus.js`, { root: ROOT }],
+        [`${LIBRARY}explain-development.js`, { root: ROOT, depth: 0 }],
+        [`${LIBRARY}corpus.js`, { root: ROOT, depth: 0 }],
         [`${LIBRARY}call-graph.js`, { index }],
         [`${LIBRARY}dependency-graph.js`, { index }],
         [`${LIBRARY}code-facts.js`, { index }],
@@ -267,7 +268,31 @@ for (const set of SETS) {
       }
     });
 
-    it('passes packages with their transports, or a transport, to explain-development as given', async () => {
+    it('a root with depth passes it to explain-development and the corpus as given', async () => {
+      for (const depth of [1, 3]) {
+        const { server } = await specify(set, { root: ROOT, depth });
+        assert.deepEqual(runsAsked(set, server).slice(0, 2), [
+          [`${LIBRARY}explain-development.js`, { root: ROOT, depth }],
+          [`${LIBRARY}corpus.js`, { root: ROOT, depth }],
+        ]);
+      }
+    });
+
+    it('depth with packages or a transport is refused before calling any tool', async () => {
+      for (const scope of [
+        { packages: [PACKAGE], depth: 0 },
+        { transport: DEVELOPMENT_TRANSPORT, depth: 1 },
+      ]) {
+        const server = new RunningServer(set);
+        await assert.rejects(
+          runScript(codeOf(set, 'write-specification'), scope, server),
+          { message: 'the script failed: depth: only applies with root' },
+        );
+        assert.deepEqual(server.calls, []);
+      }
+    });
+
+    it('passes packages with their transports, or a transport, to explain-development as given, with no depth', async () => {
       const packages = await specify(set, {
         packages: [PACKAGE],
         transports: [DEVELOPMENT_TRANSPORT],
@@ -284,12 +309,25 @@ for (const set of SETS) {
         packages.answer.development_uri,
         resultOf(packages.server, 'development').development_uri,
       );
+      // The corpus reads the development as before: no depth.
+      assert.deepEqual(
+        runsAsked(set, packages.server).find(
+          ([uri]) => uri === `${LIBRARY}corpus.js`,
+        ),
+        [
+          `${LIBRARY}corpus.js`,
+          { development: packages.answer.development_uri },
+        ],
+      );
       const transport = await specify(set, {
         transport: DEVELOPMENT_TRANSPORT,
       });
-      assert.deepEqual(runsAsked(set, transport.server)[0], [
-        `${LIBRARY}explain-development.js`,
-        { transport: DEVELOPMENT_TRANSPORT },
+      assert.deepEqual(runsAsked(set, transport.server).slice(0, 2), [
+        [
+          `${LIBRARY}explain-development.js`,
+          { transport: DEVELOPMENT_TRANSPORT },
+        ],
+        [`${LIBRARY}corpus.js`, { transport: DEVELOPMENT_TRANSPORT }],
       ]);
     });
 

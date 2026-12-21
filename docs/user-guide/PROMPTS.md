@@ -344,6 +344,7 @@ Explain a report, class, function module, CDS or RAP object, or document the obj
 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `root`: With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.
+- `depth`: With root only: at most this many hops of references from the root, as corpus takes it (0 reads the root with its includes alone); absent, the walk goes on to the full closure inside the development.
 - `packages`: The development's packages, each with its subpackages.
 - `transports`: The development's transport requests; none by default: give them to take in the standard sources the development modifies, which are counted only by a mark of one of its requests.
 - `transport`: One transport request whose objects to document, instead of a root or packages.
@@ -362,7 +363,8 @@ List the users of an object or one of its parts, or assess what a change would a
 Collect the facts for a specification of a report, class, function group, package or transport. One run of the library script write-specification.js.
 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
-- `root`: With root: the object to specify, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module), read whole with what it reaches, as explain-development reads it.
+- `root`: With root: the object to specify, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module), read whole with its includes; how far beyond is depth.
+- `depth`: With root only: at most this many hops of references from the root, as corpus takes it. Default 0: the root with its includes alone, not the development around it. Give 1 to read what the root calls as well, more for further hops.
 - `packages`: The development's packages, each with its subpackages.
 - `transports`: With packages: the development's transport requests, to take in the standard sources it modifies.
 - `transport`: One transport request whose objects to specify, instead of a root or packages.

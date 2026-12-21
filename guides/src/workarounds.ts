@@ -202,7 +202,7 @@ export const WORKAROUNDS: readonly Page[] = [
         needs: [READ_APPLICATION_LOGS],
       },
       {
-        text: 'One script for background jobs: list and log from the tables, and over RFC everything through XBP; its writing actions run only on a server whose set writes:',
+        text: 'One script for background jobs: list and log from the tables, and over RFC everything through XBP, as far as the allow list reaches:',
         needs: [BACKGROUND_JOBS],
       },
       {

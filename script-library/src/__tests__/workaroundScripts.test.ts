@@ -2675,29 +2675,55 @@ for (const set of SETS) {
       });
     });
 
-    it('a writing action on an ro server (mcp.writes false) is refused before any call, naming the set', async () => {
-      const writing: JsonObject[] = [
-        { action: 'create', name: 'ZBENCH_XBP', program: 'BTCTEST' },
-        { action: 'start', name: 'Z_JOB', count: '12345678', when: 'asap' },
-        { action: 'abort', name: 'Z_JOB', count: '12345678' },
-        { action: 'deschedule', name: 'Z_JOB', count: '12345678' },
-        { action: 'delete', name: 'Z_JOB', count: '12345678' },
-        { action: 'copy', name: 'Z_JOB', count: '12345678' },
+    it('a writing action runs on an ro server (mcp.writes false): job control is bound by the allow list, not the set', async () => {
+      const writing: [JsonObject, string][] = [
+        [
+          { action: 'create', name: 'ZBENCH_XBP', program: 'BTCTEST' },
+          'BAPI_XBP_JOB_OPEN',
+        ],
+        [
+          { action: 'start', name: 'Z_JOB', count: '12345678', when: 'asap' },
+          'BAPI_XBP_JOB_START_ASAP',
+        ],
+        [
+          { action: 'abort', name: 'Z_JOB', count: '12345678' },
+          'BAPI_XBP_JOB_ABORT',
+        ],
+        [
+          { action: 'deschedule', name: 'Z_JOB', count: '12345678' },
+          'BAPI_XBP_DESCHEDULE_JOB',
+        ],
+        [
+          { action: 'delete', name: 'Z_JOB', count: '12345678' },
+          'BAPI_XBP_JOB_DELETE',
+        ],
+        [
+          { action: 'copy', name: 'Z_JOB', count: '12345678' },
+          'BAPI_XBP_JOB_COPY',
+        ],
       ];
-      for (const args of writing) {
+      for (const [args, first] of writing) {
         const server = new WorkaroundServer(set, undefined, '', () => []);
-        const rfc = fakeRfc([...XBP_ALL, ...LOGONS], () => ({ outputs: OK }));
-        await assert.rejects(
-          runScript(code(), args, server, undefined, { rfc, writes: false }),
-          (error: Error) =>
-            error.message.includes(
-              `: ${String(args.action)} writes, and this server's set does not`,
-            ) &&
-            error.message.includes('--set rw') &&
-            error.message.includes('nothing was done'),
+        const rfc = fakeRfc(XBP_ALL, (module) => ({
+          outputs:
+            module === 'BAPI_XBP_JOB_OPEN'
+              ? { ...OK, JOBCOUNT: '22000001' }
+              : module === 'BAPI_XBP_JOB_ADD_ABAP_STEP'
+                ? { ...OK, STEP_NUMBER: 1 }
+                : module === 'BAPI_XBP_JOB_COPY'
+                  ? { ...OK, TARGET_JOBCOUNT: '22000002' }
+                  : OK,
+        }));
+        const answer = objectOf(
+          await runStored(code(), args, server, undefined, {
+            rfc,
+            writes: false,
+          }),
         );
-        assert.deepEqual(rfc.calls, []);
-        assert.deepEqual(server.calls, []);
+        assert.equal(answer.action, args.action);
+        assert.equal(answer.route, 'rfc');
+        assert.equal(typeof answer.done, 'string');
+        assert.equal(modulesOf(rfc)[0], first);
       }
     });
 

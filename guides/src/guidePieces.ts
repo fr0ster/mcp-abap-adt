@@ -1009,7 +1009,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             ],
           },
           {
-            text: 'One script for background jobs: list and log from the tables, and over RFC everything through XBP; its writing actions run only on a server whose set writes:',
+            text: 'One script for background jobs: list and log from the tables, and over RFC everything through XBP, as far as the allow list reaches:',
             needs: [
               {
                 kind: 'script',
@@ -5501,7 +5501,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               ],
             },
             {
-              text: 'One script for background jobs: list and log from the tables, and over RFC everything through XBP; its writing actions run only on a server whose set writes:',
+              text: 'One script for background jobs: list and log from the tables, and over RFC everything through XBP, as far as the allow list reaches:',
               needs: [
                 {
                   kind: 'script',
@@ -6245,7 +6245,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               ],
             },
             {
-              text: 'One script for background jobs: list and log from the tables, and over RFC everything through XBP; its writing actions run only on a server whose set writes:',
+              text: 'One script for background jobs: list and log from the tables, and over RFC everything through XBP, as far as the allow list reaches:',
               needs: [
                 {
                   kind: 'script',
@@ -8435,7 +8435,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             ],
           },
           {
-            text: 'One script for background jobs: list and log from the tables, and over RFC everything through XBP; its writing actions run only on a server whose set writes:',
+            text: 'One script for background jobs: list and log from the tables, and over RFC everything through XBP, as far as the allow list reaches:',
             needs: [
               {
                 kind: 'script',
@@ -12866,7 +12866,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               ],
             },
             {
-              text: 'One script for background jobs: list and log from the tables, and over RFC everything through XBP; its writing actions run only on a server whose set writes:',
+              text: 'One script for background jobs: list and log from the tables, and over RFC everything through XBP, as far as the allow list reaches:',
               needs: [
                 {
                   kind: 'script',
@@ -13662,7 +13662,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               ],
             },
             {
-              text: 'One script for background jobs: list and log from the tables, and over RFC everything through XBP; its writing actions run only on a server whose set writes:',
+              text: 'One script for background jobs: list and log from the tables, and over RFC everything through XBP, as far as the allow list reaches:',
               needs: [
                 {
                   kind: 'script',

@@ -1269,8 +1269,8 @@ action goes through the XBP interface (`BAPI_XBP_*`, as the external user `MCP-A
 | `delete` | `BAPI_XBP_JOB_DELETE` | yes |
 | `copy` | `BAPI_XBP_JOB_COPY` | yes |
 
-A writing action runs only where the server's set writes (`mcp.writes`, a server started with
-`--set rw`); on a server serving `ro` it is refused before any call. Where `create` cannot add the
+Job control is not a development object, so the server's set (`ro` or `rw`) does not bound it:
+a writing action runs wherever its modules are on the allow list. Where `create` cannot add the
 step or close the job, the job it opened is deleted again (`BAPI_XBP_JOB_DELETE`, where allowed),
 and the error says so. A system without the default XBP logon answers `XM/028`: with
 `BAPI_XMI_LOGON` allowed the run logs on to XBP 3.0 once, repeats that call and logs off at its end

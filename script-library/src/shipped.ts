@@ -27938,9 +27938,9 @@ return {
  * stores each job in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Works with background jobs (SM37), which ADT does not serve. action names what is done. Over RFC, with the XBP modules on the server's allow list (mcp.rfc), every action goes through the XBP interface (BAPI_XBP_*, external user MCP-ABAP-ADT): list (BAPI_XBP_JOB_SELECT), log (BAPI_XBP_JOB_JOBLOG_READ, TemSe logs included), read (BAPI_XBP_JOB_READ: header and steps), status (BAPI_XBP_JOB_STATUS_GET), spool (BAPI_XBP_JOB_SPOOLLIST_READ_20), and the writing ones: create (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE: a scheduled job of one ABAP step; a job half made is deleted again), start (BAPI_XBP_JOB_START_IMMEDIATELY or BAPI_XBP_JOB_START_ASAP), abort (BAPI_XBP_JOB_ABORT), deschedule (BAPI_XBP_DESCHEDULE_JOB), delete (BAPI_XBP_JOB_DELETE), copy (BAPI_XBP_JOB_COPY). A system without the default XBP logon answers XM/028; with BAPI_XMI_LOGON allowed the run logs on to XBP 3.0 once, repeats that call and logs off at its end (BAPI_XMI_LOGOFF), else XM/028 is the answer. A writing action runs only where the server's set writes (mcp.writes, --set rw); on an ro server it is refused before any call. Without the XBP module an action needs, list and log are read from SAP's tables with the SQL read (--enable-data-tools): the jobs from TBTCO by name (a * pattern), start date, user and status, or as named; a log SAP keeps in its job log tables (TBTCO-JOBLOG DB<n>) from TBTCJOBLOG<n>, each text built from T100 as BP_JOBLOG_READ builds it, in English (E); a log marked trivial (TRIV) has no stored line; a log in TemSe is not in a table, and the job says so and names the way to it. The other actions have no way without RFC and say so.",
+ *   "description": "Works with background jobs (SM37), which ADT does not serve. action names what is done. Over RFC, with the XBP modules on the server's allow list (mcp.rfc), every action goes through the XBP interface (BAPI_XBP_*, external user MCP-ABAP-ADT): list (BAPI_XBP_JOB_SELECT), log (BAPI_XBP_JOB_JOBLOG_READ, TemSe logs included), read (BAPI_XBP_JOB_READ: header and steps), status (BAPI_XBP_JOB_STATUS_GET), spool (BAPI_XBP_JOB_SPOOLLIST_READ_20), and the writing ones: create (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE: a scheduled job of one ABAP step; a job half made is deleted again), start (BAPI_XBP_JOB_START_IMMEDIATELY or BAPI_XBP_JOB_START_ASAP), abort (BAPI_XBP_JOB_ABORT), deschedule (BAPI_XBP_DESCHEDULE_JOB), delete (BAPI_XBP_JOB_DELETE), copy (BAPI_XBP_JOB_COPY). A system without the default XBP logon answers XM/028; with BAPI_XMI_LOGON allowed the run logs on to XBP 3.0 once, repeats that call and logs off at its end (BAPI_XMI_LOGOFF), else XM/028 is the answer. Job control is not a development object: the server's set (ro or rw) does not bound it; the allow list does, module by module. Without the XBP module an action needs, list and log are read from SAP's tables with the SQL read (--enable-data-tools): the jobs from TBTCO by name (a * pattern), start date, user and status, or as named; a log SAP keeps in its job log tables (TBTCO-JOBLOG DB<n>) from TBTCJOBLOG<n>, each text built from T100 as BP_JOBLOG_READ builds it, in English (E); a log marked trivial (TRIV) has no stored line; a log in TemSe is not in a table, and the job says so and names the way to it. The other actions have no way without RFC and say so.",
  *   "properties": {
- *     "action": {"type": "string", "enum": ["list", "log", "read", "status", "spool", "create", "start", "abort", "deschedule", "delete", "copy"], "description": "What is done: list, log, read, status, spool read; create, start, abort, deschedule, delete, copy write (RFC and a server whose set writes)."},
+ *     "action": {"type": "string", "enum": ["list", "log", "read", "status", "spool", "create", "start", "abort", "deschedule", "delete", "copy"], "description": "What is done: list, log, read, status, spool read; create, start, abort, deschedule, delete, copy change jobs (RFC only)."},
  *     "jobs": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "count": {"type": "string"}}, "required": ["name", "count"]}, "description": "list, log, status: the jobs, each { name, count }: the job name and its job count, as SM37 shows them."},
  *     "name": {"type": "string", "description": "list, log: a job name, or a pattern with * for any characters (_ and % in it are themselves), every run of the matching jobs. read, spool, start, abort, deschedule, delete, copy: the job's name, with count. create: the new job's name."},
  *     "count": {"type": "string", "description": "read, spool, start, abort, deschedule, delete, copy: the job count, 8 digits."},
@@ -28141,22 +28141,10 @@ function dateOf(value, where) {
   return text;
 }
 
-/** What each action does, and whether it writes. */
-const ACTIONS = {
-  list: { writes: false },
-  log: { writes: false },
-  read: { writes: false },
-  status: { writes: false },
-  spool: { writes: false },
-  create: { writes: true },
-  start: { writes: true },
-  abort: { writes: true },
-  deschedule: { writes: true },
-  delete: { writes: true },
-  copy: { writes: true },
-};
+/** The actions this script takes. */
+const ACTIONS = ['list', 'log', 'read', 'status', 'spool', 'create', 'start', 'abort', 'deschedule', 'delete', 'copy'];
 const action = String(args.action ?? '');
-if (ACTIONS[action] === undefined) throw new Error(\`action must be one of \${Object.keys(ACTIONS).join(', ')}\`);
+if (!ACTIONS.includes(action)) throw new Error(\`action must be one of \${ACTIONS.join(', ')}\`);
 
 /** A job count: 8 digits. */
 function countOf(value, where) {
@@ -28842,9 +28830,6 @@ async function bySql() {
 
 // ---- the run ----------------------------------------------------------------
 
-if (ACTIONS[action].writes && !mcp.writes) {
-  throw new Error(\`\${action} writes, and this server's set does not (mcp.writes is false: the server serves the set ro): nothing was done; the writing actions run on a server started with --set rw\`);
-}
 if (!overRfc && !selecting) {
   throw lacking(action, [\`\${needed(action).join(' and ')} over RFC (an RFC destination with \${needed(action).length === 1 ? 'it' : 'them'} on the allow list): \${action} has no other way\`]);
 }
@@ -35166,9 +35151,9 @@ return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.def
  * stores each job in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Works with background jobs (SM37), which ADT does not serve. action names what is done. Over RFC, with the XBP modules on the server's allow list (mcp.rfc), every action goes through the XBP interface (BAPI_XBP_*, external user MCP-ABAP-ADT): list (BAPI_XBP_JOB_SELECT), log (BAPI_XBP_JOB_JOBLOG_READ, TemSe logs included), read (BAPI_XBP_JOB_READ: header and steps), status (BAPI_XBP_JOB_STATUS_GET), spool (BAPI_XBP_JOB_SPOOLLIST_READ_20), and the writing ones: create (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE: a scheduled job of one ABAP step; a job half made is deleted again), start (BAPI_XBP_JOB_START_IMMEDIATELY or BAPI_XBP_JOB_START_ASAP), abort (BAPI_XBP_JOB_ABORT), deschedule (BAPI_XBP_DESCHEDULE_JOB), delete (BAPI_XBP_JOB_DELETE), copy (BAPI_XBP_JOB_COPY). A system without the default XBP logon answers XM/028; with BAPI_XMI_LOGON allowed the run logs on to XBP 3.0 once, repeats that call and logs off at its end (BAPI_XMI_LOGOFF), else XM/028 is the answer. A writing action runs only where the server's set writes (mcp.writes, --set rw); on an ro server it is refused before any call. Without the XBP module an action needs, list and log are read from SAP's tables with the SQL read (--enable-data-tools): the jobs from TBTCO by name (a * pattern), start date, user and status, or as named; a log SAP keeps in its job log tables (TBTCO-JOBLOG DB<n>) from TBTCJOBLOG<n>, each text built from T100 as BP_JOBLOG_READ builds it, in English (E); a log marked trivial (TRIV) has no stored line; a log in TemSe is not in a table, and the job says so and names the way to it. The other actions have no way without RFC and say so.",
+ *   "description": "Works with background jobs (SM37), which ADT does not serve. action names what is done. Over RFC, with the XBP modules on the server's allow list (mcp.rfc), every action goes through the XBP interface (BAPI_XBP_*, external user MCP-ABAP-ADT): list (BAPI_XBP_JOB_SELECT), log (BAPI_XBP_JOB_JOBLOG_READ, TemSe logs included), read (BAPI_XBP_JOB_READ: header and steps), status (BAPI_XBP_JOB_STATUS_GET), spool (BAPI_XBP_JOB_SPOOLLIST_READ_20), and the writing ones: create (BAPI_XBP_JOB_OPEN, BAPI_XBP_JOB_ADD_ABAP_STEP, BAPI_XBP_JOB_CLOSE: a scheduled job of one ABAP step; a job half made is deleted again), start (BAPI_XBP_JOB_START_IMMEDIATELY or BAPI_XBP_JOB_START_ASAP), abort (BAPI_XBP_JOB_ABORT), deschedule (BAPI_XBP_DESCHEDULE_JOB), delete (BAPI_XBP_JOB_DELETE), copy (BAPI_XBP_JOB_COPY). A system without the default XBP logon answers XM/028; with BAPI_XMI_LOGON allowed the run logs on to XBP 3.0 once, repeats that call and logs off at its end (BAPI_XMI_LOGOFF), else XM/028 is the answer. Job control is not a development object: the server's set (ro or rw) does not bound it; the allow list does, module by module. Without the XBP module an action needs, list and log are read from SAP's tables with the SQL read (--enable-data-tools): the jobs from TBTCO by name (a * pattern), start date, user and status, or as named; a log SAP keeps in its job log tables (TBTCO-JOBLOG DB<n>) from TBTCJOBLOG<n>, each text built from T100 as BP_JOBLOG_READ builds it, in English (E); a log marked trivial (TRIV) has no stored line; a log in TemSe is not in a table, and the job says so and names the way to it. The other actions have no way without RFC and say so.",
  *   "properties": {
- *     "action": {"type": "string", "enum": ["list", "log", "read", "status", "spool", "create", "start", "abort", "deschedule", "delete", "copy"], "description": "What is done: list, log, read, status, spool read; create, start, abort, deschedule, delete, copy write (RFC and a server whose set writes)."},
+ *     "action": {"type": "string", "enum": ["list", "log", "read", "status", "spool", "create", "start", "abort", "deschedule", "delete", "copy"], "description": "What is done: list, log, read, status, spool read; create, start, abort, deschedule, delete, copy change jobs (RFC only)."},
  *     "jobs": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "count": {"type": "string"}}, "required": ["name", "count"]}, "description": "list, log, status: the jobs, each { name, count }: the job name and its job count, as SM37 shows them."},
  *     "name": {"type": "string", "description": "list, log: a job name, or a pattern with * for any characters (_ and % in it are themselves), every run of the matching jobs. read, spool, start, abort, deschedule, delete, copy: the job's name, with count. create: the new job's name."},
  *     "count": {"type": "string", "description": "read, spool, start, abort, deschedule, delete, copy: the job count, 8 digits."},
@@ -35369,22 +35354,10 @@ function dateOf(value, where) {
   return text;
 }
 
-/** What each action does, and whether it writes. */
-const ACTIONS = {
-  list: { writes: false },
-  log: { writes: false },
-  read: { writes: false },
-  status: { writes: false },
-  spool: { writes: false },
-  create: { writes: true },
-  start: { writes: true },
-  abort: { writes: true },
-  deschedule: { writes: true },
-  delete: { writes: true },
-  copy: { writes: true },
-};
+/** The actions this script takes. */
+const ACTIONS = ['list', 'log', 'read', 'status', 'spool', 'create', 'start', 'abort', 'deschedule', 'delete', 'copy'];
 const action = String(args.action ?? '');
-if (ACTIONS[action] === undefined) throw new Error(\`action must be one of \${Object.keys(ACTIONS).join(', ')}\`);
+if (!ACTIONS.includes(action)) throw new Error(\`action must be one of \${ACTIONS.join(', ')}\`);
 
 /** A job count: 8 digits. */
 function countOf(value, where) {
@@ -36070,9 +36043,6 @@ async function bySql() {
 
 // ---- the run ----------------------------------------------------------------
 
-if (ACTIONS[action].writes && !mcp.writes) {
-  throw new Error(\`\${action} writes, and this server's set does not (mcp.writes is false: the server serves the set ro): nothing was done; the writing actions run on a server started with --set rw\`);
-}
 if (!overRfc && !selecting) {
   throw lacking(action, [\`\${needed(action).join(' and ')} over RFC (an RFC destination with \${needed(action).length === 1 ? 'it' : 'them'} on the allow list): \${action} has no other way\`]);
 }
@@ -43569,8 +43539,8 @@ action goes through the XBP interface (\`BAPI_XBP_*\`, as the external user \`MC
 | \`delete\` | \`BAPI_XBP_JOB_DELETE\` | yes |
 | \`copy\` | \`BAPI_XBP_JOB_COPY\` | yes |
 
-A writing action runs only where the server's set writes (\`mcp.writes\`, a server started with
-\`--set rw\`); on a server serving \`ro\` it is refused before any call. Where \`create\` cannot add the
+Job control is not a development object, so the server's set (\`ro\` or \`rw\`) does not bound it:
+a writing action runs wherever its modules are on the allow list. Where \`create\` cannot add the
 step or close the job, the job it opened is deleted again (\`BAPI_XBP_JOB_DELETE\`, where allowed),
 and the error says so. A system without the default XBP logon answers \`XM/028\`: with
 \`BAPI_XMI_LOGON\` allowed the run logs on to XBP 3.0 once, repeats that call and logs off at its end

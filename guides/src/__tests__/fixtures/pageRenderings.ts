@@ -140,7 +140,9 @@
  * workaround scripts became listed on ro (--allow-temporary-objects).
  * Every index and the logs workaround re-recorded when read-job-logs
  * became background-jobs, the jobs read from the tables or over RFC
- * (owner, 2026-12-22).
+ * (owner, 2026-12-22); the logs workaround again when its job-control
+ * step stopped naming the set, job control bound by the allow list
+ * alone (owner, 2026-12-22).
  */
 export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core library mcp-abap://guide/index':
@@ -186,7 +188,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'core library mcp-abap://guide/workaround/customizing':
     '3267b4766a0037645d085b99cbf405d120655bb53e17f23b5b70b946534450d5',
   'core library mcp-abap://guide/workaround/logs':
-    '4f944fc22d0afcdc6a4ae78d4f28956271f8a0e3b11999e748134d63546eb961',
+    'c6eb7780aa9d3380f0e81924abc1f871452e74ec04b2142016661f6edb53f541',
   'core library mcp-abap://guide/workaround/texts':
     '27d2551267afb2a541353a17a8bf05ed4099e82854cf4bfbff35ce2070857161',
   'core library mcp-abap://guide/workaround/field-catalog':
@@ -370,7 +372,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'compact library mcp-abap://guide/workaround/customizing':
     '3267b4766a0037645d085b99cbf405d120655bb53e17f23b5b70b946534450d5',
   'compact library mcp-abap://guide/workaround/logs':
-    '9de3a5d3a551fe639b1635f0fa650982d6293f3423d86eb65c640f1d62886ee8',
+    '7d5ae1e6dcb8fae97e2fb357d3847db6401d895cbd80ce01fa52b6387eab55bf',
   'compact library mcp-abap://guide/workaround/texts':
     '27d2551267afb2a541353a17a8bf05ed4099e82854cf4bfbff35ce2070857161',
   'compact library mcp-abap://guide/workaround/field-catalog':
@@ -554,7 +556,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny library mcp-abap://guide/workaround/customizing':
     '3267b4766a0037645d085b99cbf405d120655bb53e17f23b5b70b946534450d5',
   'tiny library mcp-abap://guide/workaround/logs':
-    'd1bc8449c0b8dc104a7a1d72fd4bd64cc8c9327693f8a594934440d4118ad827',
+    '4f769df782c3e064b399852c16a38b39dabae2a06eeed22c795fe9758b979a5d',
   'tiny library mcp-abap://guide/workaround/texts':
     '27d2551267afb2a541353a17a8bf05ed4099e82854cf4bfbff35ce2070857161',
   'tiny library mcp-abap://guide/workaround/field-catalog':
@@ -2654,7 +2656,7 @@ export const PAGE_RENDERINGS: Readonly<Record<string, string>> = {
   'tiny-http library mcp-abap://guide/workaround/customizing':
     '3267b4766a0037645d085b99cbf405d120655bb53e17f23b5b70b946534450d5',
   'tiny-http library mcp-abap://guide/workaround/logs':
-    'd1bc8449c0b8dc104a7a1d72fd4bd64cc8c9327693f8a594934440d4118ad827',
+    '4f769df782c3e064b399852c16a38b39dabae2a06eeed22c795fe9758b979a5d',
   'tiny-http library mcp-abap://guide/workaround/texts':
     '27d2551267afb2a541353a17a8bf05ed4099e82854cf4bfbff35ce2070857161',
   'tiny-http library mcp-abap://guide/workaround/field-catalog':

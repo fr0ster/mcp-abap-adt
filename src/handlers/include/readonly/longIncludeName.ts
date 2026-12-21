@@ -1,0 +1,274 @@
+/**
+ * An include whose name ADT refuses for its length, answered as an error
+ * that says what the include is and where its source is read.
+ *
+ * SAP's include resource (`/programs/includes/{includename}`, routed by
+ * `CL_SEDI_ADT_RES_APP_PROGRAMS` to `CL_SEDI_ADT_RES_INCLUDE`) runs
+ * `CL_SEDI_ADT_RES_SOURCE->GET`, whose first step is
+ * `check_resource_id_length`: a name longer than 30 characters raises
+ * `CX_ADT_RES_READ_FAILURE` — "generated includes (*===E e.g) are not
+ * supported", its comment — before anything is read. ADT answers it `500`
+ * `ExceptionResourceReadFailure`, T100 `SADT_RESOURCE 028`, for the source,
+ * the metadata and every version, whether the include exists or not
+ * (measured on premise 2026-12-21: a class enhancement's `…E`, `…EIMP`,
+ * `…EM001`, and an `…EM003` that does not exist; no short dump).
+ *
+ * The include's version list is served by another resource
+ * (`CL_SRC_ADT_RES_VERSION`, inheriting `CL_ADT_RES_VERSION`), which has no
+ * length check: it answers the list for an include that exists, and `404`
+ * `WB_VERSIONING 001` "Object REPS &2 does not exist" for one that does not
+ * (measured the same day). So on that refusal the tool asks the list once.
+ * In it the entry `00000` is the active source and `99999` the inactive one:
+ * the list comes from `SVRS_GET_VERSION_DIRECTORY_46`
+ * (`CL_WB_VERS_PERSIST_FACADE->get_vrsd_table`, whose comment says "The API
+ * below returns the active version as 00000 and the inactive version as
+ * 99999"), each entry present only where that state is (measured 2026-12-21:
+ * `REPOSRC` state `A` and `I`; an include only inactive lists `99999` alone,
+ * one only active `00000` alone). The source asked is read from that entry's
+ * content — `active` from `00000`, `inactive` from `99999` and else from
+ * `00000`, as `CL_SEDI_ADT_RES_SOURCE_BASE->read_source` falls back ("if
+ * inactive version was requested but not found, fallback to active") — and
+ * marked as read from the version history. The working area is ADT's own
+ * choice by the user's activation list (`get_working_area_version`,
+ * `is_own_item`), which the version list does not tell.
+ * Where there is no such entry (a working area, the metadata, an entry the
+ * list lacks) or a read fails, the error says what the include is and names
+ * the ways: its version history, the function module `RPY_PROGRAM_READ` over
+ * RFC (from a script) and, for a class enhancement, the library script
+ * `read-class-enhancement`.
+ */
+
+import type { IObjectVersion } from '@mcp-abap-adt/adt-strategies';
+import { readExceptionRefusal } from '@mcp-abap-adt/adt-strategies';
+import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
+import type { ReadVersion } from '../../../lib/handlers/readVersion';
+import type { AnswerObject } from '../../../lib/json';
+import { hasT100Key, type T100Key } from '../../../lib/messageKeys';
+import type { VersionFeed } from '../../../lib/strategies/resultSets';
+
+/** The longest include name ADT reads (`check_resource_id_length`). */
+export const ADT_INCLUDE_NAME_LIMIT = 30;
+
+/** The code of the error answered for such an include. */
+export const INCLUDE_NAME_TOO_LONG = 'ADT_INCLUDE_NAME_TOO_LONG';
+
+/** The function module that reads such an include over RFC. */
+export const INCLUDE_READ_MODULE = 'RPY_PROGRAM_READ';
+
+/** `SADT_RESOURCE 028` "Resource &1 &2 could not be successfully read." */
+const READ_FAILURE_KEY: readonly T100Key[] = [
+  { id: 'SADT_RESOURCE', no: '028' },
+];
+
+/** `WB_VERSIONING 001` "Object &1 &2 does not exist". */
+const ABSENT_KEY: readonly T100Key[] = [{ id: 'WB_VERSIONING', no: '001' }];
+
+/** The tools of one family that read an include's version history. */
+export interface VersionTools {
+  /** The call that lists the include's versions, with its arguments. */
+  readonly list: (includeName: string) => string;
+  /** The call that reads one version's content, with its arguments. */
+  readonly source: string;
+}
+
+/** The core family: `GetObjectVersions`, `GetObjectVersionSource`. */
+export const CORE_VERSION_TOOLS: VersionTools = {
+  list: (includeName) =>
+    `GetObjectVersions (object_type include, object_name ${includeName})`,
+  source: 'GetObjectVersionSource (object_type include, content_uri)',
+};
+
+/** The compact family: `HandlerVersionHistory`. */
+export const COMPACT_VERSION_TOOLS: VersionTools = {
+  list: (includeName) =>
+    `HandlerVersionHistory (action list, object_type include, object_name ${includeName})`,
+  source:
+    'HandlerVersionHistory (action source, object_type include, content_uri)',
+};
+
+/**
+ * Whether `error` is ADT's refusal of `includeName` for its length: the name
+ * is longer than 30 characters, and ADT answered `500` with
+ * `SADT_RESOURCE 028`. Any other failure is SAP's own answer.
+ */
+export function refusedForItsLength(
+  error: IAdtError,
+  includeName: string,
+): boolean {
+  if (includeName.length <= ADT_INCLUDE_NAME_LIMIT) return false;
+  if (error.response?.status !== 500) return false;
+  const refusal = readExceptionRefusal(error.response.data);
+  return (
+    refusal?.messages.some((message) =>
+      hasT100Key(message, READ_FAILURE_KEY),
+    ) ?? false
+  );
+}
+
+/** What the include's version list says of it. */
+export type IncludePresence = 'exists' | 'absent' | 'unknown';
+
+/**
+ * What the version list's answer says: a list, the include exists;
+ * `404` `WB_VERSIONING 001`, it is absent; any other failure says neither.
+ */
+export function presenceOf(
+  answered: IAdtResponse<VersionFeed, IAdtError>,
+): IncludePresence {
+  if (answered.ok) return 'exists';
+  const error = answered.getError();
+  if (error.response?.status !== 404) return 'unknown';
+  const refusal = readExceptionRefusal(error.response.data);
+  const absent =
+    refusal?.messages.some((message) => hasT100Key(message, ABSENT_KEY)) ??
+    false;
+  return absent ? 'absent' : 'unknown';
+}
+
+/** The refusal itself, in SAP's terms. */
+function refusalWords(includeName: string): string {
+  return (
+    `ADT reads an include only by a name of at most ${ADT_INCLUDE_NAME_LIMIT} characters, ` +
+    `and refuses ${includeName} before reading it (HTTP 500, SADT_RESOURCE 028), ` +
+    'a refusal the same for an include that exists and one that is absent.'
+  );
+}
+
+/** The ways to such an include's source, the version tools of `tools`' family. */
+function waysWords(includeName: string, tools: VersionTools): string {
+  return (
+    `Its source is read: by its version history, ${tools.list(includeName)} and then ${tools.source} of the version wanted; ` +
+    `over RFC by the function module ${INCLUDE_READ_MODULE} (PROGRAM_NAME ${includeName}), from a script where mcp.rfc lists it; ` +
+    "and for a class enhancement's include (…E, …EIMP, …EMnnn) by the library script read-class-enhancement."
+  );
+}
+
+/**
+ * The words for such an include, by what its version list said:
+ * absent — the include is absent from the system; exists — it exists, the
+ * refusal, the content's failure where one is given, and the ways;
+ * unknown — the refusal and the ways alone, the list's own failure quoted.
+ */
+export function nameTooLongWords(
+  includeName: string,
+  presence: IncludePresence,
+  tools: VersionTools,
+  listFailure: string | undefined,
+): string {
+  switch (presence) {
+    case 'absent':
+      return `Include ${includeName} is absent from this system: its version list answers WB_VERSIONING 001 (HTTP 404). ${refusalWords(includeName)}`;
+    case 'exists':
+      return `Include ${includeName} exists on this system: its version list answers. ${refusalWords(includeName)}${listFailure === undefined ? '' : ` Its version content failed (${listFailure}).`} ${waysWords(includeName, tools)}`;
+    case 'unknown':
+      return (
+        `${refusalWords(includeName)} Its version list failed too${listFailure === undefined ? '' : ` (${listFailure})`}, ` +
+        `so whether ${includeName} exists is open. ${waysWords(includeName, tools)}`
+      );
+  }
+}
+
+/** The version list's entry of the active source. */
+export const ACTIVE_ENTRY = '00000';
+
+/** The version list's entry of the inactive source. */
+export const INACTIVE_ENTRY = '99999';
+
+/**
+ * The entry whose content stands for the source at `version`: active the
+ * active entry; inactive the inactive entry, else the active one (as ADT's
+ * inactive read answers); a working area, none.
+ */
+export function entryFor(
+  versions: readonly IObjectVersion[],
+  version: ReadVersion,
+): IObjectVersion | undefined {
+  const entry = (id: string) => versions.find((one) => one.versionId === id);
+  switch (version) {
+    case 'active':
+      return entry(ACTIVE_ENTRY);
+    case 'inactive':
+      return entry(INACTIVE_ENTRY) ?? entry(ACTIVE_ENTRY);
+    case 'workingArea':
+      return undefined;
+  }
+}
+
+/** The mark beside a source read from the version history: the entry it came from. */
+export function readFromMark(entry: IObjectVersion): AnswerObject {
+  return {
+    read_from: {
+      via: 'version history',
+      reason: `ADT refuses a read by a name over ${ADT_INCLUDE_NAME_LIMIT} characters (HTTP 500, SADT_RESOURCE 028)`,
+      version_id: entry.versionId,
+      state: entry.versionId === INACTIVE_ENTRY ? 'inactive' : 'active',
+      ...(entry.updatedAt === undefined ? {} : { updated: entry.updatedAt }),
+      ...(entry.author === undefined ? {} : { author: entry.author }),
+      ...(entry.transportRequest === undefined
+        ? {}
+        : { transport: entry.transportRequest }),
+    },
+  };
+}
+
+/** How the version history stands in for the direct read. */
+export interface VersionFallback<T> {
+  /** The include's version list, asked once. */
+  readonly listVersions: () => Promise<IAdtResponse<VersionFeed, IAdtError>>;
+  /** An entry's content, by the content URI the list gave. */
+  readonly readContent: (
+    contentUri: string,
+  ) => Promise<IAdtResponse<string, IAdtError>>;
+  /** The version asked; `undefined` where the part reads no source (metadata). */
+  readonly version: ReadVersion | undefined;
+  /** The content as the direct read's answer. */
+  readonly as: (text: string) => T;
+  /** Set to the mark once the answer is the version history's. */
+  readonly mark: { beside: AnswerObject | undefined };
+}
+
+/**
+ * The include read `read`, its refusal for the name's length answered from
+ * the version history: on that refusal the include's version list is asked
+ * once; where it holds the entry for the version asked, that entry's content
+ * is the answer, `mark.beside` set to `readFromMark`. Otherwise the error
+ * carries SAP's answer as it came (status, `adt_type`, messages, body), the
+ * code `ADT_INCLUDE_NAME_TOO_LONG` and `nameTooLongWords`. Any other answer
+ * is `read`'s as it came.
+ */
+export async function includeReadOrRefusal<T>(
+  read: () => Promise<IAdtResponse<T, IAdtError>>,
+  includeName: string,
+  fallback: VersionFallback<T>,
+  tools: VersionTools,
+): Promise<IAdtResponse<T, IAdtError>> {
+  const answered = await read();
+  if (answered.ok) return answered;
+  const error = answered.getError();
+  if (!refusedForItsLength(error, includeName)) return answered;
+  const refusedWith = (
+    presence: IncludePresence,
+    failure: string | undefined,
+  ): IAdtResponse<T, IAdtError> => {
+    const refused: IAdtError = {
+      ...error,
+      code: INCLUDE_NAME_TOO_LONG,
+      message: nameTooLongWords(includeName, presence, tools, failure),
+    };
+    return { ok: false, getError: () => refused };
+  };
+  const listed = await fallback.listVersions();
+  if (!listed.ok) {
+    return refusedWith(presenceOf(listed), listed.getError().message);
+  }
+  const entry =
+    fallback.version === undefined
+      ? undefined
+      : entryFor(listed.getResult().value.versions, fallback.version);
+  if (entry === undefined) return refusedWith('exists', undefined);
+  const content = await fallback.readContent(entry.contentUri);
+  if (!content.ok) return refusedWith('exists', content.getError().message);
+  fallback.mark.beside = readFromMark(entry);
+  const value = fallback.as(content.getResult().value);
+  return { ok: true, getResult: () => ({ value }) };
+}

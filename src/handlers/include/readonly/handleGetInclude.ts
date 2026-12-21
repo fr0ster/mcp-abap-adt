@@ -1,8 +1,10 @@
 import { includeDocuments, wireItself } from '@mcp-abap-adt/adt-clients';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
+import type { IAdtError, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
+import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import * as z from 'zod';
 import { answer } from '../../../lib/answer';
-import { createAdtClient } from '../../../lib/clients';
+import { adtClientOf, createAdtClient } from '../../../lib/clients';
 import { sourceReader, toolDescription } from '../../../lib/description';
 import { requiredText } from '../../../lib/handlers/argumentRules';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
@@ -24,10 +26,19 @@ import {
   sizeRefusal,
   sourceSegment,
 } from '../../../lib/handlers/sourceSize';
+import type { AnswerObject } from '../../../lib/json';
 import { readIncludeMetadata } from '../../../lib/strategies/metadataReads';
 import type { AdtReading } from '../../../lib/strategies/reading';
 import { resultsFor } from '../../../lib/strategies/resultSets';
 import { return_error } from '../../../lib/utils';
+import { resolveVersionedObject } from '../../common/readonly/resolveVersionedObject';
+import { analyseVersionStatus } from '../../common/readonly/versionRefusal';
+import {
+  COMPACT_VERSION_TOOLS,
+  CORE_VERSION_TOOLS,
+  includeReadOrRefusal,
+  type VersionTools,
+} from './longIncludeName';
 
 export const TOOL_DEFINITION = {
   name: 'GetInclude',
@@ -67,10 +78,42 @@ async function readInclude<R>(
   context: HandlerContext,
   args: GetIncludeArgs,
   sourceAnswer: SourceAnswer<R>,
+  tools: VersionTools,
 ) {
   const { connection, logger } = context;
   const { include_name, version } = args;
   const includeName = include_name.toUpperCase();
+  // ADT refuses a name longer than 30 characters (`longIncludeName.ts`):
+  // the include's version list then stands in, read through one resolver.
+  const history = () =>
+    resolveVersionedObject(
+      adtClientOf(connection, logger),
+      'include',
+      includeName,
+    );
+  const mark: { beside: AnswerObject | undefined } = { beside: undefined };
+  const orRefusal = <T>(
+    read: () => Promise<IAdtResponse<T, IAdtError>>,
+    readVersion: ReadVersion | undefined,
+    as: (text: string) => T,
+  ) =>
+    includeReadOrRefusal(
+      read,
+      includeName,
+      {
+        listVersions: () =>
+          history().getVersions({ analyse: (verdict) => verdict }),
+        readContent: (contentUri) =>
+          history().getVersionSource(contentUri, {
+            analyse: analyseVersionStatus('version source'),
+          }),
+        version: readVersion,
+        as,
+        mark,
+      },
+      tools,
+    );
+  const beside = () => mark.beside;
 
   // part "size": the same one GET, answered as its size alone.
   if (args.part === 'size') {
@@ -78,18 +121,26 @@ async function readInclude<R>(
     if (refused !== undefined) return refused;
     logger?.info(`Fetching include: ${includeName}`);
     return answerSizeRead(
-      { tool: 'GetInclude', detail: 'terse' },
+      { tool: 'GetInclude', detail: 'terse', beside },
       {
         address: `/sap/bc/adt/programs/includes/${sourceSegment(includeName)}/source/main`,
         version: version ?? 'active',
         fields: { include_name: includeName },
       },
       () =>
-        createAdtClient(connection, logger)
-          .getInclude({ ...resultsFor(includeDocuments), source: wireItself })
-          .read({ includeName }, version ?? 'active', {
-            analyse: analyseException,
-          }),
+        orRefusal(
+          () =>
+            createAdtClient(connection, logger)
+              .getInclude({
+                ...resultsFor(includeDocuments),
+                source: wireItself,
+              })
+              .read({ includeName }, version ?? 'active', {
+                analyse: analyseException,
+              }),
+          version ?? 'active',
+          versionWire,
+        ),
     );
   }
   const part = readPartOf(args.part);
@@ -105,7 +156,13 @@ async function readInclude<R>(
   if (part === 'metadata') {
     return answer(
       { tool: 'GetInclude', detail: 'terse' },
-      () => readIncludeMetadata(client, { includeName }, version ?? 'active'),
+      () =>
+        orRefusal(
+          () =>
+            readIncludeMetadata(client, { includeName }, version ?? 'active'),
+          undefined,
+          versionReading,
+        ),
       (metadata: AdtReading<string>) => ({
         success: true,
         include_name: includeName,
@@ -115,14 +172,19 @@ async function readInclude<R>(
     );
   }
   return answerSourceRead(
-    { tool: 'GetInclude', detail: 'terse' },
+    { tool: 'GetInclude', detail: 'terse', beside },
     range,
     () =>
-      client
-        .getInclude(resultsFor(includeDocuments))
-        .read({ includeName }, version ?? 'active', {
-          analyse: analyseException,
-        }),
+      orRefusal(
+        () =>
+          client
+            .getInclude(resultsFor(includeDocuments))
+            .read({ includeName }, version ?? 'active', {
+              analyse: analyseException,
+            }),
+        version ?? 'active',
+        versionReading,
+      ),
     (source, cut) => sourceAnswer(includeName, version, source, cut),
   );
 }
@@ -137,7 +199,7 @@ export async function handleGetInclude(
   context: HandlerContext,
   args: GetIncludeArgs,
 ) {
-  return handleGetIncludePart(context, args);
+  return readInclude(context, args, includePart, CORE_VERSION_TOOLS);
 }
 
 /**
@@ -149,12 +211,32 @@ export async function handleGetIncludePart(
   context: HandlerContext,
   args: GetIncludeArgs,
 ) {
-  return readInclude(context, args, (includeName, version, source, cut) => ({
+  return readInclude(context, args, includePart, COMPACT_VERSION_TOOLS);
+}
+
+/** A version's content as a source read's reading. */
+function versionReading(text: string): AdtReading<string> {
+  return { value: text, raw: text, status: 200 };
+}
+
+/** A version's content as the source wire a size read measures (no ETag). */
+function versionWire(text: string): IAdtWireResponse {
+  return { data: text, status: 200, statusText: 'OK', headers: {} };
+}
+
+/** The source part as both families answer it. */
+function includePart(
+  includeName: string,
+  version: ReadVersion | undefined,
+  source: string,
+  cut: SourceCut | undefined,
+) {
+  return {
     success: true,
     include_name: includeName,
     ...(version === undefined ? {} : { version }),
     part: 'source',
     source,
     ...rangeFields(cut),
-  }));
+  };
 }

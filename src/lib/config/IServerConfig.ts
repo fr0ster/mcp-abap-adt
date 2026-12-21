@@ -148,6 +148,12 @@ export interface IServerConfig {
    * `script-runs.rfc-allow-file`); absent, none is called.
    */
   rfcAllowFile?: string | undefined;
+  /**
+   * Whether a script run may create temporary objects
+   * (`--allow-temporary-objects`, `MCP_ALLOW_TEMPORARY_OBJECTS`, YAML
+   * `script-runs.allow-temporary-objects`). Default `false`.
+   */
+  allowTemporaryObjects?: boolean | undefined;
 
   /**
    * Whether the script library is served beside the guides

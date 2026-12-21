@@ -1,17 +1,14 @@
 /**
  * @script read-class-enhancement
- * @description Reads the code of class enhancements — every include of each:
- * E, EIMP and each EMnnn — via a temporary helper class, by enhancement or by
- * the class they enhance; stores each include in a session resource, returns
- * the index.
+ * @description Reads the code of class enhancements, which ADT does not serve — every
+ * include of each: E, EIMP and each EMnnn — by enhancement or by the class
+ * they enhance; stores each include in a session resource, returns the index.
  * @input {
  *   "type": "object",
- *   "description": "Reads the code of class enhancements — which no tool reads — through a temporary helper class: creates it, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served, else inside the helper class. The worked example of the helper-class workaround.",
+ *   "description": "Reads the code of class enhancements — which ADT does not serve — through a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): creates it in the package and under the name the server gives, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served, else inside the helper class. The worked example of the helper-class workaround.",
  *   "properties": {
  *     "enhancement": {"type": "string", "description": "With enhancement: the class enhancement's name (an enhancement implementation of a class); all its includes are read."},
- *     "class": {"type": "string", "description": "With class: the enhanced class; each of its active class enhancements is found and all its includes read."},
- *     "package": {"type": "string", "description": "The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package)."},
- *     "transport": {"type": "string", "description": "The transport request for a package that is not local."}
+ *     "class": {"type": "string", "description": "With class: the enhanced class; each of its active class enhancements is found and all its includes read."}
  *   },
  *   "anyOf": [{"required": ["enhancement"]}, {"required": ["class"]}]
  * }
@@ -37,11 +34,11 @@
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "enhancements"]
  * }
- * @calls CreateClass
- * @calls UpdateClass
- * @calls ActivateClass
- * @calls RuntimeRunClass
- * @calls DeleteClass
+ * @calls [CreateClass]
+ * @calls [UpdateClass]
+ * @calls [ActivateClass]
+ * @calls [RuntimeRunClass]
+ * @calls [DeleteClass]
  * @calls [GetSqlQuery]
  * @calls WriteResource
  * @kind onprem
@@ -174,8 +171,23 @@ if (given !== undefined && !plainName(given)) {
 if (enhanced !== undefined && !plainName(enhanced)) {
   throw new Error('class must be the name of a class: letters, digits, _ and /');
 }
-const pkg = String(args.package ?? '$TMP').toUpperCase();
-const transport = args.transport === undefined ? {} : { transport_request: String(args.transport).toUpperCase() };
+/**
+ * Where and under which name a temporary helper class may be created: the
+ * server's rule (`--allow-temporary-objects`), as `mcp.temporaryObjects`
+ * tells it. Without the permission no class is created.
+ */
+const temporary = mcp.temporaryObjects;
+
+/** The way through a temporary helper class, as a lacking read names it. */
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+
+/** Whether `module` can be called here: an RFC destination whose allow list holds it. */
+const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
+
+/** The error of a read with no way here: what it needs, and each way it could take. */
+function lacking(need, ways) {
+  return new Error(`${need}: this read needs ${ways.join(', or ')}; none is there, so nothing was read and nothing was created`);
+}
 
 function textOf(answer) {
   return answer.content
@@ -279,7 +291,7 @@ async function enhancementsBySql() {
 // A name that says what it is, unlikely to meet another's: 8 hex digits.
 let suffix = '';
 for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
-const className = `ZCL_TMP_RCE_${suffix}`;
+const className = `${temporary.prefix}RCE_${suffix}`;
 const lower = className.toLowerCase();
 
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
@@ -386,19 +398,19 @@ if (found !== undefined && found.names.length === 0) {
 }
 const names = given !== undefined ? [given] : found?.names;
 
+if (!temporary.allowed) throw lacking('the code of a class enhancement (READ REPORT of its includes)', [HELPER_WAY]);
 let created = false;
 let failure;
 let read;
 try {
   await call('CreateClass', {
     class_name: className,
-    package_name: pkg,
+    package_name: temporary.package,
     description: 'Temporary: reads class enhancements',
     final: true,
-    ...transport,
   });
   created = true;
-  await call('UpdateClass', { class_name: className, source_code: classSource(names), ...transport });
+  await call('UpdateClass', { class_name: className, source_code: classSource(names) });
   await call('ActivateClass', { class_name: className });
   const ran = await call('RuntimeRunClass', { class_name: className });
   read = readOutput(ran.output ?? '');
@@ -413,7 +425,7 @@ try {
 let deleteFailure;
 if (created) {
   try {
-    await call('DeleteClass', { class_name: className, ...transport });
+    await call('DeleteClass', { class_name: className });
   } catch (error) {
     deleteFailure = error;
   }

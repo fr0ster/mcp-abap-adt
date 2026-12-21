@@ -106,6 +106,12 @@ export interface StdioServerOptions {
    */
   scriptRunOwner?: ScriptRunOwner;
   /**
+   * Whether a script run may create temporary objects
+   * (`--allow-temporary-objects`; BaseMcpServer's `allowTemporaryObjects`).
+   * Default `false`.
+   */
+  allowTemporaryObjects?: boolean | undefined;
+  /**
    * The registry of live session keys (spec §2.3), the launcher's, created
    * beside its stores: the process is the one long session, its key minted
    * at the server's start and retired when the client closes. Absent: the
@@ -297,6 +303,7 @@ export class StdioServer extends BaseMcpServer {
       ...(opts?.scriptRunOwner !== undefined && {
         scriptRunOwner: opts.scriptRunOwner,
       }),
+      allowTemporaryObjects: opts?.allowTemporaryObjects === true,
       ...(opts?.liveSessionKeys !== undefined && {
         liveSessionKeys: opts.liveSessionKeys,
       }),

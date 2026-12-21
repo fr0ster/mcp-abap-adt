@@ -43,7 +43,9 @@
  * an `Error` whose `message` names why and whose members carry the failure
  * (`reason`, and the RFC error's `key`, `messageClass`, … where it had them).
  * `mcp.rfc` is the start's `{ connected, modules }`, frozen: whether a call
- * can reach SAP, and the modules the operator allows.
+ * can reach SAP, and the modules the operator allows. `mcp.temporaryObjects`
+ * is the start's `{ allowed, package, prefix }`, frozen: whether the server
+ * lets the run create temporary objects, where and under which names.
  */
 
 import type { Deferred, QuickJS } from 'quickjs-wasi' with {
@@ -66,6 +68,9 @@ type EndMessage = Extract<ChildToParent, { type: 'done' | 'failed' }>;
 
 /** `mcp.rfc` where the start states none: no RFC connection, no module allowed. */
 const NO_RFC_TEXT = '{"connected":false,"modules":[]}';
+
+/** `mcp.temporaryObjects` where the start states none: none allowed. */
+const NO_TEMPORARY_TEXT = '{"allowed":false,"package":"","prefix":""}';
 
 /** What the pump hands its host: a call to send, the run's end, a fault. */
 export interface PumpHost {
@@ -129,20 +134,31 @@ export class ScriptPump {
    * guest's error) —, then evaluates `script` as the body of an async
    * function, and pumps.
    */
-  start(script: string, argsText: string, rfcText = NO_RFC_TEXT): void {
-    // `mcp.rfc`: the start's status, parsed and frozen by the realm's own
-    // intrinsic before any script code runs.
-    const statusText = this.vm.newString(rfcText);
-    const status = this.realm.call('rfcStatus', statusText);
-    statusText.dispose();
-    if ('thrown' in status) {
-      this.fail(status.thrown);
-      return;
+  start(
+    script: string,
+    argsText: string,
+    rfcText = NO_RFC_TEXT,
+    temporaryText = NO_TEMPORARY_TEXT,
+  ): void {
+    // `mcp.rfc` and `mcp.temporaryObjects`: the start's statuses, each
+    // parsed and frozen by the realm's own intrinsic before any script code
+    // runs.
+    for (const [name, text] of [
+      ['rfc', rfcText],
+      ['temporaryObjects', temporaryText],
+    ] as const) {
+      const statusText = this.vm.newString(text);
+      const status = this.realm.call('rfcStatus', statusText);
+      statusText.dispose();
+      if ('thrown' in status) {
+        this.fail(status.thrown);
+        return;
+      }
+      const mcp = this.vm.global.getProp('mcp');
+      this.vm.defineProp(mcp, name, status.value, { enumerable: true });
+      mcp.dispose();
+      status.value.dispose();
     }
-    const mcp = this.vm.global.getProp('mcp');
-    this.vm.defineProp(mcp, 'rfc', status.value, { enumerable: true });
-    mcp.dispose();
-    status.value.dispose();
     const text = this.vm.newString(argsText);
     const args = this.realm.call('parse', text);
     text.dispose();

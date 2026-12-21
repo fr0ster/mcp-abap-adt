@@ -18,6 +18,8 @@ import {
   shippedCodeAnalyzer,
   skipSapAnswers,
   substringLineMatch,
+  temporaryObjectsServed,
+  temporaryObjectsStartLine,
 } from '@mcp-abap-adt/lib/embeddable';
 import { installTransportShutdown } from '@mcp-abap-adt/lib/http-transport';
 import { noopLogger } from '@mcp-abap-adt/lib/logger';
@@ -228,7 +230,13 @@ export async function launch(
     config,
     toolSet,
     'http',
-    { dataTools: config.enableDataTools === true },
+    {
+      dataTools: config.enableDataTools === true,
+      temporaryObjects: temporaryObjectsServed(
+        config.allowTemporaryObjects,
+        config.systemType,
+      ),
+    },
     {
       resourceTools: scriptRuns !== undefined,
       scriptRuns: scriptRuns !== undefined,
@@ -251,7 +259,13 @@ export async function launch(
     'http',
     // The data tools only when the start parameters turn them on; no
     // request header does.
-    { dataTools: config.enableDataTools === true },
+    {
+      dataTools: config.enableDataTools === true,
+      temporaryObjects: temporaryObjectsServed(
+        config.allowTemporaryObjects,
+        config.systemType,
+      ),
+    },
     config.accessRestrictions,
     // The resource tools, attached where the script runs have an owner.
     scriptRuns !== undefined,
@@ -262,6 +276,12 @@ export async function launch(
   );
   deps.stderr(restricted.startLine);
   for (const line of start.startLines) deps.stderr(line);
+  // --allow-temporary-objects: named on the start log when it is on.
+  const temporaryLine = temporaryObjectsStartLine(
+    config.allowTemporaryObjects,
+    config.systemType,
+  );
+  if (temporaryLine !== undefined) deps.stderr(temporaryLine);
   const server = new StreamableHttpServer(restricted.registry, {
     // The kind resolved here, passed explicitly: nothing is written into
     // the process environment.
@@ -305,6 +325,8 @@ export async function launch(
       backgroundRuns: new InMemoryBackgroundRuns(),
     }),
     ...(scriptRuns !== undefined && { scriptRunOwner: scriptRuns }),
+    // --allow-temporary-objects: the server's rule over its script runs.
+    allowTemporaryObjects: config.allowTemporaryObjects === true,
     // The guides unless --guides=off, and the script library unless
     // --script-library=off:
     // every instance serves them, each from its own view.

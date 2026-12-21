@@ -4601,7 +4601,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-application-logs',
         description:
-          'Reads application logs (SLG1) with messages; stores each in a session resource, returns the index and counts.',
+          'Reads application logs (SLG1), which ADT does not serve, with their messages; stores each in a session resource, returns the index and counts.',
         input: {
           types: ['object'],
           properties: [
@@ -4663,31 +4663,15 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                   'The one-letter SAP language key of the message texts (default the logon language).',
               },
             },
-            {
-              name: 'package',
-              schema: {
-                types: ['string'],
-                description:
-                  'The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).',
-              },
-            },
-            {
-              name: 'transport',
-              schema: {
-                types: ['string'],
-                description:
-                  'The transport request for a package that is not local.',
-              },
-            },
           ],
           anyOf: [{ required: ['lognumbers'] }, { required: ['object'] }],
           description:
-            'Reads application logs (SLG1), which no tool reads: the log headers from the log table BALHDR, by log object, subobject, external number (a * pattern), date and user, or by log number; then all their messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole list, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The headers are read with the SQL read where the server serves it (no class is created when no log matches), else by the helper class itself.',
+            "Reads application logs (SLG1), which ADT does not serve: the log headers from the log table BALHDR, by log object, subobject, external number (a * pattern), date and user, or by log number; then all their messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole list, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_APPLICATIONLOG_GETDETAIL, the messages are read with it directly, no class created. The headers are read with the SQL read where the server serves it (no class is created when no log matches), else by the helper class itself.",
         },
         inputSource: {
           type: 'object',
           description:
-            'Reads application logs (SLG1), which no tool reads: the log headers from the log table BALHDR, by log object, subobject, external number (a * pattern), date and user, or by log number; then all their messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole list, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The headers are read with the SQL read where the server serves it (no class is created when no log matches), else by the helper class itself.',
+            "Reads application logs (SLG1), which ADT does not serve: the log headers from the log table BALHDR, by log object, subobject, external number (a * pattern), date and user, or by log number; then all their messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole list, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_APPLICATIONLOG_GETDETAIL, the messages are read with it directly, no class created. The headers are read with the SQL read where the server serves it (no class is created when no log matches), else by the helper class itself.",
           properties: {
             lognumbers: {
               type: 'array',
@@ -4723,16 +4707,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
               description:
                 'The one-letter SAP language key of the message texts (default the logon language).',
             },
-            package: {
-              type: 'string',
-              description:
-                'The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).',
-            },
-            transport: {
-              type: 'string',
-              description:
-                'The transport request for a package that is not local.',
-            },
           },
           anyOf: [{ required: ['lognumbers'] }, { required: ['object'] }],
         },
@@ -4754,12 +4728,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
           description:
-            "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }], unread? } or { number, missing }], route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text, variables? }], unread? } or { number, missing }], route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text; variables, the message's four variables, where the module answered no text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; route is sql, sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }], unread? } or { number, missing }], route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text, variables? }], unread? } or { number, missing }], route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text; variables, the message's four variables, where the module answered no text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; route is sql, sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
           properties: {
             stored_in: { type: 'string' },
             resources: { type: 'array' },
@@ -4777,30 +4751,31 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
         },
         tags: [
-          { name: 'calls', text: 'CreateClass' },
-          { name: 'calls', text: 'UpdateClass' },
-          { name: 'calls', text: 'ActivateClass' },
-          { name: 'calls', text: 'RuntimeRunClass' },
-          { name: 'calls', text: 'DeleteClass' },
+          { name: 'calls', text: '[CreateClass]' },
+          { name: 'calls', text: '[UpdateClass]' },
+          { name: 'calls', text: '[ActivateClass]' },
+          { name: 'calls', text: '[RuntimeRunClass]' },
+          { name: 'calls', text: '[DeleteClass]' },
           { name: 'calls', text: '[GetSqlQuery]' },
           { name: 'calls', text: 'WriteResource' },
+          { name: 'rfc', text: '[BAPI_APPLICATIONLOG_GETDETAIL]' },
           { name: 'kind', text: 'onprem' },
           { name: 'set', text: 'core' },
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [
-        { tool: 'CreateClass' },
-        { tool: 'UpdateClass' },
-        { tool: 'ActivateClass' },
-        { tool: 'RuntimeRunClass' },
-        { tool: 'DeleteClass' },
-        { tool: 'WriteResource' },
+      calls: [{ tool: 'WriteResource' }],
+      callsWhenServed: [
+        'CreateClass',
+        'UpdateClass',
+        'ActivateClass',
+        'RuntimeRunClass',
+        'DeleteClass',
+        'GetSqlQuery',
       ],
-      callsWhenServed: ['GetSqlQuery'],
       runs: [],
       rfc: [],
-      rfcWhenAllowed: [],
+      rfcWhenAllowed: ['BAPI_APPLICATIONLOG_GETDETAIL'],
       kind: 'onprem',
       set: 'core',
       group: 'workaround',
@@ -4808,10 +4783,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-application-logs.js',
       signature:
-        'read-application-logs(lognumbers?: string[], object?, subobject?, external_id?, from?, to?, user?, language?, package?, transport?; give lognumbers, or object) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete, detail_refused: string } — Reads application logs (SLG1) with messages; stores each in a session resource, returns the index and counts.',
-      bytes: 29191,
+        'read-application-logs(lognumbers?: string[], object?, subobject?, external_id?, from?, to?, user?, language?; give lognumbers, or object) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete, detail_refused: string } — Reads application logs (SLG1), which ADT does not serve, with their messages; stores each in a session resource, returns the index and counts.',
+      bytes: 32310,
       block:
-        "## read-application-logs\n\nAnswers: application logs (SLG1), which no tool reads — their messages are stored compressed.\n\nThe headers come from the log table `BALHDR` — with the SQL read where it is served (no class is\ncreated when no log matches), else selected by the helper class itself. All their messages are read\nwith one call of `BAPI_APPLICATIONLOG_GETDETAIL` for the whole list, inside a temporary class\n(`ZCL_TMP_RAL_<8 hex digits>`, in `$TMP` by default), deleted at the end, also when a step failed. A\nmessage whose text the BAPI leaves empty is built from its class, number and variables.\n\n- **`lognumbers`** (optional): the log numbers (leading zeros may be left out).\n- **`object`** (optional): the log object. Give `lognumbers` or `object`.\n- **`subobject`**, **`external_id`** (optional): the subobject and the external number, each a value\n  or a pattern with `*` (a `_` or a `%` in it is itself).\n- **`from`**, **`to`** (optional): the log dates, `YYYY-MM-DD`.\n- **`user`** (optional): the user who wrote the log.\n- **`language`** (optional): the one-letter SAP language key of the message texts.\n- **`package`**, **`transport`** (optional): where the helper class is created.\n- Example: `{ object: 'ZMY_OBJECT', from: '2026-12-14' }`.\n\nIt returns `{ logs, route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }`: each log `{ number, object, subobject,\nexternal_id, time, user, transaction, program, message_count }` with its `messages` in order, each\n`{ type, message, text }`, and `unread` when fewer came than its header counts; a log asked for in\n`lognumbers` that is not there is `{ number, missing }`. A refusal of the BAPI is in `detail_refused`,\nbeside the logs that came.\n\n- URI: `mcp-abap://library/workaround/read-application-logs.js`\n- Interface: `read-application-logs(lognumbers?: string[], object?, subobject?, external_id?, from?, to?, user?, language?, package?, transport?; give lognumbers, or object) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete, detail_refused: string } — Reads application logs (SLG1) with messages; stores each in a session resource, returns the index and counts.`\n- What it does: Reads application logs (SLG1), which no tool reads: the log headers from the log table BALHDR, by log object, subobject, external number (a * pattern), date and user, or by log number; then all their messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole list, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The headers are read with the SQL read where the server serves it (no class is created when no log matches), else by the helper class itself.\n- Args:\n  - `lognumbers` (string[], optional): The log numbers, as SLG1 shows them (leading zeros may be left out).\n  - `object` (string, optional): The log object.\n  - `subobject` (string, optional): The log subobject, or a pattern with *; _ and % in it are themselves.\n  - `external_id` (string, optional): The external number, or a pattern with *; _ and % in it are themselves.\n  - `from` (string, optional): The earliest log date, YYYY-MM-DD.\n  - `to` (string, optional): The latest log date, YYYY-MM-DD.\n  - `user` (string, optional): The user who wrote the log.\n  - `language` (string, optional): The one-letter SAP language key of the message texts (default the logon language).\n  - `package` (string, optional): The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).\n  - `transport` (string, optional): The transport request for a package that is not local.\n- Give: lognumbers, or object\n- Returns: The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }], unread? } or { number, missing }], route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `route` (string, optional)\n  - `class_name` (string, optional)\n  - `deleted` (boolean, optional)\n  - `delete_failed` (string, optional)\n  - `incomplete` (array, optional)\n  - `detail_refused` (string, optional)\n- Calls: `CreateClass`, `UpdateClass`, `ActivateClass`, `RuntimeRunClass`, `DeleteClass`, `WriteResource`",
+        "## read-application-logs\n\nAnswers: application logs (SLG1), which ADT does not serve — their messages are stored compressed.\n\nThe headers come from the log table `BALHDR` — with the SQL read where it is served (no class is\ncreated when no log matches), else selected by the helper class itself. All their messages are read\nwith one call of `BAPI_APPLICATIONLOG_GETDETAIL` for the whole list — over RFC where allowed (route\n`sql+rfc`, no class; a message the BAPI answers without text keeps its `variables`), else inside a temporary class\n(the server's prefix, `RAL_` and 8 hex digits), deleted at the end, also when a step failed. A\nmessage whose text the BAPI leaves empty is built from its class, number and variables.\n\n- **`lognumbers`** (optional): the log numbers (leading zeros may be left out).\n- **`object`** (optional): the log object. Give `lognumbers` or `object`.\n- **`subobject`**, **`external_id`** (optional): the subobject and the external number, each a value\n  or a pattern with `*` (a `_` or a `%` in it is itself).\n- **`from`**, **`to`** (optional): the log dates, `YYYY-MM-DD`.\n- **`user`** (optional): the user who wrote the log.\n- **`language`** (optional): the one-letter SAP language key of the message texts.\n- Example: `{ object: 'ZMY_OBJECT', from: '2026-12-14' }`.\n\nIt returns `{ logs, route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }`: each log `{ number, object, subobject,\nexternal_id, time, user, transaction, program, message_count }` with its `messages` in order, each\n`{ type, message, text }`, and `unread` when fewer came than its header counts; a log asked for in\n`lognumbers` that is not there is `{ number, missing }`. A refusal of the BAPI is in `detail_refused`,\nbeside the logs that came.\n\n- URI: `mcp-abap://library/workaround/read-application-logs.js`\n- Interface: `read-application-logs(lognumbers?: string[], object?, subobject?, external_id?, from?, to?, user?, language?; give lognumbers, or object) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete, detail_refused: string } — Reads application logs (SLG1), which ADT does not serve, with their messages; stores each in a session resource, returns the index and counts.`\n- What it does: Reads application logs (SLG1), which ADT does not serve: the log headers from the log table BALHDR, by log object, subobject, external number (a * pattern), date and user, or by log number; then all their messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole list, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_APPLICATIONLOG_GETDETAIL, the messages are read with it directly, no class created. The headers are read with the SQL read where the server serves it (no class is created when no log matches), else by the helper class itself.\n- Args:\n  - `lognumbers` (string[], optional): The log numbers, as SLG1 shows them (leading zeros may be left out).\n  - `object` (string, optional): The log object.\n  - `subobject` (string, optional): The log subobject, or a pattern with *; _ and % in it are themselves.\n  - `external_id` (string, optional): The external number, or a pattern with *; _ and % in it are themselves.\n  - `from` (string, optional): The earliest log date, YYYY-MM-DD.\n  - `to` (string, optional): The latest log date, YYYY-MM-DD.\n  - `user` (string, optional): The user who wrote the log.\n  - `language` (string, optional): The one-letter SAP language key of the message texts (default the logon language).\n- Give: lognumbers, or object\n- Returns: The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text, variables? }], unread? } or { number, missing }], route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text; variables, the message's four variables, where the module answered no text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; route is sql, sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `route` (string, optional)\n  - `class_name` (string, optional)\n  - `deleted` (boolean, optional)\n  - `delete_failed` (string, optional)\n  - `incomplete` (array, optional)\n  - `detail_refused` (string, optional)\n- Calls: `WriteResource`",
       run: {
         model:
           "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/read-application-logs.js', args: { lognumbers } })`",
@@ -4828,7 +4803,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-class-enhancement',
         description:
-          'Reads the code of class enhancements — every include of each: E, EIMP and each EMnnn — via a temporary helper class, by enhancement or by the class they enhance; stores each include in a session resource, returns the index.',
+          'Reads the code of class enhancements, which ADT does not serve — every include of each: E, EIMP and each EMnnn — by enhancement or by the class they enhance; stores each include in a session resource, returns the index.',
         input: {
           types: ['object'],
           properties: [
@@ -4848,31 +4823,15 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                   'With class: the enhanced class; each of its active class enhancements is found and all its includes read.',
               },
             },
-            {
-              name: 'package',
-              schema: {
-                types: ['string'],
-                description:
-                  'The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).',
-              },
-            },
-            {
-              name: 'transport',
-              schema: {
-                types: ['string'],
-                description:
-                  'The transport request for a package that is not local.',
-              },
-            },
           ],
           anyOf: [{ required: ['enhancement'] }, { required: ['class'] }],
           description:
-            "Reads the code of class enhancements — which no tool reads — through a temporary helper class: creates it, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served, else inside the helper class. The worked example of the helper-class workaround.",
+            "Reads the code of class enhancements — which ADT does not serve — through a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): creates it in the package and under the name the server gives, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served, else inside the helper class. The worked example of the helper-class workaround.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads the code of class enhancements — which no tool reads — through a temporary helper class: creates it, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served, else inside the helper class. The worked example of the helper-class workaround.",
+            "Reads the code of class enhancements — which ADT does not serve — through a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): creates it in the package and under the name the server gives, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served, else inside the helper class. The worked example of the helper-class workaround.",
           properties: {
             enhancement: {
               type: 'string',
@@ -4883,16 +4842,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
               type: 'string',
               description:
                 'With class: the enhanced class; each of its active class enhancements is found and all its includes read.',
-            },
-            package: {
-              type: 'string',
-              description:
-                'The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).',
-            },
-            transport: {
-              type: 'string',
-              description:
-                'The transport request for a package that is not local.',
             },
           },
           anyOf: [{ required: ['enhancement'] }, { required: ['class'] }],
@@ -4958,11 +4907,11 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
         },
         tags: [
-          { name: 'calls', text: 'CreateClass' },
-          { name: 'calls', text: 'UpdateClass' },
-          { name: 'calls', text: 'ActivateClass' },
-          { name: 'calls', text: 'RuntimeRunClass' },
-          { name: 'calls', text: 'DeleteClass' },
+          { name: 'calls', text: '[CreateClass]' },
+          { name: 'calls', text: '[UpdateClass]' },
+          { name: 'calls', text: '[ActivateClass]' },
+          { name: 'calls', text: '[RuntimeRunClass]' },
+          { name: 'calls', text: '[DeleteClass]' },
           { name: 'calls', text: '[GetSqlQuery]' },
           { name: 'calls', text: 'WriteResource' },
           { name: 'kind', text: 'onprem' },
@@ -4970,15 +4919,15 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [
-        { tool: 'CreateClass' },
-        { tool: 'UpdateClass' },
-        { tool: 'ActivateClass' },
-        { tool: 'RuntimeRunClass' },
-        { tool: 'DeleteClass' },
-        { tool: 'WriteResource' },
+      calls: [{ tool: 'WriteResource' }],
+      callsWhenServed: [
+        'CreateClass',
+        'UpdateClass',
+        'ActivateClass',
+        'RuntimeRunClass',
+        'DeleteClass',
+        'GetSqlQuery',
       ],
-      callsWhenServed: ['GetSqlQuery'],
       runs: [],
       rfc: [],
       rfcWhenAllowed: [],
@@ -4989,10 +4938,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-class-enhancement.js',
       signature:
-        'read-class-enhancement(enhancement?: string, class?: string, package?: string, transport?: string; give enhancement, or class) → { stored_in: string, resources, next, counts, stored: integer, refused, class: string, found_by: "sql"|"class", enhancements, absent, note: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the code of class enhancements — every include of each: E, EIMP and each EMnnn — via a temporary helper class, by enhancement or by the class they enhance; stores each include in a session resource, returns the index.',
-      bytes: 22052,
+        'read-class-enhancement(enhancement?: string, class?: string; give enhancement, or class) → { stored_in: string, resources, next, counts, stored: integer, refused, class: string, found_by: "sql"|"class", enhancements, absent, note: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the code of class enhancements, which ADT does not serve — every include of each: E, EIMP and each EMnnn — by enhancement or by the class they enhance; stores each include in a session resource, returns the index.',
+      bytes: 22720,
       block:
-        "## read-class-enhancement\n\nAnswers: the code of a class enhancement (an enhancement implementation of a class: its pre-,\npost- and overwrite methods, its added attributes and methods), which no tool reads. Use it when\nan analysis needs that code; `development` and `corpus` list such an enhancement as a gap\n`enhancement_unread`.\n\nIt is the worked example of the helper-class workaround: it creates a temporary class\n(`ZCL_TMP_RCE_<8 hex digits>`, in `$TMP` by default) implementing `if_oo_adt_classrun`, whose\n`main` finds every include of each enhancement — in `TRDIR`, the include named after it, padded\nwith `=` to 30 characters and followed by `E`, and every include whose name continues it: `EIMP`\n(the method bodies), `EM001`, `EM002`, … (one per enhanced method) — reads each with\n`READ REPORT` and writes its lines out; activates it; runs it and takes the lines from its console\noutput; and deletes the class at the end, also when a step failed — an error then says whether the\nclass was deleted, and names it when it was not. The class runs as your user.\n\n- **`enhancement`**: the enhancement implementation's name; all its includes are read.\n- **`class`**: instead, the enhanced class: its active class enhancements (`ENHOBJ` with\n  `ENHHEADER`, tool `CLASENH`) are found — by SQL where the SQL read is served (`GetSqlQuery`,\n  compact `HandlerGetData`), which creates no class when there is none; else by the same `SELECT`\n  inside the helper class — and each is read whole.\n- **`package`** (optional): where the class is created; `$TMP` by default. A cloud system has no\n  `$TMP`: give your own package (and `READ REPORT` is not released there).\n- **`transport`** (optional): the transport request for a package that is not local.\n- Example: `{ enhancement: 'ZMY_CLASS_ENHANCEMENT' }`, or `{ class: 'ZCL_MY_CLASS' }`.\n\nIt returns `{ class?, found_by?, enhancements, absent?, note?, includes, class_name?, deleted?,\ndelete_failed?, incomplete? }`:\neach include as `{ enhancement, include, lines }` (its lines as `READ REPORT` read them) or\n`{ enhancement, include, missing }`, in name order; `absent` names an enhancement with no\ninclude; with `class`, `found_by` says whether SQL or the helper class found the enhancements, and\n`note` says when the class has none. An enhancement given by name with no include is an error.\n\n- URI: `mcp-abap://library/workaround/read-class-enhancement.js`\n- Interface: `read-class-enhancement(enhancement?: string, class?: string, package?: string, transport?: string; give enhancement, or class) → { stored_in: string, resources, next, counts, stored: integer, refused, class: string, found_by: \"sql\"|\"class\", enhancements, absent, note: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the code of class enhancements — every include of each: E, EIMP and each EMnnn — via a temporary helper class, by enhancement or by the class they enhance; stores each include in a session resource, returns the index.`\n- What it does: Reads the code of class enhancements — which no tool reads — through a temporary helper class: creates it, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served, else inside the helper class. The worked example of the helper-class workaround.\n- Args:\n  - `enhancement` (string, optional): With enhancement: the class enhancement's name (an enhancement implementation of a class); all its includes are read.\n  - `class` (string, optional): With class: the enhanced class; each of its active class enhancements is found and all its includes read.\n  - `package` (string, optional): The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).\n  - `transport` (string, optional): The transport request for a package that is not local.\n- Give: enhancement, or class\n- Returns: The result, JSON { class?, found_by?, enhancements, absent?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], class_name?, deleted?, delete_failed?, incomplete? }: with class, the class and how its enhancements were found (sql or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT read them, or why it was missing; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is; no class_name (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `class` (string, optional)\n  - `found_by` (\"sql\"|\"class\", optional)\n  - `enhancements` (array)\n  - `absent` (array, optional)\n  - `note` (string, optional)\n  - `class_name` (string, optional)\n  - `deleted` (boolean, optional)\n  - `delete_failed` (string, optional)\n  - `incomplete` (array, optional)\n- Calls: `CreateClass`, `UpdateClass`, `ActivateClass`, `RuntimeRunClass`, `DeleteClass`, `WriteResource`",
+        "## read-class-enhancement\n\nAnswers: the code of a class enhancement (an enhancement implementation of a class: its pre-,\npost- and overwrite methods, its added attributes and methods), which ADT does not serve. Use it when\nan analysis needs that code; `development` and `corpus` list such an enhancement as a gap\n`enhancement_unread`.\n\nIt is the worked example of the helper-class workaround: it creates a temporary class\n(the server's prefix, `RCE_` and 8 hex digits) implementing `if_oo_adt_classrun`, whose\n`main` finds every include of each enhancement — in `TRDIR`, the include named after it, padded\nwith `=` to 30 characters and followed by `E`, and every include whose name continues it: `EIMP`\n(the method bodies), `EM001`, `EM002`, … (one per enhanced method) — reads each with\n`READ REPORT` and writes its lines out; activates it; runs it and takes the lines from its console\noutput; and deletes the class at the end, also when a step failed — an error then says whether the\nclass was deleted, and names it when it was not. The class runs as your user.\n\n- **`enhancement`**: the enhancement implementation's name; all its includes are read.\n- **`class`**: instead, the enhanced class: its active class enhancements (`ENHOBJ` with\n  `ENHHEADER`, tool `CLASENH`) are found — by SQL where the SQL read is served (`GetSqlQuery`,\n  compact `HandlerGetData`), which creates no class when there is none; else by the same `SELECT`\n  inside the helper class — and each is read whole.\n- Example: `{ enhancement: 'ZMY_CLASS_ENHANCEMENT' }`, or `{ class: 'ZCL_MY_CLASS' }`.\n\nIt returns `{ class?, found_by?, enhancements, absent?, note?, includes, class_name?, deleted?,\ndelete_failed?, incomplete? }`:\neach include as `{ enhancement, include, lines }` (its lines as `READ REPORT` read them) or\n`{ enhancement, include, missing }`, in name order; `absent` names an enhancement with no\ninclude; with `class`, `found_by` says whether SQL or the helper class found the enhancements, and\n`note` says when the class has none. An enhancement given by name with no include is an error.\n\n- URI: `mcp-abap://library/workaround/read-class-enhancement.js`\n- Interface: `read-class-enhancement(enhancement?: string, class?: string; give enhancement, or class) → { stored_in: string, resources, next, counts, stored: integer, refused, class: string, found_by: \"sql\"|\"class\", enhancements, absent, note: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the code of class enhancements, which ADT does not serve — every include of each: E, EIMP and each EMnnn — by enhancement or by the class they enhance; stores each include in a session resource, returns the index.`\n- What it does: Reads the code of class enhancements — which ADT does not serve — through a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): creates it in the package and under the name the server gives, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served, else inside the helper class. The worked example of the helper-class workaround.\n- Args:\n  - `enhancement` (string, optional): With enhancement: the class enhancement's name (an enhancement implementation of a class); all its includes are read.\n  - `class` (string, optional): With class: the enhanced class; each of its active class enhancements is found and all its includes read.\n- Give: enhancement, or class\n- Returns: The result, JSON { class?, found_by?, enhancements, absent?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], class_name?, deleted?, delete_failed?, incomplete? }: with class, the class and how its enhancements were found (sql or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT read them, or why it was missing; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is; no class_name (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `class` (string, optional)\n  - `found_by` (\"sql\"|\"class\", optional)\n  - `enhancements` (array)\n  - `absent` (array, optional)\n  - `note` (string, optional)\n  - `class_name` (string, optional)\n  - `deleted` (boolean, optional)\n  - `delete_failed` (string, optional)\n  - `incomplete` (array, optional)\n- Calls: `WriteResource`",
       run: {
         model:
           "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/read-class-enhancement.js', args: { enhancement } })`",
@@ -5009,7 +4958,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-documentation',
         description:
-          'Reads object documentation and message long texts (SE61); stores each in a session resource, returns the index and counts.',
+          'Reads object documentation and message long texts (SE61), which ADT does not serve; stores each in a session resource, returns the index and counts.',
         input: {
           types: ['object'],
           properties: [
@@ -5059,31 +5008,15 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                   'The one-letter SAP language key of every document that names none.',
               },
             },
-            {
-              name: 'package',
-              schema: {
-                types: ['string'],
-                description:
-                  'The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).',
-              },
-            },
-            {
-              name: 'transport',
-              schema: {
-                types: ['string'],
-                description:
-                  'The transport request for a package that is not local.',
-              },
-            },
           ],
           anyOf: [{ required: ['documents'] }, { required: ['messages'] }],
           description:
-            "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which no tool reads: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",
+            "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which ADT does not serve: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which no tool reads: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",
+            "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which ADT does not serve: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.",
           properties: {
             documents: {
               type: 'array',
@@ -5118,16 +5051,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
               type: 'string',
               description:
                 'The one-letter SAP language key of every document that names none.',
-            },
-            package: {
-              type: 'string',
-              description:
-                'The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).',
-            },
-            transport: {
-              type: 'string',
-              description:
-                'The transport request for a package that is not local.',
             },
           },
           anyOf: [{ required: ['documents'] }, { required: ['messages'] }],
@@ -5171,11 +5094,11 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
         },
         tags: [
-          { name: 'calls', text: 'CreateClass' },
-          { name: 'calls', text: 'UpdateClass' },
-          { name: 'calls', text: 'ActivateClass' },
-          { name: 'calls', text: 'RuntimeRunClass' },
-          { name: 'calls', text: 'DeleteClass' },
+          { name: 'calls', text: '[CreateClass]' },
+          { name: 'calls', text: '[UpdateClass]' },
+          { name: 'calls', text: '[ActivateClass]' },
+          { name: 'calls', text: '[RuntimeRunClass]' },
+          { name: 'calls', text: '[DeleteClass]' },
           { name: 'calls', text: '[GetSqlQuery]' },
           { name: 'calls', text: 'WriteResource' },
           { name: 'kind', text: 'onprem' },
@@ -5183,15 +5106,15 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [
-        { tool: 'CreateClass' },
-        { tool: 'UpdateClass' },
-        { tool: 'ActivateClass' },
-        { tool: 'RuntimeRunClass' },
-        { tool: 'DeleteClass' },
-        { tool: 'WriteResource' },
+      calls: [{ tool: 'WriteResource' }],
+      callsWhenServed: [
+        'CreateClass',
+        'UpdateClass',
+        'ActivateClass',
+        'RuntimeRunClass',
+        'DeleteClass',
+        'GetSqlQuery',
       ],
-      callsWhenServed: ['GetSqlQuery'],
       runs: [],
       rfc: [],
       rfcWhenAllowed: [],
@@ -5202,10 +5125,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-documentation.js',
       signature:
-        'read-documentation(documents?: {…}[], messages?: {…}[], language?, package?, transport?; give documents, or messages) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads object documentation and message long texts (SE61); stores each in a session resource, returns the index and counts.',
-      bytes: 28530,
+        'read-documentation(documents?: {…}[], messages?: {…}[], language?; give documents, or messages) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads object documentation and message long texts (SE61), which ADT does not serve; stores each in a session resource, returns the index and counts.',
+      bytes: 29292,
       block:
-        "## read-documentation\n\nAnswers: object documentation and message long texts — SE61 documents such as a data element's, a\nfunction module's or a class's documentation, and a message's long text — which no tool reads. Each\ndocument's newest active version, line by line in SAP's ITF.\n\nWith the SQL read served (the data tools on), it reads the document tables (`DOKHL` for the versions\nand their state, `DOKTL` for the lines; both reads side by side) and creates nothing. Without it, it\ncalls `DOCU_GET` for each document inside a temporary class (`ZCL_TMP_RDO_<8 hex digits>`, in `$TMP`\nby default), runs it and deletes it at the end, also when a step failed. Either way the version is\nthe newest active one (state `A` or `O`), as `DOCU_GET` picks it; a document with no active version\nis answered `missing`.\n\n- **`documents`** (optional): each `{ id, object, language?, type? }` — `id` the document class (`DE`\n  data element, `FU` function module, `CL` class, `NA` message long text, …), `object` its name as\n  SE61 keeps it, `language` a one-letter SAP language key, `type` `E` or `T`. Without a `type` the\n  route decides: the SQL read takes the newest active version of either type (`E` before `T` in the\n  same version), the helper class reads `E`, as `DOCU_GET` does by default — a document with a `T`\n  version only is found by SQL alone, so name the type where it matters.\n- **`messages`** (optional): message long texts, each `{ class, number, language? }`; read as the\n  document `NA` `<class><number>`.\n- **`language`** (optional): the one-letter SAP language key of every document that names none.\n- **`package`**, **`transport`** (optional): where the helper class is created, when one is needed.\n- Example: `{ language: 'E', documents: [{ id: 'DE', object: 'ZMY_DATA_ELEMENT' }], messages: [{ class: 'ZMY_MESSAGES', number: 1 }] }`.\n\nIt returns `{ documents, route, class_name?, deleted?, delete_failed?, incomplete? }`: each document\nas asked, in order, one asked for twice once —\n`{ id, object, language, type, version, state?, lines }`, each line its paragraph format (two\ncharacters) and its text, or `{ id, object, language, missing }` with the reason. A document\nwhose lines may not all be there says so in its own `incomplete`; so does one whose newest active\nversion could not be established, as where its lines came without their header (it has no `state`\nthen). `route` is `sql` or `helper-class`.\n\n- URI: `mcp-abap://library/workaround/read-documentation.js`\n- Interface: `read-documentation(documents?: {…}[], messages?: {…}[], language?, package?, transport?; give documents, or messages) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads object documentation and message long texts (SE61); stores each in a session resource, returns the index and counts.`\n- What it does: Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which no tool reads: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.\n- Args:\n  - `documents` ({ id, object, language?, type? }[], optional): The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (without it: where SQL is read, the newest active version of either, E before T in the same version; in the helper class E, as DOCU_GET reads by default, so a document with a T version only is found by SQL alone).\n  - `messages` ({ class, number, language? }[], optional): Message long texts, each { class, number, language? }: the message class and the message number; read as the document NA <class><number>.\n  - `language` (string, optional): The one-letter SAP language key of every document that names none.\n  - `package` (string, optional): The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).\n  - `transport` (string, optional): The transport request for a package that is not local.\n- Give: documents, or messages\n- Returns: The result, JSON { documents: [{ id, object, language, type, version, state?, lines, incomplete? } or { id, object, language, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each document as asked, in order, one asked for twice once; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state, or none among the rows served); incomplete says that not all of its lines may be there, or that the newest active version could not be established, and state is absent where the version's header was not read; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `route` (string, optional)\n  - `class_name` (string, optional)\n  - `deleted` (boolean, optional)\n  - `delete_failed` (string, optional)\n  - `incomplete` (array, optional)\n- Calls: `CreateClass`, `UpdateClass`, `ActivateClass`, `RuntimeRunClass`, `DeleteClass`, `WriteResource`",
+        "## read-documentation\n\nAnswers: object documentation and message long texts — SE61 documents such as a data element's, a\nfunction module's or a class's documentation, and a message's long text — which ADT does not serve. Each\ndocument's newest active version, line by line in SAP's ITF.\n\nWith the SQL read served (the data tools on), it reads the document tables (`DOKHL` for the versions\nand their state, `DOKTL` for the lines; both reads side by side) and creates nothing. Without it, it\ncalls `DOCU_GET` for each document inside a temporary class (the server's prefix, `RDO_` and 8 hex digits\nby default), runs it and deletes it at the end, also when a step failed. Either way the version is\nthe newest active one (state `A` or `O`), as `DOCU_GET` picks it; a document with no active version\nis answered `missing`.\n\n- **`documents`** (optional): each `{ id, object, language?, type? }` — `id` the document class (`DE`\n  data element, `FU` function module, `CL` class, `NA` message long text, …), `object` its name as\n  SE61 keeps it, `language` a one-letter SAP language key, `type` `E` or `T`. Without a `type` the\n  route decides: the SQL read takes the newest active version of either type (`E` before `T` in the\n  same version), the helper class reads `E`, as `DOCU_GET` does by default — a document with a `T`\n  version only is found by SQL alone, so name the type where it matters.\n- **`messages`** (optional): message long texts, each `{ class, number, language? }`; read as the\n  document `NA` `<class><number>`.\n- **`language`** (optional): the one-letter SAP language key of every document that names none.\n- Example: `{ language: 'E', documents: [{ id: 'DE', object: 'ZMY_DATA_ELEMENT' }], messages: [{ class: 'ZMY_MESSAGES', number: 1 }] }`.\n\nIt returns `{ documents, route, class_name?, deleted?, delete_failed?, incomplete? }`: each document\nas asked, in order, one asked for twice once —\n`{ id, object, language, type, version, state?, lines }`, each line its paragraph format (two\ncharacters) and its text, or `{ id, object, language, missing }` with the reason. A document\nwhose lines may not all be there says so in its own `incomplete`; so does one whose newest active\nversion could not be established, as where its lines came without their header (it has no `state`\nthen). `route` is `sql` or `helper-class`.\n\n- URI: `mcp-abap://library/workaround/read-documentation.js`\n- Interface: `read-documentation(documents?: {…}[], messages?: {…}[], language?; give documents, or messages) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads object documentation and message long texts (SE61), which ADT does not serve; stores each in a session resource, returns the index and counts.`\n- What it does: Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which ADT does not serve: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.\n- Args:\n  - `documents` ({ id, object, language?, type? }[], optional): The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (without it: where SQL is read, the newest active version of either, E before T in the same version; in the helper class E, as DOCU_GET reads by default, so a document with a T version only is found by SQL alone).\n  - `messages` ({ class, number, language? }[], optional): Message long texts, each { class, number, language? }: the message class and the message number; read as the document NA <class><number>.\n  - `language` (string, optional): The one-letter SAP language key of every document that names none.\n- Give: documents, or messages\n- Returns: The result, JSON { documents: [{ id, object, language, type, version, state?, lines, incomplete? } or { id, object, language, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each document as asked, in order, one asked for twice once; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state, or none among the rows served); incomplete says that not all of its lines may be there, or that the newest active version could not be established, and state is absent where the version's header was not read; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `route` (string, optional)\n  - `class_name` (string, optional)\n  - `deleted` (boolean, optional)\n  - `delete_failed` (string, optional)\n  - `incomplete` (array, optional)\n- Calls: `WriteResource`",
       run: {
         model:
           "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/read-documentation.js', args: { documents } })`",
@@ -5222,7 +5145,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-field-catalog',
         description:
-          'Reads the field catalog of tables, structures and views (offsets, domains, labels, fixed values); stores each in a session resource, returns the index.',
+          'Reads the field catalog ADT leaves out of a field list — offsets, domains, labels, fixed values — of tables, structures and views; stores each in a session resource, returns the index.',
         input: {
           types: ['object'],
           properties: [
@@ -5242,31 +5165,15 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                   'The one-letter SAP language key of the labels and fixed value texts (default the logon language).',
               },
             },
-            {
-              name: 'package',
-              schema: {
-                types: ['string'],
-                description:
-                  'The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).',
-              },
-            },
-            {
-              name: 'transport',
-              schema: {
-                types: ['string'],
-                description:
-                  'The transport request for a package that is not local.',
-              },
-            },
           ],
           required: ['objects'],
           description:
-            "Reads the field catalog of tables, structures and database views: each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values — what the resolved field list of GetDdicFields does not state — added to that list. The field list comes from GetDdicFields where it is served, read for every object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE (it writes nothing), called inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",
+            "Reads the field catalog of tables, structures and database views: each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values — what the resolved field list of GetDdicFields does not state — added to that list. The field list comes from GetDdicFields where it is served, read for every object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE (it writes nothing), called inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads the field catalog of tables, structures and database views: each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values — what the resolved field list of GetDdicFields does not state — added to that list. The field list comes from GetDdicFields where it is served, read for every object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE (it writes nothing), called inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",
+            "Reads the field catalog of tables, structures and database views: each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values — what the resolved field list of GetDdicFields does not state — added to that list. The field list comes from GetDdicFields where it is served, read for every object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE (it writes nothing), called inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.",
           properties: {
             objects: {
               type: 'array',
@@ -5277,16 +5184,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
               type: 'string',
               description:
                 'The one-letter SAP language key of the labels and fixed value texts (default the logon language).',
-            },
-            package: {
-              type: 'string',
-              description:
-                'The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).',
-            },
-            transport: {
-              type: 'string',
-              description:
-                'The transport request for a package that is not local.',
             },
           },
           required: ['objects'],
@@ -5342,11 +5239,11 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
         },
         tags: [
-          { name: 'calls', text: 'CreateClass' },
-          { name: 'calls', text: 'UpdateClass' },
-          { name: 'calls', text: 'ActivateClass' },
-          { name: 'calls', text: 'RuntimeRunClass' },
-          { name: 'calls', text: 'DeleteClass' },
+          { name: 'calls', text: '[CreateClass]' },
+          { name: 'calls', text: '[UpdateClass]' },
+          { name: 'calls', text: '[ActivateClass]' },
+          { name: 'calls', text: '[RuntimeRunClass]' },
+          { name: 'calls', text: '[DeleteClass]' },
           { name: 'calls', text: '[GetDdicFields]' },
           { name: 'calls', text: 'WriteResource' },
           { name: 'kind', text: 'onprem' },
@@ -5354,15 +5251,15 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [
-        { tool: 'CreateClass' },
-        { tool: 'UpdateClass' },
-        { tool: 'ActivateClass' },
-        { tool: 'RuntimeRunClass' },
-        { tool: 'DeleteClass' },
-        { tool: 'WriteResource' },
+      calls: [{ tool: 'WriteResource' }],
+      callsWhenServed: [
+        'CreateClass',
+        'UpdateClass',
+        'ActivateClass',
+        'RuntimeRunClass',
+        'DeleteClass',
+        'GetDdicFields',
       ],
-      callsWhenServed: ['GetDdicFields'],
       runs: [],
       rfc: [],
       rfcWhenAllowed: [],
@@ -5373,10 +5270,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-field-catalog.js',
       signature:
-        'read-field-catalog(objects: string[], language?: string, package?: string, transport?: string) → { stored_in: string, resources, next, counts, stored: integer, refused, class_name: string, deleted: boolean, delete_failed: string } — Reads the field catalog of tables, structures and views (offsets, domains, labels, fixed values); stores each in a session resource, returns the index.',
-      bytes: 24217,
+        'read-field-catalog(objects: string[], language?: string) → { stored_in: string, resources, next, counts, stored: integer, refused, class_name: string, deleted: boolean, delete_failed: string } — Reads the field catalog ADT leaves out of a field list — offsets, domains, labels, fixed values — of tables, structures and views; stores each in a session resource, returns the index.',
+      bytes: 24957,
       block:
-        "## read-field-catalog\n\nAnswers: what the resolved field list of a table, a structure or a database view does not state —\neach field's offset, domain, check table, internal type and lengths, conversion exit, labels and\nfixed values — added to that list.\n\nThe field list comes from `GetDdicFields` (compact: `HandlerGet` part `fields`) where it is served,\none read per object side by side with the helper class. The rest comes from `DDIF_FIELDINFO_GET`\nwith `DO_NOT_WRITE = 'X'` (so it writes nothing), a field's fixed values from a second call for that\nfield, inside a temporary class (`ZCL_TMP_RFD_<8 hex digits>`, in `$TMP` by default), deleted at the\nend, also when a step failed. An object whose list is not read gets the catalog's own facts, and one\nwhose catalog SAP refuses keeps its list; `unread` names the half that is not there, and why.\n\n- **`objects`**: the tables, structures or database views.\n- **`language`** (optional): the one-letter SAP language key of the labels and fixed value texts.\n- **`package`**, **`transport`** (optional): where the helper class is created.\n- Example: `{ objects: ['ZMY_TABLE', 'ZMY_STRUCTURE'] }`.\n\nIt returns `{ objects, class_name, deleted, delete_failed? }`: each object `{ name, object_type?,\ndescription?, unread?, fields, includes? }`, a field with the list's facts (`key`, `data_element`, `type`, `length`,\n`decimals`, `include`, `level`, `text`) and the catalog's (`position`, `offset`, `domain`,\n`check_table`, `internal_type`, `internal_length`, `output_length`, `reference`, `conversion_exit`,\n`lowercase`, `labels` short, medium, long and heading, `fixed_values` each `{ low, high?, text }`,\nor `fixed_values_unread` with the reason they were not read); or `{ name, missing, unread? }`.\n\n- URI: `mcp-abap://library/workaround/read-field-catalog.js`\n- Interface: `read-field-catalog(objects: string[], language?: string, package?: string, transport?: string) → { stored_in: string, resources, next, counts, stored: integer, refused, class_name: string, deleted: boolean, delete_failed: string } — Reads the field catalog of tables, structures and views (offsets, domains, labels, fixed values); stores each in a session resource, returns the index.`\n- What it does: Reads the field catalog of tables, structures and database views: each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values — what the resolved field list of GetDdicFields does not state — added to that list. The field list comes from GetDdicFields where it is served, read for every object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE (it writes nothing), called inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.\n- Args:\n  - `objects` (string[]): The tables, structures or database views.\n  - `language` (string, optional): The one-letter SAP language key of the labels and fixed value texts (default the logon language).\n  - `package` (string, optional): The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).\n  - `transport` (string, optional): The transport request for a package that is not local.\n- Returns: The result, JSON { objects: [{ name, object_type?, description?, fields: [{ name, key?, data_element?, type?, length?, decimals?, include?, level?, text?, position, offset, domain?, check_table?, internal_type, internal_length, output_length, reference?, conversion_exit?, lowercase?, labels?, fixed_values?, fixed_values_unread? }], includes?, unread? } or { name, missing, unread? }], class_name, deleted, delete_failed? }: per object its fields in order, the list's facts with the catalog's added (labels short, medium, long and heading; fixed values each { low, high?, text }); missing says why an object has neither; unread names the half of an object that was not read, the field list or the catalog, with why, its fields then holding the facts of the other; fixed_values_unread says why a field that has fixed values is without them; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each object's field catalog a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `class_name` (string)\n  - `deleted` (boolean)\n  - `delete_failed` (string, optional)\n- Calls: `CreateClass`, `UpdateClass`, `ActivateClass`, `RuntimeRunClass`, `DeleteClass`, `WriteResource`",
+        "## read-field-catalog\n\nAnswers: what the resolved field list of a table, a structure or a database view does not state —\neach field's offset, domain, check table, internal type and lengths, conversion exit, labels and\nfixed values — added to that list.\n\nThe field list comes from `GetDdicFields` (compact: `HandlerGet` part `fields`) where it is served,\none read per object side by side with the helper class. The rest comes from `DDIF_FIELDINFO_GET`\nwith `DO_NOT_WRITE = 'X'` (so it writes nothing), a field's fixed values from a second call for that\nfield, inside a temporary class (the server's prefix, `RFD_` and 8 hex digits), deleted at the\nend, also when a step failed. An object whose list is not read gets the catalog's own facts, and one\nwhose catalog SAP refuses keeps its list; `unread` names the half that is not there, and why.\n\n- **`objects`**: the tables, structures or database views.\n- **`language`** (optional): the one-letter SAP language key of the labels and fixed value texts.\n- Example: `{ objects: ['ZMY_TABLE', 'ZMY_STRUCTURE'] }`.\n\nIt returns `{ objects, class_name, deleted, delete_failed? }`: each object `{ name, object_type?,\ndescription?, unread?, fields, includes? }`, a field with the list's facts (`key`, `data_element`, `type`, `length`,\n`decimals`, `include`, `level`, `text`) and the catalog's (`position`, `offset`, `domain`,\n`check_table`, `internal_type`, `internal_length`, `output_length`, `reference`, `conversion_exit`,\n`lowercase`, `labels` short, medium, long and heading, `fixed_values` each `{ low, high?, text }`,\nor `fixed_values_unread` with the reason they were not read); or `{ name, missing, unread? }`.\n\n- URI: `mcp-abap://library/workaround/read-field-catalog.js`\n- Interface: `read-field-catalog(objects: string[], language?: string) → { stored_in: string, resources, next, counts, stored: integer, refused, class_name: string, deleted: boolean, delete_failed: string } — Reads the field catalog ADT leaves out of a field list — offsets, domains, labels, fixed values — of tables, structures and views; stores each in a session resource, returns the index.`\n- What it does: Reads the field catalog of tables, structures and database views: each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values — what the resolved field list of GetDdicFields does not state — added to that list. The field list comes from GetDdicFields where it is served, read for every object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE (it writes nothing), called inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.\n- Args:\n  - `objects` (string[]): The tables, structures or database views.\n  - `language` (string, optional): The one-letter SAP language key of the labels and fixed value texts (default the logon language).\n- Returns: The result, JSON { objects: [{ name, object_type?, description?, fields: [{ name, key?, data_element?, type?, length?, decimals?, include?, level?, text?, position, offset, domain?, check_table?, internal_type, internal_length, output_length, reference?, conversion_exit?, lowercase?, labels?, fixed_values?, fixed_values_unread? }], includes?, unread? } or { name, missing, unread? }], class_name, deleted, delete_failed? }: per object its fields in order, the list's facts with the catalog's added (labels short, medium, long and heading; fixed values each { low, high?, text }); missing says why an object has neither; unread names the half of an object that was not read, the field list or the catalog, with why, its fields then holding the facts of the other; fixed_values_unread says why a field that has fixed values is without them; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each object's field catalog a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `class_name` (string)\n  - `deleted` (boolean)\n  - `delete_failed` (string, optional)\n- Calls: `WriteResource`",
       run: {
         model:
           "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/read-field-catalog.js', args: { objects } })`",
@@ -5393,7 +5290,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-job-logs',
         description:
-          'Reads background jobs (SM37) with their logs; stores each in a session resource, returns the index and counts.',
+          'Reads background jobs (SM37) with their logs, which ADT does not serve; stores each in a session resource, returns the index and counts.',
         input: {
           types: ['object'],
           properties: [
@@ -5450,31 +5347,15 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                   'The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).',
               },
             },
-            {
-              name: 'package',
-              schema: {
-                types: ['string'],
-                description:
-                  'The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).',
-              },
-            },
-            {
-              name: 'transport',
-              schema: {
-                types: ['string'],
-                description:
-                  'The transport request for a package that is not local.',
-              },
-            },
           ],
           anyOf: [{ required: ['jobs'] }, { required: ['name'] }],
           description:
-            "Reads background jobs (SM37) and their job logs, which no tool reads: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself.",
+            "Reads background jobs (SM37) and their job logs, which ADT does not serve: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_XBP_JOB_JOBLOG_READ, each log is read with it directly, no class created. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads background jobs (SM37) and their job logs, which no tool reads: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself.",
+            "Reads background jobs (SM37) and their job logs, which ADT does not serve: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_XBP_JOB_JOBLOG_READ, each log is read with it directly, no class created. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself.",
           properties: {
             jobs: {
               type: 'array',
@@ -5511,16 +5392,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
               description:
                 'The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).',
             },
-            package: {
-              type: 'string',
-              description:
-                'The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).',
-            },
-            transport: {
-              type: 'string',
-              description:
-                'The transport request for a package that is not local.',
-            },
           },
           anyOf: [{ required: ['jobs'] }, { required: ['name'] }],
         },
@@ -5541,12 +5412,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
           description:
-            "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; a job asked for in jobs that was not found is { name, count, missing }; route is sql (no job found), sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; a job asked for in jobs that was not found is { name, count, missing }; route is sql (no job found), sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; a job asked for in jobs that was not found is { name, count, missing }; route is sql (no job found), sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; a job asked for in jobs that was not found is { name, count, missing }; route is sql (no job found), sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
           properties: {
             stored_in: { type: 'string' },
             resources: { type: 'array' },
@@ -5563,30 +5434,31 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
         },
         tags: [
-          { name: 'calls', text: 'CreateClass' },
-          { name: 'calls', text: 'UpdateClass' },
-          { name: 'calls', text: 'ActivateClass' },
-          { name: 'calls', text: 'RuntimeRunClass' },
-          { name: 'calls', text: 'DeleteClass' },
+          { name: 'calls', text: '[CreateClass]' },
+          { name: 'calls', text: '[UpdateClass]' },
+          { name: 'calls', text: '[ActivateClass]' },
+          { name: 'calls', text: '[RuntimeRunClass]' },
+          { name: 'calls', text: '[DeleteClass]' },
           { name: 'calls', text: '[GetSqlQuery]' },
           { name: 'calls', text: 'WriteResource' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_JOBLOG_READ]' },
           { name: 'kind', text: 'onprem' },
           { name: 'set', text: 'core' },
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [
-        { tool: 'CreateClass' },
-        { tool: 'UpdateClass' },
-        { tool: 'ActivateClass' },
-        { tool: 'RuntimeRunClass' },
-        { tool: 'DeleteClass' },
-        { tool: 'WriteResource' },
+      calls: [{ tool: 'WriteResource' }],
+      callsWhenServed: [
+        'CreateClass',
+        'UpdateClass',
+        'ActivateClass',
+        'RuntimeRunClass',
+        'DeleteClass',
+        'GetSqlQuery',
       ],
-      callsWhenServed: ['GetSqlQuery'],
       runs: [],
       rfc: [],
-      rfcWhenAllowed: [],
+      rfcWhenAllowed: ['BAPI_XBP_JOB_JOBLOG_READ'],
       kind: 'onprem',
       set: 'core',
       group: 'workaround',
@@ -5594,10 +5466,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-job-logs.js',
       signature:
-        'read-job-logs(jobs?: {…}[], name?, from?, to?, user?, status?, package?, transport?; give jobs, or name) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads background jobs (SM37) with their logs; stores each in a session resource, returns the index and counts.',
-      bytes: 27816,
+        'read-job-logs(jobs?: { name, count }[], name?: string, from?: string, to?: string, user?: string, status?: string; give jobs, or name) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads background jobs (SM37) with their logs, which ADT does not serve; stores each in a session resource, returns the index and counts.',
+      bytes: 30351,
       block:
-        "## read-job-logs\n\nAnswers: background jobs (SM37) and their job logs, which no tool reads.\n\nThe jobs come from the job table `TBTCO` — with the SQL read where it is served (no class is created\nwhen no job matches), else selected by the helper class itself. Each job's log is read with\n`BP_JOBLOG_READ` inside a temporary class (`ZCL_TMP_RJL_<8 hex digits>`, in `$TMP` by default), run\nonce for all the jobs and deleted at the end, also when a step failed.\n\n- **`jobs`** (optional): each `{ name, count }`, as SM37 shows them.\n- **`name`** (optional): a job name, or a pattern with `*` (a `_` or a `%` in it is itself). Give\n  `jobs` or `name`.\n- **`from`**, **`to`** (optional): the start dates, `YYYY-MM-DD`.\n- **`user`** (optional): the user who scheduled the job.\n- **`status`** (optional): the status letters to keep: `P` scheduled, `S` released, `Y` ready, `R`\n  active, `F` finished, `A` cancelled.\n- **`package`**, **`transport`** (optional): where the helper class is created.\n- Example: `{ name: 'Z_NIGHTLY*', from: '2026-12-01', status: 'A' }`.\n\nIt returns `{ jobs, route, class_name?, deleted?, delete_failed?, incomplete? }`: each job `{ name, count, status, started?,\nended?, user, client }` with `log` — each line `{ time, type, message, text }`, the message as\n`ID/number` — or `missing` with the reason its log was not read. A job asked for in `jobs` that is not\nthere is `{ name, count, missing }`.\n\n- URI: `mcp-abap://library/workaround/read-job-logs.js`\n- Interface: `read-job-logs(jobs?: {…}[], name?, from?, to?, user?, status?, package?, transport?; give jobs, or name) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads background jobs (SM37) with their logs; stores each in a session resource, returns the index and counts.`\n- What it does: Reads background jobs (SM37) and their job logs, which no tool reads: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself.\n- Args:\n  - `jobs` ({ name, count }[], optional): The jobs, each { name, count }: the job name and its job count, as SM37 shows them.\n  - `name` (string, optional): A job name, or a pattern with * for any characters (_ and % in it are themselves); every run of the matching jobs is read.\n  - `from` (string, optional): The earliest start date, YYYY-MM-DD.\n  - `to` (string, optional): The latest start date, YYYY-MM-DD.\n  - `user` (string, optional): The user who scheduled the job.\n  - `status` (string, optional): The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).\n  - `package` (string, optional): The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).\n  - `transport` (string, optional): The transport request for a package that is not local.\n- Give: jobs, or name\n- Returns: The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; a job asked for in jobs that was not found is { name, count, missing }; route is sql (no job found), sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `route` (string, optional)\n  - `class_name` (string, optional)\n  - `deleted` (boolean, optional)\n  - `delete_failed` (string, optional)\n  - `incomplete` (array, optional)\n- Calls: `CreateClass`, `UpdateClass`, `ActivateClass`, `RuntimeRunClass`, `DeleteClass`, `WriteResource`",
+        "## read-job-logs\n\nAnswers: background jobs (SM37) and their job logs, which ADT does not serve.\n\nThe jobs come from the job table `TBTCO` — with the SQL read where it is served (no class is created\nwhen no job matches), else selected by the helper class itself. Each job's log is read with\n`BAPI_XBP_JOB_JOBLOG_READ` over RFC where allowed (route `sql+rfc`, no class), else with\n`BP_JOBLOG_READ` inside a temporary class (the server's prefix, `RJL_` and 8 hex digits), run\nonce for all the jobs and deleted at the end, also when a step failed.\n\n- **`jobs`** (optional): each `{ name, count }`, as SM37 shows them.\n- **`name`** (optional): a job name, or a pattern with `*` (a `_` or a `%` in it is itself). Give\n  `jobs` or `name`.\n- **`from`**, **`to`** (optional): the start dates, `YYYY-MM-DD`.\n- **`user`** (optional): the user who scheduled the job.\n- **`status`** (optional): the status letters to keep: `P` scheduled, `S` released, `Y` ready, `R`\n  active, `F` finished, `A` cancelled.\n- Example: `{ name: 'Z_NIGHTLY*', from: '2026-12-01', status: 'A' }`.\n\nIt returns `{ jobs, route, class_name?, deleted?, delete_failed?, incomplete? }`: each job `{ name, count, status, started?,\nended?, user, client }` with `log` — each line `{ time, type, message, text }`, the message as\n`ID/number` — or `missing` with the reason its log was not read. A job asked for in `jobs` that is not\nthere is `{ name, count, missing }`.\n\n- URI: `mcp-abap://library/workaround/read-job-logs.js`\n- Interface: `read-job-logs(jobs?: { name, count }[], name?: string, from?: string, to?: string, user?: string, status?: string; give jobs, or name) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads background jobs (SM37) with their logs, which ADT does not serve; stores each in a session resource, returns the index and counts.`\n- What it does: Reads background jobs (SM37) and their job logs, which ADT does not serve: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_XBP_JOB_JOBLOG_READ, each log is read with it directly, no class created. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself.\n- Args:\n  - `jobs` ({ name, count }[], optional): The jobs, each { name, count }: the job name and its job count, as SM37 shows them.\n  - `name` (string, optional): A job name, or a pattern with * for any characters (_ and % in it are themselves); every run of the matching jobs is read.\n  - `from` (string, optional): The earliest start date, YYYY-MM-DD.\n  - `to` (string, optional): The latest start date, YYYY-MM-DD.\n  - `user` (string, optional): The user who scheduled the job.\n  - `status` (string, optional): The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).\n- Give: jobs, or name\n- Returns: The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; a job asked for in jobs that was not found is { name, count, missing }; route is sql (no job found), sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `route` (string, optional)\n  - `class_name` (string, optional)\n  - `deleted` (boolean, optional)\n  - `delete_failed` (string, optional)\n  - `incomplete` (array, optional)\n- Calls: `WriteResource`",
       run: {
         model:
           "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/read-job-logs.js', args: { jobs } })`",
@@ -5614,7 +5486,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-sapscript-texts',
         description:
-          'Reads SAPscript texts with headers and lines; stores each in a session resource, returns the index and counts.',
+          'Reads SAPscript texts, which ADT does not serve, with headers and lines; stores each in a session resource, returns the index and counts.',
         input: {
           types: ['object'],
           properties: [
@@ -5636,31 +5508,15 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                   'The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language).',
               },
             },
-            {
-              name: 'package',
-              schema: {
-                types: ['string'],
-                description:
-                  'The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).',
-              },
-            },
-            {
-              name: 'transport',
-              schema: {
-                types: ['string'],
-                description:
-                  'The transport request for a package that is not local.',
-              },
-            },
           ],
           required: ['texts'],
           description:
-            "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which no tool reads: each text's header and lines with READ_TEXT, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself.",
+            "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve: each text's header and lines with READ_TEXT, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows RFC_READ_TEXT, the lines are read with it directly, no class created (no title or change then). A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which no tool reads: each text's header and lines with READ_TEXT, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself.",
+            "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve: each text's header and lines with READ_TEXT, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows RFC_READ_TEXT, the lines are read with it directly, no class created (no title or change then). A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself.",
           properties: {
             texts: {
               type: 'array',
@@ -5677,16 +5533,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
               description:
                 'The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language).',
             },
-            package: {
-              type: 'string',
-              description:
-                'The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).',
-            },
-            transport: {
-              type: 'string',
-              description:
-                'The transport request for a package that is not local.',
-            },
           },
           required: ['texts'],
         },
@@ -5707,12 +5553,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
           description:
-            "The result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read (no such text, or none among the headers served); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "The result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read (no such text, or none among the headers served); route is rfc, sql, sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read (no such text, or none among the headers served); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "The result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read (no such text, or none among the headers served); route is rfc, sql, sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
           properties: {
             stored_in: { type: 'string' },
             resources: { type: 'array' },
@@ -5729,30 +5575,31 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
         },
         tags: [
-          { name: 'calls', text: 'CreateClass' },
-          { name: 'calls', text: 'UpdateClass' },
-          { name: 'calls', text: 'ActivateClass' },
-          { name: 'calls', text: 'RuntimeRunClass' },
-          { name: 'calls', text: 'DeleteClass' },
+          { name: 'calls', text: '[CreateClass]' },
+          { name: 'calls', text: '[UpdateClass]' },
+          { name: 'calls', text: '[ActivateClass]' },
+          { name: 'calls', text: '[RuntimeRunClass]' },
+          { name: 'calls', text: '[DeleteClass]' },
           { name: 'calls', text: '[GetSqlQuery]' },
           { name: 'calls', text: 'WriteResource' },
+          { name: 'rfc', text: '[RFC_READ_TEXT]' },
           { name: 'kind', text: 'onprem' },
           { name: 'set', text: 'core' },
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [
-        { tool: 'CreateClass' },
-        { tool: 'UpdateClass' },
-        { tool: 'ActivateClass' },
-        { tool: 'RuntimeRunClass' },
-        { tool: 'DeleteClass' },
-        { tool: 'WriteResource' },
+      calls: [{ tool: 'WriteResource' }],
+      callsWhenServed: [
+        'CreateClass',
+        'UpdateClass',
+        'ActivateClass',
+        'RuntimeRunClass',
+        'DeleteClass',
+        'GetSqlQuery',
       ],
-      callsWhenServed: ['GetSqlQuery'],
       runs: [],
       rfc: [],
-      rfcWhenAllowed: [],
+      rfcWhenAllowed: ['RFC_READ_TEXT'],
       kind: 'onprem',
       set: 'core',
       group: 'workaround',
@@ -5760,10 +5607,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-sapscript-texts.js',
       signature:
-        'read-sapscript-texts(texts: { object, name, id, language? }[], package?: string, transport?: string) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads SAPscript texts with headers and lines; stores each in a session resource, returns the index and counts.',
-      bytes: 25689,
+        'read-sapscript-texts(texts: { object, name, id, language? }[]) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads SAPscript texts, which ADT does not serve, with headers and lines; stores each in a session resource, returns the index and counts.',
+      bytes: 28752,
       block:
-        "## read-sapscript-texts\n\nAnswers: SAPscript texts — standard texts (SO10) and the long texts of documents and master data —\nwhich no tool reads: their lines are stored compressed.\n\nEach text is read with `READ_TEXT`, its header too, inside a temporary class\n(`ZCL_TMP_RST_<8 hex digits>`, in `$TMP` by default), deleted at the end, also when a step failed. A\ntext named with a `*` pattern, or without its language, is first looked up in the text headers\n(`STXH`) with the SQL read where it is served (no class is created when none matches), else by the\nhelper class itself.\n\n- **`texts`**: each `{ object, name, id, language? }` — the text object (`TEXT` for a standard\n  text), the text name (a `*` pattern finds every matching one; a `_` or a `%` in it is itself), the text ID (`ST` for a standard\n  text) and a one-letter SAP language key (absent: every language).\n- **`package`**, **`transport`** (optional): where the helper class is created.\n- Example: `{ texts: [{ object: 'TEXT', name: 'ZMY_TEXT*', id: 'ST', language: 'E' }] }`.\n\nIt returns `{ texts, route, class_name?, deleted?, delete_failed?, incomplete? }`: each text `{ object, name, id, language,\ntitle?, changed_by?, changed_on?, lines }`, each line its paragraph format (two characters) and its\ntext; or, for a text asked for by its full key, `{ …, missing }`.\n\n- URI: `mcp-abap://library/workaround/read-sapscript-texts.js`\n- Interface: `read-sapscript-texts(texts: { object, name, id, language? }[], package?: string, transport?: string) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads SAPscript texts with headers and lines; stores each in a session resource, returns the index and counts.`\n- What it does: Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which no tool reads: each text's header and lines with READ_TEXT, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself.\n- Args:\n  - `texts` ({ object, name, id, language? }[]): The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language).\n  - `package` (string, optional): The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).\n  - `transport` (string, optional): The transport request for a package that is not local.\n- Returns: The result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read (no such text, or none among the headers served); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `route` (string, optional)\n  - `class_name` (string, optional)\n  - `deleted` (boolean, optional)\n  - `delete_failed` (string, optional)\n  - `incomplete` (array, optional)\n- Calls: `CreateClass`, `UpdateClass`, `ActivateClass`, `RuntimeRunClass`, `DeleteClass`, `WriteResource`",
+        "## read-sapscript-texts\n\nAnswers: SAPscript texts — standard texts (SO10) and the long texts of documents and master data —\nwhich ADT does not serve: their lines are stored compressed.\n\nEach text's lines are read with `RFC_READ_TEXT` over RFC where allowed (route `rfc` or `sql+rfc`,\nno class; no title or change then), else with `READ_TEXT`, its header too, inside a temporary class\n(the server's prefix, `RST_` and 8 hex digits), deleted at the end, also when a step failed. A\ntext named with a `*` pattern, or without its language, is first looked up in the text headers\n(`STXH`) with the SQL read where it is served (no class is created when none matches), else by the\nhelper class itself.\n\n- **`texts`**: each `{ object, name, id, language? }` — the text object (`TEXT` for a standard\n  text), the text name (a `*` pattern finds every matching one; a `_` or a `%` in it is itself), the text ID (`ST` for a standard\n  text) and a one-letter SAP language key (absent: every language).\n- Example: `{ texts: [{ object: 'TEXT', name: 'ZMY_TEXT*', id: 'ST', language: 'E' }] }`.\n\nIt returns `{ texts, route, class_name?, deleted?, delete_failed?, incomplete? }`: each text `{ object, name, id, language,\ntitle?, changed_by?, changed_on?, lines }`, each line its paragraph format (two characters) and its\ntext; or, for a text asked for by its full key, `{ …, missing }`.\n\n- URI: `mcp-abap://library/workaround/read-sapscript-texts.js`\n- Interface: `read-sapscript-texts(texts: { object, name, id, language? }[]) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads SAPscript texts, which ADT does not serve, with headers and lines; stores each in a session resource, returns the index and counts.`\n- What it does: Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve: each text's header and lines with READ_TEXT, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows RFC_READ_TEXT, the lines are read with it directly, no class created (no title or change then). A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself.\n- Args:\n  - `texts` ({ object, name, id, language? }[]): The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language).\n- Returns: The result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read (no such text, or none among the headers served); route is rfc, sql, sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `route` (string, optional)\n  - `class_name` (string, optional)\n  - `deleted` (boolean, optional)\n  - `delete_failed` (string, optional)\n  - `incomplete` (array, optional)\n- Calls: `WriteResource`",
       run: {
         model:
           "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/read-sapscript-texts.js', args: { texts } })`",
@@ -5780,7 +5627,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-transport-keys',
         description:
-          'Reads the table keys (E071K) of transport requests and tasks; stores them in session resources, returns the index and counts.',
+          'Reads the table keys (E071K) of transport requests and tasks, which ADT does not serve; stores them in session resources, returns the index and counts.',
         input: {
           types: ['object'],
           properties: [
@@ -5792,46 +5639,20 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                 description: 'The transport requests or tasks.',
               },
             },
-            {
-              name: 'package',
-              schema: {
-                types: ['string'],
-                description:
-                  'The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).',
-              },
-            },
-            {
-              name: 'transport',
-              schema: {
-                types: ['string'],
-                description:
-                  'The transport request for a package that is not local.',
-              },
-            },
           ],
           required: ['requests'],
           description:
-            'Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which no tool reads — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.',
+            'Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which ADT does not serve — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.',
         },
         inputSource: {
           type: 'object',
           description:
-            'Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which no tool reads — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.',
+            'Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which ADT does not serve — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.',
           properties: {
             requests: {
               type: 'array',
               items: { type: 'string' },
               description: 'The transport requests or tasks.',
-            },
-            package: {
-              type: 'string',
-              description:
-                'The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).',
-            },
-            transport: {
-              type: 'string',
-              description:
-                'The transport request for a package that is not local.',
             },
           },
           required: ['requests'],
@@ -5875,11 +5696,11 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
         },
         tags: [
-          { name: 'calls', text: 'CreateClass' },
-          { name: 'calls', text: 'UpdateClass' },
-          { name: 'calls', text: 'ActivateClass' },
-          { name: 'calls', text: 'RuntimeRunClass' },
-          { name: 'calls', text: 'DeleteClass' },
+          { name: 'calls', text: '[CreateClass]' },
+          { name: 'calls', text: '[UpdateClass]' },
+          { name: 'calls', text: '[ActivateClass]' },
+          { name: 'calls', text: '[RuntimeRunClass]' },
+          { name: 'calls', text: '[DeleteClass]' },
           { name: 'calls', text: '[GetSqlQuery]' },
           { name: 'calls', text: 'WriteResource' },
           { name: 'kind', text: 'onprem' },
@@ -5887,15 +5708,15 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [
-        { tool: 'CreateClass' },
-        { tool: 'UpdateClass' },
-        { tool: 'ActivateClass' },
-        { tool: 'RuntimeRunClass' },
-        { tool: 'DeleteClass' },
-        { tool: 'WriteResource' },
+      calls: [{ tool: 'WriteResource' }],
+      callsWhenServed: [
+        'CreateClass',
+        'UpdateClass',
+        'ActivateClass',
+        'RuntimeRunClass',
+        'DeleteClass',
+        'GetSqlQuery',
       ],
-      callsWhenServed: ['GetSqlQuery'],
       runs: [],
       rfc: [],
       rfcWhenAllowed: [],
@@ -5906,10 +5727,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-transport-keys.js',
       signature:
-        'read-transport-keys(requests: string[], package?: string, transport?: string) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the table keys (E071K) of transport requests and tasks; stores them in session resources, returns the index and counts.',
-      bytes: 22674,
+        'read-transport-keys(requests: string[]) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the table keys (E071K) of transport requests and tasks, which ADT does not serve; stores them in session resources, returns the index and counts.',
+      bytes: 23445,
       block:
-        "## read-transport-keys\n\nAnswers: the table keys of transport requests (`E071K`) — which entries of a table, a view or a\ncustomizing object a request carries — which no tool reads: the transport tools name such an entry,\nnever its keys. A request is read with its tasks.\n\nWith the SQL read served it reads the request tables (`E070`, `E071K`; both reads side by side) and\ncreates nothing. Without it, the same two SELECTs run inside a temporary class\n(`ZCL_TMP_RTK_<8 hex digits>`, in `$TMP` by default), deleted at the end, also when a step failed.\n\n- **`requests`**: the transport requests or tasks.\n- **`package`**, **`transport`** (optional): where the helper class is created, when one is needed.\n- Example: `{ requests: ['<request>'] }`.\n\nIt returns `{ requests, route, class_name?, deleted?, delete_failed?, incomplete? }`: each request as\nasked, `{ request, keys, incomplete? }` (`incomplete`: not all of its keys may be\nthere, or the request itself was not among the rows read),\neach key `{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }`\n(`task` names the task it sits in, `key` is the table key, `*` a generic one), or\n`{ request, missing }` where it is not in the system.\n\n- URI: `mcp-abap://library/workaround/read-transport-keys.js`\n- Interface: `read-transport-keys(requests: string[], package?: string, transport?: string) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the table keys (E071K) of transport requests and tasks; stores them in session resources, returns the index and counts.`\n- What it does: Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which no tool reads — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.\n- Args:\n  - `requests` (string[]): The transport requests or tasks.\n  - `package` (string, optional): The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).\n  - `transport` (string, optional): The transport request for a package that is not local.\n- Returns: The result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }], incomplete? } or { request, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; incomplete says that not all of its keys may be there, or that the request itself was not among the rows served; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `route` (string, optional)\n  - `class_name` (string, optional)\n  - `deleted` (boolean, optional)\n  - `delete_failed` (string, optional)\n  - `incomplete` (array, optional)\n- Calls: `CreateClass`, `UpdateClass`, `ActivateClass`, `RuntimeRunClass`, `DeleteClass`, `WriteResource`",
+        "## read-transport-keys\n\nAnswers: the table keys of transport requests (`E071K`) — which entries of a table, a view or a\ncustomizing object a request carries — which ADT does not serve: the transport tools name such an entry,\nnever its keys. A request is read with its tasks.\n\nWith the SQL read served it reads the request tables (`E070`, `E071K`; both reads side by side) and\ncreates nothing. Without it, the same two SELECTs run inside a temporary class\n(the server's prefix, `RTK_` and 8 hex digits), deleted at the end, also when a step failed.\n\n- **`requests`**: the transport requests or tasks.\n- Example: `{ requests: ['<request>'] }`.\n\nIt returns `{ requests, route, class_name?, deleted?, delete_failed?, incomplete? }`: each request as\nasked, `{ request, keys, incomplete? }` (`incomplete`: not all of its keys may be\nthere, or the request itself was not among the rows read),\neach key `{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }`\n(`task` names the task it sits in, `key` is the table key, `*` a generic one), or\n`{ request, missing }` where it is not in the system.\n\n- URI: `mcp-abap://library/workaround/read-transport-keys.js`\n- Interface: `read-transport-keys(requests: string[]) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the table keys (E071K) of transport requests and tasks, which ADT does not serve; stores them in session resources, returns the index and counts.`\n- What it does: Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which ADT does not serve — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.\n- Args:\n  - `requests` (string[]): The transport requests or tasks.\n- Returns: The result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }], incomplete? } or { request, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; incomplete says that not all of its keys may be there, or that the request itself was not among the rows served; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `route` (string, optional)\n  - `class_name` (string, optional)\n  - `deleted` (boolean, optional)\n  - `delete_failed` (string, optional)\n  - `incomplete` (array, optional)\n- Calls: `WriteResource`",
       run: {
         model:
           "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/read-transport-keys.js', args: { requests } })`",
@@ -5926,7 +5747,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-version-history',
         description:
-          "Reads an object's version history from SAP's version directory and, on request, one version's code; stores it in session resources, returns the index.",
+          "Reads the version history ADT does not serve from SAP's version directory and, on request, one version's code; stores it in session resources, returns the index.",
         input: {
           types: ['object'],
           properties: [
@@ -5954,31 +5775,15 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                   "A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD.",
               },
             },
-            {
-              name: 'package',
-              schema: {
-                types: ['string'],
-                description:
-                  'The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).',
-              },
-            },
-            {
-              name: 'transport',
-              schema: {
-                types: ['string'],
-                description:
-                  'The transport request for a package that is not local.',
-              },
-            },
           ],
           required: ['name', 'type'],
           description:
-            "Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): SVRS_GET_VERSION_DIRECTORY_46 lists the versions and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. No tool runs a function module, so all of it runs inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The executable form of the version-history workaround.",
+            "Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): the version directory lists the versions (SVRS_GET_VERSION_DIRECTORY_46 in the helper class) and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. The version directory is read with the SQL read where the server serves it (VRSD), and a program include's version over the run's RFC destination with SVRS_GET_VERSION_REPS_40 where allowed: then no class is created. Everything else runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The executable form of the version-history workaround.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): SVRS_GET_VERSION_DIRECTORY_46 lists the versions and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. No tool runs a function module, so all of it runs inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The executable form of the version-history workaround.",
+            "Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): the version directory lists the versions (SVRS_GET_VERSION_DIRECTORY_46 in the helper class) and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. The version directory is read with the SQL read where the server serves it (VRSD), and a program include's version over the run's RFC destination with SVRS_GET_VERSION_REPS_40 where allowed: then no class is created. Everything else runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The executable form of the version-history workaround.",
           properties: {
             name: {
               type: 'string',
@@ -5995,16 +5800,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
               description:
                 "A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD.",
             },
-            package: {
-              type: 'string',
-              description:
-                'The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).',
-            },
-            transport: {
-              type: 'string',
-              description:
-                'The transport request for a package that is not local.',
-            },
           },
           required: ['name', 'type'],
         },
@@ -6019,6 +5814,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             { name: 'refused', schema: { types: ['array'] } },
             { name: 'name', schema: { types: ['string'] } },
             { name: 'type', schema: { types: ['string'] } },
+            { name: 'route', schema: { types: ['string'] } },
             { name: 'class_name', schema: { types: ['string'] } },
             { name: 'deleted', schema: { types: ['boolean'] } },
             { name: 'delete_failed', schema: { types: ['string'] } },
@@ -6032,16 +5828,15 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             'stored',
             'name',
             'type',
-            'class_name',
-            'deleted',
+            'route',
           ],
           description:
-            "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; route is sql, sql+rfc or helper-class; class_name is the helper class, where one was made, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; route is sql, sql+rfc or helper-class; class_name is the helper class, where one was made, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
           properties: {
             stored_in: { type: 'string' },
             resources: { type: 'array' },
@@ -6051,6 +5846,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             refused: { type: 'array' },
             name: { type: 'string' },
             type: { type: 'string' },
+            route: { type: 'string' },
             class_name: { type: 'string' },
             deleted: { type: 'boolean' },
             delete_failed: { type: 'string' },
@@ -6064,34 +5860,35 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             'stored',
             'name',
             'type',
-            'class_name',
-            'deleted',
+            'route',
           ],
         },
         tags: [
-          { name: 'calls', text: 'CreateClass' },
-          { name: 'calls', text: 'UpdateClass' },
-          { name: 'calls', text: 'ActivateClass' },
-          { name: 'calls', text: 'RuntimeRunClass' },
-          { name: 'calls', text: 'DeleteClass' },
+          { name: 'calls', text: '[CreateClass]' },
+          { name: 'calls', text: '[UpdateClass]' },
+          { name: 'calls', text: '[ActivateClass]' },
+          { name: 'calls', text: '[RuntimeRunClass]' },
+          { name: 'calls', text: '[DeleteClass]' },
+          { name: 'calls', text: '[GetSqlQuery]' },
           { name: 'calls', text: 'WriteResource' },
+          { name: 'rfc', text: '[SVRS_GET_VERSION_REPS_40]' },
           { name: 'kind', text: 'onprem' },
           { name: 'set', text: 'core' },
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [
-        { tool: 'CreateClass' },
-        { tool: 'UpdateClass' },
-        { tool: 'ActivateClass' },
-        { tool: 'RuntimeRunClass' },
-        { tool: 'DeleteClass' },
-        { tool: 'WriteResource' },
+      calls: [{ tool: 'WriteResource' }],
+      callsWhenServed: [
+        'CreateClass',
+        'UpdateClass',
+        'ActivateClass',
+        'RuntimeRunClass',
+        'DeleteClass',
+        'GetSqlQuery',
       ],
-      callsWhenServed: [],
       runs: [],
       rfc: [],
-      rfcWhenAllowed: [],
+      rfcWhenAllowed: ['SVRS_GET_VERSION_REPS_40'],
       kind: 'onprem',
       set: 'core',
       group: 'workaround',
@@ -6099,10 +5896,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-version-history.js',
       signature:
-        "read-version-history(name: string, type: string, version?: integer|string, package?: string, transport?: string) → { stored_in: string, resources, next, counts, stored: integer, refused, name: string, type: string, class_name: string, deleted: boolean, delete_failed: string, note: string } — Reads an object's version history from SAP's version directory and, on request, one version's code; stores it in session resources, returns the index.",
-      bytes: 46113,
+        "read-version-history(name: string, type: string, version?: integer|string) → { stored_in: string, resources, next, counts, stored: integer, refused, name: string, type: string, route: string, class_name: string, deleted: boolean, delete_failed: string, note: string } — Reads the version history ADT does not serve from SAP's version directory and, on request, one version's code; stores it in session resources, returns the index.",
+      bytes: 50200,
       block:
-        "## read-version-history\n\nAnswers: the version history ADT does not serve — a package, a view, a table, a message class,\nan enhancement implementation, a data element or a domain where the version tools list none — as the version directory lists it, and,\nfor a program include or an enhancement implementation, one version's code, and for a data element\nor a domain, one version's definition as text. Use it when the version tools refuse the object type\nor list versions whose content SAP refuses (a data element's or a domain's).\n\nNo tool runs a function module, so all of it runs inside a temporary class\n(`ZCL_TMP_RVH_<8 hex digits>`, in `$TMP` by default) implementing `if_oo_adt_classrun`: it creates\nthe class, activates it, runs it, takes the result from its console output, and deletes the class\nat the end, also when a step failed — an error then says whether the class was deleted, and names\nit when it was not. The class runs as your user. Its `main`:\n\n- lists the versions with `SVRS_GET_VERSION_DIRECTORY_46` (0 the active one);\n- reads one version of a program include (`REPS`) with `SVRS_GET_REPS_FROM_OBJECT`;\n- reads one version of an enhancement implementation (`ENHO`), the active one or an older one, the\n  way SAP's own version compare does: `CL_ENH_FACTORY=>GET_ENHANCEMENT` with that `versno`, then\n  `GET_DATA`. A class enhancement gives its `E` include (declarations and hooks), built from that\n  version's data by `CL_ENH_TOOL_CLASS=>GET_ENHINCINX_AND_EINCLUDE`, which writes nothing; its\n  `EIMP` include (method bodies); and a summary of what it adds. A hook implementation gives each\n  implementation's spot, position and source. A BAdI implementation gives its spot and each\n  implementation: BAdI definition, implementing class, `active` and `is_default`, filter values. An\n  interface enhancement gives its added attributes, methods with their parameters, and events. A\n  function group enhancement gives each function module with the parameters it adds, by kind\n  (`importing`, `exporting`, `changing`, `tables`). A Web Dynpro enhancement gives its controllers\n  with their new code (`code_body`, line by line) and its views. These rows are read field by field\n  (RTTI): every component that is set, a table as its row count (`<name>_count`). Any other tool (a\n  Web Dynpro configuration enhancement) is named, with a plain statement that the script does not\n  read its content yet;\n- reads one version of a data element (`DTED`) with `SVRS_GET_VERSION_DTED_40` and of a domain\n  (`DOMD`) with `SVRS_GET_VERSION_DOMD_40` — version `0` the active one, read from the dictionary —\n  and writes each row of the tables they fill (`DD04V`, `DD04TV`; `DD01V`, `DD01TV`, `DD07V`,\n  `DD07TV`) field by field. Neither writes anything.\n\n- **`name`**: the object's name as the version directory keeps it; an enhancement implementation by\n  its own name.\n- **`type`**: the version object type: `DTED` data element, `DOMD` domain, `DEVC` package, `VIED`\n  view, `TABD` table, `MSAD` message class, `MESS` message, `ENHO` enhancement implementation,\n  `REPS` program or include source. `DTEL`, `DOMA`, `VIEW`, `TABL` and `MSAG` are taken for theirs.\n- **`version`** (optional): read that version too (`0` or `'active'`: the active one): its code for\n  `REPS` and `ENHO`, its definition for `DTED` and `DOMD`; refused for any other type.\n- **`package`**, **`transport`** (optional): where the helper class is created, as for\n  `read-class-enhancement`.\n- Example: `{ name: 'ZMY_CLASS_ENHANCEMENT', type: 'ENHO', version: 1 }`, or\n  `{ name: 'ZMY_DOMAIN', type: 'DOMA', version: 'active' }`.\n\nIt returns `{ name, type, versions, note?, code?, enhancement?, definition?, class_name, deleted,\ndelete_failed? }`:\n\n- `versions`: each version's number, request, author, date and time. Where the version directory lists\n  none, it is an empty list and a `note` that says so, not an error; a `version` asked for is read also\n  then, and answered with its content or why it is missing.\n- `code`: a program include's lines, a class enhancement's `E` and `EIMP` includes\n  (`{ include, version, lines }`, or `missing` with the reason), or a hook implementation's\n  implementations (`{ hook, spot, position, version, lines }`).\n- `enhancement`: the enhancement's tool; for a class enhancement, its summary (`class`,\n  `attributes`, `pre_methods`, `post_methods`, `overwrite_methods`, `new_methods`, and the counts of\n  `types`, `events` and `interfaces`); for a hook implementation, the object it enhances and its\n  program; for a BAdI implementation `spot` and `implementations` (each with `filter_values`); for\n  an interface enhancement `interface`, `attributes`, `methods` (each with `parameters`), `events`;\n  for a function group enhancement `function_group` and `functions` (each with its parameters by\n  kind); for a Web Dynpro enhancement `component`, `controllers` (each with `code`) and `views`;\n  `missing` with SAP's words when the version cannot be read.\n- `definition`: a data element's or a domain's version as lines of text (`{ version, lines }`). A\n  data element: its domain, type, length, decimals and output length, the flags that are set\n  (conversion exit, value table, parameter ID, search help, change document, original language),\n  who changed it last, then its texts per language (description and the short, medium, long and\n  heading labels, each with its length). A domain: its type, length, decimals and output length,\n  conversion exit, value table and other set flags, who changed it last, its description per\n  language, then its fixed values (a value or an interval, each with its texts per language).\n  `{ version, missing }` says why there is none: SAP keeps no such version (`no such version`), the\n  object has no active form (`no active version`, a deleted object), or SAP stored the version\n  empty.\n\n- URI: `mcp-abap://library/workaround/read-version-history.js`\n- Interface: `read-version-history(name: string, type: string, version?: integer|string, package?: string, transport?: string) → { stored_in: string, resources, next, counts, stored: integer, refused, name: string, type: string, class_name: string, deleted: boolean, delete_failed: string, note: string } — Reads an object's version history from SAP's version directory and, on request, one version's code; stores it in session resources, returns the index.`\n- What it does: Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): SVRS_GET_VERSION_DIRECTORY_46 lists the versions and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. No tool runs a function module, so all of it runs inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The executable form of the version-history workaround.\n- Args:\n  - `name` (string): The object's name as the version directory (VRSD) keeps it: a program include padded with = as SAP pads it, a class enhancement by its own name.\n  - `type` (string): The version object type (VRSD-OBJTYPE): DTED data element, DOMD domain, DEVC package, VIED view, TABD table, MSAD message class, MESS message, ENHO enhancement implementation, REPS program or include source; DTEL, DOMA, VIEW, TABL and MSAG are taken for theirs.\n  - `version` (integer|string, optional): A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD.\n  - `package` (string, optional): The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).\n  - `transport` (string, optional): The transport request for a package that is not local.\n- Returns: The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `name` (string)\n  - `type` (string)\n  - `class_name` (string)\n  - `deleted` (boolean)\n  - `delete_failed` (string, optional)\n  - `note` (string, optional)\n- Calls: `CreateClass`, `UpdateClass`, `ActivateClass`, `RuntimeRunClass`, `DeleteClass`, `WriteResource`",
+        "## read-version-history\n\nAnswers: the version history ADT does not serve — a package, a view, a table, a message class,\nan enhancement implementation, a data element or a domain where the version tools list none — as the version directory lists it, and,\nfor a program include or an enhancement implementation, one version's code, and for a data element\nor a domain, one version's definition as text. Use it when the version tools refuse the object type\nor list versions whose content SAP refuses (a data element's or a domain's).\n\nThe version directory (`VRSD`) is read with the SQL read where it is served, and one version of a\nprogram include over RFC with `SVRS_GET_VERSION_REPS_40` where allowed: then no class is created\n(route `sql` or `sql+rfc`). Everything else runs inside a temporary class\n(the server's prefix, `RVH_` and 8 hex digits) implementing `if_oo_adt_classrun`: it creates\nthe class, activates it, runs it, takes the result from its console output, and deletes the class\nat the end, also when a step failed — an error then says whether the class was deleted, and names\nit when it was not. The class runs as your user. Its `main`:\n\n- lists the versions with `SVRS_GET_VERSION_DIRECTORY_46` (0 the active one);\n- reads one version of a program include (`REPS`) with `SVRS_GET_REPS_FROM_OBJECT`;\n- reads one version of an enhancement implementation (`ENHO`), the active one or an older one, the\n  way SAP's own version compare does: `CL_ENH_FACTORY=>GET_ENHANCEMENT` with that `versno`, then\n  `GET_DATA`. A class enhancement gives its `E` include (declarations and hooks), built from that\n  version's data by `CL_ENH_TOOL_CLASS=>GET_ENHINCINX_AND_EINCLUDE`, which writes nothing; its\n  `EIMP` include (method bodies); and a summary of what it adds. A hook implementation gives each\n  implementation's spot, position and source. A BAdI implementation gives its spot and each\n  implementation: BAdI definition, implementing class, `active` and `is_default`, filter values. An\n  interface enhancement gives its added attributes, methods with their parameters, and events. A\n  function group enhancement gives each function module with the parameters it adds, by kind\n  (`importing`, `exporting`, `changing`, `tables`). A Web Dynpro enhancement gives its controllers\n  with their new code (`code_body`, line by line) and its views. These rows are read field by field\n  (RTTI): every component that is set, a table as its row count (`<name>_count`). Any other tool (a\n  Web Dynpro configuration enhancement) is named, with a plain statement that the script does not\n  read its content yet;\n- reads one version of a data element (`DTED`) with `SVRS_GET_VERSION_DTED_40` and of a domain\n  (`DOMD`) with `SVRS_GET_VERSION_DOMD_40` — version `0` the active one, read from the dictionary —\n  and writes each row of the tables they fill (`DD04V`, `DD04TV`; `DD01V`, `DD01TV`, `DD07V`,\n  `DD07TV`) field by field. Neither writes anything.\n\n- **`name`**: the object's name as the version directory keeps it; an enhancement implementation by\n  its own name.\n- **`type`**: the version object type: `DTED` data element, `DOMD` domain, `DEVC` package, `VIED`\n  view, `TABD` table, `MSAD` message class, `MESS` message, `ENHO` enhancement implementation,\n  `REPS` program or include source. `DTEL`, `DOMA`, `VIEW`, `TABL` and `MSAG` are taken for theirs.\n- **`version`** (optional): read that version too (`0` or `'active'`: the active one): its code for\n  `REPS` and `ENHO`, its definition for `DTED` and `DOMD`; refused for any other type.\n- Example: `{ name: 'ZMY_CLASS_ENHANCEMENT', type: 'ENHO', version: 1 }`, or\n  `{ name: 'ZMY_DOMAIN', type: 'DOMA', version: 'active' }`.\n\nIt returns `{ name, type, versions, note?, code?, enhancement?, definition?, route, class_name?,\ndeleted?, delete_failed? }` (`route` `sql`, `sql+rfc` or `helper-class`):\n\n- `versions`: each version's number, request, author, date and time. Where the version directory lists\n  none, it is an empty list and a `note` that says so, not an error; a `version` asked for is read also\n  then, and answered with its content or why it is missing.\n- `code`: a program include's lines, a class enhancement's `E` and `EIMP` includes\n  (`{ include, version, lines }`, or `missing` with the reason), or a hook implementation's\n  implementations (`{ hook, spot, position, version, lines }`).\n- `enhancement`: the enhancement's tool; for a class enhancement, its summary (`class`,\n  `attributes`, `pre_methods`, `post_methods`, `overwrite_methods`, `new_methods`, and the counts of\n  `types`, `events` and `interfaces`); for a hook implementation, the object it enhances and its\n  program; for a BAdI implementation `spot` and `implementations` (each with `filter_values`); for\n  an interface enhancement `interface`, `attributes`, `methods` (each with `parameters`), `events`;\n  for a function group enhancement `function_group` and `functions` (each with its parameters by\n  kind); for a Web Dynpro enhancement `component`, `controllers` (each with `code`) and `views`;\n  `missing` with SAP's words when the version cannot be read.\n- `definition`: a data element's or a domain's version as lines of text (`{ version, lines }`). A\n  data element: its domain, type, length, decimals and output length, the flags that are set\n  (conversion exit, value table, parameter ID, search help, change document, original language),\n  who changed it last, then its texts per language (description and the short, medium, long and\n  heading labels, each with its length). A domain: its type, length, decimals and output length,\n  conversion exit, value table and other set flags, who changed it last, its description per\n  language, then its fixed values (a value or an interval, each with its texts per language).\n  `{ version, missing }` says why there is none: SAP keeps no such version (`no such version`), the\n  object has no active form (`no active version`, a deleted object), or SAP stored the version\n  empty.\n\n- URI: `mcp-abap://library/workaround/read-version-history.js`\n- Interface: `read-version-history(name: string, type: string, version?: integer|string) → { stored_in: string, resources, next, counts, stored: integer, refused, name: string, type: string, route: string, class_name: string, deleted: boolean, delete_failed: string, note: string } — Reads the version history ADT does not serve from SAP's version directory and, on request, one version's code; stores it in session resources, returns the index.`\n- What it does: Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): the version directory lists the versions (SVRS_GET_VERSION_DIRECTORY_46 in the helper class) and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. The version directory is read with the SQL read where the server serves it (VRSD), and a program include's version over the run's RFC destination with SVRS_GET_VERSION_REPS_40 where allowed: then no class is created. Everything else runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The executable form of the version-history workaround.\n- Args:\n  - `name` (string): The object's name as the version directory (VRSD) keeps it: a program include padded with = as SAP pads it, a class enhancement by its own name.\n  - `type` (string): The version object type (VRSD-OBJTYPE): DTED data element, DOMD domain, DEVC package, VIED view, TABD table, MSAD message class, MESS message, ENHO enhancement implementation, REPS program or include source; DTEL, DOMA, VIEW, TABL and MSAG are taken for theirs.\n  - `version` (integer|string, optional): A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD.\n- Returns: The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; route is sql, sql+rfc or helper-class; class_name is the helper class, where one was made, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `name` (string)\n  - `type` (string)\n  - `route` (string)\n  - `class_name` (string, optional)\n  - `deleted` (boolean, optional)\n  - `delete_failed` (string, optional)\n  - `note` (string, optional)\n- Calls: `WriteResource`",
       run: {
         model:
           "- Run: `RunScript({ script_uri: 'mcp-abap://library/workaround/read-version-history.js', args: { name, type } })`",
@@ -6119,7 +5916,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-application-logs',
         description:
-          'Reads application logs (SLG1) with messages; stores each in a session resource, returns the index and counts.',
+          'Reads application logs (SLG1), which ADT does not serve, with their messages; stores each in a session resource, returns the index and counts.',
         input: {
           types: ['object'],
           properties: [
@@ -6181,31 +5978,15 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                   'The one-letter SAP language key of the message texts (default the logon language).',
               },
             },
-            {
-              name: 'package',
-              schema: {
-                types: ['string'],
-                description:
-                  'The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).',
-              },
-            },
-            {
-              name: 'transport',
-              schema: {
-                types: ['string'],
-                description:
-                  'The transport request for a package that is not local.',
-              },
-            },
           ],
           anyOf: [{ required: ['lognumbers'] }, { required: ['object'] }],
           description:
-            'Reads application logs (SLG1), which no tool reads: the log headers from the log table BALHDR, by log object, subobject, external number (a * pattern), date and user, or by log number; then all their messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole list, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The headers are read with the SQL read where the server serves it (no class is created when no log matches), else by the helper class itself.',
+            "Reads application logs (SLG1), which ADT does not serve: the log headers from the log table BALHDR, by log object, subobject, external number (a * pattern), date and user, or by log number; then all their messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole list, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_APPLICATIONLOG_GETDETAIL, the messages are read with it directly, no class created. The headers are read with the SQL read where the server serves it (no class is created when no log matches), else by the helper class itself.",
         },
         inputSource: {
           type: 'object',
           description:
-            'Reads application logs (SLG1), which no tool reads: the log headers from the log table BALHDR, by log object, subobject, external number (a * pattern), date and user, or by log number; then all their messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole list, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The headers are read with the SQL read where the server serves it (no class is created when no log matches), else by the helper class itself.',
+            "Reads application logs (SLG1), which ADT does not serve: the log headers from the log table BALHDR, by log object, subobject, external number (a * pattern), date and user, or by log number; then all their messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole list, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_APPLICATIONLOG_GETDETAIL, the messages are read with it directly, no class created. The headers are read with the SQL read where the server serves it (no class is created when no log matches), else by the helper class itself.",
           properties: {
             lognumbers: {
               type: 'array',
@@ -6241,16 +6022,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
               description:
                 'The one-letter SAP language key of the message texts (default the logon language).',
             },
-            package: {
-              type: 'string',
-              description:
-                'The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).',
-            },
-            transport: {
-              type: 'string',
-              description:
-                'The transport request for a package that is not local.',
-            },
           },
           anyOf: [{ required: ['lognumbers'] }, { required: ['object'] }],
         },
@@ -6272,12 +6043,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
           description:
-            "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }], unread? } or { number, missing }], route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text, variables? }], unread? } or { number, missing }], route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text; variables, the message's four variables, where the module answered no text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; route is sql, sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }], unread? } or { number, missing }], route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text, variables? }], unread? } or { number, missing }], route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text; variables, the message's four variables, where the module answered no text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; route is sql, sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
           properties: {
             stored_in: { type: 'string' },
             resources: { type: 'array' },
@@ -6295,32 +6066,33 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
         },
         tags: [
-          { name: 'calls', text: 'HandlerCreate CLASS' },
-          { name: 'calls', text: 'HandlerLock CLASS' },
-          { name: 'calls', text: 'HandlerUpdate CLASS' },
-          { name: 'calls', text: 'HandlerActivate CLASS' },
-          { name: 'calls', text: 'HandlerProfileRun CLASS' },
-          { name: 'calls', text: 'HandlerDelete CLASS' },
+          { name: 'calls', text: '[HandlerCreate]' },
+          { name: 'calls', text: '[HandlerLock]' },
+          { name: 'calls', text: '[HandlerUpdate]' },
+          { name: 'calls', text: '[HandlerActivate]' },
+          { name: 'calls', text: '[HandlerProfileRun]' },
+          { name: 'calls', text: '[HandlerDelete]' },
           { name: 'calls', text: '[HandlerGetData]' },
           { name: 'calls', text: 'WriteResource' },
+          { name: 'rfc', text: '[BAPI_APPLICATIONLOG_GETDETAIL]' },
           { name: 'kind', text: 'onprem' },
           { name: 'set', text: 'compact' },
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [
-        { tool: 'HandlerCreate', value: 'CLASS' },
-        { tool: 'HandlerLock', value: 'CLASS' },
-        { tool: 'HandlerUpdate', value: 'CLASS' },
-        { tool: 'HandlerActivate', value: 'CLASS' },
-        { tool: 'HandlerProfileRun', value: 'CLASS' },
-        { tool: 'HandlerDelete', value: 'CLASS' },
-        { tool: 'WriteResource' },
+      calls: [{ tool: 'WriteResource' }],
+      callsWhenServed: [
+        'HandlerCreate',
+        'HandlerLock',
+        'HandlerUpdate',
+        'HandlerActivate',
+        'HandlerProfileRun',
+        'HandlerDelete',
+        'HandlerGetData',
       ],
-      callsWhenServed: ['HandlerGetData'],
       runs: [],
       rfc: [],
-      rfcWhenAllowed: [],
+      rfcWhenAllowed: ['BAPI_APPLICATIONLOG_GETDETAIL'],
       kind: 'onprem',
       set: 'compact',
       group: 'workaround',
@@ -6328,10 +6100,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-application-logs.js',
       signature:
-        'read-application-logs(lognumbers?: string[], object?, subobject?, external_id?, from?, to?, user?, language?, package?, transport?; give lognumbers, or object) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete, detail_refused: string } — Reads application logs (SLG1) with messages; stores each in a session resource, returns the index and counts.',
-      bytes: 30116,
+        'read-application-logs(lognumbers?: string[], object?, subobject?, external_id?, from?, to?, user?, language?; give lognumbers, or object) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete, detail_refused: string } — Reads application logs (SLG1), which ADT does not serve, with their messages; stores each in a session resource, returns the index and counts.',
+      bytes: 33204,
       block:
-        "## read-application-logs\n\nAnswers: application logs (SLG1), which no tool reads — their messages are stored compressed.\n\nThe headers come from the log table `BALHDR` — with the SQL read where it is served (no class is\ncreated when no log matches), else selected by the helper class itself. All their messages are read\nwith one call of `BAPI_APPLICATIONLOG_GETDETAIL` for the whole list, inside a temporary class\n(`ZCL_TMP_RAL_<8 hex digits>`, in `$TMP` by default), deleted at the end, also when a step failed. A\nmessage whose text the BAPI leaves empty is built from its class, number and variables.\n\n- **`lognumbers`** (optional): the log numbers (leading zeros may be left out).\n- **`object`** (optional): the log object. Give `lognumbers` or `object`.\n- **`subobject`**, **`external_id`** (optional): the subobject and the external number, each a value\n  or a pattern with `*` (a `_` or a `%` in it is itself).\n- **`from`**, **`to`** (optional): the log dates, `YYYY-MM-DD`.\n- **`user`** (optional): the user who wrote the log.\n- **`language`** (optional): the one-letter SAP language key of the message texts.\n- **`package`**, **`transport`** (optional): where the helper class is created.\n- Example: `{ object: 'ZMY_OBJECT', from: '2026-12-14' }`.\n\nIt returns `{ logs, route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }`: each log `{ number, object, subobject,\nexternal_id, time, user, transaction, program, message_count }` with its `messages` in order, each\n`{ type, message, text }`, and `unread` when fewer came than its header counts; a log asked for in\n`lognumbers` that is not there is `{ number, missing }`. A refusal of the BAPI is in `detail_refused`,\nbeside the logs that came.\n\n- URI: `mcp-abap://library/workaround/read-application-logs.js`\n- Interface: `read-application-logs(lognumbers?: string[], object?, subobject?, external_id?, from?, to?, user?, language?, package?, transport?; give lognumbers, or object) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete, detail_refused: string } — Reads application logs (SLG1) with messages; stores each in a session resource, returns the index and counts.`\n- What it does: Reads application logs (SLG1), which no tool reads: the log headers from the log table BALHDR, by log object, subobject, external number (a * pattern), date and user, or by log number; then all their messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole list, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The headers are read with the SQL read where the server serves it (no class is created when no log matches), else by the helper class itself.\n- Args:\n  - `lognumbers` (string[], optional): The log numbers, as SLG1 shows them (leading zeros may be left out).\n  - `object` (string, optional): The log object.\n  - `subobject` (string, optional): The log subobject, or a pattern with *; _ and % in it are themselves.\n  - `external_id` (string, optional): The external number, or a pattern with *; _ and % in it are themselves.\n  - `from` (string, optional): The earliest log date, YYYY-MM-DD.\n  - `to` (string, optional): The latest log date, YYYY-MM-DD.\n  - `user` (string, optional): The user who wrote the log.\n  - `language` (string, optional): The one-letter SAP language key of the message texts (default the logon language).\n  - `package` (string, optional): The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).\n  - `transport` (string, optional): The transport request for a package that is not local.\n- Give: lognumbers, or object\n- Returns: The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }], unread? } or { number, missing }], route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `route` (string, optional)\n  - `class_name` (string, optional)\n  - `deleted` (boolean, optional)\n  - `delete_failed` (string, optional)\n  - `incomplete` (array, optional)\n  - `detail_refused` (string, optional)\n- Calls: `HandlerCreate` `CLASS`, `HandlerLock` `CLASS`, `HandlerUpdate` `CLASS`, `HandlerActivate` `CLASS`, `HandlerProfileRun` `CLASS`, `HandlerDelete` `CLASS`, `WriteResource`",
+        "## read-application-logs\n\nAnswers: application logs (SLG1), which ADT does not serve — their messages are stored compressed.\n\nThe headers come from the log table `BALHDR` — with the SQL read where it is served (no class is\ncreated when no log matches), else selected by the helper class itself. All their messages are read\nwith one call of `BAPI_APPLICATIONLOG_GETDETAIL` for the whole list — over RFC where allowed (route\n`sql+rfc`, no class; a message the BAPI answers without text keeps its `variables`), else inside a temporary class\n(the server's prefix, `RAL_` and 8 hex digits), deleted at the end, also when a step failed. A\nmessage whose text the BAPI leaves empty is built from its class, number and variables.\n\n- **`lognumbers`** (optional): the log numbers (leading zeros may be left out).\n- **`object`** (optional): the log object. Give `lognumbers` or `object`.\n- **`subobject`**, **`external_id`** (optional): the subobject and the external number, each a value\n  or a pattern with `*` (a `_` or a `%` in it is itself).\n- **`from`**, **`to`** (optional): the log dates, `YYYY-MM-DD`.\n- **`user`** (optional): the user who wrote the log.\n- **`language`** (optional): the one-letter SAP language key of the message texts.\n- Example: `{ object: 'ZMY_OBJECT', from: '2026-12-14' }`.\n\nIt returns `{ logs, route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }`: each log `{ number, object, subobject,\nexternal_id, time, user, transaction, program, message_count }` with its `messages` in order, each\n`{ type, message, text }`, and `unread` when fewer came than its header counts; a log asked for in\n`lognumbers` that is not there is `{ number, missing }`. A refusal of the BAPI is in `detail_refused`,\nbeside the logs that came.\n\n- URI: `mcp-abap://library/workaround/read-application-logs.js`\n- Interface: `read-application-logs(lognumbers?: string[], object?, subobject?, external_id?, from?, to?, user?, language?; give lognumbers, or object) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete, detail_refused: string } — Reads application logs (SLG1), which ADT does not serve, with their messages; stores each in a session resource, returns the index and counts.`\n- What it does: Reads application logs (SLG1), which ADT does not serve: the log headers from the log table BALHDR, by log object, subobject, external number (a * pattern), date and user, or by log number; then all their messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole list, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_APPLICATIONLOG_GETDETAIL, the messages are read with it directly, no class created. The headers are read with the SQL read where the server serves it (no class is created when no log matches), else by the helper class itself.\n- Args:\n  - `lognumbers` (string[], optional): The log numbers, as SLG1 shows them (leading zeros may be left out).\n  - `object` (string, optional): The log object.\n  - `subobject` (string, optional): The log subobject, or a pattern with *; _ and % in it are themselves.\n  - `external_id` (string, optional): The external number, or a pattern with *; _ and % in it are themselves.\n  - `from` (string, optional): The earliest log date, YYYY-MM-DD.\n  - `to` (string, optional): The latest log date, YYYY-MM-DD.\n  - `user` (string, optional): The user who wrote the log.\n  - `language` (string, optional): The one-letter SAP language key of the message texts (default the logon language).\n- Give: lognumbers, or object\n- Returns: The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text, variables? }], unread? } or { number, missing }], route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text; variables, the message's four variables, where the module answered no text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; route is sql, sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `route` (string, optional)\n  - `class_name` (string, optional)\n  - `deleted` (boolean, optional)\n  - `delete_failed` (string, optional)\n  - `incomplete` (array, optional)\n  - `detail_refused` (string, optional)\n- Calls: `WriteResource`",
       run: {
         model:
           "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-application-logs.js', args: { lognumbers } })`",
@@ -6348,7 +6120,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-class-enhancement',
         description:
-          'Reads the code of class enhancements — every include of each: E, EIMP and each EMnnn — via a temporary helper class, by enhancement or by the class they enhance; stores each include in a session resource, returns the index.',
+          'Reads the code of class enhancements, which ADT does not serve — every include of each: E, EIMP and each EMnnn — by enhancement or by the class they enhance; stores each include in a session resource, returns the index.',
         input: {
           types: ['object'],
           properties: [
@@ -6368,31 +6140,15 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                   'With class: the enhanced class; each of its active class enhancements is found and all its includes read.',
               },
             },
-            {
-              name: 'package',
-              schema: {
-                types: ['string'],
-                description:
-                  'The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).',
-              },
-            },
-            {
-              name: 'transport',
-              schema: {
-                types: ['string'],
-                description:
-                  'The transport request for a package that is not local.',
-              },
-            },
           ],
           anyOf: [{ required: ['enhancement'] }, { required: ['class'] }],
           description:
-            "Reads the code of class enhancements — which no tool reads — through a temporary helper class: creates it, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served, else inside the helper class. The worked example of the helper-class workaround.",
+            "Reads the code of class enhancements — which ADT does not serve — through a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): creates it in the package and under the name the server gives, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served, else inside the helper class. The worked example of the helper-class workaround.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads the code of class enhancements — which no tool reads — through a temporary helper class: creates it, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served, else inside the helper class. The worked example of the helper-class workaround.",
+            "Reads the code of class enhancements — which ADT does not serve — through a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): creates it in the package and under the name the server gives, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served, else inside the helper class. The worked example of the helper-class workaround.",
           properties: {
             enhancement: {
               type: 'string',
@@ -6403,16 +6159,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
               type: 'string',
               description:
                 'With class: the enhanced class; each of its active class enhancements is found and all its includes read.',
-            },
-            package: {
-              type: 'string',
-              description:
-                'The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).',
-            },
-            transport: {
-              type: 'string',
-              description:
-                'The transport request for a package that is not local.',
             },
           },
           anyOf: [{ required: ['enhancement'] }, { required: ['class'] }],
@@ -6478,12 +6224,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
         },
         tags: [
-          { name: 'calls', text: 'HandlerCreate CLASS' },
-          { name: 'calls', text: 'HandlerLock CLASS' },
-          { name: 'calls', text: 'HandlerUpdate CLASS' },
-          { name: 'calls', text: 'HandlerActivate CLASS' },
-          { name: 'calls', text: 'HandlerProfileRun CLASS' },
-          { name: 'calls', text: 'HandlerDelete CLASS' },
+          { name: 'calls', text: '[HandlerCreate]' },
+          { name: 'calls', text: '[HandlerLock]' },
+          { name: 'calls', text: '[HandlerUpdate]' },
+          { name: 'calls', text: '[HandlerActivate]' },
+          { name: 'calls', text: '[HandlerProfileRun]' },
+          { name: 'calls', text: '[HandlerDelete]' },
           { name: 'calls', text: '[HandlerGetData]' },
           { name: 'calls', text: 'WriteResource' },
           { name: 'kind', text: 'onprem' },
@@ -6491,16 +6237,16 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [
-        { tool: 'HandlerCreate', value: 'CLASS' },
-        { tool: 'HandlerLock', value: 'CLASS' },
-        { tool: 'HandlerUpdate', value: 'CLASS' },
-        { tool: 'HandlerActivate', value: 'CLASS' },
-        { tool: 'HandlerProfileRun', value: 'CLASS' },
-        { tool: 'HandlerDelete', value: 'CLASS' },
-        { tool: 'WriteResource' },
+      calls: [{ tool: 'WriteResource' }],
+      callsWhenServed: [
+        'HandlerCreate',
+        'HandlerLock',
+        'HandlerUpdate',
+        'HandlerActivate',
+        'HandlerProfileRun',
+        'HandlerDelete',
+        'HandlerGetData',
       ],
-      callsWhenServed: ['HandlerGetData'],
       runs: [],
       rfc: [],
       rfcWhenAllowed: [],
@@ -6511,10 +6257,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-class-enhancement.js',
       signature:
-        'read-class-enhancement(enhancement?: string, class?: string, package?: string, transport?: string; give enhancement, or class) → { stored_in: string, resources, next, counts, stored: integer, refused, class: string, found_by: "sql"|"class", enhancements, absent, note: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the code of class enhancements — every include of each: E, EIMP and each EMnnn — via a temporary helper class, by enhancement or by the class they enhance; stores each include in a session resource, returns the index.',
-      bytes: 22894,
+        'read-class-enhancement(enhancement?: string, class?: string; give enhancement, or class) → { stored_in: string, resources, next, counts, stored: integer, refused, class: string, found_by: "sql"|"class", enhancements, absent, note: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the code of class enhancements, which ADT does not serve — every include of each: E, EIMP and each EMnnn — by enhancement or by the class they enhance; stores each include in a session resource, returns the index.',
+      bytes: 23524,
       block:
-        "## read-class-enhancement\n\nAnswers: the code of a class enhancement (an enhancement implementation of a class: its pre-,\npost- and overwrite methods, its added attributes and methods), which no tool reads. Use it when\nan analysis needs that code; `development` and `corpus` list such an enhancement as a gap\n`enhancement_unread`.\n\nIt is the worked example of the helper-class workaround: it creates a temporary class\n(`ZCL_TMP_RCE_<8 hex digits>`, in `$TMP` by default) implementing `if_oo_adt_classrun`, whose\n`main` finds every include of each enhancement — in `TRDIR`, the include named after it, padded\nwith `=` to 30 characters and followed by `E`, and every include whose name continues it: `EIMP`\n(the method bodies), `EM001`, `EM002`, … (one per enhanced method) — reads each with\n`READ REPORT` and writes its lines out; activates it; runs it and takes the lines from its console\noutput; and deletes the class at the end, also when a step failed — an error then says whether the\nclass was deleted, and names it when it was not. The class runs as your user.\n\n- **`enhancement`**: the enhancement implementation's name; all its includes are read.\n- **`class`**: instead, the enhanced class: its active class enhancements (`ENHOBJ` with\n  `ENHHEADER`, tool `CLASENH`) are found — by SQL where the SQL read is served (`GetSqlQuery`,\n  compact `HandlerGetData`), which creates no class when there is none; else by the same `SELECT`\n  inside the helper class — and each is read whole.\n- **`package`** (optional): where the class is created; `$TMP` by default. A cloud system has no\n  `$TMP`: give your own package (and `READ REPORT` is not released there).\n- **`transport`** (optional): the transport request for a package that is not local.\n- Example: `{ enhancement: 'ZMY_CLASS_ENHANCEMENT' }`, or `{ class: 'ZCL_MY_CLASS' }`.\n\nIt returns `{ class?, found_by?, enhancements, absent?, note?, includes, class_name?, deleted?,\ndelete_failed?, incomplete? }`:\neach include as `{ enhancement, include, lines }` (its lines as `READ REPORT` read them) or\n`{ enhancement, include, missing }`, in name order; `absent` names an enhancement with no\ninclude; with `class`, `found_by` says whether SQL or the helper class found the enhancements, and\n`note` says when the class has none. An enhancement given by name with no include is an error.\n\n- URI: `mcp-abap://library/workaround/read-class-enhancement.js`\n- Interface: `read-class-enhancement(enhancement?: string, class?: string, package?: string, transport?: string; give enhancement, or class) → { stored_in: string, resources, next, counts, stored: integer, refused, class: string, found_by: \"sql\"|\"class\", enhancements, absent, note: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the code of class enhancements — every include of each: E, EIMP and each EMnnn — via a temporary helper class, by enhancement or by the class they enhance; stores each include in a session resource, returns the index.`\n- What it does: Reads the code of class enhancements — which no tool reads — through a temporary helper class: creates it, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served, else inside the helper class. The worked example of the helper-class workaround.\n- Args:\n  - `enhancement` (string, optional): With enhancement: the class enhancement's name (an enhancement implementation of a class); all its includes are read.\n  - `class` (string, optional): With class: the enhanced class; each of its active class enhancements is found and all its includes read.\n  - `package` (string, optional): The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).\n  - `transport` (string, optional): The transport request for a package that is not local.\n- Give: enhancement, or class\n- Returns: The result, JSON { class?, found_by?, enhancements, absent?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], class_name?, deleted?, delete_failed?, incomplete? }: with class, the class and how its enhancements were found (sql or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT read them, or why it was missing; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is; no class_name (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `class` (string, optional)\n  - `found_by` (\"sql\"|\"class\", optional)\n  - `enhancements` (array)\n  - `absent` (array, optional)\n  - `note` (string, optional)\n  - `class_name` (string, optional)\n  - `deleted` (boolean, optional)\n  - `delete_failed` (string, optional)\n  - `incomplete` (array, optional)\n- Calls: `HandlerCreate` `CLASS`, `HandlerLock` `CLASS`, `HandlerUpdate` `CLASS`, `HandlerActivate` `CLASS`, `HandlerProfileRun` `CLASS`, `HandlerDelete` `CLASS`, `WriteResource`",
+        "## read-class-enhancement\n\nAnswers: the code of a class enhancement (an enhancement implementation of a class: its pre-,\npost- and overwrite methods, its added attributes and methods), which ADT does not serve. Use it when\nan analysis needs that code; `development` and `corpus` list such an enhancement as a gap\n`enhancement_unread`.\n\nIt is the worked example of the helper-class workaround: it creates a temporary class\n(the server's prefix, `RCE_` and 8 hex digits) implementing `if_oo_adt_classrun`, whose\n`main` finds every include of each enhancement — in `TRDIR`, the include named after it, padded\nwith `=` to 30 characters and followed by `E`, and every include whose name continues it: `EIMP`\n(the method bodies), `EM001`, `EM002`, … (one per enhanced method) — reads each with\n`READ REPORT` and writes its lines out; activates it; runs it and takes the lines from its console\noutput; and deletes the class at the end, also when a step failed — an error then says whether the\nclass was deleted, and names it when it was not. The class runs as your user.\n\n- **`enhancement`**: the enhancement implementation's name; all its includes are read.\n- **`class`**: instead, the enhanced class: its active class enhancements (`ENHOBJ` with\n  `ENHHEADER`, tool `CLASENH`) are found — by SQL where the SQL read is served (`GetSqlQuery`,\n  compact `HandlerGetData`), which creates no class when there is none; else by the same `SELECT`\n  inside the helper class — and each is read whole.\n- Example: `{ enhancement: 'ZMY_CLASS_ENHANCEMENT' }`, or `{ class: 'ZCL_MY_CLASS' }`.\n\nIt returns `{ class?, found_by?, enhancements, absent?, note?, includes, class_name?, deleted?,\ndelete_failed?, incomplete? }`:\neach include as `{ enhancement, include, lines }` (its lines as `READ REPORT` read them) or\n`{ enhancement, include, missing }`, in name order; `absent` names an enhancement with no\ninclude; with `class`, `found_by` says whether SQL or the helper class found the enhancements, and\n`note` says when the class has none. An enhancement given by name with no include is an error.\n\n- URI: `mcp-abap://library/workaround/read-class-enhancement.js`\n- Interface: `read-class-enhancement(enhancement?: string, class?: string; give enhancement, or class) → { stored_in: string, resources, next, counts, stored: integer, refused, class: string, found_by: \"sql\"|\"class\", enhancements, absent, note: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the code of class enhancements, which ADT does not serve — every include of each: E, EIMP and each EMnnn — by enhancement or by the class they enhance; stores each include in a session resource, returns the index.`\n- What it does: Reads the code of class enhancements — which ADT does not serve — through a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): creates it in the package and under the name the server gives, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served, else inside the helper class. The worked example of the helper-class workaround.\n- Args:\n  - `enhancement` (string, optional): With enhancement: the class enhancement's name (an enhancement implementation of a class); all its includes are read.\n  - `class` (string, optional): With class: the enhanced class; each of its active class enhancements is found and all its includes read.\n- Give: enhancement, or class\n- Returns: The result, JSON { class?, found_by?, enhancements, absent?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], class_name?, deleted?, delete_failed?, incomplete? }: with class, the class and how its enhancements were found (sql or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT read them, or why it was missing; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is; no class_name (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `class` (string, optional)\n  - `found_by` (\"sql\"|\"class\", optional)\n  - `enhancements` (array)\n  - `absent` (array, optional)\n  - `note` (string, optional)\n  - `class_name` (string, optional)\n  - `deleted` (boolean, optional)\n  - `delete_failed` (string, optional)\n  - `incomplete` (array, optional)\n- Calls: `WriteResource`",
       run: {
         model:
           "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-class-enhancement.js', args: { enhancement } })`",
@@ -6531,7 +6277,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-documentation',
         description:
-          'Reads object documentation and message long texts (SE61); stores each in a session resource, returns the index and counts.',
+          'Reads object documentation and message long texts (SE61), which ADT does not serve; stores each in a session resource, returns the index and counts.',
         input: {
           types: ['object'],
           properties: [
@@ -6581,31 +6327,15 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                   'The one-letter SAP language key of every document that names none.',
               },
             },
-            {
-              name: 'package',
-              schema: {
-                types: ['string'],
-                description:
-                  'The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).',
-              },
-            },
-            {
-              name: 'transport',
-              schema: {
-                types: ['string'],
-                description:
-                  'The transport request for a package that is not local.',
-              },
-            },
           ],
           anyOf: [{ required: ['documents'] }, { required: ['messages'] }],
           description:
-            "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which no tool reads: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",
+            "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which ADT does not serve: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which no tool reads: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",
+            "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which ADT does not serve: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.",
           properties: {
             documents: {
               type: 'array',
@@ -6640,16 +6370,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
               type: 'string',
               description:
                 'The one-letter SAP language key of every document that names none.',
-            },
-            package: {
-              type: 'string',
-              description:
-                'The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).',
-            },
-            transport: {
-              type: 'string',
-              description:
-                'The transport request for a package that is not local.',
             },
           },
           anyOf: [{ required: ['documents'] }, { required: ['messages'] }],
@@ -6693,12 +6413,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
         },
         tags: [
-          { name: 'calls', text: 'HandlerCreate CLASS' },
-          { name: 'calls', text: 'HandlerLock CLASS' },
-          { name: 'calls', text: 'HandlerUpdate CLASS' },
-          { name: 'calls', text: 'HandlerActivate CLASS' },
-          { name: 'calls', text: 'HandlerProfileRun CLASS' },
-          { name: 'calls', text: 'HandlerDelete CLASS' },
+          { name: 'calls', text: '[HandlerCreate]' },
+          { name: 'calls', text: '[HandlerLock]' },
+          { name: 'calls', text: '[HandlerUpdate]' },
+          { name: 'calls', text: '[HandlerActivate]' },
+          { name: 'calls', text: '[HandlerProfileRun]' },
+          { name: 'calls', text: '[HandlerDelete]' },
           { name: 'calls', text: '[HandlerGetData]' },
           { name: 'calls', text: 'WriteResource' },
           { name: 'kind', text: 'onprem' },
@@ -6706,16 +6426,16 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [
-        { tool: 'HandlerCreate', value: 'CLASS' },
-        { tool: 'HandlerLock', value: 'CLASS' },
-        { tool: 'HandlerUpdate', value: 'CLASS' },
-        { tool: 'HandlerActivate', value: 'CLASS' },
-        { tool: 'HandlerProfileRun', value: 'CLASS' },
-        { tool: 'HandlerDelete', value: 'CLASS' },
-        { tool: 'WriteResource' },
+      calls: [{ tool: 'WriteResource' }],
+      callsWhenServed: [
+        'HandlerCreate',
+        'HandlerLock',
+        'HandlerUpdate',
+        'HandlerActivate',
+        'HandlerProfileRun',
+        'HandlerDelete',
+        'HandlerGetData',
       ],
-      callsWhenServed: ['HandlerGetData'],
       runs: [],
       rfc: [],
       rfcWhenAllowed: [],
@@ -6726,10 +6446,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-documentation.js',
       signature:
-        'read-documentation(documents?: {…}[], messages?: {…}[], language?, package?, transport?; give documents, or messages) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads object documentation and message long texts (SE61); stores each in a session resource, returns the index and counts.',
-      bytes: 29455,
+        'read-documentation(documents?: {…}[], messages?: {…}[], language?; give documents, or messages) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads object documentation and message long texts (SE61), which ADT does not serve; stores each in a session resource, returns the index and counts.',
+      bytes: 30186,
       block:
-        "## read-documentation\n\nAnswers: object documentation and message long texts — SE61 documents such as a data element's, a\nfunction module's or a class's documentation, and a message's long text — which no tool reads. Each\ndocument's newest active version, line by line in SAP's ITF.\n\nWith the SQL read served (the data tools on), it reads the document tables (`DOKHL` for the versions\nand their state, `DOKTL` for the lines; both reads side by side) and creates nothing. Without it, it\ncalls `DOCU_GET` for each document inside a temporary class (`ZCL_TMP_RDO_<8 hex digits>`, in `$TMP`\nby default), runs it and deletes it at the end, also when a step failed. Either way the version is\nthe newest active one (state `A` or `O`), as `DOCU_GET` picks it; a document with no active version\nis answered `missing`.\n\n- **`documents`** (optional): each `{ id, object, language?, type? }` — `id` the document class (`DE`\n  data element, `FU` function module, `CL` class, `NA` message long text, …), `object` its name as\n  SE61 keeps it, `language` a one-letter SAP language key, `type` `E` or `T`. Without a `type` the\n  route decides: the SQL read takes the newest active version of either type (`E` before `T` in the\n  same version), the helper class reads `E`, as `DOCU_GET` does by default — a document with a `T`\n  version only is found by SQL alone, so name the type where it matters.\n- **`messages`** (optional): message long texts, each `{ class, number, language? }`; read as the\n  document `NA` `<class><number>`.\n- **`language`** (optional): the one-letter SAP language key of every document that names none.\n- **`package`**, **`transport`** (optional): where the helper class is created, when one is needed.\n- Example: `{ language: 'E', documents: [{ id: 'DE', object: 'ZMY_DATA_ELEMENT' }], messages: [{ class: 'ZMY_MESSAGES', number: 1 }] }`.\n\nIt returns `{ documents, route, class_name?, deleted?, delete_failed?, incomplete? }`: each document\nas asked, in order, one asked for twice once —\n`{ id, object, language, type, version, state?, lines }`, each line its paragraph format (two\ncharacters) and its text, or `{ id, object, language, missing }` with the reason. A document\nwhose lines may not all be there says so in its own `incomplete`; so does one whose newest active\nversion could not be established, as where its lines came without their header (it has no `state`\nthen). `route` is `sql` or `helper-class`.\n\n- URI: `mcp-abap://library/workaround/read-documentation.js`\n- Interface: `read-documentation(documents?: {…}[], messages?: {…}[], language?, package?, transport?; give documents, or messages) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads object documentation and message long texts (SE61); stores each in a session resource, returns the index and counts.`\n- What it does: Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which no tool reads: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.\n- Args:\n  - `documents` ({ id, object, language?, type? }[], optional): The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (without it: where SQL is read, the newest active version of either, E before T in the same version; in the helper class E, as DOCU_GET reads by default, so a document with a T version only is found by SQL alone).\n  - `messages` ({ class, number, language? }[], optional): Message long texts, each { class, number, language? }: the message class and the message number; read as the document NA <class><number>.\n  - `language` (string, optional): The one-letter SAP language key of every document that names none.\n  - `package` (string, optional): The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).\n  - `transport` (string, optional): The transport request for a package that is not local.\n- Give: documents, or messages\n- Returns: The result, JSON { documents: [{ id, object, language, type, version, state?, lines, incomplete? } or { id, object, language, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each document as asked, in order, one asked for twice once; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state, or none among the rows served); incomplete says that not all of its lines may be there, or that the newest active version could not be established, and state is absent where the version's header was not read; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `route` (string, optional)\n  - `class_name` (string, optional)\n  - `deleted` (boolean, optional)\n  - `delete_failed` (string, optional)\n  - `incomplete` (array, optional)\n- Calls: `HandlerCreate` `CLASS`, `HandlerLock` `CLASS`, `HandlerUpdate` `CLASS`, `HandlerActivate` `CLASS`, `HandlerProfileRun` `CLASS`, `HandlerDelete` `CLASS`, `WriteResource`",
+        "## read-documentation\n\nAnswers: object documentation and message long texts — SE61 documents such as a data element's, a\nfunction module's or a class's documentation, and a message's long text — which ADT does not serve. Each\ndocument's newest active version, line by line in SAP's ITF.\n\nWith the SQL read served (the data tools on), it reads the document tables (`DOKHL` for the versions\nand their state, `DOKTL` for the lines; both reads side by side) and creates nothing. Without it, it\ncalls `DOCU_GET` for each document inside a temporary class (the server's prefix, `RDO_` and 8 hex digits\nby default), runs it and deletes it at the end, also when a step failed. Either way the version is\nthe newest active one (state `A` or `O`), as `DOCU_GET` picks it; a document with no active version\nis answered `missing`.\n\n- **`documents`** (optional): each `{ id, object, language?, type? }` — `id` the document class (`DE`\n  data element, `FU` function module, `CL` class, `NA` message long text, …), `object` its name as\n  SE61 keeps it, `language` a one-letter SAP language key, `type` `E` or `T`. Without a `type` the\n  route decides: the SQL read takes the newest active version of either type (`E` before `T` in the\n  same version), the helper class reads `E`, as `DOCU_GET` does by default — a document with a `T`\n  version only is found by SQL alone, so name the type where it matters.\n- **`messages`** (optional): message long texts, each `{ class, number, language? }`; read as the\n  document `NA` `<class><number>`.\n- **`language`** (optional): the one-letter SAP language key of every document that names none.\n- Example: `{ language: 'E', documents: [{ id: 'DE', object: 'ZMY_DATA_ELEMENT' }], messages: [{ class: 'ZMY_MESSAGES', number: 1 }] }`.\n\nIt returns `{ documents, route, class_name?, deleted?, delete_failed?, incomplete? }`: each document\nas asked, in order, one asked for twice once —\n`{ id, object, language, type, version, state?, lines }`, each line its paragraph format (two\ncharacters) and its text, or `{ id, object, language, missing }` with the reason. A document\nwhose lines may not all be there says so in its own `incomplete`; so does one whose newest active\nversion could not be established, as where its lines came without their header (it has no `state`\nthen). `route` is `sql` or `helper-class`.\n\n- URI: `mcp-abap://library/workaround/read-documentation.js`\n- Interface: `read-documentation(documents?: {…}[], messages?: {…}[], language?; give documents, or messages) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads object documentation and message long texts (SE61), which ADT does not serve; stores each in a session resource, returns the index and counts.`\n- What it does: Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which ADT does not serve: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.\n- Args:\n  - `documents` ({ id, object, language?, type? }[], optional): The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (without it: where SQL is read, the newest active version of either, E before T in the same version; in the helper class E, as DOCU_GET reads by default, so a document with a T version only is found by SQL alone).\n  - `messages` ({ class, number, language? }[], optional): Message long texts, each { class, number, language? }: the message class and the message number; read as the document NA <class><number>.\n  - `language` (string, optional): The one-letter SAP language key of every document that names none.\n- Give: documents, or messages\n- Returns: The result, JSON { documents: [{ id, object, language, type, version, state?, lines, incomplete? } or { id, object, language, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each document as asked, in order, one asked for twice once; lines are its ITF lines, each the paragraph format (two characters) and the text; missing says why there is none (no document, or no active version and the newest one's state, or none among the rows served); incomplete says that not all of its lines may be there, or that the newest active version could not be established, and state is absent where the version's header was not read; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each document a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `route` (string, optional)\n  - `class_name` (string, optional)\n  - `deleted` (boolean, optional)\n  - `delete_failed` (string, optional)\n  - `incomplete` (array, optional)\n- Calls: `WriteResource`",
       run: {
         model:
           "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-documentation.js', args: { documents } })`",
@@ -6746,7 +6466,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-field-catalog',
         description:
-          'Reads the field catalog of tables, structures and views (offsets, domains, labels, fixed values); stores each in a session resource, returns the index.',
+          'Reads the field catalog ADT leaves out of a field list — offsets, domains, labels, fixed values — of tables, structures and views; stores each in a session resource, returns the index.',
         input: {
           types: ['object'],
           properties: [
@@ -6766,31 +6486,15 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                   'The one-letter SAP language key of the labels and fixed value texts (default the logon language).',
               },
             },
-            {
-              name: 'package',
-              schema: {
-                types: ['string'],
-                description:
-                  'The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).',
-              },
-            },
-            {
-              name: 'transport',
-              schema: {
-                types: ['string'],
-                description:
-                  'The transport request for a package that is not local.',
-              },
-            },
           ],
           required: ['objects'],
           description:
-            "Reads the field catalog of tables, structures and database views: each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values — what the resolved field list of HandlerGet (part fields) does not state — added to that list. The field list comes from HandlerGet (part fields) where it is served, read for every object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE (it writes nothing), called inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",
+            "Reads the field catalog of tables, structures and database views: each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values — what the resolved field list of HandlerGet (part fields) does not state — added to that list. The field list comes from HandlerGet (part fields) where it is served, read for every object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE (it writes nothing), called inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads the field catalog of tables, structures and database views: each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values — what the resolved field list of HandlerGet (part fields) does not state — added to that list. The field list comes from HandlerGet (part fields) where it is served, read for every object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE (it writes nothing), called inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",
+            "Reads the field catalog of tables, structures and database views: each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values — what the resolved field list of HandlerGet (part fields) does not state — added to that list. The field list comes from HandlerGet (part fields) where it is served, read for every object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE (it writes nothing), called inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.",
           properties: {
             objects: {
               type: 'array',
@@ -6801,16 +6505,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
               type: 'string',
               description:
                 'The one-letter SAP language key of the labels and fixed value texts (default the logon language).',
-            },
-            package: {
-              type: 'string',
-              description:
-                'The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).',
-            },
-            transport: {
-              type: 'string',
-              description:
-                'The transport request for a package that is not local.',
             },
           },
           required: ['objects'],
@@ -6866,12 +6560,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
         },
         tags: [
-          { name: 'calls', text: 'HandlerCreate CLASS' },
-          { name: 'calls', text: 'HandlerLock CLASS' },
-          { name: 'calls', text: 'HandlerUpdate CLASS' },
-          { name: 'calls', text: 'HandlerActivate CLASS' },
-          { name: 'calls', text: 'HandlerProfileRun CLASS' },
-          { name: 'calls', text: 'HandlerDelete CLASS' },
+          { name: 'calls', text: '[HandlerCreate]' },
+          { name: 'calls', text: '[HandlerLock]' },
+          { name: 'calls', text: '[HandlerUpdate]' },
+          { name: 'calls', text: '[HandlerActivate]' },
+          { name: 'calls', text: '[HandlerProfileRun]' },
+          { name: 'calls', text: '[HandlerDelete]' },
           { name: 'calls', text: '[HandlerGet]' },
           { name: 'calls', text: 'WriteResource' },
           { name: 'kind', text: 'onprem' },
@@ -6879,16 +6573,16 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [
-        { tool: 'HandlerCreate', value: 'CLASS' },
-        { tool: 'HandlerLock', value: 'CLASS' },
-        { tool: 'HandlerUpdate', value: 'CLASS' },
-        { tool: 'HandlerActivate', value: 'CLASS' },
-        { tool: 'HandlerProfileRun', value: 'CLASS' },
-        { tool: 'HandlerDelete', value: 'CLASS' },
-        { tool: 'WriteResource' },
+      calls: [{ tool: 'WriteResource' }],
+      callsWhenServed: [
+        'HandlerCreate',
+        'HandlerLock',
+        'HandlerUpdate',
+        'HandlerActivate',
+        'HandlerProfileRun',
+        'HandlerDelete',
+        'HandlerGet',
       ],
-      callsWhenServed: ['HandlerGet'],
       runs: [],
       rfc: [],
       rfcWhenAllowed: [],
@@ -6899,10 +6593,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-field-catalog.js',
       signature:
-        'read-field-catalog(objects: string[], language?: string, package?: string, transport?: string) → { stored_in: string, resources, next, counts, stored: integer, refused, class_name: string, deleted: boolean, delete_failed: string } — Reads the field catalog of tables, structures and views (offsets, domains, labels, fixed values); stores each in a session resource, returns the index.',
-      bytes: 25201,
+        'read-field-catalog(objects: string[], language?: string) → { stored_in: string, resources, next, counts, stored: integer, refused, class_name: string, deleted: boolean, delete_failed: string } — Reads the field catalog ADT leaves out of a field list — offsets, domains, labels, fixed values — of tables, structures and views; stores each in a session resource, returns the index.',
+      bytes: 25907,
       block:
-        "## read-field-catalog\n\nAnswers: what the resolved field list of a table, a structure or a database view does not state —\neach field's offset, domain, check table, internal type and lengths, conversion exit, labels and\nfixed values — added to that list.\n\nThe field list comes from `GetDdicFields` (compact: `HandlerGet` part `fields`) where it is served,\none read per object side by side with the helper class. The rest comes from `DDIF_FIELDINFO_GET`\nwith `DO_NOT_WRITE = 'X'` (so it writes nothing), a field's fixed values from a second call for that\nfield, inside a temporary class (`ZCL_TMP_RFD_<8 hex digits>`, in `$TMP` by default), deleted at the\nend, also when a step failed. An object whose list is not read gets the catalog's own facts, and one\nwhose catalog SAP refuses keeps its list; `unread` names the half that is not there, and why.\n\n- **`objects`**: the tables, structures or database views.\n- **`language`** (optional): the one-letter SAP language key of the labels and fixed value texts.\n- **`package`**, **`transport`** (optional): where the helper class is created.\n- Example: `{ objects: ['ZMY_TABLE', 'ZMY_STRUCTURE'] }`.\n\nIt returns `{ objects, class_name, deleted, delete_failed? }`: each object `{ name, object_type?,\ndescription?, unread?, fields, includes? }`, a field with the list's facts (`key`, `data_element`, `type`, `length`,\n`decimals`, `include`, `level`, `text`) and the catalog's (`position`, `offset`, `domain`,\n`check_table`, `internal_type`, `internal_length`, `output_length`, `reference`, `conversion_exit`,\n`lowercase`, `labels` short, medium, long and heading, `fixed_values` each `{ low, high?, text }`,\nor `fixed_values_unread` with the reason they were not read); or `{ name, missing, unread? }`.\n\n- URI: `mcp-abap://library/workaround/read-field-catalog.js`\n- Interface: `read-field-catalog(objects: string[], language?: string, package?: string, transport?: string) → { stored_in: string, resources, next, counts, stored: integer, refused, class_name: string, deleted: boolean, delete_failed: string } — Reads the field catalog of tables, structures and views (offsets, domains, labels, fixed values); stores each in a session resource, returns the index.`\n- What it does: Reads the field catalog of tables, structures and database views: each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values — what the resolved field list of HandlerGet (part fields) does not state — added to that list. The field list comes from HandlerGet (part fields) where it is served, read for every object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE (it writes nothing), called inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.\n- Args:\n  - `objects` (string[]): The tables, structures or database views.\n  - `language` (string, optional): The one-letter SAP language key of the labels and fixed value texts (default the logon language).\n  - `package` (string, optional): The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).\n  - `transport` (string, optional): The transport request for a package that is not local.\n- Returns: The result, JSON { objects: [{ name, object_type?, description?, fields: [{ name, key?, data_element?, type?, length?, decimals?, include?, level?, text?, position, offset, domain?, check_table?, internal_type, internal_length, output_length, reference?, conversion_exit?, lowercase?, labels?, fixed_values?, fixed_values_unread? }], includes?, unread? } or { name, missing, unread? }], class_name, deleted, delete_failed? }: per object its fields in order, the list's facts with the catalog's added (labels short, medium, long and heading; fixed values each { low, high?, text }); missing says why an object has neither; unread names the half of an object that was not read, the field list or the catalog, with why, its fields then holding the facts of the other; fixed_values_unread says why a field that has fixed values is without them; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each object's field catalog a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `class_name` (string)\n  - `deleted` (boolean)\n  - `delete_failed` (string, optional)\n- Calls: `HandlerCreate` `CLASS`, `HandlerLock` `CLASS`, `HandlerUpdate` `CLASS`, `HandlerActivate` `CLASS`, `HandlerProfileRun` `CLASS`, `HandlerDelete` `CLASS`, `WriteResource`",
+        "## read-field-catalog\n\nAnswers: what the resolved field list of a table, a structure or a database view does not state —\neach field's offset, domain, check table, internal type and lengths, conversion exit, labels and\nfixed values — added to that list.\n\nThe field list comes from `GetDdicFields` (compact: `HandlerGet` part `fields`) where it is served,\none read per object side by side with the helper class. The rest comes from `DDIF_FIELDINFO_GET`\nwith `DO_NOT_WRITE = 'X'` (so it writes nothing), a field's fixed values from a second call for that\nfield, inside a temporary class (the server's prefix, `RFD_` and 8 hex digits), deleted at the\nend, also when a step failed. An object whose list is not read gets the catalog's own facts, and one\nwhose catalog SAP refuses keeps its list; `unread` names the half that is not there, and why.\n\n- **`objects`**: the tables, structures or database views.\n- **`language`** (optional): the one-letter SAP language key of the labels and fixed value texts.\n- Example: `{ objects: ['ZMY_TABLE', 'ZMY_STRUCTURE'] }`.\n\nIt returns `{ objects, class_name, deleted, delete_failed? }`: each object `{ name, object_type?,\ndescription?, unread?, fields, includes? }`, a field with the list's facts (`key`, `data_element`, `type`, `length`,\n`decimals`, `include`, `level`, `text`) and the catalog's (`position`, `offset`, `domain`,\n`check_table`, `internal_type`, `internal_length`, `output_length`, `reference`, `conversion_exit`,\n`lowercase`, `labels` short, medium, long and heading, `fixed_values` each `{ low, high?, text }`,\nor `fixed_values_unread` with the reason they were not read); or `{ name, missing, unread? }`.\n\n- URI: `mcp-abap://library/workaround/read-field-catalog.js`\n- Interface: `read-field-catalog(objects: string[], language?: string) → { stored_in: string, resources, next, counts, stored: integer, refused, class_name: string, deleted: boolean, delete_failed: string } — Reads the field catalog ADT leaves out of a field list — offsets, domains, labels, fixed values — of tables, structures and views; stores each in a session resource, returns the index.`\n- What it does: Reads the field catalog of tables, structures and database views: each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values — what the resolved field list of HandlerGet (part fields) does not state — added to that list. The field list comes from HandlerGet (part fields) where it is served, read for every object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE (it writes nothing), called inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.\n- Args:\n  - `objects` (string[]): The tables, structures or database views.\n  - `language` (string, optional): The one-letter SAP language key of the labels and fixed value texts (default the logon language).\n- Returns: The result, JSON { objects: [{ name, object_type?, description?, fields: [{ name, key?, data_element?, type?, length?, decimals?, include?, level?, text?, position, offset, domain?, check_table?, internal_type, internal_length, output_length, reference?, conversion_exit?, lowercase?, labels?, fixed_values?, fixed_values_unread? }], includes?, unread? } or { name, missing, unread? }], class_name, deleted, delete_failed? }: per object its fields in order, the list's facts with the catalog's added (labels short, medium, long and heading; fixed values each { low, high?, text }); missing says why an object has neither; unread names the half of an object that was not read, the field list or the catalog, with why, its fields then holding the facts of the other; fixed_values_unread says why a field that has fixed values is without them; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, each object's field catalog a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `class_name` (string)\n  - `deleted` (boolean)\n  - `delete_failed` (string, optional)\n- Calls: `WriteResource`",
       run: {
         model:
           "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-field-catalog.js', args: { objects } })`",
@@ -6919,7 +6613,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-job-logs',
         description:
-          'Reads background jobs (SM37) with their logs; stores each in a session resource, returns the index and counts.',
+          'Reads background jobs (SM37) with their logs, which ADT does not serve; stores each in a session resource, returns the index and counts.',
         input: {
           types: ['object'],
           properties: [
@@ -6976,31 +6670,15 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                   'The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).',
               },
             },
-            {
-              name: 'package',
-              schema: {
-                types: ['string'],
-                description:
-                  'The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).',
-              },
-            },
-            {
-              name: 'transport',
-              schema: {
-                types: ['string'],
-                description:
-                  'The transport request for a package that is not local.',
-              },
-            },
           ],
           anyOf: [{ required: ['jobs'] }, { required: ['name'] }],
           description:
-            "Reads background jobs (SM37) and their job logs, which no tool reads: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself.",
+            "Reads background jobs (SM37) and their job logs, which ADT does not serve: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_XBP_JOB_JOBLOG_READ, each log is read with it directly, no class created. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads background jobs (SM37) and their job logs, which no tool reads: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself.",
+            "Reads background jobs (SM37) and their job logs, which ADT does not serve: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_XBP_JOB_JOBLOG_READ, each log is read with it directly, no class created. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself.",
           properties: {
             jobs: {
               type: 'array',
@@ -7037,16 +6715,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
               description:
                 'The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).',
             },
-            package: {
-              type: 'string',
-              description:
-                'The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).',
-            },
-            transport: {
-              type: 'string',
-              description:
-                'The transport request for a package that is not local.',
-            },
           },
           anyOf: [{ required: ['jobs'] }, { required: ['name'] }],
         },
@@ -7067,12 +6735,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
           description:
-            "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; a job asked for in jobs that was not found is { name, count, missing }; route is sql (no job found), sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; a job asked for in jobs that was not found is { name, count, missing }; route is sql (no job found), sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; a job asked for in jobs that was not found is { name, count, missing }; route is sql (no job found), sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; a job asked for in jobs that was not found is { name, count, missing }; route is sql (no job found), sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
           properties: {
             stored_in: { type: 'string' },
             resources: { type: 'array' },
@@ -7089,32 +6757,33 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
         },
         tags: [
-          { name: 'calls', text: 'HandlerCreate CLASS' },
-          { name: 'calls', text: 'HandlerLock CLASS' },
-          { name: 'calls', text: 'HandlerUpdate CLASS' },
-          { name: 'calls', text: 'HandlerActivate CLASS' },
-          { name: 'calls', text: 'HandlerProfileRun CLASS' },
-          { name: 'calls', text: 'HandlerDelete CLASS' },
+          { name: 'calls', text: '[HandlerCreate]' },
+          { name: 'calls', text: '[HandlerLock]' },
+          { name: 'calls', text: '[HandlerUpdate]' },
+          { name: 'calls', text: '[HandlerActivate]' },
+          { name: 'calls', text: '[HandlerProfileRun]' },
+          { name: 'calls', text: '[HandlerDelete]' },
           { name: 'calls', text: '[HandlerGetData]' },
           { name: 'calls', text: 'WriteResource' },
+          { name: 'rfc', text: '[BAPI_XBP_JOB_JOBLOG_READ]' },
           { name: 'kind', text: 'onprem' },
           { name: 'set', text: 'compact' },
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [
-        { tool: 'HandlerCreate', value: 'CLASS' },
-        { tool: 'HandlerLock', value: 'CLASS' },
-        { tool: 'HandlerUpdate', value: 'CLASS' },
-        { tool: 'HandlerActivate', value: 'CLASS' },
-        { tool: 'HandlerProfileRun', value: 'CLASS' },
-        { tool: 'HandlerDelete', value: 'CLASS' },
-        { tool: 'WriteResource' },
+      calls: [{ tool: 'WriteResource' }],
+      callsWhenServed: [
+        'HandlerCreate',
+        'HandlerLock',
+        'HandlerUpdate',
+        'HandlerActivate',
+        'HandlerProfileRun',
+        'HandlerDelete',
+        'HandlerGetData',
       ],
-      callsWhenServed: ['HandlerGetData'],
       runs: [],
       rfc: [],
-      rfcWhenAllowed: [],
+      rfcWhenAllowed: ['BAPI_XBP_JOB_JOBLOG_READ'],
       kind: 'onprem',
       set: 'compact',
       group: 'workaround',
@@ -7122,10 +6791,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-job-logs.js',
       signature:
-        'read-job-logs(jobs?: {…}[], name?, from?, to?, user?, status?, package?, transport?; give jobs, or name) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads background jobs (SM37) with their logs; stores each in a session resource, returns the index and counts.',
-      bytes: 28741,
+        'read-job-logs(jobs?: { name, count }[], name?: string, from?: string, to?: string, user?: string, status?: string; give jobs, or name) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads background jobs (SM37) with their logs, which ADT does not serve; stores each in a session resource, returns the index and counts.',
+      bytes: 31245,
       block:
-        "## read-job-logs\n\nAnswers: background jobs (SM37) and their job logs, which no tool reads.\n\nThe jobs come from the job table `TBTCO` — with the SQL read where it is served (no class is created\nwhen no job matches), else selected by the helper class itself. Each job's log is read with\n`BP_JOBLOG_READ` inside a temporary class (`ZCL_TMP_RJL_<8 hex digits>`, in `$TMP` by default), run\nonce for all the jobs and deleted at the end, also when a step failed.\n\n- **`jobs`** (optional): each `{ name, count }`, as SM37 shows them.\n- **`name`** (optional): a job name, or a pattern with `*` (a `_` or a `%` in it is itself). Give\n  `jobs` or `name`.\n- **`from`**, **`to`** (optional): the start dates, `YYYY-MM-DD`.\n- **`user`** (optional): the user who scheduled the job.\n- **`status`** (optional): the status letters to keep: `P` scheduled, `S` released, `Y` ready, `R`\n  active, `F` finished, `A` cancelled.\n- **`package`**, **`transport`** (optional): where the helper class is created.\n- Example: `{ name: 'Z_NIGHTLY*', from: '2026-12-01', status: 'A' }`.\n\nIt returns `{ jobs, route, class_name?, deleted?, delete_failed?, incomplete? }`: each job `{ name, count, status, started?,\nended?, user, client }` with `log` — each line `{ time, type, message, text }`, the message as\n`ID/number` — or `missing` with the reason its log was not read. A job asked for in `jobs` that is not\nthere is `{ name, count, missing }`.\n\n- URI: `mcp-abap://library/workaround/read-job-logs.js`\n- Interface: `read-job-logs(jobs?: {…}[], name?, from?, to?, user?, status?, package?, transport?; give jobs, or name) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads background jobs (SM37) with their logs; stores each in a session resource, returns the index and counts.`\n- What it does: Reads background jobs (SM37) and their job logs, which no tool reads: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself.\n- Args:\n  - `jobs` ({ name, count }[], optional): The jobs, each { name, count }: the job name and its job count, as SM37 shows them.\n  - `name` (string, optional): A job name, or a pattern with * for any characters (_ and % in it are themselves); every run of the matching jobs is read.\n  - `from` (string, optional): The earliest start date, YYYY-MM-DD.\n  - `to` (string, optional): The latest start date, YYYY-MM-DD.\n  - `user` (string, optional): The user who scheduled the job.\n  - `status` (string, optional): The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).\n  - `package` (string, optional): The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).\n  - `transport` (string, optional): The transport request for a package that is not local.\n- Give: jobs, or name\n- Returns: The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; a job asked for in jobs that was not found is { name, count, missing }; route is sql (no job found), sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `route` (string, optional)\n  - `class_name` (string, optional)\n  - `deleted` (boolean, optional)\n  - `delete_failed` (string, optional)\n  - `incomplete` (array, optional)\n- Calls: `HandlerCreate` `CLASS`, `HandlerLock` `CLASS`, `HandlerUpdate` `CLASS`, `HandlerActivate` `CLASS`, `HandlerProfileRun` `CLASS`, `HandlerDelete` `CLASS`, `WriteResource`",
+        "## read-job-logs\n\nAnswers: background jobs (SM37) and their job logs, which ADT does not serve.\n\nThe jobs come from the job table `TBTCO` — with the SQL read where it is served (no class is created\nwhen no job matches), else selected by the helper class itself. Each job's log is read with\n`BAPI_XBP_JOB_JOBLOG_READ` over RFC where allowed (route `sql+rfc`, no class), else with\n`BP_JOBLOG_READ` inside a temporary class (the server's prefix, `RJL_` and 8 hex digits), run\nonce for all the jobs and deleted at the end, also when a step failed.\n\n- **`jobs`** (optional): each `{ name, count }`, as SM37 shows them.\n- **`name`** (optional): a job name, or a pattern with `*` (a `_` or a `%` in it is itself). Give\n  `jobs` or `name`.\n- **`from`**, **`to`** (optional): the start dates, `YYYY-MM-DD`.\n- **`user`** (optional): the user who scheduled the job.\n- **`status`** (optional): the status letters to keep: `P` scheduled, `S` released, `Y` ready, `R`\n  active, `F` finished, `A` cancelled.\n- Example: `{ name: 'Z_NIGHTLY*', from: '2026-12-01', status: 'A' }`.\n\nIt returns `{ jobs, route, class_name?, deleted?, delete_failed?, incomplete? }`: each job `{ name, count, status, started?,\nended?, user, client }` with `log` — each line `{ time, type, message, text }`, the message as\n`ID/number` — or `missing` with the reason its log was not read. A job asked for in `jobs` that is not\nthere is `{ name, count, missing }`.\n\n- URI: `mcp-abap://library/workaround/read-job-logs.js`\n- Interface: `read-job-logs(jobs?: { name, count }[], name?: string, from?: string, to?: string, user?: string, status?: string; give jobs, or name) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads background jobs (SM37) with their logs, which ADT does not serve; stores each in a session resource, returns the index and counts.`\n- What it does: Reads background jobs (SM37) and their job logs, which ADT does not serve: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_XBP_JOB_JOBLOG_READ, each log is read with it directly, no class created. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself.\n- Args:\n  - `jobs` ({ name, count }[], optional): The jobs, each { name, count }: the job name and its job count, as SM37 shows them.\n  - `name` (string, optional): A job name, or a pattern with * for any characters (_ and % in it are themselves); every run of the matching jobs is read.\n  - `from` (string, optional): The earliest start date, YYYY-MM-DD.\n  - `to` (string, optional): The latest start date, YYYY-MM-DD.\n  - `user` (string, optional): The user who scheduled the job.\n  - `status` (string, optional): The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA).\n- Give: jobs, or name\n- Returns: The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; a job asked for in jobs that was not found is { name, count, missing }; route is sql (no job found), sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `route` (string, optional)\n  - `class_name` (string, optional)\n  - `deleted` (boolean, optional)\n  - `delete_failed` (string, optional)\n  - `incomplete` (array, optional)\n- Calls: `WriteResource`",
       run: {
         model:
           "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-job-logs.js', args: { jobs } })`",
@@ -7142,7 +6811,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-sapscript-texts',
         description:
-          'Reads SAPscript texts with headers and lines; stores each in a session resource, returns the index and counts.',
+          'Reads SAPscript texts, which ADT does not serve, with headers and lines; stores each in a session resource, returns the index and counts.',
         input: {
           types: ['object'],
           properties: [
@@ -7164,31 +6833,15 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                   'The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language).',
               },
             },
-            {
-              name: 'package',
-              schema: {
-                types: ['string'],
-                description:
-                  'The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).',
-              },
-            },
-            {
-              name: 'transport',
-              schema: {
-                types: ['string'],
-                description:
-                  'The transport request for a package that is not local.',
-              },
-            },
           ],
           required: ['texts'],
           description:
-            "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which no tool reads: each text's header and lines with READ_TEXT, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself.",
+            "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve: each text's header and lines with READ_TEXT, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows RFC_READ_TEXT, the lines are read with it directly, no class created (no title or change then). A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which no tool reads: each text's header and lines with READ_TEXT, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself.",
+            "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve: each text's header and lines with READ_TEXT, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows RFC_READ_TEXT, the lines are read with it directly, no class created (no title or change then). A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself.",
           properties: {
             texts: {
               type: 'array',
@@ -7205,16 +6858,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
               description:
                 'The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language).',
             },
-            package: {
-              type: 'string',
-              description:
-                'The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).',
-            },
-            transport: {
-              type: 'string',
-              description:
-                'The transport request for a package that is not local.',
-            },
           },
           required: ['texts'],
         },
@@ -7235,12 +6878,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           ],
           required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
           description:
-            "The result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read (no such text, or none among the headers served); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "The result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read (no such text, or none among the headers served); route is rfc, sql, sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read (no such text, or none among the headers served); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "The result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read (no such text, or none among the headers served); route is rfc, sql, sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
           properties: {
             stored_in: { type: 'string' },
             resources: { type: 'array' },
@@ -7257,32 +6900,33 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
         },
         tags: [
-          { name: 'calls', text: 'HandlerCreate CLASS' },
-          { name: 'calls', text: 'HandlerLock CLASS' },
-          { name: 'calls', text: 'HandlerUpdate CLASS' },
-          { name: 'calls', text: 'HandlerActivate CLASS' },
-          { name: 'calls', text: 'HandlerProfileRun CLASS' },
-          { name: 'calls', text: 'HandlerDelete CLASS' },
+          { name: 'calls', text: '[HandlerCreate]' },
+          { name: 'calls', text: '[HandlerLock]' },
+          { name: 'calls', text: '[HandlerUpdate]' },
+          { name: 'calls', text: '[HandlerActivate]' },
+          { name: 'calls', text: '[HandlerProfileRun]' },
+          { name: 'calls', text: '[HandlerDelete]' },
           { name: 'calls', text: '[HandlerGetData]' },
           { name: 'calls', text: 'WriteResource' },
+          { name: 'rfc', text: '[RFC_READ_TEXT]' },
           { name: 'kind', text: 'onprem' },
           { name: 'set', text: 'compact' },
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [
-        { tool: 'HandlerCreate', value: 'CLASS' },
-        { tool: 'HandlerLock', value: 'CLASS' },
-        { tool: 'HandlerUpdate', value: 'CLASS' },
-        { tool: 'HandlerActivate', value: 'CLASS' },
-        { tool: 'HandlerProfileRun', value: 'CLASS' },
-        { tool: 'HandlerDelete', value: 'CLASS' },
-        { tool: 'WriteResource' },
+      calls: [{ tool: 'WriteResource' }],
+      callsWhenServed: [
+        'HandlerCreate',
+        'HandlerLock',
+        'HandlerUpdate',
+        'HandlerActivate',
+        'HandlerProfileRun',
+        'HandlerDelete',
+        'HandlerGetData',
       ],
-      callsWhenServed: ['HandlerGetData'],
       runs: [],
       rfc: [],
-      rfcWhenAllowed: [],
+      rfcWhenAllowed: ['RFC_READ_TEXT'],
       kind: 'onprem',
       set: 'compact',
       group: 'workaround',
@@ -7290,10 +6934,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-sapscript-texts.js',
       signature:
-        'read-sapscript-texts(texts: { object, name, id, language? }[], package?: string, transport?: string) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads SAPscript texts with headers and lines; stores each in a session resource, returns the index and counts.',
-      bytes: 26614,
+        'read-sapscript-texts(texts: { object, name, id, language? }[]) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads SAPscript texts, which ADT does not serve, with headers and lines; stores each in a session resource, returns the index and counts.',
+      bytes: 29646,
       block:
-        "## read-sapscript-texts\n\nAnswers: SAPscript texts — standard texts (SO10) and the long texts of documents and master data —\nwhich no tool reads: their lines are stored compressed.\n\nEach text is read with `READ_TEXT`, its header too, inside a temporary class\n(`ZCL_TMP_RST_<8 hex digits>`, in `$TMP` by default), deleted at the end, also when a step failed. A\ntext named with a `*` pattern, or without its language, is first looked up in the text headers\n(`STXH`) with the SQL read where it is served (no class is created when none matches), else by the\nhelper class itself.\n\n- **`texts`**: each `{ object, name, id, language? }` — the text object (`TEXT` for a standard\n  text), the text name (a `*` pattern finds every matching one; a `_` or a `%` in it is itself), the text ID (`ST` for a standard\n  text) and a one-letter SAP language key (absent: every language).\n- **`package`**, **`transport`** (optional): where the helper class is created.\n- Example: `{ texts: [{ object: 'TEXT', name: 'ZMY_TEXT*', id: 'ST', language: 'E' }] }`.\n\nIt returns `{ texts, route, class_name?, deleted?, delete_failed?, incomplete? }`: each text `{ object, name, id, language,\ntitle?, changed_by?, changed_on?, lines }`, each line its paragraph format (two characters) and its\ntext; or, for a text asked for by its full key, `{ …, missing }`.\n\n- URI: `mcp-abap://library/workaround/read-sapscript-texts.js`\n- Interface: `read-sapscript-texts(texts: { object, name, id, language? }[], package?: string, transport?: string) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads SAPscript texts with headers and lines; stores each in a session resource, returns the index and counts.`\n- What it does: Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which no tool reads: each text's header and lines with READ_TEXT, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself.\n- Args:\n  - `texts` ({ object, name, id, language? }[]): The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language).\n  - `package` (string, optional): The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).\n  - `transport` (string, optional): The transport request for a package that is not local.\n- Returns: The result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read (no such text, or none among the headers served); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `route` (string, optional)\n  - `class_name` (string, optional)\n  - `deleted` (boolean, optional)\n  - `delete_failed` (string, optional)\n  - `incomplete` (array, optional)\n- Calls: `HandlerCreate` `CLASS`, `HandlerLock` `CLASS`, `HandlerUpdate` `CLASS`, `HandlerActivate` `CLASS`, `HandlerProfileRun` `CLASS`, `HandlerDelete` `CLASS`, `WriteResource`",
+        "## read-sapscript-texts\n\nAnswers: SAPscript texts — standard texts (SO10) and the long texts of documents and master data —\nwhich ADT does not serve: their lines are stored compressed.\n\nEach text's lines are read with `RFC_READ_TEXT` over RFC where allowed (route `rfc` or `sql+rfc`,\nno class; no title or change then), else with `READ_TEXT`, its header too, inside a temporary class\n(the server's prefix, `RST_` and 8 hex digits), deleted at the end, also when a step failed. A\ntext named with a `*` pattern, or without its language, is first looked up in the text headers\n(`STXH`) with the SQL read where it is served (no class is created when none matches), else by the\nhelper class itself.\n\n- **`texts`**: each `{ object, name, id, language? }` — the text object (`TEXT` for a standard\n  text), the text name (a `*` pattern finds every matching one; a `_` or a `%` in it is itself), the text ID (`ST` for a standard\n  text) and a one-letter SAP language key (absent: every language).\n- Example: `{ texts: [{ object: 'TEXT', name: 'ZMY_TEXT*', id: 'ST', language: 'E' }] }`.\n\nIt returns `{ texts, route, class_name?, deleted?, delete_failed?, incomplete? }`: each text `{ object, name, id, language,\ntitle?, changed_by?, changed_on?, lines }`, each line its paragraph format (two characters) and its\ntext; or, for a text asked for by its full key, `{ …, missing }`.\n\n- URI: `mcp-abap://library/workaround/read-sapscript-texts.js`\n- Interface: `read-sapscript-texts(texts: { object, name, id, language? }[]) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads SAPscript texts, which ADT does not serve, with headers and lines; stores each in a session resource, returns the index and counts.`\n- What it does: Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve: each text's header and lines with READ_TEXT, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows RFC_READ_TEXT, the lines are read with it directly, no class created (no title or change then). A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself.\n- Args:\n  - `texts` ({ object, name, id, language? }[]): The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language).\n- Returns: The result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read (no such text, or none among the headers served); route is rfc, sql, sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `route` (string, optional)\n  - `class_name` (string, optional)\n  - `deleted` (boolean, optional)\n  - `delete_failed` (string, optional)\n  - `incomplete` (array, optional)\n- Calls: `WriteResource`",
       run: {
         model:
           "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-sapscript-texts.js', args: { texts } })`",
@@ -7310,7 +6954,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-transport-keys',
         description:
-          'Reads the table keys (E071K) of transport requests and tasks; stores them in session resources, returns the index and counts.',
+          'Reads the table keys (E071K) of transport requests and tasks, which ADT does not serve; stores them in session resources, returns the index and counts.',
         input: {
           types: ['object'],
           properties: [
@@ -7322,46 +6966,20 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                 description: 'The transport requests or tasks.',
               },
             },
-            {
-              name: 'package',
-              schema: {
-                types: ['string'],
-                description:
-                  'The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).',
-              },
-            },
-            {
-              name: 'transport',
-              schema: {
-                types: ['string'],
-                description:
-                  'The transport request for a package that is not local.',
-              },
-            },
           ],
           required: ['requests'],
           description:
-            'Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which no tool reads — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.',
+            'Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which ADT does not serve — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.',
         },
         inputSource: {
           type: 'object',
           description:
-            'Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which no tool reads — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.',
+            'Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which ADT does not serve — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.',
           properties: {
             requests: {
               type: 'array',
               items: { type: 'string' },
               description: 'The transport requests or tasks.',
-            },
-            package: {
-              type: 'string',
-              description:
-                'The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).',
-            },
-            transport: {
-              type: 'string',
-              description:
-                'The transport request for a package that is not local.',
             },
           },
           required: ['requests'],
@@ -7405,12 +7023,12 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           required: ['stored_in', 'resources', 'next', 'counts', 'stored'],
         },
         tags: [
-          { name: 'calls', text: 'HandlerCreate CLASS' },
-          { name: 'calls', text: 'HandlerLock CLASS' },
-          { name: 'calls', text: 'HandlerUpdate CLASS' },
-          { name: 'calls', text: 'HandlerActivate CLASS' },
-          { name: 'calls', text: 'HandlerProfileRun CLASS' },
-          { name: 'calls', text: 'HandlerDelete CLASS' },
+          { name: 'calls', text: '[HandlerCreate]' },
+          { name: 'calls', text: '[HandlerLock]' },
+          { name: 'calls', text: '[HandlerUpdate]' },
+          { name: 'calls', text: '[HandlerActivate]' },
+          { name: 'calls', text: '[HandlerProfileRun]' },
+          { name: 'calls', text: '[HandlerDelete]' },
           { name: 'calls', text: '[HandlerGetData]' },
           { name: 'calls', text: 'WriteResource' },
           { name: 'kind', text: 'onprem' },
@@ -7418,16 +7036,16 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [
-        { tool: 'HandlerCreate', value: 'CLASS' },
-        { tool: 'HandlerLock', value: 'CLASS' },
-        { tool: 'HandlerUpdate', value: 'CLASS' },
-        { tool: 'HandlerActivate', value: 'CLASS' },
-        { tool: 'HandlerProfileRun', value: 'CLASS' },
-        { tool: 'HandlerDelete', value: 'CLASS' },
-        { tool: 'WriteResource' },
+      calls: [{ tool: 'WriteResource' }],
+      callsWhenServed: [
+        'HandlerCreate',
+        'HandlerLock',
+        'HandlerUpdate',
+        'HandlerActivate',
+        'HandlerProfileRun',
+        'HandlerDelete',
+        'HandlerGetData',
       ],
-      callsWhenServed: ['HandlerGetData'],
       runs: [],
       rfc: [],
       rfcWhenAllowed: [],
@@ -7438,10 +7056,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-transport-keys.js',
       signature:
-        'read-transport-keys(requests: string[], package?: string, transport?: string) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the table keys (E071K) of transport requests and tasks; stores them in session resources, returns the index and counts.',
-      bytes: 23599,
+        'read-transport-keys(requests: string[]) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the table keys (E071K) of transport requests and tasks, which ADT does not serve; stores them in session resources, returns the index and counts.',
+      bytes: 24339,
       block:
-        "## read-transport-keys\n\nAnswers: the table keys of transport requests (`E071K`) — which entries of a table, a view or a\ncustomizing object a request carries — which no tool reads: the transport tools name such an entry,\nnever its keys. A request is read with its tasks.\n\nWith the SQL read served it reads the request tables (`E070`, `E071K`; both reads side by side) and\ncreates nothing. Without it, the same two SELECTs run inside a temporary class\n(`ZCL_TMP_RTK_<8 hex digits>`, in `$TMP` by default), deleted at the end, also when a step failed.\n\n- **`requests`**: the transport requests or tasks.\n- **`package`**, **`transport`** (optional): where the helper class is created, when one is needed.\n- Example: `{ requests: ['<request>'] }`.\n\nIt returns `{ requests, route, class_name?, deleted?, delete_failed?, incomplete? }`: each request as\nasked, `{ request, keys, incomplete? }` (`incomplete`: not all of its keys may be\nthere, or the request itself was not among the rows read),\neach key `{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }`\n(`task` names the task it sits in, `key` is the table key, `*` a generic one), or\n`{ request, missing }` where it is not in the system.\n\n- URI: `mcp-abap://library/workaround/read-transport-keys.js`\n- Interface: `read-transport-keys(requests: string[], package?: string, transport?: string) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the table keys (E071K) of transport requests and tasks; stores them in session resources, returns the index and counts.`\n- What it does: Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which no tool reads — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.\n- Args:\n  - `requests` (string[]): The transport requests or tasks.\n  - `package` (string, optional): The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).\n  - `transport` (string, optional): The transport request for a package that is not local.\n- Returns: The result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }], incomplete? } or { request, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; incomplete says that not all of its keys may be there, or that the request itself was not among the rows served; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `route` (string, optional)\n  - `class_name` (string, optional)\n  - `deleted` (boolean, optional)\n  - `delete_failed` (string, optional)\n  - `incomplete` (array, optional)\n- Calls: `HandlerCreate` `CLASS`, `HandlerLock` `CLASS`, `HandlerUpdate` `CLASS`, `HandlerActivate` `CLASS`, `HandlerProfileRun` `CLASS`, `HandlerDelete` `CLASS`, `WriteResource`",
+        "## read-transport-keys\n\nAnswers: the table keys of transport requests (`E071K`) — which entries of a table, a view or a\ncustomizing object a request carries — which ADT does not serve: the transport tools name such an entry,\nnever its keys. A request is read with its tasks.\n\nWith the SQL read served it reads the request tables (`E070`, `E071K`; both reads side by side) and\ncreates nothing. Without it, the same two SELECTs run inside a temporary class\n(the server's prefix, `RTK_` and 8 hex digits), deleted at the end, also when a step failed.\n\n- **`requests`**: the transport requests or tasks.\n- Example: `{ requests: ['<request>'] }`.\n\nIt returns `{ requests, route, class_name?, deleted?, delete_failed?, incomplete? }`: each request as\nasked, `{ request, keys, incomplete? }` (`incomplete`: not all of its keys may be\nthere, or the request itself was not among the rows read),\neach key `{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }`\n(`task` names the task it sits in, `key` is the table key, `*` a generic one), or\n`{ request, missing }` where it is not in the system.\n\n- URI: `mcp-abap://library/workaround/read-transport-keys.js`\n- Interface: `read-transport-keys(requests: string[]) → { stored_in: string, resources, next, counts, stored: integer, refused, route: string, class_name: string, deleted: boolean, delete_failed: string, incomplete } — Reads the table keys (E071K) of transport requests and tasks, which ADT does not serve; stores them in session resources, returns the index and counts.`\n- What it does: Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which ADT does not serve — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.\n- Args:\n  - `requests` (string[]): The transport requests or tasks.\n- Returns: The result, JSON { requests: [{ request, keys: [{ task?, pgmid, object, name, master_type, master_name, view?, function?, language?, key }], incomplete? } or { request, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: each request as asked, with the keys of itself and its tasks (task names the task a key sits in; key is the table key, * a generic one); missing says it is not in the system; incomplete says that not all of its keys may be there, or that the request itself was not among the rows served; route is sql or helper-class, and class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each request's keys a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `route` (string, optional)\n  - `class_name` (string, optional)\n  - `deleted` (boolean, optional)\n  - `delete_failed` (string, optional)\n  - `incomplete` (array, optional)\n- Calls: `WriteResource`",
       run: {
         model:
           "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-transport-keys.js', args: { requests } })`",
@@ -7458,7 +7076,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
       script: {
         name: 'read-version-history',
         description:
-          "Reads an object's version history from SAP's version directory and, on request, one version's code; stores it in session resources, returns the index.",
+          "Reads the version history ADT does not serve from SAP's version directory and, on request, one version's code; stores it in session resources, returns the index.",
         input: {
           types: ['object'],
           properties: [
@@ -7486,31 +7104,15 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
                   "A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD.",
               },
             },
-            {
-              name: 'package',
-              schema: {
-                types: ['string'],
-                description:
-                  'The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).',
-              },
-            },
-            {
-              name: 'transport',
-              schema: {
-                types: ['string'],
-                description:
-                  'The transport request for a package that is not local.',
-              },
-            },
           ],
           required: ['name', 'type'],
           description:
-            "Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): SVRS_GET_VERSION_DIRECTORY_46 lists the versions and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. No tool runs a function module, so all of it runs inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The executable form of the version-history workaround.",
+            "Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): the version directory lists the versions (SVRS_GET_VERSION_DIRECTORY_46 in the helper class) and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. The version directory is read with the SQL read where the server serves it (VRSD), and a program include's version over the run's RFC destination with SVRS_GET_VERSION_REPS_40 where allowed: then no class is created. Everything else runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The executable form of the version-history workaround.",
         },
         inputSource: {
           type: 'object',
           description:
-            "Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): SVRS_GET_VERSION_DIRECTORY_46 lists the versions and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. No tool runs a function module, so all of it runs inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The executable form of the version-history workaround.",
+            "Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): the version directory lists the versions (SVRS_GET_VERSION_DIRECTORY_46 in the helper class) and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. The version directory is read with the SQL read where the server serves it (VRSD), and a program include's version over the run's RFC destination with SVRS_GET_VERSION_REPS_40 where allowed: then no class is created. Everything else runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The executable form of the version-history workaround.",
           properties: {
             name: {
               type: 'string',
@@ -7527,16 +7129,6 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
               description:
                 "A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD.",
             },
-            package: {
-              type: 'string',
-              description:
-                'The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).',
-            },
-            transport: {
-              type: 'string',
-              description:
-                'The transport request for a package that is not local.',
-            },
           },
           required: ['name', 'type'],
         },
@@ -7551,6 +7143,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             { name: 'refused', schema: { types: ['array'] } },
             { name: 'name', schema: { types: ['string'] } },
             { name: 'type', schema: { types: ['string'] } },
+            { name: 'route', schema: { types: ['string'] } },
             { name: 'class_name', schema: { types: ['string'] } },
             { name: 'deleted', schema: { types: ['boolean'] } },
             { name: 'delete_failed', schema: { types: ['string'] } },
@@ -7564,16 +7157,15 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             'stored',
             'name',
             'type',
-            'class_name',
-            'deleted',
+            'route',
           ],
           description:
-            "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; route is sql, sql+rfc or helper-class; class_name is the helper class, where one was made, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
         },
         outputSource: {
           type: 'object',
           description:
-            "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+            "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; route is sql, sql+rfc or helper-class; class_name is the helper class, where one was made, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
           properties: {
             stored_in: { type: 'string' },
             resources: { type: 'array' },
@@ -7583,6 +7175,7 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             refused: { type: 'array' },
             name: { type: 'string' },
             type: { type: 'string' },
+            route: { type: 'string' },
             class_name: { type: 'string' },
             deleted: { type: 'boolean' },
             delete_failed: { type: 'string' },
@@ -7596,36 +7189,37 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
             'stored',
             'name',
             'type',
-            'class_name',
-            'deleted',
+            'route',
           ],
         },
         tags: [
-          { name: 'calls', text: 'HandlerCreate CLASS' },
-          { name: 'calls', text: 'HandlerLock CLASS' },
-          { name: 'calls', text: 'HandlerUpdate CLASS' },
-          { name: 'calls', text: 'HandlerActivate CLASS' },
-          { name: 'calls', text: 'HandlerProfileRun CLASS' },
-          { name: 'calls', text: 'HandlerDelete CLASS' },
+          { name: 'calls', text: '[HandlerCreate]' },
+          { name: 'calls', text: '[HandlerLock]' },
+          { name: 'calls', text: '[HandlerUpdate]' },
+          { name: 'calls', text: '[HandlerActivate]' },
+          { name: 'calls', text: '[HandlerProfileRun]' },
+          { name: 'calls', text: '[HandlerDelete]' },
+          { name: 'calls', text: '[HandlerGetData]' },
           { name: 'calls', text: 'WriteResource' },
+          { name: 'rfc', text: '[SVRS_GET_VERSION_REPS_40]' },
           { name: 'kind', text: 'onprem' },
           { name: 'set', text: 'compact' },
           { name: 'group', text: 'workaround' },
         ],
       },
-      calls: [
-        { tool: 'HandlerCreate', value: 'CLASS' },
-        { tool: 'HandlerLock', value: 'CLASS' },
-        { tool: 'HandlerUpdate', value: 'CLASS' },
-        { tool: 'HandlerActivate', value: 'CLASS' },
-        { tool: 'HandlerProfileRun', value: 'CLASS' },
-        { tool: 'HandlerDelete', value: 'CLASS' },
-        { tool: 'WriteResource' },
+      calls: [{ tool: 'WriteResource' }],
+      callsWhenServed: [
+        'HandlerCreate',
+        'HandlerLock',
+        'HandlerUpdate',
+        'HandlerActivate',
+        'HandlerProfileRun',
+        'HandlerDelete',
+        'HandlerGetData',
       ],
-      callsWhenServed: [],
       runs: [],
       rfc: [],
-      rfcWhenAllowed: [],
+      rfcWhenAllowed: ['SVRS_GET_VERSION_REPS_40'],
       kind: 'onprem',
       set: 'compact',
       group: 'workaround',
@@ -7633,10 +7227,10 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
     pieces: {
       uri: 'mcp-abap://library/workaround/read-version-history.js',
       signature:
-        "read-version-history(name: string, type: string, version?: integer|string, package?: string, transport?: string) → { stored_in: string, resources, next, counts, stored: integer, refused, name: string, type: string, class_name: string, deleted: boolean, delete_failed: string, note: string } — Reads an object's version history from SAP's version directory and, on request, one version's code; stores it in session resources, returns the index.",
-      bytes: 46951,
+        "read-version-history(name: string, type: string, version?: integer|string) → { stored_in: string, resources, next, counts, stored: integer, refused, name: string, type: string, route: string, class_name: string, deleted: boolean, delete_failed: string, note: string } — Reads the version history ADT does not serve from SAP's version directory and, on request, one version's code; stores it in session resources, returns the index.",
+      bytes: 51007,
       block:
-        "## read-version-history\n\nAnswers: the version history ADT does not serve — a package, a view, a table, a message class,\nan enhancement implementation, a data element or a domain where the version tools list none — as the version directory lists it, and,\nfor a program include or an enhancement implementation, one version's code, and for a data element\nor a domain, one version's definition as text. Use it when the version tools refuse the object type\nor list versions whose content SAP refuses (a data element's or a domain's).\n\nNo tool runs a function module, so all of it runs inside a temporary class\n(`ZCL_TMP_RVH_<8 hex digits>`, in `$TMP` by default) implementing `if_oo_adt_classrun`: it creates\nthe class, activates it, runs it, takes the result from its console output, and deletes the class\nat the end, also when a step failed — an error then says whether the class was deleted, and names\nit when it was not. The class runs as your user. Its `main`:\n\n- lists the versions with `SVRS_GET_VERSION_DIRECTORY_46` (0 the active one);\n- reads one version of a program include (`REPS`) with `SVRS_GET_REPS_FROM_OBJECT`;\n- reads one version of an enhancement implementation (`ENHO`), the active one or an older one, the\n  way SAP's own version compare does: `CL_ENH_FACTORY=>GET_ENHANCEMENT` with that `versno`, then\n  `GET_DATA`. A class enhancement gives its `E` include (declarations and hooks), built from that\n  version's data by `CL_ENH_TOOL_CLASS=>GET_ENHINCINX_AND_EINCLUDE`, which writes nothing; its\n  `EIMP` include (method bodies); and a summary of what it adds. A hook implementation gives each\n  implementation's spot, position and source. A BAdI implementation gives its spot and each\n  implementation: BAdI definition, implementing class, `active` and `is_default`, filter values. An\n  interface enhancement gives its added attributes, methods with their parameters, and events. A\n  function group enhancement gives each function module with the parameters it adds, by kind\n  (`importing`, `exporting`, `changing`, `tables`). A Web Dynpro enhancement gives its controllers\n  with their new code (`code_body`, line by line) and its views. These rows are read field by field\n  (RTTI): every component that is set, a table as its row count (`<name>_count`). Any other tool (a\n  Web Dynpro configuration enhancement) is named, with a plain statement that the script does not\n  read its content yet;\n- reads one version of a data element (`DTED`) with `SVRS_GET_VERSION_DTED_40` and of a domain\n  (`DOMD`) with `SVRS_GET_VERSION_DOMD_40` — version `0` the active one, read from the dictionary —\n  and writes each row of the tables they fill (`DD04V`, `DD04TV`; `DD01V`, `DD01TV`, `DD07V`,\n  `DD07TV`) field by field. Neither writes anything.\n\n- **`name`**: the object's name as the version directory keeps it; an enhancement implementation by\n  its own name.\n- **`type`**: the version object type: `DTED` data element, `DOMD` domain, `DEVC` package, `VIED`\n  view, `TABD` table, `MSAD` message class, `MESS` message, `ENHO` enhancement implementation,\n  `REPS` program or include source. `DTEL`, `DOMA`, `VIEW`, `TABL` and `MSAG` are taken for theirs.\n- **`version`** (optional): read that version too (`0` or `'active'`: the active one): its code for\n  `REPS` and `ENHO`, its definition for `DTED` and `DOMD`; refused for any other type.\n- **`package`**, **`transport`** (optional): where the helper class is created, as for\n  `read-class-enhancement`.\n- Example: `{ name: 'ZMY_CLASS_ENHANCEMENT', type: 'ENHO', version: 1 }`, or\n  `{ name: 'ZMY_DOMAIN', type: 'DOMA', version: 'active' }`.\n\nIt returns `{ name, type, versions, note?, code?, enhancement?, definition?, class_name, deleted,\ndelete_failed? }`:\n\n- `versions`: each version's number, request, author, date and time. Where the version directory lists\n  none, it is an empty list and a `note` that says so, not an error; a `version` asked for is read also\n  then, and answered with its content or why it is missing.\n- `code`: a program include's lines, a class enhancement's `E` and `EIMP` includes\n  (`{ include, version, lines }`, or `missing` with the reason), or a hook implementation's\n  implementations (`{ hook, spot, position, version, lines }`).\n- `enhancement`: the enhancement's tool; for a class enhancement, its summary (`class`,\n  `attributes`, `pre_methods`, `post_methods`, `overwrite_methods`, `new_methods`, and the counts of\n  `types`, `events` and `interfaces`); for a hook implementation, the object it enhances and its\n  program; for a BAdI implementation `spot` and `implementations` (each with `filter_values`); for\n  an interface enhancement `interface`, `attributes`, `methods` (each with `parameters`), `events`;\n  for a function group enhancement `function_group` and `functions` (each with its parameters by\n  kind); for a Web Dynpro enhancement `component`, `controllers` (each with `code`) and `views`;\n  `missing` with SAP's words when the version cannot be read.\n- `definition`: a data element's or a domain's version as lines of text (`{ version, lines }`). A\n  data element: its domain, type, length, decimals and output length, the flags that are set\n  (conversion exit, value table, parameter ID, search help, change document, original language),\n  who changed it last, then its texts per language (description and the short, medium, long and\n  heading labels, each with its length). A domain: its type, length, decimals and output length,\n  conversion exit, value table and other set flags, who changed it last, its description per\n  language, then its fixed values (a value or an interval, each with its texts per language).\n  `{ version, missing }` says why there is none: SAP keeps no such version (`no such version`), the\n  object has no active form (`no active version`, a deleted object), or SAP stored the version\n  empty.\n\n- URI: `mcp-abap://library/workaround/read-version-history.js`\n- Interface: `read-version-history(name: string, type: string, version?: integer|string, package?: string, transport?: string) → { stored_in: string, resources, next, counts, stored: integer, refused, name: string, type: string, class_name: string, deleted: boolean, delete_failed: string, note: string } — Reads an object's version history from SAP's version directory and, on request, one version's code; stores it in session resources, returns the index.`\n- What it does: Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): SVRS_GET_VERSION_DIRECTORY_46 lists the versions and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. No tool runs a function module, so all of it runs inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The executable form of the version-history workaround.\n- Args:\n  - `name` (string): The object's name as the version directory (VRSD) keeps it: a program include padded with = as SAP pads it, a class enhancement by its own name.\n  - `type` (string): The version object type (VRSD-OBJTYPE): DTED data element, DOMD domain, DEVC package, VIED view, TABD table, MSAD message class, MESS message, ENHO enhancement implementation, REPS program or include source; DTEL, DOMA, VIEW, TABL and MSAG are taken for theirs.\n  - `version` (integer|string, optional): A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD.\n  - `package` (string, optional): The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).\n  - `transport` (string, optional): The transport request for a package that is not local.\n- Returns: The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `name` (string)\n  - `type` (string)\n  - `class_name` (string)\n  - `deleted` (boolean)\n  - `delete_failed` (string, optional)\n  - `note` (string, optional)\n- Calls: `HandlerCreate` `CLASS`, `HandlerLock` `CLASS`, `HandlerUpdate` `CLASS`, `HandlerActivate` `CLASS`, `HandlerProfileRun` `CLASS`, `HandlerDelete` `CLASS`, `WriteResource`",
+        "## read-version-history\n\nAnswers: the version history ADT does not serve — a package, a view, a table, a message class,\nan enhancement implementation, a data element or a domain where the version tools list none — as the version directory lists it, and,\nfor a program include or an enhancement implementation, one version's code, and for a data element\nor a domain, one version's definition as text. Use it when the version tools refuse the object type\nor list versions whose content SAP refuses (a data element's or a domain's).\n\nThe version directory (`VRSD`) is read with the SQL read where it is served, and one version of a\nprogram include over RFC with `SVRS_GET_VERSION_REPS_40` where allowed: then no class is created\n(route `sql` or `sql+rfc`). Everything else runs inside a temporary class\n(the server's prefix, `RVH_` and 8 hex digits) implementing `if_oo_adt_classrun`: it creates\nthe class, activates it, runs it, takes the result from its console output, and deletes the class\nat the end, also when a step failed — an error then says whether the class was deleted, and names\nit when it was not. The class runs as your user. Its `main`:\n\n- lists the versions with `SVRS_GET_VERSION_DIRECTORY_46` (0 the active one);\n- reads one version of a program include (`REPS`) with `SVRS_GET_REPS_FROM_OBJECT`;\n- reads one version of an enhancement implementation (`ENHO`), the active one or an older one, the\n  way SAP's own version compare does: `CL_ENH_FACTORY=>GET_ENHANCEMENT` with that `versno`, then\n  `GET_DATA`. A class enhancement gives its `E` include (declarations and hooks), built from that\n  version's data by `CL_ENH_TOOL_CLASS=>GET_ENHINCINX_AND_EINCLUDE`, which writes nothing; its\n  `EIMP` include (method bodies); and a summary of what it adds. A hook implementation gives each\n  implementation's spot, position and source. A BAdI implementation gives its spot and each\n  implementation: BAdI definition, implementing class, `active` and `is_default`, filter values. An\n  interface enhancement gives its added attributes, methods with their parameters, and events. A\n  function group enhancement gives each function module with the parameters it adds, by kind\n  (`importing`, `exporting`, `changing`, `tables`). A Web Dynpro enhancement gives its controllers\n  with their new code (`code_body`, line by line) and its views. These rows are read field by field\n  (RTTI): every component that is set, a table as its row count (`<name>_count`). Any other tool (a\n  Web Dynpro configuration enhancement) is named, with a plain statement that the script does not\n  read its content yet;\n- reads one version of a data element (`DTED`) with `SVRS_GET_VERSION_DTED_40` and of a domain\n  (`DOMD`) with `SVRS_GET_VERSION_DOMD_40` — version `0` the active one, read from the dictionary —\n  and writes each row of the tables they fill (`DD04V`, `DD04TV`; `DD01V`, `DD01TV`, `DD07V`,\n  `DD07TV`) field by field. Neither writes anything.\n\n- **`name`**: the object's name as the version directory keeps it; an enhancement implementation by\n  its own name.\n- **`type`**: the version object type: `DTED` data element, `DOMD` domain, `DEVC` package, `VIED`\n  view, `TABD` table, `MSAD` message class, `MESS` message, `ENHO` enhancement implementation,\n  `REPS` program or include source. `DTEL`, `DOMA`, `VIEW`, `TABL` and `MSAG` are taken for theirs.\n- **`version`** (optional): read that version too (`0` or `'active'`: the active one): its code for\n  `REPS` and `ENHO`, its definition for `DTED` and `DOMD`; refused for any other type.\n- Example: `{ name: 'ZMY_CLASS_ENHANCEMENT', type: 'ENHO', version: 1 }`, or\n  `{ name: 'ZMY_DOMAIN', type: 'DOMA', version: 'active' }`.\n\nIt returns `{ name, type, versions, note?, code?, enhancement?, definition?, route, class_name?,\ndeleted?, delete_failed? }` (`route` `sql`, `sql+rfc` or `helper-class`):\n\n- `versions`: each version's number, request, author, date and time. Where the version directory lists\n  none, it is an empty list and a `note` that says so, not an error; a `version` asked for is read also\n  then, and answered with its content or why it is missing.\n- `code`: a program include's lines, a class enhancement's `E` and `EIMP` includes\n  (`{ include, version, lines }`, or `missing` with the reason), or a hook implementation's\n  implementations (`{ hook, spot, position, version, lines }`).\n- `enhancement`: the enhancement's tool; for a class enhancement, its summary (`class`,\n  `attributes`, `pre_methods`, `post_methods`, `overwrite_methods`, `new_methods`, and the counts of\n  `types`, `events` and `interfaces`); for a hook implementation, the object it enhances and its\n  program; for a BAdI implementation `spot` and `implementations` (each with `filter_values`); for\n  an interface enhancement `interface`, `attributes`, `methods` (each with `parameters`), `events`;\n  for a function group enhancement `function_group` and `functions` (each with its parameters by\n  kind); for a Web Dynpro enhancement `component`, `controllers` (each with `code`) and `views`;\n  `missing` with SAP's words when the version cannot be read.\n- `definition`: a data element's or a domain's version as lines of text (`{ version, lines }`). A\n  data element: its domain, type, length, decimals and output length, the flags that are set\n  (conversion exit, value table, parameter ID, search help, change document, original language),\n  who changed it last, then its texts per language (description and the short, medium, long and\n  heading labels, each with its length). A domain: its type, length, decimals and output length,\n  conversion exit, value table and other set flags, who changed it last, its description per\n  language, then its fixed values (a value or an interval, each with its texts per language).\n  `{ version, missing }` says why there is none: SAP keeps no such version (`no such version`), the\n  object has no active form (`no active version`, a deleted object), or SAP stored the version\n  empty.\n\n- URI: `mcp-abap://library/workaround/read-version-history.js`\n- Interface: `read-version-history(name: string, type: string, version?: integer|string) → { stored_in: string, resources, next, counts, stored: integer, refused, name: string, type: string, route: string, class_name: string, deleted: boolean, delete_failed: string, note: string } — Reads the version history ADT does not serve from SAP's version directory and, on request, one version's code; stores it in session resources, returns the index.`\n- What it does: Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): the version directory lists the versions (SVRS_GET_VERSION_DIRECTORY_46 in the helper class) and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. The version directory is read with the SQL read where the server serves it (VRSD), and a program include's version over the run's RFC destination with SVRS_GET_VERSION_REPS_40 where allowed: then no class is created. Everything else runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The executable form of the version-history workaround.\n- Args:\n  - `name` (string): The object's name as the version directory (VRSD) keeps it: a program include padded with = as SAP pads it, a class enhancement by its own name.\n  - `type` (string): The version object type (VRSD-OBJTYPE): DTED data element, DOMD domain, DEVC package, VIED view, TABD table, MSAD message class, MESS message, ENHO enhancement implementation, REPS program or include source; DTEL, DOMA, VIEW, TABL and MSAG are taken for theirs.\n  - `version` (integer|string, optional): A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD.\n- Returns: The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; route is sql, sql+rfc or helper-class; class_name is the helper class, where one was made, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n  - `counts` (object)\n  - `stored` (integer)\n  - `refused` (array, optional)\n  - `name` (string)\n  - `type` (string)\n  - `route` (string)\n  - `class_name` (string, optional)\n  - `deleted` (boolean, optional)\n  - `delete_failed` (string, optional)\n  - `note` (string, optional)\n- Calls: `WriteResource`",
       run: {
         model:
           "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/workaround/read-version-history.js', args: { name, type } })`",
@@ -7708,7 +7302,7 @@ export const SHIPPED_USE_PIECES: Readonly<Record<string, UsePieces>> = {
   },
   workaround: {
     intro:
-      "Scripts that do what no tool of this server does: each\ncreates a temporary class in `$TMP` (or the package given) implementing `if_oo_adt_classrun`, runs\nit, takes its result from the console output, and deletes it at the end, also when a step failed —\nan error then says whether the class was deleted, and names it when it was not. The class runs as\nyour user, so these scripts need the class write and run tools.\n\nEach stores its result unit by unit — one job, one log, one document, one object, one request, one\ntext, one version list or code read — each a resource of this session (JSON), so a broad read is\nnever refused whole by the store's bound of one resource; and an index resource lists every unit as\n`{ of, unit, holds, uri }`: the result's field it belongs to, its name, one line saying what it holds,\nits resource. It answers only the index in `resources` (in parts, each listing its `first` to `last`\nunit, when the store refuses it whole), `next` — read it with `ReadResource`, then the units you\nneed —, `counts` (the length of each list), `stored` (the units stored), and its route and helper\nclass. `incomplete` is there only where an SQL read served fewer rows than SAP counts, one line for\neach such read: the result is then not all there is, and an object asked for is never said not to\nexist because of it. Where the helper class could not be deleted, what was read is answered all the\nsame, with `deleted: false`, the reason in `delete_failed` and the name in `class_name`: the class is\nstill there. A unit the store refuses alone (its bound, which the server's operator sets) is named in\n`refused` with the store's words, and in the index; the other units are stored. The result each\nsection below describes is the units put back in their fields.\n\nEach script's args, with their types, and what it returns are in its block below and in its\n`ListResources` description, one line from its header.",
+      "Scripts that read what ADT does not serve. Each takes the existing ways first: the SQL read where\nthe server serves it (`--enable-data-tools`), and, where a function module is all it takes, a call of\nit over the run's RFC destination where the operator's allow list holds it (`mcp.rfc` tells; the\nmodule is named under each script). Where those do not reach, it creates a temporary class\nimplementing `if_oo_adt_classrun`, runs it, takes its result from the console output, and deletes it\nat the end, also when a step failed — an error then says whether the class was deleted, and names\nit when it was not. The class is created only where the server was started with\n`--allow-temporary-objects`, in the package and under the name the server gives\n(`mcp.temporaryObjects`); the server refuses any other, and deletes in the run's cleanup a class a\nstopped run left. Without the permission, and without another way, a script says what it lacks —\nthe parameter or the module — and creates nothing. ABAP Cloud has no local package, so there is no\ntemporary class there, and these scripts are not listed there.\n\nEach stores its result unit by unit — one job, one log, one document, one object, one request, one\ntext, one version list or code read — each a resource of this session (JSON), so a broad read is\nnever refused whole by the store's bound of one resource; and an index resource lists every unit as\n`{ of, unit, holds, uri }`: the result's field it belongs to, its name, one line saying what it holds,\nits resource. It answers only the index in `resources` (in parts, each listing its `first` to `last`\nunit, when the store refuses it whole), `next` — read it with `ReadResource`, then the units you\nneed —, `counts` (the length of each list), `stored` (the units stored), and its route and helper\nclass. `incomplete` is there only where an SQL read served fewer rows than SAP counts, one line for\neach such read: the result is then not all there is, and an object asked for is never said not to\nexist because of it. Where the helper class could not be deleted, what was read is answered all the\nsame, with `deleted: false`, the reason in `delete_failed` and the name in `class_name`: the class is\nstill there. A unit the store refuses alone (its bound, which the server's operator sets) is named in\n`refused` with the store's words, and in the index; the other units are stored. The result each\nsection below describes is the units put back in their fields.\n\nEach script's args, with their types, and what it returns are in its block below and in its\n`ListResources` description, one line from its header.",
     compositions: [],
   },
 };

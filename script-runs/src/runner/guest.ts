@@ -65,6 +65,7 @@ class Guest {
           message.parallelCalls,
           message.recordedPpid,
           message.rfcText,
+          message.temporaryText,
         );
       } else if (
         !this.pump?.answer(
@@ -103,6 +104,7 @@ class Guest {
     parallelCalls: number,
     recordedPpid: number,
     rfcText: string,
+    temporaryText: string,
   ): void {
     this.recordedPpid = recordedPpid;
     this.pump = new ScriptPump(
@@ -136,7 +138,7 @@ class Guest {
       },
       parallelCalls,
     );
-    this.pump.start(script, argsText, rfcText);
+    this.pump.start(script, argsText, rfcText, temporaryText);
   }
 
   private fault(fault: RunnerFault): void {

@@ -18,6 +18,7 @@ import type {
   ResourceProvider,
 } from '@mcp-abap-adt/lib/embeddable';
 import {
+  compactReadOnlyToolSetOf,
   compactToolSetOf,
   fullToolSet,
   registryOf,
@@ -45,6 +46,13 @@ import {
 } from '../index';
 
 export const compactSet: ToolSet = compactToolSetOf({
+  readOnly: compactReadOnlyEntries,
+  data: compactDataEntries,
+  modify: compactModifyEntries,
+});
+
+/** The compact family's `ro` set, with the halves a binary hands it. */
+export const compactReadOnlySet: ToolSet = compactReadOnlyToolSetOf({
   readOnly: compactReadOnlyEntries,
   data: compactDataEntries,
   modify: compactModifyEntries,

@@ -885,6 +885,46 @@ return TEXT_LINES.map((line) => line.TDLINE);
   (on its server, on `HandlerExporter`). The list is `rfcModules` on `ScriptRunOwner`
   (`readRfcAllowFile(path)` reads the file form).
 
+## Temporary objects
+
+New in 26.6.0. A script that needs code no tool runs — a function module with no RFC path, a
+`READ REPORT`, a `SELECT` the SQL read cannot express — writes it into a temporary class
+implementing `if_oo_adt_classrun`, runs it, and deletes it. The server allows that only when it was
+started with `--allow-temporary-objects` (`MCP_ALLOW_TEMPORARY_OBJECTS`, YAML
+`script-runs.allow-temporary-objects`; [CLI options](CLI_OPTIONS.md)); it is off by default, and the
+start log names it when it is on. The server enforces the rule, not the script:
+
+- **A create goes only to the local package**, `$TMP`, under a class name with the server's prefix
+  `ZCL_TMP_` (at most 30 characters, letters, digits and `_`), and without a transport request.
+  Anything else is refused before anything is sent.
+- **A change, an activation, a run or a delete** reaches only a class the same run created; any
+  other class is refused, nothing sent.
+- **Only script runs.** The model's own calls never get the class tools through it.
+- **Under `--set ro`** the class tools (core `CreateClass`, `UpdateClass`, `ActivateClass`,
+  `DeleteClass`; compact `HandlerCreate`, `HandlerLock`, `HandlerUpdate`, `HandlerActivate`,
+  `HandlerDelete`) are added to the scripts' tools alone, bound to that rule; the run tools are
+  already there. Under `--set rw` the set decides, as before: nothing is added and nothing refused.
+- **Nothing is left behind.** A class the run created under the rule and did not delete — the run
+  failed, or was stopped — is deleted by the run's cleanup, after its locks are released; each
+  deletion is a `cleanup_notes` entry, and a class that could not be deleted is named in
+  `cleanup_failures`, so it can be removed by hand.
+- **ABAP Cloud has no `$TMP`**: there the permission allows nothing, and the start log says so.
+
+`mcp.temporaryObjects` tells a script beforehand: `{ allowed, package, prefix }`, frozen —
+`{ allowed: false, package: '', prefix: '' }` without the permission.
+
+```js
+if (!mcp.temporaryObjects.allowed) {
+  throw new Error('this read needs a temporary class: start the server with --allow-temporary-objects');
+}
+const name = `${mcp.temporaryObjects.prefix}MY_${suffix}`;
+await mcp.call('CreateClass', { class_name: name, package_name: mcp.temporaryObjects.package, description: 'Temporary' });
+```
+
+The library's workaround scripts work this way: the SQL read or an RFC module first, a temporary
+class only where neither reaches and the server allows it
+([the workaround scripts](GUIDES_AND_LIBRARY.md#workaround)).
+
 ## Many reads in one request
 
 A script that reads many objects records the reads and sends them together. What it opens is the

@@ -37,6 +37,8 @@ import {
   shippedCodeAnalyzer,
   skipSapAnswers,
   substringLineMatch,
+  temporaryObjectsServed,
+  temporaryObjectsStartLine,
 } from '@mcp-abap-adt/lib/embeddable';
 import {
   logOffAtOnce,
@@ -950,7 +952,13 @@ async function launchStdio(
     config,
     toolSet,
     'stdio',
-    { dataTools: config.enableDataTools === true },
+    {
+      dataTools: config.enableDataTools === true,
+      temporaryObjects: temporaryObjectsServed(
+        config.allowTemporaryObjects,
+        config.systemType,
+      ),
+    },
     {
       resourceTools: scriptRuns !== undefined,
       scriptRuns: scriptRuns !== undefined,
@@ -971,7 +979,13 @@ async function launchStdio(
   const restricted = restrictedStart(
     toolSet,
     'stdio',
-    { dataTools: config.enableDataTools === true },
+    {
+      dataTools: config.enableDataTools === true,
+      temporaryObjects: temporaryObjectsServed(
+        config.allowTemporaryObjects,
+        config.systemType,
+      ),
+    },
     config.accessRestrictions,
     // The resource tools, attached where the script runs have an owner.
     scriptRuns !== undefined,
@@ -1109,6 +1123,12 @@ async function launchStdio(
   // The start line, once the start's checks passed.
   deps.stderr(restricted.startLine);
   for (const line of start.startLines) deps.stderr(line);
+  // --allow-temporary-objects: named on the start log when it is on.
+  const temporaryLine = temporaryObjectsStartLine(
+    config.allowTemporaryObjects,
+    config.systemType,
+  );
+  if (temporaryLine !== undefined) deps.stderr(temporaryLine);
   const server = new StdioServer(
     handlersRegistry,
     destination ? factory : undefined,
@@ -1131,6 +1151,8 @@ async function launchStdio(
         backgroundRuns: new InMemoryBackgroundRuns(),
       }),
       ...(scriptRuns !== undefined && { scriptRunOwner: scriptRuns }),
+      // --allow-temporary-objects: the server's rule over its script runs.
+      allowTemporaryObjects: config.allowTemporaryObjects === true,
       // The guides unless --guides=off, and the script library unless
       // --script-library=off:
       // every instance serves them, each from its own view.

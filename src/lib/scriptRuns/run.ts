@@ -85,6 +85,16 @@ import {
   rfcRefusal,
 } from './rfc';
 import type { SessionScriptRuns } from './sessionRuns';
+import {
+  answerText,
+  type RunTemporaryObjects,
+  TEMPORARY_SHUTDOWN_WORDS,
+  type TemporaryDeletion,
+  type TemporaryObjectsStatus,
+  temporaryDeletedWords,
+  temporaryLeftWords,
+  temporaryObjectsStatus,
+} from './temporaryObjects';
 
 /** Who stopped a run. */
 export type ScriptRunStoppedBy = NonNullable<ScriptRunAnswer['stopped_by']>;
@@ -100,6 +110,8 @@ export type RunnerParentMessage =
       readonly parallelCalls: number;
       /** What `mcp.rfc` tells the script: an RFC connection, and the allowed modules. */
       readonly rfc: RfcStatus;
+      /** What `mcp.temporaryObjects` tells the script: whether, where and under which names. */
+      readonly temporaryObjects: TemporaryObjectsStatus;
     }
   | {
       readonly type: 'answer';
@@ -258,6 +270,23 @@ export interface RunContext {
    * the connection for.
    */
   rfcOpener?(connection: IAbapConnection): RfcOpener | undefined;
+  /**
+   * The run's temporary objects (`--allow-temporary-objects`): the rule its
+   * calls are judged by and the classes it created. Absent: no permission,
+   * and `mcp.temporaryObjects` tells none allowed.
+   */
+  readonly temporaryObjects?: RunTemporaryObjects | undefined;
+  /**
+   * The cleanup's deletion of the temporary classes the run left: the locks
+   * its sessions hold released in them first, then each deletion on
+   * session 0, under the run's cleanup permit, in the order given; one
+   * answer per deletion. `undefined` once `shutdown` (the host's shutdown
+   * alone) is aborted: nothing is sent.
+   */
+  removeTemporary?(
+    deletions: readonly TemporaryDeletion[],
+    shutdown: AbortSignal,
+  ): Promise<readonly CallAnswer[] | undefined>;
 }
 
 /** What a run needs of its owner. */
@@ -351,6 +380,9 @@ export const DEBUGGER_NOT_ENDED_WORDS =
 /** Cleanup (a''): the run's RFC conversation could not be closed. */
 export const RFC_NOT_CLOSED_WORDS =
   "the run's RFC conversation could not be closed: SAP ends it by its own timeout";
+
+/** Cleanup: the deletion of a temporary class threw. */
+const TEMPORARY_NOT_DELETED_WORDS = 'its deletion failed without an answer';
 
 /** Cleanup (c): the run's state could not be let go. */
 export const STATE_NOT_DISPOSED_WORDS =
@@ -639,6 +671,9 @@ export class ScriptRun {
           connected: false,
           modules: [...this.port.rfcModules],
         },
+        temporaryObjects: temporaryObjectsStatus(
+          this.context?.temporaryObjects !== undefined,
+        ),
       },
       START_NOT_SENT_WORDS,
     );
@@ -831,12 +866,23 @@ export class ScriptRun {
     void (async () => {
       let answer: CallAnswer;
       try {
-        answer = await context.dispatch(
-          message.name,
-          message.args,
-          controller.signal,
-          message.session,
-        );
+        // The temporary objects' rule first: a call it refuses sends nothing.
+        const temporary = context.temporaryObjects;
+        const refused = temporary?.refusal(message.name, message.args);
+        if (refused !== undefined) {
+          answer = {
+            content: [{ type: 'text', text: refused }],
+            isError: true,
+          };
+        } else {
+          answer = await context.dispatch(
+            message.name,
+            message.args,
+            controller.signal,
+            message.session,
+          );
+          temporary?.answered(message.name, message.args, answer);
+        }
       } catch {
         answer = {
           content: [{ type: 'text', text: DISPATCH_FAILED_WORDS }],
@@ -1049,6 +1095,12 @@ export class ScriptRun {
     } catch {
       failures.push(RFC_NOT_CLOSED_WORDS);
     }
+    // The temporary classes the run created and left — a stopped run's, a
+    // failed one's —, deleted before its sessions end: each one deleted is
+    // a note, each one left a failure naming it.
+    const temporary = await this.removeTemporary();
+    failures.push(...temporary.failures);
+    notes.push(...temporary.notes);
     await ending;
     // A lock the script left is released in its own session before that
     // session's logoff: an object may stay inactive, never locked. Each
@@ -1089,6 +1141,43 @@ export class ScriptRun {
     else this.storeFailure = STORE_FAILURE_WORDS;
     this.unregister();
     this.resolveEnded();
+  }
+
+  /**
+   * The cleanup's deletion of the temporary classes the run left: a note per
+   * class deleted, a failure naming each one left.
+   */
+  private async removeTemporary(): Promise<{
+    readonly failures: readonly string[];
+    readonly notes: readonly string[];
+  }> {
+    const deletions = this.context?.temporaryObjects?.left() ?? [];
+    if (deletions.length === 0) return { failures: [], notes: [] };
+    let answers: readonly CallAnswer[] | undefined;
+    let why = TEMPORARY_SHUTDOWN_WORDS;
+    try {
+      answers = await this.context?.removeTemporary?.(
+        deletions,
+        this.releases.signal,
+      );
+    } catch {
+      why = TEMPORARY_NOT_DELETED_WORDS;
+    }
+    const failures: string[] = [];
+    const notes: string[] = [];
+    deletions.forEach((deletion, index) => {
+      const answer = answers?.[index];
+      if (answer === undefined) {
+        failures.push(temporaryLeftWords(deletion.className, why));
+      } else if (answer.isError === true) {
+        failures.push(
+          temporaryLeftWords(deletion.className, answerText(answer)),
+        );
+      } else {
+        notes.push(temporaryDeletedWords(deletion.className));
+      }
+    });
+    return { failures, notes };
   }
 
   /** The terminal record (spec §4). */

@@ -343,6 +343,7 @@ import {
   type ScriptRunTasks,
   scriptRunTasks,
 } from '../lib/scriptRuns/tasks.js';
+import { temporaryObjectsServed } from '../lib/scriptRuns/temporaryObjects.js';
 import {
   isScriptRunTool,
   startsScriptRun,
@@ -856,6 +857,8 @@ export abstract class BaseMcpServer extends McpServer {
   private readonly scriptRunTools: ScriptRunToolsStatement | undefined;
   /** The strategy a script's calls meet (`scriptRunStrategy`); absent: 26.2.0's runs. */
   private readonly scriptRunStrategy: IScriptTools | undefined;
+  /** Whether a script run may create temporary objects (`allowTemporaryObjects`). */
+  private readonly allowTemporaryObjects: boolean;
 
   /**
    * The listed long tools this instance lists without `background`: it
@@ -1170,6 +1173,17 @@ export abstract class BaseMcpServer extends McpServer {
      * the strategy is ignored.
      */
     scriptRunStrategy?: IScriptTools | undefined;
+    /**
+     * Whether a script run may create temporary objects
+     * (`--allow-temporary-objects`): a class in the local package under the
+     * server's prefix, and change, activate, run and delete only the
+     * classes that run created; what it leaves is deleted by its cleanup.
+     * Never on ABAP Cloud, which has no local package. It reaches script runs
+     * alone: the model's calls stay as the set gives them. On a set `ro` the
+     * class writing tools reach a script only where the registry carries
+     * them (`registryOf` with `served.temporaryObjects`). Default `false`.
+     */
+    allowTemporaryObjects?: boolean | undefined;
     /**
      * Read-only resources served beside the store (spec §1): each
      * provider's entries are listed by `ListResources` after the store's,
@@ -1504,6 +1518,7 @@ export abstract class BaseMcpServer extends McpServer {
     this.nativeResourcesMode = options.nativeResources ?? 'http';
     this.scriptRunTools = options.scriptRunTools;
     this.scriptRunStrategy = options.scriptRunStrategy;
+    this.allowTemporaryObjects = options.allowTemporaryObjects === true;
     this.state = new InstanceState({
       idleMinutes: options.stateIdleMinutes,
       ...(options.isStateHandleTaken !== undefined && {
@@ -5246,6 +5261,10 @@ export abstract class BaseMcpServer extends McpServer {
         },
         expectedUser: caller.user,
         sapUserOf: (own) => sapUserOf(own),
+        temporaryObjects: temporaryObjectsServed(
+          this.allowTemporaryObjects,
+          this.systemType,
+        ),
       };
       return { caller, snapshot };
     });

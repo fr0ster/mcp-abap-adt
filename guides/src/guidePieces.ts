@@ -1099,7 +1099,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             callable: true,
           },
           {
-            text: "All of this in one script, which runs the function modules inside a temporary helper class in $TMP, deletes it at the end, lists a deleted object as no versions, and renders a data element's or a domain's version as text:",
+            text: "All of this in one script, which reads the version directory and a program include's version without a class where it can, runs the rest inside a temporary helper class where the server allows temporary objects, deletes it at the end, lists a deleted object as no versions, and renders a data element's or a domain's version as text:",
             needs: [
               {
                 kind: 'script',
@@ -5410,7 +5410,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               callable: true,
             },
             {
-              text: "All of this in one script, which runs the function modules inside a temporary helper class in $TMP, deletes it at the end, lists a deleted object as no versions, and renders a data element's or a domain's version as text:",
+              text: "All of this in one script, which reads the version directory and a program include's version without a class where it can, runs the rest inside a temporary helper class where the server allows temporary objects, deletes it at the end, lists a deleted object as no versions, and renders a data element's or a domain's version as text:",
               needs: [
                 {
                   kind: 'script',
@@ -6201,7 +6201,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               callable: true,
             },
             {
-              text: "All of this in one script, which runs the function modules inside a temporary helper class in $TMP, deletes it at the end, lists a deleted object as no versions, and renders a data element's or a domain's version as text:",
+              text: "All of this in one script, which reads the version directory and a program include's version without a class where it can, runs the rest inside a temporary helper class where the server allows temporary objects, deletes it at the end, lists a deleted object as no versions, and renders a data element's or a domain's version as text:",
               needs: [
                 {
                   kind: 'script',
@@ -8068,7 +8068,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             callable: true,
           },
           {
-            text: "All of this in one script, which runs the function modules inside a temporary helper class in $TMP, deletes it at the end, lists a deleted object as no versions, and renders a data element's or a domain's version as text:",
+            text: "All of this in one script, which reads the version directory and a program include's version without a class where it can, runs the rest inside a temporary helper class where the server allows temporary objects, deletes it at the end, lists a deleted object as no versions, and renders a data element's or a domain's version as text:",
             needs: [
               {
                 kind: 'script',
@@ -12208,7 +12208,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               callable: true,
             },
             {
-              text: "All of this in one script, which runs the function modules inside a temporary helper class in $TMP, deletes it at the end, lists a deleted object as no versions, and renders a data element's or a domain's version as text:",
+              text: "All of this in one script, which reads the version directory and a program include's version without a class where it can, runs the rest inside a temporary helper class where the server allows temporary objects, deletes it at the end, lists a deleted object as no versions, and renders a data element's or a domain's version as text:",
               needs: [
                 {
                   kind: 'script',
@@ -13051,7 +13051,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               callable: true,
             },
             {
-              text: "All of this in one script, which runs the function modules inside a temporary helper class in $TMP, deletes it at the end, lists a deleted object as no versions, and renders a data element's or a domain's version as text:",
+              text: "All of this in one script, which reads the version directory and a program include's version without a class where it can, runs the rest inside a temporary helper class where the server allows temporary objects, deletes it at the end, lists a deleted object as no versions, and renders a data element's or a domain's version as text:",
               needs: [
                 {
                   kind: 'script',

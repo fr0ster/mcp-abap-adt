@@ -4,6 +4,7 @@ import { readsInFlight } from '../../../lib/connectionKind';
 import {
   longRunning,
   purpose,
+  searchSourceCost,
   toolDescription,
 } from '../../../lib/description';
 import {
@@ -177,7 +178,7 @@ export const TOOL_DEFINITION = {
     purpose: purpose(
       'Searches the ABAP source of packages for a text, for when it is not known in which object, include or unit the text is.',
     ),
-    notes: [longRunning],
+    notes: [longRunning, searchSourceCost],
   }),
   inputSchema: z.object({
     background: LONG_BACKGROUND_FIELD,

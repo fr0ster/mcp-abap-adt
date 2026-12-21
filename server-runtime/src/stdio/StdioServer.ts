@@ -75,6 +75,11 @@ export interface StdioServerOptions {
    * resolved; absent, `SAP_SYSTEM_TYPE` answers.
    */
   systemType?: SapEnvironment | undefined;
+  /**
+   * The destination's connection type, as the launcher resolved it: a
+   * library script that needs RFC (`@rfc`) is listed only on `rfc`.
+   */
+  connectionType?: 'http' | 'rfc' | undefined;
   version?: string;
   logger?: Logger;
   /** Where the state's lifecycle lines go; default stderr, always on. */
@@ -100,6 +105,12 @@ export interface StdioServerOptions {
    * child (`killAll`). Absent: no script-run tool is listed.
    */
   scriptRunOwner?: ScriptRunOwner;
+  /**
+   * Whether a script run may create temporary objects
+   * (`--allow-temporary-objects`; BaseMcpServer's `allowTemporaryObjects`).
+   * Default `false`.
+   */
+  allowTemporaryObjects?: boolean | undefined;
   /**
    * The registry of live session keys (spec §2.3), the launcher's, created
    * beside its stores: the process is the one long session, its key minted
@@ -271,6 +282,9 @@ export class StdioServer extends BaseMcpServer {
       version: opts?.version ?? RUNTIME_VERSION,
       logger: opts?.logger ?? noopLogger,
       systemType: opts?.systemType,
+      ...(opts?.connectionType !== undefined && {
+        connectionType: opts.connectionType,
+      }),
       // No idle bound on stdio: the server's life and its state are the
       // client's — a stop tool, the client closing stdin, the backend's
       // answer or the process's shutdown ends them, never the server's clock.
@@ -289,6 +303,7 @@ export class StdioServer extends BaseMcpServer {
       ...(opts?.scriptRunOwner !== undefined && {
         scriptRunOwner: opts.scriptRunOwner,
       }),
+      allowTemporaryObjects: opts?.allowTemporaryObjects === true,
       ...(opts?.liveSessionKeys !== undefined && {
         liveSessionKeys: opts.liveSessionKeys,
       }),
@@ -395,7 +410,7 @@ export class StdioServer extends BaseMcpServer {
    */
   async connectAtStart(destination: string): Promise<StartedConnection> {
     if (!this.destinations) throw new ServerRefusal('inspection_only');
-    this.serve(destination);
+    await this.serve(destination);
     const startup = new AbortController();
     try {
       return await this.bornAtStart(startup.signal);
@@ -428,7 +443,7 @@ export class StdioServer extends BaseMcpServer {
     transport: Transport = this.stdioTransport(),
   ): Promise<void> {
     if (destination !== undefined && this.destinations) {
-      this.serve(destination);
+      await this.serve(destination);
     }
     this.registerHandlers(this.handlersRegistry);
     await this.connect(
@@ -438,17 +453,27 @@ export class StdioServer extends BaseMcpServer {
     );
   }
 
-  /** The destination's source, set once. */
-  private serve(destination: string): void {
+  /**
+   * The destination's source, set once, stating the destination's transport
+   * read from its settings (read once per process by the factory), so the
+   * listing of `@rfc` scripts knows it before any call. Settings that cannot
+   * be read state none: the first call that needs them reports why.
+   */
+  private async serve(destination: string): Promise<void> {
     if (this.destination !== undefined || !this.destinations) return;
     this.destination = destination;
+    const destinations = this.destinations;
+    const connectionType = await destinations.settingsFor(destination).then(
+      (settings) => settings.connectionType ?? 'http',
+      () => undefined,
+    );
     this.setConnectionContext({
       kind: 'built',
       // The user is fixed for the process: getProvider answers the same
       // provider while the session is renewed (refresh, or a new login when
       // the refresh fails) and written back, so the connection is replaced
       // only when SAP lost its session.
-      source: destinationSource(destination, this.destinations),
+      source: destinationSource(destination, destinations, connectionType),
       // Who calls, for the leftover sessions: on stdio the destination —
       // its user and credential are fixed for the process.
       destination,

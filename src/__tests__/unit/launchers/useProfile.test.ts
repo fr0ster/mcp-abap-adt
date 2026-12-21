@@ -320,6 +320,7 @@ const byName = (tools: readonly Listed[]): Listed[] =>
  */
 const READS_SCRIPT_VIEW = new Set([
   'FindTool',
+  'FindScript',
   'FindGuide',
   'ReadGuide',
   'RunScript',

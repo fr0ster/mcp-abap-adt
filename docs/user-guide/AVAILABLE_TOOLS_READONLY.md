@@ -549,7 +549,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getlocaldefinitions-read-only-class"></a>
 #### GetLocalDefinitions (Read-Only / Class)
-**Description:** [read-only] Reads the local definitions of an ABAP class (CLAS).
+**Description:** [read-only] Reads the local definitions of an ABAP class (CLAS). With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
 
 **Source:** `src/handlers/class/high/handleGetLocalDefinitions.ts`
 
@@ -558,6 +558,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Parameters:**
 - `class_name` (string, required) - Parent class name.
 - `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `envelope_handle` (string, optional) - Open read envelope handle.
 - `part` (string, optional (default: source), one of: `source`, `size`) - What to read: "source" (default) the source code, "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
 - `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
@@ -566,7 +567,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getlocaltypes-read-only-class"></a>
 #### GetLocalTypes (Read-Only / Class)
-**Description:** [read-only] Reads the local types and implementations of an ABAP class (CLAS).
+**Description:** [read-only] Reads the local types and implementations of an ABAP class (CLAS). With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
 
 **Source:** `src/handlers/class/high/handleGetLocalTypes.ts`
 
@@ -575,6 +576,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Parameters:**
 - `class_name` (string, required) - Parent class name.
 - `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `envelope_handle` (string, optional) - Open read envelope handle.
 - `part` (string, optional (default: source), one of: `source`, `size`) - What to read: "source" (default) the source code, "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
 - `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
@@ -583,7 +585,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getlocalmacros-read-only-class"></a>
 #### GetLocalMacros (Read-Only / Class)
-**Description:** [read-only] Reads the local macros of an ABAP class (CLAS).
+**Description:** [read-only] Reads the local macros of an ABAP class (CLAS). With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
 
 **Source:** `src/handlers/class/high/handleGetLocalMacros.ts`
 
@@ -592,6 +594,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Parameters:**
 - `class_name` (string, required) - Parent class name.
 - `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `envelope_handle` (string, optional) - Open read envelope handle.
 - `part` (string, optional (default: source), one of: `source`, `size`) - What to read: "source" (default) the source code, "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
 - `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
@@ -600,7 +603,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getlocaltestclass-read-only-class"></a>
 #### GetLocalTestClass (Read-Only / Class)
-**Description:** [read-only] Reads the local test classes of an ABAP class (CLAS).
+**Description:** [read-only] Reads the local test classes of an ABAP class (CLAS). With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
 
 **Source:** `src/handlers/class/high/handleGetLocalTestClass.ts`
 
@@ -609,6 +612,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Parameters:**
 - `class_name` (string, required) - Parent class name.
 - `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `envelope_handle` (string, optional) - Open read envelope handle.
 - `part` (string, optional (default: source), one of: `source`, `size`) - What to read: "source" (default) the source code, "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
 - `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
@@ -1638,13 +1642,13 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getenhancements-read-only-enhancement"></a>
 #### GetEnhancements (Read-Only / Enhancement)
-**Description:** [read-only] Reads the enhancement implementations (ENHO) of ABAP programs (PROG), includes (PROG), function groups (FUGR) or classes (CLAS) at their active version, and of their includes when asked. A program or function group lists those of its main source; an include and a function module have their own. The include of a module is named L, the name of the group, U and the number of the module.
+**Description:** [read-only] Reads the enhancement implementations (ENHO) of ABAP programs (PROG), includes (PROG), function groups (FUGR) or classes (CLAS) at their active version, and of their includes when asked. A source code plug-in comes with its enhancement option, its mode and its position. A program or function group lists those of its main source; an include and a function module have their own. The include of a module is named L, the name of the group, U and the number of the module.
 
 **Source:** `src/handlers/enhancement/readonly/handleGetEnhancements.ts`
 
 **Parameters:**
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
-- `detailed` (boolean, optional) - [read-only] true: every field of each enhancement, as read; false (default): each enhancement by name, type and source. Either way every object read is answered, one without enhancements with total_enhancements 0
+- `detailed` (boolean, optional) - [read-only] true: every field of each enhancement, as read; false (default): each enhancement by name, type, source and the anchor of its plug-in (option, mode, position). Either way every object read is answered, one without enhancements with total_enhancements 0
 - `include_nested` (boolean, optional) - [read-only] true: also the enhancements of every include of a program or function group, the includes of its function modules left out: read each of those by name, as an include
 - `max_includes` (integer, optional) - [read-only] With include_nested true, the number of includes to read. Use 0 to read none. Omit to read every include found.
 - `object_name` (string, optional) - Name of the ABAP object (with object_type; or give objects)
@@ -1669,7 +1673,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getenhancementimpl-read-only-enhancement"></a>
 #### GetEnhancementImpl (Read-Only / Enhancement)
-**Description:** [read-only] Reads the active source code of an ABAP enhancement implementation (ENHO), by its name and enhancement spot (ENHS).
+**Description:** [read-only] Reads the active source code of an ABAP source code plug-in, or the metadata of it or of a BAdI implementation, by the enhancement implementation (ENHO) name. The metadata names the objects the implementation uses or enhances, each with its usage, and each implementation of a BAdI with its BAdI definition, its implementing class and whether it is active.
 
 **Source:** `src/handlers/enhancement/readonly/handleGetEnhancementImpl.ts`
 
@@ -1677,7 +1681,8 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Parameters:**
 - `enhancement_name` (string, required) - [read-only] Name of the enhancement implementation
-- `enhancement_spot` (string, required) - Name of the enhancement spot
+- `enhancement_spot` (string, optional) - Collection of the implementation: "enhoxhh" for a source code plug-in, "enhoxhb" for a BAdI implementation. When absent, the type is found by the name.
+- `part` (string, optional, one of: `source`, `metadata`) - The document to read: "source" the code of a source code plug-in, "metadata" the metadata of either. Absent: the code of a plug-in, the metadata of a BAdI implementation.
 
 ---
 
@@ -2103,7 +2108,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Source:** `src/handlers/script_run/handleRunScript.ts`
 
-**Prompt:** the `analysis-call-graph`, `analysis-classes`, `analysis-corpus`, `analysis-dependency-graph`, `analysis-development`, `analysis-examine-change-script`, `analysis-excerpt`, `analysis-explain-development-script`, `analysis-impact`, `workaround-class-enhancement-script`, `workaround-field-catalog-script`, `workaround-logs-script`, `workaround-texts-script`, `workaround-transport-keys-script`, `workaround-version-history-script` prompts ask the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+**Prompt:** the `analysis-call-graph`, `analysis-classes`, `analysis-code-facts`, `analysis-corpus`, `analysis-dependency-graph`, `analysis-development`, `analysis-examine-change-script`, `analysis-excerpt`, `analysis-explain-development-script`, `analysis-impact`, `analysis-write-specification-script`, `workaround-class-enhancement-script`, `workaround-field-catalog-script`, `workaround-logs-script`, `workaround-texts-script`, `workaround-transport-keys-script`, `workaround-version-history-script` prompts ask the model to call this tool ([PROMPTS.md](PROMPTS.md)).
 
 **Parameters:**
 - `args` (object, optional) - A JSON object the program reads as the global args, with either script or script_uri; absent, args is {}.
@@ -2805,6 +2810,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `object_name` (string, required)
 - `object_type` (string, required, one of: `CLAS/OC`, `INTF/OI`, `PROG/P`, `PROG/I`, `FUGR/F`) - An include gives its main program or function group outline.
 - `parent` (string, optional) - Innermost enclosing element name, case ignored.
+- `source_of` (array, optional) - Parts view: ADT element types whose source comes with the elements.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
 - `view` (string, optional, one of: `kinds`, `parts`) - Omit for the standard outline. kinds: counts by type and include, the smallest answer. parts: flat elements with addresses, refs and interfaces, narrowed by element_types, element_name and parent. A view answers terse at every detail.
 

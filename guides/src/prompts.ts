@@ -21,7 +21,7 @@
  *   notes; on tiny, whose model calls no ABAP tool, also the workaround's
  *   steps that need a tool, worded as calls inside a script of the model's
  *   own; `support-script-generation-script`, whose scripts are the model's
- *   own, the steps to write one (owner, 2026-12-16); and the seven per-script
+ *   own, the steps to write one (owner, 2026-12-16); and the eight per-script
  *   prompts (`analysis-<script>`), one per analysis library script.
  *
  * Nothing switched off is shown: a row is listed only on its sets, where

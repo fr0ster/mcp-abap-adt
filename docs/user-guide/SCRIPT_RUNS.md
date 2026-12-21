@@ -417,8 +417,11 @@ Whether several tool calls run at once is each client's choice:
 | Cline | `maxParallelToolCalls` allows it | |
 | Gemini CLI | always | |
 
-`readOnlyHint` is set by the server: by default on no tool, since a script can run code under `--set ro`
-too. Name the tools to mark as follows.
+`readOnlyHint` is set by the server. By default it is on the tools that only read: those whose description
+is tagged `[read-only]`. Without it stay the tagged tools whose calls stand in an order or that change what the
+server keeps: the stored texts (`WriteResource`, `WriteScript`, `DiscardResource`), the discard of a background
+run, the stop of a script, the read envelopes, the batches, the long session's tools and the debugger's wait. The script-run tools have
+none either, since a script can run code under `--set ro` too. To mark other tools, name them as follows.
 
 #### The `readOnlyHint` setting
 
@@ -635,7 +638,8 @@ and `anyOf`, with the annotations `description`, `title`, `default` and `example
 keyword makes the header unreadable, so no constraint is declared that the server would not check.
 `anyOf` of `{"required": [...]}` alternatives says which args must be given instead of one another.
 Each line's leading `*` and white space are dropped, and the block ends at the first `*/`, so its
-text never holds one. Other tags (`@calls`, …) are kept for whoever reads them.
+text never holds one. Other tags (`@calls`, …) are kept for whoever reads them, and `@rfc`
+is read at the start ([RFC calls from a script](#rfc-calls-from-a-script)).
 
 What the server does with it:
 
@@ -818,12 +822,117 @@ script tools is callable from a script.
 - **The nesting depth** says how many levels of scripts a script may start below the run the model
   started: `--script-nesting-depth` / `MCP_SCRIPT_NESTING_DEPTH` / YAML `script-runs.nesting-depth`
   / an embedder's `ScriptRunOwner` option `scriptNestingDepth` ([CLI options](CLI_OPTIONS.md)). A
-  whole number of at least 0, **default 1**: a script may run scripts, those may not. `0` lets no
+  whole number of at least 0, **default 3**: three levels of scripts below the run the model started, so a library script that runs a composing one runs whole; `1`: a script may run scripts, those may not. `0` lets no
   script start one. A call beyond the depth is refused `script_nesting_depth`, naming the depth in
   effect, nothing started.
 - **Stopping reaches the whole tree.** A run stopped — `StopScript`, the client's cancel of its
   waiting `RunScript` (stdio), its long session's end, the server's shutdown — stops its
   sub-runs, deepest first, and its cleanup waits for theirs.
+
+## RFC calls from a script
+
+New in 26.6.0. On an RFC destination a script calls a remote-enabled function module itself:
+`await mcp.rfcCall(module, parameters)`, beside `mcp.call`. It is no MCP tool and is in no tool
+list; every script has it, the model's own included. The bound is the operator's: a module is
+called only when its exact name is on the allow list the server was started with
+([RFC Setup](../installation/RFC_SETUP.md#calling-function-modules-from-a-script)). No list, or a
+module not on it: nothing is called. The server cannot tell what a module does, so there is one
+list, no read and write sets: a module that changes data is simply not put on it.
+
+`mcp.rfc` tells a script beforehand whether a call can work: `{ connected, modules }`, frozen —
+whether the run's connection is an RFC one, and the modules the operator allows.
+
+```js
+if (!mcp.rfc.connected || !mcp.rfc.modules.includes('RFC_READ_TEXT')) {
+  return { skipped: 'RFC_READ_TEXT cannot be called here' };
+}
+const { TEXT_LINES } = await mcp.rfcCall('RFC_READ_TEXT', {
+  TEXT_LINES: [{ TDOBJECT: 'TEXT', TDID: 'ST', TDNAME: args.text, TDSPRAS: args.language }],
+});
+return TEXT_LINES.map((line) => line.TDLINE);
+```
+
+- **The answer** resolves to the module's outputs — its exporting, changing and table parameters
+  — as JSON. A binary field (`RAW`, `XSTRING`) is `{ "$base64": "<text>" }` both ways: the
+  outputs carry one, and a script sends one as an input value, an object with exactly that member
+  holding standard padded base64. Anything else in such an object is refused
+  `rfc_parameters_invalid`, nothing sent.
+- **A failure rejects** with an `Error` whose `message` names why, starting with its `reason`,
+  and whose members carry it: `reason` always; for an ABAP exception or an RFC error also `key`
+  (the exception's name, or the RFC library's key), `group`, `code`, `codeString`,
+  `messageClass`, `messageType`, `messageNumber` and `messageVariables` (the four variables),
+  where SAP sent them. The reasons: `rfc_not_connected` (the run's connection is no RFC one),
+  `rfc_allow_list_empty` (no list configured), `rfc_module_not_allowed`, `rfc_parameters_invalid`,
+  `rfc_logon_failed`, `rfc_call_failed`, `rfc_reply_unreadable`, `rfc_cancelled` (the run ended
+  before the call was sent) and `rfc_conversation_closed`. A failed logon answers its key and
+  code alone: nothing of the logon reaches an answer or a log line. A module that reports its
+  outcome in a return table (`RETURN`, `MESSAGES`) answers it as outputs: reading it is the
+  script's.
+- **One conversation per run.** The first call logs on with the destination's credential and opens
+  the run's RFC conversation, apart from its ADT sessions and their locks; every later call of the
+  run goes on it, one at a time in the order made, so a BAPI and its commit work go into one ABAP
+  session. Calls are numbered and bound with the tool calls (`mcp.parallelCalls`) and counted in
+  the run's `calls`. The conversation is closed when the run ends — finished, failed or stopped;
+  a close that fails is a cleanup failure. A sub-run has a conversation of its own.
+- **Cancelling.** A stop ends the run: a call not yet sent is not sent; one running finishes on
+  SAP, its answer is dropped, and the conversation is closed after it. No timer, no retry.
+- **A script that needs RFC says so.** `@rfc <MODULE>` in its typed header, one per module it
+  cannot do without: a run where one cannot be called — no RFC connection, or a module not on the
+  list — fails before any script code runs, `rfc_not_connected` or `rfc_module_not_allowed`,
+  naming the modules. `@rfc [<MODULE>]` marks a module the script calls only where allowed, with
+  another path elsewhere; it refuses nothing. The script library lists a script with `@rfc` only
+  where it can run ([the library README](../../script-library/README.md#the-header)). A script
+  without `@rfc` simply calls, and gets the error where RFC is absent.
+- **Where RFC is there.** One test decides both the run and the listing: the instance's starting
+  connection was built by the server for an RFC destination (`--connection-type=rfc`). The run opens
+  its conversation on that connection's destination and credential, whatever connection a host's
+  fresh-connection factory makes for its ADT calls. An injected connection the server did not build
+  is no RFC one, whatever its `getConfig()` says: its runs answer `rfc_not_connected` and its
+  instance lists no `@rfc` script. Before any connection exists, an instance lists by what will be
+  built: the stdio destination's settings, the request headers on the HTTP servers (always HTTP, so
+  hidden there), a `ConnectionSource`'s `connectionType`, else the host's `connectionType` option
+  (on its server, on `HandlerExporter`). The list is `rfcModules` on `ScriptRunOwner`
+  (`readRfcAllowFile(path)` reads the file form).
+
+## Temporary objects
+
+New in 26.6.0. A script that needs code no tool runs — a function module with no RFC path, a
+`READ REPORT`, a `SELECT` the SQL read cannot express — writes it into a temporary class
+implementing `if_oo_adt_classrun`, runs it, and deletes it. The server allows that only when it was
+started with `--allow-temporary-objects` (`MCP_ALLOW_TEMPORARY_OBJECTS`, YAML
+`script-runs.allow-temporary-objects`; [CLI options](CLI_OPTIONS.md)); it is off by default, and the
+start log names it when it is on. The server enforces the rule, not the script:
+
+- **A create goes only to the local package**, `$TMP`, under a class name with the server's prefix
+  `ZCL_TMP_` (at most 30 characters, letters, digits and `_`), and without a transport request.
+  Anything else is refused before anything is sent.
+- **A change, an activation, a run or a delete** reaches only a class the same run created; any
+  other class is refused, nothing sent.
+- **Only script runs.** The model's own calls never get the class tools through it.
+- **Under `--set ro`** the class tools (core `CreateClass`, `UpdateClass`, `ActivateClass`,
+  `DeleteClass`; compact `HandlerCreate`, `HandlerLock`, `HandlerUpdate`, `HandlerActivate`,
+  `HandlerDelete`) are added to the scripts' tools alone, bound to that rule; the run tools are
+  already there. Under `--set rw` the set decides, as before: nothing is added and nothing refused.
+- **Nothing is left behind.** A class the run created under the rule and did not delete — the run
+  failed, or was stopped — is deleted by the run's cleanup, after its locks are released; each
+  deletion is a `cleanup_notes` entry, and a class that could not be deleted is named in
+  `cleanup_failures`, so it can be removed by hand.
+- **ABAP Cloud has no `$TMP`**: there the permission allows nothing, and the start log says so.
+
+`mcp.temporaryObjects` tells a script beforehand: `{ allowed, package, prefix }`, frozen —
+`{ allowed: false, package: '', prefix: '' }` without the permission.
+
+```js
+if (!mcp.temporaryObjects.allowed) {
+  throw new Error('this read needs a temporary class: start the server with --allow-temporary-objects');
+}
+const name = `${mcp.temporaryObjects.prefix}MY_${suffix}`;
+await mcp.call('CreateClass', { class_name: name, package_name: mcp.temporaryObjects.package, description: 'Temporary' });
+```
+
+The library's workaround scripts work this way: the SQL read or an RFC module first, a temporary
+class only where neither reaches and the server allows it
+([the workaround scripts](GUIDES_AND_LIBRARY.md#workaround)).
 
 ## Many reads in one request
 

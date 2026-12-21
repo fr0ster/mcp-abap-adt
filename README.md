@@ -327,7 +327,7 @@ it once ended. A script goes through the model's admission, tool policy and
 access lists, in a view of its own (script-only actions and a profile leave tools to scripts
 that the model does not see), and never calls the session-bound, batch, debugger-batch or
 background-run tools. It may run scripts itself (`RunScript`, to a nesting
-depth, default 1) and use the debugger, which it owns for the run's length — [Script
+depth, default 3) and use the debugger, which it owns for the run's length — [Script
 runs](docs/user-guide/SCRIPT_RUNS.md). Runs are their long session's, 16 executing at once
 per session, with no timeout. The installed servers serve the tools on Node 22.13 or later; a portable
 (single-executable) build does not serve them — see [Portable build](docs/installation/PORTABLE.md#running-it).
@@ -340,6 +340,11 @@ To run saved source, pass `script_uri` in place of inline `script`. Either takes
 object the program reads as its global `args` (`{}` when absent), so one saved script runs for
 many inputs.
 See [Script runs](docs/user-guide/SCRIPT_RUNS.md).
+
+On an RFC destination a script also calls a remote-enabled function module itself,
+`mcp.rfcCall(module, parameters)` beside `mcp.call` — no MCP tool. Only the modules the operator
+names in a YAML allow list (`--rfc-allow-file`, `MCP_RFC_ALLOW_FILE`) are called; without one,
+none. See [RFC Setup](docs/installation/RFC_SETUP.md#calling-function-modules-from-a-script).
 
 An application embedding the library (`@mcp-abap-adt/lib`) serves script runs on every channel it
 exposes since 26.3.0 — `getHandlerEntries()`, `registerOnServer()` and a server instance — by one

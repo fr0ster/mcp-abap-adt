@@ -400,6 +400,8 @@ describe('a script run ends', () => {
       type: 'start',
       script: 'return 1',
       parallelCalls: 16,
+      rfc: { connected: false, modules: [] },
+      temporaryObjects: { allowed: false, package: '', prefix: '' },
     });
     const bounded = stand({ parallelCalls: 3 });
     const b = await running(bounded);
@@ -407,6 +409,8 @@ describe('a script run ends', () => {
       type: 'start',
       script: 'return 1',
       parallelCalls: 3,
+      rfc: { connected: false, modules: [] },
+      temporaryObjects: { allowed: false, package: '', prefix: '' },
     });
   });
 

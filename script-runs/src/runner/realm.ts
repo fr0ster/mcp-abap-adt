@@ -99,6 +99,8 @@ const INTRINSICS = `(() => {
   const setAdd = Set.prototype.add;
   const setDelete = Set.prototype.delete;
   const objectIs = Object.is;
+  const freeze = Object.freeze;
+  const ErrorOf = Error;
   return {
     get: (o, k) => o[k],
     invoke: (f, self, key) => apply(f, self, [key]),
@@ -123,6 +125,22 @@ const INTRINSICS = `(() => {
     setAdd: (s, v) => { apply(setAdd, s, [v]); },
     setDelete: (s, v) => { apply(setDelete, s, [v]); },
     is: (a, b) => (objectIs(a, b) ? 1 : 0),
+    rfcStatus: (s) => {
+      const status = parse(s);
+      freeze(status.modules);
+      return freeze(status);
+    },
+    rfcAnswer: (s) => {
+      const answer = parse(s);
+      if (answer.error === undefined) return answer.outputs;
+      const failure = answer.error;
+      const error = new ErrorOf(failure.message);
+      const names = keys(failure);
+      for (let i = 0; i < names.length; i += 1) {
+        if (names[i] !== 'message') error[names[i]] = failure[names[i]];
+      }
+      throw error;
+    },
   };
 })()`;
 
@@ -142,6 +160,8 @@ const NAMES = [
   'setAdd',
   'setDelete',
   'is',
+  'rfcStatus',
+  'rfcAnswer',
 ] as const;
 
 type Name = (typeof NAMES)[number];
@@ -192,6 +212,8 @@ export class GuestRealm {
       setAdd: read('setAdd'),
       setDelete: read('setDelete'),
       is: read('is'),
+      rfcStatus: read('rfcStatus'),
+      rfcAnswer: read('rfcAnswer'),
     };
     table.dispose();
     return new GuestRealm(new GuestContext(vm), engine.JSException, functions);

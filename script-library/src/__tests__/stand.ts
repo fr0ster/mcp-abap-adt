@@ -13,10 +13,12 @@ import {
   compactReadOnlyEntries,
 } from '@mcp-abap-adt/compact-readonly-entries';
 import type {
+  ConnectionContext,
   ProviderView,
   ResourceProvider,
 } from '@mcp-abap-adt/lib/embeddable';
 import {
+  compactReadOnlyToolSetOf,
   compactToolSetOf,
   fullToolSet,
   registryOf,
@@ -44,6 +46,13 @@ import {
 } from '../index';
 
 export const compactSet: ToolSet = compactToolSetOf({
+  readOnly: compactReadOnlyEntries,
+  data: compactDataEntries,
+  modify: compactModifyEntries,
+});
+
+/** The compact family's `ro` set, with the halves a binary hands it. */
+export const compactReadOnlySet: ToolSet = compactReadOnlyToolSetOf({
   readOnly: compactReadOnlyEntries,
   data: compactDataEntries,
   modify: compactModifyEntries,
@@ -147,12 +156,19 @@ export interface Served {
   readonly systemType?: 'onprem' | 'cloud' | 'legacy' | 'none';
   /** The library registered; absent, the fixtures' (`provider`). */
   readonly library?: ResourceProvider;
+  /** The owner's RFC allow list; absent, none. */
+  readonly rfcModules?: readonly string[];
 }
 
 /** A provider stand that hands out the view its instance built. */
 class ViewServer extends ProviderServer {
   view(): ProviderView {
     return this.providerView();
+  }
+
+  /** The instance's connection context replaced, as a host sets it per request. */
+  use(context: ConnectionContext): void {
+    this.setConnectionContext(context);
   }
 }
 
@@ -167,6 +183,9 @@ export function serverOf(served: Served = {}): {
       : {}),
     ...(served.nestingDepth !== undefined
       ? { scriptNestingDepth: served.nestingDepth }
+      : {}),
+    ...(served.rfcModules !== undefined
+      ? { rfcModules: served.rfcModules }
       : {}),
   });
   // The owner keeps a resource store: the four resource tools are served.

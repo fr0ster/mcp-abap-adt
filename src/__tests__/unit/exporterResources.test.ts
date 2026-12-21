@@ -293,6 +293,8 @@ describe('getHandlerEntries with a resource store', () => {
       type: 'start',
       script: 'return 42',
       parallelCalls: 16,
+      rfc: { connected: false, modules: [] },
+      temporaryObjects: { allowed: false, package: '', prefix: '' },
     });
     child.done(42);
   });
@@ -319,6 +321,8 @@ describe('getHandlerEntries with a resource store', () => {
       script: 'return args.n * 2',
       args: { n: 21 },
       parallelCalls: 16,
+      rfc: { connected: false, modules: [] },
+      temporaryObjects: { allowed: false, package: '', prefix: '' },
     });
     child.done(42);
   });
@@ -481,6 +485,8 @@ describe('registerOnServer with a resource store', () => {
         type: 'start',
         script: 'return 7',
         parallelCalls: 16,
+        rfc: { connected: false, modules: [] },
+        temporaryObjects: { allowed: false, package: '', prefix: '' },
       });
       child.call(1, 'ReadResource', { uri: transfer.uri });
       const read = await answerTo(child, 1);
@@ -876,6 +882,8 @@ describe('createRegistry with a resource store: served by the hosting server', (
         type: 'start',
         script: 'return 5',
         parallelCalls: 16,
+        rfc: { connected: false, modules: [] },
+        temporaryObjects: { allowed: false, package: '', prefix: '' },
       });
       child.done(5);
     } finally {

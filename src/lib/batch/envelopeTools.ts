@@ -247,10 +247,19 @@ export function envelopeRefusal(
   }
 }
 
-/** A failure answered under a number. */
-function failureUnder(number: number, answer: McpResult): BatchAnswer {
+/**
+ * A failure answered under a number. `whole`: the envelope was refused, or
+ * not sent, as a whole, so the failure says nothing of this read: read by
+ * itself it may be answered.
+ */
+function failureUnder(
+  number: number,
+  answer: McpResult,
+  whole = false,
+): BatchAnswer {
   return {
     number,
+    ...(whole ? { envelope_refused: true as const } : {}),
     content: answer.content,
     ...(answer.structuredContent === undefined
       ? {}
@@ -288,6 +297,12 @@ function runFailureAnswer(
   return failureAnswer(error);
 }
 
+/** What a run not answered comes to: its failure, and whether the envelope was refused as a whole. */
+interface RunFailure {
+  readonly answer: McpResult;
+  readonly whole: boolean;
+}
+
 /**
  * Executes `envelope`, already claimed, on the call's connection (spec
  * §6.1 steps 4–7): every number's answer, in recording order.
@@ -320,7 +335,7 @@ export async function executeEnvelope(
         return calls.map((call) =>
           call.refusal() !== undefined
             ? failureUnder(call.number, return_error(call.refusal()))
-            : failureUnder(call.number, oversized),
+            : failureUnder(call.number, oversized, true),
         );
       }
     }
@@ -330,7 +345,7 @@ export async function executeEnvelope(
     void part.first.then((settled) => firsts.set(part, settled));
   }
   // What every run not sent answers.
-  let ending: McpResult | undefined;
+  let ending: RunFailure | undefined;
   const signal = currentRequestSignal();
   const sent = await sendPlanned<never>(
     context,
@@ -346,7 +361,7 @@ export async function executeEnvelope(
         // session): no further run of the claimed envelope is sent.
         if (signal?.aborted !== true) return undefined;
         const error = new RequestAbortedError();
-        ending = failureAnswer(error);
+        ending = { answer: failureAnswer(error), whole: false };
         return { error };
       },
     },
@@ -356,7 +371,7 @@ export async function executeEnvelope(
   // Each item's run, and what it came to.
   type RunAnswer =
     | { readonly answered: true }
-    | { readonly answered: false; readonly answer: McpResult };
+    | ({ readonly answered: false } & RunFailure);
   const byItem = new Map<number, RunAnswer>();
   for (const run of sent.runs) {
     const runParts = record.parts.filter((part) => run.run.includes(part.item));
@@ -367,28 +382,34 @@ export async function executeEnvelope(
     if (run.sent === undefined) {
       outcome = {
         answered: false,
-        answer:
-          ending ??
-          failureAnswer(
+        ...(ending ?? {
+          answer: failureAnswer(
             sent.stopped?.error ?? new ServerRefusal('batch_unsplit'),
           ),
+          whole: false,
+        }),
       };
     } else if (
       run.sent.oversized !== undefined ||
       run.sent.absent !== undefined
     ) {
       const error = run.sent.oversized ?? run.sent.absent;
-      ending = failureAnswer(error);
-      outcome = { answered: false, answer: ending };
+      ending = { answer: failureAnswer(error), whole: true };
+      outcome = { answered: false, ...ending };
     } else if (run.sent.failed !== undefined) {
-      ending = runFailureAnswer(run.sent, run.sent.failed.error, settled);
-      outcome = { answered: false, answer: ending };
+      const { error } = run.sent.failed;
+      // A credential refusal, or the server's own, is every read's, sent alone too.
+      ending = {
+        answer: runFailureAnswer(run.sent, error, settled),
+        whole: failureOf(error) === undefined,
+      };
+      outcome = { answered: false, ...ending };
     } else if (run.sent.refused !== undefined) {
-      ending = failureAnswer(run.sent.refused);
-      outcome = { answered: false, answer: ending };
+      ending = { answer: failureAnswer(run.sent.refused), whole: true };
+      outcome = { answered: false, ...ending };
     } else {
       if (run.sent.end !== undefined)
-        ending = failureAnswer(run.sent.end.error);
+        ending = { answer: failureAnswer(run.sent.end.error), whole: false };
       outcome = { answered: true };
     }
     for (const item of run.run) byItem.set(item, outcome);
@@ -419,6 +440,7 @@ export async function executeEnvelope(
       outcome !== undefined && !outcome.answered
         ? outcome.answer
         : failureAnswer(new ServerRefusal('batch_unsplit')),
+      outcome !== undefined && !outcome.answered && outcome.whole,
     );
   });
 }

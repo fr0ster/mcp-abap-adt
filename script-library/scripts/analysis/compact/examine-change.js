@@ -1,7 +1,8 @@
 /**
  * @script examine-change
  * @description Assesses a change from a root and its corpus, or lists direct users
- * for given targets; stores the record of its runs in a session resource.
+ * for given targets: answers who uses it, inside the development and outside, and what is
+ * not known; stores the uses and the record of its runs in session resources.
  * @input {
  *   "type": "object",
  *   "description": "Give root for a change assessment or targets to list their direct users only.",
@@ -50,8 +51,12 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the reverse dependency graph (impact) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the reverse graph and the corpus overview to read, excerpt with the index filled in.",
+ *   "description": "The facts a reader needs first (facts) and the URIs each run answered — the corpus index, its overview and the dynamic-call candidates (corpus), the whole record of the uses, the reverse dependency graph (graph_uri, only where impact finished and the store took it whole; graph_parts, its parts in order, where the store refused it whole) —, runs (how many it made), counts (each run's counts by script), gaps (how many each run states), failed (each run that failed, with its error: its URIs are absent, the other runs' results stand; where the first run fails there is no answer but its error) and runs_uri, the record of the runs, each script with its args and its answer; system, the SAP system the runs reached, where one named it. No source text: the code is in the corpus's resources. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on — the uses with their lines of code and the corpus overview to read, excerpt with the index filled in.",
  *   "properties": {
+ *     "facts": {
+ *       "type": "object",
+ *       "description": "What a reader needs first, as facts, read from what the runs stored: change (the object to change, with the development's modifications in it; { asked_for, unread } where it was not read; with targets the targets), direct_users (in_development each by name with its package and number of uses; in_modifications the standard objects that use it in lines the development modified; outside by type and package with the number of users and uses, one alone by its name), users_further (those further away, counted by hop), users_of_the_rest_of_the_corpus (those of the other objects of the corpus), evidence (what the list of users rests on) and not_known (in words: what was not read, the uses in a literal alone, the calls whose target only a run knows). Whatever is counted names in all the URI that holds each one."
+ *     },
  *     "index_uri": {
  *       "type": "string"
  *     },
@@ -63,6 +68,9 @@
  *     },
  *     "graph_uri": {
  *       "type": "string"
+ *     },
+ *     "graph_parts": {
+ *       "type": "array"
  *     },
  *     "runs": {
  *       "type": "integer"
@@ -200,13 +208,224 @@ function countsOf(result) {
   return counts;
 }
 
+/** The JSON of a resource of this session. */
+async function stored(uri) {
+  const read = await mcp.call('ReadResource', { uri }, { session: 0 });
+  if (read.isError) throw new Error(`ReadResource: ${textOf(read)}`);
+  return JSON.parse(JSON.parse(textOf(read)).text);
+}
+
+/** `items` by the key `keyOf` gives each, in their order. */
+function groupedBy(items, keyOf) {
+  const groups = new Map();
+  for (const item of items) {
+    const key = keyOf(item);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
+  return groups;
+}
+
+/** A text of XML without its escapes: the five named ones and the numbered. */
+function unescaped(text) {
+  const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+  return text
+    .split('&')
+    .map((part, at) => {
+      const end = part.indexOf(';');
+      if (at === 0 || end === -1) return at === 0 ? part : `&${part}`;
+      const name = part.slice(0, end);
+      const code = name.startsWith('#x') ? Number.parseInt(name.slice(2), 16) : name.startsWith('#') ? Number.parseInt(name.slice(1), 10) : Number.NaN;
+      const sign = NAMED[name] ?? (Number.isNaN(code) ? `&${name};` : String.fromCodePoint(code));
+      return sign + part.slice(end + 1);
+    })
+    .join('');
+}
+
+/** The message in SAP's exception document `xml`, undefined where the text holds none. */
+function messageIn(xml) {
+  for (const name of ['localizedMessage', 'message']) {
+    const start = xml.indexOf(`<${name}`);
+    const open = start === -1 ? -1 : xml.indexOf('>', start);
+    const end = open === -1 ? -1 : xml.indexOf(`</${name}>`, open);
+    if (end !== -1 && xml.slice(open + 1, end).trim() !== '') return unescaped(xml.slice(open + 1, end)).trim();
+  }
+  return undefined;
+}
+
 /**
- * The answer: the record of the runs written to one resource, the URIs the
+ * Why something was not read, as a sentence: what `text` says before a tool's
+ * failure, then SAP's own message out of it, in place of the failure's JSON
+ * or SAP's exception document.
+ */
+function sapWords(text) {
+  const brace = text.indexOf('{');
+  const at = brace === -1 ? text.indexOf('<') : brace;
+  if (at === -1) return text;
+  const own = text.slice(at).split('\n')[0];
+  let failure;
+  try {
+    failure = JSON.parse(own);
+  } catch {
+    const said = messageIn(text.slice(at));
+    return said === undefined ? text : text.slice(0, at) + said;
+  }
+  const plain = (each) => (typeof each === 'string' && each !== '' ? (messageIn(each) ?? (each.startsWith('<') ? undefined : each)) : undefined);
+  const said = (failure.messages ?? []).map((each) => plain(each.text)).filter((each) => each !== undefined);
+  const words = said.length > 0 ? said.join('; ') : (messageIn(String(failure.raw_body ?? '')) ?? plain(failure.message) ?? (failure.status === undefined ? undefined : `SAP answered ${failure.status}`));
+  return words === undefined ? text : text.slice(0, at) + words;
+}
+
+/** A gap in words: what it is of, and why. */
+function wordsOf(gap) {
+  const of =
+    gap.target ?? [gap.object_type, gap.object_name ?? gap.name ?? gap.package ?? gap.transport].filter((each) => each !== undefined && each !== null).join(' ');
+  const part = gap.user ?? gap.part;
+  return `${of === '' ? '' : `${of}${part ? `, ${part}` : ''}: `}${sapWords(gap.message)}`;
+}
+
+/** Why the root `asked` ({ type, name }) of the corpus `index` was not read, in words: the gaps of it, else all of them. */
+function unreadWords(index, asked) {
+  const own = index.gaps.filter((gap) => (gap.object_name ?? gap.name) === asked.name);
+  return own.length > 0 ? own.map((gap) => sapWords(gap.message)) : [`no object was read for it; the gaps of the corpus: ${index.gaps.map(wordsOf).join('; ') || 'none'}`];
+}
+
+/** Gaps in words: each of the object `own` tells, and one alone of its code; of several, their number and the first. */
+function gapsInWords(gaps, own) {
+  const said = gaps.filter(own).map(wordsOf);
+  for (const [code, group] of groupedBy(gaps.filter((gap) => !own(gap)), (gap) => gap.code)) {
+    said.push(group.length === 1 ? wordsOf(group[0]) : `${group.length} gaps ${code}, the first: ${wordsOf(group[0])}`);
+  }
+  return said;
+}
+
+/** The lists of the reverse dependency graph a part may hold a piece of. */
+const GRAPH_LISTS = new Set(['nodes', 'edges', 'gaps']);
+
+/**
+ * The reverse dependency graph the run `impact` stored: read whole where it
+ * is stored whole; else its parts in order, the record without its uses
+ * first (or without its nodes, gaps and uses), then the pieces of each list,
+ * each list joined in order; a list with no item has no piece.
+ */
+async function reverseGraphOf(impact) {
+  if (impact.graph_uri !== undefined) return stored(impact.graph_uri);
+  const graph = Object.fromEntries([...GRAPH_LISTS].map((name) => [name, []]));
+  for (const uri of impact.graph_parts) {
+    const { first: _first, last: _last, ...part } = await stored(uri);
+    for (const [name, value] of Object.entries(part)) graph[name] = GRAPH_LISTS.has(name) ? [...graph[name], ...value] : value;
+  }
+  return graph;
+}
+
+/**
+ * The content a reader needs first, from what the runs stored: facts, no
+ * judgement. The objects to change, their direct users — inside the
+ * development each by name, outside it by type and package, one alone by
+ * name —, the users further away counted by hop, and what is not known.
+ */
+async function factsOf({ corpus, impact }) {
+  const index = corpus === undefined ? undefined : await stored(corpus.index_uri);
+  const graph = impact === undefined ? undefined : await reverseGraphOf(impact);
+  /** Where the record is read: its URI, else its first part. */
+  const recordUri = impact?.graph_uri ?? impact?.graph_parts[0];
+  const root = index?.objects.find((object) => object.depth === 0);
+  const asked = index?.scope.root;
+  const facts = {};
+  /** The development's modifications of the standard object `type` `name`: how many blocks, of which requests, and where they are read. */
+  const modifications = (index?.objects ?? []).filter((object) => object.modifications !== undefined);
+  const blocksOf = (found) => ({
+    blocks: found.reduce((sum, object) => sum + object.modifications.length, 0),
+    requests: [...new Set(found.flatMap((object) => object.modifications.map((block) => block.request)))],
+    uris: found.map((object) => object.uri),
+  });
+  if (root === undefined && asked !== undefined) {
+    // The root was not read: what was asked for, and why there is nothing of it.
+    facts.change = { asked_for: `${asked.type} ${asked.name}`, unread: unreadWords(index, asked) };
+  }
+  if (root !== undefined) {
+    const main = `${root.object_type.slice(0, 4)} ${root.object_name}`;
+    const own = modifications.filter(
+      (object) => object.object_name === root.object_name || object.modifications.some((block) => block.held_by.some(({ unit }) => unit.startsWith(`${main} / `))),
+    );
+    facts.change = {
+      ...(asked.name === root.object_name ? {} : { asked_for: `${asked.type} ${asked.name}` }),
+      type: root.object_type,
+      name: root.object_name,
+      package: root.package,
+      description: asked.short_text ?? null,
+      ...(own.length === 0 ? {} : { modifications: blocksOf(own) }),
+      uri: root.uri,
+    };
+  }
+  if (graph !== undefined) {
+    const nodeOf = new Map(graph.nodes.map((node) => [node.id, node]));
+    const starts = graph.nodes.filter((node) => node.depth === 0);
+    // A function group is used by its modules; a module asked for, by itself.
+    const module = root !== undefined && asked.name !== root.object_name ? asked.name : undefined;
+    const isChanged = (node) =>
+      root === undefined ||
+      (root.object_type === 'FUGR/F'
+        ? node.name.startsWith(`${root.object_name}|`) && (module === undefined || node.name === `${root.object_name}|${module}`)
+        : node.type === root.object_type && node.name === root.object_name);
+    const changed = starts.filter(isChanged).map((node) => node.id);
+    if (asked === undefined) facts.change = starts.map(({ type, name }) => ({ type, name }));
+    const edgesOf = groupedBy(graph.edges, (edge) => edge.target);
+
+    const hops = [];
+    const seen = new Set(changed);
+    let level = changed;
+    while (level.length > 0) {
+      const users = groupedBy(level.flatMap((id) => edgesOf.get(id) ?? []).filter((edge) => !seen.has(edge.user)), (edge) => edge.user);
+      for (const id of users.keys()) seen.add(id);
+      level = [...users.keys()];
+      if (level.length > 0) hops.push(users);
+    }
+    const [direct = new Map(), ...further] = hops;
+    const users = [...direct].map(([id, edges]) => {
+      const { type, name } = nodeOf.get(id);
+      const modified = edges.filter((edge) => edge.in_development).length;
+      return { type, name, package: edges[0].package, uses: edges.length, inside: nodeOf.get(id).in_development, modified };
+    });
+    const entry = ({ inside: _inside, modified: _modified, ...user }) => user;
+    /** The standard objects that use it in lines the development modified there. */
+    const modifying = users.filter((user) => !user.inside && user.modified > 0);
+    const where = impact.overview_uri ?? impact.uses_uri;
+    facts.direct_users = {
+      in_development: users.filter((user) => user.inside).map(entry),
+      ...(modifying.length === 0 ? {} : { in_modifications: modifying.map(({ type, name, package: pkg, modified }) => ({ type, name, package: pkg, uses: modified })) }),
+      outside: [...groupedBy(users.filter((user) => !user.inside), (user) => JSON.stringify([user.type, user.package]))].map(([, group]) =>
+        group.length === 1 ? entry(group[0]) : { type: group[0].type, package: group[0].package, users: group.length, uses: group.reduce((sum, user) => sum + user.uses, 0) },
+      ),
+      ...(where === undefined || users.length === 0 ? {} : { all: where }),
+    };
+    facts.users_further = {
+      by_hop: further.map((found, at) => ({ hop: at + 2, users: found.size, in_development: [...found.keys()].filter((id) => nodeOf.get(id).in_development).length })),
+      all: recordUri,
+    };
+    const others = new Set(graph.edges.map((edge) => edge.user).filter((id) => !seen.has(id)));
+    if (others.size > 0) facts.users_of_the_rest_of_the_corpus = { users: others.size, all: where };
+    facts.evidence = impact.evidence;
+  }
+  const changedName = root?.object_name ?? asked?.name;
+  facts.not_known = {
+    ...(impact?.cautions === undefined ? {} : { cautions: impact.cautions }),
+    gaps: gapsInWords(graph?.gaps ?? index.gaps, (gap) => changedName !== undefined && (gap.object_name ?? gap.name) === changedName),
+    ...(corpus === undefined || corpus.candidates === 0
+      ? {}
+      : { dynamic_calls: `${corpus.candidates} ${corpus.candidates === 1 ? 'call in the corpus has' : 'calls in the corpus have'} a target only a run knows: it may reach the changed object, and no where-used list holds them`, dynamic_calls_uri: corpus.candidates_uri }),
+    all: impact?.gaps_uri ?? recordUri ?? corpus.index_uri,
+  };
+  return facts;
+}
+
+/**
+ * The answer: the facts, the record of the runs written to one resource, the URIs the
  * runs answered (`uris`), the counts of each run, every resource the runs
  * wrote and the record, and the steps that read on — each run's reads, each
  * failed run to make again, then excerpt on `index` where a corpus was read. `first`: the resource to read first.
  */
-async function answer({ label, first, index, uris }) {
+async function answer({ label, first, index, uris, facts }) {
   const written = await mcp.call('WriteResource', {
     kind: 'transfer',
     text: JSON.stringify({ use_case: 'examine-change', runs: made, ...(failed.length > 0 ? { failed } : {}) }),
@@ -246,6 +465,7 @@ async function answer({ label, first, index, uris }) {
     if (counts[name].gaps > 0) gaps[name] = counts[name].gaps;
   }
   return {
+    ...(facts === undefined ? {} : { facts }),
     ...uris,
     runs: made.length,
     ...(failed.length > 0 ? { failed } : {}),
@@ -276,6 +496,9 @@ async function answer({ label, first, index, uris }) {
   };
 }
 
+/** The URIs of the reverse dependency graph `impact` stored: the graph, else its parts. */
+const graphUris = (impact) => (impact.graph_uri === undefined ? { graph_parts: impact.graph_parts } : { graph_uri: impact.graph_uri });
+
 if ((args.root === undefined) === (args.targets === undefined)) {
   throw new Error('Give one of root or targets.');
 }
@@ -289,8 +512,9 @@ if (args.targets !== undefined) {
   const target = args.targets[0];
   return await answer({
     label: `${target.type} ${target.name}${args.targets.length > 1 ? ` and ${args.targets.length - 1} more` : ''} / usages`,
-    first: impact.graph_uri,
-    uris: { graph_uri: impact.graph_uri },
+    first: impact.next[0].read,
+    facts: await factsOf({ impact }),
+    uris: graphUris(impact),
   });
 }
 
@@ -303,12 +527,13 @@ const impact = await run('impact', {
 
 return await answer({
   label: `${args.root.type} ${args.root.name} / change impact`,
-  first: impact?.graph_uri ?? corpus.overview_uri,
+  first: impact?.next[0].read ?? corpus.overview_uri,
   index: corpus.index_uri,
+  facts: await factsOf({ corpus, impact }),
   uris: {
     index_uri: corpus.index_uri,
     overview_uri: corpus.overview_uri,
     candidates_uri: corpus.candidates_uri,
-    ...(impact === undefined ? {} : { graph_uri: impact.graph_uri }),
+    ...(impact === undefined ? {} : graphUris(impact)),
   },
 });

@@ -1,7 +1,8 @@
 /**
  * `readOnlyHint` (RunScripts design, "readOnlyHint"), read as a client reads
- * it — `tools/list`: by default only the run tools of the read-only sets
- * carry `annotations: { readOnlyHint: true }`; an empty list switches it off
+ * it — `tools/list`: by default the tools tagged `[read-only]` carry
+ * `annotations: { readOnlyHint: true }`, without those whose calls stand in
+ * an order, and no tool that runs or changes; an empty list switches it off
  * everywhere; a list names exactly the tools that carry it (tool patterns
  * only — a value pattern stops the start); a tool not matched carries no
  * `annotations` key at all. The same list from the CLI, the environment,
@@ -30,7 +31,10 @@ import {
 import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
 import { InstanceBatch } from '../../../lib/batch/InstanceBatch';
 import { ParameterRefusal } from '../../../lib/config/authParameters';
-import { parseReadOnlyHintList } from '../../../lib/config/readOnlyHint';
+import {
+  ORDERED_TOOLS,
+  parseReadOnlyHintList,
+} from '../../../lib/config/readOnlyHint';
 import { HandlerExporter } from '../../../lib/handlers/HandlerExporter';
 import { registryOf, type ToolSetKind } from '../../../lib/toolSet';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
@@ -139,20 +143,78 @@ function withoutAnnotationsKey(tools: Listed, except: readonly string[]) {
   }
 }
 
+/** The default: tagged `[read-only]` as served, and no ordered tool. */
+function expectedOf(tools: Listed): string[] {
+  return tools
+    .filter((tool) => tool.description?.startsWith('[read-only]'))
+    .map((tool) => tool.name)
+    .filter((name) => !ORDERED_TOOLS.has(name))
+    .sort();
+}
+
 describe('readOnlyHint: the default per set', () => {
-  const DEFAULTS: ReadonlyArray<readonly [ToolSetKind, readonly string[]]> = [
-    ['core', []],
-    ['core-ro', []],
-    ['compact', []],
-    ['compact-ro', []],
+  const KINDS: ReadonlyArray<
+    readonly [ToolSetKind, hints: readonly string[], none: readonly string[]]
+  > = [
+    [
+      'core',
+      ['GetClass', 'GetWhereUsed', 'SearchSource', 'GetSqlQuery'],
+      ['RunScript', 'RunScripts', 'UpdateClass', 'DebugStep', 'RunUnitTest'],
+    ],
+    [
+      'core-ro',
+      ['GetClass', 'GetWhereUsed', 'SearchSource', 'GetSqlQuery'],
+      ['RunScript', 'RunScripts', 'DebugStep', 'RunUnitTest'],
+    ],
+    [
+      'compact',
+      ['HandlerGet', 'HandlerGetPartial', 'HandlerSystem', 'HandlerGetData'],
+      ['HandlerScriptRun', 'HandlerLock', 'HandlerUpdate', 'HandlerBatch'],
+    ],
+    [
+      'compact-ro',
+      ['HandlerGet', 'HandlerGetPartial', 'HandlerSystem', 'HandlerGetData'],
+      ['HandlerScriptRun', 'HandlerBatch', 'HandlerDebugStep'],
+    ],
   ];
-  for (const [kind, expected] of DEFAULTS) {
-    it(`${kind}: ${expected.length === 0 ? 'none' : expected.join(', ')}`, async () => {
+  for (const [kind, hints, none] of KINDS) {
+    it(`${kind}: the tools tagged read-only, but the ordered ones`, async () => {
       const tools = await stdioListing(kind);
-      assert.deepEqual(hinted(tools), [...expected]);
-      withoutAnnotationsKey(tools, expected);
+      const names = hinted(tools);
+      assert.deepEqual(names, expectedOf(tools));
+      for (const name of hints) assert.ok(names.includes(name), name);
+      for (const name of none) {
+        assert.ok(
+          tools.some((tool) => tool.name === name),
+          `${name} is served`,
+        );
+        assert.ok(!names.includes(name), name);
+      }
+      withoutAnnotationsKey(tools, names);
     });
   }
+
+  it('every ordered tool is tagged read-only where it is served', async () => {
+    const served = new Map<string, string>();
+    for (const [kind] of KINDS) {
+      for (const tool of await stdioListing(kind))
+        served.set(tool.name, tool.description ?? '');
+    }
+    const absent: string[] = [];
+    for (const name of ORDERED_TOOLS) {
+      const description = served.get(name);
+      if (description === undefined) absent.push(name);
+      else assert.ok(description.startsWith('[read-only]'), name);
+    }
+    // Served only where the host keeps background runs, or over HTTP.
+    assert.deepEqual(absent.sort(), [
+      'DiscardBackgroundRun',
+      'HandlerBackgroundRunDiscard',
+      'HandlerSession',
+      'SessionClose',
+      'SessionOpen',
+    ]);
+  });
 });
 
 describe('readOnlyHint: an empty list switches it off everywhere', () => {
@@ -291,8 +353,10 @@ describe('readOnlyHint: CLI, environment, YAML and the lib option give one listi
   });
 
   it('core-ro: none on the CLI and in the environment, [] in YAML: no annotation', async () => {
-    // Given nothing, no tool is hinted either.
-    assert.deepEqual(hinted(await launched([], {}, null, 'core-ro')), []);
+    // Given nothing, the reads are hinted.
+    assert.ok(
+      hinted(await launched([], {}, null, 'core-ro')).includes('GetClass'),
+    );
     for (const tools of [
       await launched(['--read-only-hint-actions=none'], {}, null, 'core-ro'),
       await launched(
@@ -344,7 +408,7 @@ describe('readOnlyHint on the exporter and a Streamable HTTP request', () => {
     withoutAnnotationsKey(tools, ['GetClass']);
   });
 
-  it('an exporter given nothing: no annotation on its ordinary tools', async () => {
+  it('an exporter given nothing: its tools that only read carry it', async () => {
     const server = new McpServer({ name: 'embedder', version: '1.0.0' });
     new HandlerExporter({ systemType: 'onprem' }).registerOnServer(
       server,
@@ -354,7 +418,11 @@ describe('readOnlyHint on the exporter and a Streamable HTTP request', () => {
     );
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     await server.connect(serverSide);
-    withoutAnnotationsKey(await listOver(clientSide), []);
+    const tools = await listOver(clientSide);
+    const names = hinted(tools);
+    assert.deepEqual(names, expectedOf(tools));
+    assert.ok(names.includes('GetClass'));
+    assert.ok(!names.includes('UpdateClass'));
   });
 
   it("createRegistry().registerAllTools(server) applies the exporter's list", async () => {
@@ -397,11 +465,12 @@ describe('readOnlyHint on the exporter and a Streamable HTTP request', () => {
     });
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     await server.connect(serverSide);
-    // The server's default hints no tool of this set; GetClass, the
-    // exporter's, is not hinted.
+    // The exporter's list names GetClass alone; the server's default hints
+    // every tool that only reads.
     const tools = await listOver(clientSide);
-    assert.ok(tools.some((tool) => tool.name === 'GetClass'));
-    assert.deepEqual(hinted(tools), []);
+    const names = hinted(tools);
+    assert.ok(names.includes('GetProgram'));
+    assert.deepEqual(names, expectedOf(tools));
   });
 
   /** An exporter whose script view is read-only (RunScript's scope `reads`), registered on a plain server. */
@@ -434,8 +503,11 @@ describe('readOnlyHint on the exporter and a Streamable HTTP request', () => {
         ?.description?.includes('[read-only]'),
       'the script view is not read-only',
     );
-    assert.deepEqual(hinted(tools), ['RunScript', 'RunScripts']);
-    withoutAnnotationsKey(tools, ['RunScript', 'RunScripts']);
+    const names = hinted(tools);
+    assert.ok(names.includes('RunScript'));
+    assert.ok(names.includes('RunScripts'));
+    assert.ok(!names.includes('StopScript'));
+    assert.deepEqual(names, expectedOf(tools));
   });
 
   it('an exporter with read-only script runs, given []: none', async () => {

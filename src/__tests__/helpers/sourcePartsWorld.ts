@@ -281,7 +281,7 @@ export interface Refusals {
   programOutline?: string;
   /** Replace the function group include's outline. */
   groupIncludeOutline?: string;
-  /** Replace a source: include → text. */
+  /** Replace a source, or answer one the world does not hold: include → text. */
   texts?: Readonly<Record<string, string>>;
 }
 
@@ -352,18 +352,24 @@ export function world(
     if (method === 'GET') {
       const include = url.split('?')[0] ?? '';
       const file = SOURCES[include];
-      if (file !== undefined) {
+      const text =
+        refusals.texts?.[include] ??
+        (file === undefined ? undefined : fixture(file));
+      if (text !== undefined) {
         if (refusals.source?.includes(include))
           return { status: 500, data: refusal('no source') };
         return {
           status: 200,
-          data: refusals.texts?.[include] ?? fixture(file),
+          data: text,
           headers: {
             'content-type': 'text/plain; charset=utf-8',
-            etag: `etag-${file}`,
+            etag: `etag-${file ?? include}`,
           },
         };
       }
+      // A class has no local include it did not write.
+      if (include.startsWith(`${CLASS}/includes/`))
+        return { status: 404, data: refusal('Resource does not exist.') };
     }
     if (
       method === 'POST' &&

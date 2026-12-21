@@ -62,7 +62,6 @@ import type {
 import type { HandlerContext } from '../../handlers/interfaces';
 import { adtCallScope, type HeaderInvocation } from '../adtHeaders/scope';
 import { headerCorrection, thrownMethod } from '../adtHeaders/withAdtHeaders';
-import { appendAll } from '../appendAll';
 import { failureOf, readOwn } from '../auth/failures';
 import {
   MIN_PARTS_PER_ENVELOPE,

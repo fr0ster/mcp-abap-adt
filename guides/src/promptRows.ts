@@ -87,6 +87,11 @@ const EXCERPT_AFTER: Step = {
   needs: [{ script: 'analysis/excerpt' }],
 };
 
+/** What the model writes from the facts the specification script answers (owner, 2026-12-20). */
+const SPECIFICATION_AFTER: Step = {
+  text: 'Write the specification from the answer: the facts and the tables are what the code shows; conclude the purpose and the business rules from them, and name each table row a statement rests on. Write it in English.',
+};
+
 /** A required string argument of a tools row. */
 function says(name: string, description: string): PromptArgument {
   return { name, description, required: true, json: false };
@@ -226,6 +231,13 @@ export const PROMPT_ROWS: readonly PromptRow[] = [
     [NESTED],
     [EXCERPT_AFTER],
   ),
+  scriptsRow(
+    'analysis',
+    'write-specification',
+    'analysis/write-specification',
+    [NESTED],
+    [SPECIFICATION_AFTER, EXCERPT_AFTER],
+  ),
   {
     page: 'script-generation',
     group: 'support',
@@ -273,6 +285,7 @@ export const SCRIPT_PROMPTS: readonly string[] = [
   'development',
   'call-graph',
   'dependency-graph',
+  'code-facts',
   'excerpt',
   'classes',
 ];

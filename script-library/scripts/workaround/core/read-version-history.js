@@ -1,22 +1,20 @@
 /**
  * @script read-version-history
- * @description Reads an object's version history from SAP's version directory
+ * @description Reads the version history ADT does not serve from SAP's version directory
  * and, on request, one version's code; stores it in session resources, returns the index.
  * @input {
  *   "type": "object",
- *   "description": "Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): SVRS_GET_VERSION_DIRECTORY_46 lists the versions and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. No tool runs a function module, so all of it runs inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The executable form of the version-history workaround.",
+ *   "description": "Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): the version directory lists the versions (SVRS_GET_VERSION_DIRECTORY_46 in the helper class) and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. The version directory is read with the SQL read where the server serves it (VRSD), and a program include's version over the run's RFC destination with SVRS_GET_VERSION_REPS_40 where allowed: then no class is created. Everything else runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The executable form of the version-history workaround.",
  *   "properties": {
  *     "name": {"type": "string", "description": "The object's name as the version directory (VRSD) keeps it: a program include padded with = as SAP pads it, a class enhancement by its own name."},
  *     "type": {"type": "string", "description": "The version object type (VRSD-OBJTYPE): DTED data element, DOMD domain, DEVC package, VIED view, TABD table, MSAD message class, MESS message, ENHO enhancement implementation, REPS program or include source; DTEL, DOMA, VIEW, TABL and MSAG are taken for theirs."},
- *     "version": {"type": ["integer", "string"], "description": "A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD."},
- *     "package": {"type": "string", "description": "The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package)."},
- *     "transport": {"type": "string", "description": "The transport request for a package that is not local."}
+ *     "version": {"type": ["integer", "string"], "description": "A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD."}
  *   },
  *   "required": ["name", "type"]
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; route is sql, sql+rfc or helper-class; class_name is the helper class, where one was made, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -26,19 +24,22 @@
  *     "refused": {"type": "array"},
  *     "name": {"type": "string"},
  *     "type": {"type": "string"},
+ *     "route": {"type": "string"},
  *     "class_name": {"type": "string"},
  *     "deleted": {"type": "boolean"},
  *     "delete_failed": {"type": "string"},
  *     "note": {"type": "string"}
  *   },
- *   "required": ["stored_in", "resources", "next", "counts", "stored", "name", "type", "class_name", "deleted"]
+ *   "required": ["stored_in", "resources", "next", "counts", "stored", "name", "type", "route"]
  * }
- * @calls CreateClass
- * @calls UpdateClass
- * @calls ActivateClass
- * @calls RuntimeRunClass
- * @calls DeleteClass
+ * @calls [CreateClass]
+ * @calls [UpdateClass]
+ * @calls [ActivateClass]
+ * @calls [RuntimeRunClass]
+ * @calls [DeleteClass]
+ * @calls [GetSqlQuery]
  * @calls WriteResource
+ * @rfc [SVRS_GET_VERSION_REPS_40]
  * @kind onprem
  * @set core
  * @group workaround
@@ -223,8 +224,23 @@ const implementations = `${name.padEnd(30, '=')}EIMP`;
 /** The ENHO tools the script renders. */
 const RENDERED = ['CLASENH', 'HOOK_IMPL', 'BADI_IMPL', 'INTFENH', 'FUGRENH', 'WDYENH'];
 
-const pkg = String(args.package ?? '$TMP').toUpperCase();
-const transport = args.transport === undefined ? {} : { transport_request: String(args.transport).toUpperCase() };
+/**
+ * Where and under which name a temporary helper class may be created: the
+ * server's rule (`--allow-temporary-objects`), as `mcp.temporaryObjects`
+ * tells it. Without the permission no class is created.
+ */
+const temporary = mcp.temporaryObjects;
+
+/** The way through a temporary helper class, as a lacking read names it. */
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+
+/** Whether `module` can be called here: an RFC destination whose allow list holds it. */
+const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
+
+/** The error of a read with no way here: what it needs, and each way it could take. */
+function lacking(need, ways) {
+  return new Error(`${need}: this read needs ${ways.join(', or ')}; none is there, so nothing was read and nothing was created`);
+}
 
 function textOf(answer) {
   return answer.content
@@ -285,7 +301,7 @@ function answerOf(versions, code, enhancement, definition) {
 // A name that says what it is, unlikely to meet another's: 8 hex digits.
 let suffix = '';
 for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
-const className = `ZCL_TMP_RVH_${suffix}`;
+const className = `${temporary.prefix}RVH_${suffix}`;
 const lower = className.toLowerCase();
 
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
@@ -898,19 +914,77 @@ function definitionOf(dictionary) {
   return { version: asked, lines };
 }
 
+// ---------------------------------------------------------------------------
+// The ways without a helper class: the version directory by SQL, a REPS
+// version over RFC.
+
+/** The module that reads one version of a program include over RFC where allowed. */
+const REPS_READER = 'SVRS_GET_VERSION_REPS_40';
+
+/**
+ * The versions the version directory (VRSD) lists, by the SQL read, in the
+ * order of their numbers; undefined where the server serves no SQL read or
+ * refuses it. It reads again for all rows when SAP counts more than came.
+ */
+async function versionsBySql() {
+  const sql = `SELECT versno, korrnum, author, datum, zeit FROM vrsd WHERE objtype = ${literal(type)} AND objname = ${literal(name)}`;
+  let rows = 1000;
+  for (;;) {
+    const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' });
+    if (answer.isError) return undefined;
+    const structured = answer.structuredContent?.answer;
+    const text = textOf(answer);
+    const table = structured !== undefined && structured.kind !== 'unstructured' ? (structured.kind === 'answer' ? structured.data : undefined) : text.startsWith('{') ? JSON.parse(text) : undefined;
+    if (table === undefined) return undefined;
+    const listed = table.rows ?? [];
+    if (typeof table.total_rows === 'number' && table.total_rows > listed.length && table.total_rows > rows) {
+      rows = table.total_rows;
+      continue;
+    }
+    const field = (row, column) => String(row?.[column] ?? row?.[column.toLowerCase()] ?? '').trim();
+    return listed
+      .map((row) => versionEntry(field(row, 'VERSNO'), field(row, 'KORRNUM'), field(row, 'AUTHOR'), field(row, 'DATUM'), field(row, 'ZEIT')))
+      .sort((first, second) => first.version - second.version);
+  }
+}
+
+/** The asked version of the REPS include, read over the run's RFC conversation: its lines, or why it is missing. */
+async function codeByRfc() {
+  try {
+    const outputs = await mcp.rfcCall(REPS_READER, { OBJECT_NAME: name, VERSNO: versionText });
+    return [{ include: name, version: version ?? 0, lines: (outputs.REPOS_TAB ?? []).map((line) => String(line.LINE ?? '')) }];
+  } catch (error) {
+    if (error?.key !== 'NO_VERSION') throw error;
+    return [{ include: name, version: version ?? 0, missing: `no such version (${REPS_READER}: NO_VERSION)` }];
+  }
+}
+
+const directory = await versionsBySql();
+const codeOverRfc = type === 'REPS' && version !== undefined && callable(REPS_READER);
+if (directory !== undefined && (version === undefined || codeOverRfc)) {
+  const code = codeOverRfc ? await codeByRfc() : [];
+  return stored({ ...answerOf(directory, code, undefined, undefined), route: codeOverRfc ? 'sql+rfc' : 'sql' });
+}
+if (!temporary.allowed) {
+  const ways = [];
+  if (directory === undefined) ways.push('the SQL read of the version directory (GetSqlQuery: start the server with --enable-data-tools)');
+  if (type === 'REPS' && directory !== undefined) ways.push(`${REPS_READER} over RFC (an RFC destination whose allow list holds it)`);
+  ways.push(HELPER_WAY);
+  throw lacking(directory === undefined ? 'the version directory' : `version ${version} of ${type} ${name}`, ways);
+}
+
 let created = false;
 let failure;
 let read;
 try {
   await call('CreateClass', {
     class_name: className,
-    package_name: pkg,
+    package_name: temporary.package,
     description: 'Temporary: reads a version history',
     final: true,
-    ...transport,
   });
   created = true;
-  await call('UpdateClass', { class_name: className, source_code: source, ...transport });
+  await call('UpdateClass', { class_name: className, source_code: source });
   await call('ActivateClass', { class_name: className });
   const ran = await call('RuntimeRunClass', { class_name: className });
   read = readOutput(ran.output ?? '');
@@ -922,7 +996,7 @@ try {
 let deleteFailure;
 if (created) {
   try {
-    await call('DeleteClass', { class_name: className, ...transport });
+    await call('DeleteClass', { class_name: className });
   } catch (error) {
     deleteFailure = error;
   }
@@ -933,4 +1007,4 @@ if (failure !== undefined) {
 }
 // What was read is answered also when the class could not be deleted, with its name and why.
 const deletion = deleteFailure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(deleteFailure?.message ?? deleteFailure) };
-return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.definition), class_name: className, ...deletion });
+return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.definition), route: 'helper-class', class_name: className, ...deletion });

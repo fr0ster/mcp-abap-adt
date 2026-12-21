@@ -125,7 +125,7 @@ function positionOf(
   };
 }
 
-/** One line of a source, read with the line range. */
+/** One line of a source, read with the line range: its text, the number before it taken off. */
 async function lineOf(read: LiveRead, line: number): Promise<string> {
   const answer = succeeded(
     `${read.tool} line ${line}`,
@@ -139,7 +139,9 @@ async function lineOf(read: LiveRead, line: number): Promise<string> {
   if (typeof source !== 'string') {
     throw new Error(`${read.tool} answered no source: ${answer.text}`);
   }
-  return source;
+  const number = `${line}: `;
+  assert.ok(source.startsWith(number), `${read.tool}: ${source}`);
+  return source.slice(number.length);
 }
 
 /**

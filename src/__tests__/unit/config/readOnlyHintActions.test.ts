@@ -72,11 +72,32 @@ describe('parseReadOnlyHintList', () => {
 });
 
 describe('readOnlyHintOf', () => {
-  const marked = { name: 'RunScript', readOnlyHint: true as const };
-  const plain = { name: 'GetClass' };
-  it("no list: the definition's own mark", () => {
+  const marked = {
+    name: 'RunScript',
+    description: 'Runs a script.',
+    readOnlyHint: true as const,
+  };
+  const plain = { name: 'GetClass', description: 'Reads a class.' };
+  const tagged = {
+    name: 'GetClass',
+    description: '[read-only] Reads a class.',
+  };
+  const ordered = {
+    name: 'DiscardResource',
+    description: '[read-only] Drops a stored text.',
+  };
+  it("no list: the definition's own mark, or the tag of a tool that is not ordered", () => {
     assert.equal(readOnlyHintOf(marked, undefined), true);
     assert.equal(readOnlyHintOf(plain, undefined), false);
+    assert.equal(readOnlyHintOf(tagged, undefined), true);
+    assert.equal(readOnlyHintOf(ordered, undefined), false);
+  });
+  it('an empty list: no tag counts; a list may name an ordered tool', () => {
+    assert.equal(readOnlyHintOf(tagged, []), false);
+    assert.equal(
+      readOnlyHintOf(ordered, parseReadOnlyHintList('DiscardResource')),
+      true,
+    );
   });
   it('a list: a match, the mark not read', () => {
     const list = parseReadOnlyHintList('Get*');

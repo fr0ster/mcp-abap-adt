@@ -45,12 +45,12 @@ and that `FindTool` follows the switch.
 
 ## The prompt catalog
 
-Beside the operation prompts, the guides provider offers the prompts that state a goal, for each kind of work and for documents of your own, one per workaround and one per library script. [Your own prompts](OWN_PROFILES_PROMPTS_GUIDES.md#a-prompt) follow them. Without the guides (`--guides off`, a plain registration, an embedder without the guides provider) no catalog prompt is listed: the operation prompts with `--tool-prompts=on`, your own, and `choose-profile` where `UseProfile` is served.
+Beside the operation prompts, the guides provider offers a prompt per use case of the shipped profiles and per use case of your own work, per workaround and per library script. [Your own prompts](OWN_PROFILES_PROMPTS_GUIDES.md#a-prompt) follow them. Without the guides (`--guides off`, a plain registration, an embedder without the guides provider) no catalog prompt is listed: the operation prompts with `--tool-prompts=on`, your own, and `choose-profile` where `UseProfile` is served.
 
-- **Goals** — `<profile>-<goal>` (`analysis-explain-development`, `support-analyze-dump`): the goal, the values you give, each passed on as you wrote it, and the profile whose tools reach the goal, in the sections `<goal>`, `<arguments>` and `<profile>`. What you want to know (`purpose`) or ask for (`request`) is stated with the goal. Where another profile is in use the text asks for the switch with `UseProfile` first; under `--profile full` it names no profile. Getting a prompt changes nothing on the server. A required argument that is blank, or none of those of which one is needed, is refused by name (`<prompt>: give a or b.`). Listed on every set, where a tool its goal needs is served: on `--set ro` none that creates, changes or deletes; and, where `UseProfile` is not served, only those of the profile in use. The text does not say which tools to call or in which order: it says what a good answer holds, and the profile and the guides give the means.
-- **Your own work** — `tiny-write-script`, `tiny-write-prompt`, `tiny-write-guide`, `tiny-write-profile`: a document of your own written and stored, a new one or, with `uri`, a change of a stored one (`uri` only where `ReadResource` and `DiscardResource` are served too). The goal states the format, the call that writes it, the scopes this server keeps it in, how a stored one is changed (a copy in the scope of the old one, and nothing is discarded where the store does not take that kind there; a prompt or a profile written for the other family's tools is left alone, since this server could not write it again) and an example. The example names only calls that this server serves to scripts: who uses a class, or, where that is not served (`legacy`, a denied call), the stored texts; where those are denied too there is none. Listed under every profile, where the writing call is served there or after a switch to `tiny` and the server keeps the kind; the text asks for `--profile tiny`'s tools with `UseProfile` only where the profile in use lacks one it needs.
-- **Workarounds, with tools** — `workaround-<name>` (`workaround-logs`): the steps of the guide `mcp-abap://guide/workaround/<name>` the model takes with the tools it calls itself, every tool named one the model is served (a tool only scripts may call is left out, and so is a step that needs one) and no script at all — a step the page words as work inside a script (`In one script: …`) is left out; listed only where one of its steps can be taken. Listed on core and compact, under `--profile full` alone. Its arguments are the subject the page starts from, in its own words.
-- **Scripts** — `<group>-<name>-script` (`analysis-examine-change-script`, `workaround-logs-script`): the script route alone: one run of a library script, by its URI (`RunScript`, compact `HandlerScriptRun`), what the run does, what follows it (the two composing analysis scripts: the excerpt script on the corpus index the run answered) and the read notes — never the steps of the workaround, which the script takes. On tiny, whose model calls no ABAP tool, the workaround's steps that need a tool are kept, worded as calls inside a script of the model's own, where a script may call that tool. `analysis-explain-development-script` and `analysis-examine-change-script` run a composing script and are listed only where a script may run a script; the workarounds with a script run it. Beside them, the seven per-script prompts `analysis-<script>`, one run of each analysis script. Listed on core and compact under `tiny` and `full`, and under `analysis` its two composing ones, under no other profile; only where the model can run a script by its URI and code runs on the system (not on `legacy`, where nothing runs code through ADT: no scripts prompt and no library script is listed there).
+- **Use cases** — `<profile>-<use case>` (`analysis-explain-development`, `support-analyze-dump`): the goal, the values you give, each passed on as you wrote it, and the profile whose tools reach the goal, in the sections `<goal>`, `<arguments>` and `<profile>`. What you want to know (`purpose`) or ask for (`request`) is stated with the goal. Where another profile is in use the text asks for the switch with `UseProfile` first; under `--profile full` it names no profile. Getting a prompt changes nothing on the server. A required argument that is blank, or none of those of which one is needed, is refused by name (`<prompt>: give a or b.`). Listed on every set, where a tool its goal needs is served: on `--set ro` none that creates, changes or deletes; and, where `UseProfile` is not served, only those of the profile in use. The text does not say which tools to call or in which order: it says what a good answer holds, and the profile and the guides give the means. Where the task reads many objects or much code, the section `<guides>` names the guide on [reading much](GUIDES_AND_LIBRARY.md#the-guides), where that guide is served.
+- **Your own work** — `tiny-write-script`, `tiny-write-prompt`, `tiny-write-guide`, `tiny-write-profile`: a document of your own written and stored, a new one or, with `uri`, a change of a stored one (`uri` only where `ReadResource` and `DiscardResource` are served too). The goal states the format, the call that writes it, the scopes this server keeps it in, how a stored one is changed (a copy in the scope of the old one, and nothing is discarded where the store does not take that kind there; a prompt or a profile written for the other family's tools is left alone, since this server could not write it again) and an example. The example names only calls that this server serves to scripts: who uses each of the objects given, in parallel, the lists stored and their counts and URIs answered, or, where that is not served (`legacy`, a denied call), the stored texts; where those are denied too there is none. Listed under every profile, where the writing call is served there or after a switch to `tiny` and the server keeps the kind; the text asks for `--profile tiny`'s tools with `UseProfile` only where the profile in use lacks one it needs.
+- **Workarounds, with tools** — `workaround-<name>` (`workaround-logs`): the steps of the guide `mcp-abap://guide/workaround/<name>` the model takes with the tools it calls itself, every tool named one the model is served (a tool only scripts may call is left out, and so is a step that needs one) and no script at all — a step the page words as work inside a script (`In one script: …`) is left out; listed only where one of its steps can be taken. Listed on core and compact, not on tiny (whose model calls no such tool), and there under `--profile full` alone. Its arguments are the subject the page starts from, in its own words.
+- **Scripts** — `<group>-<name>-script` (`analysis-examine-change-script`, `workaround-logs-script`): the script route alone: one run of a library script, by its URI (`RunScript`, compact `HandlerScriptRun`), what the run does, what follows it (the composing analysis scripts: the excerpt script on the corpus index the run answered) and the read notes — never the steps of the workaround, which the script takes. On tiny, whose model calls no ABAP tool, the workaround's steps that need a tool are kept, worded as calls inside a script of the model's own, where a script may call that tool. `analysis-explain-development-script` and `analysis-examine-change-script` run a composing script and are listed only where a script may run a script; `analysis-write-specification-script` runs one that runs a composing script and is listed only where the nesting depth is at least 2; the workarounds with a script run it. Beside them, the eight per-script prompts `analysis-<script>`, one run of each analysis script. Listed on core, compact and tiny, under `tiny` and `full`, and under `analysis` its three composing ones and under `support` `support-script-generation-script`, under no other profile; and only where the model can run a script by its URI and code runs on the system (not on `legacy`, where nothing runs code through ADT: no scripts prompt and no library script is listed there).
 
 Nothing switched off is shown: a prompt is listed only where what it needs is served — its tools after the [tool policy](ACCESS_RESTRICTIONS.md), its script (`--script-library`), the system kind (the workarounds that call function modules checked on premise only are not listed on `cloud` or with no kind stated). A scripts prompt's arguments are `client` first (so a client passing arguments by position reaches it), then its script's `@input` members, the required ones before the optional ones (an argument whose type is not a string is written as JSON, e.g. `["ZCL_A","ZCL_B"]`; one that is not JSON is refused `<prompt>: <argument> is written as JSON.`). Every text asks the model to say why it takes each step. A long run is launched as the client runs one ([Long script runs](CLIENT_CONFIGURATION.md#long-script-runs)); `client` picks that paragraph, and the four texts of a prompt differ in it alone; after the run, whoever needs what it stored reads it from the run's index with `ListResources` and `ReadResource`, so a scripts prompt is listed only where the model calls both. A subagent calls from the main agent's session: on stdio through the same server connection; over Streamable HTTP it is handed the long session's `state_handle` (or the `x-mcp-state-handle` header), so the run and the resources it stores live in that session. The four `client` values:
 
@@ -346,6 +346,7 @@ Explain a report, class, function module, CDS or RAP object, or document the obj
 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `root`: With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.
+- `depth`: With root only: at most this many hops of references from the root, as corpus takes it (0 reads the root with its includes alone); absent, the walk goes on to the full closure inside the development.
 - `packages`: The development's packages, each with its subpackages.
 - `transports`: The development's transport requests; none by default: give them to take in the standard sources the development modifies, which are counted only by a mark of one of its requests.
 - `transport`: One transport request whose objects to document, instead of a root or packages.
@@ -358,6 +359,17 @@ List the users of an object or one of its parts, or assess what a change would a
 - `root`: With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.
 - `depth`: At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).
 - `targets`: With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).
+
+#### `analysis-write-specification-script`
+
+Collect the facts for a specification of a report, class, function group, package or transport. One run of the library script write-specification.js.
+
+- `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
+- `root`: With root: the object to specify, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module), read whole with its includes; how far beyond is depth.
+- `depth`: With root only: at most this many hops of references from the root, as corpus takes it. Default 0: the root with its includes alone, not the development around it. Give 1 to read what the root calls as well, more for further hops.
+- `packages`: The development's packages, each with its subpackages.
+- `transports`: With packages: the development's transport requests, to take in the standard sources it modifies.
+- `transport`: One transport request whose objects to specify, instead of a root or packages.
 
 #### `support-script-generation-script`
 
@@ -379,8 +391,6 @@ Read the logs no tool reads: application log messages (SLG1) and background job 
 - `to`: The latest log date, YYYY-MM-DD.
 - `user`: The user who wrote the log.
 - `language`: The one-letter SAP language key of the message texts (default the logon language).
-- `package`: The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
-- `transport`: The transport request for a package that is not local.
 
 #### `workaround-texts-script`
 
@@ -390,8 +400,6 @@ Read the long texts no tool reads: object documentation and message long texts (
 - `documents`: The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (without it: where SQL is read, the newest active version of either, E before T in the same version; in the helper class E, as DOCU_GET reads by default, so a document with a T version only is found by SQL alone).
 - `messages`: Message long texts, each { class, number, language? }: the message class and the message number; read as the document NA <class><number>.
 - `language`: The one-letter SAP language key of every document that names none.
-- `package`: The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
-- `transport`: The transport request for a package that is not local.
 
 #### `workaround-field-catalog-script`
 
@@ -400,8 +408,6 @@ Read what the resolved field list of a table or structure does not state (offset
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `objects` (required): The tables, structures or database views.
 - `language`: The one-letter SAP language key of the labels and fixed value texts (default the logon language).
-- `package`: The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
-- `transport`: The transport request for a package that is not local.
 
 #### `workaround-transport-keys-script`
 
@@ -409,8 +415,6 @@ Read the table keys of a transport request and its tasks (which entries of a tab
 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `requests` (required): The transport requests or tasks.
-- `package`: The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
-- `transport`: The transport request for a package that is not local.
 
 #### `workaround-version-history-script`
 
@@ -420,8 +424,6 @@ Read the versions of an object whose history ADT does not serve (a package, a vi
 - `name` (required): The object's name as the version directory (VRSD) keeps it: a program include padded with = as SAP pads it, a class enhancement by its own name.
 - `type` (required): The version object type (VRSD-OBJTYPE): DTED data element, DOMD domain, DEVC package, VIED view, TABD table, MSAD message class, MESS message, ENHO enhancement implementation, REPS program or include source; DTEL, DOMA, VIEW, TABL and MSAG are taken for theirs.
 - `version`: A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD.
-- `package`: The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package).
-- `transport`: The transport request for a package that is not local.
 
 #### `workaround-class-enhancement-script`
 
@@ -430,8 +432,6 @@ Read the code of a class enhancement (an enhancement implementation of a class),
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `enhancement`: With enhancement: the class enhancement's name (an enhancement implementation of a class); all its includes are read.
 - `class`: With class: the enhanced class; each of its active class enhancements is found and all its includes read.
-- `package`: The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package).
-- `transport`: The transport request for a package that is not local.
 
 #### `analysis-corpus`
 
@@ -442,9 +442,9 @@ Reads ABAP code unit by unit — from a root object, a package, a transport, a l
 - `objects`: With objects: the objects to read, each { type, name }: type CLAS, INTF, PROG or FUGR (or CLAS/OC, INTF/OI, PROG/P, FUGR/F).
 - `transport`: With transport: a transport request (or task): its objects are the corpus — one development. An entry for a part of a class reads the class; one for a function module, its function group.
 - `root`: With root: the object to start from, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module): the corpus reads it whole with what belongs to it (its includes, a report's logical database), then what its code calls and uses by name (function modules with their group, PERFORM … IN PROGRAM, SUBMIT, classes, interfaces), hop by hop to the full closure inside the development; an object outside it is read one step only, its outline alone, and not followed. A standard root (no namespace) has no development of its own unless packages, namespace or development say otherwise: the walk reads the root, its logical database and what the root calls, each whole; what the logical database calls is one step outside, as outlines; what the called objects call is not read.
-- `development`: With development: the URI of a development (development.js's development_uri, or a corpus index with one). Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in — or a scope (packages, transports, namespace) in its place. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace.
+- `development`: With development: the URI of a development (development.js's development_uri; a corpus index is refused: it does not keep the members and the request entries). It is the development as it was when development.js ran. Alone: its objects are the corpus, with its modifications and enhancements. With root: the development the walk stays in — or a scope (packages, transports, namespace) in its place. An object is inside when its package is in the hierarchy, or when it is in one of the requests and in the namespace.
 - `packages`: With root and a scope: the development's packages, each with its subpackages (default the root's main package; none for a standard root).
-- `transports`: With root and a scope: the development's transport requests (default those in the root's version history in the core script; the compact script takes none by default).
+- `transports`: With root and a scope: the development's transport requests (default those in the root's version history).
 - `namespace`: With root and a scope: the development's namespace (default the root's: /NS/, Z or Y; none for standard).
 - `depth`: With root: at most this many hops of references (0 reads the root alone); absent, the walk goes on inside the development until it finds no new object (for a standard root: the root, its logical database and what the root calls, and what the logical database calls as outlines).
 - `subpackages`: With package: read its subpackages' objects too (default false).
@@ -452,14 +452,14 @@ Reads ABAP code unit by unit — from a root object, a package, a transport, a l
 
 #### `analysis-impact`
 
-Reverse dependency graph of a corpus or targets: what uses them, with call sites; stores it in a session resource, returns its URI.
+Finds every object that uses the given one — a class (CLAS), interface (INTF), program (PROG), include (INCL), function module (FUNC) or group (FUGR), table (TABL/DT), structure (TABL/DS), table type (TTYP), data element (DTEL), domain (DOMA), CDS view (DDLS) or dictionary view (VIEW/DV) — and builds the finished table of the uses: object, type, package, for an include its main program as SAP's list names it, line number, the line of code and the lines that complete its statement. The script itself collects all the data — SAP's where-used list, the active source of each user, the lines that name the object — and builds the table from it: the object's type and name are all it needs, and the table is ready to report. Inside a development also who uses the users (the reverse dependency graph, the impact of a change); stores the result in session resources, returns their URIs.
 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `index`: With index: the URI of a corpus index (index_uri): the classes, interfaces, programs and function groups' function modules of its development are the targets (a standard object it read only to explain them — called, or an outline one step outside — is not). Give this or targets.
-- `targets`: With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).
-- `development`: The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace — the scope, given in its place. A user inside it is followed to the closure; a user outside it is shown with its call site, and its own users are not searched.
+- `targets`: With targets: the objects whose users are wanted, each { type, name }: type CLAS (class), INTF (interface), PROG (program), INCL (include), FUNC (function module, its name GROUP|FM, or the group found by a search), FUGR (function group), TABL/DT (table), TABL/DS (structure), TTYP (table type), DTEL (data element), DOMA (domain), DDLS (CDS view), VIEW/DV (dictionary view), PROG/PX (text elements, with `container`: whose they are, program or function_group), or the ADT code of any other type the where-used list takes.
+- `development`: The URI of the development the walk stays in (development.js's development_uri, or a corpus index with one); default the index's, else the one around the first target, from packages, transports and namespace — the scope, given in its place. A user inside it is followed to the closure; a user outside it is shown with its lines, and its own users are not searched.
 - `packages`: With a scope: the development's packages, each with its subpackages (default the first target's main package; none for a standard target).
-- `transports`: With a scope: the development's transport requests (default those in the first target's version history in the core script; the compact script takes none by default).
+- `transports`: With a scope: the development's transport requests (default those in the first target's version history).
 - `namespace`: With a scope: the development's namespace (default the first target's).
 - `depth`: At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).
 
@@ -470,7 +470,7 @@ Computes a development (packages, namespace, transports, members) from a root or
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `root`: With root: the object the development is around, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module); give this or packages.
 - `packages`: With packages (or beside root): the development's packages, each with its subpackages (default the root's main package; none for a standard root: SAP's packages are no development).
-- `transports`: The development's transport requests (default those in the root's version history in the core script; the compact script takes none by default).
+- `transports`: The development's transport requests (default those in the root's version history).
 - `namespace`: The development's namespace (default the root's: /NS/, Z or Y; none for standard).
 - `name`: The development's name, which starts its resource's description (default the root, else the first package).
 
@@ -490,13 +490,20 @@ Builds the dependency graph of a corpus: which object uses which; stores it in a
 - `index` (required): The URI of the corpus index the corpus script answered (index_uri).
 - `development`: The URI of a development (development.js's development_uri): each node is marked in_development by it rather than by the index; a modification or an enhancement keeps the corpus's mark.
 
+#### `analysis-code-facts`
+
+Extracts the facts a specification is written from out of a corpus's code — the inputs (selection screen fields with their texts, parameters of function modules and public methods, files read), the database tables with their access, the fields named of them with description, data element, type and key, the messages with their texts, the authorization checks, the external calls (RFC, SUBMIT, transactions, update task), every call of a function module, the calls into enhancements (BAdIs, customer functions), the outputs (lists, ALV, files, forms, mail, IDocs), the events in their order with what each calls, the conditions and the screens — and builds one finished table of each: object, unit, include, line number and the statement as written. The script itself collects all the data: it reads every unit of the corpus from this session's resources and takes each statement apart, and reads from SAP the text elements, the message classes and the fields of the tables the rows need, each once; the index of the corpus is all it needs, and the tables are ready to write from; stores them in session resources, one per table, returns their URIs.
+
+- `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
+- `index` (required): The URI of the corpus index the corpus script answered (index_uri).
+
 #### `analysis-excerpt`
 
 Excerpts a corpus's stored code by unit, include, line range or text, from the stored resources alone; stores them in a session resource, returns its URI.
 
 - `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
 - `index` (required): The URI of the corpus index the corpus script answered (index_uri).
-- `take` (required): What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS <class> / method <method>`); include, an include's name, with its namespace where it has one (`/NS/INC`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, or of the include; pattern, a text a line must hold, case ignored.
+- `take` (required): What to take, each { unit, include, from, to, pattern }, all optional but one: unit, a unit's id as the corpus names it (`CLAS <class> / method <method>`); include, an include's name, with its namespace where it has one (`/NS/INC`), a class's local include by its kind (definitions, implementations, macros, testclasses), or its URI; from and to, the first and last line — of the unit, counted from 1, or of the include, by the numbers the code resources show; pattern, a text a line must hold, case ignored.
 - `format`: How the excerpts resource is written: json (the default) or lines — plain text, each excerpt a line `# <unit>` and then one line per line taken, `<INCLUDE>:<line> <text>` (`+<unit line> <text>` where no include is known), the shortest form to read or quote.
 
 #### `analysis-classes`
@@ -561,6 +568,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `workaround-class-enhancement`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-logs-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-texts-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -573,6 +581,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
@@ -605,12 +614,14 @@ Reads classes, each structured; stores them in session resources and returns the
 - `tiny-write-profile`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
@@ -664,6 +675,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `workaround-class-enhancement`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-logs-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-texts-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -676,6 +688,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
@@ -711,6 +724,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `tiny-write-profile`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-logs-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-texts-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -723,6 +737,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
@@ -750,12 +765,14 @@ Reads classes, each structured; stores them in session resources and returns the
 - `tiny-write-profile`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
@@ -804,12 +821,14 @@ Reads classes, each structured; stores them in session resources and returns the
 - `workaround-run-sequence`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
@@ -842,12 +861,14 @@ Reads classes, each structured; stores them in session resources and returns the
 - `tiny-write-profile`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
@@ -894,12 +915,14 @@ Reads classes, each structured; stores them in session resources and returns the
 - `workaround-run-sequence`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
@@ -935,12 +958,14 @@ Reads classes, each structured; stores them in session resources and returns the
 - `tiny-write-profile`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
@@ -968,12 +993,14 @@ Reads classes, each structured; stores them in session resources and returns the
 - `tiny-write-profile`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
@@ -1022,12 +1049,14 @@ Reads classes, each structured; stores them in session resources and returns the
 - `workaround-run-sequence`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
@@ -1060,12 +1089,14 @@ Reads classes, each structured; stores them in session resources and returns the
 - `tiny-write-profile`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
@@ -1112,12 +1143,14 @@ Reads classes, each structured; stores them in session resources and returns the
 - `workaround-run-sequence`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
@@ -1153,12 +1186,14 @@ Reads classes, each structured; stores them in session resources and returns the
 - `tiny-write-profile`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 
@@ -1186,12 +1221,14 @@ Reads classes, each structured; stores them in session resources and returns the
 - `tiny-write-profile`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-development` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-call-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-dependency-graph` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-code-facts` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-excerpt` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-classes` - `client`: `claude`, `codex`, `antigravity`, `other`
 

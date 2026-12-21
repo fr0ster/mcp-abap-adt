@@ -35,6 +35,17 @@
  * with a TypeError in fixed words, nothing sent.
  * `console.log` lines are buffered and travel with the next call and with
  * the end.
+ *
+ * `mcp.rfcCall(module, parameters)` converts `parameters` by the same rule
+ * (omitted, `{}`; anything but an object rejects with a TypeError, nothing
+ * sent) and queues an RFC call, numbered and bound with the tool calls; the
+ * server's answer resolves it with the module's outputs, or rejects it with
+ * an `Error` whose `message` names why and whose members carry the failure
+ * (`reason`, and the RFC error's `key`, `messageClass`, … where it had them).
+ * `mcp.rfc` is the start's `{ connected, modules }`, frozen: whether a call
+ * can reach SAP, and the modules the operator allows. `mcp.temporaryObjects`
+ * is the start's `{ allowed, package, prefix }`, frozen: whether the server
+ * lets the run create temporary objects, where and under which names.
  */
 
 import type { Deferred, QuickJS } from 'quickjs-wasi' with {
@@ -46,11 +57,20 @@ import {
   CALL_OPTIONS_REFUSAL,
   type ChildToParent,
   isSession,
+  type JsonObject,
   type JsonValue,
+  RFC_MODULE_REFUSAL,
+  RFC_PARAMETERS_REFUSAL,
 } from './wire';
 
-type CallMessage = Extract<ChildToParent, { type: 'call' }>;
+type CallMessage = Extract<ChildToParent, { type: 'call' | 'rfc' }>;
 type EndMessage = Extract<ChildToParent, { type: 'done' | 'failed' }>;
+
+/** `mcp.rfc` where the start states none: no RFC connection, no module allowed. */
+const NO_RFC_TEXT = '{"connected":false,"modules":[]}';
+
+/** `mcp.temporaryObjects` where the start states none: none allowed. */
+const NO_TEMPORARY_TEXT = '{"allowed":false,"package":"","prefix":""}';
 
 /** What the pump hands its host: a call to send, the run's end, a fault. */
 export interface PumpHost {
@@ -63,12 +83,21 @@ export interface PumpHost {
   serverGone(): boolean;
 }
 
-interface QueuedCall {
-  readonly name: string;
-  readonly args: JsonValue;
-  readonly session: number;
-  readonly deferred: Deferred;
-}
+/** A call queued or in flight: a tool's, or an RFC call's. */
+type QueuedCall =
+  | {
+      readonly kind: 'call';
+      readonly name: string;
+      readonly args: JsonValue;
+      readonly session: number;
+      readonly deferred: Deferred;
+    }
+  | {
+      readonly kind: 'rfc';
+      readonly module: string;
+      readonly parameters: JsonObject;
+      readonly deferred: Deferred;
+    };
 
 /** One run: started once, its calls answered in any order, ended once. */
 export class ScriptPump {
@@ -105,7 +134,31 @@ export class ScriptPump {
    * guest's error) —, then evaluates `script` as the body of an async
    * function, and pumps.
    */
-  start(script: string, argsText: string): void {
+  start(
+    script: string,
+    argsText: string,
+    rfcText = NO_RFC_TEXT,
+    temporaryText = NO_TEMPORARY_TEXT,
+  ): void {
+    // `mcp.rfc` and `mcp.temporaryObjects`: the start's statuses, each
+    // parsed and frozen by the realm's own intrinsic before any script code
+    // runs.
+    for (const [name, text] of [
+      ['rfc', rfcText],
+      ['temporaryObjects', temporaryText],
+    ] as const) {
+      const statusText = this.vm.newString(text);
+      const status = this.realm.call('rfcStatus', statusText);
+      statusText.dispose();
+      if ('thrown' in status) {
+        this.fail(status.thrown);
+        return;
+      }
+      const mcp = this.vm.global.getProp('mcp');
+      this.vm.defineProp(mcp, name, status.value, { enumerable: true });
+      mcp.dispose();
+      status.value.dispose();
+    }
     const text = this.vm.newString(argsText);
     const args = this.realm.call('parse', text);
     text.dispose();
@@ -132,12 +185,21 @@ export class ScriptPump {
    * result deeper than the guest's stack) rejects the call with the guest's
    * error. `false` when no call with `id` is in flight.
    */
-  answer(id: number, resultText: string): boolean {
+  answer(
+    id: number,
+    resultText: string,
+    kind: 'call' | 'rfc' = 'call',
+  ): boolean {
     const call = this.inFlight.get(id);
-    if (call === undefined) return false;
+    if (call === undefined || call.kind !== kind) return false;
     this.inFlight.delete(id);
     const text = this.vm.newString(resultText);
-    const parsed = this.realm.call('parse', text);
+    // An RFC answer is its outputs, or the `Error` of its failure, thrown
+    // by the realm's intrinsic.
+    const parsed = this.realm.call(
+      kind === 'rfc' ? 'rfcAnswer' : 'parse',
+      text,
+    );
     text.dispose();
     if ('thrown' in parsed) {
       call.deferred.reject(parsed.thrown);
@@ -182,6 +244,16 @@ export class ScriptPump {
     if ('thrown' in call) this.realm.throwGuest(call.thrown);
     vm.setProp(mcp, 'call', call.value);
     call.value.dispose();
+    const hostRfcCall = vm.newFunction(
+      'rfcCall',
+      (module?: QuickJSHandle, parameters?: QuickJSHandle) =>
+        this.rfcCall(module, parameters),
+    );
+    const rfcCall = this.realm.call('callOf', hostRfcCall);
+    hostRfcCall.dispose();
+    if ('thrown' in rfcCall) this.realm.throwGuest(rfcCall.thrown);
+    vm.setProp(mcp, 'rfcCall', rfcCall.value);
+    rfcCall.value.dispose();
     // The run's bound of calls in flight, read-only: a script spreads its
     // calls over session keys 0 .. mcp.parallelCalls - 1.
     const bound = vm.newNumber(this.parallelCalls);
@@ -241,6 +313,7 @@ export class ScriptPump {
     if (session === undefined) throw new Error(CALL_OPTIONS_REFUSAL);
     const deferred = vm.newPromise();
     this.queue.push({
+      kind: 'call',
       name: name.toString(),
       // Args omitted, or `undefined` at the top: a tool called with no
       // arguments (the owner's ruling). A member holding `undefined` is left
@@ -251,6 +324,37 @@ export class ScriptPump {
     });
     // The engine takes its own reference to what a host function returns;
     // the deferred's handle is the host's, disposed once it is settled.
+    return deferred.handle;
+  }
+
+  /**
+   * `mcp.rfcCall(module, parameters)`: a promise of the module's outputs, or
+   * a refusal thrown as an `Error` of its words, as `mcp.call`'s.
+   */
+  private rfcCall(
+    module: QuickJSHandle | undefined,
+    parameters: QuickJSHandle | undefined,
+  ): QuickJSHandle {
+    const { vm } = this;
+    if (module === undefined || vm.typeof(module) !== 'string') {
+      throw new Error(RFC_MODULE_REFUSAL);
+    }
+    const converted =
+      parameters === undefined
+        ? ({ ok: true, value: undefined } as const)
+        : toJsonValue(this.realm, parameters);
+    if (!converted.ok) throw new Error(converted.error);
+    const value = converted.value ?? {};
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+      throw new Error(RFC_PARAMETERS_REFUSAL);
+    }
+    const deferred = vm.newPromise();
+    this.queue.push({
+      kind: 'rfc',
+      module: module.toString(),
+      parameters: value,
+      deferred,
+    });
     return deferred.handle;
   }
 
@@ -318,14 +422,24 @@ export class ScriptPump {
       this.calls += 1;
       const id = this.calls;
       this.inFlight.set(id, next);
-      this.host.sendCall({
-        type: 'call',
-        id,
-        name: next.name,
-        args: next.args,
-        session: next.session,
-        log: this.log.splice(0),
-      });
+      this.host.sendCall(
+        next.kind === 'call'
+          ? {
+              type: 'call',
+              id,
+              name: next.name,
+              args: next.args,
+              session: next.session,
+              log: this.log.splice(0),
+            }
+          : {
+              type: 'rfc',
+              id,
+              module: next.module,
+              parameters: next.parameters,
+              log: this.log.splice(0),
+            },
+      );
     }
   }
 

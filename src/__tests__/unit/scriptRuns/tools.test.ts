@@ -365,7 +365,13 @@ describe('RunScript (spec §2.1)', () => {
         answer.payload.started_at,
       );
       assert.deepEqual(child.sent, [
-        { type: 'start', script: 'return 1', parallelCalls: 16 },
+        {
+          type: 'start',
+          script: 'return 1',
+          parallelCalls: 16,
+          rfc: { connected: false, modules: [] },
+          temporaryObjects: { allowed: false, package: '', prefix: '' },
+        },
       ]);
     } finally {
       await client.close();

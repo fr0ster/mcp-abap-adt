@@ -68,6 +68,7 @@ import {
   namesText,
   type ToolActionPolicy,
 } from './access/deniedActions';
+import { NarrowedHandlerGroup } from './access/NarrowedHandlerGroup.js';
 import { accessChecksFor } from './access/packageTreeAccessChecks';
 import type { SwitchTarget, ToolProfileSwitch } from './access/profileSwitch';
 import { CHOOSE_PROFILE, USE_PROFILE } from './access/profileSwitch';
@@ -114,6 +115,7 @@ import {
 } from './config/binaries';
 import { FULL_PROFILE, TINY_PROFILE } from './config/profiles';
 import type { ToolSetName } from './config/toolSetName';
+import { BaseHandlerGroup } from './handlers/base/BaseHandlerGroup.js';
 import { AbapGitHandlersGroup } from './handlers/groups/AbapGitHandlersGroup.js';
 import { BackgroundRunHandlersGroup } from './handlers/groups/BackgroundRunHandlersGroup.js';
 import { DataHandlersGroup } from './handlers/groups/DataHandlersGroup.js';
@@ -145,7 +147,7 @@ import {
 import { listedTool, statedEnvironment } from './listedTool';
 import { OPERATION_PROMPT_NAMES } from './prompts/prompts';
 import { ResourceHandlersGroup } from './resources/group';
-import { GUIDE_TOOL_NAMES } from './resources/guideTools';
+import { FIND_SCRIPT, GUIDE_TOOL_NAMES } from './resources/guideTools';
 import type { IResourceStore } from './resources/index';
 import {
   faultyProfileWords,
@@ -163,6 +165,7 @@ import {
   viewToolOf,
 } from './resources/providerView';
 import { scriptEligible } from './scriptRuns/eligibility.js';
+import { TEMPORARY_OBJECT_TOOLS } from './scriptRuns/temporaryObjects.js';
 import {
   accessBaseOf,
   isScriptRunTool,
@@ -232,6 +235,39 @@ export interface ToolSet {
     transport: ServedTransport,
     served: ServedTools,
   ): IHandlerGroup[];
+  /**
+   * What `--allow-temporary-objects` adds for scripts alone: the class
+   * writing tools the set does not serve, each entry marked
+   * `temporaryObject`, so a script's call of one is admitted only under the
+   * temporary objects' rule. A set `ro`'s; absent on `rw`, which serves
+   * them to everyone.
+   */
+  temporaryObjectGroups?(
+    context: HandlerContext,
+    transport: ServedTransport,
+    served: ServedTools,
+  ): IHandlerGroup[];
+}
+
+/**
+ * `groups` narrowed to the entries named in `names`, each marked
+ * `temporaryObject`: what the permission adds to a set `ro` for scripts.
+ */
+function temporaryObjectGroupsOf(
+  groups: readonly IHandlerGroup[],
+  names: readonly string[],
+): IHandlerGroup[] {
+  const named = new Set(names);
+  return groups.flatMap((group) => {
+    if (!(group instanceof BaseHandlerGroup)) return [];
+    const entries = group
+      .getHandlers()
+      .filter((entry) => named.has(entry.toolDefinition.name))
+      .map((entry) => ({ ...entry, temporaryObject: true as const }));
+    return entries.length === 0
+      ? []
+      : [new NarrowedHandlerGroup(group, entries)];
+  });
 }
 
 /**
@@ -269,6 +305,14 @@ export function toolSetNameOf(set: ToolSet): ToolSetName {
  */
 export interface ServedTools {
   readonly dataTools: boolean;
+  /**
+   * `--allow-temporary-objects` (`MCP_ALLOW_TEMPORARY_OBJECTS`,
+   * `allow-temporary-objects`; off by default, never on ABAP Cloud): a set
+   * `ro` adds the class writing tools to the script view alone
+   * ({@link ToolSet.temporaryObjectGroups}), each marked `temporaryObject`.
+   * Absent: `false`.
+   */
+  readonly temporaryObjects?: boolean | undefined;
 }
 
 /**
@@ -290,7 +334,13 @@ export function registryOf(
   options?: ToolAccessOptions,
 ): CompositeHandlersRegistry {
   const access = toolAccess(denied, policy, options);
-  const groups = toolSet.groups(noConnectionContext(), transport, served);
+  const context = noConnectionContext();
+  const groups = toolSet.groups(context, transport, served);
+  // The permission's tools, for scripts alone: never in the model's view.
+  const temporary =
+    served.temporaryObjects === true
+      ? (toolSet.temporaryObjectGroups?.(context, transport, served) ?? [])
+      : [];
   const filter = (groups: IHandlerGroup[]) => access.forModel(groups);
   const filterScript = (groups: IHandlerGroup[]) => access.forScripts(groups);
   return new CompositeHandlersRegistry(filter(groups), true, filter, {
@@ -302,13 +352,14 @@ export function registryOf(
     // The set's declared family: the compact kinds serve the compact
     // names, the others the core ones.
     setKind: familyOf(toolSet),
-    script: access.hasScriptView()
-      ? {
-          groups: filterScript(groups),
-          filterImplicitGroups: filterScript,
-          forScripts: filterScript,
-        }
-      : undefined,
+    script:
+      access.hasScriptView() || temporary.length > 0
+        ? {
+            groups: filterScript([...groups, ...temporary]),
+            filterImplicitGroups: filterScript,
+            forScripts: filterScript,
+          }
+        : undefined,
   });
 }
 
@@ -599,6 +650,11 @@ export const fullReadOnlyToolSet: ToolSet = {
   kind: 'core-ro',
   backgroundRuns: true,
   scriptRuns: true,
+  temporaryObjectGroups: (context, transport, served) =>
+    temporaryObjectGroupsOf(
+      fullToolSet.groups(context, transport, served),
+      TEMPORARY_OBJECT_TOOLS.core,
+    ),
   groups: (context, transport, served) => {
     const debug = new DebugHandlersGroup(context);
     return [
@@ -652,10 +708,11 @@ export interface CompactHalves {
 
 /**
  * What the compact set `ro` is built of. Without `run` it serves the reads
- * and the debugger alone.
+ * and the debugger alone; with `modify`, `--allow-temporary-objects` adds
+ * its class writing tools for scripts.
  */
 export type CompactReadOnlyHalf = Pick<CompactHalves, 'readOnly' | 'data'> &
-  Partial<Pick<CompactHalves, 'run'>>;
+  Partial<Pick<CompactHalves, 'run' | 'modify'>>;
 
 const COMPACT_DEBUG_LINE =
   'the compact debugger, one request per call: HandlerDebugBreakpoints, ...Session, ...Step, ...Maintain; the breakpoints catch every request of the connected SAP user';
@@ -776,10 +833,26 @@ function compactReadGroups(
  * a development object.
  */
 export function compactReadOnlyToolSetOf(half: CompactReadOnlyHalf): ToolSet {
+  const modify = half.modify;
   return {
     kind: 'compact-ro',
     backgroundRuns: true,
     scriptRuns: true,
+    ...(modify === undefined
+      ? {}
+      : {
+          temporaryObjectGroups: (context: HandlerContext) =>
+            temporaryObjectGroupsOf(
+              [
+                new CompactHandlersGroup(
+                  context,
+                  [modify],
+                  'CompactTemporaryObjectHandlers',
+                ),
+              ],
+              TEMPORARY_OBJECT_TOOLS.compact,
+            ),
+        }),
     groups: (context, transport, served) => [
       ...compactReadGroups(half, context, transport, served),
       ...(servesLeftoverSessions(transport)
@@ -913,9 +986,16 @@ export function restrictedStart(
     ) === true;
   const environment = statedEnvironment(systemType);
   const nothing = access.unmatched(groups, environment);
-  // The tools the server adds itself, outside the set's groups.
+  // The tools the server adds itself, outside the set's groups, as it
+  // serves them: the launchers serve the resource tools exactly where script
+  // runs have an owner, so FindScript goes with them, the other guide tools
+  // with the guides.
   const added = [
-    ...(guideTools ? GUIDE_TOOL_NAMES : []),
+    ...findersServed({
+      resourceTools,
+      guideTools,
+      scriptRuns: resourceTools,
+    }),
     ...(profileSwitch ? [USE_PROFILE] : []),
   ];
   const unmatched = {
@@ -953,6 +1033,13 @@ export function restrictedStart(
       requests: (restrictions.lists.allowedRequests?.length ?? 0) > 0,
     },
   };
+}
+
+/** The guide tools served beside a set: FindScript with the script runs, the others with the guides. */
+function findersServed(beside: ServedBeside): readonly string[] {
+  return GUIDE_TOOL_NAMES.filter((name) =>
+    name === FIND_SCRIPT ? beside.scriptRuns : beside.guideTools,
+  );
 }
 
 /** The entries of `texts` (of `list`) that name none of `tools` either. */
@@ -1140,7 +1227,7 @@ export function keptAgainstLists(
     ].flatMap((group) =>
       group.getHandlers().map((entry) => entry.toolDefinition.name),
     ),
-    ...(beside.guideTools ? GUIDE_TOOL_NAMES : []),
+    ...findersServed(beside),
   ]);
   return [...names]
     .filter((name) => beside.scriptRuns || !isScriptRunTool(name))
@@ -1258,9 +1345,9 @@ export function profileTools(
       : []),
   ];
   const environment = statedEnvironment(beside.systemType);
-  const guides = beside.guideTools
-    ? GUIDE_TOOL_NAMES.filter((name) => access.may('model', name))
-    : [];
+  const guides = findersServed(beside).filter((name) =>
+    access.may('model', name),
+  );
   return new Set([
     ...access
       .forModel(groups)

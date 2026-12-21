@@ -139,9 +139,21 @@ export interface IServerConfig {
    * How many levels of scripts a script may start below itself
    * (`--script-nesting-depth`, `MCP_SCRIPT_NESTING_DEPTH`,
    * `script-runs.nesting-depth`): a whole number from 0, where 0 lets no
-   * script run a script. Absent: 1.
+   * script run a script. Absent: 3.
    */
   scriptNestingDepth?: number | undefined;
+  /**
+   * The YAML file of the function modules a script may call with
+   * `mcp.rfcCall` (`--rfc-allow-file`, `MCP_RFC_ALLOW_FILE`, YAML
+   * `script-runs.rfc-allow-file`); absent, none is called.
+   */
+  rfcAllowFile?: string | undefined;
+  /**
+   * Whether a script run may create temporary objects
+   * (`--allow-temporary-objects`, `MCP_ALLOW_TEMPORARY_OBJECTS`, YAML
+   * `script-runs.allow-temporary-objects`). Default `false`.
+   */
+  allowTemporaryObjects?: boolean | undefined;
 
   /**
    * Whether the script library is served beside the guides

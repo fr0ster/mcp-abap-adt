@@ -5,9 +5,84 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased] - 2026-12-20
+## [Unreleased] - 2026-12-21
 
 ### Added
+
+- **`--allow-temporary-objects` lets script runs create temporary classes, under the server's rule** (2026-12-21, owner). Off by default; also `MCP_ALLOW_TEMPORARY_OBJECTS` and YAML `script-runs.allow-temporary-objects`; `allowTemporaryObjects` on `BaseMcpServer` and `HandlerExporter`. The start log names it when it is on.
+  - The server enforces it, not the script: a create goes only to `$TMP`, under the prefix `ZCL_TMP_`, with no transport request; a change, activation, run or delete reaches only a class the same run created; anything else is refused, nothing sent. Script runs only, never the model's own calls; ABAP Cloud has no `$TMP`, so nothing there.
+  - Under `--set ro` the class tools are added to the scripts' tools alone, bound to that rule; under `--set rw` the set decides as before.
+  - A class a run left — failed or stopped — is deleted by the run's cleanup (a `cleanup_notes` entry), or named in `cleanup_failures`.
+  - `mcp.temporaryObjects` (`{ allowed, package, prefix }`) tells a script beforehand.
+
+- **Compact `HandlerGet` reads of a table's or a structure's components go into a batch** (2026-12-21, owner), as the full set's `GetDdicFields` goes into an envelope: `part: fields` with `object_type` `TABLE` or `STRUCTURE` is recordable, one request each. Its batch sentence says so in those words. `code-facts.js` of the compact family reads the fields of the tables it names in one batch per key, as the core family reads them in one envelope.
+
+- **`write-specification.js` collects the facts of a specification in one run** (2026-12-21, owner), a new composing script of the analysis group, in core and compact, with its prompt `analysis-write-specification-script`. It takes one scope as `explain-development` does — `root`, `packages` (with `transports`) or `transport` —, runs `explain-development`, then `code-facts` on its corpus index, and answers both. With `root` it reads `depth` hops as `corpus` takes it, 0 by default — the object with its includes, not the development around it (owner, after a run where the whole development of a standard report was read: 13,245 conditions against 543 of the report alone); give `depth: 1` or more to widen. It answers the overview (`facts`), the code facts' tables (`tables`: their overview, the rows by table, the gaps and the evidence), the URIs of the corpus and both graphs, and the record of its runs.
+  - It states facts only: the purpose and the business rules are the model's to conclude, and the prompt asks it to write the specification from the answer, in English. It creates nothing in SAP.
+  - A stage that fails does not take the other's results with it: `failed` names it, `next` has the step that runs it again; where `explain-development` reads no corpus index, `code-facts` is named `not run`; where `explain-development` fails, the run ends with its error.
+  - It runs scripts two levels below the model's run, so it is listed — the script, its prompt and `FindScript` — where the nesting depth is at least 2 (`--script-nesting-depth`), the default included. The library now lists any script that runs scripts only where its runs fit the nesting depth, as many levels as they go down (one more where only a script can run it); before, one running a composing script was listed at depth 1, and its inner runs were refused `script_nesting_depth`.
+
+- **`explain-development.js` takes `depth`** (2026-12-21), with `root` only, and passes it to `corpus`; absent, it reads the full closure inside the development as before. `depth` with `packages` or `transport` is refused, as it bounds nothing there.
+
+- **The default script nesting depth is 3** (2026-12-21, owner): `--script-nesting-depth`, `MCP_SCRIPT_NESTING_DEPTH` and YAML `script-runs.nesting-depth` default to three levels of scripts below the run the model started (it was 1), so a library script that runs a composing one — `write-specification` — runs and is listed without the option. `1` keeps the old bound.
+
+- **A script calls a function module over RFC: `mcp.rfcCall(module, parameters)`** (2026-12-21, owner), beside `mcp.call`, in every script of both families; no MCP tool, nothing in a tool list. Only the modules on the operator's allow list are called: a YAML file of exact names (`modules:`), given as `--rfc-allow-file` / `MCP_RFC_ALLOW_FILE` / YAML `script-runs.rfc-allow-file`, or as `rfcModules` on `ScriptRunOwner` (`readRfcAllowFile` reads the file). No list, or a module not on it: nothing is called. No deny list, no read and write sets.
+  - `mcp.rfc` is `{ connected, modules }`: whether the run's connection is an RFC one, and what is allowed. Without an RFC connection a call answers `rfc_not_connected`.
+  - The outputs come back as JSON, a binary field as `{ "$base64": … }` both ways. A failure rejects with an `Error` naming why, with the ABAP exception's or RFC error's key, message class, type, number and variables. Nothing of the logon reaches an answer or a log line.
+  - One RFC conversation per run, opened at its first call with the destination's credential, apart from the ADT sessions and their locks, closed when the run ends, a stop and a failure included. A call not yet sent when the run is stopped is not sent; one running finishes on SAP and its answer is dropped. A sub-run has a conversation of its own.
+  - `@rfc <MODULE>` in a script's typed header: a run that cannot call it fails before its code runs, naming the modules; `@rfc [<MODULE>]` marks an optional one. The script library lists a script with `@rfc` only where the instance's connection is an RFC one and every module is allowed. Listing and run use one test: the starting connection was built by the server for an RFC destination, and the run's conversation opens on that connection's destination and credential. An injected connection the server did not build is no RFC one, whatever its `getConfig()` says. Before a connection exists the instance lists by what will be built: the stdio destination's settings, the request headers on the HTTP servers (always HTTP), a `ConnectionSource`'s new `connectionType`, else the host's `connectionType` option (new on the server and on `HandlerExporter`).
+  - The runner's wire carries `rfc` on `start`, an `rfc` call and its `rfc-answer`; a runner of this release reads a `start` without `rfc` as no RFC.
+
+- **The metadata of an enhancement implementation, of a BAdI implementation too** (2026-12-20, owner). `GetEnhancementImpl` takes `part`: `metadata` answers its tool type, description and package, the objects it names with their usage, and of a BAdI implementation each implementation with its short text, spot, BAdI definition, implementing class and whether it is active, default or an example. `enhancement_spot` is optional and names the collection (`enhoxhh`, `enhoxhb`): without it the type is found by the name, one search more. Without `part` a source code plug-in answers its source as before, and a BAdI implementation its metadata, where it was refused. Compact `HandlerGet` answers the same with `object_type: ENHANCEMENT_IMPLEMENTATION`, `part: metadata`.
+
+- **`GetEnhancements` answers where each source code plug-in sits** (2026-12-20, owner): `anchors` on each enhancement at `detail` medium, full and raw, with the enhancement option's full name, the mode, `replacing` and the position, the same members as part `enhancements` of compact `HandlerGet`. The terse rows have the columns `full_name`, `mode`, `replacing` and `position_uri`. A plug-in without a source has an entry of its own.
+
+- **Compact `HandlerGet` reads an include of a class (`include`)** (2026-12-20, owner): with `object_type: CLASS`, `include` is `definitions`, `implementations`, `macros` or `testclasses`, for part `source` and `size`, and `start_line` / `end_line` count in that include. Without it the main source is read, as before. Where an action list denies the object type of an include (`LOCAL_TYPES`, …), that include is not offered. These reads and core `GetLocalDefinitions`, `GetLocalTypes`, `GetLocalMacros` and `GetLocalTestClass` name their `include` in the answer.
+
+- **Compact reads a transport request or task in a read envelope with `part: 'metadata'` too** (2026-12-20). `HandlerGet` with `object_type: TRANSPORT` was recorded without `part` and refused with it, though both are the same one request.
+
+- **The four reads of a class's local includes are recorded in a read envelope** (2026-12-20, owner). `GetLocalDefinitions`, `GetLocalTypes`, `GetLocalMacros` and `GetLocalTestClass` with `envelope_handle` were refused `envelope_not_recordable`; each sends one request, as `GetClass` does.
+
+- **`code-facts.js` answers the facts of the code as tables** (2026-12-20, owner), a new script of the analysis group, in core and compact, with its prompt `analysis-code-facts`. From a corpus index it builds one table each of the inputs, the database tables with their access, the messages, the authorization checks, the external calls, every call of a function module, the calls into enhancements (BAdIs, new and classic, and customer functions), the outputs, the events with what they call, the conditions and the screens. Every row names its object, unit, include and line and holds the statement. The code it reads from the corpus's resources.
+  - From SAP it reads the texts and the dictionary, each object once and only what the rows need: a selection field has its selection `text` (`text_from: dictionary` where it is the dictionary's), a text symbol its text in `text_symbols`, a message with a known class and number its `text`. The table `fields` has the fields the code names of the database tables, with description, data element, type, length, key and the places; `SELECT *` and a list in a variable say so. What SAP refuses or does not have is a gap with its message, the row kept.
+  - A name held in a variable is marked dynamic. A fact in a macro is one row, with the places that call the macro. A write that the code alone cannot tell from one to an internal table is marked `unproven`.
+  - What is missing is in a resource of its own (`gaps_uri`): above all the code the corpus does not hold, a selection screen in the main program among it, named by include and lines.
+
+- **The corpus keeps the code outside methods, events, FORMs, modules and functions** (2026-12-20, owner), in both families. `corpus.js` read an object's units and one `…TOP` include; a selection screen, global declarations, macros, the opening statement with its `MESSAGE-ID`, code before the first event and a class's definition were in no unit. Now each source of an object read whole is read once per run — its own, every include a program or a function group names, the local includes of a class — and the lines no other unit holds are one unit of level `declarations` per source, with their place in it.
+  - Every line of a source is in one unit; the other units are unchanged. The object's resource lists its `sources` with their lines. An include that cannot be read is a gap (`read_failed`).
+  - `dependency-graph.js` shows the uses in that code: the includes a program names, a class's superclass, interfaces and typed attributes. `call-graph.js` shows its calls. A walk from a root follows them, so it can reach more objects.
+  - Types and classes a source declares itself are no longer shown as other objects, and a name with a macro's placeholder (`&1`) is none.
+  - `code-facts.js` finds the selection fields, message classes and public methods' parameters there (`visibility: 'public'`).
+  - The price is more reads, sent together with the others.
+
+- **The corpus keeps the source code plug-ins of every object it reads whole** (2026-12-20, owner), in both families. `corpus.js` looked for them only with a root, in the objects one step outside; a plug-in in the root itself or in any object of a package, a request or a list was not there. Now one call lists those of the main source or class of every object read whole, whoever owns them. Those hooked into its includes are not read, as SAP parses the whole program for the list of each include: one gap of the object says so (`include_enhancements_unread`).
+  - Each is a unit of its own with the enhancement's name, whether it is the development's (`in_development`, `null` where nothing read tells) and the places it hooks. A place has its line, option, mode and whether the code is replaced; one SAP did not tell is a gap (`enhancement_places_unread`).
+  - `code-facts.js` names the enhancement in the rows of its code. In `call-graph.js` and `dependency-graph.js` the edges of its calls start at the plug-in. `impact.js` takes a plug-in of others for no target.
+
+- **Every line of code a script stores carries its include and its number there** (2026-12-20, owner), in both families: by them a tool reads exactly that line.
+  - The code resources of `corpus.js` and `classes.js` hold each line as `196: code`, as the part reads of the tools answer it, and a line `## <INCLUDE>` before the first line of each include. They were bare code. A script of your own that reads them takes the code after the first `: ` of a line.
+  - `impact.js` answers a line of SAP's in a class method with its number in the include: SAP counts it from the start of the method. Where the source does not prove the line, `line` is `null` and `line_in_element` is SAP's number; before, `line` was the wrong number with a note.
+  - The overview of `classes.js` gives a declaration its line in the class's source, no longer in the definition.
+
+- **`FindScript` lists every ready script whole** (2026-12-20, owner), in core and compact, under every profile. It answers each script this server serves with its URI, what it does, its args and what it returns, then the user's own stored scripts. The descriptions of the run tools (`RunScript`, `RunScripts`, `HandlerScriptRun`, `HandlerScriptRuns`) no longer hold that list, only the name of the tool: Claude Code cuts a tool's description at 4,096 characters, so the scripts at its end were unknown to the model. `query` narrows the list by words of the task; words that no script has narrow nothing.
+  - `FindTool` answers the ready scripts that hold the words of its `query` (`scripts`) before the tools.
+  - The server's instructions send the model to `FindScript` first, to the guides where no script does the task.
+  - An own `allow-actions` list names `FindScript` to have it.
+
+- **`impact.js` answers each use with its line of code, as rows** (2026-12-20, owner), in both families. `uses_uri` holds all uses of an object, one row per use in the order of SAP's list: the using object's type, name and package, its main program, the line number and the code of that line, with the lines before and after it that complete its ABAP statement; of a chain, the lines of other parts between are named by their numbers.
+  - `program` is the main program SAP's where-used list names with a using include: an include has its context only in a program. The list names one, though an include can be part of several. `include` is in a row only where it is not the using object itself. A package the list leaves out is searched, for an include of a logical database through its main program (`package_of`); what is not found is a gap.
+  - The result is in small pieces: an overview of the objects with the URI of each one's uses, whole and by the users' package, where there are several; the gaps in a resource of their own. `graph_uri` stays, the whole record for a script.
+  - `evidence` says what the run established, from its own counts: what is missing first, the list the users come from, the sources read of how many, the lines found, and where the knowledge ends. `cautions` is there only where one applies, with its number of lines.
+  - The description says what it finds, for which types of object, and that the script collects all the data and builds the table itself; `INCL`, `FUGR`, `TTYP`, `DTEL`, `DOMA` and `DDLS` are taken by these names beside `CLAS`, `INTF`, `PROG` and `FUNC`.
+  - `examine-change.js` names the uses or their overview to read first, no longer the graph.
+
+- **The tools that only read carry `readOnlyHint` by default** (2026-12-20, owner), in core and compact, on every transport and on an exporter's registration. Codex and Claude Code run calls side by side only where a tool has it. Some clients also skip the approval prompt of such a tool and may send its call again after a disconnect, so the tools that write what the server keeps, batches, read envelopes, long sessions, the debugger's wait and the script-run tools have none. `--read-only-hint-actions` names other tools; `none` gives none, as before.
+
+- **A read of a part of code numbers its lines** (2026-12-20, owner). At `detail: terse`, the default, `GetSourcePart` and the reads of a method, form, event, function module or class definition, and compact `HandlerGetPartial`, put each line's number in its include before it (`5005: FORM …`), also in the segments of a handler read across includes; `GetProgramMain` and every source read given `start_line` or `end_line` (`GetInclude`, `GetProgram`, `GetClass`, …, compact `HandlerGet`) do for a range. A script that took the bare code from the `source` of a range reads the typed record where the tool has one, or the part at `detail: full`, or cuts the whole source. A line is cited and asked for by the number read, not counted from the head line. `detail: full` and a whole source are the bare code, as before; `UpdateSourcePart`'s description says that the numbers do not go into a diff.
+
+- **`GetObjectOutline` gives the sources with the parts view (`source_of`)** (2026-12-20), and compact `HandlerGetPartial` with it. `source_of` names element types; with `view: "parts"` the answer carries the whole source of each readable element of them as `parts`, as `GetSourcePart` answers it at `detail: full`, `target_index` being the index in `elements`; a refused element is in `part_errors`, and `source_refused` says why where none could be read. The call reads the outline, each include and each position once.
+
+- **A script may send many reads in one request** (2026-12-20, owner). `CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope` and `ListReadEnvelopes` are callable from a script, and the reads take `envelope_handle` there; in compact `HandlerBatch` is. The rules, the refusals and the limit of open envelopes are those the model has. An envelope belongs to the run: recording opens no session, and it is sent on the session key of its execute call, several side by side on different keys. In compact batch mode is the state of one session key. Nothing of it is shared with the model's session, another run or a sub-run, and what is open when the run ends is let go with nothing sent. The debugger batch stays closed to scripts.
 
 - **A guide on reading much code or many objects** (2026-12-20, owner).
   - `mcp-abap://guide/reading-much` says which way fits: the outline and the parts of one object, the where-used list and the lines of many users in one call, an envelope (on compact a batch) for a handful of whole sources, a script for many objects, a library script first; and what costs without use. It names only what the server serves, and `FindGuide` finds it.
@@ -56,8 +131,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `tiny-write-script` says where a script is kept in the words of `WriteScript`, never with a scope that takes no script.
 
 - **A switch away from a stored profile always tells of the prompts** (2026-12-20). `UseProfile` sends `notifications/prompts/list_changed` without asking the resource store, so a store that is slow or cannot be read neither holds the switch nor hides the change; the list may turn out the same.
-
-- **A script may send many reads in one request** (2026-12-20, owner). `CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope` and `ListReadEnvelopes` are callable from a script, and the reads take `envelope_handle` there; in compact `HandlerBatch` is. The rules, the refusals and the limit of open envelopes are those the model has. An envelope belongs to the run: recording opens no session, and it is sent on the session key of its execute call, several side by side on different keys. In compact batch mode is the state of one session key. Nothing of it is shared with the model's session, another run or a sub-run, and what is open when the run ends is let go with nothing sent. The debugger batch stays closed to scripts.
 
 - **`GetWhereUsed` reads the source lines of usages already listed (`object_identifiers`)** (2026-12-20), and `HandlerSystem` `where_used` with it. The argument takes the `object_identifier` of each usage, as an answer at `detail: full` gives it, and only the lines are read: no list, no scope, no metadata. The answer names each usage by its identifier with its lines. It is taken alone: with an object, `objects`, `in_object` or a type filter it is refused before anything is sent.
 
@@ -259,6 +332,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The workaround scripts read the existing ways first and create a class only with `--allow-temporary-objects`** (2026-12-21, owner). In core and compact, they lose `package` and `transport`; they use the SQL read where served and, where a module call is all it takes, the module over RFC where the allow list holds it (`@rfc [BAPI_APPLICATIONLOG_GETDETAIL]`, `[RFC_READ_TEXT]`, `[BAPI_XBP_JOB_JOBLOG_READ]`, `[SVRS_GET_VERSION_REPS_40]`); `read-version-history` reads the version directory (`VRSD`) by SQL. Without a way they name what they lack — the parameter or the module — and create nothing. They are listed under `--set ro` too, on premise only; each description opens with what ADT does not give. `--set rw` alone no longer lets one create its class ([migration](docs/MIGRATION-26.6.md#workaround-scripts-and-temporary-objects-changed)).
+
+- **Compact `HandlerGet` reads the text elements parts given (`parts`)** (2026-12-21, owner). With `object_type` `PROGRAM_TEXT_ELEMENTS`, `FUNCTION_GROUP_TEXT_ELEMENTS` or `CLASS_TEXT_ELEMENTS`, `parts` names `symbols`, `selections` or `headings`, as core `GetTextElements` takes it; without it every part is read, as before. A part the object does not have is refused before anything is sent. `code-facts.js` in compact reads the parts its rows need in that one call, as in core.
+- **The outline of a large program reads each include once, in one request, and navigates no form** (2026-12-21, owner). `@mcp-abap-adt/adt-code-analyzer` 0.2.1 → 0.3.0: the outline is indexed once, and a form, a dialog module and a local interface's definition are located by their statement in the include the outline links, not by a `navigation/target` request each; navigation stays for local classes and methods, and for an include that holds no such statement or several. So `GetObjectOutline` / compact `HandlerGetPartial` with `view: "parts"` and `GetSourcePart` send no navigation for them (a call that navigates nothing sends no envelope).
+  - **With the read buffer** (the binaries make one by default) the includes the outline's parts need went one request each: about 1,900 for a program like SAPMV45A. Those the buffer holds no entry for now go in one ADT batch and are kept in the buffer; an include it holds still goes alone with its `ETag` (a batch carries no conditional read). Played offline, a program of 1,883 includes: 2 requests instead of 1,884 with an empty buffer.
+  - **With `source_of` the parts view hands back each include its parts were read from**, once, whole: `include_texts`, each `{ include, etag, text }`. `corpus.js` (both families) reads with `GetInclude` / `HandlerGet` only the sources the outline did not carry, so an include holding a FORM, a module or a handler is no longer read twice; what it stores is the same.
+  - An embedder's own block-end scanner, written without `blockEndScanner`, must answer `openings(text)`; `[]` keeps every such element navigated (`docs/architecture/HANDLER_EXPORTER.md`).
+
+- **`corpus.js` reads a program or a function group of many includes over every parallel call** (2026-12-21, owner), in both families. Its sources went to SAP in one request on one parallel call after the outline; now an object of at least twice as many sources as the run has parallel calls is read after the others, its sources divided evenly over as many parallel calls as get that many each, the sources of several such objects together. A smaller object is read as before. Each source is still read once, and what is stored is the same.
+  - Such an object writes the code of its units over the parallel calls too, as many at once as it has (2026-12-21, owner): its units were written one after another on its one call while the others were free. With several such objects the calls are shared out among them. The units are written in the same order and hold the same; a refused write fails the object, as before, and no write of its units begins after it.
+  - The scripts that read ABAP statements (`corpus.js`, `call-graph.js`, `dependency-graph.js`, `code-facts.js`) read them faster, and `corpus.js` writes the text of a statement only where it may be a dynamic call.
+
+- **`corpus.js` and `development.js` read no table** (2026-12-20, owner), in both families: they answer the same with the data tools on or off, and declare none. Each request a mark names is read as a request (`GetTransport`, compact `HandlerGet` with `part: 'metadata'`), which names the request a task is on. The kind of an enhancement implementation is its ADT type, from its package or the search; what it changes and the classes of its BAdIs are its metadata's (`GetEnhancementImpl`, compact `HandlerGet` `ENHANCEMENT_IMPLEMENTATION`, with `part: 'metadata'`), one read each.
+  - So without the data tools a task of the development is its own, and the class of each BAdI implementation of the development is read with it; only the SQL reads told these before.
+  - `markers` has no `checked_by` any more. A member's `tool` is `HOOK_IMPL`, `BADI_IMPL` or `null`; before, the tool ENHHEADER named. Types are ADT's (`PROG/P`, `ENHS/XSB`) in `objects` and `changes`. An enhancement whose metadata SAP refused is a gap `enhancement_objects_unread` that names it (before, one `enhancement_kinds_unread` for all).
+
+- **`explain-development.js` and `examine-change.js` answer the content itself** (2026-12-20, owner), in both families. Their `facts` hold what a reader needs first, taken from what the runs stored, with no read of SAP more; before, they answered URIs and counts only.
+  - `explain-development.js`: the object with its package and description, its units by kind, superclass and interfaces, entry points, what its code uses outside itself, the enhancements that hook into it, and what is not known, in words. Packages and a transport are counted by type and package.
+  - `examine-change.js`: the object to change, its direct users, those further away by hop, and what is not known.
+  - What is counted names the URI that holds each one.
+  - `dependency-graph.js` gives a node its `units` by kind, and a class its `definition` (superclass, interfaces, public methods).
+- **`impact.js` sends a reader of a long list to its overview first** (2026-12-20, owner), in both families, where the users are in several packages or several objects have users. The whole list is named as the source for a script or a table. Each list gives its size in characters.
+- **`impact.js` asks no where-used list for a class enhancement of a corpus** (2026-12-20), in both families: SAP serves none, and the refusal took the other objects of the same call with it. One gap `where_used_unserved` names them.
+
+- **`examine-change.js` and `explain-development.js` say why an object was not read in SAP's words** (2026-12-21), in both families. `unread` and the gaps they tell held the whole failure of the read, SAP's exception document among it; now they hold its message. `code-facts.js` tells the corpus's gaps the same way.
+
+- **The body of a method in the language of the database, and native SQL, are read as no ABAP** (2026-12-20), in both families. `corpus.js`, `call-graph.js` and `dependency-graph.js` took the body of `METHOD … BY DATABASE …` for ABAP, so a full stop or a word in an SQL comment became a call that is none, and an apostrophe there hid the code of the methods after it, in `code-facts.js` too.
+  - `corpus.js` says in the gap of a method the analysis refused that it is no unit of its own and which unit holds its code.
+
+- **Compact `corpus.js`, `development.js` and `impact.js` take the requests of the root's version history** (2026-12-20), as the core scripts do, where `transports` does not give them. They took none.
+
+- **`explain-development.js` names the methods a class implements of its interfaces among its entry points** (2026-12-20), in both families, as its units name them (`ZIF_X~RUN`). A class with no other public method answered none. `dependency-graph.js` holds them in the class's `public_methods`.
+
+- **A plug-in and a BAdI implementation a package list names are told from a class enhancement** (2026-12-20), in both families. SAP's package list files each of them under `ENHO/XH`, so `corpus.js` and `development.js` took all for class enhancements and did not read them; now the search names the kind of each.
+  - `corpus.js` with a package or a transport reads the enhancements it holds as it does with a root: a source code plug-in as a unit, a BAdI implementation with its classes; only a class enhancement is a gap. They were in `unread`.
+
 - **The script group `analytics` is `analysis`** (2026-12-20, owner-approved, task profiles design; the group was in no release). Its scripts are `mcp-abap://library/analysis/<script>.js` and their prompts `analysis-<script>`. Its two composing scripts take the names of their use cases: `understand-development` is `explain-development`, `change-impact` is `examine-change`, their prompts `analysis-explain-development-script` and `analysis-examine-change-script`. `@mcp-abap-adt/lib/embeddable` exports the type `PromptClient`, formerly `AnalyticsClient`.
 
 - **Breaking: an action list that names nothing stops the start** (2026-12-19, owner). `--deny-actions`, `--allow-actions` and `--script-only-actions`, as a flag, an environment variable and a YAML key: an entry that names no tool, value or code of core or of compact, or a pattern that matches nothing in either, stops the start. One list for all four binaries keeps working (`Delete*` beside `HandlerDelete`): a tool of the other family is no fault. One message names every faulty entry of the three lists and of the config file's profiles, malformed ones and items that are no string included, each with the place it stands in; one of the three options without a value and an unknown key of the config file outside its profiles stop the start before that, in words of their own. Before, a deny or script-only entry of that kind was named in the start line and ignored, and an allow entry was ignored without a word. A present user corrects mistyped names, deletes names that are gone (`HandlerWhereUsed.<TYPE>`), and writes `HandlerLock.unlock` for `HandlerUnlock` in an allow list; a list of the config file is checked also where a flag or a variable overrides it. A real tool that only this start does not serve is no fault and is named in the start line as before, now for an allow list too and for a tool or value the stated system type does not have, and `HandlerUnlock` keeps its effect in the deny and script-only lists. See [the migration guide](docs/MIGRATION-26.6.md#an-action-list-that-names-nothing-stops-the-start-changed).
@@ -382,6 +491,83 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`corpus.js` cuts the code outside an object's units from the revision its units were read from** (2026-12-21, owner), in both families. Where two objects share an include and SAP answered it in a new revision between their outlines, the second object's units came from the new revision and the code outside them from the old one, so a line could be stored twice or under another number. Now each object cuts it from the include text its own outline carried.
+
+- **A line opening with `ENDMETHOD` or `ENDEXEC` inside a comment, a literal or a quoted name of database code ends nothing** (2026-12-21, owner), in both families. `code-facts.js`, `call-graph.js`, `dependency-graph.js` and `corpus.js` took such a line in a SQLScript or native SQL body for its end and read what followed as ABAP, so a call written in a comment became a row and an edge. They now find the end outside `--` and `/* */` comments, literals and quoted names.
+
+- **`impact.js` marks a use in the development's lines of a function module's own include where SAP names it at the module** (2026-12-21, owner), in both families. The corpus holds such a block in the module's unit (`held_by`); `impact.js` compared the module's line only with the lines marked in the include, so the use lacked `in_development` and `examine-change.js` left it out of `in_modifications`. Now the lines where the corpus holds a block count too.
+
+- **The graphs and the uses stay stored when a slice or a list is larger than one resource; a call-graph slice keeps its units** (2026-12-21, owner), in both families. A `call-graph` or `dependency-graph` slice, an `impact` list of uses, its gaps, its overview or its record without its uses that the store refused for its bound of one resource ended the run. Each is now stored in pieces the store takes, halved until it takes each, its URI holding the list of its parts in order; an item the store refuses alone is left out with the gap `piece_not_stored`, and the run goes on. `explain-development` and `examine-change` read the pieces. A call-graph slice now holds its units as the graph records them (`nodes`: `implementation`, `searched_to`, …), and every object with a unit has one, one whose units call nothing and are called by none too.
+
+- **The parts view hands back the includes an event handler crosses; `corpus.js` reads no class source the outline carried** (2026-12-21, owner). `GetObjectOutline` with `source_of` answered in `include_texts` only the includes its located parts were read from; an include an expanded event handler reached through `INCLUDE` — read in the same call — was left out, and `corpus.js` read it again. It is now handed back from the read its segment was cut from. `corpus.js`, in both families, took from `include_texts` only a program's includes and own source: a class's own source and its local includes the outline carried were read again; now they are not.
+
+- **`code-facts.js` keeps the text symbols of a string template and of every line of a list** (2026-12-21, owner), in both families. A symbol inside `|{ text-001 }|` was left out with the template's expressions, and a later `WRITE text-002.` of the same list added only its line to the list's row, so both texts were lost, with no gap. Now the row has them in `text_symbols`, and a list row says in `text_symbol_lines` which of its lines names each.
+
+- **`code-facts.js` asks the dictionary about a write it cannot prove** (2026-12-21, owner), in both families. A write whose words serve an internal table too (`MODIFY x FROM wa`) and whose name the code read does not declare is marked `unproven`. Now each such name is read from the dictionary once, in the same requests as the fields (`GetDdicFields`, compact `HandlerGet` `TABLE` part `fields`), and its gap says what the dictionary has. The mark stays, as the statement may still write an internal table of that name: a table of the database of that name (`TABL/DT`) is evidence, not proof, and the fields the code names of it are listed; anything else, a structure among them, is no table of the database; no answer is told in SAP's words, and no field is listed for it.
+
+- **A modification in a function module's own include is held once** (2026-12-21, owner), in both families. `corpus.js` reads a module's include (`L<group>Unn`) as the module, by the module's name, so a block the development marked there was not found in the module's unit and became a unit of its own: its lines were in the corpus twice. Now the block stays in the unit of the module whose code has its lines at its line numbers, compared with the code already read: no read more. Where no module of that group, or more than one, has them, the block is a unit of its own, as before.
+
+- **A graph larger than one resource no longer ends the run** (2026-12-21, owner), in both families. Where the store refused the whole graph for its bound of one resource (`resource_too_large`), `call-graph.js`, `dependency-graph.js` and `impact.js` failed, and the composing scripts with them.
+  - `call-graph.js` and `dependency-graph.js` go on without it: `graph_uri` is absent and `not_stored` holds the gap `graph_not_stored` with the store's words. Any other refusal of the store still ends the run.
+  - `dependency-graph.js` writes an overview and a slice per object, as `call-graph.js` does: the overview names every node with the URI of its slice, a slice the uses from it and to it, each edge with its place in the graph. It answers `overview_uri`, and `next` reads the overview first.
+  - `impact.js` writes the record in parts instead (`graph_parts`): the record without its uses, then its uses in parts the store takes.
+  - `explain-development.js` and `examine-change.js` answer the same facts from the overview and slices, or from the parts. `explain-development.js` answers `dependency_overview_uri`, and `call_graph_uri` and `dependency_graph_uri` only where the graph was stored whole.
+
+- **A modification belongs to the development that made it** (2026-12-20, owner), in both families. The index of `corpus.js` said a block the development marked in a standard source was outside it, and `explain-development.js` named none.
+  - `corpus.js` marks the entry and its blocks `in_development`; the standard object stays outside. `modifications` lists each block with its request and the units that hold it. In a source read whole its lines are stored once; they were in the index twice.
+  - `call-graph.js`, `dependency-graph.js`, `code-facts.js` and `impact.js` mark the edges and rows of those lines `in_development: true`.
+  - `explain-development.js` names them in `consists_of.modifications`, `examine-change.js` in `change` and in `direct_users.in_modifications`.
+  - What another development modified stays outside and is no target of `impact.js`.
+  - Packages or a namespace with no transport request known: a gap `modifications_unknown` says that the modifications are not known, and why.
+
+- **What the analysis scripts told wrong or left out** (2026-12-20), in both families.
+  - `development.js`: a function module a request lists is its function group, so `corpus.js` of that development reads it.
+  - `corpus.js`: the class of the development's BAdI implementation is read whole where the walk held its outline alone. A place of a plug-in without a position is a gap. Compact takes the places from the one list of all objects, as core does, with no read per object.
+  - `corpus.js` and `dependency-graph.js`: `TYPE REF TO i` and the other built-in types name no class.
+  - `call-graph.js`: an inherited static method is its superclass's; where the superclasses lead out of the corpus the node says that its implementation is not known.
+  - `impact.js`: the modules of a function group are its outline's, one whose source was refused too; `users` counts a target that uses another; `PROG/PX` takes `container`, and one without it is a gap of its own. Core reads the local includes of a class together with the other sources.
+  - `code-facts.js`: a file opened `FOR INPUT` is an input, no output; the `unit` of a method's parameter is one `excerpt.js` opens, else `null`.
+  - `classes.js`: a line break at the end of an include is no missing line.
+  - `examine-change.js` and `explain-development.js` with a root that could not be read name it and say why.
+
+- **Core `impact.js` runs on an object of a development whose transport requests it reads itself** (2026-12-20). It ended with `settled is not defined`; compact was not affected. A test now finds a name no shipped script declares.
+
+- **`development.js`, `corpus.js` and `impact.js` name what they could not read and read the rest** (2026-12-20), in both families. Now a gap, and no longer silent or the end of the run: a package SAP refused to list and a node it did not load (`contents_unread`, `not_loaded`), an entry of a request without a name (`incomplete_object`), a function module whose group was not found (`function_group_unread`), a part of an outline SAP refused, a program's metadata (`metadata_unread`) or TOP include, and one object of a package, a request or a list (`read_failed`). `corpus.js` and `impact.js` carry on the gaps of the development and the index they are given. An object given twice in `objects` is one.
+
+- **A request that could not be read is no longer taken for a patch** (2026-12-20). Without the SQL read, `development.js` and `corpus.js` took any refused read of a request for a request not in the system, and dropped its marks. Only a `404` says that now; another refusal is a gap `transport_unread`, its marks counted in `markers.dropped_unread` and their objects dropped as `unread_marks`. A task is the development's where its request lists an object under it, and the development's own requests are not read again for the check.
+
+- **`corpus.js` names a function group's main program `SAPL<group>`** (2026-12-20) in the overview's `includes`, as `excerpt.js` takes it; it was shown as the group.
+
+- **`explain-development.js` and `examine-change.js` keep what finished when one run fails** (2026-12-20), in both families. One failed run ended the script and lost the others' results. Now the answer has the URIs of the runs that finished, `failed` names each that did not with its arguments and its error, `next` has the step that runs it again, and `gaps` says how many gaps each run states. Where the first run fails the script still ends with its error.
+
+- **`corpus.js`, `development.js` and `impact.js` read more in one request and nothing twice** (2026-12-20), in both families. The modified sources, and the TOP includes and metadata of more programs and function groups than the run has parallel calls, go together in read envelopes (on compact, batches, with the requests and the searches too). The function modules of all requests are searched in one go. `corpus.js` asks for the enhancements of all hooked objects in one call, reads an enhancement bound to several objects once, does not ask again for a package no search found, and given a development URI takes the marked blocks from it (`modified_sources`) and reads no such source again. A package or a request given twice is read once.
+
+- **The analysis scripts lose nothing to one refusal** (2026-12-20), in both families. `corpus.js` and `development.js` read one by one what a request refused as a whole carried; a read SAP refused by itself is not asked again. A modified source that was refused is a gap `read_failed` that names it, and `corpus.js`, given that development, reads it again. An object whose units SAP refused keeps its outline, its declarations and its TOP include. A package that could not be looked up is a gap `package_lookup_failed` in `corpus.js`, `development.js` and `impact.js`; before, the scope was silently narrower. Without the SQL read, a request of the development that SAP refused no longer counts as read: a `404` says it is not in the system, any other refusal leaves its marks unread.
+
+- **`corpus.js` keeps each different code of a plug-in, reads dialog modules and says which kinds are no units** (2026-12-20), in both families. A source code plug-in with different code at several places kept the first code alone; now each is a part of its own (`enhancement <NAME> (2)`) with its place, and equal code is kept once. A dialog module is a unit of the level `module`. `not_units` on an object's resource counts the readable elements of other kinds. A TOP include several programs share is read once.
+
+- **`corpus.js` refuses a corpus index given as `development`** (2026-12-20), and says to give the URI `development.js` answers. An index keeps neither the members nor the entries of the requests, so the corpus came out smaller without a word. A saved development is the development as it was when the script ran.
+
+- **`corpus.js` reads each object's outline and code in one call, each include and position once** (2026-12-20), in both families. It took the outline and then the units by address: the server read the outline, the includes and the positions again for the second call, and the includes one after another, so a large function group held a hop long after the other objects were read. What the corpus stores is the same.
+
+- **`GetObjectOutline` with `view: "parts"` reads the includes of the elements in one ADT batch** (2026-12-20), and compact `HandlerGetPartial` with it. They were read one after another. Where the batch is refused or the system has none, they still are.
+
+- **`GetWhereUsed` keeps the lines it read when SAP refuses one usage** (2026-12-20), and `HandlerSystem` `where_used` with it. A usage that came without a line is asked again alone; where SAP refused that, the whole call failed. Now that usage carries `snippets_refused`, SAP's error (`# snippet_refused` at terse), and `impact.js` makes it a gap `lines_failed` of that usage alone.
+
+- **An executed read envelope says which failures are the envelope's own** (2026-12-20). Where the ADT envelope was refused, or not sent, as a whole, each of its numbers carries `envelope_refused: true`: the read itself may be answered when it is sent alone.
+
+- **The guide of `examine-change.js` promises what a partial answer holds** (2026-12-20): `graph_uri` where `impact` finished, and a place for each usage whose place is known.
+
+- **An executed read envelope sends nothing more once its call ended** (2026-12-20), for the model and for a script. With `--batch-parts-per-envelope` an envelope goes out in several requests; a run stopped, or a session closed, while one was under way went on with the rest. Now the one under way ends and no further one is sent.
+
+- **A read a script records into an envelope opens no session for an access check that reads nothing** (2026-12-20). Where access checks were configured, every recorded read opened the session of its key; now only a check that reads a package does.
+
+- **A script's `HandlerBatch` is described by the session key** (2026-12-20). The description a script reads told it to pass a `state_handle` on, which a run neither gives nor takes.
+
+- **`impact.js` tells apart the parts of Web Dynpro components that share a name** (2026-12-20), in both families. Two views `MAIN` of two components were one user with the lines of both; a part is now named with its component, `WDYN/WZ <COMPONENT>|MAIN`. A statement SAP gives without its line is a gap `line_absent` beside its edge. The source of a type group is read for the lines, and one source is read once however its address is spelled.
+
+- **`impact.js` finds the lines by the target's name in the users' sources** (2026-12-20), in both families. The distinct sources of a hop are read once each, divided evenly over the run's parallel calls, each of which sends its reads in one request: 16 requests for 283 users over 16 sessions, one over one. A line that names the target, the whole word and outside a comment, is a call site; a use through a variable is not listed beside it. SAP's own lines are asked only where the source does not name the target or was not read. Each edge says which in `found_by` (`name` or `sap`), with the `element` SAP names. A use in a table, a data element or another object without code is no longer asked for a line, and is no gap.
+
 - **The analysis and workaround scripts lose nothing a read brought, and call unread what was not read** (2026-12-20), in both families.
   - The workaround scripts keep the rows a first SQL read brought where the second is refused or brings fewer, and say the result is incomplete, with the words of a refusal. Before, such rows were dropped, and what they held could be reported missing.
   - `read-transport-keys` and `read-documentation` answer the keys and the text that came where the read of the requests or of the document headers was refused, and say so; only where nothing came does the helper class read.
@@ -415,26 +601,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - In a name pattern a `_` or a `%` is itself, in the SQL read and in the temporary class, so no log, job or text outside the pattern is read (`read-application-logs`, `read-job-logs`, `read-sapscript-texts`).
   - `read-version-history` reads a `version` asked for also where the version directory lists none.
   - `read-field-catalog` keeps the field list where SAP refuses the catalog and the catalog where the list is not read, names the other in `unread`, and marks a field whose fixed values were not read with `fixed_values_unread`.
-
-- **`development.js`, `corpus.js` and `impact.js` name what they could not read and read the rest** (2026-12-20), in both families. Now a gap, and no longer silent or the end of the run: a package SAP refused to list and a node it did not load (`contents_unread`, `not_loaded`), an entry of a request without a name (`incomplete_object`), a function module whose group was not found (`function_group_unread`), a part of an outline SAP refused, a program's metadata (`metadata_unread`) or TOP include, and one object of a package, a request or a list (`read_failed`). `corpus.js` and `impact.js` carry on the gaps of the development and the index they are given. An object given twice in `objects` is one.
-
-- **A request that could not be read is no longer taken for a patch** (2026-12-20). Without the SQL read, `development.js` and `corpus.js` took any refused read of a request for a request not in the system, and dropped its marks. Only a `404` says that now; another refusal is a gap `transport_unread`, its marks counted in `markers.dropped_unread` and their objects dropped as `unread_marks`. A task is the development's where its request lists an object under it, and the development's own requests are not read again for the check.
-
-- **`corpus.js` names a function group's main program `SAPL<group>`** (2026-12-20) in the overview's `includes`, as `excerpt.js` takes it; it was shown as the group.
-
-- **`explain-development.js` and `examine-change.js` keep what finished when one run fails** (2026-12-20), in both families. One failed run ended the script and lost the others' results. Now the answer has the URIs of the runs that finished, `failed` names each that did not with its arguments and its error, `next` has the step that runs it again, and `gaps` says how many gaps each run states. Where the first run fails the script still ends with its error.
-
-- **`corpus.js`, `development.js` and `impact.js` read more in one request and nothing twice** (2026-12-20), in both families. The modified sources, and the TOP includes and metadata of more programs and function groups than the run has parallel calls, go together in read envelopes (on compact, batches, with the requests and the searches too). The function modules of all requests are searched in one go. `corpus.js` asks for the enhancements of all hooked objects in one call, reads an enhancement bound to several objects once, does not ask again for a package no search found, and given a development URI takes the marked blocks from it (`modified_sources`) and reads no such source again. A package or a request given twice is read once.
-
-- **An executed read envelope sends nothing more once its call ended** (2026-12-20), for the model and for a script. With `--batch-parts-per-envelope` an envelope goes out in several requests; a run stopped, or a session closed, while one was under way went on with the rest. Now the one under way ends and no further one is sent.
-
-- **A read a script records into an envelope opens no session for an access check that reads nothing** (2026-12-20). Where access checks were configured, every recorded read opened the session of its key; now only a check that reads a package does.
-
-- **A script's `HandlerBatch` is described by the session key** (2026-12-20). The description a script reads told it to pass a `state_handle` on, which a run neither gives nor takes.
-
-- **`impact.js` tells apart the parts of Web Dynpro components that share a name** (2026-12-20), in both families. Two views `MAIN` of two components were one user with the lines of both; a part is now named with its component, `WDYN/WZ <COMPONENT>|MAIN`. A statement SAP gives without its line is a gap `line_absent` beside its edge. The source of a type group is read for the lines, and one source is read once however its address is spelled.
-
-- **`impact.js` finds the lines by the target's name in the users' sources** (2026-12-20), in both families. The distinct sources of a hop are read once each, divided evenly over the run's parallel calls, each of which sends its reads in one request: 16 requests for 283 users over 16 sessions, one over one. A line that names the target, the whole word and outside a comment, is a call site; a use through a variable is not listed beside it. SAP's own lines are asked only where the source does not name the target or was not read. Each edge says which in `found_by` (`name` or `sap`), with the `element` SAP names. A use in a table, a data element or another object without code is no longer asked for a line, and is no gap.
 
 - **`impact.js` finds the call sites again, and reads each where-used list once** (2026-12-20), in both families. It read a field the full answer does not carry, so every edge came without its include, line and statement. It also read the whole list again for each user: now one list per target, then the lines by the usages' own identifiers, four to a call, over the run's parallel calls. A target given twice is one. A function module that is missing or in another group is a gap and no longer fails the other targets; it goes in a call of its own. What the graph lacks is named in its gaps: `target_not_found`, `usages_missing` (SAP counts more usages than it listed), `user_unresolved`, `lines_failed` (was `in_object_failed`) and `line_absent`.
 
@@ -3470,7 +3636,6 @@ Migration: [`docs/MIGRATION-16.0.md`](docs/MIGRATION-16.0.md).
   readers and the preview tool. The read-only half still reaches no write route —
   `compactCapabilitySplit` checks that against the import graph, not the intention.
 
-
 ### Fixed
 
 - **Hard mode could not start the server at all.** The integration harness spawned it
@@ -3488,7 +3653,6 @@ Migration: [`docs/MIGRATION-16.0.md`](docs/MIGRATION-16.0.md).
   examples listed `readonly,high,low (all handlers)`, so a reader who followed the
   documentation got a startup error. They now list `readonly,low` and say in one line
   that no value serves every handler at once.
-
 
 ## [14.0.1] - 2026-09-28
 
@@ -3530,7 +3694,6 @@ Migration: [`docs/MIGRATION-16.0.md`](docs/MIGRATION-16.0.md).
   literal, which closes over the startup context — the P1 from PR #240 review, in a
   new place. It builds a real `CompactReadOnlyHandlersGroup` now, so the per-request
   context reaches the handlers.
-
 
 ## [14.0.0] - 2026-09-28
 
@@ -3597,7 +3760,6 @@ Migration: [`docs/MIGRATION-14.0.md`](docs/MIGRATION-14.0.md).
 - **`binSmoke` covers the third bin.** It packs all five packages, installs the
   tarballs into an empty directory and runs both commands: `mcp-abap-adt --version`
   answers core's version and `mcp-abap-adt-compact --version` answers compact's.
-
 
 ## [13.1.0] - 2026-09-28
 
@@ -3962,7 +4124,6 @@ they arrived as success.
   true` and nothing else, so the `CheckPackage` refusal was invisible from the
   suite; all fifteen assertions in that file raise the handler's own payload now.
 
-
 ### Removed
 
 - **`fetchNodeStructure` from `@mcp-abap-adt/lib/utils`** — a deprecated stub that
@@ -4154,7 +4315,6 @@ Migration: [`docs/MIGRATION-12.0.md`](docs/MIGRATION-12.0.md).
   adt-clients adds arrives at the table, not as an unshaped answer at a call
   site.
 
-
 ### Added
 
 - **`DEBUG_RFC_WIRE` and `DEBUG_RFC_BODY_CHARS`** — the RFC wire can be asked
@@ -4189,7 +4349,6 @@ Migration: [`docs/MIGRATION-12.0.md`](docs/MIGRATION-12.0.md).
   ceiling, default 2000, `0` for the size alone and `Infinity` for all of it —
   so a body carrying a credential would still be logged. This is for a payload
   under suspicion, not for routine logging.
-
 
 ## [11.0.0] - 2026-09-21
 
@@ -4807,7 +4966,6 @@ Migration: [`docs/MIGRATION-12.0.md`](docs/MIGRATION-12.0.md).
   that every declared entry point exists after a build. Confirmed to fail
   against the 10.0.0 manifest before being committed alongside the fix.
 
-
 ## [10.0.0] - 2026-09-11
 
 ### Licence
@@ -4906,7 +5064,6 @@ are the same objects from the same code. If you were embedding, dropping
 `@mcp-abap-adt/core` is the point — it is what takes the AGPL server out of your
 dependency tree.
 
-
 ## [9.0.0] - 2026-09-03
 
 ### Licence
@@ -4920,7 +5077,6 @@ dependency tree.
   means passing on the same freedoms, source included.
 
   Copyright © 2025–2026 Oleksii Kyslytsia.
-
 
 ### Changed
 - **Migrated to `@mcp-abap-adt/adt-clients` `^10.1.0` and `@mcp-abap-adt/interfaces` `^13.1.0`** (from `^8.0.0` / `^11.3.0`), plus `auth-providers` `^1.2.0`, `auth-broker` `^1.0.8` and `connection` `^1.10.2`. Two adt-clients majors are crossed; no MCP tool was added, removed or renamed, and no tool schema changed.

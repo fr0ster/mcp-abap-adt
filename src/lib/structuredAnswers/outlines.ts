@@ -27,7 +27,9 @@ import {
   Totals,
 } from './schemas';
 import {
+  ExpandedSourcePart,
   FullAddressSchema,
+  LocatedSourcePart,
   locatedError,
   SharesSchema,
   Version,
@@ -104,6 +106,16 @@ const Interface = SourcePart.extend({
   kind: z.enum(['statement', 'definition']),
   shares: SharesSchema.optional(),
 });
+/**
+ * An include a `parts` view read for its `source_of` parts, once: its
+ * address, the `etag` SAP sent with it where it sent one, and its whole text
+ * with LF line ends, as a whole source read answers it.
+ */
+export const IncludeText = z.object({
+  include: z.string(),
+  etag: z.string().optional(),
+  text: z.string(),
+});
 const Header = {
   object: ObjectRecord.extend({
     object_type: z.enum(SOURCE_PART_TYPES).exclude(['FUGR/FF']),
@@ -136,6 +148,25 @@ export const GetObjectOutlineSchema = answerEnvelope(
         view: z.literal('parts'),
         elements: z.array(OutlinePartElement),
         interfaces: z.array(Interface),
+        parts: z
+          .array(
+            z.discriminatedUnion('kind', [
+              LocatedSourcePart,
+              ExpandedSourcePart,
+            ]),
+          )
+          .optional()
+          .describe('With source_of: target_index is the index in elements.'),
+        part_errors: z.array(ItemError).optional(),
+        include_texts: z
+          .array(IncludeText)
+          .optional()
+          .describe(
+            'With source_of: each include the parts were read from, once, its whole text.',
+          ),
+        source_refused: ItemError.optional().describe(
+          'With source_of, in place of parts: why no source was read.',
+        ),
       }),
     ),
     answerArm(

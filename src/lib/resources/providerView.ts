@@ -141,6 +141,17 @@ export function viewToolOf(
   return tool;
 }
 
+/**
+ * What a script reaches with `mcp.rfcCall` where the host states it: an RFC
+ * connection, and the operator's allow list.
+ */
+export interface RfcView {
+  /** Whether the host states its destination's connection as RFC. */
+  readonly connected: boolean;
+  /** The function modules the operator allows. */
+  readonly modules: ReadonlySet<string>;
+}
+
 /** A tool set's family: the core names (`RunScript`) or the compact ones (`HandlerScriptRun`). */
 export type ProviderSetKind = 'core' | 'compact';
 
@@ -184,6 +195,12 @@ export interface ProviderView {
    * listed only where it is `true`.
    */
   readonly codeRuns: boolean;
+  /**
+   * What a script reaches with `mcp.rfcCall`, where script runs are served
+   * and the host states its connection type; `undefined` otherwise — a
+   * library script that needs RFC (`@rfc`) is then not listed.
+   */
+  readonly rfc: RfcView | undefined;
 }
 
 /** What `providerViewOf` builds a view from. */
@@ -207,6 +224,24 @@ export interface ProviderViewInput {
   readonly systemKind: AbapSystemKind | undefined;
   /** Whether code can be run on the system (`statedCodeRuns`). */
   readonly codeRuns: boolean;
+  /** What a script reaches with `mcp.rfcCall`; absent, `undefined`. */
+  readonly rfc?: RfcView | undefined;
+}
+
+/**
+ * The RFC part of a view: where script runs are served (`modules`, the
+ * owner's allow list), whether `connectionType` is `rfc`; `undefined` where
+ * no runs are served or no connection type is stated.
+ */
+export function rfcViewOf(
+  connectionType: string | undefined,
+  modules: readonly string[] | undefined,
+): RfcView | undefined {
+  if (modules === undefined || connectionType === undefined) return undefined;
+  return Object.freeze({
+    connected: connectionType === 'rfc',
+    modules: new Set(modules),
+  });
 }
 
 /** The view of `input`: each caller's tools by name, `may` restricted to them. */
@@ -230,6 +265,7 @@ export function providerViewOf(input: ProviderViewInput): ProviderView {
     nestingDepth: input.nestingDepth,
     systemKind: input.systemKind,
     codeRuns: input.codeRuns,
+    rfc: input.rfc,
   });
 }
 

@@ -69,7 +69,8 @@
           "METADATA_EXTENSION",
           "TABLE_TYPE",
           "MESSAGE_CLASS",
-          "MESSAGE_CLASS_MESSAGE"
+          "MESSAGE_CLASS_MESSAGE",
+          "TRANSPORT"
         ]
       },
       {
@@ -207,6 +208,23 @@
         "orIn": ["function_module_name", "object_name"]
       }
     ]
+  },
+  {
+    "tool": "HandlerGet",
+    "set": "compact",
+    "handler": "compact-readonly-entries/src/handlers/handleHandlerGet.ts#handleHandlerGet",
+    "sends": "one request: GET the object's element info (as the full set's GetDdicFields)",
+    "when": [
+      {
+        "argument": "part",
+        "equals": ["fields"]
+      },
+      {
+        "argument": "object_type",
+        "equals": ["TABLE", "STRUCTURE"]
+      }
+    ],
+    "words": "the call reads a table's or a structure's components"
   },
   {
     "tool": "HandlerGetData",
@@ -945,6 +963,30 @@
     "set": "core",
     "handler": "src/handlers/class/high/handleGetClass.ts#handleGetClass",
     "sends": "one request: GET the class source, or with part metadata its metadata document, at the version asked"
+  },
+  {
+    "tool": "GetLocalTestClass",
+    "set": "core",
+    "handler": "src/handlers/class/high/handleGetLocalTestClass.ts#handleGetLocalTestClass",
+    "sends": "one request: GET the class's testclasses include, at the version asked"
+  },
+  {
+    "tool": "GetLocalTypes",
+    "set": "core",
+    "handler": "src/handlers/class/high/handleGetLocalTypes.ts#handleGetLocalTypes",
+    "sends": "one request: GET the class's implementations include, at the version asked"
+  },
+  {
+    "tool": "GetLocalDefinitions",
+    "set": "core",
+    "handler": "src/handlers/class/high/handleGetLocalDefinitions.ts#handleGetLocalDefinitions",
+    "sends": "one request: GET the class's definitions include, at the version asked"
+  },
+  {
+    "tool": "GetLocalMacros",
+    "set": "core",
+    "handler": "src/handlers/class/high/handleGetLocalMacros.ts#handleGetLocalMacros",
+    "sends": "one request: GET the class's macros include, at the version asked"
   },
   {
     "tool": "GetInterface",

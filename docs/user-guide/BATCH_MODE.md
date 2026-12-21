@@ -14,19 +14,13 @@ Two forms serve it, on stdio and Streamable HTTP:
 | `mcp-abap-adt`, `-http` | `CreateReadEnvelope`, `ExecuteReadEnvelope`, `DiscardReadEnvelope`, `ListReadEnvelopes` — read envelopes, [Envelopes in the core binaries](#envelopes-in-the-core-binaries) |
 
 `number` / `numbers` go with `HandlerBatch` `answers` alone. The core binaries' tools carry no
-batch-mode sentence; the reads an envelope admits carry the envelope sentence instead. Either is there
-only where a batch can be opened and sent: both `begin` and `end`, or both `CreateReadEnvelope` and
-`ExecuteReadEnvelope`, are served.
-
-The tools of both forms are listed under the profiles `analysis`, `development`, `support` and
-`full`, not under `tiny`.
+batch-mode sentence; the reads an envelope admits carry the envelope sentence instead.
 
 The debugger has a batch of its own — `DebugBatchBegin` / `DebugBatchEnd` / `DebugBatchAnswers`
 in the full binaries, compact `HandlerDebugBatch` — at an ABAP stop or an AMDP break; its answers
 are read with `DebugBatchAnswers` (compact `HandlerDebugBatch` `answers`), and one batch of either
 kind is open at a time. See
-[DEBUGGER.md](DEBUGGER.md#the-debugger-batch-several-calls-at-a-stop-in-one-envelope). Its tools
-are listed under `development`, `support` and `full`.
+[DEBUGGER.md](DEBUGGER.md#the-debugger-batch-several-calls-at-a-stop-in-one-envelope).
 
 ## The flow
 
@@ -127,7 +121,10 @@ request built from another's answer answers `batch_not_recordable` under its num
 records only independent reads, and every read goes stateless. No `406`/`415`
 correction is resent. A failed ADT envelope (SAP's refusal, a transport error, a credential
 refusal, parts that do not match, an answer that cannot be split) answers every number it carried
-with that failure, as it came.
+with that failure, as it came. Where the ADT envelope was refused, or not sent, as a whole, each of
+those answers carries `envelope_refused: true`: the failure says nothing of that read, which may be
+answered when it is sent by itself. A credential refusal, and a call that was stopped, carry no such
+mark: every read would meet them.
 
 **The bound.** No bound of the server's own: by default all recorded reads go in one ADT
 envelope. With `--batch-parts-per-envelope=<parts>` they go in consecutive ADT envelopes of at
@@ -684,7 +681,7 @@ one envelope cannot hold a request built from another's answer. Each is refused
 
 <!-- batch-handlers:start -->
 
-102 entries, rendered from `tools/batch-handlers.json`. A tool that is not listed is refused in batch mode. A set serves an entry when it serves the tool.
+107 entries, rendered from `tools/batch-handlers.json`. A tool that is not listed is refused in batch mode. A set serves an entry when it serves the tool.
 
 ### Compact sets (`mcp-abap-adt-compact`, `-compact-http`; with `--set ro` the reads)
 
@@ -706,7 +703,7 @@ one envelope cannot hold a request built from another's answer. Each is refused
 | `HandlerDumpList` | every call | GET /sap/bc/adt/runtime/dumps (feed_type system_messages: /sap/bc/adt/runtime/systemmessages; gateway_errors: /sap/bc/adt/gw/errorlog) with $top (1 to 100), to, from and the dump filters: one page, SAP's next link answered as next_to |
 | `HandlerDumpView` | every call | GET /sap/bc/adt/runtime/dump/{id} (the view asked) |
 | `HandlerGet` | when part is source (absent reads as source) and object_type is one of TRANSPORT, TABLE, STRUCTURE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, LOCAL_TEST_CLASS, LOCAL_TYPES, LOCAL_DEFINITIONS, LOCAL_MACROS, PROGRAM, INCLUDE, TYPE_GROUP, INTERFACE, FUNCTION_GROUP, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, CLASS_TEXT_ELEMENTS | one request: GET the type's source (as the full set's Get<Type>, part source) |
-| `HandlerGet` | when part is metadata (absent reads as metadata for PACKAGE, DOMAIN, DATA_ELEMENT, TABLE_TYPE, MESSAGE_CLASS, MESSAGE_CLASS_MESSAGE) and object_type is one of PACKAGE, DOMAIN, DATA_ELEMENT, FUNCTION_GROUP, TABLE, STRUCTURE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, PROGRAM, INCLUDE, TYPE_GROUP, INTERFACE, FUNCTION_MODULE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, TABLE_TYPE, MESSAGE_CLASS, MESSAGE_CLASS_MESSAGE and a FUNCTION_MODULE, if read, is named GROUP\|MODULE or with function_group_name | one request: GET the type's metadata document (as the full set's Get<Type>, part metadata); FUNCTION_MODULE at the group its arguments name |
+| `HandlerGet` | when part is metadata (absent reads as metadata for PACKAGE, DOMAIN, DATA_ELEMENT, TABLE_TYPE, MESSAGE_CLASS, MESSAGE_CLASS_MESSAGE) and object_type is one of PACKAGE, DOMAIN, DATA_ELEMENT, FUNCTION_GROUP, TABLE, STRUCTURE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, PROGRAM, INCLUDE, TYPE_GROUP, INTERFACE, FUNCTION_MODULE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, TABLE_TYPE, MESSAGE_CLASS, MESSAGE_CLASS_MESSAGE, TRANSPORT and a FUNCTION_MODULE, if read, is named GROUP\|MODULE or with function_group_name | one request: GET the type's metadata document (as the full set's Get<Type>, part metadata); FUNCTION_MODULE at the group its arguments name |
 | `HandlerGet` | when part is action_log and object_type is TRANSPORT | one request: GET the action log of a transport request or task (as the full set's ReadTransportActionLog) |
 | `HandlerGet` | when part is object_structure | GET /sap/bc/adt/repository/objectstructure?objecttype=…&objectname=… |
 | `HandlerGet` | when part is node_structure and object_adt_type is given | POST /sap/bc/adt/repository/nodestructure for the one node asked |
@@ -715,6 +712,7 @@ one envelope cannot hold a request built from another's answer. Each is refused
 | `HandlerGet` | when part is activation_results and run_id is given | GET /sap/bc/adt/activation/results/{run_id} |
 | `HandlerGet` | when part is source (absent reads as source) and object_type is one of UNIT_TEST, CDS_UNIT_TEST and run_id is given | GET /sap/bc/adt/abapunit/results/{run_id}: the run's result, part source |
 | `HandlerGet` | when part is draft and a FUNCTION_MODULE, if read, is named GROUP\|MODULE or with function_group_name | as the full set's draft read: for each part of the object, GET its source or metadata ?version=active, ?version=inactive and ?version=workingArea, all sent together |
+| `HandlerGet` | when the call reads a table's or a structure's components | one request: GET the object's element info (as the full set's GetDdicFields) |
 | `HandlerGetData` | every call | POST /sap/bc/adt/datapreview/freestyle with sql_query, or with SELECT * FROM object_name, as the body |
 | `HandlerLock` | when action is lock (absent reads as lock) and object_type is one of CLASS, PROGRAM, INTERFACE, FUNCTION_GROUP, TABLE, STRUCTURE, DDL, DOMAIN, DATA_ELEMENT, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, SERVICE_DEFINITION, SERVICE_BINDING, INCLUDE, TYPE_GROUP, TABLE_TYPE, TABLE_SETTINGS, PROGRAM_TEXT_ELEMENTS, FUNCTION_GROUP_TEXT_ELEMENTS, CLASS_TEXT_ELEMENTS | POST {object uri}?_action=LOCK&accessMode=MODIFY, stateful |
 | `HandlerLock` | when action is lock (absent reads as lock) and object_type is PACKAGE and the connection is HTTP | POST /sap/bc/adt/packages/{name}?_action=LOCK&accessMode=MODIFY, stateful; over RFC the package lock is held in an ABAP session of its own, outside the batch |
@@ -766,6 +764,10 @@ one envelope cannot hold a request built from another's answer. Each is refused
 | `GetInactiveObjects` | every call | one request: GET /sap/bc/adt/activation/inactiveobjects |
 | `GetInclude` | every call | one request: GET the include's source, or with part metadata its metadata document, at the version asked |
 | `GetInterface` | every call | one request: GET the interface's source, or with part metadata its metadata document, at the version asked |
+| `GetLocalDefinitions` | every call | one request: GET the class's definitions include, at the version asked |
+| `GetLocalMacros` | every call | one request: GET the class's macros include, at the version asked |
+| `GetLocalTestClass` | every call | one request: GET the class's testclasses include, at the version asked |
+| `GetLocalTypes` | every call | one request: GET the class's implementations include, at the version asked |
 | `GetMainPrograms` | every call | one request: GET the include's main programs |
 | `GetMessageClass` | every call | one request: GET the message class's metadata document |
 | `GetMessageClassMessage` | every call | one request: GET the message class document, the message read from it locally |

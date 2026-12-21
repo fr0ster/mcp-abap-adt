@@ -38,6 +38,7 @@ import {
   nestingDepthRefusal,
   parallelCallsRefusal,
 } from '../scriptRuns/parallelCalls.js';
+import { RFC_ALLOW_FILE_CLI } from '../scriptRuns/rfcAllowFile';
 import {
   DEFAULT_SESSION_KEEP_ALIVE_MINUTES,
   MAX_SESSION_KEEP_ALIVE_MINUTES,
@@ -1522,6 +1523,55 @@ export const SCRIPT_NESTING_DEPTH_ROW: Parameter = {
   default: DEFAULT_SCRIPT_NESTING_DEPTH,
   section: 'OPTIONS',
   help: `How many levels of scripts a script may start below itself (RunScript, or HandlerScriptRun, called from a script in wait mode): 0, no script runs a script. A whole number of at least 0. Default (not given or blank): ${DEFAULT_SCRIPT_NESTING_DEPTH}.`,
+};
+
+export const RFC_ALLOW_FILE_ENV = 'MCP_RFC_ALLOW_FILE';
+export const RFC_ALLOW_FILE_YAML = 'script-runs.rfc-allow-file';
+
+/**
+ * `--rfc-allow-file` / `MCP_RFC_ALLOW_FILE` / YAML
+ * `script-runs.rfc-allow-file`: the YAML file of the function modules a
+ * script may call with `mcp.rfcCall` on an RFC destination
+ * (`readRfcAllowFile`, read once at the start). Absent: no module is
+ * called. In the table of every binary that serves script runs.
+ */
+export const RFC_ALLOW_FILE_ROW: Parameter = {
+  key: 'rfcAllowFile',
+  cli: RFC_ALLOW_FILE_CLI,
+  env: RFC_ALLOW_FILE_ENV,
+  yaml: RFC_ALLOW_FILE_YAML,
+  kind: 'string',
+  valueHint: '=<path>',
+  section: 'OPTIONS',
+  help: 'The YAML file of the function modules a script may call with mcp.rfcCall on an RFC destination: one key, modules, a list of exact names. Read once at the start; a file that cannot be read or names anything but a function module stops it. Not given: no function module is called.',
+};
+
+export const ALLOW_TEMPORARY_OBJECTS_CLI = '--allow-temporary-objects';
+export const ALLOW_TEMPORARY_OBJECTS_ENV = 'MCP_ALLOW_TEMPORARY_OBJECTS';
+export const ALLOW_TEMPORARY_OBJECTS_YAML =
+  'script-runs.allow-temporary-objects';
+
+/**
+ * `--allow-temporary-objects` / `MCP_ALLOW_TEMPORARY_OBJECTS` / YAML
+ * `script-runs.allow-temporary-objects`: whether a script run may create
+ * temporary objects — a class in the local package under the server's
+ * prefix — and change, activate, run and delete only the classes that same
+ * run created; the server enforces it on every call of a run, and a run's
+ * cleanup deletes what it left. On the set `ro` it adds those class tools
+ * for scripts alone. Never on ABAP Cloud, which has no local package; the
+ * model's own calls stay as the set gives them. `true` or `false`, default
+ * `false`; an empty value is not given. In the table of every binary that
+ * serves script runs.
+ */
+export const ALLOW_TEMPORARY_OBJECTS_ROW: Parameter = {
+  key: 'allowTemporaryObjects',
+  cli: ALLOW_TEMPORARY_OBJECTS_CLI,
+  env: ALLOW_TEMPORARY_OBJECTS_ENV,
+  yaml: ALLOW_TEMPORARY_OBJECTS_YAML,
+  kind: 'flag',
+  default: false,
+  section: 'OPTIONS',
+  help: "Lets a script run create temporary classes: in the local package, under the server's prefix, changed, run and deleted only by the run that created them, and deleted by the run's cleanup when it leaves one. Adds those class tools for scripts on the set ro; the model's tools stay the set's. Not on ABAP Cloud. true or false; off by default (an empty value counts as not given).",
 };
 
 export const SCRIPT_LIBRARY_CLI = '--script-library';

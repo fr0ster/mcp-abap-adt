@@ -33,6 +33,12 @@ import {
   readParentMessage,
 } from '../../../../script-runs/src/runner/wire';
 import { servedEntries } from '../../../../src/__tests__/helpers/servedEntries';
+import {
+  batchNotRecordableWords,
+  envelopeNotRecordableWords,
+} from '../../../../src/lib/auth/serverRefusal';
+import { type BatchSet, eligible } from '../../../../src/lib/batch/eligibility';
+import { bareText } from './storedCode';
 
 /** A piece of an expanded part: lines of an include, or an INCLUDE not read. */
 export type FixtureSegment =
@@ -74,6 +80,8 @@ export interface FixtureObject {
   readonly logicalDatabase?: string;
   /** Its package; absent, the fixture package. */
   readonly package?: string;
+  /** A program's main source; absent, its units' lines at their places, the lines between them empty. */
+  readonly main?: string;
   /** Includes the outline lists (not units): a TOP include's declarations among them. */
   readonly includes?: readonly {
     readonly name: string;
@@ -726,7 +734,15 @@ function expanded(
   };
 }
 
-function outline(object: FixtureObject): McpResult {
+/**
+ * The parts view; with `sourceOf`, the sources of the readable elements of
+ * those types beside it, as `GetObjectOutline` answers `source_of`.
+ */
+function outline(
+  object: FixtureObject,
+  sourceOf: JsonValue | undefined,
+  refusedWhole: boolean,
+): McpResult {
   const includes: JsonValue[] = (object.includes ?? []).map((include) => ({
     type: `${object.type.slice(0, 4)}/I`,
     name: include.name,
@@ -753,6 +769,12 @@ function outline(object: FixtureObject): McpResult {
     ref: unit.ref,
   }));
   const elements = [...includes, ...units];
+  const wanted = Array.isArray(sourceOf) ? sourceOf : [];
+  const sources = object.units.flatMap((unit, index) =>
+    wanted.includes(unit.type) && unit.side !== 'definition'
+      ? [sourceOfUnit(object, unit, includes.length + index)]
+      : [],
+  );
   return answered({
     object: { object_type: object.type, object_name: object.name },
     version: 'active',
@@ -768,7 +790,46 @@ function outline(object: FixtureObject): McpResult {
       text: declaration,
     })),
     errors: [],
+    ...(sourceOf === undefined
+      ? {}
+      : refusedWhole
+        ? {
+            source_refused: {
+              object_type: object.type,
+              object_name: object.name,
+              message: 'no body',
+            },
+          }
+        : { parts: sources, part_errors: [] }),
   });
+}
+
+/** The source of a unit, whole, as `handleGetSourcePart` records it. */
+function sourceOfUnit(
+  object: FixtureObject,
+  unit: FixtureUnit,
+  index: number,
+): JsonValue {
+  if (unit.segments !== undefined)
+    return expanded(object, unit, unit.segments, index);
+  return {
+    kind: 'part',
+    target_index: index,
+    include: object.include,
+    first_line: unit.firstLine,
+    last_line: unit.firstLine + unit.text.split('\n').length - 1,
+    line_count: unit.text.split('\n').length,
+    source_hash: null,
+    shares: 'none',
+    text: unit.text,
+    address: {
+      type: unit.type,
+      name: unit.name,
+      include: object.include,
+      scope: [...unit.scope],
+      side: unit.side ?? 'implementation',
+    },
+  };
 }
 
 function sourceParts(object: FixtureObject, targets: JsonValue): McpResult {
@@ -788,28 +849,7 @@ function sourceParts(object: FixtureObject, targets: JsonValue): McpResult {
           member(address, 'occurrence') === each.occurrence,
     );
     if (unit === undefined) return;
-    if (unit.segments !== undefined) {
-      parts.push(expanded(object, unit, unit.segments, index));
-      return;
-    }
-    parts.push({
-      kind: 'part',
-      target_index: index,
-      include: object.include,
-      first_line: unit.firstLine,
-      last_line: unit.firstLine + unit.text.split('\n').length - 1,
-      line_count: unit.text.split('\n').length,
-      source_hash: null,
-      shares: 'none',
-      text: unit.text,
-      address: {
-        type: unit.type,
-        name: unit.name,
-        include: object.include,
-        scope: [...unit.scope],
-        side: unit.side ?? 'implementation',
-      },
-    });
+    parts.push(sourceOfUnit(object, unit, index));
   });
   return answered({
     object: { object_type: object.type, object_name: object.name },
@@ -846,16 +886,25 @@ function followsDetail(name: string, args: JsonValue): boolean {
   }
 }
 
+/** Whether the server records this call into an envelope (core) or a batch (compact): by its own table, over HTTP. */
+function recordable(set: BatchSet, name: string, args: JsonValue): boolean {
+  const given =
+    args !== null && typeof args === 'object' && !Array.isArray(args);
+  return eligible(name, given ? args : {}, 'http', set).ok;
+}
+
 export class FixtureServer {
   readonly calls: RecordedCall[] = [];
   readonly resources = new Map<string, StoredResource>();
   private next = 1;
 
-  /** Whether the SQL read is served (`--enable-data-tools`): off by default. */
-  sql = false;
-
   /** With `connection`, the outline and parts reads are the served entries' over it. */
   constructor(private readonly connection?: IAbapConnection) {}
+
+  /** Why each read sent together is refused: its request was refused whole. */
+  together_refused: string | undefined;
+  /** The object whose units' sources are refused as a whole beside its outline. */
+  sources_refused: string | undefined;
 
   /** The reads recorded into each open envelope (core), and in each key's open batch (compact). */
   private readonly envelopes = new Map<string, Recorded[]>();
@@ -886,6 +935,11 @@ export class FixtureServer {
         this.envelopes.delete(handle);
         return this.numbered(open);
       }
+      if (!recordable('core', name, args)) {
+        return refused(
+          `envelope_not_recordable: ${envelopeNotRecordableWords(name)}`,
+        );
+      }
       open.push({ name, args });
       return plain({ envelope_handle: handle, number: open.length });
     }
@@ -903,6 +957,11 @@ export class FixtureServer {
     }
     const batch = this.batches.get(session);
     if (batch !== undefined) {
+      if (!recordable('compact', name, args)) {
+        return refused(
+          `batch_not_recordable: ${batchNotRecordableWords(name)}`,
+        );
+      }
       batch.push({ name, args });
       return { content: [] };
     }
@@ -911,10 +970,13 @@ export class FixtureServer {
 
   /** The answers of `recorded` by their numbers, as an executed envelope gives them: the structured parts beside the texts. */
   private async numbered(recorded: readonly Recorded[]): Promise<McpResult> {
+    const whole = this.together_refused;
     const answers = await Promise.all(
       recorded.map(async ({ name, args }, at) => ({
         number: at + 1,
-        ...(await this.answer(name, args)),
+        ...(whole === undefined
+          ? await this.answer(name, args)
+          : { ...refused(whole), envelope_refused: true }),
       })),
     );
     // A tool's text beside its structured part is a rendering, not its JSON.
@@ -973,13 +1035,23 @@ export class FixtureServer {
   private async typed(name: string, args: JsonValue): Promise<McpResult> {
     const used = usedSourceOf(name, args);
     if (used !== undefined) return used;
-    if (this.connection !== undefined && HANDLED.has(name)) {
+    const own = ownSourceRead(name, args);
+    if (own !== undefined && this.connection === undefined) {
+      return ownSource(name, own);
+    }
+    if (
+      this.connection !== undefined &&
+      (HANDLED.has(name) || readsSource(name, args))
+    ) {
       return handled(name, args, this.connection);
     }
     switch (name) {
       case 'GetPackageContents':
         if (member(args, 'package_names') !== undefined) {
           return hierarchyContents(member(args, 'package_names'));
+        }
+        if (text(args, 'package_name') === 'ZFIX_SUB') {
+          return hierarchyContents(['ZFIX_SUB']);
         }
         return text(args, 'package_name') === PACKAGE
           ? packageContents()
@@ -1004,13 +1076,17 @@ export class FixtureServer {
           return enhancementsOfEach(args, COMPACT_HOSTS);
         }
         if (text(args, 'object_type') === 'ENHANCEMENT_IMPLEMENTATION') {
-          return enhancementImplOf(text(args, 'enhancement_name'), 'enhoxhh');
+          return text(args, 'part') === 'metadata'
+            ? enhancementMetadataOf(text(args, 'enhancement_name'))
+            : enhancementImplOf(text(args, 'enhancement_name'), 'enhoxhh');
         }
         if (text(args, 'object_type') === 'INCLUDE') {
           return includeOf(text(args, 'include_name'), true);
         }
         if (text(args, 'object_type') === 'TRANSPORT') {
-          return transportOf(text(args, 'transport_number'));
+          return text(args, 'part') === 'metadata'
+            ? requestOf(text(args, 'transport_number'))
+            : transportOf(text(args, 'transport_number'));
         }
         if (
           text(args, 'object_type') === 'PACKAGE' &&
@@ -1018,6 +1094,13 @@ export class FixtureServer {
           member(args, 'package_names') !== undefined
         ) {
           return hierarchyContents(member(args, 'package_names'));
+        }
+        if (
+          text(args, 'object_type') === 'PACKAGE' &&
+          text(args, 'part') === 'contents' &&
+          text(args, 'package_name') === 'ZFIX_SUB'
+        ) {
+          return hierarchyContents(['ZFIX_SUB']);
         }
         return text(args, 'object_type') === 'PACKAGE' &&
           text(args, 'part') === 'contents' &&
@@ -1030,17 +1113,24 @@ export class FixtureServer {
               text(args, 'program_name'),
               this.connection !== undefined,
             )
-          : refused('GetProgram: the fixture serves the metadata only');
+          : refused('GetProgram: no such part');
       case 'GetEnhancements':
         return enhancementsOfEach(args, CORE_HOSTS);
       case 'GetPackage':
         return packageOf(text(args, 'package_name'));
+      case 'HandlerVersionHistory':
+        if (text(args, 'action') !== 'list') {
+          return refused('HandlerVersionHistory: the fixture serves list only');
+        }
+        return versionsOf(text(args, 'object_name'));
       case 'GetObjectVersions':
         return versionsOf(text(args, 'object_name'));
       case 'GetInclude':
         return includeOf(text(args, 'include_name'), false);
       case 'ReadTransportObjects':
         return transportOf(text(args, 'transport_number'));
+      case 'GetTransport':
+        return requestOf(text(args, 'transport_number'));
       case 'SearchObject':
         return searched(args);
       case 'GetWhereUsed':
@@ -1072,7 +1162,11 @@ export class FixtureServer {
         }
         if (name === 'GetSourcePart') return refused('targets required');
         return text(args, 'view') === 'parts'
-          ? outline(object)
+          ? outline(
+              object,
+              member(args, 'source_of'),
+              this.sources_refused === object.name,
+            )
           : refused('the fixture serves the parts view only');
       }
       case 'WriteResource': {
@@ -1094,20 +1188,13 @@ export class FixtureServer {
         });
       }
       case 'GetEnhancementImpl':
+        if (text(args, 'part') === 'metadata') {
+          return enhancementMetadataOf(text(args, 'enhancement_name'));
+        }
         return enhancementImplOf(
           text(args, 'enhancement_name'),
           text(args, 'enhancement_spot'),
         );
-      case 'GetSqlQuery':
-      case 'HandlerGetData':
-        if (!this.sql) {
-          return refused(`MCP error -32602: Tool ${name} not found`);
-        }
-        // At its default detail the read answers a table as text, not
-        // JSON (measured live): the scripts ask for medium.
-        return text(args, 'detail') === 'medium'
-          ? sqlOf(text(args, 'sql_query'))
-          : { content: [{ type: 'text', text: '# SQL\n| TRKORR |' }] };
       case 'ReadResource': {
         const stored = this.resources.get(text(args, 'uri') ?? '');
         if (stored === undefined) return refused('resource_not_available');
@@ -1128,6 +1215,12 @@ export class FixtureServer {
     }
   }
 
+  /** The code alone of the resource described `description`, without the numbers and the includes before its lines. */
+  code(description: string): string | undefined {
+    const stored = this.described(description);
+    return stored === undefined ? undefined : bareText(stored.text);
+  }
+
   /** The resource whose description is `description`; it must be one. */
   described(description: string): StoredResource | undefined {
     return [...this.resources.values()].find(
@@ -1142,6 +1235,12 @@ const HANDLED: ReadonlySet<string> = new Set([
   'GetSourcePart',
   'HandlerGetPartial',
 ]);
+
+/** Whether a call reads the source of a program or an include. */
+const readsSource = (name: string, args: JsonValue): boolean =>
+  ownSourceRead(name, args) !== undefined ||
+  name === 'GetInclude' ||
+  (name === 'HandlerGet' && text(args, 'object_type') === 'INCLUDE');
 
 /** The served entry `name`'s answer to `args` over `connection`, as a script receives it. */
 async function handled(
@@ -1194,6 +1293,9 @@ function metadataOf(name: string | undefined, anyProgram = false): McpResult {
   return { content: [{ type: 'text', text: body }] };
 }
 
+/** The short text of an object, as its search answers it. */
+const textOfObject = (name: string): string => `The text of ${name}`;
+
 /** A search by exact name: the function module of a group, or an object of the walk. */
 function searched(args: JsonValue): McpResult {
   const name = (text(args, 'object_name') ?? '').toUpperCase();
@@ -1206,7 +1308,7 @@ function searched(args: JsonValue): McpResult {
         package: hit.package,
         parent: null,
         role: 'result',
-        description: hit.name,
+        description: textOfObject(hit.name),
       });
     }
   }
@@ -1218,7 +1320,7 @@ function searched(args: JsonValue): McpResult {
         package: object.package ?? PACKAGE,
         parent: null,
         role: 'result',
-        description: object.name,
+        description: textOfObject(object.name),
       });
     }
     for (const unit of object.units) {
@@ -1230,7 +1332,7 @@ function searched(args: JsonValue): McpResult {
           parent: null,
           uri: `/sap/bc/adt/functions/groups/${object.name.toLowerCase()}/fmodules/${unit.name.toLowerCase()}`,
           role: 'result',
-          description: unit.name,
+          description: textOfObject(unit.name),
         });
       }
     }
@@ -1257,11 +1359,12 @@ function hitsOf(
       package: 'SAP_STD',
     });
   }
-  if (name === 'ZENH_PKG') {
+  for (const [type, enhancement] of SUB_ENHANCEMENTS) {
+    if (enhancement !== name) continue;
     hits.push({
-      type: 'ENHO/XHH',
+      type,
       name,
-      uri: '/sap/bc/adt/enhancements/enhoxhh/zenh_pkg',
+      uri: `/sap/bc/adt/enhancements/${type.slice('ENHO/'.length).toLowerCase()}/${name.toLowerCase()}`,
       package: 'ZFIX_SUB',
     });
   }
@@ -1315,6 +1418,7 @@ function described(args: JsonValue): McpResult {
           'adtcore:type': hit.type,
           'adtcore:name': hit.name,
           'adtcore:packageName': hit.package,
+          'adtcore:description': textOfObject(hit.name),
         },
       }));
       const document =
@@ -1379,7 +1483,33 @@ export const MODIFIED_TEXT = [
 /** A request of a note's corrections: standard objects only, none marked. */
 export const NOTE_TRANSPORT = 'ZFXK900005';
 
-/** The requests E070 holds, each with its parent request ('' for a request). */
+/** What a request or a task is, as GetTransport answers it at terse (compact: part metadata); SAP's 404 for one the system does not hold. */
+function requestOf(number: string | undefined): McpResult {
+  const parent = REQUESTS[number ?? ''];
+  if (number === undefined || parent === undefined) {
+    return refused(JSON.stringify({ error: 'no such transport', status: 404 }));
+  }
+  return textAnswer(
+    parent === ''
+      ? {
+          success: true,
+          transport_number: number,
+          kind: 'request',
+          transport: { number },
+          task_count: 1,
+        }
+      : {
+          success: true,
+          transport_number: number,
+          kind: 'task',
+          task: { number, parent },
+          parent_request: { number: parent },
+          object_count: 0,
+        },
+  );
+}
+
+/** The requests the system holds, each with its parent request ('' for a request). */
 const REQUESTS: Readonly<Record<string, string>> = {
   ZFXK900005: '',
   ZFXK900001: '',
@@ -1389,90 +1519,65 @@ const REQUESTS: Readonly<Record<string, string>> = {
   ZFXK999998: '',
 };
 
-/** The enhancement implementations' tools (ENHHEADER) and what each names (ENHOBJ). */
-const ENHANCEMENT_ROWS: Readonly<
+/** What each enhancement implementation names, with its usage, and its BAdIs, each with its class. */
+const ENHANCEMENT_FACTS: Readonly<
   Record<
     string,
     {
-      tool: string;
-      objects: readonly [string, string, string][];
-      badis?: readonly [string, string][];
+      readonly objects: readonly JsonValue[];
+      readonly badis?: readonly [string, string][];
     }
   >
 > = {
-  ZENH_LDB: { tool: 'HOOK_IMPL', objects: [['PROG', 'SAPDBZLDB', 'REDO']] },
+  ZENH_LDB: {
+    objects: [{ name: 'SAPDBZLDB', type: 'PROG/P', usage: 'REDO' }],
+  },
   ZENH_HOOK: {
-    tool: 'HOOK_IMPL',
     objects: [
-      ['FUGR', 'ZFG', 'REDO'],
-      ['REPS', 'LZFGU01', 'REDI'],
+      // The include first: what it changes is the group the include is of.
+      {
+        name: 'LZFGU01',
+        type: 'FUGR/I',
+        usage: 'REDO',
+        main_object: { name: 'ZFG', type: 'FUGR/F' },
+      },
+      { name: 'LZFGU01', type: 'PROG/I', usage: 'REDI' },
     ],
   },
   ZENH_BADI: {
-    tool: 'BADI_IMPL',
     objects: [
-      ['CLAS', 'ZCL_FIX_B', 'USEO'],
-      ['ENHS', 'ZES_FIX', 'EXTO'],
+      { name: 'ZCL_FIX_B', type: 'CLAS/OC', usage: 'USEO' },
+      { name: 'ZES_FIX', type: 'ENHS/XSB', usage: 'EXTO' },
     ],
     badis: [['ZBADI_FIX', 'ZCL_FIX_B']],
   },
-  ZENH_PKG: {
-    tool: 'CLASENH',
-    objects: [
-      ['CLAS', 'CL_STD_X', 'RDEF'],
-      ['INTF', 'IF_STD_X', 'USEO'],
-    ],
-  },
 };
 
-/**
- * An SQL read of the fixture's tables: E070, ENHHEADER and ENHOBJ, by the
- * names between the parentheses of its IN; read by plain code. Any other
- * query is refused.
- */
-function sqlOf(query: string | undefined): McpResult {
-  const lower = (query ?? '').toLowerCase();
-  const open = lower.indexOf('(');
-  const close = lower.indexOf(')', open);
-  if (open === -1 || close === -1) return refused('an IN list is expected');
-  const names = (query ?? '')
-    .slice(open + 1, close)
-    .split(',')
-    .map((each) => each.trim())
-    .map((each) => each.slice(1, -1));
-  let rows: JsonValue[];
-  if (lower.includes(' from e070 ')) {
-    rows = names
-      .filter((name) => REQUESTS[name] !== undefined)
-      .map((name) => ({ TRKORR: name, STRKORR: REQUESTS[name] ?? '' }));
-  } else if (lower.includes(' from enhheader ')) {
-    rows = names.flatMap((name) => {
-      const row = ENHANCEMENT_ROWS[name];
-      return row === undefined
-        ? []
-        : [{ ENHNAME: name, ENHTOOLTYPE: row.tool }];
-    });
-  } else if (lower.includes(' from enhobj ')) {
-    rows = names.flatMap((name) =>
-      (ENHANCEMENT_ROWS[name]?.objects ?? []).map(([type, object, usage]) => ({
-        ENHNAME: name,
-        OBJ_TYPE: type,
-        OBJ_NAME: object,
-        ELEMUSAGE: usage,
-      })),
-    );
-  } else if (lower.includes(' from badi_impl ')) {
-    rows = names.flatMap((name) =>
-      (ENHANCEMENT_ROWS[name]?.badis ?? []).map(([badi, owner]) => ({
-        ENHNAME: name,
-        BADI_NAME: badi,
-        CLASS_NAME: owner,
-      })),
-    );
-  } else {
-    return refused('not a table of the fixture');
+/** An enhancement implementation's metadata, as both sets answer part metadata; a type ADT has no read for has none. */
+function enhancementMetadataOf(name: string | undefined): McpResult {
+  const found = ENHANCEMENT_FACTS[name ?? ''];
+  if (name === undefined || found === undefined) {
+    return refused(`${name ?? ''}: no metadata to read`);
   }
-  return textAnswer({ sql_query: query ?? '', total_rows: rows.length, rows });
+  const { objects, badis } = found;
+  return textAnswer({
+    enhancement_name: name,
+    part: 'metadata',
+    metadata: {
+      name,
+      tool_type: badis === undefined ? 'HOOK_IMPL' : 'BADI_IMPL',
+      objects: [...objects],
+      ...(badis === undefined
+        ? {}
+        : {
+            badi_implementations: badis.map(([badi, owner], at) => ({
+              name: `${name}_${at + 1}`,
+              badi_definition: badi,
+              implementing_class: owner,
+            })),
+          }),
+    },
+  });
 }
 
 /**
@@ -1488,7 +1593,6 @@ function includeOf(name: string | undefined, compact: boolean): McpResult {
   return includeJson(name);
 }
 
-/** An include's code, or undefined for none. */
 /** A note's correction of a standard include: no Modification Assistant marks. */
 export const NOTE_TEXT = ['* corrected by a note', "  WRITE 'corrected'."].join(
   '\n',
@@ -1500,6 +1604,106 @@ const STANDARD_SOURCES: Readonly<Record<string, string>> = {
   RSTD_NOTE: NOTE_TEXT,
 };
 
+/** The lines the units of `object` hold of `include`, at their places, the lines between them empty; undefined for none. */
+function linesIn(object: FixtureObject, include: string): string | undefined {
+  const lines: string[] = [];
+  for (const unit of object.units) {
+    const pieces = unit.segments ?? [
+      {
+        kind: 'source' as const,
+        include: object.include,
+        firstLine: unit.firstLine,
+        text: unit.text,
+      },
+    ];
+    for (const piece of pieces) {
+      if (piece.kind !== 'source' || piece.include !== include) continue;
+      piece.text.split('\n').forEach((line, at) => {
+        lines[piece.firstLine - 1 + at] = line;
+      });
+    }
+  }
+  return lines.length === 0
+    ? undefined
+    : Array.from(lines, (line) => line ?? '').join('\n');
+}
+
+/**
+ * The tools that read an object's own source or a class's local include, by
+ * the core tool's name and the compact object_type: the argument that names
+ * the object, and the local include.
+ */
+const OWN_SOURCES: {
+  readonly [tool: string]: { readonly named: string; readonly local?: string };
+} = {
+  GetProgram: { named: 'program_name' },
+  PROGRAM: { named: 'program_name' },
+  GetFunctionGroup: { named: 'function_group_name' },
+  FUNCTION_GROUP: { named: 'function_group_name' },
+  GetClass: { named: 'class_name' },
+  CLASS: { named: 'class_name' },
+  GetInterface: { named: 'interface_name' },
+  INTERFACE: { named: 'interface_name' },
+  GetLocalDefinitions: { named: 'class_name', local: 'definitions' },
+  LOCAL_DEFINITIONS: { named: 'class_name', local: 'definitions' },
+  GetLocalTypes: { named: 'class_name', local: 'implementations' },
+  LOCAL_TYPES: { named: 'class_name', local: 'implementations' },
+  GetLocalMacros: { named: 'class_name', local: 'macros' },
+  LOCAL_MACROS: { named: 'class_name', local: 'macros' },
+  GetLocalTestClass: { named: 'class_name', local: 'testclasses' },
+  LOCAL_TEST_CLASS: { named: 'class_name', local: 'testclasses' },
+};
+
+/** Which own source a call reads: the object's name, the local include; undefined for another call. */
+export function ownSourceRead(
+  name: string,
+  args: JsonValue,
+): { readonly object: string; readonly local?: string } | undefined {
+  const read =
+    OWN_SOURCES[
+      name === 'HandlerGet' ? (text(args, 'object_type') ?? '') : name
+    ];
+  const object = read === undefined ? undefined : text(args, read.named);
+  if (read === undefined || object === undefined) return undefined;
+  if (member(args, 'part') !== undefined) return undefined;
+  return {
+    object,
+    ...(read.local === undefined ? {} : { local: read.local }),
+  };
+}
+
+/** A source as the set's tool answers it: the text (core) or a JSON text (compact). */
+export const sourceAnswer = (name: string, source: string): McpResult =>
+  name === 'HandlerGet'
+    ? textAnswer({ success: true, part: 'source', source })
+    : { content: [{ type: 'text', text: source }] };
+
+/** SAP's refusal of a read, as a tool tells it. */
+export const sapRefusal = (status: number, message: string): McpResult => ({
+  content: [{ type: 'text', text: JSON.stringify({ status, message }) }],
+  isError: true,
+});
+
+/** The own source, or the local include, a call reads of a fixture object. */
+function ownSource(
+  name: string,
+  read: { readonly object: string; readonly local?: string },
+): McpResult {
+  const object = objectNamed(read.object);
+  if (object === undefined) return refused('no such object');
+  const source =
+    read.local === undefined
+      ? (object.main ?? linesIn(object, object.include) ?? '')
+      : linesIn(
+          object,
+          object.include.replace('/source/main', `/includes/${read.local}`),
+        );
+  return source === undefined
+    ? sapRefusal(404, 'Resource does not exist.')
+    : sourceAnswer(name, source);
+}
+
+/** An include's code, or undefined for none: a listed one's, else the lines a unit holds of it. */
 function includeText(name: string | undefined): string | undefined {
   const standard = STANDARD_SOURCES[name?.toUpperCase() ?? ''];
   if (standard !== undefined) return standard;
@@ -1507,40 +1711,34 @@ function includeText(name: string | undefined): string | undefined {
     for (const include of object.includes ?? []) {
       if (include.name === name?.toUpperCase()) return include.text;
     }
+    const held = linesIn(
+      object,
+      `/sap/bc/adt/programs/includes/${name?.toLowerCase()}/source/main`,
+    );
+    if (held !== undefined) return held;
   }
   return undefined;
 }
 
 /** An include's source as a JSON text. */
 function includeJson(name: string | undefined): McpResult {
-  const standard = STANDARD_SOURCES[name?.toUpperCase() ?? ''];
-  if (standard !== undefined) {
-    return textAnswer({
-      success: true,
-      include_name: name?.toUpperCase() ?? '',
-      version: 'active',
-      part: 'source',
-      source: standard,
-    });
-  }
-  for (const object of [...OBJECTS, ...LISTED, ...WALK]) {
-    for (const include of object.includes ?? []) {
-      if (include.name === name?.toUpperCase()) {
-        return textAnswer({
-          success: true,
-          include_name: include.name,
-          version: 'active',
-          part: 'source',
-          source: include.text,
-        });
-      }
-    }
-  }
-  return refused('no such include');
+  const source = includeText(name);
+  return source === undefined
+    ? refused('no such include')
+    : textAnswer({
+        success: true,
+        include_name: name?.toUpperCase() ?? '',
+        version: 'active',
+        part: 'source',
+        source,
+      });
 }
 
 /** The transport request of the fixture: a development across the corpus. */
 export const TRANSPORT = 'ZFXK900001';
+
+/** A transport of one program, which enhancements of other developments hook into. */
+export const HOOKED_TRANSPORT = 'ZFXK900007';
 
 /** Its entries, as ReadTransportObjects answers them at detail medium. */
 function transportOf(number: string | undefined): McpResult {
@@ -1571,6 +1769,16 @@ function transportOf(number: string | undefined): McpResult {
           position: null,
         },
         { pgmid: 'LIMU', type: 'FUNC', name: 'STD_FM', position: null },
+      ],
+    });
+  }
+  if (number === HOOKED_TRANSPORT) {
+    return textAnswer({
+      success: true,
+      transport_number: number,
+      count: 1,
+      objects: [
+        { pgmid: 'R3TR', type: 'PROG', name: 'SAPDBZLDB', position: null },
       ],
     });
   }
@@ -1786,6 +1994,14 @@ function whereUsed(args: JsonValue): McpResult {
         },
       ];
   for (const target of targets) {
+    // The kinds of enhancement where-used is served for; another refuses the whole call.
+    if (
+      target.type.startsWith('ENHO') &&
+      target.type !== 'ENHO/XHH' &&
+      target.type !== 'ENHO/XHB'
+    ) {
+      return refused(`object_type "${target.type}" is not one of`);
+    }
     if (target.type === 'FUGR/FF' && !target.name.includes('|')) {
       return refused(
         'For function modules the name MUST be in the form GROUP|FM_NAME',
@@ -1847,6 +2063,7 @@ function packageOf(name: string | undefined): McpResult {
     success: true,
     metadata: {
       name: name ?? '',
+      description: `The text of ${name ?? ''}`,
       package_type: facts.type,
       ...(facts.super === undefined ? {} : { super_package: facts.super }),
       sub_packages: facts.subs.map((sub) => ({
@@ -1860,7 +2077,7 @@ function packageOf(name: string | undefined): McpResult {
 /** The request the development's root was changed in: it also holds ZCL_DEEP and, locked with it, the standard CL_STD_X. */
 export const DEVELOPMENT_TRANSPORT = 'ZFXK900003';
 
-/** The root's version history (GetObjectVersions, detail medium): its request. */
+/** The root's version history (GetObjectVersions, HandlerVersionHistory list, detail medium): its request. */
 function versionsOf(name: string | undefined): McpResult {
   if (name !== 'ZROOT') {
     return textAnswer({
@@ -1887,11 +2104,13 @@ const CORE_HOSTS: Readonly<Record<string, string>> = {
   program: 'PROG/P',
   class: 'CLAS/OC',
   function_group: 'FUGR/F',
+  include: 'PROG/I',
 };
 const COMPACT_HOSTS: Readonly<Record<string, string>> = {
   PROGRAM: 'PROG/P',
   CLASS: 'CLAS/OC',
   FUNCTION_GROUP: 'FUGR/F',
+  INCLUDE: 'PROG/I',
 };
 
 /**
@@ -1933,7 +2152,9 @@ function enhancementsOf(
   type: string | undefined,
   name: string | undefined,
 ): McpResult {
-  if (type === undefined || objectNamed(name)?.type !== type) {
+  // One the fixture has no object for, an include above all, has nothing in its list.
+  const known = objectNamed(name)?.type;
+  if (type === undefined || (known !== undefined && known !== type)) {
     return refused(`${name ?? ''}: no such object of that type`);
   }
   const enhancements = ENHANCEMENTS.filter((each) => each.host === name).map(
@@ -1941,6 +2162,7 @@ function enhancementsOf(
       name: each.name,
       type: 'ENHO',
       ...(each.source === undefined ? {} : { sourceCode: each.source }),
+      anchors: [anchorOf(each.host)],
     }),
   );
   return textAnswer({
@@ -1951,6 +2173,14 @@ function enhancementsOf(
     enhancements,
   });
 }
+
+/** The place a played plug-in hooks `host` at. */
+const anchorOf = (host: string): JsonValue => ({
+  full_name: 'PR:PLAYED:EI',
+  mode: 'static',
+  replacing: false,
+  position_uri: `/sap/bc/adt/programs/programs/${host.toLowerCase()}/source/main#start=1,0`,
+});
 
 /**
  * GetEnhancements with a list, at detail medium: one entry per object, in
@@ -1980,7 +2210,7 @@ function enhancementsOfEach(
  * enhancement implementation ZENH_PKG.
  */
 const SUB_ENHANCEMENTS: readonly [string, string][] = [
-  ['ENHO/XHH', 'ZENH_PKG'],
+  ['ENHO/XH', 'ZENH_PKG'],
   ['ENHO/XHH', 'ZENH_HOOK'],
   ['ENHO/XHB', 'ZENH_BADI'],
 ];
@@ -2019,8 +2249,9 @@ function hierarchyContents(names: JsonValue | undefined): McpResult {
       package_name: String(name),
       items:
         name === 'ZFIX_SUB'
-          ? SUB_ENHANCEMENTS.map(([type, enhancement]) => ({
-              object_type: type,
+          ? // SAP's package list files every kind of them under ENHO/XH.
+            SUB_ENHANCEMENTS.map(([, enhancement]) => ({
+              object_type: 'ENHO/XH',
               object_name: enhancement,
               package: 'ZFIX_SUB',
               parent: null,

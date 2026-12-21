@@ -109,7 +109,8 @@ export function editField() {
 /**
  * `detail` of a part read (`GetSourcePart`, the granular unit reads):
  * terse (default) the source with a head line per part — the unit, its
- * include and lines, the include's `source_hash`; full the JSON answer with
+ * include and lines, the include's `source_hash` — and each line's number
+ * before it; full the JSON answer with
  * its typed record. No medium (`detailOf` reads it as full) and no raw: the
  * parts are assembled.
  */

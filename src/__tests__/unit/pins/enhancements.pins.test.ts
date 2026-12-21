@@ -12,6 +12,10 @@
  */
 import { after, before, describe } from 'node:test';
 import {
+  BADI_IMPLEMENTATION_XML,
+  SOURCE_PLUGIN_XML,
+} from '../../helpers/enhancementDocuments';
+import {
   type MatchedRequest,
   PIN_STAND_HOST,
   pinCases,
@@ -45,6 +49,25 @@ const INCLUDE_METADATA = {
   data: '<include:abapInclude xmlns:include="http://www.sap.com/adt/programs/includes" xmlns:adtcore="http://www.sap.com/adt/core"><include:contextRef adtcore:uri="/sap/bc/adt/functions/groups/zmcp_pin" adtcore:type="FUGR/F" adtcore:name="ZMCP_PIN"/></include:abapInclude>',
 };
 
+/** The documents of a BAdI implementation and of a plugin, as SAP answers their reads. */
+const BADI_DOCUMENT = {
+  status: 200,
+  headers: { 'content-type': 'application/xml' },
+  text: BADI_IMPLEMENTATION_XML,
+};
+const PLUGIN_DOCUMENT = {
+  status: 200,
+  headers: { 'content-type': 'application/xml' },
+  text: SOURCE_PLUGIN_XML,
+};
+
+/** The repository search that finds a BAdI implementation by its name. */
+const BADI_FOUND = {
+  status: 200,
+  headers: { 'content-type': 'application/xml' },
+  text: '<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core"><adtcore:objectReference adtcore:uri="/sap/bc/adt/enhancements/enhoxhb/zdemo_badi_impl" adtcore:type="ENHO/XHB" adtcore:name="ZDEMO_BADI_IMPL"/></adtcore:objectReferences>',
+};
+
 /** The requests of a plugin read on premise, answered by what each is. */
 const PLUGIN_MATCHED = [
   { method: 'GET', path: '/sap/bc/adt/core/discovery' },
@@ -67,6 +90,29 @@ const CLOUD_PLUGIN_MATCHED = [
     method: 'GET',
     path: '/sap/bc/adt/enhancements/enhoxhh/zmcp_pin_plugin/source/main',
     answer: PLUGIN_SOURCE,
+  },
+];
+
+/** The requests of a plugin's metadata read, beside the session's own. */
+const PLUGIN_METADATA_MATCHED = [
+  {
+    method: 'GET',
+    path: '/sap/bc/adt/enhancements/enhoxhh/zdemo_plugin',
+    answer: PLUGIN_DOCUMENT,
+  },
+];
+
+/** The requests of a BAdI implementation's metadata read by its name, beside the session's own. */
+const BADI_METADATA_MATCHED = [
+  {
+    method: 'GET',
+    path: '/sap/bc/adt/repository/informationsystem/search',
+    answer: BADI_FOUND,
+  },
+  {
+    method: 'GET',
+    path: '/sap/bc/adt/enhancements/enhoxhb/zdemo_badi_impl',
+    answer: BADI_DOCUMENT,
   },
 ];
 
@@ -129,6 +175,211 @@ function statedAs(variant: 'onprem' | 'cloud'): void {
 describe('onprem', () => {
   statedAs('onprem');
   pinCases([
+    {
+      tool: 'GetEnhancementImpl',
+      variant: 'onprem',
+      stand: 'server',
+      matched: [...PLUGIN_MATCHED.slice(0, -1), ...PLUGIN_METADATA_MATCHED],
+      args: {
+        enhancement_spot: 'enhoxhh',
+        enhancement_name: 'ZDEMO_PLUGIN',
+        part: 'metadata',
+      },
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/core/discovery',
+          headers: {
+            accept: 'application/atomsvc+xml',
+            'sap-adt-saplb': 'fetch',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-adt-connection-id': 'bb577fe3-aa70-4082-aa41-7d63e69a64e5',
+            'x-csrf-token': 'fetch',
+            'sap-client': '100',
+            cookie: 'sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/core/http/systeminformation?_=1767225600000',
+          headers: {
+            accept:
+              'application/vnd.sap.adt.core.http.systeminformation.v1+json',
+            'sap-adt-saplb': 'fetch',
+            'sap-adt-connection-id': 'bb577fe3-aa70-4082-aa41-7d63e69a64e5',
+            'sap-adt-request-id': '71a47b9806244491a603e7f78cb7c6dd',
+            'x-sap-adt-profiling': 'server-time',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-client': '100',
+            cookie:
+              'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/enhancements/enhoxhh/zdemo_plugin?version=active',
+          headers: {
+            accept: 'application/vnd.sap.adt.enh.enhoxhh.v3+xml',
+            'sap-adt-saplb': 'fetch',
+            'sap-adt-connection-id': 'bb577fe3-aa70-4082-aa41-7d63e69a64e5',
+            'sap-adt-request-id': '7f93d6874dd54c0ba55d01065fdb2425',
+            'x-sap-adt-profiling': 'server-time',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-client': '100',
+            cookie:
+              'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'HandlerGet',
+      variant: 'onprem',
+      stand: 'server',
+      settle: 'own-session',
+      matched: ownSession([
+        ...PLUGIN_MATCHED.slice(0, -1),
+        ...BADI_METADATA_MATCHED,
+      ]),
+      args: {
+        object_type: 'ENHANCEMENT_IMPLEMENTATION',
+        part: 'metadata',
+        enhancement_name: 'ZDEMO_BADI_IMPL',
+      },
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/core/discovery',
+          headers: {
+            accept: 'application/atomsvc+xml',
+            'sap-adt-saplb': 'fetch',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-adt-connection-id': 'fdd6fd0d-6507-4acc-a3bb-d425761a5135',
+            'x-csrf-token': 'fetch',
+            'sap-client': '100',
+            cookie: 'sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/core/discovery',
+          headers: {
+            accept: 'application/atomsvc+xml',
+            'sap-adt-saplb': 'fetch',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-adt-connection-id': '33cc9d4b-ce37-48e2-a594-7b3f28ff327c',
+            'x-csrf-token': 'fetch',
+            'sap-client': '100',
+            cookie: 'sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/core/http/systeminformation?_=1767225600000',
+          headers: {
+            accept:
+              'application/vnd.sap.adt.core.http.systeminformation.v1+json',
+            'sap-adt-saplb': 'fetch',
+            'sap-adt-connection-id': 'fdd6fd0d-6507-4acc-a3bb-d425761a5135',
+            'sap-adt-request-id': 'df3761593d97464cafb830afe81fe328',
+            'x-sap-adt-profiling': 'server-time',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-client': '100',
+            cookie:
+              'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/enhancements/enhoxhb/zdemo_badi_impl?version=active',
+          headers: {
+            accept: 'application/vnd.sap.adt.enh.enhoxhb.v4+xml',
+            'sap-adt-saplb': 'fetch',
+            'sap-adt-connection-id': '33cc9d4b-ce37-48e2-a594-7b3f28ff327c',
+            'sap-adt-request-id': '8672593d83994938acc4ad2e8cc195f4',
+            'x-sap-adt-profiling': 'server-time',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-client': '100',
+            cookie:
+              'SAP_SESSIONID_X01_100=session-2; sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=ZDEMO_BADI_IMPL&objectType=ENHO',
+          headers: {
+            accept: 'application/xml',
+            'sap-adt-saplb': 'fetch',
+            'sap-adt-connection-id': '33cc9d4b-ce37-48e2-a594-7b3f28ff327c',
+            'sap-adt-request-id': 'eac0e9b5caa646eead1ca5fecda6c742',
+            'x-sap-adt-profiling': 'server-time',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-client': '100',
+            cookie:
+              'SAP_SESSIONID_X01_100=session-2; sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/public/bc/icf/logoff',
+          headers: {
+            accept: '*/*',
+            'sap-adt-saplb': 'fetch',
+            'sap-client': '100',
+            'sap-adt-connection-id': '33cc9d4b-ce37-48e2-a594-7b3f28ff327c',
+            'sap-adt-request-id': 'f353b69caf8d4b40a9a0b430576323d6',
+            'sap-cancel-on-close': 'true',
+            cookie:
+              'SAP_SESSIONID_X01_100=session-2; sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'close',
+          },
+          body: undefined,
+        },
+      ],
+    },
     {
       tool: 'GetEnhancementSpot',
       variant: 'onprem',
@@ -205,6 +456,7 @@ describe('onprem', () => {
       args: {
         enhancement_spot: 'enhoxhh',
         enhancement_name: 'ZMCP_PIN_PLUGIN',
+        part: 'source',
       },
       expected: [
         {
@@ -214,7 +466,7 @@ describe('onprem', () => {
             accept: 'application/atomsvc+xml',
             'sap-adt-saplb': 'fetch',
             authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
-            'sap-adt-connection-id': 'f63b72f0-6a7a-4e71-ad03-15eaec48d08f',
+            'sap-adt-connection-id': 'd02606dc-526d-4791-ac3e-07b5c678eed5',
             'x-csrf-token': 'fetch',
             'sap-client': '100',
             cookie: 'sap-usercontext=sap-client=100',
@@ -232,8 +484,8 @@ describe('onprem', () => {
             accept:
               'application/vnd.sap.adt.core.http.systeminformation.v1+json',
             'sap-adt-saplb': 'fetch',
-            'sap-adt-connection-id': 'f63b72f0-6a7a-4e71-ad03-15eaec48d08f',
-            'sap-adt-request-id': '471b6e57e1a3465ea6c1e43d7733aeb6',
+            'sap-adt-connection-id': 'd02606dc-526d-4791-ac3e-07b5c678eed5',
+            'sap-adt-request-id': '7dad6c0562be42e5a3a67a85fdb04c5e',
             'x-sap-adt-profiling': 'server-time',
             authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
             'sap-client': '100',
@@ -252,8 +504,8 @@ describe('onprem', () => {
           headers: {
             accept: 'text/plain',
             'sap-adt-saplb': 'fetch',
-            'sap-adt-connection-id': 'f63b72f0-6a7a-4e71-ad03-15eaec48d08f',
-            'sap-adt-request-id': 'bf75034c89874a19a0119f6024c74d1d',
+            'sap-adt-connection-id': 'd02606dc-526d-4791-ac3e-07b5c678eed5',
+            'sap-adt-request-id': '5f57604979034d34aedd0e23c811a044',
             'x-sap-adt-profiling': 'server-time',
             authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
             'sap-client': '100',
@@ -579,6 +831,285 @@ describe('cloud', () => {
   statedAs('cloud');
   pinCases([
     {
+      tool: 'GetEnhancementImpl',
+      variant: 'cloud',
+      stand: 'server',
+      matched: [
+        ...CLOUD_PLUGIN_MATCHED.slice(0, -1),
+        ...PLUGIN_METADATA_MATCHED,
+      ],
+      args: {
+        enhancement_spot: 'enhoxhh',
+        enhancement_name: 'ZDEMO_PLUGIN',
+        part: 'metadata',
+      },
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/core/discovery',
+          headers: {
+            accept: 'application/atomsvc+xml',
+            'sap-adt-saplb': 'fetch',
+            'x-sap-security-session': 'use',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-adt-connection-id': '9b9da744-f97f-4cab-ab48-372f57a13443',
+            'x-csrf-token': 'fetch',
+            'sap-client': '100',
+            cookie:
+              'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/core/http/sessions?_=1767225600000',
+          headers: {
+            accept:
+              'application/vnd.sap.adt.core.http.session.v3+xml, application/vnd.sap.adt.core.http.session.v2+xml, application/vnd.sap.adt.core.http.session.v1+xml',
+            'sap-adt-saplb': 'fetch',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-adt-connection-id': '9b9da744-f97f-4cab-ab48-372f57a13443',
+            'sap-adt-purpose': 'preflight_logon',
+            'x-sap-security-session': 'create',
+            'sap-client': '100',
+            cookie: 'sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/core/http/systeminformation?_=1767225600000',
+          headers: {
+            accept:
+              'application/vnd.sap.adt.core.http.systeminformation.v1+json',
+            'sap-adt-saplb': 'fetch',
+            'x-sap-security-session': 'use',
+            'sap-adt-connection-id': '9b9da744-f97f-4cab-ab48-372f57a13443',
+            'sap-adt-request-id': '4b37c352fc1347c1ae01eceecbde2092',
+            'x-sap-adt-profiling': 'server-time',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-client': '100',
+            cookie:
+              'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/enhancements/enhoxhh/zdemo_plugin?version=active',
+          headers: {
+            accept: 'application/vnd.sap.adt.enh.enhoxhh.v3+xml',
+            'sap-adt-saplb': 'fetch',
+            'x-sap-security-session': 'use',
+            'sap-adt-connection-id': '9b9da744-f97f-4cab-ab48-372f57a13443',
+            'sap-adt-request-id': '4675f8c0a3044070a3e38224fc336ef3',
+            'x-sap-adt-profiling': 'server-time',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-client': '100',
+            cookie:
+              'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
+      ],
+    },
+    {
+      tool: 'HandlerGet',
+      variant: 'cloud',
+      stand: 'server',
+      settle: 'own-session',
+      matched: ownSession([
+        ...CLOUD_PLUGIN_MATCHED.slice(0, -1),
+        ...BADI_METADATA_MATCHED,
+      ]),
+      args: {
+        object_type: 'ENHANCEMENT_IMPLEMENTATION',
+        part: 'metadata',
+        enhancement_name: 'ZDEMO_BADI_IMPL',
+      },
+      expected: [
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/core/discovery',
+          headers: {
+            accept: 'application/atomsvc+xml',
+            'sap-adt-saplb': 'fetch',
+            'x-sap-security-session': 'use',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-adt-connection-id': '0a026e47-87ab-4b22-a0c1-c2df5b6b2e04',
+            'x-csrf-token': 'fetch',
+            'sap-client': '100',
+            cookie:
+              'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/core/discovery',
+          headers: {
+            accept: 'application/atomsvc+xml',
+            'sap-adt-saplb': 'fetch',
+            'x-sap-security-session': 'use',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-adt-connection-id': '5ff55d8e-fb38-4e6a-a57a-e020c6948e0d',
+            'x-csrf-token': 'fetch',
+            'sap-client': '100',
+            cookie:
+              'SAP_SESSIONID_X01_100=session-2; sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/core/http/sessions?_=1767225600000',
+          headers: {
+            accept:
+              'application/vnd.sap.adt.core.http.session.v3+xml, application/vnd.sap.adt.core.http.session.v2+xml, application/vnd.sap.adt.core.http.session.v1+xml',
+            'sap-adt-saplb': 'fetch',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-adt-connection-id': '0a026e47-87ab-4b22-a0c1-c2df5b6b2e04',
+            'sap-adt-purpose': 'preflight_logon',
+            'x-sap-security-session': 'create',
+            'sap-client': '100',
+            cookie: 'sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/core/http/sessions?_=1767225600000',
+          headers: {
+            accept:
+              'application/vnd.sap.adt.core.http.session.v3+xml, application/vnd.sap.adt.core.http.session.v2+xml, application/vnd.sap.adt.core.http.session.v1+xml',
+            'sap-adt-saplb': 'fetch',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-adt-connection-id': '5ff55d8e-fb38-4e6a-a57a-e020c6948e0d',
+            'sap-adt-purpose': 'preflight_logon',
+            'x-sap-security-session': 'create',
+            'sap-client': '100',
+            cookie: 'sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/core/http/systeminformation?_=1767225600000',
+          headers: {
+            accept:
+              'application/vnd.sap.adt.core.http.systeminformation.v1+json',
+            'sap-adt-saplb': 'fetch',
+            'x-sap-security-session': 'use',
+            'sap-adt-connection-id': '0a026e47-87ab-4b22-a0c1-c2df5b6b2e04',
+            'sap-adt-request-id': '36dabfc968da42cea3a5ee0248fa442a',
+            'x-sap-adt-profiling': 'server-time',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-client': '100',
+            cookie:
+              'SAP_SESSIONID_X01_100=session-1; sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/enhancements/enhoxhb/zdemo_badi_impl?version=active',
+          headers: {
+            accept: 'application/vnd.sap.adt.enh.enhoxhb.v4+xml',
+            'sap-adt-saplb': 'fetch',
+            'x-sap-security-session': 'use',
+            'sap-adt-connection-id': '5ff55d8e-fb38-4e6a-a57a-e020c6948e0d',
+            'sap-adt-request-id': 'd4908f0ce2174136a892756853dadfe0',
+            'x-sap-adt-profiling': 'server-time',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-client': '100',
+            cookie:
+              'SAP_SESSIONID_X01_100=session-2; sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=ZDEMO_BADI_IMPL&objectType=ENHO',
+          headers: {
+            accept: 'application/xml',
+            'sap-adt-saplb': 'fetch',
+            'x-sap-security-session': 'use',
+            'sap-adt-connection-id': '5ff55d8e-fb38-4e6a-a57a-e020c6948e0d',
+            'sap-adt-request-id': '6d837344629048d9abe7baaa5cd74912',
+            'x-sap-adt-profiling': 'server-time',
+            authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
+            'sap-client': '100',
+            cookie:
+              'SAP_SESSIONID_X01_100=session-2; sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'keep-alive',
+          },
+          body: undefined,
+        },
+        {
+          method: 'GET',
+          url: '/sap/public/bc/icf/logoff',
+          headers: {
+            accept: '*/*',
+            'sap-adt-saplb': 'fetch',
+            'sap-client': '100',
+            'sap-adt-connection-id': '5ff55d8e-fb38-4e6a-a57a-e020c6948e0d',
+            'sap-adt-request-id': '32c4f988d6bf474baffbfa95ad95ae2b',
+            'sap-cancel-on-close': 'true',
+            cookie:
+              'SAP_SESSIONID_X01_100=session-2; sap-usercontext=sap-client=100',
+            'user-agent': 'axios/1.20.0',
+            'accept-encoding': 'gzip, compress, deflate, br',
+            host: PIN_STAND_HOST,
+            connection: 'close',
+          },
+          body: undefined,
+        },
+      ],
+    },
+    {
       tool: 'GetEnhancementSpot',
       variant: 'cloud',
       stand: 'server',
@@ -678,6 +1209,7 @@ describe('cloud', () => {
       args: {
         enhancement_spot: 'enhoxhh',
         enhancement_name: 'ZMCP_PIN_PLUGIN',
+        part: 'source',
       },
       expected: [
         {
@@ -688,7 +1220,7 @@ describe('cloud', () => {
             'sap-adt-saplb': 'fetch',
             'x-sap-security-session': 'use',
             authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
-            'sap-adt-connection-id': '7ab31ec7-ab54-4023-ace3-7e00accb0f8a',
+            'sap-adt-connection-id': '90293df5-11a6-495e-aa44-5188fe170b35',
             'x-csrf-token': 'fetch',
             'sap-client': '100',
             cookie:
@@ -708,7 +1240,7 @@ describe('cloud', () => {
               'application/vnd.sap.adt.core.http.session.v3+xml, application/vnd.sap.adt.core.http.session.v2+xml, application/vnd.sap.adt.core.http.session.v1+xml',
             'sap-adt-saplb': 'fetch',
             authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
-            'sap-adt-connection-id': '7ab31ec7-ab54-4023-ace3-7e00accb0f8a',
+            'sap-adt-connection-id': '90293df5-11a6-495e-aa44-5188fe170b35',
             'sap-adt-purpose': 'preflight_logon',
             'x-sap-security-session': 'create',
             'sap-client': '100',
@@ -728,8 +1260,8 @@ describe('cloud', () => {
               'application/vnd.sap.adt.core.http.systeminformation.v1+json',
             'sap-adt-saplb': 'fetch',
             'x-sap-security-session': 'use',
-            'sap-adt-connection-id': '7ab31ec7-ab54-4023-ace3-7e00accb0f8a',
-            'sap-adt-request-id': '858f0ef5228e47eca5e9c6c03dc15afb',
+            'sap-adt-connection-id': '90293df5-11a6-495e-aa44-5188fe170b35',
+            'sap-adt-request-id': '1b2ddd180da54ddea64ae037cea760f9',
             'x-sap-adt-profiling': 'server-time',
             authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
             'sap-client': '100',
@@ -749,8 +1281,8 @@ describe('cloud', () => {
             accept: 'text/plain',
             'sap-adt-saplb': 'fetch',
             'x-sap-security-session': 'use',
-            'sap-adt-connection-id': '7ab31ec7-ab54-4023-ace3-7e00accb0f8a',
-            'sap-adt-request-id': 'c8fb51a6092c4665a44b9955945b6fd6',
+            'sap-adt-connection-id': '90293df5-11a6-495e-aa44-5188fe170b35',
+            'sap-adt-request-id': '676d2ace19924f8fa9ba0f07714f4278',
             'x-sap-adt-profiling': 'server-time',
             authorization: 'Basic UElOX1VTRVI6cGluLXBhc3N3b3Jk',
             'sap-client': '100',

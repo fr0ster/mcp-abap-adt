@@ -120,13 +120,13 @@ describe('the coverage ledger guard', () => {
     // WriteScript (26.5.8), shared too: one more.
     // RunScripts and HandlerScriptRuns (26.6.0): two more.
     // GetDdicFields (26.6.0): one more.
-    // FindGuide, ReadGuide and FindTool (26.6.0), the launcher's guide
-    // tools, every binary lists them: three more.
+    // FindGuide, ReadGuide, FindTool and FindScript (26.6.0), the launcher's
+    // guide tools, every binary lists them: four more.
     // The eleven granular reads (26.6.0): eleven more.
     // HandlerTransport in place of compact's three transport tools
     // (26.6.0): two fewer.
     // HandlerRepository and HandlerVersionHistory (26.6.0): two more.
-    assert.equal(new Set(served.map((tool) => tool.name)).size, 374);
+    assert.equal(new Set(served.map((tool) => tool.name)).size, 375);
     assertEquals(of(findings, 'served-mismatch'), []);
   });
 

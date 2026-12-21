@@ -780,7 +780,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getlocaldefinitions-high-level-class"></a>
 #### GetLocalDefinitions (High-Level / Class)
-**Description:** [read-only] Reads the local definitions of an ABAP class (CLAS).
+**Description:** [read-only] Reads the local definitions of an ABAP class (CLAS). With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
 
 **Source:** `src/handlers/class/high/handleGetLocalDefinitions.ts`
 
@@ -789,6 +789,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Parameters:**
 - `class_name` (string, required) - Parent class name.
 - `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `envelope_handle` (string, optional) - Open read envelope handle.
 - `part` (string, optional (default: source), one of: `source`, `size`) - What to read: "source" (default) the source code, "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
 - `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
@@ -797,7 +798,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getlocalmacros-high-level-class"></a>
 #### GetLocalMacros (High-Level / Class)
-**Description:** [read-only] Reads the local macros of an ABAP class (CLAS).
+**Description:** [read-only] Reads the local macros of an ABAP class (CLAS). With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
 
 **Source:** `src/handlers/class/high/handleGetLocalMacros.ts`
 
@@ -806,6 +807,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Parameters:**
 - `class_name` (string, required) - Parent class name.
 - `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `envelope_handle` (string, optional) - Open read envelope handle.
 - `part` (string, optional (default: source), one of: `source`, `size`) - What to read: "source" (default) the source code, "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
 - `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
@@ -814,7 +816,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getlocaltestclass-high-level-class"></a>
 #### GetLocalTestClass (High-Level / Class)
-**Description:** [read-only] Reads the local test classes of an ABAP class (CLAS).
+**Description:** [read-only] Reads the local test classes of an ABAP class (CLAS). With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
 
 **Source:** `src/handlers/class/high/handleGetLocalTestClass.ts`
 
@@ -823,6 +825,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Parameters:**
 - `class_name` (string, required) - Parent class name.
 - `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `envelope_handle` (string, optional) - Open read envelope handle.
 - `part` (string, optional (default: source), one of: `source`, `size`) - What to read: "source" (default) the source code, "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
 - `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
@@ -831,7 +834,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getlocaltypes-high-level-class"></a>
 #### GetLocalTypes (High-Level / Class)
-**Description:** [read-only] Reads the local types and implementations of an ABAP class (CLAS).
+**Description:** [read-only] Reads the local types and implementations of an ABAP class (CLAS). With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
 
 **Source:** `src/handlers/class/high/handleGetLocalTypes.ts`
 
@@ -840,6 +843,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 **Parameters:**
 - `class_name` (string, required) - Parent class name.
 - `end_line` (integer, optional) - Last line of the source to answer, included. Without it, to the last line.
+- `envelope_handle` (string, optional) - Open read envelope handle.
 - `part` (string, optional (default: source), one of: `source`, `size`) - What to read: "source" (default) the source code, "size" the size of the source alone, from the same one read: its address, version, bytes, lines, source_hash and the etag SAP sent, no text.
 - `start_line` (integer, optional) - First line of the source to answer, from 1. Without it, from the first line.
 - `version` (string, optional (default: active), one of: `active`, `inactive`, `workingArea`) - "active" (default) activated, "inactive" saved, not activated, "workingArea" ADT working area.
@@ -2491,7 +2495,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 **Source:** `src/handlers/script_run/handleRunScript.ts`
 
-**Prompt:** the `analysis-call-graph`, `analysis-classes`, `analysis-corpus`, `analysis-dependency-graph`, `analysis-development`, `analysis-examine-change-script`, `analysis-excerpt`, `analysis-explain-development-script`, `analysis-impact`, `workaround-class-enhancement-script`, `workaround-field-catalog-script`, `workaround-logs-script`, `workaround-texts-script`, `workaround-transport-keys-script`, `workaround-version-history-script` prompts ask the model to call this tool ([PROMPTS.md](PROMPTS.md)).
+**Prompt:** the `analysis-call-graph`, `analysis-classes`, `analysis-code-facts`, `analysis-corpus`, `analysis-dependency-graph`, `analysis-development`, `analysis-examine-change-script`, `analysis-excerpt`, `analysis-explain-development-script`, `analysis-impact`, `analysis-write-specification-script`, `workaround-class-enhancement-script`, `workaround-field-catalog-script`, `workaround-logs-script`, `workaround-texts-script`, `workaround-transport-keys-script`, `workaround-version-history-script` prompts ask the model to call this tool ([PROMPTS.md](PROMPTS.md)).
 
 **Parameters:**
 - `args` (object, optional) - A JSON object the program reads as the global args, with either script or script_uri; absent, args is {}.
@@ -2724,7 +2728,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="updatesourcepart-high-level-source"></a>
 #### UpdateSourcePart (High-Level / Source)
-**Description:** Updates ABAP source in parts by unified diffs. Copy include, source_hash and include-relative first_line/last_line from the source-part read; for inactive use the last update's hash; reread on source_changed.
+**Description:** Updates ABAP source in parts by unified diffs. Copy include, source_hash and include-relative first_line/last_line from the source-part read; for inactive use the last update's hash; reread on source_changed. A diff holds the bare code: the read's numbers are left out.
 
 **Source:** `src/handlers/source/high/handleUpdateSourcePart.ts`
 
@@ -2740,7 +2744,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `transport_request` (string, optional) - Transport request (not task), required for transportable packages.
 - `version` (string, optional (default: active), one of: `active`, `inactive`) - Inactive for your own unactivated change.
 
-**On ABAP Cloud (`cloud`):** Updates ABAP source in parts by unified diffs. Copy include, source_hash and include-relative first_line/last_line from the source-part read; for inactive use the last update's hash; reread on source_changed.
+**On ABAP Cloud (`cloud`):** Updates ABAP source in parts by unified diffs. Copy include, source_hash and include-relative first_line/last_line from the source-part read; for inactive use the last update's hash; reread on source_changed. A diff holds the bare code: the read's numbers are left out.
 
 **Parameters (`cloud`):**
 - `activate` (boolean, optional (default: false))

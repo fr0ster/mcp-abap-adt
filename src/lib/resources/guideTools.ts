@@ -1,5 +1,6 @@
 /**
- * FindGuide, ReadGuide and FindTool (owner, 2026-12-13): the guidance a
+ * FindGuide, ReadGuide and FindTool (owner, 2026-12-13), and FindScript
+ * beside them (`scriptTools.ts`): the guidance a
  * server's providers offer, made visible in `tools/list`. A provider
  * describes its pages (`guidePages`) and the tools it can tell about
  * (`toolCards`) from the server's view; the server registers these three
@@ -15,6 +16,7 @@
 import * as z from 'zod';
 import { ServerRefusal, serverRefusalOf } from '../auth/serverRefusal.js';
 import { purpose, toolDescription } from '../description/index.js';
+import type { LibraryScriptInterface } from '../description/librarySection.js';
 import { BaseHandlerGroup } from '../handlers/base/BaseHandlerGroup.js';
 import {
   defineTool,
@@ -30,8 +32,11 @@ import {
   type ResourceTools,
 } from './port.js';
 import { matchesQuery } from './providers.js';
+import type { ProviderView } from './providerView.js';
+import { FIND_SCRIPT, findScript, scriptsMatching } from './scriptTools.js';
 
 export const FIND_GUIDE = 'FindGuide';
+export { FIND_SCRIPT };
 export const READ_GUIDE = 'ReadGuide';
 export const FIND_TOOL = 'FindTool';
 
@@ -40,6 +45,7 @@ export const GUIDE_TOOL_NAMES: readonly string[] = [
   FIND_GUIDE,
   READ_GUIDE,
   FIND_TOOL,
+  FIND_SCRIPT,
 ];
 
 /** What a guide page is about. */
@@ -443,7 +449,10 @@ function routeOf(card: ToolCard, action?: string, query?: string) {
 }
 
 /** FindTool over `cards`. */
-function findTool(cards: readonly ToolCard[]): HandlerEntry | undefined {
+function findTool(
+  cards: readonly ToolCard[],
+  scripts: readonly LibraryScriptInterface[],
+): HandlerEntry | undefined {
   if (cards.length === 0) return undefined;
   const actions = enumOf(distinct(cards, (card) => card.actions));
   const objects = enumOf(distinct(cards, (card) => card.objects));
@@ -489,6 +498,23 @@ function findTool(cards: readonly ToolCard[]): HandlerEntry | undefined {
       }),
       inputSchema,
       outputSchema: z.object({
+        ...(scripts.length === 0
+          ? {}
+          : {
+              scripts: z
+                .array(
+                  z.object({
+                    uri: z
+                      .string()
+                      .describe('The script: give it as script_uri.'),
+                    does: z.string().describe('What it does.'),
+                  }),
+                )
+                .optional()
+                .describe(
+                  'Ready scripts with the words asked, each doing the whole work; FindScript gives their args.',
+                ),
+            }),
         matches: z.array(z.object(CARD_SHAPE)).describe('The tools found.'),
       }),
     },
@@ -588,7 +614,17 @@ function findTool(cards: readonly ToolCard[]): HandlerEntry | undefined {
               );
               return task === undefined ? [] : answered(card, undefined, task);
             });
-      return jsonAnswer({ matches });
+      const ready =
+        query === undefined || query.trim() === ''
+          ? []
+          : scriptsMatching(scripts, query).map(({ uri, header }) => ({
+              uri,
+              does: header.description,
+            }));
+      return jsonAnswer({
+        ...(ready.length === 0 ? {} : { scripts: ready }),
+        matches,
+      });
     },
   );
 }
@@ -608,24 +644,33 @@ class GuideHandlersGroup extends BaseHandlerGroup {
   }
 }
 
+/** What a server's providers offer in its view, and which own documents its store keeps. */
+export interface GuideToolsOf {
+  readonly pages: readonly GuidePage[];
+  readonly cards: readonly ToolCard[];
+  readonly scripts: readonly LibraryScriptInterface[];
+  readonly view: ProviderView;
+  /** Own guides are looked for by FindGuide, own scripts by FindScript. */
+  readonly own: { readonly guides: boolean; readonly scripts: boolean };
+}
+
 /**
  * The guide tools a server serves beside its providers: FindGuide and
  * ReadGuide where a provider offers pages, FindTool where one offers tool
- * cards; `undefined` where none does. `own`: the server's store keeps
- * guides, so FindGuide looks for them too.
+ * cards, FindScript where one serves scripts; `undefined` where none does.
  */
 export function guideToolsGroup(
   context: HandlerContext,
-  pages: readonly GuidePage[],
-  cards: readonly ToolCard[],
-  own: boolean,
+  { pages, cards, scripts, view, own }: GuideToolsOf,
 ): BaseHandlerGroup | undefined {
   const read = readGuide(pages);
-  const find = findTool(cards);
+  const find = findTool(cards, scripts);
+  const script = findScript(scripts, view, own.scripts);
   const entries: HandlerEntry[] = [
-    ...(pages.length === 0 ? [] : [findGuide(pages, own)]),
+    ...(pages.length === 0 ? [] : [findGuide(pages, own.guides)]),
     ...(read === undefined ? [] : [read]),
     ...(find === undefined ? [] : [find]),
+    ...(script === undefined ? [] : [script]),
   ];
   return entries.length === 0
     ? undefined

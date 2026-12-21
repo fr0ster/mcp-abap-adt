@@ -544,7 +544,11 @@ read whole). The next read sends `If-None-Match` (adt-clients' `ifNoneMatch`, `n
 replaces it, a `200` without one keeps nothing, and a failure is returned as it is and drops the
 entry. A class whose metadata read fails (answered or thrown — a `404` for a class that is gone,
 any other failure) drops its entries and its source or outline is read whole, nothing kept: it
-answers exactly as without the buffer, never with the metadata request's failure. The partial
+answers exactly as without the buffer, never with the metadata request's failure. When the parts
+view reads the includes of many elements before the analyzer (`onceAnalyzerOf`'s `together`), the
+includes the buffer holds no entry for go in one ADT batch and each answer is kept as a read alone
+keeps it; only the includes it holds go alone, conditionally (a batch refuses a conditional part).
+The partial
 update (`UpdateSourcePart`, compact `HandlerUpdatePartial`) never reads through the buffer: under
 the lock SAP's text is the authority its hash is compared with.
 

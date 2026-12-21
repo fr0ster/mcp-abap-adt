@@ -302,9 +302,10 @@ describe('FindGuide, ReadGuide and FindTool', () => {
       const scripts = await call(served.client, 'ReadGuide', {
         uri: 'mcp-abap://guide/scripts',
       });
-      assert.ok(stringOf(scripts.json, 'text').includes('`FindGuide`'));
+      assert.ok(stringOf(scripts.json, 'text').includes('`FindScript`'));
       const instructions = served.client.getInstructions() ?? '';
       assert.ok(instructions.includes('FindGuide'), instructions);
+      assert.ok(instructions.includes('FindScript'), instructions);
       assert.ok(instructions.includes('FindTool'), instructions);
     } finally {
       await served.close();

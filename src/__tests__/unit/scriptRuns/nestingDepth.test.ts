@@ -61,14 +61,14 @@ describe('the nesting depth rule', () => {
 });
 
 describe('ScriptRunOwner scriptNestingDepth', () => {
-  it('absent: 1', () => {
-    assert.equal(DEFAULT_SCRIPT_NESTING_DEPTH, 1);
-    assert.equal(ownerOf().scriptNestingDepth, 1);
+  it('absent: 3 (owner, 2026-12-21)', () => {
+    assert.equal(DEFAULT_SCRIPT_NESTING_DEPTH, 3);
+    assert.equal(ownerOf().scriptNestingDepth, 3);
   });
 
-  it('0 and 3 are accepted', () => {
+  it('0 and 5 are accepted', () => {
     assert.equal(ownerOf(0).scriptNestingDepth, 0);
-    assert.equal(ownerOf(3).scriptNestingDepth, 3);
+    assert.equal(ownerOf(5).scriptNestingDepth, 5);
   });
 
   for (const value of [-1, 1.5, Number.NaN, Infinity]) {
@@ -92,7 +92,7 @@ describe('ScriptRunOwner scriptNestingDepth', () => {
       parallelCalls: 4,
       scriptRunsParallel: 5,
     });
-    assert.equal(bounded.scriptNestingDepth, 1);
+    assert.equal(bounded.scriptNestingDepth, 3);
   });
 });
 
@@ -103,31 +103,31 @@ const READERS = [
 
 for (const [name, read] of READERS) {
   describe(`${name}: --script-nesting-depth is read`, () => {
-    it('1 when not given', () => {
-      assert.equal(read([], {}, null).scriptNestingDepth, 1);
+    it('3 when not given', () => {
+      assert.equal(read([], {}, null).scriptNestingDepth, 3);
     });
 
-    it('CLI, environment and YAML: 0 and 3', () => {
+    it('CLI, environment and YAML: 0 and 5', () => {
       assert.equal(
-        read(['--script-nesting-depth=3'], {}, null).scriptNestingDepth,
-        3,
+        read(['--script-nesting-depth=5'], {}, null).scriptNestingDepth,
+        5,
       );
       assert.equal(
         read(['--script-nesting-depth=0'], {}, null).scriptNestingDepth,
         0,
       );
       assert.equal(
-        read([], { MCP_SCRIPT_NESTING_DEPTH: '3' }, null).scriptNestingDepth,
-        3,
+        read([], { MCP_SCRIPT_NESTING_DEPTH: '5' }, null).scriptNestingDepth,
+        5,
       );
       assert.equal(
         read([], { MCP_SCRIPT_NESTING_DEPTH: '0' }, null).scriptNestingDepth,
         0,
       );
       assert.equal(
-        read([], {}, { 'script-runs': { 'nesting-depth': 3 } })
+        read([], {}, { 'script-runs': { 'nesting-depth': 5 } })
           .scriptNestingDepth,
-        3,
+        5,
       );
       assert.equal(
         read([], {}, { 'script-runs': { 'nesting-depth': 0 } })
@@ -139,12 +139,12 @@ for (const [name, read] of READERS) {
     it('a blank value and YAML null are not given', () => {
       assert.equal(
         read([], { MCP_SCRIPT_NESTING_DEPTH: '' }, null).scriptNestingDepth,
-        1,
+        3,
       );
       assert.equal(
         read([], {}, { 'script-runs': { 'nesting-depth': null } })
           .scriptNestingDepth,
-        1,
+        3,
       );
     });
 
@@ -157,7 +157,7 @@ for (const [name, read] of READERS) {
         {},
         null,
       );
-      assert.equal(bounds.scriptNestingDepth, 1);
+      assert.equal(bounds.scriptNestingDepth, 3);
     });
 
     it('-1, 1.5 and x are refused in fixed words, in each form', () => {

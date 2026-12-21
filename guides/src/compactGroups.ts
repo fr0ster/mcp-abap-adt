@@ -212,5 +212,6 @@ export const COMPACT_GROUP_TOOLS: Readonly<
     { tool: 'FindGuide' },
     { tool: 'ReadGuide' },
     { tool: 'FindTool' },
+    { tool: 'FindScript' },
   ],
 };

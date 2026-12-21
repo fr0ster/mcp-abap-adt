@@ -232,6 +232,12 @@ export interface StreamableHttpServerOptions {
    */
   scriptRunOwner?: ScriptRunOwner | undefined;
   /**
+   * Whether a script run may create temporary objects
+   * (`--allow-temporary-objects`), handed to every instance
+   * (BaseMcpServer's `allowTemporaryObjects`). Default `false`.
+   */
+  allowTemporaryObjects?: boolean | undefined;
+  /**
    * The registry of live session keys (spec §2.3), handed to every
    * instance: created by the host beside its stores (the launcher's), the
    * one port to them. Absent: this server makes its own over the stores
@@ -464,6 +470,8 @@ export class StreamableHttpServer extends BaseMcpServer {
   private readonly stateLogger: StateLogger;
   private readonly backgroundRunsStore: IBackgroundRuns | undefined;
   private readonly instanceScriptRunOwner: ScriptRunOwner | undefined;
+  /** Whether a script run may create temporary objects (`allowTemporaryObjects`). */
+  private readonly instanceAllowTemporaryObjects: boolean;
   /**
    * The live session keys, shared by every pooled instance: a long
    * session's key is minted at its `SessionOpen` and retired at its end
@@ -545,6 +553,7 @@ export class StreamableHttpServer extends BaseMcpServer {
     this.stateLogger = stateLoggerOf(opts ?? {});
     this.backgroundRunsStore = opts?.backgroundRuns;
     this.instanceScriptRunOwner = opts?.scriptRunOwner;
+    this.instanceAllowTemporaryObjects = opts?.allowTemporaryObjects === true;
     this.instanceSessionKeys =
       opts?.liveSessionKeys ??
       new LiveSessionKeys({
@@ -1198,6 +1207,7 @@ export class StreamableHttpServer extends BaseMcpServer {
           abapGitRestrictions?: AbapGitRestrictionSignal;
           backgroundRunOwner?: BackgroundRunOwner;
           scriptRunOwner?: ScriptRunOwner;
+          allowTemporaryObjects?: boolean;
           sapAnswerStrategy?: SapAnswerStrategy;
           lineMatchStrategy?: LineMatchStrategy;
           codeAnalyzer?: CodeAnalyzerFactory;
@@ -1327,6 +1337,7 @@ export class StreamableHttpServer extends BaseMcpServer {
         ...(this.instanceScriptRunOwner !== undefined && {
           scriptRunOwner: this.instanceScriptRunOwner,
         }),
+        allowTemporaryObjects: this.instanceAllowTemporaryObjects,
         // Batch mode: this pooled instance's own, never shared with another.
         ...(this.batchSettings !== undefined && {
           batch: new InstanceBatch(this.batchSettings),

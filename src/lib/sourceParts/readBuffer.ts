@@ -216,7 +216,7 @@ export class InstanceReadBuffer {
  * The key of an entry: the reader, the object's names upper-cased, the
  * version — `active`, `inactive`, `workingArea`, or absent (`-`), four keys.
  */
-function keyOf(
+export function keyOf(
   reader: string,
   names: readonly string[],
   version: AdtReadVersion | undefined,
@@ -229,7 +229,7 @@ function keyOf(
 }
 
 /** The `ETag` SAP sent with an answer; headers come from the wire. */
-function etagOf(answer: IAdtWireResponse): string | undefined {
+export function etagOf(answer: IAdtWireResponse): string | undefined {
   for (const [name, value] of Object.entries(answer.headers))
     if (name.toLowerCase() === 'etag' && typeof value === 'string')
       return value;
@@ -254,7 +254,7 @@ function outlineEntry(response: IAdtSuccess<string>, etag: string): Entry {
   return { kind: 'outline', kept: { response, etag, textBytes } };
 }
 
-type ReadOptions = {
+export type ReadOptions = {
   withLongPolling?: boolean;
   ifNoneMatch?: string | undefined;
 } & IAdtOperationOptions;
@@ -309,15 +309,32 @@ function keptReader<TConfig, TRequired extends keyof TConfig & string>(
         buffer.keep(key, { kind: 'source', kept: held });
         return held.response;
       }
-      const etag = etagOf(result.value);
-      keepOrDrop(
-        buffer,
-        key,
-        etag === undefined ? undefined : sourceEntry(answer, etag),
-      );
+      keepRead(buffer, key, answer);
       return answer;
     },
   };
+}
+
+/**
+ * Keep `answer` — a source read sent whole, alone or in an envelope — under
+ * `key` as an include-like reader keeps its `200`: with the `ETag` it came
+ * with, or the key emptied when it carries none, is not text or failed.
+ */
+export function keepRead(
+  buffer: ReadBufferScope,
+  key: string,
+  answer: IAdtResponse<IAdtWireResponse>,
+): void {
+  if (!answer.ok || answer.getResult().notModified === true) {
+    buffer.drop(key);
+    return;
+  }
+  const etag = etagOf(answer.getResult().value);
+  keepOrDrop(
+    buffer,
+    key,
+    etag === undefined ? undefined : sourceEntry(answer, etag),
+  );
 }
 
 /** A class metadata answer of this call, and the `ETag` it was asked with. */

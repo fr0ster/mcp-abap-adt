@@ -2,7 +2,7 @@
  * `GetObjectOutline`'s views (spec §5.3, §5.8 "Outline", "Interfaces in
  * `parts`"), the served entry over a recording connection with the shipped
  * analyzer: `kinds`; `parts` with each kept element's interface, the trace
- * exactly the outline and then design §4.5's interfaces sequence; the
+ * the outline, the includes in one batch and then the positions; the
  * filters; `filter_without_parts` and a stated legacy system before any
  * request; `PROG/I` accepted on both variants. Without `view` the answer is
  * today's (`getObjectOutline.test.ts`, the terse goldens), through none of
@@ -27,8 +27,8 @@ import { checkedAnswer } from '../structuredAnswers/checkAnswer';
 
 const OUTLINE =
   'GET /sap/bc/adt/programs/programs/zprog/objectstructure?version=active';
-const NAV = (link: string) =>
-  `[1] POST /sap/bc/adt/navigation/target?uri=${link}`;
+const NAV = (link: string, envelope = 1) =>
+  `[${envelope}] POST /sap/bc/adt/navigation/target?uri=${link}`;
 
 async function outline(
   connection: PartsConnection | ReturnType<typeof recordingConnection>,
@@ -136,22 +136,19 @@ describe('GetObjectOutline: view kinds', () => {
 });
 
 describe('GetObjectOutline: view parts', () => {
-  it("every element, each kept one's interface, the trace the outline then the interfaces sequence", async () => {
+  it("every element, each kept one's interface, the trace the outline, the includes together, then the positions", async () => {
     const connection = world();
     const answer = await outline(connection, { ...PROG, view: 'parts' });
     assert.equal(answer.isError, false);
     assert.deepStrictEqual(connection.lines(), [
       OUTLINE,
-      `GET ${PROGRAM}?version=active`,
-      NAV(`${PROGRAM}#type=PROG%2FPN;name=LIF`),
-      NAV(`${PROGRAM}#type=PROG%2FPL;name=LCL`),
-      NAV(`${PROGRAM}#type=PROG%2FPU;name=CALC`),
-      NAV(
-        `${INCLUDE}?context=%2fsap%2fbc%2fadt%2fprograms%2fprograms%2fzprog#type=PROG%2FPU;name=INC_FORM`,
-      ),
-      NAV(`${PROGRAM}#type=PROG%2FPM;name=USER_COMMAND`),
-      NAV(`${PROGRAM}#type=PROG%2FPLM;name=LCL${'%20'.repeat(27)}GO`),
-      `GET ${INCLUDE}?version=active`,
+      `[1] GET ${PROGRAM}?version=active`,
+      `[1] GET ${INCLUDE}?version=active`,
+      // A form, a module and a local interface's definition are located by
+      // their statement in the include read above (adt-code-analyzer 0.3.0):
+      // only the local class and its method are navigated.
+      NAV(`${PROGRAM}#type=PROG%2FPL;name=LCL`, 2),
+      NAV(`${PROGRAM}#type=PROG%2FPLM;name=LCL${'%20'.repeat(27)}GO`, 2),
     ]);
     const byName = (name: string) =>
       answer.payload.elements.filter(
@@ -327,11 +324,25 @@ describe('GetObjectOutline: view parts', () => {
   });
 
   it('one refused element answers its refusal, the others their interfaces', async () => {
-    const answer = await outline(world({ navigation: ['CALC'] }), {
+    // A form whose include holds no `FORM calc` statement is navigated
+    // (adt-code-analyzer 0.3.0's fallback), and SAP refuses that navigation.
+    const connection = world({
+      navigation: ['CALC'],
+      texts: {
+        [PROGRAM]: fixture('zprog.abap.txt')
+          .split('FORM calc USING')
+          .join('FORM calc_moved USING'),
+      },
+    });
+    const answer = await outline(connection, {
       ...PROG,
       view: 'parts',
       element_types: ['PROG/PU', 'PROG/PM'],
     });
+    assert.deepStrictEqual(
+      connection.lines().filter((each) => each.includes('POST')),
+      [NAV(`${PROGRAM}#type=PROG%2FPU;name=CALC`, 2)],
+    );
     const calc = answer.payload.elements.find(
       (each: { name: string }) => each.name === 'CALC',
     );

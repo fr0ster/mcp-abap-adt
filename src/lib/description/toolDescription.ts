@@ -4,8 +4,8 @@
  * (owner: a description is purely functional, its parameters in the schema).
  * No free text but the purpose sentence, no word of the answer's form. The
  * one block beside them is generated, never written: the library section of
- * the tools that run a script by its URI (`librarySection`), on lines of
- * its own after the rest.
+ * the tools that run a script by its URI (`librarySection`), right after
+ * the purpose: a client may cut the end of a long description.
  */
 
 import type { LibrarySection } from './librarySection';
@@ -42,16 +42,14 @@ export interface DescriptionParts {
 /** Every assembled description's parts, by its text: what the description tests read. */
 const assembled = new Map<string, DescriptionParts>();
 
-/** A tool's description: its tag, its purpose, then its notes; its library section on the lines after. */
+/** A tool's description: its tag, its purpose, its library section, then its notes. */
 export function toolDescription(parts: DescriptionParts): string {
   const text = [
-    [
-      ...(parts.tag === undefined ? [] : [`[${parts.tag}]`]),
-      parts.purpose.text,
-      ...(parts.notes ?? []).map((note) => note.text),
-    ].join(' '),
+    ...(parts.tag === undefined ? [] : [`[${parts.tag}]`]),
+    parts.purpose.text,
     ...(parts.library === undefined ? [] : [parts.library.text]),
-  ].join('\n');
+    ...(parts.notes ?? []).map((note) => note.text),
+  ].join(' ');
   assembled.set(text, parts);
   return text;
 }

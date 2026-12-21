@@ -39,6 +39,10 @@ export {
   readActionLists,
 } from './accessRestrictions.js';
 export {
+  ALLOW_TEMPORARY_OBJECTS_CLI,
+  ALLOW_TEMPORARY_OBJECTS_ENV,
+  ALLOW_TEMPORARY_OBJECTS_ROW,
+  ALLOW_TEMPORARY_OBJECTS_YAML,
   BATCH_KEEP_RAW_PARTS_CLI,
   BATCH_KEEP_RAW_PARTS_ENV,
   BATCH_KEEP_RAW_PARTS_ROW,
@@ -104,6 +108,9 @@ export {
   RESOURCE_MAX_MB_ROW,
   RESOURCE_MAX_MB_YAML,
   type RemovedParameter,
+  RFC_ALLOW_FILE_ENV,
+  RFC_ALLOW_FILE_ROW,
+  RFC_ALLOW_FILE_YAML,
   readBufferMbRefusal,
   readBufferSettings,
   readParameters,
@@ -209,6 +216,8 @@ export {
   TINY_PROFILE,
 } from './profiles.js';
 export {
+  namedByHintList,
+  ORDERED_TOOLS,
   parseReadOnlyHintList,
   READ_ONLY_HINT_CLI,
   READ_ONLY_HINT_ENV,

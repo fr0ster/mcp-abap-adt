@@ -516,6 +516,15 @@ const COMPACT: BatchEntryCase[] = [
     tool: 'HandlerGet',
     args: {
       object_type: 'TRANSPORT',
+      part: 'metadata',
+      transport_number: TRANSPORT,
+    },
+    body: TRANSPORT_DOCUMENT,
+  },
+  {
+    tool: 'HandlerGet',
+    args: {
+      object_type: 'TRANSPORT',
       part: 'action_log',
       transport_number: TRANSPORT,
     },
@@ -523,6 +532,14 @@ const COMPACT: BatchEntryCase[] = [
   ...['activation_status', 'activation_results'].map((part) => ({
     tool: 'HandlerGet',
     args: { part, run_id: 'RUN_A' },
+  })),
+  ...[
+    { object_type: 'TABLE', table_name: 'TAB_A' },
+    { object_type: 'STRUCTURE', structure_name: 'TAB_A' },
+  ].map((named) => ({
+    tool: 'HandlerGet',
+    args: { ...named, part: 'fields' },
+    body: TABLE_DOCUMENT,
   })),
   {
     tool: 'HandlerRepository',

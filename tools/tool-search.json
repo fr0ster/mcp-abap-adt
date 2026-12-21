@@ -1885,7 +1885,7 @@
       "enhancement source",
       "enhancement code"
     ],
-    "semantic": "Read the source code of an enhancement implementation of an enhancement spot."
+    "semantic": "Read an enhancement implementation by name: the source code of a source code plug-in, or the metadata of a plug-in or BAdI implementation - the objects it changes, its implementing class, enhancement spot, BAdI definition and whether it is active."
   },
   "GetEnhancementSpot": {
     "keywords": [
@@ -5879,5 +5879,20 @@
       "tool search"
     ],
     "semantic": "Find the tools for an action, an object, a use case or a few words, with what each is for and the tool hint that lists it."
+  },
+  "FindScript": {
+    "keywords": [
+      "find script",
+      "ready script",
+      "library script",
+      "which script",
+      "script for",
+      "list scripts",
+      "own script",
+      "where used",
+      "impact of a change",
+      "analysis"
+    ],
+    "semantic": "List every ready script with what it does, its args and what it returns, before writing a script of your own."
   }
 }

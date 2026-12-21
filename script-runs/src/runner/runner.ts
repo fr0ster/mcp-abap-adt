@@ -36,6 +36,7 @@ import {
   type ChildToParent,
   MALFORMED_MESSAGE,
   MESSAGE_NOT_SENT,
+  NO_TEMPORARY_OBJECTS,
   QUICKJS_NOT_STARTED,
   RUNNER_FAULT_WORDS,
   type RunnerFault,
@@ -91,8 +92,8 @@ function finish(message: ChildToParent, code: number, log: string[]): void {
 class Runner {
   private ready = false;
   private started = false;
-  /** The ids of the calls in flight: the server answers each once. */
-  private readonly inFlight = new Set<number>();
+  /** The calls in flight by id, each a tool call or an `rfc` one: the server answers each once, in its kind. */
+  private readonly inFlight = new Map<number, 'call' | 'rfc'>();
   private over = false;
 
   constructor(private readonly guest: Worker) {
@@ -139,15 +140,33 @@ class Runner {
         argsText: jsonText(message.args ?? {}),
         parallelCalls: message.parallelCalls,
         recordedPpid,
+        rfcText: jsonText(message.rfc ?? { connected: false, modules: [] }),
+        temporaryText: jsonText(
+          message.temporaryObjects ?? NO_TEMPORARY_OBJECTS,
+        ),
       }));
-    } else if (!this.inFlight.delete(message.id)) {
-      this.fault(MALFORMED_MESSAGE);
     } else {
-      this.toGuest(() => ({
-        kind: 'answer',
-        id: message.id,
-        resultText: jsonText(message.result),
-      }));
+      // An answer: to a call in flight, of its own kind.
+      const kind = this.inFlight.get(message.id);
+      const expected = message.type === 'answer' ? 'call' : 'rfc';
+      if (kind !== expected) {
+        this.fault(MALFORMED_MESSAGE);
+        return;
+      }
+      this.inFlight.delete(message.id);
+      this.toGuest(() =>
+        message.type === 'answer'
+          ? {
+              kind: 'answer',
+              id: message.id,
+              resultText: jsonText(message.result),
+            }
+          : {
+              kind: 'rfc-answer',
+              id: message.id,
+              resultText: jsonText(message.answer),
+            },
+      );
     }
   }
 
@@ -170,8 +189,11 @@ class Runner {
         // type system is read.
         const parsed: unknown = JSON.parse(message.text);
         const read = readChildMessage(parsed);
-        if (read?.type === 'call' && message.kind === 'call') {
-          this.inFlight.add(read.id);
+        if (
+          (read?.type === 'call' || read?.type === 'rfc') &&
+          message.kind === 'call'
+        ) {
+          this.inFlight.set(read.id, read.type);
           const refused = send(read);
           if (refused !== undefined) {
             this.fault(MESSAGE_NOT_SENT, read.log, ipcFault(refused.thrown));

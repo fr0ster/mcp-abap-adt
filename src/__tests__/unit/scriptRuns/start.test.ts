@@ -63,7 +63,13 @@ describe('a script run starts', () => {
     assert.ok('handle' in started);
     assert.equal(started.state, 'running');
     assert.deepEqual(s.runner.children[0]?.sent, [
-      { type: 'start', script: 'return 1', parallelCalls: 16 },
+      {
+        type: 'start',
+        script: 'return 1',
+        parallelCalls: 16,
+        rfc: { connected: false, modules: [] },
+        temporaryObjects: { allowed: false, package: '', prefix: '' },
+      },
     ]);
   });
 
@@ -648,7 +654,13 @@ describe('a run built from a context, and its start failures', () => {
     assert.ok('handle' in started);
     assert.equal(started.state, 'running');
     assert.deepEqual(s.runner.children[0]?.sent, [
-      { type: 'start', script: 'return 1', parallelCalls: 16 },
+      {
+        type: 'start',
+        script: 'return 1',
+        parallelCalls: 16,
+        rfc: { connected: false, modules: [] },
+        temporaryObjects: { allowed: false, package: '', prefix: '' },
+      },
     ]);
   });
 

@@ -304,6 +304,7 @@ export const SENDS_NOTHING: ReadonlySet<CoverageKey> = new Set([
   'FindGuide',
   'ReadGuide',
   'FindTool',
+  'FindScript',
 ]);
 
 /**

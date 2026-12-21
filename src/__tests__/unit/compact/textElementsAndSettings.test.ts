@@ -253,6 +253,49 @@ describe('HandlerGet: the sub-resources', () => {
   }
 });
 
+describe('HandlerGet: the parts of the text elements', () => {
+  for (const [objectType, names, kind] of [
+    ['PROGRAM_TEXT_ELEMENTS', { program_name: 'ZPROG_X' }, 'programs/zprog_x'],
+    [
+      'FUNCTION_GROUP_TEXT_ELEMENTS',
+      { function_group_name: 'ZFG_X' },
+      'functiongroups/zfg_x',
+    ],
+  ] as const) {
+    it(`reads the parts given of ${objectType}, as GetTextElements, and those alone`, async () => {
+      const { connection, requests } = system('onprem');
+      const result = await handleHandlerGet(
+        { connection, logger: undefined },
+        { object_type: objectType, ...names, parts: ['symbols', 'selections'] },
+      );
+      assert.equal(result.isError, false);
+      assert.deepEqual(
+        lines(requests).map((line) => line.split('?')[0]),
+        [
+          `GET /sap/bc/adt/textelements/${kind}/source/symbols`,
+          `GET /sap/bc/adt/textelements/${kind}/source/selections`,
+        ],
+      );
+    });
+  }
+
+  it('refuses a part a class does not have, in GetTextElements’ words, with nothing sent', async () => {
+    const { connection, requests } = system('onprem');
+    await assert.rejects(
+      handleHandlerGet(
+        { connection, logger: undefined },
+        {
+          object_type: 'CLASS_TEXT_ELEMENTS',
+          class_name: 'ZCL_X',
+          parts: ['selections'],
+        },
+      ),
+      /A class has no selections: it has symbols/,
+    );
+    assert.deepEqual(requests, []);
+  });
+});
+
 describe("HandlerUpdate: the sub-resources under the caller's lock", () => {
   it('writes TABLE_SETTINGS as the patch alone: its read and its PUT, no LOCK, UNLOCK or activation', async () => {
     const { connection, requests } = system('onprem');

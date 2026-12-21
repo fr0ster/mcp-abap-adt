@@ -558,6 +558,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'FindGuide' },
           { tool: 'ReadGuide' },
           { tool: 'FindTool' },
+          { tool: 'FindScript' },
         ],
       },
     ],
@@ -1271,7 +1272,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             callable: true,
           },
           {
-            text: "All of this in one script, which runs the function modules inside a temporary helper class in $TMP, deletes it at the end, lists a deleted object as no versions, and renders a data element's or a domain's version as text:",
+            text: "All of this in one script, which reads the version directory and a program include's version without a class where it can, runs the rest inside a temporary helper class where the server allows temporary objects, deletes it at the end, lists a deleted object as no versions, and renders a data element's or a domain's version as text:",
             needs: [
               {
                 kind: 'script',
@@ -5162,6 +5163,11 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         actions: ['guide'],
         objects: ['guide'],
       },
+      FindScript: {
+        groups: ['scripts-resources'],
+        actions: ['guide'],
+        objects: ['guide'],
+      },
     },
     prompts: [
       {
@@ -5833,7 +5839,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               callable: true,
             },
             {
-              text: "All of this in one script, which runs the function modules inside a temporary helper class in $TMP, deletes it at the end, lists a deleted object as no versions, and renders a data element's or a domain's version as text:",
+              text: "All of this in one script, which reads the version directory and a program include's version without a class where it can, runs the rest inside a temporary helper class where the server allows temporary objects, deletes it at the end, lists a deleted object as no versions, and renders a data element's or a domain's version as text:",
               needs: [
                 {
                   kind: 'script',
@@ -6001,6 +6007,57 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         script: 'mcp-abap://library/analysis/examine-change.js',
         arguments: [],
         after: [
+          {
+            text: 'When the run returns a corpus index, take the lines that prove each claim with the excerpt script. The result’s next steps supply the index.',
+            needs: [
+              {
+                kind: 'script',
+                name: '`mcp-abap://library/analysis/excerpt.js`',
+                uri: 'mcp-abap://library/analysis/excerpt.js',
+                catalog: 'mcp-abap://library/analysis',
+              },
+            ],
+          },
+        ],
+      },
+      {
+        name: 'analysis-write-specification-script',
+        description:
+          'Collect the facts for a specification of a report, class, function group, package or transport. One run of the library script write-specification.js.',
+        lead: 'The use case "Collect the facts of a specification", for ',
+        group: 'analysis',
+        subgroup: 'scripts',
+        sets: ['core', 'tiny'],
+        page: {
+          title: 'Collect the facts of a specification',
+          requires: [],
+          steps: [],
+        },
+        requires: [
+          { kind: 'codeRuns' },
+          {
+            kind: 'caller',
+            caller: 'model',
+            of: {
+              kind: 'tool',
+              name: '`ListResources`',
+              tool: 'ListResources',
+            },
+          },
+          {
+            kind: 'caller',
+            caller: 'model',
+            of: { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+          },
+          { kind: 'nestedRuns' },
+        ],
+        script: 'mcp-abap://library/analysis/write-specification.js',
+        arguments: [],
+        after: [
+          {
+            text: 'Write the specification from the answer: the facts and the tables are what the code shows; conclude the purpose and the business rules from them, and name each table row a statement rests on. Write it in English.',
+            callable: true,
+          },
           {
             text: 'When the run returns a corpus index, take the lines that prove each claim with the excerpt script. The result’s next steps supply the index.',
             needs: [
@@ -6573,7 +6630,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               callable: true,
             },
             {
-              text: "All of this in one script, which runs the function modules inside a temporary helper class in $TMP, deletes it at the end, lists a deleted object as no versions, and renders a data element's or a domain's version as text:",
+              text: "All of this in one script, which reads the version directory and a program include's version without a class where it can, runs the rest inside a temporary helper class where the server allows temporary objects, deletes it at the end, lists a deleted object as no versions, and renders a data element's or a domain's version as text:",
               needs: [
                 {
                   kind: 'script',
@@ -6800,6 +6857,29 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
+        name: 'analysis-code-facts',
+        lead: 'The analysis script code-facts, for ',
+        group: 'analysis',
+        script: 'mcp-abap://library/analysis/code-facts.js',
+        requires: [
+          { kind: 'codeRuns' },
+          {
+            kind: 'caller',
+            caller: 'model',
+            of: {
+              kind: 'tool',
+              name: '`ListResources`',
+              tool: 'ListResources',
+            },
+          },
+          {
+            kind: 'caller',
+            caller: 'model',
+            of: { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+          },
+        ],
+      },
+      {
         name: 'analysis-excerpt',
         lead: 'The analysis script excerpt, for ',
         group: 'analysis',
@@ -6855,7 +6935,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         description:
           'Tool hint: Classes and interfaces (CLAS, INTF): read, change, test, check, activate.',
         group: 'class-interface',
-        head: "# Classes and interfaces\n\nObject types: `CLASS`, `INTERFACE`, and a class's parts as types of their own: `LOCAL_DEFINITIONS`,\n`LOCAL_TYPES`, `LOCAL_MACROS`, `LOCAL_TEST_CLASS`, its unit tests `UNIT_TEST` and its text\nsymbols `CLASS_TEXT_ELEMENTS`.\n\nA class keeps its definition, its method implementations and its local parts apart. Know which part\nholds what you need before you read; read whole what you must understand, one method where the\nquestion is about one method. The method list and outline name the units and their lines. Read\nthe method you need by name. If you do not know which unit holds the text, search within the\nclass and read around the matching lines. A method is updated alone by the partial update.\n\nOne lock for the class: its local parts and test class are written under the class's lock handle.\nActivate the class once, after its last write. An interface whose method signatures changed is\nactivated together with the classes that implement it.\n\nTests: a unit test run answers its id at once; read its status until it has ended, then its result.\nATC: read the findings of a run, or the results stored on the system.\n",
+        head: "# Classes and interfaces\n\nObject types: `CLASS`, `INTERFACE`, and a class's parts as types of their own: `LOCAL_DEFINITIONS`,\n`LOCAL_TYPES`, `LOCAL_MACROS`, `LOCAL_TEST_CLASS`, its unit tests `UNIT_TEST` and its text\nsymbols `CLASS_TEXT_ELEMENTS`. A read of `CLASS` by lines takes the include its lines count in as `include`.\n\nA class keeps its definition, its method implementations and its local parts apart. Know which part\nholds what you need before you read; read whole what you must understand, one method where the\nquestion is about one method. The method list and outline name the units and their lines. Read\nthe method you need by name. If you do not know which unit holds the text, search within the\nclass and read around the matching lines. A method is updated alone by the partial update.\n\nOne lock for the class: its local parts and test class are written under the class's lock handle.\nActivate the class once, after its last write. An interface whose method signatures changed is\nactivated together with the classes that implement it.\n\nTests: a unit test run answers its id at once; read its status until it has ended, then its result.\nATC: read the findings of a run, or the results stored on the system.\n",
         extras: [
           {
             text: "A class enhancement's code (its pre-, post- and overwrite methods, its added methods) is read by no tool: `mcp-abap://library/workaround/read-class-enhancement.js` reads every include of it, by the enhancement's name or by the class.",
@@ -7781,6 +7861,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'FindGuide' },
           { tool: 'ReadGuide' },
           { tool: 'FindTool' },
+          { tool: 'FindScript' },
         ],
       },
     ],
@@ -8645,7 +8726,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
             callable: true,
           },
           {
-            text: "All of this in one script, which runs the function modules inside a temporary helper class in $TMP, deletes it at the end, lists a deleted object as no versions, and renders a data element's or a domain's version as text:",
+            text: "All of this in one script, which reads the version directory and a program include's version without a class where it can, runs the rest inside a temporary helper class where the server allows temporary objects, deletes it at the end, lists a deleted object as no versions, and renders a data element's or a domain's version as text:",
             needs: [
               {
                 kind: 'script',
@@ -12392,6 +12473,11 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         actions: ['guide'],
         objects: ['guide'],
       },
+      FindScript: {
+        groups: ['scripts-resources'],
+        actions: ['guide'],
+        objects: ['guide'],
+      },
     },
     prompts: [
       {
@@ -13142,7 +13228,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               callable: true,
             },
             {
-              text: "All of this in one script, which runs the function modules inside a temporary helper class in $TMP, deletes it at the end, lists a deleted object as no versions, and renders a data element's or a domain's version as text:",
+              text: "All of this in one script, which reads the version directory and a program include's version without a class where it can, runs the rest inside a temporary helper class where the server allows temporary objects, deletes it at the end, lists a deleted object as no versions, and renders a data element's or a domain's version as text:",
               needs: [
                 {
                   kind: 'script',
@@ -13327,6 +13413,57 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         script: 'mcp-abap://library/analysis/examine-change.js',
         arguments: [],
         after: [
+          {
+            text: 'When the run returns a corpus index, take the lines that prove each claim with the excerpt script. The result’s next steps supply the index.',
+            needs: [
+              {
+                kind: 'script',
+                name: '`mcp-abap://library/analysis/excerpt.js`',
+                uri: 'mcp-abap://library/analysis/excerpt.js',
+                catalog: 'mcp-abap://library/analysis',
+              },
+            ],
+          },
+        ],
+      },
+      {
+        name: 'analysis-write-specification-script',
+        description:
+          'Collect the facts for a specification of a report, class, function group, package or transport. One run of the library script write-specification.js.',
+        lead: 'The use case "Collect the facts of a specification", for ',
+        group: 'analysis',
+        subgroup: 'scripts',
+        sets: ['compact'],
+        page: {
+          title: 'Collect the facts of a specification',
+          requires: [],
+          steps: [],
+        },
+        requires: [
+          { kind: 'codeRuns' },
+          {
+            kind: 'caller',
+            caller: 'model',
+            of: {
+              kind: 'tool',
+              name: '`ListResources`',
+              tool: 'ListResources',
+            },
+          },
+          {
+            kind: 'caller',
+            caller: 'model',
+            of: { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+          },
+          { kind: 'nestedRuns' },
+        ],
+        script: 'mcp-abap://library/analysis/write-specification.js',
+        arguments: [],
+        after: [
+          {
+            text: 'Write the specification from the answer: the facts and the tables are what the code shows; conclude the purpose and the business rules from them, and name each table row a statement rests on. Write it in English.',
+            callable: true,
+          },
           {
             text: 'When the run returns a corpus index, take the lines that prove each claim with the excerpt script. The result’s next steps supply the index.',
             needs: [
@@ -13934,7 +14071,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
               callable: true,
             },
             {
-              text: "All of this in one script, which runs the function modules inside a temporary helper class in $TMP, deletes it at the end, lists a deleted object as no versions, and renders a data element's or a domain's version as text:",
+              text: "All of this in one script, which reads the version directory and a program include's version without a class where it can, runs the rest inside a temporary helper class where the server allows temporary objects, deletes it at the end, lists a deleted object as no versions, and renders a data element's or a domain's version as text:",
               needs: [
                 {
                   kind: 'script',
@@ -14154,6 +14291,29 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         lead: 'The analysis script dependency-graph, for ',
         group: 'analysis',
         script: 'mcp-abap://library/analysis/dependency-graph.js',
+        requires: [
+          { kind: 'codeRuns' },
+          {
+            kind: 'caller',
+            caller: 'model',
+            of: {
+              kind: 'tool',
+              name: '`ListResources`',
+              tool: 'ListResources',
+            },
+          },
+          {
+            kind: 'caller',
+            caller: 'model',
+            of: { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+          },
+        ],
+      },
+      {
+        name: 'analysis-code-facts',
+        lead: 'The analysis script code-facts, for ',
+        group: 'analysis',
+        script: 'mcp-abap://library/analysis/code-facts.js',
         requires: [
           { kind: 'codeRuns' },
           {

@@ -86,15 +86,16 @@ export {
   SourcedCredential,
 } from '../lib/credentialSources.js';
 /**
- * The run tools' library section: the scripts a provider serves to be run
- * by their URI (`ResourceProvider.scriptInterfaces`), as their
- * descriptions list them.
+ * The scripts a provider serves to be run by their URI
+ * (`ResourceProvider.scriptInterfaces`), which `FindScript` lists, and the
+ * run tools' library section, which names it.
  */
 export {
   type LibraryScriptInterface,
   type LibrarySection,
-  libraryScriptLines,
   librarySection,
+  type ScriptWords,
+  scriptWords,
 } from '../lib/description/librarySection.js';
 /**
  * Closing an embedder's own instance when its client closed: the latch of that instance, its connections logged off at once and
@@ -190,10 +191,12 @@ export {
 export { READ_RESOURCE } from '../lib/resources/group.js';
 /**
  * The guide tools (FindGuide, ReadGuide, FindTool): what a provider offers
- * as guidance pages (`guidePages`) and tool cards (`toolCards`).
+ * as guidance pages (`guidePages`) and tool cards (`toolCards`); and
+ * FindScript, the scripts it serves (`scriptInterfaces`).
  */
 export {
   FIND_GUIDE,
+  FIND_SCRIPT,
   FIND_TOOL,
   GUIDE_KINDS,
   GUIDE_TOOL_NAMES,
@@ -321,6 +324,8 @@ export {
   type ProviderView,
   type ProviderViewInput,
   providerViewOf,
+  type RfcView,
+  rfcViewOf,
   runToolOf,
   type ToolFields,
   toolFields,
@@ -373,6 +378,11 @@ export type {
   IEmbedderScriptTools,
   IScriptRuns,
   IScriptTools,
+  RfcAnswer,
+  RfcFailure,
+  RfcOpener,
+  RfcRefusalReason,
+  RfcStatus,
   RunnerChild,
   RunnerChildMessage,
   RunnerParentMessage,
@@ -396,15 +406,30 @@ export type {
   SessionScriptRuns,
 } from '../lib/scriptRuns/index.js';
 export {
+  BASE64_MARK,
   callScriptRuns,
   DEFAULT_PARALLEL_CALLS,
   DEFAULT_SCRIPT_NESTING_DEPTH,
   DEFAULT_SCRIPT_RUNS_PARALLEL,
   DISCARDED_TASK_WORDS,
+  declaredRfcModules,
   defaultScriptTools,
   isParallelCalls,
+  isRfcModuleName,
   parallelCallsRefusal,
+  RFC_ALLOW_FILE_CLI,
+  RfcAllowFileRefusal,
+  readRfcAllowFile,
+  rfcAllowListOf,
+  rfcModuleRefusal,
+  rfcOpenerOf,
   ScriptRunOwner,
+  TEMPORARY_PACKAGE,
+  TEMPORARY_PREFIX,
+  type TemporaryObjectsStatus,
+  temporaryObjectsServed,
+  temporaryObjectsStartLine,
+  temporaryObjectsStatus,
 } from '../lib/scriptRuns/index.js';
 /**
  * `SearchSource`'s strategies, the consumer's: passed as

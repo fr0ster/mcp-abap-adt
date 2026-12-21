@@ -80,7 +80,12 @@ import type { BreakpointConflict } from '../debugger/ids';
 import type { HandlerContext, SapEnvironment } from '../handlers/interfaces';
 import { noConnection } from '../handlers/noConnection.js';
 import { isJsonObject, type JsonValue } from '../json';
-import { endConnection, isEnded, runAsOwner } from '../ownedConnections';
+import {
+  endConnection,
+  isEnded,
+  runAsOwner,
+  withCleanupPermit,
+} from '../ownedConnections';
 import {
   type getRequestContext,
   runWithRequestContext,
@@ -112,9 +117,11 @@ import { refused, scriptExclusion } from './exclusions';
 import { type MappedTool, scriptedDispatch } from './front';
 import { sameSapUser } from './identity';
 import type { NestedRunPorts } from './port';
+import { rfcOpenerOf } from './rfc';
 import type { RunContext } from './run';
 import { runDebugger } from './runDebugger';
 import type { ScriptedRun } from './start';
+import { RunTemporaryObjects } from './temporaryObjects';
 
 /**
  * What a script run takes of the instance whose call starts it, at that
@@ -125,6 +132,12 @@ import type { ScriptedRun } from './start';
 export interface ScriptRunSnapshot {
   /** The session's tools as registered (spec §6.1 step 1). */
   readonly tools: ReadonlyMap<string, SiteTool>;
+  /**
+   * The connection whose factory record opens the run's RFC conversation
+   * (`rfcOpenerOf`): the instance's starting connection, the one its
+   * listing of `@rfc` scripts reads. Absent: the run's own main connection.
+   */
+  readonly rfcConnection?: IAbapConnection | undefined;
   /**
    * The tools that change nothing (`readOnlyToolNames`): what a script's
    * call states as `readOnly` to the strategy's `admit`.
@@ -192,6 +205,12 @@ export interface ScriptRunSnapshot {
    * it where the request scope states none.
    */
   readonly debuggerBreakpointConflict?: BreakpointConflict | undefined;
+  /**
+   * Whether the run may create temporary objects (`--allow-temporary-objects`,
+   * never on ABAP Cloud): its calls are judged by the rule, and its cleanup
+   * deletes what it left. Absent: no permission.
+   */
+  readonly temporaryObjects?: boolean | undefined;
   /** The SAP user the starting session's connection authenticates as. */
   readonly expectedUser: string;
   /** The SAP user a connection authenticates as (`sapUserOf`). */
@@ -425,6 +444,13 @@ export interface RunSessions {
   endSessions(signal: AbortSignal): Promise<boolean>;
   /** How many lock-taking calls are in flight on the run's sessions (each records its lock when it answers). */
   lockCallsInFlight(): number;
+  /**
+   * Releases the locks every session holds, each in its own turn — after
+   * the call in flight on it answered —, under `signal`, logging none off:
+   * the cleanup's deletion of the run's temporary classes comes after it.
+   * `false` when any lock was not released.
+   */
+  releaseLocks(signal: AbortSignal): Promise<boolean>;
 }
 
 /**
@@ -649,9 +675,34 @@ export function runSessions(options: {
       }
     }
   };
+  /** One session's locks released in its turn, the session kept. */
+  const releaseIn = async (
+    entry: SessionEntry,
+    signal: AbortSignal,
+  ): Promise<boolean> => {
+    if (entry.heldLocks.count() === 0 && entry.lockCalls === 0) return true;
+    await turnOf(entry, signal);
+    try {
+      dropSpent(entry);
+      if (entry.heldLocks.count() === 0) return true;
+      return await runWithRequestSignal(signal, () =>
+        entry.heldLocks.releaseHeld(signal),
+      );
+    } finally {
+      giveBack(entry);
+    }
+  };
   return {
     lockCallsInFlight: () =>
       [...sessions.values()].reduce((sum, entry) => sum + entry.lockCalls, 0),
+    releaseLocks: async (signal) => {
+      const released = await Promise.all(
+        [...sessions.values()].map((entry) =>
+          releaseIn(entry, signal).catch(() => false),
+        ),
+      );
+      return released.every((each) => each);
+    },
     connect: async () => {
       const entry = sessionOf(0);
       const main = await open((made) => {
@@ -764,6 +815,7 @@ export function detachedContext(
 ): DetachedRun {
   const locks = runState();
   const { state } = locks;
+  const { rfcConnection } = snapshot;
   const sessions = runSessions({
     open: (born) => runAsOwner(run, () => snapshot.openConnection(born)),
     runState: locks,
@@ -818,6 +870,8 @@ export function detachedContext(
     session: RunSession,
     callSignal: AbortSignal | undefined,
     recorded = false,
+    /** What the call is registered under: the run, or the cleanup's own key once the run is latched. */
+    trackedAs: object = run,
   ): CallSite => {
     const own = (signal: AbortSignal) => session.take(signal);
     const take = async (signal: AbortSignal) =>
@@ -842,7 +896,7 @@ export function detachedContext(
     ) => {
       const requestContext = snapshot.requestContext;
       return trackRunCall(
-        run,
+        trackedAs,
         name,
         callSignal,
         (fn) =>
@@ -1070,6 +1124,53 @@ export function detachedContext(
     debuggerShutdown: () => debug.shutdown(),
     dispose: () => locks.dispose(),
     logger: snapshot.logger,
+    ...(snapshot.temporaryObjects === true
+      ? {
+          temporaryObjects: new RunTemporaryObjects(
+            (tool) => snapshot.tools.get(tool)?.entry.temporaryObject === true,
+          ),
+          // The run is latched by now: each deletion is registered under a
+          // key of the cleanup's own, its connection opened under the run's
+          // cleanup permit — a run's connection all the same.
+          removeTemporary: (deletions, shutdown) =>
+            runAsOwner(run, () =>
+              inRequestScope(() =>
+                withCleanupPermit(run, async () => {
+                  if (shutdown.aborted) return undefined;
+                  await sessions.releaseLocks(shutdown);
+                  const answers: CallAnswer[] = [];
+                  for (const deletion of deletions) {
+                    if (shutdown.aborted) return undefined;
+                    const turn = await sessions.turn(
+                      0,
+                      { lockHandle: undefined, takesLock: false },
+                      shutdown,
+                    );
+                    if ('refused' in turn) {
+                      answers.push(refused(turn.refused));
+                      continue;
+                    }
+                    try {
+                      answers.push(
+                        await dispatchScriptCall(
+                          siteFor(0, turn, shutdown, false, {}),
+                          deletion.tool,
+                          deletion.args,
+                        ),
+                      );
+                    } finally {
+                      turn.release();
+                    }
+                  }
+                  return answers;
+                }),
+              ),
+            ),
+        }
+      : {}),
+    ...(rfcConnection !== undefined
+      ? { rfcOpener: () => rfcOpenerOf(rfcConnection) }
+      : {}),
   };
   return {
     callSite: () => siteFor(0, sessions.session(0), undefined),

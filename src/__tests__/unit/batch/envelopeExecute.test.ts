@@ -189,10 +189,39 @@ describe('executing an envelope', () => {
     assert.equal(answers.length, 2);
     for (const answer of answers) {
       assert.equal(answer.isError, true);
+      assert.equal(answer.envelope_refused, true);
       assert.match(
         textOf(answer),
         /needs 3 parts in one ADT batch envelope, more than the 2 parts/,
       );
+    }
+  });
+
+  it('an envelope the system has no endpoint for is refused as a whole', async () => {
+    const s = stand(() => {
+      throw statusError(404, 'Not Found', 'no batch');
+    });
+    record(s.envelope, get('/a'));
+    record(s.envelope, get('/b'));
+    for (const answer of await s.run()) {
+      assert.equal(answer.isError, true);
+      assert.equal(answer.envelope_refused, true);
+    }
+  });
+
+  it('an answer without a part for a read refuses the envelope as a whole', async () => {
+    const s = stand((parts) =>
+      envelopeResponse(
+        parts
+          .slice(1)
+          .map((p) => ({ status: 200, statusText: 'OK', body: p.url })),
+      ),
+    );
+    record(s.envelope, get('/a'));
+    record(s.envelope, get('/b'));
+    for (const answer of await s.run()) {
+      assert.equal(answer.isError, true);
+      assert.equal(answer.envelope_refused, true);
     }
   });
 
@@ -212,6 +241,7 @@ describe('executing an envelope', () => {
       answers.map((a) => a.isError === true),
       [false, true, false],
     );
+    assert.equal(answers[1]?.envelope_refused, undefined, 'its own refusal');
   });
 
   it('a failed envelope answers every number it carried with the failure itself, even where the handler would catch it', async () => {
@@ -232,6 +262,8 @@ describe('executing an envelope', () => {
       assert.equal(answer.isError, true);
       assert.notEqual(textOf(answer), 'caught');
       assert.match(textOf(answer), /500/);
+      // Refused as a whole: no word on the read itself.
+      assert.equal(answer.envelope_refused, true);
     }
     assert.equal(textOf(answers[0]), textOf(answers[1]));
   });
@@ -246,7 +278,10 @@ describe('executing an envelope', () => {
     record(s.envelope, get('/a'));
     record(s.envelope, get('/b'));
     const answers = await s.run();
-    for (const answer of answers) assert.equal(answer.isError, true);
+    for (const answer of answers) {
+      assert.equal(answer.isError, true);
+      assert.equal(answer.envelope_refused, undefined, 'every read meets it');
+    }
     assert.equal(textOf(answers[0]), textOf(answers[1]));
     assert.equal(textOf(answers[0]), return_error(refusal).content[0]?.text);
   });

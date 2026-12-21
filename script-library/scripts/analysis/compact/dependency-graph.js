@@ -13,9 +13,11 @@
  * }
  * @output {
  *   "type": "object",
- *   "description": "The URI of the graph resource and its counts. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
+ *   "description": "The URIs of the graph and of its overview, and counts. The overview is JSON { corpus, index_uri, development?, objects, incomplete_units, gaps }: each node of the graph with slice { uri, uses, used_by }, the URI of its slice and its edges counted; a slice (`<corpus> / dependency graph of <TYPE> <OBJECT>`) is JSON { object, node, uses, used_by, gaps? }, the edges from it and to it, each with at, its place among the graph's edges, gaps what the corpus could not read of it. Read the overview first, then the slice of the one object you need. not_stored where the store refused the graph whole for its bound of one resource (graph_not_stored, its words): graph_uri is then absent, the overview and the slices hold it all. The graph is JSON { corpus, index_uri, nodes, edges, incomplete_units, gaps }, an edge and its site in_development true in lines the development modified in a standard object, gaps what the corpus could not read, as its index lists it: an object named there is a node with unread true, not one outside; read it with ReadResource. Beside the counts, resources lists each resource it wrote with a line saying what it holds, and next the steps that read on — a resource to read, or a script to run with its arguments ready.",
  *   "properties": {
  *     "graph_uri": {"type": "string"},
+ *     "overview_uri": {"type": "string"},
+ *     "not_stored": {"type": "array"},
  *     "nodes": {"type": "integer"},
  *     "edges": {"type": "integer"},
  *     "gaps": {"type": "integer"},
@@ -23,7 +25,7 @@
  *     "resources": {"type": "array"},
  *     "next": {"type": "array"}
  *   },
- *   "required": ["graph_uri", "nodes", "edges", "gaps", "stored_in", "resources", "next"]
+ *   "required": ["overview_uri", "nodes", "edges", "gaps", "stored_in", "resources", "next"]
  * }
  * @calls ReadResource
  * @calls WriteResource
@@ -61,6 +63,72 @@ async function readText(uri, key) {
 }
 
 /** Runs `work(item, key)` over `items` on keys 0..parallel-1; results in order. */
+/**
+ * Writes `text` as a session resource described `description` on `key`:
+ * { uri }, or { refused } with the store's words where the store refuses it
+ * for its bound of one resource (`resource_too_large`, the server operator's
+ * to raise). Any other refusal is an error.
+ */
+async function storedAs(text, description, key) {
+  const answer = await mcp.call('WriteResource', { kind: 'transfer', text, description, mime_type: 'application/json' }, { session: key });
+  const words = textOf(answer);
+  if (!answer.isError) return { uri: JSON.parse(words).uri };
+  const refusal = words.startsWith('{') ? JSON.parse(words) : undefined;
+  if (refusal?.error === 'resource_too_large') return { refused: String(refusal.message ?? refusal.error) };
+  throw new Error(`WriteResource: ${words}`);
+}
+
+/** The gap of a whole graph the store refused: `held` names the resources that hold it instead. */
+const notStoredGap = (what, refused, held) => ({
+  code: 'graph_not_stored',
+  message: `the ${what}, whole, is not stored: ${refused}; ${held} hold all of it`,
+});
+
+/** The gap of a piece of a record the store refused alone: it is left out. */
+const pieceGap = (what, refused) => ({ code: 'piece_not_stored', message: `${what} is not stored: ${refused}; it is left out` });
+
+/**
+ * Stores `items`, the list `name` of a record, in pieces the store takes:
+ * each `head` with `first` and `last` (places in the list, from 1) and its
+ * items, as `textOf` writes it, halved where the store refuses it. Answers
+ * { uris, gaps }: the pieces' URIs in order, and a gap for each item the
+ * store refuses alone.
+ */
+async function storedPieces({ head, name, items, description, words = name, key, textOf = JSON.stringify }, first = 0) {
+  const last = first + items.length;
+  const written = await storedAs(textOf({ ...head, first: first + 1, last, [name]: items }), `${description}, ${words} ${first + 1} to ${last}`, key);
+  if (written.uri !== undefined) return { uris: [written.uri], gaps: [] };
+  if (items.length < 2) return { uris: [], gaps: [pieceGap(items.length === 0 ? description : `${description}, ${words} ${first + 1}`, written.refused)] };
+  const half = Math.ceil(items.length / 2);
+  const before = await storedPieces({ head, name, items: items.slice(0, half), description, words, key, textOf }, first);
+  const after = await storedPieces({ head, name, items: items.slice(half), description, words, key, textOf }, first + half);
+  return { uris: [...before.uris, ...after.uris], gaps: [...before.gaps, ...after.gaps] };
+}
+
+/**
+ * Stores a record — `head` with each of `lists` ([name, items]) — whole, as
+ * `text` (else as `textOf` writes it), where the store takes it; else each
+ * list in pieces (`storedPieces`) and, in the record's place, the list of
+ * its parts to read in order ({ description, parts, not_stored? }). Answers
+ * { uri, gaps }: the gaps of what the store refused alone. Where it refuses
+ * the list of parts too, the first part stands in its place, with a gap.
+ */
+async function storedRecord({ head, lists, description, key, textOf = JSON.stringify, text = textOf({ ...head, ...Object.fromEntries(lists) }) }) {
+  const written = await storedAs(text, description, key);
+  if (written.uri !== undefined) return { uri: written.uri, gaps: [] };
+  const pieced = lists.filter(([, items]) => items.length > 0);
+  const parts = [];
+  const gaps = [];
+  for (const [name, items] of pieced.length === 0 ? lists.slice(0, 1) : pieced) {
+    const pieces = await storedPieces({ head, name, items, description, key, textOf });
+    parts.push(...pieces.uris);
+    gaps.push(...pieces.gaps);
+  }
+  const index = await storedAs(JSON.stringify({ description, parts, ...(gaps.length === 0 ? {} : { not_stored: gaps }) }), `${description}: its parts, read in order`, key);
+  if (index.uri !== undefined) return { uri: index.uri, gaps };
+  return { uri: parts[0], gaps: [...gaps, pieceGap(`the list of the parts of ${description}`, index.refused)] };
+}
+
 async function inLanes(items, work) {
   const results = new Array(items.length);
   let next = 0;
@@ -81,18 +149,8 @@ async function inLanes(items, work) {
 
 // ---- ABAP statements, read by plain code -------------------------------
 
-function isWordChar(c) {
-  return (
-    (c >= 'a' && c <= 'z') ||
-    (c >= 'A' && c <= 'Z') ||
-    (c >= '0' && c <= '9') ||
-    c === '_' ||
-    c === '$' ||
-    c === '%' ||
-    c === '~' ||
-    c === '!'
-  );
-}
+const WORD_CHARS = new Set('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$%~!');
+const isWordChar = (c) => WORD_CHARS.has(c);
 
 /** The end of the string template opened at `start` (`|…|`, with `{ }` inside). */
 function templateEnd(code, start) {
@@ -157,11 +215,71 @@ function embeddedRanges(code, start, end) {
 }
 
 /**
+ * The word that ends the code after the statement `tokens` where that code is
+ * no ABAP: native SQL, and the body of a method written in the language of
+ * the database; undefined for any other statement.
+ */
+function foreignEnd(tokens) {
+  const is = (at, v) => tokens[at]?.word === true && tokens[at].v === v;
+  if (is(0, 'EXEC') && is(1, 'SQL')) return 'ENDEXEC';
+  return is(0, 'METHOD') && tokens.some((_token, at) => is(at, 'BY') && is(at + 1, 'DATABASE')) ? 'ENDMETHOD' : undefined;
+}
+
+/**
+ * Where the code from `at` on that is no ABAP ends: at the first line that
+ * opens with the word `closer` outside a comment, a literal or a quoted name
+ * of that code, or where it closes the line `at` is in; the end of `code`
+ * without one.
+ */
+function foreignUpTo(code, at, closer) {
+  const own = code.indexOf('\n', at);
+  const rest = code.slice(at, own === -1 ? code.length : own).trimEnd();
+  if (rest.toUpperCase().endsWith(`${closer}.`)) return at + rest.length - closer.length - 1;
+  if (own === -1) return code.length;
+  /** Where the text from `from` on runs until the first `end` (with it): the end of `code` without one. */
+  const past = (from, end) => {
+    const found = code.indexOf(end, from);
+    return found === -1 ? code.length : found + end.length;
+  };
+  // From the next line on: a line opening with `closer` ends it, outside a
+  // comment (`--` to the line's end, `/* … */`), a literal or a quoted name
+  // (a doubled quote stays inside).
+  let lineStart = true;
+  let to = own + 1;
+  while (to < code.length) {
+    const c = code[to];
+    if (c === '\n') {
+      lineStart = true;
+      to += 1;
+      continue;
+    }
+    if (c === ' ' || c === '\t' || c === '\r') {
+      to += 1;
+      continue;
+    }
+    if (lineStart) {
+      const after = to + closer.length;
+      if (code.slice(to, after).toUpperCase() === closer && !isWordChar(code[after] ?? '')) return to;
+    }
+    lineStart = false;
+    if (c === '-' && code[to + 1] === '-') to = past(to, '\n') - 1;
+    else if (c === '/' && code[to + 1] === '*') to = past(to + 2, '*/');
+    else if (c === "'" || c === '"') {
+      to += 1;
+      while (to < code.length && (code[to] !== c || code[to + 1] === c)) to += code[to] === c ? 2 : 1;
+      to += 1;
+    } else to += 1;
+  }
+  return code.length;
+}
+
+/**
  * The tokens of `code`, whose first line is `firstLine`: each { v (the
  * upper-case value), raw, line, glued (no space before it), word?,
  * literal?, embedded? }; a period is a token `.`. Comments are dropped; a
  * string template is one literal, followed by the tokens of the expressions
- * it embeds, each marked embedded.
+ * it embeds, each marked embedded. Code that is no ABAP (`foreignEnd`) gives
+ * none: the statement that ends it comes next.
  */
 function tokensOf(code, firstLine) {
   const out = [];
@@ -169,8 +287,11 @@ function tokensOf(code, firstLine) {
   let line = firstLine;
   let lineStart = 0;
   let spaced = true;
+  /** Where the tokens of the statement now read begin. */
+  let opened = 0;
   const push = (token) => {
-    out.push({ ...token, glued: !spaced });
+    token.glued = !spaced;
+    out.push(token);
     spaced = false;
   };
   const linesIn = (from, to) => {
@@ -189,7 +310,8 @@ function tokensOf(code, firstLine) {
       at += 1;
       spaced = true;
     } else if (c === '"' || (c === '*' && at === lineStart)) {
-      while (at < code.length && code[at] !== '\n') at += 1;
+      const end = code.indexOf('\n', at);
+      at = end === -1 ? code.length : end;
       spaced = true;
     } else if (c === "'" || c === '`') {
       let to = at + 1;
@@ -233,6 +355,14 @@ function tokensOf(code, firstLine) {
     } else {
       push({ v: c, raw: c, line });
       at += 1;
+      if (c !== '.') continue;
+      const closer = foreignEnd(out.slice(opened));
+      opened = out.length;
+      if (closer === undefined) continue;
+      const to = foreignUpTo(code, at, closer);
+      line += linesIn(at, to);
+      at = to;
+      spaced = true;
     }
   }
   return out;
@@ -303,6 +433,19 @@ const word = (tokens, at) => (tokens[at]?.word ? tokens[at].v : undefined);
 /** An object's node id: its main type and name. */
 const objectId = (type, name) => `${type.slice(0, 4)} ${name}`;
 
+/**
+ * The bare code of a unit's resource: its lines without their numbers
+ * (`196: code`) and without the lines that name an include (`## <include>`).
+ * Where a line of it stands, the unit's `segments` tell (`placeOf`).
+ */
+function bareCode(stored) {
+  return stored
+    .split('\n')
+    .filter((line) => !line.startsWith('## '))
+    .map((line) => line.slice(line.indexOf(': ') + 2))
+    .join('\n');
+}
+
 /** Where line `line` of a unit stands: its include and the line there. */
 function placeOf(segments, line) {
   for (const segment of segments) {
@@ -336,6 +479,16 @@ if (args.development !== undefined) {
         requested.has(`${object.object_type} ${object.object_name}`));
   }
 }
+/** The lines of standard sources the development modified, by the include as the units name it: [first, last] each. */
+const modifiedLines = new Map();
+for (const object of index.objects) {
+  for (const block of object.modifications ?? []) {
+    for (const { include, first_line, last_line } of block.held_by) modifiedLines.set(include, [...(modifiedLines.get(include) ?? []), [first_line, last_line]]);
+  }
+}
+/** Whether line `line` of `include` is the development's in a standard object. */
+const isModified = (include, line) => (modifiedLines.get(include) ?? []).some(([first, last]) => first <= line && line <= last);
+
 /** Each object's resource: its outline, its declarations and its units. */
 const objectData = await inLanes(index.objects, async (object, key) =>
   JSON.parse(await readText(object.uri, key)),
@@ -367,6 +520,66 @@ for (const gap of gaps) {
 /** Names that are never another object. */
 const NOT_OBJECTS = new Set(['ME', 'SUPER', 'DATA', 'OBJECT']);
 
+/** The include an INCLUDE statement names, whole (`BILA&I01`, `/NS/X`, `<ICON>`); undefined for any other statement. */
+function includedIn(tokens) {
+  if (word(tokens, 0) !== 'INCLUDE' || ['TYPE', 'STRUCTURE'].includes(word(tokens, 1))) return undefined;
+  if (word(tokens, 1) === undefined && tokens[1]?.v !== '<') return undefined;
+  let name = tokens[1].raw;
+  for (let at = 2; tokens[at]?.glued; at += 1) name += tokens[at].raw;
+  return name.toUpperCase();
+}
+
+/**
+ * The names `text` declares of its own: its classes and interfaces, and the
+ * types of TYPES (not a structure's components). One declared elsewhere
+ * (LOAD, DEFERRED PUBLIC) is none.
+ */
+function declaredIn(text) {
+  const names = [];
+  let depth = 0;
+  for (const { tokens } of statementsOf(text)) {
+    const [first, second] = [word(tokens, 0), word(tokens, 1)];
+    if (second === undefined) continue;
+    const has = (wanted) => tokens.some((_token, at) => at > 1 && word(tokens, at) === wanted);
+    if ((first === 'CLASS' && word(tokens, 2) === 'DEFINITION') || first === 'INTERFACE') {
+      if (!has('LOAD') && !(has('DEFERRED') && has('PUBLIC'))) names.push(second);
+    } else if (first === 'TYPES') {
+      const part = word(tokens, 2) === 'OF' ? second : undefined;
+      if (part === 'END') depth -= 1;
+      else if (depth === 0) names.push(part === 'BEGIN' ? (word(tokens, 3) ?? second) : second);
+      if (part === 'BEGIN') depth += 1;
+    }
+  }
+  return names;
+}
+
+/**
+ * What the definition of the class or interface `name` in `text` states of
+ * it: its superclass, its interfaces and its public methods — an
+ * interface's are all public —; undefined where `text` holds none.
+ */
+function definitionIn(text, name) {
+  let found;
+  let shown = false;
+  for (const { tokens } of statementsOf(text)) {
+    const [first, second, third] = [word(tokens, 0), word(tokens, 1), word(tokens, 2)];
+    const has = (wanted) => tokens.some((_token, at) => word(tokens, at) === wanted);
+    if (second === name && !has('LOAD') && !has('DEFERRED') && ((first === 'CLASS' && third === 'DEFINITION') || first === 'INTERFACE')) {
+      const from = tokens.findIndex((_token, at) => word(tokens, at) === 'INHERITING');
+      found = { superclass: from === -1 ? null : (word(tokens, from + 2) ?? null), interfaces: [], public_methods: [] };
+      shown = first === 'INTERFACE';
+    } else if (found === undefined) continue;
+    else if (second === 'SECTION') shown = first === 'PUBLIC';
+    else if (first === 'INTERFACES' && second !== undefined) found.interfaces.push(second);
+    else if ((first === 'METHODS' || first === 'CLASS-METHODS') && second !== undefined && shown) found.public_methods.push(second);
+  }
+  return found;
+}
+
+/** Whether the word at `at` is joined to a macro's placeholder (`cl_&1`): no name of anything. */
+const isOpen = (tokens, at) =>
+  (tokens[at - 1]?.v === '&' && tokens[at].glued) || (tokens[at + 1]?.v === '&' && tokens[at + 1].glued);
+
 /**
  * The objects a statement names, each { kind, name, line }: only names
  * written in the code. A name held in a variable — the dynamic part of a
@@ -376,14 +589,15 @@ function usesOf(tokens) {
   const uses = [];
   const use = (kind, at) => {
     const name = word(tokens, at);
-    if (name !== undefined) uses.push({ kind, name, line: tokens[at].line });
+    if (name !== undefined && !isOpen(tokens, at)) uses.push({ kind, name, line: tokens[at].line });
   };
   const [first, second] = [word(tokens, 0), word(tokens, 1)];
-  if (first === 'CALL' && second === 'FUNCTION' && tokens[2]?.literal) {
+  if (first === 'CALL' && second === 'FUNCTION' && tokens[2]?.literal && !tokens[2].v.includes('&')) {
     uses.push({ kind: 'function', name: tokens[2].v.toUpperCase(), line: tokens[2].line });
   }
   if (first === 'SUBMIT') use('submit', 1);
-  if (first === 'INCLUDE' && second !== 'TYPE' && second !== 'STRUCTURE') use('include', 1);
+  const included = includedIn(tokens);
+  if (included !== undefined) uses.push({ kind: 'include', name: included, line: tokens[1].line });
   if (first === 'PERFORM' && second !== undefined) {
     if (tokens[2]?.v === '(' && tokens[2].glued && tokens[4]?.v === ')') use('perform', 3);
     for (let at = 2; at < tokens.length; at += 1) {
@@ -418,6 +632,11 @@ function usesOf(tokens) {
 
 /** The kinds of use a local class or interface of the object may answer: never a program or a function. */
 const CLASS_KINDS = new Set(['static', 'new', 'cast', 'type-ref', 'create-object', 'inherits', 'interface']);
+/** The built-in types: what a reference or NEW names with one is a data reference, no class. */
+const BUILT_IN_TYPES = new Set([
+  'ANY', 'B', 'C', 'CLIKE', 'CSEQUENCE', 'D', 'DATA', 'DECFLOAT', 'DECFLOAT16', 'DECFLOAT34', 'F', 'I', 'INT8', 'N', 'NUMERIC',
+  'P', 'S', 'SIMPLE', 'STRING', 'T', 'TABLE', 'UTCLONG', 'X', 'XSEQUENCE', 'XSTRING',
+]);
 
 /** The main types a use of each kind may reach, in order; the first names an object outside the corpus. */
 const KIND_TYPES = {
@@ -435,12 +654,15 @@ const CLASS_OR_INTERFACE = ['CLAS', 'INTF'];
 const nodes = new Map();
 for (const object of index.objects) {
   const id = objectId(object.object_type, object.object_name);
+  // A standard object the development modifies is outside it: the lines it modified are marked on the edges.
+  const modified = object.kind === 'modification';
+  if (modified && nodes.has(id)) continue;
   nodes.set(id, {
     id,
     type: object.object_type.slice(0, 4),
     name: object.object_name,
     in_corpus: true,
-    in_development: object.in_development !== false,
+    in_development: modified ? false : object.in_development === undefined ? true : object.in_development,
     boundary: object.boundary === true,
   });
 }
@@ -458,7 +680,7 @@ index.objects.forEach((object, at) => {
 const outlines = index.objects.map((object, at) => ({ object, outline: objectData[at] }));
 const texts = await inLanes(units, async (unit, key) => ({
   unit,
-  text: await readText(unit.uri, key),
+  text: bareCode(await readText(unit.uri, key)),
 }));
 
 /** The names local to each object (its local classes, interfaces and the like), by object id. */
@@ -468,9 +690,19 @@ for (const { object, outline } of outlines) {
   for (const element of outline.elements) {
     for (const scope of element.scope) names.add(scope.toUpperCase());
   }
+  const id = objectId(object.object_type, object.object_name);
+  for (const { unit, text } of texts) {
+    if (objectId(unit.object_type, unit.object_name) !== id) continue;
+    for (const name of declaredIn(text)) names.add(name);
+  }
   names.delete(object.object_name);
-  localNames.set(objectId(object.object_type, object.object_name), names);
+  localNames.set(id, names);
 }
+
+/** The includes that hold the function modules of each group, by object id. */
+const moduleIncludes = new Map(
+  outlines.map(({ object, outline }) => [objectId(object.object_type, object.object_name), new Set(outline.module_includes ?? [])]),
+);
 
 /** The function group whose main program `name` is — SAPL<group>, /NS/SAPL<group> in a namespace —, or undefined for another program. */
 function groupOfProgram(name) {
@@ -524,16 +756,27 @@ function edgeOf(from, to, kind) {
   return edge;
 }
 
-function addUses(fromId, site, text, segments) {
+/** The object whose code the source code plug-in `unit` is part of, by its id: where it runs; undefined for any other unit. */
+const hostOf = (unit) => {
+  const host = unit.hooks?.[0]?.object;
+  return host === undefined ? undefined : objectId(host.slice(0, host.indexOf(' ')), host.slice(host.indexOf(' ') + 1));
+};
+
+function addUses(fromId, site, text, segments, hostId = undefined) {
   const from = nodes.get(fromId);
-  const local = localNames.get(fromId) ?? new Set();
+  // A plug-in sees the local classes and types of the code it stands in.
+  const local = new Set([...(localNames.get(fromId) ?? []), ...(localNames.get(hostId) ?? [])]);
   for (const statement of statementsOf(text)) {
     for (const used of usesOf(statement.tokens)) {
       if (NOT_OBJECTS.has(used.name)) continue;
-      if (CLASS_KINDS.has(used.kind) && local.has(used.name)) continue;
+      if (CLASS_KINDS.has(used.kind) && (local.has(used.name) || BUILT_IN_TYPES.has(used.name))) continue;
+      // The includes SAP writes for a group's function modules are its own code, the modules.
+      if (used.kind === 'include' && moduleIncludes.get(fromId)?.has(used.name)) continue;
       const to = target(used.kind, used.name);
       if (to === from) continue;
-      edgeOf(from.id, to.id, used.kind).sites.push({ unit: site, line: used.line, ...placeOf(segments, used.line) });
+      const place = placeOf(segments, used.line);
+      const own = isModified(place.include, place.include_line) ? { in_development: true } : {};
+      Object.assign(edgeOf(from.id, to.id, used.kind), own).sites.push({ unit: site, line: used.line, ...place, ...own });
     }
   }
 }
@@ -542,7 +785,12 @@ for (const { object, outline } of outlines) {
   // An object outside the development is an edge's end: its own uses are not followed.
   if (object.boundary) continue;
   const id = objectId(object.object_type, object.object_name);
+  // One a declarations unit holds is read there.
+  const held = outline.units.filter((unit) => unit.level === 'declarations').flatMap((unit) => unit.segments);
+  const isHeld = ({ include, first_line }) =>
+    held.some((segment) => segment.include === include && segment.first_line <= first_line && first_line <= segment.last_line);
   for (const declaration of outline.declarations) {
+    if (declaration.first_line !== null && isHeld(declaration)) continue;
     addUses(id, `${id} / declarations`, declaration.text, [
       {
         include: declaration.include,
@@ -554,7 +802,22 @@ for (const { object, outline } of outlines) {
   }
 }
 for (const { unit, text } of texts) {
-  addUses(objectId(unit.object_type, unit.object_name), unit.unit, text, unit.segments);
+  const node = nodes.get(objectId(unit.object_type, unit.object_name));
+  node.units ??= {};
+  node.units[unit.level] = (node.units[unit.level] ?? 0) + 1;
+  // A class's and an interface's own definition is in the code outside its units.
+  if (unit.level === 'declarations' && (node.type === 'CLAS' || node.type === 'INTF')) {
+    const definition = definitionIn(text, node.name);
+    if (definition !== undefined) node.definition = definition;
+  }
+  addUses(objectId(unit.object_type, unit.object_name), unit.unit, text, unit.segments, hostOf(unit));
+}
+
+// A class's methods of its interfaces are public too, as its units name them.
+for (const unit of units) {
+  const definition = unit.level === 'method' ? nodes.get(objectId(unit.object_type, unit.object_name)).definition : undefined;
+  if (definition === undefined || unit.class !== unit.object_name || !unit.name.includes('~')) continue;
+  if (!definition.public_methods.includes(unit.name)) definition.public_methods.push(unit.name);
 }
 
 // An enhancement implementation hooks a standard object: the edge between them.
@@ -589,12 +852,51 @@ const graph = {
   incomplete_units: incompleteUnits,
   gaps,
 };
-const saved = await call(
+const saved = await storedAs(JSON.stringify(graph), `${index.corpus} / dependency graph`, 0);
+/** Where the graph is stored whole: its URI, for each resource that names it. */
+const whole = saved.uri === undefined ? {} : { graph_uri: saved.uri };
+/** The gaps of a graph not stored whole, and of each piece of a slice the store refused alone. */
+const notStored = saved.refused === undefined ? [] : [notStoredGap('dependency graph', saved.refused, 'its overview and its slices, each object with its own,')];
+
+// The overview-first navigation: one resource per object — the edges from
+// it and to it — and an overview of every node with the URI of its slice,
+// so no reader needs the graph whole.
+const slices = new Map(graph.nodes.map((node) => [node.id, { object: node.id, node, uses: [], used_by: [] }]));
+graph.edges.forEach((edge, at) => {
+  slices.get(edge.from).uses.push({ at, ...edge });
+  slices.get(edge.to).used_by.push({ at, ...edge });
+});
+const sliceList = [...slices.values()].filter((slice) => slice.uses.length + slice.used_by.length > 0);
+// A slice the store refuses whole is stored in pieces.
+const sliceUris = await inLanes(sliceList, async (slice, key) => {
+  const own = gapsOf.has(slice.object) ? { gaps: gapsOf.get(slice.object) } : {};
+  const { uses, used_by, ...rest } = slice;
+  const saved = await storedRecord({
+    head: { corpus: index.corpus, ...whole, ...rest, ...own },
+    lists: [['uses', uses], ['used_by', used_by]],
+    text: JSON.stringify({ corpus: index.corpus, ...whole, ...slice, ...own }),
+    description: `${index.corpus} / dependency graph of ${slice.object}: what it uses and what uses it`,
+    key,
+  });
+  notStored.push(...saved.gaps);
+  return saved.uri;
+});
+const sliceAt = new Map(sliceList.map((slice, at) => [slice.object, { uri: sliceUris[at], uses: slice.uses.length, used_by: slice.used_by.length }]));
+const overview = await call(
   'WriteResource',
   {
     kind: 'transfer',
-    text: JSON.stringify(graph),
-    description: `${index.corpus} / dependency graph`,
+    text: JSON.stringify({
+      corpus: index.corpus,
+      index_uri: args.index,
+      ...(graphDevelopment === undefined ? {} : { development: graphDevelopment }),
+      ...whole,
+      ...(notStored.length === 0 ? {} : { not_stored: notStored }),
+      objects: graph.nodes.map((node) => ({ ...node, slice: sliceAt.get(node.id) ?? null })),
+      incomplete_units: incompleteUnits,
+      gaps: gaps.length,
+    }),
+    description: `${index.corpus} / dependency graph overview: each object with the URI of what it uses and what uses it`,
     mime_type: 'application/json',
   },
   0,
@@ -602,19 +904,29 @@ const saved = await call(
 
 // The answer names what is stored and how to read it (README, "What a script answers").
 return {
-  graph_uri: saved.uri,
+  ...whole,
+  overview_uri: overview.uri,
+  ...(notStored.length === 0 ? {} : { not_stored: notStored }),
   nodes: graph.nodes.length,
   edges: graph.edges.length,
   gaps: gaps.length,
-  stored_in: `Stored in 1 resources of this session; read ${saved.uri} first.`,
+  stored_in: `Stored in ${saved.uri === undefined ? 1 : 2} resources of this session and a slice of each object; read ${overview.uri} first.`,
   resources: [
     {
-      uri: saved.uri,
-      holds: `the dependency graph: ${graph.nodes.length} objects, ${graph.edges.length} uses between them, each with its kinds and sites, and the ${gaps.length} gaps of the corpus, code it could not read`,
+      uri: overview.uri,
+      holds: `the dependency graph overview: its ${graph.nodes.length} objects, each with its uses and users counted and the URI of its slice — the uses from it and to it, with their kinds and sites`,
     },
+    ...(saved.uri === undefined
+      ? []
+      : [
+          {
+            uri: saved.uri,
+            holds: `the dependency graph, whole: ${graph.nodes.length} objects, ${graph.edges.length} uses between them, each with its kinds and sites, and the ${gaps.length} gaps of the corpus, code it could not read`,
+          },
+        ]),
   ],
   next: [
-    { read: saved.uri, for: 'which object uses which, and how' },
+    { read: overview.uri, for: 'which object uses which: read it, then the slice of the one object you need (what it uses, what uses it), not the whole graph' },
     {
       run: `${LIBRARY}excerpt.js`,
       args: { index: args.index, take: [{ unit: '<a unit id it names>' }] },

@@ -30,14 +30,21 @@ import {
   toolDescription,
 } from '../../../lib/description';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
-import { cutSource, withLfLineEnds } from '../../../lib/handlers/sourceRange';
+import {
+  cutSource,
+  numberedLines,
+  withLfLineEnds,
+} from '../../../lib/handlers/sourceRange';
 import type { AnswerObject } from '../../../lib/json';
 import {
   addressFields,
   failedEntry,
   refusalAnswer,
 } from '../../../lib/sourceParts/answers';
-import { codeAnalyzerOf } from '../../../lib/sourceParts/codeAnalyzer';
+import {
+  codeAnalyzerOf,
+  type HeldText,
+} from '../../../lib/sourceParts/codeAnalyzer';
 import { legacyRefusal } from '../../../lib/sourceParts/legacy';
 import {
   PART_DETAIL_SHAPE,
@@ -61,6 +68,7 @@ import { moduleGroupOf } from '../../../lib/strategies/functionModuleGroup';
 import {
   type ExpandedSourcePart,
   GetSourcePartSchema,
+  type IncludeText,
   type ItemError,
   type LocatedSourcePart,
   listingStructure,
@@ -303,7 +311,11 @@ type TargetRead =
 async function withExpansions(
   analyzer: CodeAnalyzer,
   object: SourceObject,
-  read: { version: AdtReadVersion; range: PartRange | undefined },
+  read: {
+    version: AdtReadVersion;
+    range: PartRange | undefined;
+    outline?: SourceOutline | undefined;
+  },
   targets: readonly Target[],
   parts: readonly Located<LocatedPart>[],
 ): Promise<readonly TargetRead[]> {
@@ -327,7 +339,7 @@ async function withExpansions(
   const expanded = await analyzer.expand(
     object,
     crossing.map(([, target]) => target),
-    {},
+    read.outline === undefined ? {} : { outline: read.outline },
   );
   const reads: TargetRead[] = [...parts];
   for (const [position, [index]] of crossing.entries()) {
@@ -401,22 +413,22 @@ function terseHead(
 
 /**
  * The parts at `detail: terse`: each part's head line, then its lines as SAP
- * holds them (LF line ends); an expanded handler's head, then each segment's
+ * holds them (LF line ends), each after its number in the include
+ * (`numberedLines`); an expanded handler's head, then each segment's
  * include and lines and its text, a gap as its `INCLUDE` and why; a target's
  * refusal as its index, code and words.
  */
 function terseParts(
-  parts: readonly (
-    | z.infer<typeof LocatedSourcePart>
-    | z.infer<typeof ExpandedSourcePart>
-  )[],
+  parts: readonly PartRecord[],
   errors: readonly ItemError[],
   object: string | undefined,
 ): string {
   const blocks: string[] = [];
   for (const part of parts) {
     if (part.kind === 'part') {
-      blocks.push(`${terseHead(part, object)}\n${part.text}`);
+      blocks.push(
+        `${terseHead(part, object)}\n${part.first_line === null ? part.text : numberedLines(part.text, part.first_line)}`,
+      );
       continue;
     }
     blocks.push(
@@ -425,7 +437,7 @@ function terseParts(
     for (const segment of part.segments) {
       if (segment.kind === 'source')
         blocks.push(
-          `## ${segment.include} ${segment.first_line}-${segment.last_line}\n${segment.text}`,
+          `## ${segment.include} ${segment.first_line}-${segment.last_line}\n${numberedLines(segment.text, segment.first_line)}`,
         );
       else
         blocks.push(
@@ -440,6 +452,46 @@ function terseParts(
   return blocks.join('\n');
 }
 
+type PartRecord =
+  | z.infer<typeof LocatedSourcePart>
+  | z.infer<typeof ExpandedSourcePart>;
+
+/** One target's read as its record: the part, its refusal, or the range's outside. */
+function targetRecord(
+  object: SourceObject,
+  located: TargetRead,
+  target_index: number,
+  target: AnswerObject,
+  range: PartRange | undefined,
+):
+  | { kind: 'part'; part: PartRecord }
+  | { kind: 'error'; error: ItemError }
+  | { kind: 'outside'; outside: string; part: LocatedPart } {
+  const identity = sourceObjectRecord(object);
+  const errorTarget = {
+    object_type: identity.object_type,
+    object_name: identity.object_name,
+    ...(identity.parent === null ? {} : { parent: identity.parent }),
+    target_index,
+  };
+  if (located.kind === 'expanded')
+    return {
+      kind: 'part',
+      part: {
+        ...expandedEntry(located.value, (failed) =>
+          locatedError(failed, errorTarget),
+        ),
+        target_index,
+      },
+    };
+  if (located.kind !== 'ok')
+    return { kind: 'error', error: locatedError(located, errorTarget, target) };
+  const entry = partEntry(located.value, range);
+  return 'outside' in entry
+    ? { kind: 'outside', outside: entry.outside, part: located.value }
+    : { kind: 'part', part: { ...entry, target_index } };
+}
+
 /** The answer of a call whose targets the analyzer located. */
 function partsAnswer(
   args: GetSourcePartArgs,
@@ -448,62 +500,47 @@ function partsAnswer(
   options: PartsReadOptions,
 ): McpResult {
   const entries: AnswerObject[] = [];
-  const successes: (
-    | z.infer<typeof LocatedSourcePart>
-    | z.infer<typeof ExpandedSourcePart>
-  )[] = [];
+  const successes: PartRecord[] = [];
   const errors: ItemError[] = [];
   const identity = sourceObjectRecord(object);
-  const errorTarget = (target_index: number) => ({
-    object_type: identity.object_type,
-    object_name: identity.object_name,
-    ...(identity.parent === null ? {} : { parent: identity.parent }),
-    target_index,
-  });
   for (const [target_index, located] of parts.entries()) {
-    if (located.kind === 'expanded') {
-      const expanded = located.value;
-      successes.push({
-        ...expandedEntry(expanded, (failed) =>
-          locatedError(failed, errorTarget(target_index)),
-        ),
-        target_index,
+    if (
+      located.kind !== 'ok' &&
+      located.kind !== 'expanded' &&
+      options.single === true
+    )
+      return structuredLocatedFailure(located, {
+        object_type: identity.object_type,
+        object_name: identity.object_name,
+        ...(identity.parent === null ? {} : { parent: identity.parent }),
       });
-      entries.push({
-        ...expandedEntry(expanded, failedEntry),
-        address: addressFields(expanded.address),
-      });
-      continue;
-    }
-    if (located.kind !== 'ok') {
-      if (options.single === true)
-        return structuredLocatedFailure(located, {
-          object_type: identity.object_type,
-          object_name: identity.object_name,
-          ...(identity.parent === null ? {} : { parent: identity.parent }),
-        });
-      entries.push(failedEntry(located));
-      const target = args.targets[target_index];
-      errors.push(
-        locatedError(
-          located,
-          errorTarget(target_index),
-          target === undefined ? {} : target,
-        ),
-      );
-      continue;
-    }
-    const entry = partEntry(located.value, options.range);
-    if ('outside' in entry) {
+    const record = targetRecord(
+      object,
+      located,
+      target_index,
+      args.targets[target_index] ?? {},
+      options.range,
+    );
+    if (record.kind === 'outside') {
       return refusalAnswer({
         code: 'range_outside',
-        message: entry.outside,
-        address: located.value.address,
-        line_count: located.value.lastLine - located.value.firstLine + 1,
+        message: record.outside,
+        address: record.part.address,
+        line_count: record.part.lastLine - record.part.firstLine + 1,
       });
     }
-    successes.push({ ...entry, target_index });
-    entries.push({ ...entry, address: addressFields(located.value.address) });
+    if (record.kind === 'error') errors.push(record.error);
+    else successes.push(record.part);
+    if (located.kind === 'expanded')
+      entries.push({
+        ...expandedEntry(located.value, failedEntry),
+        address: addressFields(located.value.address),
+      });
+    else if (located.kind !== 'ok') entries.push(failedEntry(located));
+    else if (record.kind === 'part') {
+      const { target_index: _index, ...entry } = record.part;
+      entries.push({ ...entry, address: addressFields(located.value.address) });
+    }
   }
   const payload: AnswerObject = {
     success: true,
@@ -564,12 +601,14 @@ function staleRef(ref: string): Located<LocatedPart> {
  * outline at `version`: one outline read when any target is a short ref,
  * handed to `part` so it reads none again; a short ref that names no element
  * is its own `not_found`. Any other target goes to the analyzer as given.
+ * `held`: the outline at `version` when the caller has read it; none is read.
  */
 async function locatedParts(
   analyzer: CodeAnalyzer,
   object: SourceObject,
   given: readonly Target[],
   version: AdtReadVersion,
+  held?: SourceOutline,
 ): Promise<
   | {
       kind: 'ok';
@@ -579,12 +618,19 @@ async function locatedParts(
   | Exclude<Located<SourceOutline>, { kind: 'ok' }>
 > {
   if (!given.some((target) => 'ref' in target && isShortRef(target.ref))) {
-    const located = await analyzer.part(object, given, { version });
+    const located = await analyzer.part(
+      object,
+      given,
+      held === undefined ? { version } : { version, outline: held },
+    );
     return located.kind === 'ok'
       ? { kind: 'ok', targets: given, parts: located.value }
       : located;
   }
-  const outline = await analyzer.outline(object, { version });
+  const outline =
+    held === undefined
+      ? await analyzer.outline(object, { version })
+      : { kind: 'ok' as const, value: held };
   if (outline.kind !== 'ok') return outline;
   const targets: Target[] = [];
   const asked: number[] = [];
@@ -635,6 +681,101 @@ async function locatedParts(
         },
     ),
   };
+}
+
+/**
+ * The sources of the elements `wanted` of an outline already read, whole, as
+ * `GetSourcePart` at `detail: full` records them, each under its own `index`:
+ * what `GetObjectOutline`'s parts view answers with `source_of`.
+ */
+export async function sourcesOfElements(
+  analyzer: CodeAnalyzer,
+  object: SourceObject,
+  wanted: readonly {
+    readonly index: number;
+    readonly target: GetSourcePartArgs['targets'][number];
+  }[],
+  version: AdtReadVersion,
+  outline: SourceOutline,
+  heldText: (include: string) => HeldText | undefined,
+): Promise<
+  Located<{
+    parts: PartRecord[];
+    errors: ItemError[];
+    includes: z.infer<typeof IncludeText>[];
+  }>
+> {
+  const located = await locatedParts(
+    analyzer,
+    object,
+    wanted.map(({ target }) => targetOf(target)),
+    version,
+    outline,
+  );
+  if (located.kind !== 'ok') return located;
+  const reads = await withExpansions(
+    analyzer,
+    object,
+    { version, range: undefined, outline },
+    located.targets,
+    located.parts,
+  );
+  const parts: PartRecord[] = [];
+  const errors: ItemError[] = [];
+  for (const [at, { index, target }] of wanted.entries()) {
+    const read = reads[at];
+    if (read === undefined) continue;
+    const record = targetRecord(object, read, index, target, undefined);
+    if (record.kind === 'part') parts.push(record.part);
+    else if (record.kind === 'error') errors.push(record.error);
+  }
+  return {
+    kind: 'ok',
+    value: {
+      parts,
+      errors,
+      includes: includeTexts(located.parts, reads, heldText),
+    },
+  };
+}
+
+/**
+ * Each include the located parts were read from, once, in order: its whole
+ * text as the analyzer read it (LF line ends, as a whole source read
+ * answers it) and the `etag` SAP sent with it — so a caller that wants the
+ * whole include need not read it again. Then each include an expanded part
+ * reached through `INCLUDE`, as `heldText` gives it: the call reads each
+ * include once, so that is the answer its segment was cut from.
+ */
+function includeTexts(
+  parts: readonly Located<LocatedPart>[],
+  reads: readonly TargetRead[],
+  heldText: (include: string) => HeldText | undefined,
+): z.infer<typeof IncludeText>[] {
+  const texts = new Map<string, z.infer<typeof IncludeText>>();
+  for (const each of parts) {
+    if (each.kind !== 'ok' || texts.has(each.value.include)) continue;
+    const { include, etag, text } = each.value;
+    texts.set(include, {
+      include,
+      ...(etag === undefined ? {} : { etag }),
+      text: withLfLineEnds(text),
+    });
+  }
+  for (const read of reads) {
+    if (read.kind !== 'expanded') continue;
+    for (const segment of read.value.segments) {
+      if (segment.kind !== 'source' || texts.has(segment.include)) continue;
+      const held = heldText(segment.include);
+      if (held === undefined) continue;
+      texts.set(segment.include, {
+        include: segment.include,
+        ...(held.etag === undefined ? {} : { etag: held.etag }),
+        text: withLfLineEnds(held.text),
+      });
+    }
+  }
+  return [...texts.values()];
 }
 
 async function readSourcePart(

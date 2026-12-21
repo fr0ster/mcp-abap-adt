@@ -56,6 +56,25 @@ describe('the start line and the resource tools', () => {
     );
   });
 
+  it("with the guides off FindScript is the script runs': an entry naming it matches where they are served", () => {
+    const line = (resourceTools: boolean) =>
+      restrictedStart(
+        fullToolSet,
+        'stdio',
+        { dataTools: false },
+        deny('FindScript'),
+        resourceTools,
+        undefined,
+        false,
+      ).startLine;
+    // The launchers serve the resource tools where script runs have an owner.
+    assert.equal(line(true).includes('matching nothing here'), false);
+    assert.equal(
+      line(false).includes('matching nothing here: FindScript'),
+      true,
+    );
+  });
+
   it('an entry matching nothing either way is still named', () => {
     assert.equal(
       lineOf(true, 'WriteNothingAtAll').includes(

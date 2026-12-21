@@ -251,6 +251,19 @@ for (const set of SETS) {
       );
     });
 
+    it('understanding a root with depth passes the depth to corpus; without it, corpus gets none', async () => {
+      for (const depth of [0, 2]) {
+        const { server } = await useCase(set, 'explain-development', {
+          root: ROOT,
+          depth,
+        });
+        assert.deepEqual(runsAsked(set, server)[0], [
+          `${LIBRARY}corpus.js`,
+          { root: ROOT, depth },
+        ]);
+      }
+    });
+
     it('examine-change runs corpus from the root, then impact on its index with the depth', async () => {
       const { answer, server } = await useCase(set, 'examine-change', {
         root: ROOT,
@@ -300,8 +313,7 @@ for (const set of SETS) {
         resultOf(server, 'development').development_uri,
       );
       const index = stringOf(resultOf(server, 'corpus').index_uri);
-      // No transports given: none passed — the compact script reads no version
-      // history, and development defaults them itself where it does.
+      // No transports given: none passed, development defaults them itself.
       assert.deepEqual(runsAsked(set, server), [
         [`${LIBRARY}development.js`, { packages: [PACKAGE] }],
         [`${LIBRARY}corpus.js`, { development }],
@@ -340,6 +352,16 @@ for (const set of SETS) {
         name: 'explain-development',
         args: { root: ROOT, packages: [PACKAGE] },
         message: 'Give one of root, packages or transport.',
+      },
+      {
+        name: 'explain-development',
+        args: { packages: [PACKAGE], depth: 0 },
+        message: 'depth: only applies with root',
+      },
+      {
+        name: 'explain-development',
+        args: { transport: 'K900001', depth: 1 },
+        message: 'depth: only applies with root',
       },
       {
         name: 'examine-change',

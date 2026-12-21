@@ -73,7 +73,7 @@ export async function handleGetLocalDefinitions(
         {
           address: `/sap/bc/adt/oo/classes/${sourceSegment(className)}/includes/definitions`,
           version,
-          fields: { class_name: className },
+          fields: { class_name: className, include: 'definitions' },
         },
         () => sized.read({ className }, version, { analyse: analyseException }),
       )
@@ -89,6 +89,7 @@ export async function handleGetLocalDefinitions(
     (source, cut) => ({
       success: true,
       class_name: className,
+      include: 'definitions',
       version,
       part: 'source',
       source,

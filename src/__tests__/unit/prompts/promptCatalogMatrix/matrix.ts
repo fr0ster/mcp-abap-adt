@@ -170,6 +170,7 @@ const PER_SCRIPT = [
   'analysis-development',
   'analysis-call-graph',
   'analysis-dependency-graph',
+  'analysis-code-facts',
   'analysis-excerpt',
   'analysis-classes',
 ];
@@ -202,31 +203,6 @@ const ON_PREMISE_NAMES = ON_PREMISE_PAGES.flatMap((page) => [
 
 /** The composing analysis scripts: each runs scripts by URI (decision 7). */
 const COMPOSING = ['explain-development', 'examine-change'];
-
-/**
- * What a workaround script calls to run its helper class (decision 5): on
- * core the class tools, on compact the class value of each tool.
- */
-const HELPER_CALLS: {
-  readonly core: readonly string[];
-  readonly compact: readonly (readonly [string, string])[];
-} = {
-  core: [
-    'CreateClass',
-    'UpdateClass',
-    'ActivateClass',
-    'RuntimeRunClass',
-    'DeleteClass',
-  ],
-  compact: [
-    ['HandlerCreate', 'CLASS'],
-    ['HandlerLock', 'CLASS'],
-    ['HandlerUpdate', 'CLASS'],
-    ['HandlerActivate', 'CLASS'],
-    ['HandlerProfileRun', 'CLASS'],
-    ['HandlerDelete', 'CLASS'],
-  ],
-};
 
 /** The client names a text may carry only in its launch paragraph. */
 const CLIENT_NAMES = ['claude', 'codex', 'antigravity'];
@@ -526,15 +502,6 @@ function declaredUnserved(reader: Reader, row: PromptRow): boolean {
     ...(row.script === undefined ? [] : [{ script: row.script }]),
   ];
   return links.some((link) => served(reader, link, caller) === false);
-}
-
-/** Whether a workaround script's helper-class calls are a script's in `view` (decision 5). */
-function helperCallsServed(view: ProviderView): boolean {
-  return view.setKind === 'compact'
-    ? HELPER_CALLS.compact.every(([name, value]) =>
-        callable(view, 'script', name, value),
-      )
-    : HELPER_CALLS.core.every((name) => view.scriptTools.has(name));
 }
 
 /** Whether `c` is a letter, a digit or `_`. */
@@ -1084,9 +1051,6 @@ function checkListing(
       forbid(USE_CASE_SCRIPTS, 'a composing script needs nested runs');
     }
     if (isTiny(view)) forbid(TOOLS_NAMES, 'tiny has no tools prompt');
-    if (mode === 'served' && !helperCallsServed(view)) {
-      forbid(WORKAROUND_SCRIPTS, 'the helper-class calls are not a script’s');
-    }
     if (!callable(view, 'model', runToolOf(view.setKind))) {
       forbid(SCRIPTS_NAMES, 'the model cannot launch a run');
     }
@@ -1123,9 +1087,6 @@ function checkLibrary(label: string, view: ProviderView, kind: Kind): void {
   }
   if (kind !== 'onprem') {
     assert.deepEqual(shown('workaround'), [], `${label}: @kind onprem`);
-  }
-  if (!helperCallsServed(view)) {
-    assert.deepEqual(shown('workaround'), [], `${label}: the helper calls`);
   }
   if (!nestedRuns(view)) {
     assert.deepEqual(

@@ -261,7 +261,7 @@ among these tools ([A script runs scripts](SCRIPT_RUNS.md#a-script-runs-scripts)
 `StopScript`, `GetScriptRun` and the compact forms of the three are refused to it. For the script
 the tool follows the script view like any other (deny, allow, script-only patterns). Under the profile `tiny`
 `deny: RunScript` closes the script's nested start and leaves the model's run. The nesting depth
-(`--script-nesting-depth`, default 1) bounds how deep scripts start scripts and is not an access list.
+(`--script-nesting-depth`, default 3) bounds how deep scripts start scripts and is not an access list.
 
 ### Examples
 

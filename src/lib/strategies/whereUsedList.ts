@@ -15,6 +15,7 @@ import {
   type AdtHeadersContext,
   withAdtHeaders,
 } from '../adtHeaders/withAdtHeaders';
+import { failureEntry } from '../answer';
 import type { XmlRead } from '../xml/tree';
 import { entries, localName } from '../xml/tree';
 import { type AdtReading, attributeOf, parseStructure } from './reading';
@@ -161,6 +162,8 @@ export type WhereUsedReference = {
    * not read (`CL_RIS_ADT_RES_REF_SNIPPETS`): the answer says what SAP did.
    */
   snippets_absent?: true | undefined;
+  /** SAP's error, as JSON, where it refused the read of this usage's line by itself. */
+  snippets_refused?: string | undefined;
   /** A row's code line: one snippet's content, trimmed (terse and medium only). */
   code?: string | undefined;
 };
@@ -388,6 +391,12 @@ export function usageIn(
   return type === wantedType && name === wantedName;
 }
 
+/** The code lines read of several usages, and the error of each usage whose own read SAP refused. */
+interface ReadLines {
+  readonly lines: UsageSnippets;
+  readonly refused: ReadonlyMap<string, string>;
+}
+
 /** The step a code-line read's failure arose at. */
 const LINES_STEP = 'read where-used code lines';
 
@@ -397,44 +406,59 @@ const LINES_STEP = 'read where-used code lines';
  * SAP was seen to answer a usage with no line and no word of it, though asked
  * alone it has one (measured on premise, 2026-12-20, in requests of 4 to 283
  * identifiers). So each usage that came without a line from a request of
- * several is asked once more, alone; what that answers holds. A read SAP
- * refused is the answer, never asked again.
+ * several is asked once more, alone; what that answers holds. A first read
+ * SAP refused is the answer, never asked again; a refused second one is that
+ * usage's alone (`refused`), the lines of the others kept.
  */
 export async function readUsageLines(
   source: UsageSnippetsSource,
   identifiers: readonly string[],
-): Promise<IAdtResponse<UsageSnippets, IAdtError>> {
+): Promise<IAdtResponse<ReadLines, IAdtError>> {
   const read = atStep(LINES_STEP, (asked: readonly string[]) =>
     source.read(asked),
   );
   const asked = [...new Set(identifiers)];
   const together = await read(asked);
-  if (!together.ok || asked.length < 2) return together;
+  if (!together.ok) return together;
   const lines = new Map(together.getResult().value);
+  const refused = new Map<string, string>();
+  if (asked.length < 2) return succeeded({ lines, refused });
   for (const identifier of asked) {
     if ((lines.get(identifier) ?? []).length > 0) continue;
     const alone = await read([identifier]);
-    if (!alone.ok) return alone;
+    if (!alone.ok) {
+      refused.set(
+        identifier,
+        JSON.stringify(failureEntry(alone.getError(), LINES_STEP)),
+      );
+      continue;
+    }
     const own = alone.getResult().value.get(identifier);
     if (own !== undefined) lines.set(identifier, own);
   }
-  return succeeded(lines);
+  return succeeded({ lines, refused });
 }
 
 /** One usage asked by its identifier (`object_identifiers`), with its code lines. */
 export type UsageLines = { object_identifier: string } & Pick<
   WhereUsedReference,
-  'snippets' | 'snippets_absent'
+  'snippets' | 'snippets_absent' | 'snippets_refused'
 >;
 
 /**
  * What the code-line answer says of one usage: its lines, none of them where
- * SAP answered it with no line, or `snippets_absent` where SAP left it out.
+ * SAP answered it with no line, `snippets_absent` where SAP left it out, or
+ * `snippets_refused`, SAP's error, where its own read was refused.
  */
 function linesOf(
-  lines: UsageSnippets,
+  { lines, refused }: ReadLines,
   identifier: string,
-): Pick<WhereUsedReference, 'snippets' | 'snippets_absent'> {
+): Pick<
+  WhereUsedReference,
+  'snippets' | 'snippets_absent' | 'snippets_refused'
+> {
+  const refusal = refused.get(identifier);
+  if (refusal !== undefined) return { snippets_refused: refusal };
   const own = lines.get(identifier);
   return own === undefined ? { snippets_absent: true } : { snippets: [...own] };
 }

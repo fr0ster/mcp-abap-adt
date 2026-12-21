@@ -571,11 +571,12 @@ describe('in_object over several usages of one class', () => {
     assert.equal(text.includes('no_snippet_sent'), false, text);
   });
 
-  it('a refused second request is the call’s failure, and nothing is asked after it', async () => {
+  it('a refused second request is the error of its usage alone', async () => {
     const connection = recordingConnection([
       { data: references },
       { data: snippets },
       { data: 'refused', status: 500 },
+      { data: snippets },
     ]);
     declareSystemKind(connection, 'onprem');
     const result = await handleGetWhereUsed(
@@ -586,8 +587,11 @@ describe('in_object over several usages of one class', () => {
         in_object: multi,
       },
     );
-    assert.equal(result.isError, true);
-    assert.equal(snippetRequests(connection).length, 2);
+    assert.notEqual(result.isError, true);
+    assert.equal(snippetRequests(connection).length, 3);
+    const text = result.content[0]?.text ?? '';
+    assert.equal(text.split('# snippet_refused').length, 2, text);
+    assert.ok(text.includes('DATA m1a TYPE z.'), text);
   });
 
   describe('object_identifiers: the lines of usages already listed', () => {
@@ -723,6 +727,44 @@ describe('in_object over several usages of one class', () => {
       assert.equal(result.isError, true);
       assert.ok(text.includes('read where-used code lines'), text);
       assert.equal(connection.requests.length, 1);
+    });
+
+    it('a refused read of one usage by itself is that usage’s error; the others keep their lines', async () => {
+      const asked = async (detail: 'terse' | 'medium' | 'full') => {
+        const connection = recordingConnection([
+          { data: snippets, status: 200 },
+          { data: 'refused alone', status: 500 },
+          { data: snippets, status: 200 },
+        ]);
+        declareSystemKind(connection, 'onprem');
+        const result = await handleGetWhereUsed(
+          { connection, logger: undefined, batchAvailability: noBatch() },
+          { object_identifiers: ASKED, detail },
+        );
+        await checkedAnswer(TOOL_DEFINITION.outputSchema, result);
+        assert.notEqual(result.isError, true);
+        assert.equal(connection.requests.length, 3);
+        return result.content[0]?.text ?? '';
+      };
+      const { references } = JSON.parse(await asked('full'));
+      assert.deepStrictEqual(
+        references.map((each: object) => Object.keys(each)),
+        [
+          ['object_identifier', 'snippets'],
+          ['object_identifier', 'snippets_refused'],
+          ['object_identifier', 'snippets_absent'],
+        ],
+      );
+      const refusal = references[1].snippets_refused;
+      assert.ok(refusal.includes('500'), refusal);
+      const { lines } = JSON.parse(await asked('medium'));
+      assert.deepStrictEqual(lines[2], {
+        object_identifier: idOf('M3'),
+        snippets_refused: refusal,
+      });
+      const terse = await asked('terse');
+      assert.ok(terse.includes('# snippet_refused'), terse);
+      assert.ok(terse.includes('DATA m1a TYPE z.'), terse);
     });
 
     it('is refused beside every argument that means a list read, by the schema and by the handler; enable_all_types false is none', async () => {

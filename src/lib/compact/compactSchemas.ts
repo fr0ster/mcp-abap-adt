@@ -7,6 +7,7 @@ import {
   HEADINGS,
   SELECTIONS,
   SYMBOLS,
+  PARTS as TEXT_ELEMENTS_PARTS,
 } from '../../handlers/text_elements/textElementsShared';
 import { RUN_TARGET_OPTIONAL } from '../../handlers/unit_test/shared/runTarget';
 import {
@@ -81,6 +82,7 @@ import {
   COMPACT_METADATA_MEMBERS,
   COMPACT_SIZE_MEMBERS,
   COMPACT_URL_MEMBERS,
+  classIncludesOf,
   isEnhancementHost,
 } from './readParts';
 import { isSourceless, isSourcelessName, SOURCELESS } from './sourceless';
@@ -628,6 +630,13 @@ const GET_PROPERTIES = {
   message_class_name: MESSAGE_CLASS_NAME,
   msgno: MESSAGE_NUMBER,
   part: readPartSchema,
+  parts: z
+    .array(z.enum(TEXT_ELEMENTS_PARTS))
+    .min(1)
+    .optional()
+    .describe(
+      'The text elements parts to read (PROGRAM_TEXT_ELEMENTS, FUNCTION_GROUP_TEXT_ELEMENTS, CLASS_TEXT_ELEMENTS): symbols, selections, headings; a class has symbols only. Default: every part of the object.',
+    ),
   // The level of a read a changed full tool answers (compact parity): a
   // package's contents, an include's main programs, a transport's entries
   // and its own document, an object's structure. Leave omissions visible
@@ -668,7 +677,9 @@ const GET_PROPERTIES = {
   enhancement_name: z
     .string()
     .optional()
-    .describe('Name of the source-code plug-in implementation.'),
+    .describe(
+      'Name of the enhancement implementation: a source code plug-in (source, metadata) or a BAdI implementation (metadata).',
+    ),
   enhancement_spot: z
     .string()
     .optional()
@@ -903,7 +914,8 @@ export const COMPACT_READ_TAKES = takesOf<
   | 'background'
   | 'object_type'
   | keyof typeof GET_PROPERTIES
-  | keyof ReturnType<typeof enhancementFieldsOf>,
+  | keyof ReturnType<typeof enhancementFieldsOf>
+  | keyof ReturnType<typeof classIncludeFieldOf>,
   ReadMember
 >()({
   every: [
@@ -941,7 +953,7 @@ export const COMPACT_READ_TAKES = takesOf<
     DDL: ['ddl_name', 'version'],
     SERVICE_DEFINITION: ['service_definition_name', 'version'],
     SERVICE_BINDING: ['service_binding_name', 'response_format'],
-    CLASS: ['class_name', 'version', ...ENHANCEMENT_HOST_OPTIONS],
+    CLASS: ['class_name', 'include', 'version', ...ENHANCEMENT_HOST_OPTIONS],
     LOCAL_TEST_CLASS: ['class_name', 'version'],
     LOCAL_TYPES: ['class_name', 'version'],
     LOCAL_DEFINITIONS: ['class_name', 'version'],
@@ -970,13 +982,22 @@ export const COMPACT_READ_TAKES = takesOf<
     TABLE_SETTINGS: ['table_name', 'version'],
     MESSAGE_CLASS: ['message_class_name'],
     MESSAGE_CLASS_MESSAGE: ['message_class_name', 'msgno'],
-    PROGRAM_TEXT_ELEMENTS: ['program_name', 'version'],
-    FUNCTION_GROUP_TEXT_ELEMENTS: ['function_group_name', 'version'],
-    CLASS_TEXT_ELEMENTS: ['class_name', 'version'],
+    PROGRAM_TEXT_ELEMENTS: ['program_name', 'version', 'parts'],
+    FUNCTION_GROUP_TEXT_ELEMENTS: ['function_group_name', 'version', 'parts'],
+    CLASS_TEXT_ELEMENTS: ['class_name', 'version', 'parts'],
     ENHANCEMENT_IMPLEMENTATION: ['enhancement_name', 'version'],
     ENHANCEMENT_SPOT: ['enhancement_spot', 'version'],
   },
 });
+
+/** {@link COMPACT_READ_TAKES} where every include of a class is denied. */
+const WITHOUT_CLASS_INCLUDES = {
+  ...COMPACT_READ_TAKES,
+  members: {
+    ...COMPACT_READ_TAKES.members,
+    CLASS: ['class_name', 'version', ...ENHANCEMENT_HOST_OPTIONS],
+  },
+} as const;
 
 /** HandlerGet's texts that name more than one member. */
 function getTexts(left: Left) {
@@ -987,7 +1008,13 @@ function getTexts(left: Left) {
       : []),
   ];
   const runs = left.of<ReadMember>(['UNIT_TEST', 'CDS_UNIT_TEST']);
+  const texts = left.of<ReadMember>([
+    'PROGRAM_TEXT_ELEMENTS',
+    'FUNCTION_GROUP_TEXT_ELEMENTS',
+    'CLASS_TEXT_ELEMENTS',
+  ]);
   return {
+    parts: `The text elements parts to read (${texts.join(', ')}): symbols, selections, headings${texts.includes('CLASS_TEXT_ELEMENTS') ? '; a class has symbols only' : ''}. Default: every part of the object.`,
     function_group_name: `Function group name (${groupOf.join('; ')}).`,
     run_id: `Run id: ${runs.length > 0 ? `a unit test run (${runs.join(', ')}) or ` : ''}an activation run (parts activation_status, activation_results).`,
   };
@@ -1005,6 +1032,7 @@ function getParts<const M extends readonly ReadMember[]>(
     object_type: objectTypeOf(members),
     ...redescribed(GET_PROPERTIES, getTexts(left)),
     ...enhancementFieldsOf(members),
+    ...classIncludeFieldOf(members),
   } as const;
   const codeArgument =
     codes === undefined
@@ -1017,7 +1045,25 @@ function getParts<const M extends readonly ReadMember[]>(
   return {
     properties,
     codeArgument,
-    offeredProperties: offered(properties, COMPACT_READ_TAKES, members),
+    offeredProperties: offered(
+      properties,
+      classIncludesOf(members).length > 0
+        ? COMPACT_READ_TAKES
+        : WITHOUT_CLASS_INCLUDES,
+      members,
+    ),
+  };
+}
+
+/** The include of a class to read, among the ones `members` may read. */
+function classIncludeFieldOf(members: readonly ReadMember[]) {
+  return {
+    include: z
+      .enum(classIncludesOf(members))
+      .optional()
+      .describe(
+        'Include of a CLASS to read in place of its main source, with part source or size: definitions (local definitions), implementations (local types and implementations), macros, testclasses (local test classes). start_line and end_line then count in that include.',
+      ),
   };
 }
 

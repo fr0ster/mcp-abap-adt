@@ -91,6 +91,7 @@ import { NO_PROFILES, type ResourceProvider } from '../resources/providers.js';
 import {
   type ProviderView,
   providerViewOf,
+  rfcViewOf,
   type ViewTool,
   viewToolOf,
 } from '../resources/providerView.js';
@@ -111,6 +112,7 @@ import {
 } from '../scriptRuns/port.js';
 import type { IScriptTools } from '../scriptRuns/scriptTools.js';
 import { sessionScriptRuns } from '../scriptRuns/sessionRuns.js';
+import { temporaryObjectsServed } from '../scriptRuns/temporaryObjects.js';
 import { isScriptRunTool, startsScriptRun } from '../scriptRuns/tools.js';
 import type { LineMatchStrategy } from '../search-source/lineMatch.js';
 import type { SapAnswerStrategy } from '../search-source/readFailure.js';
@@ -422,8 +424,9 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
    * The MCP annotations of the tools this exporter registers
    * (`registerOnServer`): `readOnlyHint` lists the tools registered with
    * `readOnlyHint: true` — tool names, `Prefix*`, `*`; `[]` none. Absent:
-   * the run tools of the read-only script view (RunScripts design,
-   * "readOnlyHint"). A value pattern (`HandlerGet.CLASS`) makes the
+   * the tools tagged `[read-only]`, without those whose calls stand in an
+   * order, and the run tools of the read-only script view (RunScripts
+   * design, "readOnlyHint"). A value pattern (`HandlerGet.CLASS`) makes the
    * constructor throw. `createRegistry().registerAllTools(server)` applies
    * it too; a server hosting `createRegistry()` applies its own list when
    * it states one, otherwise its default — never the exporter's (it takes
@@ -628,6 +631,15 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
   systemType?: SapEnvironment;
 
   /**
+   * The connection type of the destination the exporter's paths serve
+   * (`http` or `rfc`), as the embedder states it: a library script that
+   * needs RFC (`@rfc`) is listed only on `rfc`, with its modules on the
+   * script-run owner's allow list (`rfcModules`). Absent: such a script is
+   * not listed; a run's `mcp.rfcCall` reads its own connection either way.
+   */
+  connectionType?: 'http' | 'rfc' | undefined;
+
+  /**
    * Asks the connection's system for the responsible person and master
    * system before each wrapped handler runs, once per connection: an
    * answer naming the user is the information. A credential failure (a
@@ -677,6 +689,17 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
    * Absent: no script tool.
    */
   scriptRuns?: HandlerExporterScriptRuns | undefined;
+  /**
+   * Whether a script run may create temporary objects
+   * (`--allow-temporary-objects`): a class in the local package under the
+   * server's prefix, and change, activate, run and delete only the classes
+   * that run created; what it leaves is deleted by its cleanup. Never on
+   * ABAP Cloud (`systemType` `cloud`), which has no local package. It
+   * reaches script runs alone: the model's calls stay as the registered
+   * groups give them, and only the class tools those groups serve can be
+   * called. Default `false`.
+   */
+  allowTemporaryObjects?: boolean | undefined;
   /**
    * Read-only resources served beside the store (spec §1): each provider's
    * entries are listed by `ListResources` after the store's, a URI under
@@ -755,6 +778,9 @@ export class HandlerExporter {
   private readonly systemContextResolver: SystemContextResolver | null;
   private readonly systemContextRules: SystemContextRules | null;
   private readonly systemType: SapEnvironment | undefined;
+  /** Whether a script run may create temporary objects (`allowTemporaryObjects`). */
+  private readonly allowTemporaryObjects: boolean;
+  private readonly connectionType: 'http' | 'rfc' | undefined;
   private readonly sapAnswerStrategy: SapAnswerStrategy | undefined;
   private readonly lineMatchStrategy: LineMatchStrategy | undefined;
   private readonly codeAnalyzer: CodeAnalyzerFactory | undefined;
@@ -811,6 +837,8 @@ export class HandlerExporter {
         : requestsInFlightOf(options.requestsInFlight, 'requestsInFlight');
     this.sqlLineBreak = options?.sqlLineBreak;
     this.systemType = options?.systemType;
+    this.allowTemporaryObjects = options?.allowTemporaryObjects === true;
+    this.connectionType = options?.connectionType;
     this.systemContextResolver = options?.systemContextResolver ?? null;
     this.systemContextRules = options?.systemContextRules ?? null;
     this.access =
@@ -1142,6 +1170,7 @@ export class HandlerExporter {
       // The kind this exporter states (`systemType`); none stated, none.
       systemKind: variant,
       codeRuns: statedCodeRuns(this.systemType),
+      rfc: rfcViewOf(this.connectionType, owner?.rfcModules),
     });
   }
 
@@ -1333,13 +1362,22 @@ export class HandlerExporter {
       () =>
         guideToolsGroup(
           { connection: noConnection, logger: this.logger },
-          this.resourceProviders.flatMap(
-            (provider) => provider.guidePages?.(view) ?? [],
-          ),
-          this.resourceProviders.flatMap(
-            (provider) => provider.toolCards?.(view) ?? [],
-          ),
-          resources.backing?.kinds.includes('guide') === true,
+          {
+            pages: this.resourceProviders.flatMap(
+              (provider) => provider.guidePages?.(view) ?? [],
+            ),
+            cards: this.resourceProviders.flatMap(
+              (provider) => provider.toolCards?.(view) ?? [],
+            ),
+            scripts: this.resourceProviders.flatMap(
+              (provider) => provider.scriptInterfaces?.(view) ?? [],
+            ),
+            view,
+            own: {
+              guides: resources.backing?.kinds.includes('guide') === true,
+              scripts: resources.backing?.kinds.includes('script') === true,
+            },
+          },
         ),
     );
     if (group === undefined) return [];
@@ -1559,6 +1597,10 @@ export class HandlerExporter {
               strategies: this.strategies(),
               systemType: this.systemType,
             },
+            temporaryObjects: temporaryObjectsServed(
+              this.allowTemporaryObjects,
+              this.systemType,
+            ),
             // A sub-run's saved script, where the script view reads
             // resources: under the session this run is started in.
             ...(resources !== undefined &&

@@ -16,6 +16,10 @@
  *                                       where it sends one; `[tool]` marks
  *                                       one it calls only where served)
  *  * @runs <group>/<name>               (one per library script it runs)
+ *  * @rfc <MODULE>                     (one per function module it calls with
+ *                                       mcp.rfcCall; `[MODULE]` marks one it
+ *                                       calls only where allowed, with
+ *                                       another path elsewhere)
  *  * @kind onprem|cloud                 (listed on that system kind only)
  *  * @set core|compact
  *  * @group <group>
@@ -24,6 +28,8 @@
  */
 import {
   type AbapSystemKind,
+  declaredRfcModules,
+  isRfcModuleName,
   parseScriptHeader,
   type ScriptHeader,
 } from '@mcp-abap-adt/lib/embeddable';
@@ -50,6 +56,17 @@ export interface LibraryHeader {
   readonly callsWhenServed: readonly string[];
   /** The library scripts it runs by their URI, each `<group>/<name>`. */
   readonly runs: readonly string[];
+  /**
+   * The function modules it calls with `mcp.rfcCall` and cannot do without
+   * (`@rfc <MODULE>`): it is listed only on an RFC destination whose allow
+   * list holds every one.
+   */
+  readonly rfc: readonly string[];
+  /**
+   * Written `[MODULE]`: a function module it calls only where allowed, and
+   * does without elsewhere; the catalog does not hide the script for it.
+   */
+  readonly rfcWhenAllowed: readonly string[];
   /** The one system kind the script is listed on; absent, any. */
   readonly kind?: AbapSystemKind;
   readonly set: 'core' | 'compact';
@@ -123,6 +140,13 @@ export function parseHeader(
   if (calls.length === 0 || badCall) problems.push('@calls is missing');
   if (callTooLong) problems.push('@calls takes a tool and at most one value');
   if (badRun) problems.push('@runs names <group>/<name>');
+  const rfc = declaredRfcModules(script);
+  const emptyRfc = script.tags.some(
+    (tag) => tag.name === 'rfc' && tag.text === '',
+  );
+  if (emptyRfc || ![...rfc.required, ...rfc.optional].every(isRfcModuleName)) {
+    problems.push('@rfc names one function module, or [one] where optional');
+  }
   const kindText = first('kind');
   const kind =
     kindText === 'onprem' || kindText === 'cloud' ? kindText : undefined;
@@ -140,6 +164,8 @@ export function parseHeader(
     calls,
     callsWhenServed,
     runs,
+    rfc: rfc.required,
+    rfcWhenAllowed: rfc.optional,
     ...(kind === undefined ? {} : { kind }),
     set,
     group,

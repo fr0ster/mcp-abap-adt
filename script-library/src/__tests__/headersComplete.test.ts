@@ -29,6 +29,7 @@ describe('the shipped scripts’ headers', () => {
         [
           'call-graph',
           'classes',
+          'code-facts',
           'corpus',
           'dependency-graph',
           'development',
@@ -36,6 +37,7 @@ describe('the shipped scripts’ headers', () => {
           'excerpt',
           'explain-development',
           'impact',
+          'write-specification',
         ],
         set,
       );

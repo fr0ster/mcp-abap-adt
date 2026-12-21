@@ -1,8 +1,15 @@
-Scripts that do what no tool of this server does: each
-creates a temporary class in `$TMP` (or the package given) implementing `if_oo_adt_classrun`, runs
-it, takes its result from the console output, and deletes it at the end, also when a step failed —
-an error then says whether the class was deleted, and names it when it was not. The class runs as
-your user, so these scripts need the class write and run tools.
+Scripts that read what ADT does not serve. Each takes the existing ways first: the SQL read where
+the server serves it (`--enable-data-tools`), and, where a function module is all it takes, a call of
+it over the run's RFC destination where the operator's allow list holds it (`mcp.rfc` tells; the
+module is named under each script). Where those do not reach, it creates a temporary class
+implementing `if_oo_adt_classrun`, runs it, takes its result from the console output, and deletes it
+at the end, also when a step failed — an error then says whether the class was deleted, and names
+it when it was not. The class is created only where the server was started with
+`--allow-temporary-objects`, in the package and under the name the server gives
+(`mcp.temporaryObjects`); the server refuses any other, and deletes in the run's cleanup a class a
+stopped run left. Without the permission, and without another way, a script says what it lacks —
+the parameter or the module — and creates nothing. ABAP Cloud has no local package, so there is no
+temporary class there, and these scripts are not listed there.
 
 Each stores its result unit by unit — one job, one log, one document, one object, one request, one
 text, one version list or code read — each a resource of this session (JSON), so a broad read is
@@ -25,12 +32,12 @@ Each script's args, with their types, and what it returns are in its block below
 ## read-class-enhancement
 
 Answers: the code of a class enhancement (an enhancement implementation of a class: its pre-,
-post- and overwrite methods, its added attributes and methods), which no tool reads. Use it when
+post- and overwrite methods, its added attributes and methods), which ADT does not serve. Use it when
 an analysis needs that code; `development` and `corpus` list such an enhancement as a gap
 `enhancement_unread`.
 
 It is the worked example of the helper-class workaround: it creates a temporary class
-(`ZCL_TMP_RCE_<8 hex digits>`, in `$TMP` by default) implementing `if_oo_adt_classrun`, whose
+(the server's prefix, `RCE_` and 8 hex digits) implementing `if_oo_adt_classrun`, whose
 `main` finds every include of each enhancement — in `TRDIR`, the include named after it, padded
 with `=` to 30 characters and followed by `E`, and every include whose name continues it: `EIMP`
 (the method bodies), `EM001`, `EM002`, … (one per enhanced method) — reads each with
@@ -43,9 +50,6 @@ class was deleted, and names it when it was not. The class runs as your user.
   `ENHHEADER`, tool `CLASENH`) are found — by SQL where the SQL read is served (`GetSqlQuery`,
   compact `HandlerGetData`), which creates no class when there is none; else by the same `SELECT`
   inside the helper class — and each is read whole.
-- **`package`** (optional): where the class is created; `$TMP` by default. A cloud system has no
-  `$TMP`: give your own package (and `READ REPORT` is not released there).
-- **`transport`** (optional): the transport request for a package that is not local.
 - Example: `{ enhancement: 'ZMY_CLASS_ENHANCEMENT' }`, or `{ class: 'ZCL_MY_CLASS' }`.
 
 It returns `{ class?, found_by?, enhancements, absent?, note?, includes, class_name?, deleted?,
@@ -63,8 +67,10 @@ for a program include or an enhancement implementation, one version's code, and 
 or a domain, one version's definition as text. Use it when the version tools refuse the object type
 or list versions whose content SAP refuses (a data element's or a domain's).
 
-No tool runs a function module, so all of it runs inside a temporary class
-(`ZCL_TMP_RVH_<8 hex digits>`, in `$TMP` by default) implementing `if_oo_adt_classrun`: it creates
+The version directory (`VRSD`) is read with the SQL read where it is served, and one version of a
+program include over RFC with `SVRS_GET_VERSION_REPS_40` where allowed: then no class is created
+(route `sql` or `sql+rfc`). Everything else runs inside a temporary class
+(the server's prefix, `RVH_` and 8 hex digits) implementing `if_oo_adt_classrun`: it creates
 the class, activates it, runs it, takes the result from its console output, and deletes the class
 at the end, also when a step failed — an error then says whether the class was deleted, and names
 it when it was not. The class runs as your user. Its `main`:
@@ -97,13 +103,11 @@ it when it was not. The class runs as your user. Its `main`:
   `REPS` program or include source. `DTEL`, `DOMA`, `VIEW`, `TABL` and `MSAG` are taken for theirs.
 - **`version`** (optional): read that version too (`0` or `'active'`: the active one): its code for
   `REPS` and `ENHO`, its definition for `DTED` and `DOMD`; refused for any other type.
-- **`package`**, **`transport`** (optional): where the helper class is created, as for
-  `read-class-enhancement`.
 - Example: `{ name: 'ZMY_CLASS_ENHANCEMENT', type: 'ENHO', version: 1 }`, or
   `{ name: 'ZMY_DOMAIN', type: 'DOMA', version: 'active' }`.
 
-It returns `{ name, type, versions, note?, code?, enhancement?, definition?, class_name, deleted,
-delete_failed? }`:
+It returns `{ name, type, versions, note?, code?, enhancement?, definition?, route, class_name?,
+deleted?, delete_failed? }` (`route` `sql`, `sql+rfc` or `helper-class`):
 
 - `versions`: each version's number, request, author, date and time. Where the version directory lists
   none, it is an empty list and a `note` that says so, not an error; a `version` asked for is read also
@@ -133,12 +137,12 @@ delete_failed? }`:
 ## read-documentation
 
 Answers: object documentation and message long texts — SE61 documents such as a data element's, a
-function module's or a class's documentation, and a message's long text — which no tool reads. Each
+function module's or a class's documentation, and a message's long text — which ADT does not serve. Each
 document's newest active version, line by line in SAP's ITF.
 
 With the SQL read served (the data tools on), it reads the document tables (`DOKHL` for the versions
 and their state, `DOKTL` for the lines; both reads side by side) and creates nothing. Without it, it
-calls `DOCU_GET` for each document inside a temporary class (`ZCL_TMP_RDO_<8 hex digits>`, in `$TMP`
+calls `DOCU_GET` for each document inside a temporary class (the server's prefix, `RDO_` and 8 hex digits
 by default), runs it and deletes it at the end, also when a step failed. Either way the version is
 the newest active one (state `A` or `O`), as `DOCU_GET` picks it; a document with no active version
 is answered `missing`.
@@ -152,7 +156,6 @@ is answered `missing`.
 - **`messages`** (optional): message long texts, each `{ class, number, language? }`; read as the
   document `NA` `<class><number>`.
 - **`language`** (optional): the one-letter SAP language key of every document that names none.
-- **`package`**, **`transport`** (optional): where the helper class is created, when one is needed.
 - Example: `{ language: 'E', documents: [{ id: 'DE', object: 'ZMY_DATA_ELEMENT' }], messages: [{ class: 'ZMY_MESSAGES', number: 1 }] }`.
 
 It returns `{ documents, route, class_name?, deleted?, delete_failed?, incomplete? }`: each document
@@ -165,11 +168,12 @@ then). `route` is `sql` or `helper-class`.
 
 ## read-job-logs
 
-Answers: background jobs (SM37) and their job logs, which no tool reads.
+Answers: background jobs (SM37) and their job logs, which ADT does not serve.
 
 The jobs come from the job table `TBTCO` — with the SQL read where it is served (no class is created
 when no job matches), else selected by the helper class itself. Each job's log is read with
-`BP_JOBLOG_READ` inside a temporary class (`ZCL_TMP_RJL_<8 hex digits>`, in `$TMP` by default), run
+`BAPI_XBP_JOB_JOBLOG_READ` over RFC where allowed (route `sql+rfc`, no class), else with
+`BP_JOBLOG_READ` inside a temporary class (the server's prefix, `RJL_` and 8 hex digits), run
 once for all the jobs and deleted at the end, also when a step failed.
 
 - **`jobs`** (optional): each `{ name, count }`, as SM37 shows them.
@@ -179,7 +183,6 @@ once for all the jobs and deleted at the end, also when a step failed.
 - **`user`** (optional): the user who scheduled the job.
 - **`status`** (optional): the status letters to keep: `P` scheduled, `S` released, `Y` ready, `R`
   active, `F` finished, `A` cancelled.
-- **`package`**, **`transport`** (optional): where the helper class is created.
 - Example: `{ name: 'Z_NIGHTLY*', from: '2026-12-01', status: 'A' }`.
 
 It returns `{ jobs, route, class_name?, deleted?, delete_failed?, incomplete? }`: each job `{ name, count, status, started?,
@@ -189,12 +192,13 @@ there is `{ name, count, missing }`.
 
 ## read-application-logs
 
-Answers: application logs (SLG1), which no tool reads — their messages are stored compressed.
+Answers: application logs (SLG1), which ADT does not serve — their messages are stored compressed.
 
 The headers come from the log table `BALHDR` — with the SQL read where it is served (no class is
 created when no log matches), else selected by the helper class itself. All their messages are read
-with one call of `BAPI_APPLICATIONLOG_GETDETAIL` for the whole list, inside a temporary class
-(`ZCL_TMP_RAL_<8 hex digits>`, in `$TMP` by default), deleted at the end, also when a step failed. A
+with one call of `BAPI_APPLICATIONLOG_GETDETAIL` for the whole list — over RFC where allowed (route
+`sql+rfc`, no class; a message the BAPI answers without text keeps its `variables`), else inside a temporary class
+(the server's prefix, `RAL_` and 8 hex digits), deleted at the end, also when a step failed. A
 message whose text the BAPI leaves empty is built from its class, number and variables.
 
 - **`lognumbers`** (optional): the log numbers (leading zeros may be left out).
@@ -204,7 +208,6 @@ message whose text the BAPI leaves empty is built from its class, number and var
 - **`from`**, **`to`** (optional): the log dates, `YYYY-MM-DD`.
 - **`user`** (optional): the user who wrote the log.
 - **`language`** (optional): the one-letter SAP language key of the message texts.
-- **`package`**, **`transport`** (optional): where the helper class is created.
 - Example: `{ object: 'ZMY_OBJECT', from: '2026-12-14' }`.
 
 It returns `{ logs, route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }`: each log `{ number, object, subobject,
@@ -222,13 +225,12 @@ fixed values — added to that list.
 The field list comes from `GetDdicFields` (compact: `HandlerGet` part `fields`) where it is served,
 one read per object side by side with the helper class. The rest comes from `DDIF_FIELDINFO_GET`
 with `DO_NOT_WRITE = 'X'` (so it writes nothing), a field's fixed values from a second call for that
-field, inside a temporary class (`ZCL_TMP_RFD_<8 hex digits>`, in `$TMP` by default), deleted at the
+field, inside a temporary class (the server's prefix, `RFD_` and 8 hex digits), deleted at the
 end, also when a step failed. An object whose list is not read gets the catalog's own facts, and one
 whose catalog SAP refuses keeps its list; `unread` names the half that is not there, and why.
 
 - **`objects`**: the tables, structures or database views.
 - **`language`** (optional): the one-letter SAP language key of the labels and fixed value texts.
-- **`package`**, **`transport`** (optional): where the helper class is created.
 - Example: `{ objects: ['ZMY_TABLE', 'ZMY_STRUCTURE'] }`.
 
 It returns `{ objects, class_name, deleted, delete_failed? }`: each object `{ name, object_type?,
@@ -241,15 +243,14 @@ or `fixed_values_unread` with the reason they were not read); or `{ name, missin
 ## read-transport-keys
 
 Answers: the table keys of transport requests (`E071K`) — which entries of a table, a view or a
-customizing object a request carries — which no tool reads: the transport tools name such an entry,
+customizing object a request carries — which ADT does not serve: the transport tools name such an entry,
 never its keys. A request is read with its tasks.
 
 With the SQL read served it reads the request tables (`E070`, `E071K`; both reads side by side) and
 creates nothing. Without it, the same two SELECTs run inside a temporary class
-(`ZCL_TMP_RTK_<8 hex digits>`, in `$TMP` by default), deleted at the end, also when a step failed.
+(the server's prefix, `RTK_` and 8 hex digits), deleted at the end, also when a step failed.
 
 - **`requests`**: the transport requests or tasks.
-- **`package`**, **`transport`** (optional): where the helper class is created, when one is needed.
 - Example: `{ requests: ['<request>'] }`.
 
 It returns `{ requests, route, class_name?, deleted?, delete_failed?, incomplete? }`: each request as
@@ -262,10 +263,11 @@ each key `{ task?, pgmid, object, name, master_type, master_name, view?, functio
 ## read-sapscript-texts
 
 Answers: SAPscript texts — standard texts (SO10) and the long texts of documents and master data —
-which no tool reads: their lines are stored compressed.
+which ADT does not serve: their lines are stored compressed.
 
-Each text is read with `READ_TEXT`, its header too, inside a temporary class
-(`ZCL_TMP_RST_<8 hex digits>`, in `$TMP` by default), deleted at the end, also when a step failed. A
+Each text's lines are read with `RFC_READ_TEXT` over RFC where allowed (route `rfc` or `sql+rfc`,
+no class; no title or change then), else with `READ_TEXT`, its header too, inside a temporary class
+(the server's prefix, `RST_` and 8 hex digits), deleted at the end, also when a step failed. A
 text named with a `*` pattern, or without its language, is first looked up in the text headers
 (`STXH`) with the SQL read where it is served (no class is created when none matches), else by the
 helper class itself.
@@ -273,7 +275,6 @@ helper class itself.
 - **`texts`**: each `{ object, name, id, language? }` — the text object (`TEXT` for a standard
   text), the text name (a `*` pattern finds every matching one; a `_` or a `%` in it is itself), the text ID (`ST` for a standard
   text) and a one-letter SAP language key (absent: every language).
-- **`package`**, **`transport`** (optional): where the helper class is created.
 - Example: `{ texts: [{ object: 'TEXT', name: 'ZMY_TEXT*', id: 'ST', language: 'E' }] }`.
 
 It returns `{ texts, route, class_name?, deleted?, delete_failed?, incomplete? }`: each text `{ object, name, id, language,

@@ -397,5 +397,6 @@ export const CORE_GROUP_TOOLS: Readonly<Record<ToolGroup, readonly string[]>> =
       'FindGuide',
       'ReadGuide',
       'FindTool',
+      'FindScript',
     ],
   };

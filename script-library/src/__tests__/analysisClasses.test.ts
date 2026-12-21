@@ -35,6 +35,7 @@ import {
   ServedClass,
 } from './fixtures/analysisClasses';
 import type { FixtureServer } from './fixtures/analysisCorpus';
+import { bareText } from './fixtures/storedCode';
 import { overlapOnDistinctKeys, runScript } from './quickjsRun';
 
 const SETS = ['core', 'compact'] as const;
@@ -70,18 +71,22 @@ function stringOf(value: JsonValue | undefined): string {
   return String(value);
 }
 
+/** A code resource's code alone, any other text as it is. */
+const codeOrText = (text: string): string =>
+  text.startsWith('## ') ? bareText(text) : text;
+
 /** The text of the resource the server holds described `description`. */
 function described(server: FixtureServer, description: string): string {
   const found = server.described(description);
   assert.ok(found !== undefined, `a resource described ${description}`);
-  return found.text;
+  return codeOrText(found.text);
 }
 
 /** The text the server holds at `uri`. */
 function held(server: ClassesServer, uri: string): string {
   const stored = server.resources.get(uri);
   assert.ok(stored !== undefined, `${uri} is written`);
-  return stored.text;
+  return codeOrText(stored.text);
 }
 
 /** Lines `from`..`to` (1-based, inclusive) of a fixture text. */
@@ -243,6 +248,40 @@ for (const set of SETS) {
         described(server, 'INTF ZIF_FIX_ORDER / definition: full code'),
         ORDER_INTERFACE.join('\n'),
       );
+    });
+
+    it('stores each line behind its number in its include, the include named at each change', async () => {
+      const server = new ClassesServer();
+      await classesOf(set, server);
+      const stored = (name: string) => server.described(name)?.text.split('\n');
+      const numbered = (text: readonly string[], from: number, to: number) =>
+        text.slice(from - 1, to).map((line, at) => `${from + at}: ${line}`);
+      assert.deepEqual(stored('CLAS ZCL_FIX_ORDER / method PLACE: full code'), [
+        '## ZCL_FIX_ORDER',
+        ...numbered(ORDER_MAIN, 41, 45),
+      ]);
+      assert.deepEqual(
+        stored('CLAS ZCL_FIX_ORDER / local class LCL_COUNTER: full code'),
+        [
+          '## ZCL_FIX_ORDER (definitions)',
+          ...numbered(ORDER_DEFINITIONS, 2, 5),
+          '## ZCL_FIX_ORDER (implementations)',
+          ...numbered(ORDER_IMPLEMENTATIONS, 1, 5),
+        ],
+      );
+      // Two pieces of one include: no second name, the numbers go on.
+      assert.deepEqual(
+        stored('CLAS ZCL_FIX_ORDER / test class LTD_STORE: full code'),
+        [
+          '## ZCL_FIX_ORDER (testclasses)',
+          ...numbered(ORDER_TESTCLASSES, 4, 7),
+          ...numbered(ORDER_TESTCLASSES, 9, 12),
+        ],
+      );
+      assert.deepEqual(stored('INTF ZIF_FIX_ORDER / definition: full code'), [
+        '## ZIF_FIX_ORDER',
+        ...numbered(ORDER_INTERFACE, 1, ORDER_INTERFACE.length),
+      ]);
     });
 
     it('states in the overview each declaration with its visibility, level and line, and the URI of each code', async () => {
@@ -546,6 +585,20 @@ for (const set of SETS) {
           '— its code was not read (see gaps)',
         ),
       );
+    });
+
+    it('a line break at the end of a source is no line of it', async () => {
+      const texts = async (macros: readonly string[]) => {
+        const server = new ClassesServer({ ZCL_FIX_ORDER: { macros } });
+        await classesOf(set, server);
+        return [...server.resources.values()].map((each) => each.text);
+      };
+      const macros = [
+        'DEFINE log_line.',
+        '  WRITE / &1.',
+        'END-OF-DEFINITION.',
+      ];
+      assert.deepEqual(await texts([...macros, '']), await texts(macros));
     });
 
     it('a unit the source read ends in keeps the lines that came, at their places; the rest is the gap', async () => {

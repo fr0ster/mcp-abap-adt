@@ -60,7 +60,7 @@ import {
 } from '../../../lib/detail';
 import type { HandlerContext } from '../../../lib/handlers/interfaces';
 import { READ_VERSION_FIELD } from '../../../lib/handlers/readVersion';
-import { codeAnalyzerOf } from '../../../lib/sourceParts/codeAnalyzer';
+import { onceAnalyzerOf } from '../../../lib/sourceParts/codeAnalyzer';
 import { legacyRefusal } from '../../../lib/sourceParts/legacy';
 import {
   filterRefusal,
@@ -90,6 +90,7 @@ import {
 } from '../../../lib/structuredAnswers';
 import { return_error } from '../../../lib/utils';
 import { byVariant } from '../../../lib/variantDefinition';
+import { sourcesOfElements } from '../../source/readonly/handleGetSourcePart';
 
 /** The kinds SAP serves an outline for, per variant (measured). */
 export const OUTLINE_TYPES = {
@@ -445,9 +446,9 @@ async function outlineView(
 ) {
   const ctx = { tool: 'GetObjectOutline', detail: 'terse' } as const;
   try {
-    const analyzer = codeAnalyzerOf(context);
+    const once = onceAnalyzerOf(context);
     const object = { type: objectType, name: objectName };
-    const outline = await analyzer.outline(object, { version });
+    const outline = await once.analyzer.outline(object, { version });
     if (outline.kind !== 'ok')
       return structuredLocatedFailure(
         outline,
@@ -462,12 +463,13 @@ async function outlineView(
     if (view === 'index')
       return outlineIndexAnswer(object, version, outline.value, args, head);
     return await outlineViewAnswer(
-      analyzer,
+      once,
       object,
       outline.value,
       { ...args, view },
       version,
       head,
+      sourcesOfElements,
     );
   } catch (thrown) {
     return answerThrown(thrown, ctx);
@@ -508,7 +510,8 @@ async function readObjectOutlineAnswer(
     args.view !== undefined ||
     args.element_types !== undefined ||
     args.element_name !== undefined ||
-    args.parent !== undefined
+    args.parent !== undefined ||
+    args.source_of !== undefined
   ) {
     const refused = legacyRefusal(context) ?? filterRefusal(args);
     if (refused !== undefined) return refused;

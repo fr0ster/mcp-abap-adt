@@ -73,9 +73,10 @@ export const packageRead = (call: Call): boolean =>
     arg(call, 'object_type') === 'PACKAGE' &&
     arg(call, 'part') === 'metadata');
 
-/** Whether `call` reads a transport's objects (the requests' branch). */
+/** Whether `call` reads a transport: its objects (the requests' branch), or what it is (a mark's). */
 export const transportRead = (call: Call): boolean =>
   call.name === 'ReadTransportObjects' ||
+  call.name === 'GetTransport' ||
   (call.name === 'HandlerGet' && arg(call, 'object_type') === 'TRANSPORT');
 
 /** Whether `call` works out a development: its package's search, a package's facts, a request. */
@@ -83,6 +84,7 @@ export const developmentRead = (call: Call): boolean =>
   packageRead(call) ||
   transportRead(call) ||
   call.name === 'GetObjectVersions' ||
+  call.name === 'HandlerVersionHistory' ||
   call.name === 'DescribeByList' ||
   call.name === 'SearchObject' ||
   (call.name === 'HandlerSystem' && arg(call, 'action') === 'search_object');
@@ -101,12 +103,6 @@ export const whereUsedFor =
     JSON.stringify(
       listOf(arg(call, 'objects')).map((each) => objectOf(each).object_name),
     ) === JSON.stringify(names);
-
-/** Whether `call` is the SQL read of `table`. */
-export const sqlOf =
-  (table: string) =>
-  (call: Call): boolean =>
-    String(arg(call, 'sql_query') ?? '').includes(`FROM ${table} `);
 
 /** Whether `call` reads a modified standard include's source. */
 export const modifiedRead = (call: Call): boolean =>
@@ -156,12 +152,9 @@ export async function sameAsOneKey(
   set: SetName,
   name: string,
   args: JsonObject,
-  sql: boolean,
 ): Promise<void> {
   const many = new FixtureServer();
   const one = new FixtureServer();
-  many.sql = sql;
-  one.sql = sql;
   const wide = await ran(set, name, args, 16, many);
   const narrow = await ran(set, name, args, 1, one);
   assert.ok(narrow.server.calls.every((call) => call.session === 0));

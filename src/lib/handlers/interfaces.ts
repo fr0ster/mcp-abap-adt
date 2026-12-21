@@ -64,9 +64,9 @@ export interface ToolDefinition<S extends z.ZodObject = z.ZodObject> {
   listing?: ToolListing;
   /**
    * Registered with `annotations: { readOnlyHint: true }` where no
-   * read-only-hint list is configured (`readOnlyHintOf`): set only where
-   * the hint is true on the ABAP system — the run tools of the read-only
-   * sets, whose scripts reach only read tools.
+   * read-only-hint list is configured, whatever the description's tag
+   * (`readOnlyHintOf`): set only where the hint is true on the ABAP system —
+   * the run tools of the read-only sets, whose scripts reach only read tools.
    */
   readOnlyHint?: true;
 }
@@ -142,6 +142,13 @@ export interface HandlerEntry<R extends ToolResultLike = ToolResultLike> {
    * with nothing sent when the run ends.
    */
   readonly scriptBatch?: true;
+  /**
+   * A class writing tool the permission `--allow-temporary-objects` added
+   * to a set `ro` for scripts alone: a script's call of it is admitted only
+   * under the temporary objects' rule (`RunTemporaryObjects`); the model
+   * never sees it.
+   */
+  readonly temporaryObject?: true;
   /**
    * The lock handle the call would be sent under, read from its arguments
    * as the SDK parsed them; `undefined` when it is sent under none. The

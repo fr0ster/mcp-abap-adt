@@ -235,8 +235,8 @@ export interface ResourceProvider {
   toolCards?(view: ProviderView): readonly ToolCard[];
   /**
    * The scripts this provider serves in `view` to be run by their URI,
-   * each with its group and typed header: the run tools' descriptions list
-   * them (`librarySection`), in this order.
+   * each with its group and typed header: `FindScript` lists them, in this
+   * order, and the run tools' descriptions name it (`librarySection`).
    */
   scriptInterfaces?(view: ProviderView): readonly LibraryScriptInterface[];
   /** The prompts this provider offers in `kit.view`, after lib's operation prompts. */

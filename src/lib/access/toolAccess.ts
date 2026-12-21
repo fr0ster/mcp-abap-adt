@@ -92,6 +92,7 @@ export const SCRIPT_MODEL_CEILING: ReadonlySet<string> = new Set([
   'FindGuide',
   'ReadGuide',
   'FindTool',
+  'FindScript',
 ]);
 
 /**

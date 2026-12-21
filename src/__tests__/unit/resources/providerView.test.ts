@@ -276,7 +276,7 @@ describe('the provider view', () => {
   it('states the session keys and the nesting depth only where script runs are served', async () => {
     const served = await viewOf(fullToolSet, { owner: { parallelCalls: 5 } });
     assert.equal(served.sessionKeys, 5);
-    assert.equal(served.nestingDepth, 1);
+    assert.equal(served.nestingDepth, 3);
     const none = await viewOf(fullToolSet);
     assert.equal(none.sessionKeys, undefined);
     assert.equal(none.nestingDepth, undefined);

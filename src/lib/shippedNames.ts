@@ -46,6 +46,7 @@ export const SHIPPED_PROMPT_NAMES: readonly string[] = [
   'workaround-class-enhancement',
   'analysis-explain-development-script',
   'analysis-examine-change-script',
+  'analysis-write-specification-script',
   'support-script-generation-script',
   'workaround-logs-script',
   'workaround-texts-script',
@@ -58,6 +59,7 @@ export const SHIPPED_PROMPT_NAMES: readonly string[] = [
   'analysis-development',
   'analysis-call-graph',
   'analysis-dependency-graph',
+  'analysis-code-facts',
   'analysis-excerpt',
   'analysis-classes',
 ];

@@ -205,12 +205,14 @@ function ruleWords(
 
 /**
  * One entry's arguments and connection, in words — `''` for an entry that
- * admits every call (the eligibility page renders the table with it).
+ * admits every call (the eligibility page renders the table with it); an
+ * entry's own `words` in place of its rules where it gives them.
  */
 export function entryWords(entry: BatchEntry, fields?: ToolFields): string {
-  const rules = (entry.when ?? []).flatMap((rule) =>
-    ruleWords(entry, rule, fields),
-  );
+  const rules =
+    entry.words === undefined
+      ? (entry.when ?? []).flatMap((rule) => ruleWords(entry, rule, fields))
+      : [entry.words];
   if (entry.connection === 'http') rules.push('the connection is HTTP');
   return rules.join(' and ');
 }

@@ -16,6 +16,9 @@
  *   `conformance/abap-cloud/ENHO-XHH--enh_copy_test_03--03-metadata.body.xml`).
  *   The tool stays served there, and that answer is the tool's (the owner's
  *   decision, 2026-11-29);
+ * - on premise, the metadata of that plugin and of the first BAdI
+ *   implementation (`ENHO/XHB`) the search finds, by name alone on both sets;
+ *   on the cloud, SAP's refusal of the plugin's;
  * - compact `HandlerGet` beside each: the spot and the plugin by name;
  * - the bindings (`part: "enhancements"`) of a program, an include, a class,
  *   a function group and a function module (by its include), against `GetEnhancements` of the same object: the
@@ -271,6 +274,7 @@ const noHost = (type: SearchedType) =>
 const names: {
   spot?: string;
   plugin?: string;
+  badi?: string;
   plugins?: readonly string[];
   source?: unknown;
 } = {};
@@ -320,6 +324,14 @@ liveSuite(['onprem'], 'Source code plugin reads', () => {
     names.plugins = plugins;
   });
 
+  it('the search finds a BAdI implementation', async () => {
+    const [badi] = await found('ENHO', 'ENHO/XHB');
+    if (badi === undefined) {
+      throw new Error('the search found no BAdI implementation');
+    }
+    names.badi = badi;
+  });
+
   describe('through the server', () => {
     throughServer();
 
@@ -330,6 +342,7 @@ liveSuite(['onprem'], 'Source code plugin reads', () => {
       const read = await liveCall('GetEnhancementImpl', {
         enhancement_spot: 'enhoxhh',
         enhancement_name: plugin,
+        part: 'source',
       });
       const payload = payloadOf(succeeded('GetEnhancementImpl', read));
       assert.equal(member(payload, 'enhancement_name'), plugin);
@@ -350,6 +363,59 @@ liveSuite(['onprem'], 'Source code plugin reads', () => {
       const payload = payloadOf(succeeded('HandlerGet plugin', read));
       assert.equal(member(payload, 'enhancement_name'), plugin);
       assert.equal(member(payload, 'source_code'), source);
+    });
+
+    it('GetEnhancementImpl and HandlerGet read the metadata of the plugin', async () => {
+      const { plugin } = names;
+      if (plugin === undefined)
+        throw new Error('no source code plugin was found');
+      const core = await liveCall('GetEnhancementImpl', {
+        enhancement_name: plugin,
+        part: 'metadata',
+      });
+      const metadata = member(
+        payloadOf(succeeded('GetEnhancementImpl', core)),
+        'metadata',
+      );
+      assert.equal(member(metadata, 'name'), plugin);
+      assert.equal(member(metadata, 'type'), 'ENHO/XHH');
+      assert.equal(member(metadata, 'tool_type'), 'HOOK_IMPL');
+      const compact = await liveCall('HandlerGet', {
+        object_type: 'ENHANCEMENT_IMPLEMENTATION',
+        part: 'metadata',
+        enhancement_name: plugin,
+      });
+      assert.deepEqual(
+        member(payloadOf(succeeded('HandlerGet plugin', compact)), 'metadata'),
+        metadata,
+      );
+    });
+
+    it('GetEnhancementImpl and HandlerGet read a BAdI implementation by its name', async () => {
+      const { badi } = names;
+      if (badi === undefined)
+        throw new Error('no BAdI implementation was found');
+      const core = await liveCall('GetEnhancementImpl', {
+        enhancement_name: badi,
+        part: 'metadata',
+      });
+      const metadata = member(
+        payloadOf(succeeded('GetEnhancementImpl', core)),
+        'metadata',
+      );
+      assert.equal(member(metadata, 'name'), badi);
+      assert.equal(member(metadata, 'type'), 'ENHO/XHB');
+      assert.equal(member(metadata, 'tool_type'), 'BADI_IMPL');
+      assert.ok(Array.isArray(member(metadata, 'badi_implementations')));
+      const compact = await liveCall('HandlerGet', {
+        object_type: 'ENHANCEMENT_IMPLEMENTATION',
+        part: 'metadata',
+        enhancement_name: badi,
+      });
+      assert.deepEqual(
+        member(payloadOf(succeeded('HandlerGet BAdI', compact)), 'metadata'),
+        metadata,
+      );
     });
 
     it('HandlerGet lists the plugins of a program as GetEnhancements does', async (t) => {
@@ -442,6 +508,7 @@ liveSuite(['cloud'], 'Source code plugin reads refused', () => {
       const read = await liveCall('GetEnhancementImpl', {
         enhancement_spot: 'enhoxhh',
         enhancement_name: plugin,
+        part: 'source',
       });
       assert.equal(read.isError, true, read.text);
       const payload = payloadOf(read);
@@ -481,6 +548,26 @@ liveSuite(['cloud'], 'Source code plugin reads refused', () => {
       });
       assert.equal(read.isError, true, read.text);
       assert.equal(member(payloadOf(read), 'status'), 403, read.text);
+    });
+
+    it('the metadata read answers the same refusal on both sets', async () => {
+      const { plugin } = names;
+      if (plugin === undefined)
+        throw new Error('no source code plugin was found');
+      const core = await liveCall('GetEnhancementImpl', {
+        enhancement_spot: 'enhoxhh',
+        enhancement_name: plugin,
+        part: 'metadata',
+      });
+      assert.equal(core.isError, true, core.text);
+      assert.equal(member(payloadOf(core), 'status'), 403, core.text);
+      const compact = await liveCall('HandlerGet', {
+        object_type: 'ENHANCEMENT_IMPLEMENTATION',
+        part: 'metadata',
+        enhancement_name: plugin,
+      });
+      assert.equal(compact.isError, true, compact.text);
+      assert.equal(member(payloadOf(compact), 'status'), 403, compact.text);
     });
   });
 });

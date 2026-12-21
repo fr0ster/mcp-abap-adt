@@ -46,7 +46,7 @@ const SETS: ReadonlyArray<readonly [string, ToolSet]> = [
 ];
 
 /** The guide tools: the server registers them beside the set where guide providers are. */
-const GUIDE_TOOLS = ['ReadGuide', 'FindGuide', 'FindTool'];
+const GUIDE_TOOLS = ['ReadGuide', 'FindGuide', 'FindTool', 'FindScript'];
 
 const DIRECT_SETS = [
   {
@@ -401,6 +401,7 @@ describe('the shipped tool profiles', () => {
     const scripts = [
       'analysis-explain-development-script',
       'analysis-examine-change-script',
+      'analysis-write-specification-script',
     ];
     for (const name of SHIPPED_PROFILE_NAMES) {
       const own = name === 'analysis' ? scripts : [];

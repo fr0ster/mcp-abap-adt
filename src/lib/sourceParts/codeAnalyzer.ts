@@ -30,6 +30,7 @@ import {
 } from '@mcp-abap-adt/adt-strategies';
 import type {
   AdtOutlineCode,
+  AdtReadVersion,
   IAdtAnalyseOptions,
   IAdtObjectOutlineOptions,
   IAdtObjectOutlineReadable,
@@ -38,9 +39,22 @@ import type {
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import type { HandlerContext } from '../../handlers/interfaces';
+import { failureOf } from '../auth/failures';
+import { runPhaseOutcome, withSequentialFallback } from '../batch/phases';
 import { type ServerVariant, variantOf } from '../clients';
 import { isRfcConnection } from '../connectionKind';
-import { bufferedMembers, type ReadBufferScope } from './readBuffer';
+import {
+  heldReads,
+  type IncludeRead,
+  includeReadOf,
+  readingOnce,
+} from './heldReads';
+import {
+  bufferedMembers,
+  etagOf,
+  keepRead,
+  type ReadBufferScope,
+} from './readBuffer';
 import type { CodeAnalyzer, CodeAnalyzerFactory } from './types';
 
 /**
@@ -304,6 +318,108 @@ export function codeAnalyzerOf(
     ),
     context.connection,
   );
+}
+
+/** The analyzer of one tool call that runs several analyzer calls, and its includes' joint read. */
+export interface OnceAnalyzer {
+  /** The call's analyzer: a source or a navigation one of its calls read is not asked again. */
+  readonly analyzer: CodeAnalyzer;
+  /**
+   * Reads those of `includes` not read yet in one ADT batch, for the
+   * analyzer's calls that follow: it reads the includes it needs one after
+   * another. What is not answered here — the one include left, a read refused
+   * with its whole envelope, a destination with no batch, and under a read
+   * buffer over HTTP an include the buffer holds (it revalidates on its own
+   * `ETag`, which an envelope cannot carry) or a class's own source (it
+   * stands on the class metadata) — the analyzer reads itself. Under a read
+   * buffer every answer read here is kept in it, as a read alone is.
+   */
+  together(includes: Iterable<string>, version: AdtReadVersion): Promise<void>;
+  /**
+   * The whole text of the include `include` (`version`) and its `etag`, as
+   * the analyzer's calls of this tool call read it; `undefined` where none
+   * read it, or its answer was no text.
+   */
+  heldText(include: string, version: AdtReadVersion): HeldText | undefined;
+}
+
+/** An include's whole text as one read answered it, and that read's `etag`. */
+export interface HeldText {
+  readonly text: string;
+  readonly etag?: string | undefined;
+}
+
+/** The analyzer of one call as `codeAnalyzerOf` gives it, each source and navigation read once over the analyzer's calls. */
+export function onceAnalyzerOf(context: HandlerContext): OnceAnalyzer {
+  const { connection, logger, readBuffer } = context;
+  const members = callMembersOn(
+    variantOf(connection),
+    connection,
+    logger,
+    readBuffer,
+  );
+  const held = heldReads();
+  const factory = context.codeAnalyzer ?? shippedCodeAnalyzer;
+  return {
+    analyzer: factory((over) => readingOnce(members(over), held), connection),
+    async together(includes, version) {
+      // Over HTTP with a read buffer, an include it holds goes alone, sent
+      // with its `ETag` (an envelope refuses a conditional part), and a
+      // class's own source on the class metadata; every other read goes
+      // here and its answer is kept in the buffer as a read alone keeps it.
+      const buffer =
+        readBuffer !== undefined && !isRfcConnection(connection)
+          ? readBuffer
+          : undefined;
+      const reads = new Map<string, IncludeRead>();
+      for (const include of includes) {
+        const read = includeReadOf(include, version);
+        if (read === undefined || held.sources.has(read.key)) continue;
+        if (
+          buffer !== undefined &&
+          (read.reader === 'class' || buffer.source(read.key) !== undefined)
+        )
+          continue;
+        reads.set(read.key, read);
+      }
+      if (reads.size < 2) return;
+      const asked = [...reads.values()];
+      await withSequentialFallback(
+        context,
+        async () => {
+          const { results, envelope, unsent } = await runPhaseOutcome(
+            context,
+            asked,
+            (read, batch) => read.read(members(batch).sources),
+          );
+          // A credential refusal is the call's end, as of any phase.
+          if (envelope.failed && failureOf(envelope.error) !== undefined)
+            throw envelope.error;
+          for (const [at, result] of results.entries()) {
+            const read = asked[at];
+            if (read === undefined || !result.ok) continue;
+            // Refused by itself, a read is answered; refused with its
+            // envelope, or not sent, it is not.
+            const own = !envelope.failed && unsent?.has(at) !== true;
+            if (!result.value.ok && !own) continue;
+            held.sources.set(read.key, result.value);
+            if (buffer !== undefined) keepRead(buffer, read.key, result.value);
+          }
+        },
+        async () => {},
+      );
+    },
+    heldText(include, version) {
+      const read = includeReadOf(include, version);
+      const answer =
+        read === undefined ? undefined : held.sources.get(read.key);
+      if (answer === undefined || !answer.ok) return undefined;
+      const value = answer.getResult().value;
+      if (typeof value.data !== 'string') return undefined;
+      const etag = etagOf(value);
+      return { text: value.data, ...(etag === undefined ? {} : { etag }) };
+    },
+  };
 }
 
 /**

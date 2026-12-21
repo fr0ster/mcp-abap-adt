@@ -50,6 +50,8 @@ export type BatchAnswer = {
   number: number;
   content: CallToolResult['content'];
   isError?: true;
+  /** The envelope was refused, or not sent, as a whole: the failure is not this call's own. */
+  envelope_refused?: true;
   /** SAP's raw parts of the call's requests, in the order sent — only when `keepRawParts`. */
   raw?: RawPart[] | undefined;
 };

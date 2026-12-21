@@ -409,7 +409,9 @@ function findingLines(
   }
   if (catalogs.length > 0) {
     items.push(
-      'The library catalog (`mcp-abap://library/<group>`) lists the ready scripts, each with its URI.',
+      view.modelTools.has('FindScript')
+        ? '`FindScript` lists every ready script with its args and what it returns: see there before you write one.'
+        : 'The library catalog (`mcp-abap://library/<group>`) lists the ready scripts, each with its URI.',
     );
   }
   if (scriptOnlyTools(view).length > 0) {
@@ -931,24 +933,20 @@ export function guidesProvider(options: GuidesOptions = {}): ResourceProvider {
       // model is served no run (owner, 2026-12-16).
       const scripts = scope.scriptRuns && library !== undefined;
       return [
-        "Know an object's structure before you read it; read whole what you must understand, a single unit where the question is about that unit.",
         ...(scripts
           ? [
-              'For an analysis, see first whether a ready script does it: mcp-abap://library/analysis lists them.',
+              'See first whether a ready script does the task: FindScript, where served, lists them all, else mcp-abap://library/<group>. Where one does it, run it and answer from its result: no guide is needed for it.',
             ]
           : []),
+        "Know an object's structure before you read it; read whole what you must understand, a single unit where the question is about that unit.",
         `Guides: ${GUIDE_PREFIX}index lists them by layer — tool hints by object class, workarounds for what no tool does.`,
         ...(scope.scriptRuns
           ? [
-              `Read ${GUIDE_PREFIX}scripts next: it names the way to work here, scripts (${run}) before direct tool calls.`,
+              `Before you write a script of your own, read ${GUIDE_PREFIX}scripts: it names the way to work here, scripts (${run}) before direct tool calls.`,
             ]
           : []),
         `Read the hint for your MCP client. ${CLIENT_PIECES.map(({ name }) => `${GUIDE_PREFIX}${name}`).join(', ')}.`,
-        `To find guidance, ask FindGuide with words of the task, where served, else ListResources with query: a tool hint says how one object class is built, read and changed; find a tool by action, object or words of the task with FindTool, where served, or with ${GUIDE_PREFIX}tool-search${
-          scripts
-            ? '; the ready scripts are in the library catalogs, mcp-abap://library/<group>'
-            : ''
-        }.`,
+        `To find guidance, ask FindGuide with words of the task, where served, else ListResources with query: a tool hint says how one object class is built, read and changed; find a tool by action, object or words of the task with FindTool, where served, or with ${GUIDE_PREFIX}tool-search.`,
         ...(scripts
           ? [
               'Run a chain of library scripts as one script of your own, where scripts may run scripts: it runs them in order by their URI, passes each URI on, and returns only a short summary and the URIs.',

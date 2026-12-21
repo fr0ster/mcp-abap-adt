@@ -29,7 +29,19 @@ anything is sent (`not_served_on_legacy`).
    `ref`, and the interface of each piece: a method's declaration, a form's or
    a module's opening statement, a local class's or local interface's
    definition. `element_types`, `element_name` (exact or a `*` mask) and
-   `parent` narrow the parts view.
+   `parent` narrow the parts view. The includes it reads go in one ADT batch
+   where there are two or more.
+   `source_of` — a list of element types — adds the source of every readable
+   element of these types, whole: `parts`, as `GetSourcePart` answers them at
+   `detail: full`, with `target_index` the element's index in `elements`, and
+   `part_errors` for the elements refused. A definition is left out: its text
+   is its interface. Where no source could be read, `source_refused` says why
+   and the view is kept. `include_texts` hands back each include the parts
+   were read from, an `INCLUDE` an event handler crosses included, once,
+   whole (`include`, `etag`, `text`), so the code
+   outside the units needs no second read of it. One call with `source_of`
+   reads the outline, each include and each position once; a view and a
+   `GetSourcePart` after it read them twice.
 3. **Part.** `GetSourcePart` takes `targets`, each an `address` the parts view
    answered or its `ref`, and answers each element's whole lines as SAP holds
    them — at the default `detail: terse` under one head line (its include,
@@ -80,12 +92,13 @@ they count from the element.
 
 `GetSourcePart`, the unit reads and compact `HandlerGetPartial` (`targets`,
 `read`) take `detail`. At `terse`, the default, a part is one head line, then
-its lines as SAP holds them (LF line ends):
+its lines as SAP holds them (LF line ends), each after its number in the
+include:
 
 ```text
 # CLAS/OM PUB /sap/bc/adt/oo/classes/zcl_demo/source/main 10-13 source_hash 3f…
-  METHOD pub.
-  …
+10:   METHOD pub.
+11:   …
 ```
 
 — its type and name (an event's `occurrence`), its include, its lines (`of`
@@ -99,6 +112,13 @@ include (or the segment at `full`). A read redirected to another object — an
 interface method's declaration — names it in its head
 (`# INTF/IO RUN in INTF/OI ZIF_DEMO …`), the object a partial update
 addresses.
+The number, the colon and the space before a line are not part of the code: a
+diff for `UpdateSourcePart` is written without them. The number is the one
+`start_line` and `end_line` of a unit read take, and the one the ADT editor
+shows in that include. `GetProgramMain` numbers a range, and answers the whole
+source bare. So does every read of an object's source (`GetInclude`,
+`GetProgram`, `GetClass`, …, compact `HandlerGet`): with `start_line` or
+`end_line` the lines in `source` are numbered, the whole source is bare.
 `full` answers the JSON answer (address, `etag`, `line_count`, version,
 object) with its typed record, which scripts read.
 
@@ -121,7 +141,7 @@ and `object_name` in both steps.
   with the same filters. Supply a limit on each page and omit the offset
   for the first page.
 - Request `view: "parts"` for the same outline and element interfaces as
-  Core's `GetObjectOutline`. Pass `targets` to retrieve code with the
+  Core's `GetObjectOutline`, with `source_of` for the sources beside them. Pass `targets` to retrieve code with the
   same result as Core's `GetSourcePart`. A target accepts an address or
   ref, and a single target can take a line range.
 
@@ -213,7 +233,7 @@ payloads are listed in the design. The usual ones:
 
 `targets_empty` (no target), `range_needs_one_target` (a range with several
 targets), `range_with_size` (a range with `part: "size"`) and
-`filter_without_parts` (a filter without `view: "parts"`) are refused before
+`filter_without_parts` (a filter or `source_of` without `view: "parts"`) are refused before
 anything is sent; `range_outside` names the element's line count.
 
 ## Changing a part

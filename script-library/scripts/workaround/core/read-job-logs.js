@@ -1,25 +1,23 @@
 /**
  * @script read-job-logs
- * @description Reads background jobs (SM37) with their logs; stores each in a
- * session resource, returns the index and counts.
+ * @description Reads background jobs (SM37) with their logs, which ADT does not serve;
+ * stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads background jobs (SM37) and their job logs, which no tool reads: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself.",
+ *   "description": "Reads background jobs (SM37) and their job logs, which ADT does not serve: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_XBP_JOB_JOBLOG_READ, each log is read with it directly, no class created. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself.",
  *   "properties": {
  *     "jobs": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "count": {"type": "string"}}, "required": ["name", "count"]}, "description": "The jobs, each { name, count }: the job name and its job count, as SM37 shows them."},
  *     "name": {"type": "string", "description": "A job name, or a pattern with * for any characters (_ and % in it are themselves); every run of the matching jobs is read."},
  *     "from": {"type": "string", "description": "The earliest start date, YYYY-MM-DD."},
  *     "to": {"type": "string", "description": "The latest start date, YYYY-MM-DD."},
  *     "user": {"type": "string", "description": "The user who scheduled the job."},
- *     "status": {"type": "string", "description": "The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA)."},
- *     "package": {"type": "string", "description": "The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package)."},
- *     "transport": {"type": "string", "description": "The transport request for a package that is not local."}
+ *     "status": {"type": "string", "description": "The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA)."}
  *   },
  *   "anyOf": [{"required": ["jobs"]}, {"required": ["name"]}]
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; a job asked for in jobs that was not found is { name, count, missing }; route is sql (no job found), sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; a job asked for in jobs that was not found is { name, count, missing }; route is sql (no job found), sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -35,13 +33,14 @@
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
- * @calls CreateClass
- * @calls UpdateClass
- * @calls ActivateClass
- * @calls RuntimeRunClass
- * @calls DeleteClass
+ * @calls [CreateClass]
+ * @calls [UpdateClass]
+ * @calls [ActivateClass]
+ * @calls [RuntimeRunClass]
+ * @calls [DeleteClass]
  * @calls [GetSqlQuery]
  * @calls WriteResource
+ * @rfc [BAPI_XBP_JOB_JOBLOG_READ]
  * @kind onprem
  * @set core
  * @group workaround
@@ -194,8 +193,23 @@ for (const status of statuses) {
   if (!'PSYRFAZ'.includes(status)) throw new Error('status holds job status letters: P, S, Y, R, F, A, Z');
 }
 
-const pkg = String(args.package ?? '$TMP').toUpperCase();
-const transport = args.transport === undefined ? {} : { transport_request: String(args.transport).toUpperCase() };
+/**
+ * Where and under which name a temporary helper class may be created: the
+ * server's rule (`--allow-temporary-objects`), as `mcp.temporaryObjects`
+ * tells it. Without the permission no class is created.
+ */
+const temporary = mcp.temporaryObjects;
+
+/** The way through a temporary helper class, as a lacking read names it. */
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+
+/** Whether `module` can be called here: an RFC destination whose allow list holds it. */
+const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
+
+/** The error of a read with no way here: what it needs, and each way it could take. */
+function lacking(need, ways) {
+  return new Error(`${need}: this read needs ${ways.join(', or ')}; none is there, so nothing was read and nothing was created`);
+}
 
 // ---- calls -----------------------------------------------------------------
 
@@ -278,7 +292,7 @@ function cell(row, name) {
 function helperName(kind) {
   let suffix = '';
   for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
-  return `ZCL_TMP_${kind}_${suffix}`;
+  return `${temporary.prefix}${kind}_${suffix}`;
 }
 
 /**
@@ -290,13 +304,14 @@ function helperName(kind) {
  * class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
+  if (!temporary.allowed) throw lacking(SCRIPT, [HELPER_WAY]);
   let created = false;
   let failure;
   let result;
   try {
-    await call('CreateClass', { class_name: className, package_name: pkg, description, final: true, ...transport });
+    await call('CreateClass', { class_name: className, package_name: temporary.package, description, final: true });
     created = true;
-    await call('UpdateClass', { class_name: className, source_code: source, ...transport });
+    await call('UpdateClass', { class_name: className, source_code: source });
     await call('ActivateClass', { class_name: className });
     const ran = await call('RuntimeRunClass', { class_name: className });
     result = read(String(ran.output ?? ''));
@@ -307,7 +322,7 @@ async function inHelperClass(className, source, description, read) {
   let deleteFailure;
   if (created) {
     try {
-      await call('DeleteClass', { class_name: className, ...transport });
+      await call('DeleteClass', { class_name: className });
     } catch (error) {
       deleteFailure = error;
     }
@@ -509,6 +524,38 @@ function readOutput(output, listed) {
   return jobs;
 }
 
+/** The module that reads a job's log over RFC where allowed. */
+const JOBLOG = 'BAPI_XBP_JOB_JOBLOG_READ';
+
+/** The user the module records for its calls (XBP's external user, CHAR 16). */
+const EXTERNAL_USER = 'MCP-ABAP-ADT';
+
+/**
+ * The jobs `listed`, each with its log read by the module over the run's RFC
+ * conversation, one call a job in turn; a job whose log it refuses is
+ * missing with the module's words.
+ */
+async function jobsByRfc(listed) {
+  const plain = (value) => String(value ?? '').trim();
+  const jobs = [];
+  for (const job of listed) {
+    const outputs = await mcp.rfcCall(JOBLOG, { JOBNAME: job.name, JOBCOUNT: job.count, EXTERNAL_USER_NAME: EXTERNAL_USER, PROT_NEW: 'X' });
+    const answer = outputs.RETURN ?? {};
+    if ('EA'.includes(plain(answer.TYPE)) && plain(answer.TYPE) !== '') {
+      jobs.push({ ...job.answer, missing: `${JOBLOG} refused: ${plain(answer.ID)}/${plain(answer.NUMBER)} ${plain(answer.MESSAGE)}` });
+      continue;
+    }
+    const log = (outputs.JOB_PROTOCOL_NEW ?? []).map((entry) => ({
+      time: momentOf(entry.ENTERDATE, entry.ENTERTIME) ?? '',
+      type: plain(entry.MSGTYPE),
+      message: `${plain(entry.MSGID)}/${plain(entry.MSGNO)}`,
+      text: String(entry.TEXT ?? '').trimEnd(),
+    }));
+    jobs.push({ ...job.answer, log });
+  }
+  return jobs;
+}
+
 /** Whether a job's name matches the pattern, the same way on every route. */
 function wanted(job) {
   return pattern === undefined || matches(pattern, job.name);
@@ -526,6 +573,7 @@ function withMissing(jobs, incomplete) {
 const read = await sqlRows(`SELECT ${COLUMNS} FROM tbtco WHERE ${conditionParts().join(' ')}`, Math.max(named.length, 1), 0, 'the jobs (TBTCO)');
 const className = helperName('RJL');
 if (read.refused !== undefined) {
+  if (!temporary.allowed) throw lacking('the jobs (TBTCO)', ['the SQL read (GetSqlQuery: start the server with --enable-data-tools)', HELPER_WAY]);
   const { result: jobs, helper } = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads job logs', (output) => readOutput(output, undefined));
   return stored({ jobs: withMissing(jobs.filter(wanted)), route: 'helper-class', ...helper });
 }
@@ -537,5 +585,7 @@ const listed = read.rows
   })
   .filter((job) => wanted(job.answer));
 if (listed.length === 0) return stored({ jobs: withMissing([], read.incomplete), route: 'sql', ...short });
+if (callable(JOBLOG)) return stored({ jobs: withMissing(await jobsByRfc(listed), read.incomplete), route: 'sql+rfc', ...short });
+if (!temporary.allowed) throw lacking('the job logs', [`${JOBLOG} over RFC (an RFC destination whose allow list holds it)`, HELPER_WAY]);
 const { result: jobs, helper } = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads job logs', (output) => readOutput(output, listed));
 return stored({ jobs: withMissing(jobs, read.incomplete), route: 'sql+helper-class', ...short, ...helper });

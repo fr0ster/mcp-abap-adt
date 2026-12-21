@@ -255,6 +255,19 @@ export const readEnhancementSpotMetadata = (
       at(version),
     );
 
+/**
+ * An enhancement implementation's metadata (`GetEnhancementImpl`): a BAdI
+ * implementation's at `enhoxhb`, a source code plug-in's at `enhoxhh`.
+ */
+export const readEnhancementImplementationMetadata = (
+  c: Client,
+  config: {
+    enhancementName: string;
+    enhancementType: 'enhoxhb' | 'enhoxhh';
+  },
+  version: ReadVersion,
+) => c.getEnhancement(enhancementDocuments).readMetadata(config, at(version));
+
 /** An access control's metadata (DCL source, `DCLS/DL`). */
 export const readAccessControlMetadata = (
   c: Client,

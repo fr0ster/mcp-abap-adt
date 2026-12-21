@@ -1,12 +1,10 @@
 /**
- * The run tools' library section: `RunScript` and `RunScripts` (core,
- * tiny) and compact `HandlerScriptRun` and `HandlerScriptRuns` list, in
- * their descriptions, every library script the server serves — generated
- * from the typed headers, nothing written by hand — and nothing where the
- * library is off. The description rules (`descriptionRules.ts`) hold the
- * hand-written purpose and notes; this block is the headers' own text,
- * exempt from them by the owner's decision (2026-12-15, `purpose.test.ts`),
- * and held here to the headers instead.
+ * `FindScript` (owner, 2026-12-20) on every binary: every library script the
+ * server serves, whole, from its typed header; and the run tools —
+ * `RunScript`, `RunScripts`, compact `HandlerScriptRun` and
+ * `HandlerScriptRuns` —, whose descriptions name it and hold no list: a
+ * client cuts a long description, and the scripts after the cut are unknown
+ * to the model.
  *
  * Runs in the unit suite: stdio servers over the SDK's in-memory
  * transport, as the launchers make them; nothing leaves the process.
@@ -23,15 +21,17 @@ import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
 import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { InstanceBatch } from '../../../lib/batch/InstanceBatch';
 import {
-  LIBRARY_SECTION_HEADING,
-  type LibraryScriptInterface,
+  LIBRARY_SECTION_TEXT,
   librarySection,
+  longRunning,
   modeOf,
   partsOfDescription,
   purpose,
+  scriptWords,
   toolDescription,
   withLibrarySection,
 } from '../../../lib/description';
+import { NO_SCRIPT_MATCHED_WORDS } from '../../../lib/resources/scriptTools';
 import { parseScriptHeader } from '../../../lib/scriptHeader';
 import type { ToolSet } from '../../../lib/toolSet';
 import { scriptRunsOf } from '../../helpers/listingScriptRuns';
@@ -76,25 +76,14 @@ function fixtureHeader() {
   return header;
 }
 
-describe('the library section, rendered from headers', () => {
-  it('lists a script by group: its URI and description, its args in full with their modes, then the fields it answers', () => {
-    const section = librarySection([
-      {
-        group: 'g',
-        uri: 'mcp-abap://library/g/sample.js',
-        header: fixtureHeader(),
-      },
-    ]);
-    assert.equal(
-      section?.text,
-      [
-        LIBRARY_SECTION_HEADING,
-        'g:',
-        '- mcp-abap://library/g/sample.js: Reads the sample; stores nothing, returns its count.',
-        '  args: package?: string (with package), objects?: { type: "CLAS"|"INTF", name: string }[] (with objects), depth?: integer (without package), number?: integer|string, format?: "json"|"lines"; give package, or objects',
-        '  returns: { index_uri: string, count: integer, mode: "a"|"b", resources, facts }',
-      ].join('\n'),
-    );
+describe('a script in words, and the pointer of the run tools', () => {
+  it('gives what it does, its args in full with their modes, and the fields it answers', () => {
+    assert.deepEqual(scriptWords(fixtureHeader()), {
+      does: 'Reads the sample; stores nothing, returns its count.',
+      args: 'package?: string (with package), objects?: { type: "CLAS"|"INTF", name: string }[] (with objects), depth?: integer (without package), number?: integer|string, format?: "json"|"lines"; give package, or objects',
+      returns:
+        '{ index_uri: string, count: integer, mode: "a"|"b", resources, facts }',
+    });
   });
 
   it('reads a mode only from a description that opens With or Without and names it before a colon', () => {
@@ -112,20 +101,23 @@ describe('the library section, rendered from headers', () => {
     assert.equal(librarySection([]), undefined);
   });
 
-  it('is put on an assembled description after its notes, replaced, and removed', () => {
-    const base = toolDescription({ purpose: purpose('Runs a thing.') });
-    const one = librarySection([
+  it('is put on an assembled description right after its purpose, and removed', () => {
+    const note = longRunning;
+    const base = toolDescription({
+      purpose: purpose('Runs a thing.'),
+      notes: [note],
+    });
+    const section = librarySection([
       { group: 'g', uri: 'u1', header: fixtureHeader() },
     ]);
-    const two = librarySection([
-      { group: 'h', uri: 'u2', header: fixtureHeader() },
-    ]);
-    const withOne = withLibrarySection(base, one);
-    assert.equal(withOne, `${base}\n${one?.text}`);
-    assert.equal(partsOfDescription(withOne)?.library, one);
-    assert.equal(withLibrarySection(withOne, two), `${base}\n${two?.text}`);
-    assert.equal(withLibrarySection(withOne, undefined), base);
-    assert.equal(withLibrarySection('Written whole.', one), 'Written whole.');
+    const pointed = withLibrarySection(base, section);
+    assert.equal(pointed, `Runs a thing. ${LIBRARY_SECTION_TEXT} ${note.text}`);
+    assert.equal(partsOfDescription(pointed)?.library, section);
+    assert.equal(withLibrarySection(pointed, undefined), base);
+    assert.equal(
+      withLibrarySection('Written whole.', section),
+      'Written whole.',
+    );
   });
 });
 
@@ -158,6 +150,35 @@ function memberOf(value: unknown, key: string): unknown {
   return typeof value === 'object' && value !== null
     ? Reflect.get(value, key)
     : undefined;
+}
+
+/** The JSON a tool answers. */
+async function jsonOf(
+  client: Client,
+  name: string,
+  args: Record<string, unknown>,
+): Promise<unknown> {
+  const content = memberOf(
+    await client.callTool({ name, arguments: args }),
+    'content',
+  );
+  assert.ok(Array.isArray(content));
+  return JSON.parse(content.map((each) => memberOf(each, 'text')).join(''));
+}
+
+/** What `FindScript` answers. */
+async function found(
+  client: Client,
+  args: Record<string, unknown>,
+): Promise<{ scripts: { uri?: unknown }[]; run: unknown; note: unknown }> {
+  const answer = await jsonOf(client, 'FindScript', args);
+  const scripts = memberOf(answer, 'scripts');
+  assert.ok(Array.isArray(scripts));
+  return {
+    scripts,
+    run: memberOf(answer, 'run'),
+    note: memberOf(answer, 'note'),
+  };
 }
 
 /** The script URIs `ListResources` lists under the library on this server, as its answer's JSON names them. */
@@ -226,14 +247,6 @@ const BINARIES: readonly {
   },
 ];
 
-/** Every tool that starts a script run, by name, whatever the set. */
-const RUN_TOOL_NAMES = [
-  'RunScript',
-  'RunScripts',
-  'HandlerScriptRun',
-  'HandlerScriptRuns',
-];
-
 describe('the run tools of every binary list the served library scripts', () => {
   const clients: Client[] = [];
 
@@ -249,114 +262,115 @@ describe('the run tools of every binary list the served library scripts', () => 
   });
 
   for (const binary of BINARIES) {
-    it(`${binary.name}: ${binary.runTools.join(' and ')} carry every served script with all its args, generated from its header`, async () => {
+    it(`${binary.name}: FindScript answers every served script whole, and ${binary.runTools.join(' and ')} name it in place of a list`, async () => {
       const { client, tools } = await clientOf(binary.toolSet, true);
       clients.push(client);
       const served = await listedScripts(client);
       assert.ok(served.length > 0, 'the library serves scripts here');
-      // What the section must be: the shipped headers of this family, the
-      // served ones, in the library's order.
-      const expected: LibraryScriptInterface[] = shippedLibrary()
-        .scripts.filter(
-          (script) =>
-            script.set === binary.set &&
-            served.includes(
-              `mcp-abap://library/${script.group}/${script.name}.js`,
-            ),
-        )
+      const answer = await found(client, {});
+      const expected = shippedLibrary()
+        .scripts.filter((script) => script.set === binary.set)
         .map((script) => ({
-          group: script.group,
           uri: `mcp-abap://library/${script.group}/${script.name}.js`,
-          header: script.header.script,
-        }));
+          group: script.group,
+          ...scriptWords(script.header.script),
+        }))
+        .filter(({ uri }) => served.includes(uri));
       assert.equal(expected.length, served.length);
-      const section = librarySection(expected);
-      assert.ok(section !== undefined);
-      for (const name of binary.runTools) {
-        const tool = tools.find((each) => each.name === name);
-        assert.ok(tool !== undefined, `${name} is listed`);
-        const description = tool.description ?? '';
-        assert.ok(
-          description.endsWith(`\n${section.text}`),
-          `${name}'s section is the generated one`,
-        );
-        assert.equal(
-          partsOfDescription(description)?.library?.text,
-          section.text,
-        );
-        for (const script of expected) {
-          assert.ok(
-            description.includes(
-              `- ${script.uri}: ${script.header.description}`,
-            ),
-          );
-          for (const property of script.header.input.properties ?? []) {
-            assert.ok(
-              description.includes(`${property.name}?: `) ||
-                description.includes(`${property.name}: `),
-              `${script.uri}: ${property.name}`,
-            );
-          }
-          // The fields the answer holds, every top-level one by name.
-          const output = script.header.output;
-          assert.ok(output !== undefined, `${script.uri} declares @output`);
-          const returns = description
-            .split('\n')
-            .slice(
-              description
-                .split('\n')
-                .indexOf(`- ${script.uri}: ${script.header.description}`),
-            )
-            .find((line) => line.startsWith('  returns: '));
-          assert.ok(returns !== undefined, `${script.uri}: returns`);
-          for (const property of output.properties ?? []) {
-            assert.ok(
-              returns.includes(` ${property.name}`),
-              `${script.uri} returns ${property.name}`,
-            );
-          }
-        }
-      }
-      // No other tool carries it.
+      assert.deepEqual(answer.scripts, expected);
+      assert.equal(
+        answer.run,
+        `${binary.runTools[0]}({ script_uri: <uri>, args: { … } })`,
+      );
+      assert.equal(answer.note, undefined);
       for (const tool of tools) {
-        if (RUN_TOOL_NAMES.includes(tool.name)) continue;
+        const description = tool.description ?? '';
+        const runs = binary.runTools.includes(tool.name);
         assert.equal(
-          (tool.description ?? '').includes(LIBRARY_SECTION_HEADING),
+          description.includes(LIBRARY_SECTION_TEXT),
+          runs,
+          tool.name,
+        );
+        // No script after a client's cut: none is named in a description.
+        assert.equal(
+          description.includes('mcp-abap://library/analysis/'),
           false,
           tool.name,
         );
+        if (runs) {
+          // What a client keeps of a long description (4,096 characters).
+          assert.ok(
+            description.indexOf(LIBRARY_SECTION_TEXT) < 300,
+            `${tool.name} names it at its start`,
+          );
+        }
       }
     });
 
-    it(`${binary.name}: with the library off, the run tools carry no section`, async () => {
+    it(`${binary.name}: with the library off FindScript answers the user's own scripts alone, and the run tools do not name it`, async () => {
       const { client, tools } = await clientOf(binary.toolSet, false);
       clients.push(client);
+      assert.deepEqual((await found(client, {})).scripts, []);
       for (const name of binary.runTools) {
         const tool = tools.find((each) => each.name === name);
         assert.ok(tool !== undefined, `${name} is listed`);
-        assert.equal(
-          (tool.description ?? '').includes(LIBRARY_SECTION_HEADING),
-          false,
-        );
-        assert.equal(
-          partsOfDescription(tool.description ?? '')?.library,
-          undefined,
-        );
+        assert.equal((tool.description ?? '').includes('FindScript'), false);
       }
     });
   }
 
-  it("names each family's run tool in the instructions", async () => {
+  it('words of the task find the script that does the work, through FindScript and FindTool', async () => {
+    const impact = 'mcp-abap://library/analysis/impact.js';
+    for (const toolSet of [tinyToolSet, toolSets.stdio.compact]) {
+      const { client } = await clientOf(toolSet, true);
+      clients.push(client);
+      for (const query of ['where used', 'where-used include', 'RVDIREKT']) {
+        const { scripts, note } = await found(client, { query });
+        assert.ok(
+          scripts.some(({ uri }) => uri === impact),
+          query,
+        );
+        // Words no script has hide none.
+        assert.equal(
+          note,
+          query === 'RVDIREKT' ? NO_SCRIPT_MATCHED_WORDS : undefined,
+        );
+      }
+      const tools = await jsonOf(client, 'FindTool', { query: 'where used' });
+      const ready = memberOf(tools, 'scripts');
+      assert.ok(Array.isArray(ready));
+      assert.ok(ready.some((each) => memberOf(each, 'uri') === impact));
+      const none = await jsonOf(client, 'FindTool', { query: 'FORM_BODY' });
+      assert.equal(memberOf(none, 'scripts'), undefined);
+    }
+  });
+
+  it('a script of the user’s own is listed after the shipped ones, with the words it was stored with', async () => {
+    const { client } = await clientOf(tinyToolSet, true);
+    clients.push(client);
+    const written = await client.callTool({
+      name: 'WriteScript',
+      arguments: { script: FIXTURE },
+    });
+    assert.notEqual(written.isError, true, JSON.stringify(written));
+    const { scripts } = await found(client, { query: 'the sample' });
+    assert.equal(scripts.length, 1);
+    assert.equal(memberOf(scripts[0], 'group'), 'own');
+    assert.ok(
+      String(memberOf(scripts[0], 'does')).includes('Reads the sample'),
+    );
+    const { scripts: all } = await found(client, {});
+    assert.equal(memberOf(all.at(-1), 'group'), 'own');
+  });
+
+  it('the instructions send the model to FindScript first', async () => {
     for (const binary of BINARIES) {
       const { client } = await clientOf(binary.toolSet, true);
       clients.push(client);
-      const run = binary.set === 'compact' ? 'HandlerScriptRun' : 'RunScript';
-      assert.ok(
-        (client.getInstructions() ?? '').includes(
-          `are listed in ${run}'s description`,
-        ),
-        binary.name,
-      );
+      const said = client.getInstructions() ?? '';
+      const at = said.indexOf('FindScript');
+      assert.ok(at >= 0, binary.name);
+      assert.ok(at < said.indexOf('mcp-abap://guide/'), binary.name);
     }
   });
 });

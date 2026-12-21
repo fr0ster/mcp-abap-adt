@@ -18,18 +18,22 @@ export {
   type WriteTool,
 } from './kinds';
 export {
-  LIBRARY_SECTION_HEADING,
+  LIBRARY_SECTION_TEXT,
   type LibraryScriptInterface,
   type LibrarySection,
   librarySection,
   modeOf,
+  type ScriptWords,
+  scriptWords,
   withLibrarySection,
 } from './librarySection';
 export {
   atcRunInCall,
   batchable,
   classLocalIncludes,
+  enhancementAnchors,
   enhancementHosts,
+  enhancementMetadata,
   envelopable,
   leftoverLogoffMark,
   lockAnswersStateHandle,

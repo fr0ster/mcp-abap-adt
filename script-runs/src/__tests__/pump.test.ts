@@ -16,28 +16,39 @@ import {
   CALL_OPTIONS_REFUSAL,
   type ChildToParent,
   type McpResult,
+  RFC_MODULE_REFUSAL,
+  RFC_PARAMETERS_REFUSAL,
 } from '../runner/wire';
 
 type Call = Extract<ChildToParent, { type: 'call' }>;
+type RfcCall = Extract<ChildToParent, { type: 'rfc' }>;
 type End = Extract<ChildToParent, { type: 'done' | 'failed' }>;
 
 interface Harness {
   readonly pump: ScriptPump;
   /** Every call the pump sent, in order. */
   readonly calls: Call[];
+  /** Every RFC call the pump sent, in order. */
+  readonly rfcCalls: RfcCall[];
   /** The run's end, once it came. */
   ended(): End | undefined;
   readonly end: Promise<End>;
 }
 
 /** A pump of `bound` calls in flight, started on `script`. */
-async function started(script: string, bound: number): Promise<Harness> {
+async function started(
+  script: string,
+  bound: number,
+  rfcText?: string,
+  temporaryText?: string,
+): Promise<Harness> {
   const engine = await import('quickjs-wasi');
   const vm = await engine.QuickJS.create({
     wasm: readFileSync(require.resolve('quickjs-wasi/quickjs.wasm')),
     maxStackSize: QUICKJS_STACK_BYTES,
   });
   const calls: Call[] = [];
+  const rfcCalls: RfcCall[] = [];
   let last: End | undefined;
   let resolveEnd: (end: End) => void = () => undefined;
   const end = new Promise<End>((resolve) => {
@@ -47,7 +58,10 @@ async function started(script: string, bound: number): Promise<Harness> {
     vm,
     { JSException: engine.JSException },
     {
-      sendCall: (message) => calls.push(message),
+      sendCall: (message) => {
+        if (message.type === 'call') calls.push(message);
+        else rfcCalls.push(message);
+      },
       end: (message) => {
         last = message;
         resolveEnd(message);
@@ -57,8 +71,8 @@ async function started(script: string, bound: number): Promise<Harness> {
     },
     bound,
   );
-  pump.start(script, '{}');
-  return { pump, calls, ended: () => last, end };
+  pump.start(script, '{}', rfcText, temporaryText);
+  return { pump, calls, rfcCalls, ended: () => last, end };
 }
 
 const text = (words: string, isError?: boolean): string =>
@@ -253,4 +267,143 @@ describe('mcp.parallelCalls is the run’s bound of calls in flight', () => {
       });
     });
   }
+});
+
+describe('mcp.temporaryObjects', () => {
+  it('is the start status, frozen; absent, none allowed', async () => {
+    const told = await started(
+      [
+        'try { mcp.temporaryObjects.allowed = false; } catch {}',
+        'return [mcp.temporaryObjects, Object.isFrozen(mcp.temporaryObjects)];',
+      ].join('\n'),
+      1,
+      undefined,
+      JSON.stringify({ allowed: true, package: '$TMP', prefix: 'ZCL_TMP_' }),
+    );
+    assert.deepEqual(await told.end, {
+      type: 'done',
+      result: [{ allowed: true, package: '$TMP', prefix: 'ZCL_TMP_' }, true],
+      log: [],
+    });
+    const none = await started('return mcp.temporaryObjects;', 1);
+    assert.deepEqual(await none.end, {
+      type: 'done',
+      result: { allowed: false, package: '', prefix: '' },
+      log: [],
+    });
+  });
+});
+
+describe('mcp.rfcCall and mcp.rfc', () => {
+  const RFC = JSON.stringify({ connected: true, modules: ['STFC_CONNECTION'] });
+
+  it('mcp.rfc is the start status, frozen; absent, no connection and no module', async () => {
+    const script =
+      'try { mcp.rfc.connected = false; } catch {}\n' +
+      "try { mcp.rfc.modules.push('X'); } catch {}\n" +
+      'return [mcp.rfc.connected, mcp.rfc.modules, Object.isFrozen(mcp.rfc)];';
+    const told = await started(script, 1, RFC);
+    assert.deepEqual(await told.end, {
+      type: 'done',
+      result: [true, ['STFC_CONNECTION'], true],
+      log: [],
+    });
+    const none = await started('return mcp.rfc;', 1);
+    assert.deepEqual(await none.end, {
+      type: 'done',
+      result: { connected: false, modules: [] },
+      log: [],
+    });
+  });
+
+  it('sends an rfc call numbered with the tool calls and resolves with its outputs', async () => {
+    const script =
+      "const a = mcp.call('A', {});\n" +
+      "const r = mcp.rfcCall('STFC_CONNECTION', { REQUTEXT: 'hi' });\n" +
+      'return [(await a).content[0].text, await r];';
+    const run = await started(script, 2, RFC);
+    assert.deepEqual(
+      run.rfcCalls.map((call) => [call.id, call.module, call.parameters]),
+      [[2, 'STFC_CONNECTION', { REQUTEXT: 'hi' }]],
+    );
+    // An answer of the other kind is no answer to it.
+    assert.equal(run.pump.answer(2, text('X')), false);
+    assert.equal(run.pump.answer(1, text('A')), true);
+    assert.equal(
+      run.pump.answer(
+        2,
+        JSON.stringify({ outputs: { ECHOTEXT: 'hi' } }),
+        'rfc',
+      ),
+      true,
+    );
+    assert.deepEqual(await run.end, {
+      type: 'done',
+      result: ['A', { ECHOTEXT: 'hi' }],
+      log: [],
+    });
+  });
+
+  it('a failure rejects with an Error carrying its members; unhandled, it fails the run in its words', async () => {
+    const failure = {
+      reason: 'rfc_call_failed',
+      message: 'rfc_call_failed: the function module call failed: NOT_FOUND',
+      key: 'NOT_FOUND',
+      messageClass: 'ZZ',
+      messageType: 'E',
+      messageNumber: '001',
+      messageVariables: ['a', 'b', '', ''],
+    };
+    const caught =
+      "try { await mcp.rfcCall('STFC_CONNECTION'); } catch (e) {\n" +
+      '  return [e instanceof Error, e.message, e.reason, e.key, e.messageClass, e.messageType, e.messageNumber, e.messageVariables];\n' +
+      '}';
+    const run = await started(caught, 1, RFC);
+    assert.deepEqual(run.rfcCalls[0]?.parameters, {});
+    run.pump.answer(1, JSON.stringify({ error: failure }), 'rfc');
+    assert.deepEqual(await run.end, {
+      type: 'done',
+      result: [
+        true,
+        failure.message,
+        'rfc_call_failed',
+        'NOT_FOUND',
+        'ZZ',
+        'E',
+        '001',
+        ['a', 'b', '', ''],
+      ],
+      log: [],
+    });
+    const unhandled = await started(
+      "return await mcp.rfcCall('STFC_CONNECTION', {});",
+      1,
+      RFC,
+    );
+    unhandled.pump.answer(1, JSON.stringify({ error: failure }), 'rfc');
+    const end = await unhandled.end;
+    assert.equal(end.type, 'failed');
+    assert.equal(end.type === 'failed' && end.error.message, failure.message);
+  });
+
+  it('a module that is not a string, or parameters that are not an object, reject with fixed words, nothing sent', async () => {
+    const script =
+      'const words = [];\n' +
+      'for (const args of [[1, {}], [undefined], ["M", []], ["M", "x"]]) {\n' +
+      '  try { await mcp.rfcCall(...args); } catch (e) { words.push(e.message); }\n' +
+      '}\n' +
+      'return words;';
+    const run = await started(script, 1, RFC);
+    assert.deepEqual(await run.end, {
+      type: 'done',
+      result: [
+        RFC_MODULE_REFUSAL,
+        RFC_MODULE_REFUSAL,
+        RFC_PARAMETERS_REFUSAL,
+        RFC_PARAMETERS_REFUSAL,
+      ],
+      log: [],
+    });
+    assert.deepEqual(run.rfcCalls, []);
+  });
 });

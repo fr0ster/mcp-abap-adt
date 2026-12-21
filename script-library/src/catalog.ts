@@ -8,7 +8,6 @@
  * puts those of the visible scripts in order. Plain code, no pattern.
  */
 import {
-  libraryScriptLines,
   memberTypeText,
   offersValue,
   type ProviderSetKind,
@@ -165,15 +164,45 @@ export function scriptUri(script: LibraryScript): string {
  * HandlerCreate CLASS`; owner, 2026-12-15 — the catalog no longer checks
  * tools only); every script it runs (`@runs`) a visible one of `scripts`,
  * of the same set, and a script able to run a script by its URI; and
- * runnable by its URI by the model or by a script. A value the script
- * does not name, denied, is refused at the call.
+ * runnable by its URI by the model or by a script; and the levels its runs
+ * go below it (`@runs`, and theirs) within the nesting depth, one more
+ * where only a script can run it (a script running one that runs others
+ * reaches two levels down). A value the script does not name, denied, is
+ * refused at the call.
  */
 export function visible(
   script: LibraryScript,
   view: ProviderView,
   scripts: readonly LibraryScript[],
 ): boolean {
-  return visibleUnder(script, view, scripts, new Set());
+  return (
+    visibleUnder(script, view, scripts, new Set()) &&
+    levelsBelow(script, scripts) + (uriRunnable(view, 'model') ? 0 : 1) <=
+      (view.nestingDepth ?? 0)
+  );
+}
+
+/**
+ * How many levels of runs `script` makes below itself: none without
+ * `@runs`, else one more than the deepest of the scripts it runs, of its
+ * set. A script met again (a cycle, never visible) adds none.
+ */
+function levelsBelow(
+  script: LibraryScript,
+  scripts: readonly LibraryScript[],
+  open: ReadonlySet<LibraryScript> = new Set(),
+): number {
+  const inner = new Set([...open, script]);
+  const below = script.header.runs.flatMap((path) => {
+    const run = scripts.find(
+      (each) =>
+        each.set === script.set && `${each.group}/${each.name}` === path,
+    );
+    return run === undefined || inner.has(run)
+      ? []
+      : [levelsBelow(run, scripts, inner)];
+  });
+  return script.header.runs.length === 0 ? 0 : 1 + Math.max(0, ...below);
 }
 
 /** {@link visible}, `open` the scripts whose visibility is being decided: one met again is not visible (a cycle runs nothing). */
@@ -197,6 +226,7 @@ function visibleUnder(
         (call.value === undefined || offersValue(tool, call.value))
       );
     }) &&
+    rfcReady(header.rfc, view) &&
     (header.runs.length === 0 || uriRunnable(view, 'script')) &&
     header.runs.every((path) => {
       const run = scripts.find(
@@ -206,6 +236,21 @@ function visibleUnder(
       return run !== undefined && visibleUnder(run, view, scripts, inner);
     }) &&
     (uriRunnable(view, 'model') || uriRunnable(view, 'script'))
+  );
+}
+
+/**
+ * Whether the function modules a script needs (`@rfc`) can be called on the
+ * view: none needed, or an RFC destination stated with every one on the
+ * operator's allow list.
+ */
+function rfcReady(modules: readonly string[], view: ProviderView): boolean {
+  if (modules.length === 0) return true;
+  const rfc = view.rfc;
+  return (
+    rfc !== undefined &&
+    rfc.connected &&
+    modules.every((module) => rfc.modules.has(module))
   );
 }
 
@@ -269,8 +314,6 @@ export interface ScriptPieces {
   readonly block: string;
   /** The last line of its block: its run by the model, or from a script. */
   readonly run: { readonly model: string; readonly script: string };
-  /** Its lines in the run tools' descriptions. */
-  readonly lines: readonly string[];
 }
 
 /** The words of a group's use text, each finished. */
@@ -328,6 +371,11 @@ function scriptBlock(script: LibraryScript, section: string): string {
       : [`- Give: ${alternatives.join(', or ')}`]),
     ...returnsLines(header.script.output),
     `- Calls: ${header.calls.map((call) => (call.value === undefined ? `\`${call.tool}\`` : `\`${call.tool}\` \`${call.value}\``)).join(', ')}`,
+    ...(header.rfc.length === 0
+      ? []
+      : [
+          `- Calls over RFC (mcp.rfcCall): ${header.rfc.map((module) => `\`${module}\``).join(', ')}`,
+        ]),
   ].join('\n');
 }
 
@@ -346,7 +394,6 @@ export function scriptPieces(
     bytes: Buffer.byteLength(script.code, 'utf8'),
     block: scriptBlock(script, section?.text ?? ''),
     run: runLines(script),
-    lines: libraryScriptLines({ uri, header: script.header.script }),
   };
 }
 
@@ -363,6 +410,26 @@ function whenServed(
     ? []
     : [
         `- Also calls, where served: ${served.map((tool) => `\`${tool}\``).join(', ')}`,
+      ];
+}
+
+/**
+ * The function modules a script calls only where allowed, those the view
+ * allows on an RFC destination: the script does without the others.
+ */
+function rfcWhenAllowed(
+  modules: readonly string[],
+  view: ProviderView,
+): readonly string[] {
+  const rfc = view.rfc;
+  const allowed =
+    rfc === undefined || !rfc.connected
+      ? []
+      : modules.filter((module) => rfc.modules.has(module));
+  return allowed.length === 0
+    ? []
+    : [
+        `- Also calls over RFC, where allowed: ${allowed.map((module) => `\`${module}\``).join(', ')}`,
       ];
 }
 
@@ -391,6 +458,7 @@ export function renderCatalog(
     ...scripts.flatMap(({ header, pieces }) => [
       pieces.block,
       ...whenServed(header.callsWhenServed, view),
+      ...rfcWhenAllowed(header.rfcWhenAllowed, view),
       pieces.run[caller],
       '',
     ]),

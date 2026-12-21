@@ -80,7 +80,8 @@ export function headerSource(headers: RequestHeaders): ConnectionSource {
     credential,
     ...(login ? { systemContext: { login } } : {}),
   };
-  return { resolve: async () => resolved };
+  // The headers build HTTP settings only (`credentialFromHeaders`).
+  return { connectionType: 'http', resolve: async () => resolved };
 }
 
 /**

@@ -21,7 +21,10 @@ import { StdioServer } from '../../../../server-runtime/src/stdio/StdioServer';
 import { InstanceBatch } from '../../../lib/batch/InstanceBatch';
 import { noConnectionContext } from '../../../lib/handlers/registry/expositionRegistry';
 import { ResourceHandlersGroup } from '../../../lib/resources/group';
-import { GUIDE_TOOL_NAMES } from '../../../lib/resources/guideTools';
+import {
+  FIND_SCRIPT,
+  GUIDE_TOOL_NAMES,
+} from '../../../lib/resources/guideTools';
 import type { ServedTransport, ToolSet } from '../../../lib/toolSet';
 import { type AdtStandIn, adtStandIn } from '../../helpers/adtStandIn';
 import { clientTransport } from '../../helpers/clientTransport';
@@ -167,7 +170,7 @@ const SETS = [
 /**
  * The image checker expects of an image started under tiny its model and, with the guides
  * on, the image's own GUIDE_TOOL_NAMES; with MCP_GUIDES=false its model
- * alone. Here, on the sets the images serve: what the checker expects is
+ * and FindScript. Here, on the sets the images serve: what the checker expects is
  * what a tiny server lists.
  */
 describe('a tiny set lists its model, and the guide tools only with the guides on', () => {
@@ -192,10 +195,10 @@ describe('a tiny set lists its model, and the guide tools only with the guides o
       );
     });
 
-    it(`${name}: guides off — the model alone`, async () => {
+    it(`${name}: guides off — the model and ${FIND_SCRIPT}`, async () => {
       assert.deepEqual(
         await listedWith(set, transport, false, standIn),
-        servedModel(set, transport),
+        [...servedModel(set, transport), FIND_SCRIPT].sort(),
       );
     });
   }

@@ -136,8 +136,8 @@ import {
 import { CompactBackgroundRunHandlersGroup } from '../lib/compact/backgroundRuns/group.js';
 import { CompactScriptRunHandlersGroup } from '../lib/compact/scriptRuns/group.js';
 import {
+  namedByHintList,
   readOnlyHintAnnotations,
-  readOnlyHintOf,
   readOnlyHintOption,
   type ToolAnnotationsOption,
   type ToolPattern,
@@ -157,7 +157,6 @@ import type { BreakpointConflict } from '../lib/debugger/ids.js';
 import { recordableInDebugBatch } from '../lib/debugger/ownConnectionTools.js';
 import {
   batchable,
-  librarySection,
   partsOfDescription,
   sessionKeyHeld,
   stateHandleAnswered,
@@ -165,6 +164,7 @@ import {
   withParallelCallsNote,
   withScriptRunsParallelNote,
 } from '../lib/description';
+import type { LibraryScriptInterface } from '../lib/description/librarySection.js';
 import { BackgroundRunHandlersGroup } from '../lib/handlers/groups/BackgroundRunHandlersGroup.js';
 import {
   ScriptRunHandlersGroup,
@@ -298,6 +298,7 @@ import {
   type ProviderView,
   providerViewOf,
   redescribed,
+  rfcViewOf,
   type ViewTool,
   viewToolOf,
 } from '../lib/resources/providerView.js';
@@ -325,6 +326,7 @@ import {
 } from '../lib/scriptRuns/identity.js';
 import type { ScriptRunOwner } from '../lib/scriptRuns/owner.js';
 import { scriptRunPorts } from '../lib/scriptRuns/port.js';
+import { rfcConnectionTypeOf } from '../lib/scriptRuns/rfc.js';
 import {
   FRESH_CONNECTION_NOT_NEW_WORDS,
   ScriptStartFailure,
@@ -342,6 +344,7 @@ import {
   type ScriptRunTasks,
   scriptRunTasks,
 } from '../lib/scriptRuns/tasks.js';
+import { temporaryObjectsServed } from '../lib/scriptRuns/temporaryObjects.js';
 import {
   isScriptRunTool,
   startsScriptRun,
@@ -602,6 +605,8 @@ export abstract class BaseMcpServer extends McpServer {
    * every call that takes a connection is refused `system_type_required`.
    */
   protected readonly systemType?: SapEnvironment | undefined;
+  /** The connection type the host states (`connectionType` option); absent, none. */
+  private readonly statedConnectionType: 'http' | 'rfc' | undefined;
   /** What the instance's `systemContext` option states, as a destination would. */
   private readonly instanceSystemContext: DestinationSystemContext | undefined;
   /** The access-check strategy the host gave; `undefined`: none. */
@@ -793,6 +798,8 @@ export abstract class BaseMcpServer extends McpServer {
    * the library section once the view is built (`describeLibraryScripts`).
    */
   private readonly runToolsRegistered = new Map<string, RegisteredTool>();
+  /** The scripts the providers serve in the view now, where the model has a run tool (`describeLibraryScripts`). */
+  private servedScripts: readonly LibraryScriptInterface[] = [];
 
   /** Every tool registered for the model through the call site, by name: what `UseProfile` enables and disables. */
   private readonly modelToolsRegistered = new Map<string, RegisteredTool>();
@@ -852,6 +859,8 @@ export abstract class BaseMcpServer extends McpServer {
   private readonly scriptRunTools: ScriptRunToolsStatement | undefined;
   /** The strategy a script's calls meet (`scriptRunStrategy`); absent: 26.2.0's runs. */
   private readonly scriptRunStrategy: IScriptTools | undefined;
+  /** Whether a script run may create temporary objects (`allowTemporaryObjects`). */
+  private readonly allowTemporaryObjects: boolean;
 
   /**
    * The listed long tools this instance lists without `background`: it
@@ -1006,7 +1015,8 @@ export abstract class BaseMcpServer extends McpServer {
     /**
      * The tools' MCP annotations: `readOnlyHint` lists the tools registered
      * with `readOnlyHint: true` (tool names, `Prefix*`, `*`; `[]` none).
-     * Absent: none. A value pattern makes the
+     * Absent: the tools tagged `[read-only]`, without those whose calls
+     * stand in an order (`ORDERED_TOOLS`). A value pattern makes the
      * constructor throw.
      */
     toolAnnotations?: ToolAnnotationsOption | undefined;
@@ -1125,6 +1135,17 @@ export abstract class BaseMcpServer extends McpServer {
      */
     scriptRunOwner?: ScriptRunOwner | undefined;
     /**
+     * The connection type of the destination the instance serves, as the
+     * host states it (`http` or `rfc`): a library script that needs RFC
+     * (`@rfc`) is listed only on `rfc`, and only with its modules on the
+     * owner's allow list (`ScriptRunOwner.rfcModules`). Read where the
+     * connection context does not tell (`rfcConnectionTypeOf`): a built
+     * source stating no `connectionType`. An injected connection decides by
+     * its factory record, as its runs do; none stated, such a script is not
+     * listed.
+     */
+    connectionType?: 'http' | 'rfc' | undefined;
+    /**
      * Not read since 26.5.1: a script run belongs to the long session that
      * started it (its session key), never to a principal or a SAP user.
      *
@@ -1154,6 +1175,17 @@ export abstract class BaseMcpServer extends McpServer {
      * the strategy is ignored.
      */
     scriptRunStrategy?: IScriptTools | undefined;
+    /**
+     * Whether a script run may create temporary objects
+     * (`--allow-temporary-objects`): a class in the local package under the
+     * server's prefix, and change, activate, run and delete only the
+     * classes that run created; what it leaves is deleted by its cleanup.
+     * Never on ABAP Cloud, which has no local package. It reaches script runs
+     * alone: the model's calls stay as the set gives them. On a set `ro` the
+     * class writing tools reach a script only where the registry carries
+     * them (`registryOf` with `served.temporaryObjects`). Default `false`.
+     */
+    allowTemporaryObjects?: boolean | undefined;
     /**
      * Read-only resources served beside the store (spec §1): each
      * provider's entries are listed by `ListResources` after the store's,
@@ -1488,6 +1520,7 @@ export abstract class BaseMcpServer extends McpServer {
     this.nativeResourcesMode = options.nativeResources ?? 'http';
     this.scriptRunTools = options.scriptRunTools;
     this.scriptRunStrategy = options.scriptRunStrategy;
+    this.allowTemporaryObjects = options.allowTemporaryObjects === true;
     this.state = new InstanceState({
       idleMinutes: options.stateIdleMinutes,
       ...(options.isStateHandleTaken !== undefined && {
@@ -1594,6 +1627,7 @@ export abstract class BaseMcpServer extends McpServer {
       (options.systemTypeFromEnvironment === false
         ? undefined
         : statedEnvironment(process.env.SAP_SYSTEM_TYPE));
+    this.statedConnectionType = options.connectionType;
     this.instanceSystemContext = destinationContextOf(options.systemContext);
     this.systemContextResolver = options.systemContextResolver ?? null;
     this.systemContextRules = options.systemContextRules ?? null;
@@ -1986,7 +2020,23 @@ export abstract class BaseMcpServer extends McpServer {
    */
   protected setConnectionContext(context: ConnectionContext): void {
     systemContextFromConfiguration();
+    const before = this.connectionType();
     this.connectionContext = context;
+    // The listing follows the connection type: a context of another one
+    // builds the view again.
+    if (this.connectionType() !== before) this.builtProviderView = undefined;
+  }
+
+  /**
+   * The transport the instance's runs get RFC by, as its listing reads it:
+   * the run's own test (`rfcConnectionTypeOf`) — a built source's statement,
+   * else the host's; an injected connection by its factory record.
+   */
+  private connectionType(): 'http' | 'rfc' | undefined {
+    return rfcConnectionTypeOf(
+      this.connectionContext,
+      this.statedConnectionType,
+    );
   }
 
   /**
@@ -3227,7 +3277,8 @@ export abstract class BaseMcpServer extends McpServer {
   }
 
   /**
-   * The library section on the model's run tools (`RunScript`, `RunScripts`,
+   * The scripts `FindScript` lists, and the section naming it on the model's
+   * run tools (`RunScript`, `RunScripts`,
    * compact `HandlerScriptRun`, `HandlerScriptRuns`), once the other tools
    * are registered and the view can be built: the scripts the providers
    * serve in that view (`scriptInterfaces`), generated from their typed
@@ -3238,6 +3289,7 @@ export abstract class BaseMcpServer extends McpServer {
    * keeps its run tools' descriptions as it registered them.
    */
   private describeLibraryScripts(): void {
+    this.servedScripts = [];
     if (this.resourceProviders.length === 0) return;
     if (this.runToolsRegistered.size === 0) return;
     const facts = this.startFacts();
@@ -3245,13 +3297,12 @@ export abstract class BaseMcpServer extends McpServer {
       facts,
       () =>
         new SelectedLibrary(
-          librarySection(
-            this.resourceProviders.flatMap(
-              (provider) => provider.scriptInterfaces?.(facts.view) ?? [],
-            ),
+          this.resourceProviders.flatMap(
+            (provider) => provider.scriptInterfaces?.(facts.view) ?? [],
           ),
         ),
     );
+    this.servedScripts = library.scripts;
     for (const [name, registered] of this.runToolsRegistered) {
       const listed = this.modelViewTools.get(name);
       if (listed === undefined) continue;
@@ -3313,14 +3364,17 @@ export abstract class BaseMcpServer extends McpServer {
     if (this.resourceProviders.length === 0) return undefined;
     const facts = this.startFacts();
     const { providers, view } = facts;
+    const keeps = (kind: 'guide' | 'script'): boolean =>
+      this.scriptRunOwner?.resources !== undefined &&
+      offeredResourceKinds(this.resourceScopes).includes(kind);
     return this.selections.guides.take(facts, () =>
-      guideToolsGroup(
-        noConnectionContext(),
-        providers.flatMap((provider) => provider.guidePages?.(view) ?? []),
-        providers.flatMap((provider) => provider.toolCards?.(view) ?? []),
-        this.scriptRunOwner?.resources !== undefined &&
-          offeredResourceKinds(this.resourceScopes).includes('guide'),
-      ),
+      guideToolsGroup(noConnectionContext(), {
+        pages: providers.flatMap((each) => each.guidePages?.(view) ?? []),
+        cards: providers.flatMap((each) => each.toolCards?.(view) ?? []),
+        scripts: this.servedScripts,
+        view,
+        own: { guides: keeps('guide'), scripts: keeps('script') },
+      }),
     );
   }
 
@@ -4930,6 +4984,7 @@ export abstract class BaseMcpServer extends McpServer {
       // The kind this instance states; none stated, none.
       systemKind: statedSystemKind(this.statedSystemType()),
       codeRuns: statedCodeRuns(this.statedSystemType()),
+      rfc: rfcViewOf(this.connectionType(), owner?.rfcModules),
     });
     this.builtProviderView = view;
     return view;
@@ -5146,6 +5201,10 @@ export abstract class BaseMcpServer extends McpServer {
       const debuggerPolicy = this.debuggerOptions().breakpointConflict;
       const snapshot: ScriptRunSnapshot = {
         tools,
+        // The run's RFC conversation opens on the starting connection's
+        // destination: the record the listing read (`rfcConnectionTypeOf`),
+        // whatever connection the host's fresh-connection factory makes.
+        rfcConnection: connection,
         ...(debuggerPolicy !== undefined
           ? { debuggerBreakpointConflict: debuggerPolicy }
           : {}),
@@ -5205,6 +5264,10 @@ export abstract class BaseMcpServer extends McpServer {
         },
         expectedUser: caller.user,
         sapUserOf: (own) => sapUserOf(own),
+        temporaryObjects: temporaryObjectsServed(
+          this.allowTemporaryObjects,
+          this.systemType,
+        ),
       };
       return { caller, snapshot };
     });
@@ -5923,7 +5986,7 @@ function withReadOnlyHint(
   if (
     list === undefined ||
     typeof name !== 'string' ||
-    !readOnlyHintOf({ name }, list)
+    !namedByHintList(name, list)
   ) {
     return registered;
   }

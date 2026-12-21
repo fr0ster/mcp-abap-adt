@@ -34,6 +34,7 @@ import {
   longRunning,
   pairsPurpose,
   purpose,
+  searchSourceCost,
   toolDescription,
 } from '../description/index';
 import { DETAIL_LEVELS } from '../detail/levels';
@@ -3724,6 +3725,7 @@ export function handlerSystemParts(
     notes: [
       ...(actions.every(isAtcRun) ? [] : [longRunning]),
       ...(actions.some(isAtcRun) ? [atcRunInCall] : []),
+      ...(actions.includes('search_source') ? [searchSourceCost] : []),
     ],
   };
 }

@@ -96,6 +96,16 @@ export const enhancementMetadata: Note = new Note(
   'The metadata names the objects the implementation uses or enhances, each with its usage, and each implementation of a BAdI with its BAdI definition, its implementing class and whether it is active.',
 );
 
+/**
+ * SearchSource and HandlerSystem's search_source: the scan reads every source
+ * of the packages it is given (bench, 2026-12-21: 10–27 s a call over standard
+ * packages, the same answer reached by where-used and reads alone).
+ */
+export const searchSourceCost: Note = new Note(
+  minted,
+  "The source search reads every source of the packages it is given, seconds per package and longer for a wide mask such as /FTI/*; where-used, an object's outline or a read of a known object come first.",
+);
+
 /** GetProgram: the includes of a program have a read of their own (bench 2026-12-17). */
 export const programIncludes: Note = new Note(
   minted,

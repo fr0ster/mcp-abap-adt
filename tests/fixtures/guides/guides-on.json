@@ -1420,7 +1420,7 @@
       },
       {
         "name": "SearchSource",
-        "description": "[read-only] Searches the ABAP source of packages (DEVC) for a text, for when it is not known in which object, include (PROG) or unit the text is. Runs on an ABAP session of its own and answers its result in the call.",
+        "description": "[read-only] Searches the ABAP source of packages (DEVC) for a text, for when it is not known in which object, include (PROG) or unit the text is. Runs on an ABAP session of its own and answers its result in the call. The source search reads every source of the packages it is given, seconds per package and longer for a wide mask such as /FTI/*; where-used, an object's outline or a read of a known object come first.",
         "schema": "3dc22c417b42920cf4e85882cb5e593e2bf7d498f00c5deb71947dfd4338b595"
       },
       {
@@ -1839,7 +1839,7 @@
       },
       {
         "name": "HandlerSystem",
-        "description": "[read-only] Searches ABAP source in packages (DEVC) for text whose object, include (PROG) or unit is unknown, finds repository objects by name, finds where a repository object is used, reads a package (DEVC) with its subpackages and their objects, reads a user's transports, runs ATC checks on objects and packages (DEVC), reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the ABAP keyword documentation. Runs on an ABAP session of its own and answers its result in the call. An ATC run and its status answer in the call, on the instance's connection.",
+        "description": "[read-only] Searches ABAP source in packages (DEVC) for text whose object, include (PROG) or unit is unknown, finds repository objects by name, finds where a repository object is used, reads a package (DEVC) with its subpackages and their objects, reads a user's transports, runs ATC checks on objects and packages (DEVC), reads the status of an ATC run, reads an ATC run's findings, reads the stored ATC results, reads one stored ATC result with its findings, reads the ABAP keyword documentation. Runs on an ABAP session of its own and answers its result in the call. An ATC run and its status answer in the call, on the instance's connection. The source search reads every source of the packages it is given, seconds per package and longer for a wide mask such as /FTI/*; where-used, an object's outline or a read of a known object come first.",
         "schema": "1b9d6c3ffcf8f1974db97aab155f292f7e889633da1d359a4c976be4472928dc"
       },
       {

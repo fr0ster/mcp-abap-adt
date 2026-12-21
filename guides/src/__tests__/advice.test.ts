@@ -128,6 +128,18 @@ describe('the tool hints’ content', () => {
     }
   });
 
+  it('warns in both families that the source search reads every source of its packages (owner, 2026-12-21)', async () => {
+    const cost =
+      'It reads every source of the packages it is given, seconds per package and longer for a wide mask such as `/FTI/*`: where-used, an object’s outline or a read of a known object come first.';
+    const core = hintOf(await viewOf(fullToolSet), 'search') ?? '';
+    const compact = hintOf(await viewOf(compactSet), 'search') ?? '';
+    assert.deepEqual(
+      [core.includes(cost), compact.includes(cost)],
+      [true, true],
+      `${core}\n---\n${compact}`,
+    );
+  });
+
   it('names the partial read beside the whole one only where it serves the group (compact)', async () => {
     const view = await viewOf(compactSet);
     for (const group of TOOL_GROUPS) {

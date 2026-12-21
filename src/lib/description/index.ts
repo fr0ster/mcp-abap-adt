@@ -49,6 +49,7 @@ export {
   scriptSavedRun,
   scriptTaskNoRead,
   scriptTaskRoute,
+  searchSourceCost,
   sessionKeyHeld,
   sourcePartTargets,
   sourcePartUpdate,

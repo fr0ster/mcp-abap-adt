@@ -57,6 +57,16 @@ class-enhancement history is served through its two program includes, use
 listing. Where domain and data-element lists are available, the content
 actions explain how to read beyond the list.
 
+A failed version list or version source names SAP's cause, in both families: an object
+absent from the system (`WB_VERSIONING 001`, `ADT_OBJECT_NOT_FOUND`), a
+version number its list does not hold (`SADT_RESOURCE 002`,
+`ADT_OBJECT_NOT_FOUND`), a type outside SAP's version management
+(`WB_VERSIONING 005`), a refused authorization (`WB_VERSIONING 008`), a
+content address whose timestamp is older than the current list
+(`WB_VERSIONING 006`/`007`, HTTP 400: read the list again), and an address
+no ADT resource matches (`ADT_UNSUPPORTED_OPERATION`, SAP's text quoted).
+Any other 404 or 406 is the version read this system leaves out.
+
 The compact `get` prompt points to version history when the selected kind
 and the list action are available.
 

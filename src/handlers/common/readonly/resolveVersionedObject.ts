@@ -31,10 +31,7 @@ import {
   transformationDocuments,
   typeGroupDocuments,
 } from '@mcp-abap-adt/adt-clients';
-import {
-  analyseUnsupportedStatus,
-  type IObjectVersion,
-} from '@mcp-abap-adt/adt-strategies';
+import type { IObjectVersion } from '@mcp-abap-adt/adt-strategies';
 import {
   ADT_TYPES_CLOUD,
   ADT_TYPES_ONPREM,
@@ -63,6 +60,7 @@ import {
   type VersionFeed,
 } from '../../../lib/strategies/resultSets';
 import { carryingFailure } from '../../../lib/strategies/step';
+import { analyseVersionStatus } from './versionRefusal';
 
 /**
  * object_type values supported for version history on premise: the kinds the
@@ -380,14 +378,15 @@ function thrown(error: IAdtError, step: string): Error {
 
 /**
  * The version history: the versions (`IObjectVersion[]`) and the document. A system without the resource
- * answers 404/406; `analyseUnsupportedStatus` names that as the unsupported
- * operation the tools report (in adt-clients 22 the member threw it itself).
+ * answers 404/406, named as the unsupported operation the tools report;
+ * SAP's own causes (an absent object or version, an outdated timestamp) are
+ * named by `analyseVersionStatus` (`versionRefusal.ts`).
  */
 export async function readVersions(
   resolved: ResolvedVersionList,
 ): Promise<VersionFeed> {
   const answered = await resolved.getVersions({
-    analyse: analyseUnsupportedStatus([404, 406], 'version history'),
+    analyse: analyseVersionStatus('version history'),
   });
   if (!answered.ok) throw thrown(answered.getError(), 'read versions');
   return answered.getResult().value;
@@ -399,7 +398,7 @@ export async function readVersionSource(
   contentUri: string,
 ): Promise<string> {
   const answered = await resolved.getVersionSource(contentUri, {
-    analyse: analyseUnsupportedStatus([404, 406], 'version source'),
+    analyse: analyseVersionStatus('version source'),
   });
   if (!answered.ok) throw thrown(answered.getError(), 'read version source');
   return withLfLineEnds(answered.getResult().value);

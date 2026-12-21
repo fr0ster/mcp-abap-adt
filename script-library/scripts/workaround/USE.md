@@ -12,7 +12,7 @@ the parameter or the module — and creates nothing. ABAP Cloud has no local pac
 temporary class there, and these scripts are not listed there.
 
 Each stores its result unit by unit — one job, one log, one document, one object, one request, one
-text, one version list or code read — each a resource of this session (JSON), so a broad read is
+text, one screen, one version list or code read — each a resource of this session (JSON), so a broad read is
 never refused whole by the store's bound of one resource; and an index resource lists every unit as
 `{ of, unit, holds, uri }`: the result's field it belongs to, its name, one line saying what it holds,
 its resource. It answers only the index in `resources` (in parts, each listing its `first` to `last`
@@ -280,3 +280,30 @@ helper class itself.
 It returns `{ texts, route, class_name?, deleted?, delete_failed?, incomplete? }`: each text `{ object, name, id, language,
 title?, changed_by?, changed_on?, lines }`, each line its paragraph format (two characters) and its
 text; or, for a text asked for by its full key, `{ …, missing }`.
+
+## read-screens
+
+Answers: the screens (dynpros) of programs — their list, titles and field texts, their header,
+containers, fields and flow logic — which ADT does not serve.
+
+The list (`D020S`), the titles (`D020T`) and the field texts (`D021T`), in every language, are read
+with the SQL read where it is served, side by side, and create nothing. The header, the containers,
+the fields and the flow logic come from `RPY_DYNPRO_READ`, which takes no RFC call, so it runs for
+each screen inside a temporary class (the server's prefix, `RSC_` and 8 hex digits), deleted at the
+end, also when a step failed. Without `--allow-temporary-objects` the list, titles and field texts
+are answered and `gaps` names the parameter the rest needs; without the SQL read the helper class
+selects the three tables itself; without either, the script says what it lacks and creates nothing.
+
+- **`programs`**: the programs whose screens are read — a report, a module pool, or a function
+  group's main program (`SAPL` and the group's name).
+- **`screens`** (optional): the screen numbers to read of each program; absent, every screen.
+- Example: `{ programs: ['ZMY_MODULE_POOL'], screens: ['0100'] }`.
+
+It returns `{ screens, absent?, gaps?, route, class_name?, deleted?, delete_failed?, incomplete? }`:
+each screen `{ program, screen, type, titles, field_texts, header?, containers?, fields?,
+flow_logic?, params?, unread? }` — `type` from `D020S`, else from the header (`N` normal, `M` modal dialog box, `I`
+subscreen, `S` selection screen); `titles` by language, `{ E: … }`; `field_texts` by element and
+language, `{ ELEMENT: { E: … } }`; `header`, `containers`, `fields` and `params` with SAP's
+component names in lower case, as the module gives them, their texts in the logon language;
+`flow_logic` its source lines; `unread` why the module did not read that screen. `absent` names
+each program, or program and screen number, asked for with no screen found.

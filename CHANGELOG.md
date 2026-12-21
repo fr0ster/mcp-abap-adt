@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`workaround/read-screens.js` reads the screens of programs** (2026-12-21, owner), in core and compact: the list, titles and field texts in every language from `D020S`, `D020T` and `D021T` with the SQL read; each screen's header, containers, fields and flow logic with `RPY_DYNPRO_READ` inside a temporary class where the server allows temporary objects (`--allow-temporary-objects`). Without the permission the list, titles and field texts are answered and `gaps` names the parameter; without the SQL read the class selects the tables itself; without either it says what it lacks and creates nothing. Each screen is a session resource of its own. See [Guides and the script library](docs/user-guide/GUIDES_AND_LIBRARY.md#read-screens).
+
 - **`--allow-temporary-objects` lets script runs create temporary classes, under the server's rule** (2026-12-21, owner). Off by default; also `MCP_ALLOW_TEMPORARY_OBJECTS` and YAML `script-runs.allow-temporary-objects`; `allowTemporaryObjects` on `BaseMcpServer` and `HandlerExporter`. The start log names it when it is on.
   - The server enforces it, not the script: a create goes only to `$TMP`, under the prefix `ZCL_TMP_`, with no transport request; a change, activation, run or delete reaches only a class the same run created; anything else is refused, nothing sent. Script runs only, never the model's own calls; ABAP Cloud has no `$TMP`, so nothing there.
   - Under `--set ro` the class tools are added to the scripts' tools alone, bound to that rule; under `--set rw` the set decides as before.

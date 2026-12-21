@@ -3775,6 +3775,7 @@ const SOME_ARGS: Readonly<Record<string, JsonObject>> = {
     texts: [{ object: 'TEXT', name: 'ZTEXT', id: 'ST', language: 'E' }],
   },
   'read-transport-keys': { requests: ['K900001'] },
+  'read-screens': { programs: ['ZPROG'] },
   'read-version-history': { name: 'ZPROG', type: 'REPS', version: 2 },
 };
 
@@ -4138,6 +4139,346 @@ for (const set of SETS) {
       assert.equal(answer.route, 'sql');
       assert.deepEqual(answer.versions, []);
       assert.deepEqual(classSteps(server), []);
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// read-screens: the screen tables by SQL, RPY_DYNPRO_READ in the helper class
+
+/** The rows of the screen tables, by the statement read: D020S, D020T, D021T. */
+function screenRows(statement: string): JsonObject[] {
+  if (statement.includes('FROM d020s')) {
+    return [
+      { PROG: 'ZPROG', DNUM: '0200', TYPE: 'I' },
+      // No type in D020S: the header's is taken where it was read.
+      { PROG: 'ZPROG', DNUM: '0100', TYPE: '' },
+    ];
+  }
+  if (statement.includes('FROM d020t')) {
+    return [
+      { PROG: 'ZPROG', DYNR: '0100', LANG: 'E', DTXT: 'Order; entry' },
+      { PROG: 'ZPROG', DYNR: '0100', LANG: 'D', DTXT: 'Auftrag' },
+    ];
+  }
+  if (statement.includes('FROM d021t')) {
+    return [
+      {
+        PROG: 'ZPROG',
+        DYNR: '0100',
+        LANG: 'E',
+        FLDN: 'VBAK-VBELN',
+        DTXT: 'Order',
+      },
+      {
+        PROG: 'ZPROG',
+        DYNR: '0100',
+        LANG: 'D',
+        FLDN: 'VBAK-VBELN',
+        DTXT: 'Auftrag',
+      },
+      { PROG: 'ZPROG', DYNR: '0100', LANG: 'E', FLDN: 'BOX', DTXT: 'Box' },
+    ];
+  }
+  return [];
+}
+
+/** What the helper class writes for ZPROG 0100 (read) and 0200 (refused, sy-subrc 2). */
+const SCREEN_OUTPUT = [
+  'RSC:S0;ZPROG;0100;',
+  'RSC:H',
+  'RSC:VPROGRAM=ZPROG',
+  'RSC:VSCREEN=0100',
+  'RSC:VDESCRIPT=Order; entry',
+  'RSC:VTYPE=N',
+  'RSC:VNEXTSCREEN=0100',
+  'RSC:C',
+  'RSC:VTYPE=SCREEN',
+  'RSC:VNAME=SCREEN',
+  'RSC:F',
+  'RSC:VCONT_TYPE=SCREEN',
+  'RSC:VNAME=VBAK-VBELN',
+  'RSC:VTEXT=__________',
+  'RSC:VINPUT_FLD=X',
+  'RSC:LPROCESS BEFORE OUTPUT.',
+  'RSC:L  MODULE status_0100.',
+  'RSC:L',
+  'RSC:P',
+  'RSC:VNAME=P1',
+  'RSC:S2;ZPROG;0200;',
+  'RSC:END',
+].join('\n');
+
+/** ZPROG 0100 as answered with what the helper class read. */
+const SCREEN_0100 = {
+  program: 'ZPROG',
+  screen: '0100',
+  type: 'N',
+  titles: { E: 'Order; entry', D: 'Auftrag' },
+  field_texts: {
+    BOX: { E: 'Box' },
+    'VBAK-VBELN': { E: 'Order', D: 'Auftrag' },
+  },
+};
+
+for (const set of SETS) {
+  describe(`workaround/${set}/read-screens.js`, () => {
+    const code = () => codeOf(set, 'read-screens');
+    const step = STEP[set];
+
+    it('lists the screens, titles and field texts by SQL, and reads the header, fields and flow logic with RPY_DYNPRO_READ in the helper class, deleted at the end', async () => {
+      const server = new WorkaroundServer(
+        set,
+        undefined,
+        SCREEN_OUTPUT,
+        screenRows,
+      );
+      const answer = answerObject(
+        await runStored(code(), { programs: ['zprog', 'ZNONE'] }, server),
+      );
+      const className = String(answer.class_name);
+      assert.ok(
+        className.startsWith('ZCL_TMP_RSC_') && className.length === 20,
+        className,
+      );
+      assert.deepEqual(
+        { ...answer, class_name: undefined },
+        {
+          screens: [
+            {
+              ...SCREEN_0100,
+              header: {
+                descript: 'Order; entry',
+                type: 'N',
+                nextscreen: '0100',
+              },
+              containers: [{ type: 'SCREEN', name: 'SCREEN' }],
+              fields: [
+                {
+                  cont_type: 'SCREEN',
+                  name: 'VBAK-VBELN',
+                  text: '__________',
+                  input_fld: 'X',
+                },
+              ],
+              flow_logic: [
+                'PROCESS BEFORE OUTPUT.',
+                '  MODULE status_0100.',
+                '',
+              ],
+              params: [{ name: 'P1' }],
+            },
+            {
+              program: 'ZPROG',
+              screen: '0200',
+              type: 'I',
+              titles: {},
+              field_texts: {},
+              unread:
+                'the header, containers, fields and flow logic: RPY_DYNPRO_READ found no such screen',
+            },
+          ],
+          absent: ['ZNONE'],
+          route: 'sql+helper-class',
+          class_name: undefined,
+          deleted: true,
+        },
+      );
+      assert.deepEqual(server.statements.length, 3);
+      for (const statement of server.statements) {
+        assert.ok(
+          statement.includes("prog IN ( 'ZPROG', 'ZNONE' )"),
+          statement,
+        );
+        assert.equal(statement.includes(' AND '), false, statement);
+      }
+      const source = server.sources[0] ?? '';
+      for (const fragment of [
+        "APPEND VALUE #( prog = 'ZPROG' dnum = '0100' ) TO screens.",
+        "APPEND VALUE #( prog = 'ZPROG' dnum = '0200' ) TO screens.",
+        "CALL FUNCTION 'RPY_DYNPRO_READ'",
+        'TABLES containers = containers fields_to_containers = fields flow_logic = flow params = params',
+      ]) {
+        assert.ok(source.includes(fragment), fragment);
+      }
+      // The list came by SQL: the class selects nothing.
+      assert.equal(source.includes('SELECT'), false, source);
+      shortLines(server);
+      assert.deepEqual(classSteps(server), [
+        step.create,
+        step.update,
+        step.activate,
+        step.run,
+        step.delete,
+      ]);
+    });
+
+    it('without --allow-temporary-objects: the list, titles and field texts by SQL, and gaps names the parameter; no class', async () => {
+      const server = new WorkaroundServer(set, undefined, '', screenRows);
+      const answer = answerObject(
+        await runStored(
+          code(),
+          { programs: ['ZPROG'], screens: ['100', '0300'] },
+          server,
+          undefined,
+          { temporary: NO_TEMPORARY },
+        ),
+      );
+      assert.deepEqual(answer, {
+        screens: [
+          // Without the header, the type is D020S's: none here.
+          { ...SCREEN_0100, type: '' },
+          {
+            program: 'ZPROG',
+            screen: '0200',
+            type: 'I',
+            titles: {},
+            field_texts: {},
+          },
+        ],
+        absent: ['ZPROG 0300'],
+        gaps: [
+          'the header, containers, fields and flow logic of each screen: RPY_DYNPRO_READ is called inside a temporary helper class (start the server with --allow-temporary-objects)',
+        ],
+        route: 'sql',
+      });
+      assert.ok(
+        server.statements.some((statement) =>
+          statement.includes(
+            "FROM d020s WHERE prog IN ( 'ZPROG' ) AND dnum IN ( '0100', '0300' )",
+          ),
+        ),
+        server.statements.join('\n'),
+      );
+      assert.ok(
+        server.statements.some((statement) =>
+          statement.includes(
+            "FROM d021t WHERE prog IN ( 'ZPROG' ) AND dynr IN ( '0100', '0300' )",
+          ),
+        ),
+      );
+      assert.deepEqual(classSteps(server), []);
+    });
+
+    it('no screen found: no class is created, and absent names the program', async () => {
+      const server = new WorkaroundServer(set, undefined, '', () => []);
+      const answer = answerObject(
+        await runStored(code(), { programs: ['ZNONE'] }, server),
+      );
+      assert.deepEqual(answer, {
+        screens: [],
+        absent: ['ZNONE'],
+        route: 'sql',
+      });
+      assert.deepEqual(classSteps(server), []);
+    });
+
+    it('without the SQL read the helper class selects the screen tables itself, writing the titles and field texts', async () => {
+      const output = [
+        'RSC:TZPROG;0100;E;Order; entry',
+        'RSC:XZPROG;0100;E;VBAK-VBELN;Order',
+        'RSC:S0;ZPROG;0100;N',
+        'RSC:H',
+        'RSC:VLINES=021',
+        'RSC:LPROCESS AFTER INPUT.',
+        'RSC:END',
+      ].join('\n');
+      const server = new WorkaroundServer(set, undefined, output, undefined);
+      const answer = answerObject(
+        await runStored(code(), { programs: ['ZPROG', 'ZNONE'] }, server),
+      );
+      assert.deepEqual(
+        { ...answer, class_name: undefined },
+        {
+          screens: [
+            {
+              program: 'ZPROG',
+              screen: '0100',
+              type: 'N',
+              titles: { E: 'Order; entry' },
+              field_texts: { 'VBAK-VBELN': { E: 'Order' } },
+              header: { lines: '021' },
+              containers: [],
+              fields: [],
+              flow_logic: ['PROCESS AFTER INPUT.'],
+            },
+          ],
+          absent: ['ZNONE'],
+          route: 'helper-class',
+          class_name: undefined,
+          deleted: true,
+        },
+      );
+      const source = server.sources[0] ?? '';
+      for (const fragment of [
+        'SELECT prog, dnum, type FROM d020s',
+        'SELECT prog, dynr, lang, dtxt FROM d020t',
+        'SELECT prog, dynr, lang, fldn, dtxt FROM d021t',
+        "CALL FUNCTION 'RPY_DYNPRO_READ'",
+      ]) {
+        assert.ok(source.includes(fragment), fragment);
+      }
+      assert.equal(source.includes('APPEND VALUE'), false, source);
+      shortLines(server);
+    });
+
+    it('a failed step deletes the class and says so; an output cut before END is an error; what it cannot take is refused before any call', async () => {
+      const failing = new WorkaroundServer(
+        set,
+        'activate',
+        SCREEN_OUTPUT,
+        screenRows,
+      );
+      await assert.rejects(
+        runStored(code(), { programs: ['ZPROG'] }, failing),
+        /syntax error.*the helper class ZCL_TMP_RSC_[0-9A-F]{8} was deleted/,
+      );
+      assert.ok(failing.calls.some((call) => call.name === step.delete));
+      const cut = new WorkaroundServer(
+        set,
+        undefined,
+        SCREEN_OUTPUT.replace('RSC:END', ''),
+        screenRows,
+      );
+      await assert.rejects(
+        runStored(code(), { programs: ['ZPROG'] }, cut),
+        /no end mark.*was deleted/,
+      );
+      const refusals: Array<[JsonObject, RegExp]> = [
+        [{ programs: [] }, /at least one/],
+        [{ programs: ["Z' OR 1 = 1"] }, /must be a program name/],
+        [
+          { programs: ['ZPROG'], screens: ['01000'] },
+          /must be a screen number/,
+        ],
+        [{ programs: ['ZPROG'], screens: ['1A'] }, /must be a screen number/],
+      ];
+      for (const [args, words] of refusals) {
+        const server = new WorkaroundServer(set, undefined, '', screenRows);
+        await assert.rejects(runStored(code(), args, server), words);
+        assert.deepEqual(server.calls, []);
+      }
+    });
+
+    it('a refused title or field text read is a gap; the screens come all the same', async () => {
+      const server = new ReplyingServer(set, SCREEN_OUTPUT, (statement) =>
+        statement.includes('FROM d021t')
+          ? refused('field texts: not authorized')
+          : ok({
+              rows: screenRows(statement),
+              total_rows: screenRows(statement).length,
+            }),
+      );
+      const answer = answerObject(
+        await runStored(code(), { programs: ['ZPROG'] }, server),
+      );
+      assert.equal(answer.route, 'sql+helper-class');
+      assert.deepEqual(answer.gaps, [
+        'the field texts (D021T): the read was refused: field texts: not authorized',
+      ]);
+      const [first] = objectsOf(answer.screens as JsonValue);
+      assert.deepEqual(first?.field_texts, {});
+      assert.deepEqual(first?.titles, SCREEN_0100.titles);
     });
   });
 }

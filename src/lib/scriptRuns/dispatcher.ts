@@ -112,6 +112,7 @@ import { refused, scriptExclusion } from './exclusions';
 import { type MappedTool, scriptedDispatch } from './front';
 import { sameSapUser } from './identity';
 import type { NestedRunPorts } from './port';
+import { rfcOpenerOf } from './rfc';
 import type { RunContext } from './run';
 import { runDebugger } from './runDebugger';
 import type { ScriptedRun } from './start';
@@ -125,6 +126,12 @@ import type { ScriptedRun } from './start';
 export interface ScriptRunSnapshot {
   /** The session's tools as registered (spec §6.1 step 1). */
   readonly tools: ReadonlyMap<string, SiteTool>;
+  /**
+   * The connection whose factory record opens the run's RFC conversation
+   * (`rfcOpenerOf`): the instance's starting connection, the one its
+   * listing of `@rfc` scripts reads. Absent: the run's own main connection.
+   */
+  readonly rfcConnection?: IAbapConnection | undefined;
   /**
    * The tools that change nothing (`readOnlyToolNames`): what a script's
    * call states as `readOnly` to the strategy's `admit`.
@@ -764,6 +771,7 @@ export function detachedContext(
 ): DetachedRun {
   const locks = runState();
   const { state } = locks;
+  const { rfcConnection } = snapshot;
   const sessions = runSessions({
     open: (born) => runAsOwner(run, () => snapshot.openConnection(born)),
     runState: locks,
@@ -1070,6 +1078,9 @@ export function detachedContext(
     debuggerShutdown: () => debug.shutdown(),
     dispose: () => locks.dispose(),
     logger: snapshot.logger,
+    ...(rfcConnection !== undefined
+      ? { rfcOpener: () => rfcOpenerOf(rfcConnection) }
+      : {}),
   };
   return {
     callSite: () => siteFor(0, sessions.session(0), undefined),

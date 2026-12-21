@@ -732,6 +732,8 @@ export interface StandOptions {
    * connections are no RFC ones.
    */
   rfcOpener?: RfcOpener;
+  /** The snapshot's starting connection whose record opens RFC (`rfcConnection`). */
+  rfcConnection?: IAbapConnection;
 }
 
 /** A stand: an owner over a recording store and a fake runner, one instance, a snapshot. */
@@ -769,6 +771,9 @@ export function stand(options: StandOptions = {}): Stand {
   }
   const snapshot: ScriptRunSnapshot = {
     tools,
+    ...(options.rfcConnection !== undefined
+      ? { rfcConnection: options.rfcConnection }
+      : {}),
     readOnlyTools: READ_ONLY_TEST_TOOLS,
     logger: noopLogger,
     systemType: 'onprem',

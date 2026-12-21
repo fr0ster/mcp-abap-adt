@@ -20,8 +20,11 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import type { IRfcConversation } from '@mcp-abap-adt/connection';
 import { compactScriptRunEntries } from '../../../lib/compact/scriptRuns/group';
+import { createAbapConnection } from '../../../lib/connectionFactory';
+import { credentialFromDestination } from '../../../lib/credentialSources';
 import { scriptRunEntries } from '../../../lib/handlers/groups/ScriptRunHandlersGroup';
 import { ScriptRunOwner } from '../../../lib/scriptRuns/owner';
 import type { RfcAnswer } from '../../../lib/scriptRuns/rfc';
@@ -33,6 +36,7 @@ import {
   RecordingStore,
   type Stand,
   type StandOptions,
+  sapConnection,
   settledWithin,
   stand,
   until,
@@ -481,5 +485,52 @@ describe("a typed header's @rfc", () => {
     const ended = started.ended();
     child.done();
     assert.equal((await ended).state, 'finished');
+  });
+});
+
+describe("the run's RFC is its starting connection's", () => {
+  /** A connection the server's factory built for an RFC destination. */
+  const rfcBuilt = () =>
+    createAbapConnection(
+      {
+        connectionType: 'rfc',
+        ashost: '127.0.0.1',
+        sysnr: '00',
+        client: '001',
+        language: 'EN',
+        authType: 'basic',
+      },
+      credentialFromDestination(new BasicAuthProvider('USER', 'secret')),
+      undefined,
+      undefined,
+      undefined,
+      'onprem',
+    );
+
+  it("a factory-built RFC starting connection gives the run RFC, whatever connection the host's fresh factory makes", async () => {
+    // The run's own connections are the stand's fakes: built outside the factory.
+    const s = stand({
+      rfcModules: ['RFC_READ_TEXT'],
+      rfcConnection: rfcBuilt(),
+    });
+    const { started, child } = await running(s);
+    assert.deepEqual(startStatus(child), {
+      connected: true,
+      modules: ['RFC_READ_TEXT'],
+    });
+    const ended = started.ended();
+    child.done();
+    assert.equal((await ended).state, 'finished');
+  });
+
+  it('a starting connection the factory did not build for RFC gives none, though it says rfc', async () => {
+    const saying = sapConnection('says-rfc', 'RUN_USER');
+    saying.getConfig = () => ({ connectionType: 'rfc' }) as never;
+    const s = stand({ rfcModules: ['RFC_READ_TEXT'], rfcConnection: saying });
+    const { child } = await running(s);
+    assert.deepEqual(startStatus(child), {
+      connected: false,
+      modules: ['RFC_READ_TEXT'],
+    });
   });
 });

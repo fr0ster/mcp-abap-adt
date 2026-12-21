@@ -706,7 +706,7 @@ one envelope cannot hold a request built from another's answer. Each is refused
 | `HandlerDumpList` | every call | GET /sap/bc/adt/runtime/dumps (feed_type system_messages: /sap/bc/adt/runtime/systemmessages; gateway_errors: /sap/bc/adt/gw/errorlog) with $top (1 to 100), to, from and the dump filters: one page, SAP's next link answered as next_to |
 | `HandlerDumpView` | every call | GET /sap/bc/adt/runtime/dump/{id} (the view asked) |
 | `HandlerGet` | when part is source (absent reads as source) and object_type is one of TRANSPORT, TABLE, STRUCTURE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, LOCAL_TEST_CLASS, LOCAL_TYPES, LOCAL_DEFINITIONS, LOCAL_MACROS, PROGRAM, INCLUDE, TYPE_GROUP, INTERFACE, FUNCTION_GROUP, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, CLASS_TEXT_ELEMENTS | one request: GET the type's source (as the full set's Get<Type>, part source) |
-| `HandlerGet` | when part is metadata (absent reads as metadata for PACKAGE, DOMAIN, DATA_ELEMENT, TABLE_TYPE, ENHANCEMENT_SPOT, MESSAGE_CLASS, MESSAGE_CLASS_MESSAGE) and object_type is one of PACKAGE, DOMAIN, DATA_ELEMENT, FUNCTION_GROUP, TABLE, STRUCTURE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, PROGRAM, INCLUDE, TYPE_GROUP, INTERFACE, FUNCTION_MODULE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, TABLE_TYPE, MESSAGE_CLASS, MESSAGE_CLASS_MESSAGE | one request: GET the type's metadata document (as the full set's Get<Type>, part metadata); FUNCTION_MODULE at the group its arguments name |
+| `HandlerGet` | when part is metadata (absent reads as metadata for PACKAGE, DOMAIN, DATA_ELEMENT, TABLE_TYPE, MESSAGE_CLASS, MESSAGE_CLASS_MESSAGE) and object_type is one of PACKAGE, DOMAIN, DATA_ELEMENT, FUNCTION_GROUP, TABLE, STRUCTURE, DDL, SERVICE_DEFINITION, SERVICE_BINDING, CLASS, PROGRAM, INCLUDE, TYPE_GROUP, INTERFACE, FUNCTION_MODULE, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, TABLE_TYPE, MESSAGE_CLASS, MESSAGE_CLASS_MESSAGE and a FUNCTION_MODULE, if read, is named GROUP\|MODULE or with function_group_name | one request: GET the type's metadata document (as the full set's Get<Type>, part metadata); FUNCTION_MODULE at the group its arguments name |
 | `HandlerGet` | when part is action_log and object_type is TRANSPORT | one request: GET the action log of a transport request or task (as the full set's ReadTransportActionLog) |
 | `HandlerGet` | when part is object_structure | GET /sap/bc/adt/repository/objectstructure?objecttype=…&objectname=… |
 | `HandlerGet` | when part is node_structure and object_adt_type is given | POST /sap/bc/adt/repository/nodestructure for the one node asked |
@@ -714,7 +714,7 @@ one envelope cannot hold a request built from another's answer. Each is refused
 | `HandlerGet` | when part is activation_status and run_id is given | GET /sap/bc/adt/activation/runs/{run_id}; with with_long_polling true, GET /sap/bc/adt/activation/runs/{run_id}?withLongPolling=true, which SAP holds until the run ends |
 | `HandlerGet` | when part is activation_results and run_id is given | GET /sap/bc/adt/activation/results/{run_id} |
 | `HandlerGet` | when part is source (absent reads as source) and object_type is one of UNIT_TEST, CDS_UNIT_TEST and run_id is given | GET /sap/bc/adt/abapunit/results/{run_id}: the run's result, part source |
-| `HandlerGet` | when part is draft | as the full set's draft read: for each part of the object, GET its source or metadata ?version=active, ?version=inactive and ?version=workingArea, all sent together |
+| `HandlerGet` | when part is draft and a FUNCTION_MODULE, if read, is named GROUP\|MODULE or with function_group_name | as the full set's draft read: for each part of the object, GET its source or metadata ?version=active, ?version=inactive and ?version=workingArea, all sent together |
 | `HandlerGetData` | every call | POST /sap/bc/adt/datapreview/freestyle with sql_query, or with SELECT * FROM object_name, as the body |
 | `HandlerLock` | when action is lock (absent reads as lock) and object_type is one of CLASS, PROGRAM, INTERFACE, FUNCTION_GROUP, TABLE, STRUCTURE, DDL, DOMAIN, DATA_ELEMENT, BEHAVIOR_DEFINITION, BEHAVIOR_IMPLEMENTATION, METADATA_EXTENSION, SERVICE_DEFINITION, SERVICE_BINDING, INCLUDE, TYPE_GROUP, TABLE_TYPE, TABLE_SETTINGS, PROGRAM_TEXT_ELEMENTS, FUNCTION_GROUP_TEXT_ELEMENTS, CLASS_TEXT_ELEMENTS | POST {object uri}?_action=LOCK&accessMode=MODIFY, stateful |
 | `HandlerLock` | when action is lock (absent reads as lock) and object_type is PACKAGE and the connection is HTTP | POST /sap/bc/adt/packages/{name}?_action=LOCK&accessMode=MODIFY, stateful; over RFC the package lock is held in an ABAP session of its own, outside the batch |
@@ -762,7 +762,7 @@ one envelope cannot hold a request built from another's answer. Each is refused
 | `GetDomain` | every call | one request: GET the domain's metadata document at the version asked |
 | `GetFunctionGroup` | every call | one request: GET the function group's source (its main program), or with part metadata its metadata document, at the version asked |
 | `GetFunctionInclude` | every call | one request: GET the function group's include's source, or with part metadata its metadata document, at the version asked |
-| `GetFunctionModule` | when part is metadata | one request: GET the function module's metadata document at the group given, checked against that group locally |
+| `GetFunctionModule` | when part is metadata and function_group_name is given | one request: GET the function module's metadata document at the group given, checked against that group locally |
 | `GetInactiveObjects` | every call | one request: GET /sap/bc/adt/activation/inactiveobjects |
 | `GetInclude` | every call | one request: GET the include's source, or with part metadata its metadata document, at the version asked |
 | `GetInterface` | every call | one request: GET the interface's source, or with part metadata its metadata document, at the version asked |
@@ -770,13 +770,13 @@ one envelope cannot hold a request built from another's answer. Each is refused
 | `GetMessageClass` | every call | one request: GET the message class's metadata document |
 | `GetMessageClassMessage` | every call | one request: GET the message class document, the message read from it locally |
 | `GetMetadataExtension` | every call | one request: GET the metadata extension's source, or with part metadata its metadata document, at the version asked |
-| `GetObjectDraft` | every call | for each part of the object, GET its source or metadata ?version=active, ?version=inactive and ?version=workingArea, all sent together under one number |
+| `GetObjectDraft` | when a FUNCTION_MODULE, if read, is named with function_group_name | for each part of the object, GET its source or metadata ?version=active, ?version=inactive and ?version=workingArea, all sent together under one number |
 | `GetObjectOutline` | when view is absent and element_types is absent and element_name is absent and parent is absent | one request: GET the object's outline at the version asked (a view reads through the analyzer, several requests: it runs outside batch mode) |
 | `GetObjectsByType` | every call | one request: POST /sap/bc/adt/repository/nodestructure for the one node asked; at most one per envelope |
 | `GetObjectStructure` | every call | one request: GET /sap/bc/adt/repository/objectstructure for the object |
-| `GetObjectVersionDiff` | every call | two independent requests under one number: GET each of the two content_uri given, compared locally |
-| `GetObjectVersions` | every call | one request: GET the object's version feed |
-| `GetObjectVersionSource` | every call | one request: GET the content_uri given |
+| `GetObjectVersionDiff` | when object_type is any value but domain, data_element | two independent requests under one number: GET each of the two content_uri given, compared locally |
+| `GetObjectVersions` | when object_type is any value but function_module, enhancement | one request: GET the object's version feed; function modules and enhancements can need dependent requests |
+| `GetObjectVersionSource` | when object_type is any value but domain, data_element | one request: GET the content_uri given |
 | `GetPackage` | every call | one request: GET the package's metadata document at the version asked |
 | `GetProgram` | every call | one request: GET the program's source, or with part metadata its metadata document, at the version asked |
 | `GetServiceBinding` | every call | one request: GET the active service binding, or with part metadata its metadata document |

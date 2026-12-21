@@ -67,45 +67,70 @@ const namedBy = (family: Family, what: string, by: string): string =>
 const neverInPlace = (what: string): string =>
   `A stored ${what} is never updated in place. To change the one at \`uri\`, read it with \`ReadResource\``;
 
-const SCRIPT_OF_USERS = `/**
- * @script class-users
- * @description Who uses each of the classes given.
- * @input {"type": "object", "properties": {"classes": {"type": "array", "items": {"type": "string"}, "description": "The names of the classes."}}, "required": ["classes"]}
- * @output {"type": "object", "description": "users: the objects that use each class."}
+/**
+ * A script of `body` over the list `args.<list>`: its lanes work side by side,
+ * as many as the run's calls in flight, each on a session key of its own.
  */
-const users = {};
-for (const name of args.classes) {
-  // At detail full the answer is data; by default it is a short text.
-  const answer = await mcp.call('GetWhereUsed', {
-    object_type: 'class',
-    object_name: name,
-    detail: 'full',
-  });
-  if (answer.isError) throw new Error(answer.content[0].text);
-  const [query] = answer.structuredContent.answer.data.queries;
-  users[name] = query.items
-    .filter(({ role }) => role === 'result')
-    .map(({ object_type, object_name }) => ({ object_type, object_name }));
-}
-return { users };
+const inLanes = (list: string, body: string): string => `
+const waiting = [...args.${list}];
+const found = [];
+// One lane per call in flight, each on a session key of its own.
+const lane = async (session) => {
+  while (waiting.length > 0) {
+    const one = waiting.shift();
+${body}
+  }
+};
+const lanes = Math.min(mcp.parallelCalls, waiting.length);
+await Promise.all(Array.from({ length: lanes }, (_, n) => lane(n)));
+return { found };
 `;
+
+const SCRIPT_OF_USERS = `/**
+ * @script object-users
+ * @description Who uses each of the objects given: a stored list per object.
+ * @input {"type": "object", "properties": {"objects": {"type": "array", "items": {"type": "object"}, "description": "The objects, each with object_type and object_name."}}, "required": ["objects"]}
+ * @output {"type": "object", "description": "found: each object with its number of users and the URI of their list."}
+ */${inLanes(
+   'objects',
+   `    // At detail full the answer is data; by default it is a short text.
+    const answer = await mcp.call(
+      'GetWhereUsed',
+      { ...one, detail: 'full' },
+      { session },
+    );
+    if (answer.isError) throw new Error(answer.content[0].text);
+    const [query] = answer.structuredContent.answer.data.queries;
+    const users = query.items
+      .filter(({ role }) => role === 'result')
+      .map(({ object_type, object_name }) => ({ object_type, object_name }));
+    const stored = await mcp.call(
+      'WriteResource',
+      {
+        kind: 'transfer',
+        description: 'Users of ' + one.object_name,
+        text: JSON.stringify(users),
+      },
+      { session },
+    );
+    if (stored.isError) throw new Error(stored.content[0].text);
+    const { uri } = JSON.parse(stored.content[0].text);
+    found.push({ object: one.object_name, users: users.length, uri });`,
+ )}`;
 
 /** The script of a server whose scripts reach no where-used: it calls the store alone, alike in both families. */
 const SCRIPT_OF_TEXTS = `/**
  * @script stored-texts
  * @description Which stored texts are about each of the words given.
  * @input {"type": "object", "properties": {"words": {"type": "array", "items": {"type": "string"}, "description": "The words to look for."}}, "required": ["words"]}
- * @output {"type": "object", "description": "found: the URIs of the texts for each word."}
- */
-const found = {};
-for (const word of args.words) {
-  const answer = await mcp.call('ListResources', { query: word });
-  if (answer.isError) throw new Error(answer.content[0].text);
-  const { resources } = JSON.parse(answer.content[0].text);
-  found[word] = resources.map(({ uri }) => uri);
-}
-return { found };
-`;
+ * @output {"type": "object", "description": "found: each word with the URIs of its texts."}
+ */${inLanes(
+   'words',
+   `    const answer = await mcp.call('ListResources', { query: one }, { session });
+    if (answer.isError) throw new Error(answer.content[0].text);
+    const { resources } = JSON.parse(answer.content[0].text);
+    found.push({ word: one, uris: resources.map(({ uri }) => uri) });`,
+ )}`;
 
 /** The tools of one family an example calls, as its text names them. */
 interface Names {
@@ -141,10 +166,10 @@ const SCRIPTS: ByFamily<readonly OwnExample[]> = each((family) => [
       family === 'core'
         ? SCRIPT_OF_USERS
         : SCRIPT_OF_USERS.replace(
-            "mcp.call('GetWhereUsed', {",
-            "mcp.call('HandlerSystem', {\n    action: 'where_used',",
+            "'GetWhereUsed',\n      { ...one,",
+            "'HandlerSystem',\n      { action: 'where_used', ...one,",
           ),
-    uses: CHANGE_CALLS[family].uses.slice(0, 1),
+    uses: [...CHANGE_CALLS[family].uses.slice(0, 1), { tool: 'WriteResource' }],
   },
   { text: SCRIPT_OF_TEXTS, uses: STORE_CALLS.slice(0, 1) },
 ]);
@@ -289,7 +314,7 @@ export const OWN_USE_CASES: readonly UseCase[] = [
     own: {
       kind: 'script',
       format:
-        'A script is the body of an async JavaScript function: it calls the tools with `mcp.call(tool, args)`, takes its input from `args` and returns its answer. A comment at its top states its interface, which the list of resources shows: @script, @description, and @input and @output as JSON schemas.',
+        'A script is the body of an async JavaScript function: it calls the tools with `mcp.call(tool, args)`, takes its input from `args` and returns its answer. It does a class of tasks, not one: what changes from one to the next comes in `args`. Independent calls run in parallel, as many as `mcp.parallelCalls`, each lane on a session key of its own (`{ session: n }`). A large result is written to resources in small pieces, and the answer holds counts and their URIs. A comment at its top states its interface, which the list of resources shows: @script, @description, and @input and @output as JSON schemas.',
       change: each(
         () =>
           `${neverInPlace('script')}, write the changed text as a new copy, then discard the old one with \`DiscardResource\`; the new copy has a URI of its own.`,
@@ -303,7 +328,9 @@ export const OWN_USE_CASES: readonly UseCase[] = [
         tool: 'RunScript',
         args: {
           script_uri: '<uri from the write>',
-          args: { classes: ['ZCL_DEMO'] },
+          args: {
+            objects: [{ object_type: 'class', object_name: 'ZCL_DEMO' }],
+          },
         },
       },
       ...CHANGE,
@@ -314,7 +341,9 @@ export const OWN_USE_CASES: readonly UseCase[] = [
         tool: 'HandlerScriptRun',
         args: {
           script_uri: '<uri from the write>',
-          args: { classes: ['ZCL_DEMO'] },
+          args: {
+            objects: [{ object_type: 'class', object_name: 'ZCL_DEMO' }],
+          },
         },
       },
       ...CHANGE,

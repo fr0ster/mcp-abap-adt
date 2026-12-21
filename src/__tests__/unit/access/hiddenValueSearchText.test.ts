@@ -348,7 +348,7 @@ const CASES: readonly HiddenCase[] = [
         'debug',
       ],
       semantic:
-        'In the debugger, set breakpoints, remove a breakpoint, create a watchpoint, list watchpoints or remove a watchpoint.',
+        'In the debugger, set breakpoints, list the breakpoints, remove a breakpoint, create a watchpoint, list watchpoints or remove a watchpoint.',
     },
     entries: [
       'HandlerDebugBreakpoints.createWatchpoint',
@@ -358,7 +358,8 @@ const CASES: readonly HiddenCase[] = [
     label: 'HandlerDebugBreakpoints watchpoint operations denied',
     absent: ['watchpoint'],
     phrases: ['create a watchpoint', 'list watchpoints', 'remove a watchpoint'],
-    semantic: 'In the debugger, set breakpoints or remove a breakpoint.',
+    semantic:
+      'In the debugger, set breakpoints, list the breakpoints or remove a breakpoint.',
   },
   {
     tool: 'HandlerDebugMaintain',

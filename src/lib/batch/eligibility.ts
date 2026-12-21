@@ -26,6 +26,10 @@ import { argMember, isArgList } from '../toolArgValue';
  * One condition on a named argument; an entry's `when` holds when all of them
  * do. With `field`, the argument is a list and `equals` / `notEquals` hold
  * for the member `field` of each of its entries (a list absent has none).
+ * With `filled`, a blank text is none: a function module's blank group is
+ * searched for as an absent one is. With `forTypes`, the rule binds a call of these `object_type`s alone; with
+ * `orIn`, it holds too where one of these arguments names the value in front
+ * of its own, `GROUP|MODULE`.
  */
 export type WhenRule = {
   argument: string;
@@ -33,6 +37,9 @@ export type WhenRule = {
   equals?: string[];
   notEquals?: string[];
   present?: boolean;
+  filled?: true;
+  forTypes?: string[];
+  orIn?: string[];
 }[];
 
 /**
@@ -96,7 +103,7 @@ function whenRuleOf(value: JsonValue): WhenRule[number] | undefined {
     if (typeof field !== 'string') return undefined;
     rule.field = field;
   }
-  for (const name of ['equals', 'notEquals'] as const) {
+  for (const name of ['equals', 'notEquals', 'forTypes', 'orIn'] as const) {
     const given = jsonAt(value, name);
     if (given === undefined) continue;
     const strings = stringsOf(given);
@@ -107,6 +114,11 @@ function whenRuleOf(value: JsonValue): WhenRule[number] | undefined {
   if (present !== undefined) {
     if (typeof present !== 'boolean') return undefined;
     rule.present = present;
+  }
+  const filled = jsonAt(value, 'filled');
+  if (filled !== undefined) {
+    if (filled !== true) return undefined;
+    rule.filled = filled;
   }
   return rule;
 }
@@ -238,6 +250,13 @@ function statedArgument(args: ToolArgs, name: string): ToolArgValue {
   return isArgList(given) && given.length === 0 ? undefined : given;
 }
 
+/** Whether `args` name the value of a rule in front of another argument's: `GROUP|MODULE`. */
+const namedInFront = (names: readonly string[], args: ToolArgs): boolean =>
+  names.some((name) => {
+    const given = args[name];
+    return typeof given === 'string' && given.includes('|');
+  });
+
 const among = (value: string | undefined, values: string[]) =>
   value !== undefined && values.some((v) => v.toUpperCase() === value);
 
@@ -262,7 +281,18 @@ export function whenHolds(
   args: ToolArgs,
 ): boolean {
   for (const rule of when ?? []) {
-    const given = statedArgument(args, rule.argument);
+    if (
+      (rule.forTypes !== undefined &&
+        !among(compared(args.object_type), rule.forTypes)) ||
+      namedInFront(rule.orIn ?? [], args)
+    ) {
+      continue;
+    }
+    const stated = statedArgument(args, rule.argument);
+    const given =
+      rule.filled === true && typeof stated === 'string' && stated.trim() === ''
+        ? undefined
+        : stated;
     const assumed =
       given === undefined
         ? absentReadsAs(tool, rule.argument, args)

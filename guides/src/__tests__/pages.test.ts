@@ -20,6 +20,7 @@ import { SHIPPED_USE_TEXTS } from '../../../script-library/src/shipped';
 import { tinyToolSet } from '../../../src/__tests__/helpers/tinySets';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
 import { GUIDE_PREFIX, guidesProvider, type Link, WORKAROUNDS } from '../index';
+import { READING_PAGES } from '../readingPages';
 import { DISPATCH_FIELDS } from '../render';
 import { enumOf } from './sourcePages';
 import { compactSet, type Served, TOOL_SETS, viewOf } from './views';
@@ -285,13 +286,13 @@ describe('a page whose requirements are gone', () => {
   });
 });
 
-describe('the workarounds', () => {
+describe('the guides of steps', () => {
   it('name only tools and values a set of their kind serves', async () => {
     const core = await viewOf(fullToolSet);
     const compact = await viewOf(compactSet);
     const has = (view: ProviderView, name: string) =>
       view.modelTools.has(name) || view.scriptTools.has(name);
-    const links: Link[] = WORKAROUNDS.flatMap((page) => [
+    const links: Link[] = [...READING_PAGES, ...WORKAROUNDS].flatMap((page) => [
       ...page.requires,
       ...page.steps.flatMap((step) => [
         ...(step.needs ?? []),

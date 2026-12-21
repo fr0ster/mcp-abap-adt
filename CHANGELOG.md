@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A guide on reading much code or many objects** (2026-12-20, owner).
+  - `mcp-abap://guide/reading-much` says which way fits: the outline and the parts of one object, the where-used list and the lines of many users in one call, an envelope (on compact a batch) for a handful of whole sources, a script for many objects, a library script first; and what costs without use. It names only what the server serves, and `FindGuide` finds it.
+  - Sixteen prompts of `analysis`, `development` and `support`, those whose task reads many objects or much code, name it in `<guides>`. Their goals are unchanged.
+  - The example of `tiny-write-script` works in parallel, as many lanes as `mcp.parallelCalls`, stores a list for each object and answers counts and URIs; before, it read one object after another and answered everything. The text of the prompt and the scripts guide say the same, and the scripts guide names recording several reads together, where a script may.
+
+- **The profiles and the batch rules after a review** (2026-12-20).
+  - `HandlerDebugBreakpoints` takes the operation `listBreakpoints`: the ABAP breakpoints this debug state holds, as `DebugListBreakpoints` answers them on core. Nothing is sent. It is served under `ro` too, and in the profiles `development` and `support`.
+  - `support` reads the source of an enhancement on premise (`GetEnhancementImpl`, on compact `HandlerGet` `ENHANCEMENT_IMPLEMENTATION`), `analysis` the attributes of a package (`GetPackage`, `HandlerGet` `PACKAGE`), and `development` on compact the package tree (`HandlerSystem` `package_tree`).
+  - A batch records the metadata or the draft of a function module only with its group given: a search for the group would have to be answered first. On core the group is `function_group_name`; compact takes `GROUP|MODULE` too. Before, the call was recorded and failed when the batch was sent.
+  - On core an envelope records `GetObjectVersions` for every kind but a function module and an enhancement, and `GetObjectVersionSource` and `GetObjectVersionDiff` for every kind but a domain and a data element, as compact's `HandlerVersionHistory` had it. The descriptions say so.
+  - The batch sentence of `HandlerGet` names, among the types read as metadata by default, only those a batch records. The guides advise `HandlerBatch` only where both `begin` and `end` are served.
+  - `development-test-code` is offered as running and debugging the tests there are where none of its changes can be made, as under `--set ro`; before, it promised to write them.
+
 - **What a task needs to its end is in the profiles** (2026-12-20, owner).
   - `support` reads what a developer reads while following a failure: local definitions, macros and test classes, interfaces, function groups, the includes of a program and the main programs of an include, tables, structures, table types, data elements, domains, type groups, text elements, message classes, the keyword documentation and the objects of a package.
   - `analysis`: `GetInactiveObjects` and `GetStructuresList`; on compact `HandlerRepository` `inactive_objects` and `structures`, and `HandlerGet` `CLASS_TEXT_ELEMENTS` and `FUNCTION_GROUP_TEXT_ELEMENTS`.

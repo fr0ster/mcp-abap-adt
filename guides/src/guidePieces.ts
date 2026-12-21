@@ -563,6 +563,179 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
     ],
     pages: [
       {
+        name: 'reading-much',
+        description:
+          'Guide: much code or many objects: outline, where-used (usages), batch or envelope, script; which way fits a large task.',
+        title: 'Reading much code or many objects',
+        requires: [
+          {
+            kind: 'anyOf',
+            of: [
+              {
+                kind: 'tool',
+                name: '`GetObjectOutline`',
+                tool: 'GetObjectOutline',
+              },
+              { kind: 'tool', name: '`GetWhereUsed`', tool: 'GetWhereUsed' },
+              { kind: 'tool', name: '`GetClass`', tool: 'GetClass' },
+            ],
+          },
+        ],
+        steps: [
+          {
+            text: 'One object, part by part: its outline lists its elements; then read the ones you need, several in one call. A whole source is worth its tokens only where you need most of it.',
+            needs: [
+              {
+                kind: 'tool',
+                name: '`GetObjectOutline`',
+                tool: 'GetObjectOutline',
+              },
+              {
+                kind: 'anyOf',
+                of: [
+                  {
+                    kind: 'tool',
+                    name: '`GetSourcePart`',
+                    tool: 'GetSourcePart',
+                  },
+                  {
+                    kind: 'tool',
+                    name: '`GetSourcePart`',
+                    tool: 'GetSourcePart',
+                  },
+                  {
+                    kind: 'tool',
+                    name: '`GetSourcePart`',
+                    tool: 'GetSourcePart',
+                  },
+                  {
+                    kind: 'tool',
+                    name: '`GetSourcePart`',
+                    tool: 'GetSourcePart',
+                  },
+                ],
+              },
+            ],
+            see: [
+              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
+              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
+              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
+              { kind: 'tool', name: '`GetSourcePart`', tool: 'GetSourcePart' },
+            ],
+            callable: true,
+            ownCall: true,
+          },
+          {
+            text: "Where something is used: the where-used list. At `detail: 'full'` it gives each usage an `object_identifier`; give those of the users that matter back as `object_identifiers`, several in one call, and the answer is their source lines alone.",
+            needs: [
+              { kind: 'tool', name: '`GetWhereUsed`', tool: 'GetWhereUsed' },
+            ],
+            callable: true,
+            ownCall: true,
+          },
+          {
+            text: "A handful of whole sources: one envelope. Open it, give its handle to each read, send it: `CreateReadEnvelope({})`; `GetClass({ class_name: 'ZCL_DEMO', envelope_handle: '<handle>' })` and the others, each recorded under a number; `ExecuteReadEnvelope({ envelope_handle: '<handle>' })` answers them all. SAP is asked once for all of them, and the calls fit in one turn; no tokens are saved, as each source comes to you whole.",
+            needs: [
+              {
+                kind: 'tool',
+                name: '`CreateReadEnvelope`',
+                tool: 'CreateReadEnvelope',
+              },
+              {
+                kind: 'tool',
+                name: '`ExecuteReadEnvelope`',
+                tool: 'ExecuteReadEnvelope',
+              },
+              {
+                kind: 'anyOf',
+                of: [
+                  {
+                    kind: 'tool',
+                    name: '`ExecuteReadEnvelope`',
+                    tool: 'ExecuteReadEnvelope',
+                  },
+                ],
+              },
+              { kind: 'tool', name: '`GetClass`', tool: 'GetClass' },
+            ],
+            callable: true,
+            ownCall: true,
+          },
+          {
+            text: 'Many objects, many steps, or a result needed again: a script. What it reads costs you no tokens, its calls run in parallel, and it answers counts and the URIs of small pieces, of which you read the ones you need.',
+            needs: [
+              { kind: 'tool', name: '`RunScript`', tool: 'RunScript' },
+              { kind: 'codeRuns' },
+            ],
+            see: [{ kind: 'scriptsGuide', name: '`mcp-abap://guide/scripts`' }],
+            callable: true,
+            ownCall: true,
+          },
+          {
+            text: 'A library script first, run by its URI; one of your own where none does the task.',
+            needs: [
+              { kind: 'library' },
+              { kind: 'tool', name: '`RunScript`', tool: 'RunScript' },
+              { kind: 'codeRuns' },
+            ],
+            see: [
+              {
+                kind: 'script',
+                name: '`mcp-abap://library/analysis/explain-development.js`',
+                uri: 'mcp-abap://library/analysis/explain-development.js',
+                catalog: 'mcp-abap://library/analysis',
+              },
+              {
+                kind: 'script',
+                name: '`mcp-abap://library/analysis/examine-change.js`',
+                uri: 'mcp-abap://library/analysis/examine-change.js',
+                catalog: 'mcp-abap://library/analysis',
+              },
+              {
+                kind: 'script',
+                name: '`mcp-abap://library/analysis/corpus.js`',
+                uri: 'mcp-abap://library/analysis/corpus.js',
+                catalog: 'mcp-abap://library/analysis',
+              },
+              {
+                kind: 'script',
+                name: '`mcp-abap://library/analysis/classes.js`',
+                uri: 'mcp-abap://library/analysis/classes.js',
+                catalog: 'mcp-abap://library/analysis',
+              },
+            ],
+            callable: true,
+            ownCall: true,
+          },
+          {
+            text: 'What costs and brings nothing: one read per turn where several go together; a whole source for one line of it; a search through a package for what a where-used list answers.',
+            callable: true,
+          },
+          {
+            text: 'Nor does asking for a run in the background again and again: each time is a turn. Let the call wait for its result, and use the background only where you have other work meanwhile.',
+            needs: [
+              {
+                kind: 'anyOf',
+                of: [
+                  {
+                    kind: 'tool',
+                    name: '`GetBackgroundRun`',
+                    tool: 'GetBackgroundRun',
+                  },
+                  {
+                    kind: 'tool',
+                    name: '`GetScriptRun`',
+                    tool: 'GetScriptRun',
+                  },
+                ],
+              },
+            ],
+            callable: true,
+            ownCall: true,
+          },
+        ],
+      },
+      {
         name: 'workaround/helper-class',
         description:
           'Workaround: Run ABAP no tool runs (a function module, a report with selection values): create a helper class, run it, read its output.',
@@ -1221,6 +1394,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'CreateReadEnvelope', beside: true },
           { tool: 'ExecuteReadEnvelope', beside: true },
         ],
+        guides: ['reading-much'],
       },
       {
         name: 'analysis-examine-change',
@@ -1310,6 +1484,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'CreateReadEnvelope', beside: true },
           { tool: 'ExecuteReadEnvelope', beside: true },
         ],
+        guides: ['reading-much'],
       },
       {
         name: 'analysis-write-specification',
@@ -1366,6 +1541,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'CreateReadEnvelope', beside: true },
           { tool: 'ExecuteReadEnvelope', beside: true },
         ],
+        guides: ['reading-much'],
       },
       {
         name: 'analysis-find-business-rule',
@@ -1406,6 +1582,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'ExecuteReadEnvelope', beside: true },
         ],
         onlyWith: [{ tool: 'SearchSource' }, { tool: 'GetWhereUsed' }],
+        guides: ['reading-much'],
       },
       {
         name: 'analysis-find-enhancements',
@@ -1456,6 +1633,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'GetEnhancementSpot' },
           { tool: 'GetWhereUsed' },
         ],
+        guides: ['reading-much'],
       },
       {
         name: 'analysis-trace-field',
@@ -1491,6 +1669,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'CreateReadEnvelope', beside: true },
           { tool: 'ExecuteReadEnvelope', beside: true },
         ],
+        guides: ['reading-much'],
       },
       {
         name: 'analysis-find-reusable-api',
@@ -1533,12 +1712,13 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'ExecuteReadEnvelope', beside: true },
         ],
         onlyWith: [{ tool: 'SearchObject' }, { tool: 'GetPackageTree' }],
+        guides: ['reading-much'],
       },
       {
         name: 'analysis-package-overview',
         profile: 'analysis',
         title: 'Overview of a package',
-        task: 'Describe a package: its subpackages and objects, its transactions, reports and services, the main tables and classes and who uses them, and what of other packages the search of its source finds.',
+        task: 'Describe a package: its attributes, its subpackages and objects, its transactions, reports and services, the main tables and classes and who uses them, and what of other packages the search of its source finds.',
         arguments: [
           {
             name: 'package',
@@ -1553,6 +1733,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
         ],
         calls: [
+          { tool: 'GetPackage' },
           { tool: 'GetPackageTree' },
           { tool: 'GetObjectOutline' },
           { tool: 'GetProgram' },
@@ -1568,6 +1749,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'ExecuteReadEnvelope', beside: true },
         ],
         onlyWith: [{ tool: 'GetPackageTree' }, { tool: 'SearchObject' }],
+        guides: ['reading-much'],
       },
       {
         name: 'analysis-find-authorization-checks',
@@ -1604,6 +1786,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'CreateReadEnvelope', beside: true },
           { tool: 'ExecuteReadEnvelope', beside: true },
         ],
+        guides: ['reading-much'],
       },
       {
         name: 'analysis-check-data',
@@ -1752,6 +1935,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'CreatePackage' },
           { tool: 'UpdatePackage' },
         ],
+        guides: ['reading-much'],
       },
       {
         name: 'development-build-data-model',
@@ -1964,6 +2148,29 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'UpdateFunctionInclude' },
           { tool: 'RunAbapUnit' },
         ],
+        unchanged: {
+          without: [
+            { tool: 'UpdateLocalTestClass' },
+            { tool: 'UpdateInclude' },
+            { tool: 'UpdateFunctionInclude' },
+          ],
+          title: 'Run tests',
+          task: 'Run the ABAP Unit tests there are, of one object or of a whole package, and find out with the debugger why one fails. The tests of a class stand in its local test classes; those of a function module belong to its whole group and run with it; those of a CDS view stand in a class of their own, linked to the view, and run with the view when its foreign tests are asked for. The tests and the code they test are read; neither is changed.',
+          arguments: [
+            {
+              name: 'object',
+              description:
+                'What is tested, by its type and name: a class, a report, a function module, a CDS view or a package.',
+              required: true,
+            },
+            {
+              name: 'request',
+              description:
+                'What you want to know of the tests, in your own words: why one fails, what they prove.',
+              required: false,
+            },
+          ],
+        },
       },
       {
         name: 'development-fix-findings',
@@ -2027,6 +2234,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'UpdateBehaviorDefinition' },
           { tool: 'UpdateTable' },
         ],
+        guides: ['reading-much'],
       },
       {
         name: 'development-prepare-transport',
@@ -2078,6 +2286,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'RemoveTransportObject' },
           { tool: 'MoveTransportObjects' },
         ],
+        guides: ['reading-much'],
       },
       {
         name: 'development-restore-version',
@@ -2193,6 +2402,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'DeleteTable', inScript: true },
           { tool: 'DeleteTableType', inScript: true },
         ],
+        guides: ['reading-much'],
       },
       {
         name: 'development-use-abapgit',
@@ -2289,6 +2499,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'GetFunctionModule' },
           { tool: 'GetFunctionInclude' },
           { tool: 'GetEnhancements' },
+          { tool: 'GetEnhancementImpl' },
           { tool: 'GetDdicFields' },
           { tool: 'GetTable' },
           { tool: 'GetStructure' },
@@ -2364,6 +2575,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'GetFunctionInclude' },
           { tool: 'SearchSource' },
           { tool: 'GetEnhancements' },
+          { tool: 'GetEnhancementImpl' },
           { tool: 'GetDdicFields' },
           { tool: 'GetTable' },
           { tool: 'GetStructure' },
@@ -2482,6 +2694,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'DebugStop' },
           { tool: 'DebugSetStackPosition' },
         ],
+        guides: ['reading-much'],
       },
       {
         name: 'support-find-message-origin',
@@ -2538,6 +2751,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'GetFunctionModule' },
           { tool: 'GetFunctionInclude' },
           { tool: 'GetEnhancements' },
+          { tool: 'GetEnhancementImpl' },
           { tool: 'DebugStartListener' },
           { tool: 'DebugTakeOverListener' },
           { tool: 'DebugWait' },
@@ -2559,6 +2773,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'GetWhereUsed' },
           { tool: 'DebugStartListener' },
         ],
+        guides: ['reading-much'],
       },
       {
         name: 'support-find-missing-authorization',
@@ -2632,6 +2847,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'DebugStop' },
           { tool: 'DebugSetBreakpoints' },
         ],
+        guides: ['reading-much'],
       },
       {
         name: 'tiny-write-script',
@@ -2662,35 +2878,54 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         own: {
           kind: 'script',
           format:
-            'A script is the body of an async JavaScript function: it calls the tools with `mcp.call(tool, args)`, takes its input from `args` and returns its answer. A comment at its top states its interface, which the list of resources shows: @script, @description, and @input and @output as JSON schemas.',
+            'A script is the body of an async JavaScript function: it calls the tools with `mcp.call(tool, args)`, takes its input from `args` and returns its answer. It does a class of tasks, not one: what changes from one to the next comes in `args`. Independent calls run in parallel, as many as `mcp.parallelCalls`, each lane on a session key of its own (`{ session: n }`). A large result is written to resources in small pieces, and the answer holds counts and their URIs. A comment at its top states its interface, which the list of resources shows: @script, @description, and @input and @output as JSON schemas.',
           change:
             'A stored script is never updated in place. To change the one at `uri`, read it with `ReadResource`, write the changed text as a new copy, then discard the old one with `DiscardResource`; the new copy has a URI of its own.',
           examples: [
             {
               lines: [
                 '/**',
-                ' * @script class-users',
-                ' * @description Who uses each of the classes given.',
-                ' * @input {"type": "object", "properties": {"classes": {"type": "array", "items": {"type": "string"}, "description": "The names of the classes."}}, "required": ["classes"]}',
-                ' * @output {"type": "object", "description": "users: the objects that use each class."}',
+                ' * @script object-users',
+                ' * @description Who uses each of the objects given: a stored list per object.',
+                ' * @input {"type": "object", "properties": {"objects": {"type": "array", "items": {"type": "object"}, "description": "The objects, each with object_type and object_name."}}, "required": ["objects"]}',
+                ' * @output {"type": "object", "description": "found: each object with its number of users and the URI of their list."}',
                 ' */',
-                'const users = {};',
-                'for (const name of args.classes) {',
-                '  // At detail full the answer is data; by default it is a short text.',
-                "  const answer = await mcp.call('GetWhereUsed', {",
-                "    object_type: 'class',",
-                '    object_name: name,',
-                "    detail: 'full',",
-                '  });',
-                '  if (answer.isError) throw new Error(answer.content[0].text);',
-                '  const [query] = answer.structuredContent.answer.data.queries;',
-                '  users[name] = query.items',
-                "    .filter(({ role }) => role === 'result')",
-                '    .map(({ object_type, object_name }) => ({ object_type, object_name }));',
-                '}',
-                'return { users };',
+                'const waiting = [...args.objects];',
+                'const found = [];',
+                '// One lane per call in flight, each on a session key of its own.',
+                'const lane = async (session) => {',
+                '  while (waiting.length > 0) {',
+                '    const one = waiting.shift();',
+                '    // At detail full the answer is data; by default it is a short text.',
+                '    const answer = await mcp.call(',
+                "      'GetWhereUsed',",
+                "      { ...one, detail: 'full' },",
+                '      { session },',
+                '    );',
+                '    if (answer.isError) throw new Error(answer.content[0].text);',
+                '    const [query] = answer.structuredContent.answer.data.queries;',
+                '    const users = query.items',
+                "      .filter(({ role }) => role === 'result')",
+                '      .map(({ object_type, object_name }) => ({ object_type, object_name }));',
+                '    const stored = await mcp.call(',
+                "      'WriteResource',",
+                '      {',
+                "        kind: 'transfer',",
+                "        description: 'Users of ' + one.object_name,",
+                '        text: JSON.stringify(users),',
+                '      },',
+                '      { session },',
+                '    );',
+                '    if (stored.isError) throw new Error(stored.content[0].text);',
+                '    const { uri } = JSON.parse(stored.content[0].text);',
+                '    found.push({ object: one.object_name, users: users.length, uri });',
+                '  }',
+                '};',
+                'const lanes = Math.min(mcp.parallelCalls, waiting.length);',
+                'await Promise.all(Array.from({ length: lanes }, (_, n) => lane(n)));',
+                'return { found };',
               ],
-              uses: [{ tool: 'GetWhereUsed' }],
+              uses: [{ tool: 'GetWhereUsed' }, { tool: 'WriteResource' }],
             },
             {
               lines: [
@@ -2698,15 +2933,22 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
                 ' * @script stored-texts',
                 ' * @description Which stored texts are about each of the words given.',
                 ' * @input {"type": "object", "properties": {"words": {"type": "array", "items": {"type": "string"}, "description": "The words to look for."}}, "required": ["words"]}',
-                ' * @output {"type": "object", "description": "found: the URIs of the texts for each word."}',
+                ' * @output {"type": "object", "description": "found: each word with the URIs of its texts."}',
                 ' */',
-                'const found = {};',
-                'for (const word of args.words) {',
-                "  const answer = await mcp.call('ListResources', { query: word });",
-                '  if (answer.isError) throw new Error(answer.content[0].text);',
-                '  const { resources } = JSON.parse(answer.content[0].text);',
-                '  found[word] = resources.map(({ uri }) => uri);',
-                '}',
+                'const waiting = [...args.words];',
+                'const found = [];',
+                '// One lane per call in flight, each on a session key of its own.',
+                'const lane = async (session) => {',
+                '  while (waiting.length > 0) {',
+                '    const one = waiting.shift();',
+                "    const answer = await mcp.call('ListResources', { query: one }, { session });",
+                '    if (answer.isError) throw new Error(answer.content[0].text);',
+                '    const { resources } = JSON.parse(answer.content[0].text);',
+                '    found.push({ word: one, uris: resources.map(({ uri }) => uri) });',
+                '  }',
+                '};',
+                'const lanes = Math.min(mcp.parallelCalls, waiting.length);',
+                'await Promise.all(Array.from({ length: lanes }, (_, n) => lane(n)));',
                 'return { found };',
               ],
               uses: [{ tool: 'ListResources' }],
@@ -7544,6 +7786,235 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
     ],
     pages: [
       {
+        name: 'reading-much',
+        description:
+          'Guide: much code or many objects: outline, where-used (usages), batch or envelope, script; which way fits a large task.',
+        title: 'Reading much code or many objects',
+        requires: [
+          {
+            kind: 'anyOf',
+            of: [
+              {
+                kind: 'tool',
+                name: '`HandlerGetPartial`',
+                tool: 'HandlerGetPartial',
+              },
+              {
+                kind: 'tool',
+                name: '`HandlerSystem` `where_used`',
+                tool: 'HandlerSystem',
+                value: 'where_used',
+              },
+              {
+                kind: 'tool',
+                name: '`HandlerGet` `CLASS`',
+                tool: 'HandlerGet',
+                value: 'CLASS',
+              },
+            ],
+          },
+        ],
+        steps: [
+          {
+            text: 'One object, part by part: its outline lists its elements; then read the ones you need, several in one call. A whole source is worth its tokens only where you need most of it.',
+            needs: [
+              {
+                kind: 'tool',
+                name: '`HandlerGetPartial`',
+                tool: 'HandlerGetPartial',
+              },
+              {
+                kind: 'anyOf',
+                of: [
+                  {
+                    kind: 'tool',
+                    name: '`HandlerGetPartial` `CLASS`',
+                    tool: 'HandlerGetPartial',
+                    value: 'CLASS',
+                  },
+                  {
+                    kind: 'tool',
+                    name: '`HandlerGetPartial` `PROGRAM`',
+                    tool: 'HandlerGetPartial',
+                    value: 'PROGRAM',
+                  },
+                  {
+                    kind: 'tool',
+                    name: '`HandlerGetPartial` `INCLUDE`',
+                    tool: 'HandlerGetPartial',
+                    value: 'INCLUDE',
+                  },
+                  {
+                    kind: 'tool',
+                    name: '`HandlerGetPartial` `FUNCTION_MODULE`',
+                    tool: 'HandlerGetPartial',
+                    value: 'FUNCTION_MODULE',
+                  },
+                ],
+              },
+            ],
+            see: [
+              {
+                kind: 'tool',
+                name: '`HandlerGetPartial` `CLASS`',
+                tool: 'HandlerGetPartial',
+                value: 'CLASS',
+              },
+              {
+                kind: 'tool',
+                name: '`HandlerGetPartial` `PROGRAM`',
+                tool: 'HandlerGetPartial',
+                value: 'PROGRAM',
+              },
+              {
+                kind: 'tool',
+                name: '`HandlerGetPartial` `INCLUDE`',
+                tool: 'HandlerGetPartial',
+                value: 'INCLUDE',
+              },
+              {
+                kind: 'tool',
+                name: '`HandlerGetPartial` `FUNCTION_MODULE`',
+                tool: 'HandlerGetPartial',
+                value: 'FUNCTION_MODULE',
+              },
+            ],
+            callable: true,
+            ownCall: true,
+          },
+          {
+            text: "Where something is used: the where-used list. At `detail: 'full'` it gives each usage an `object_identifier`; give those of the users that matter back as `object_identifiers`, several in one call, and the answer is their source lines alone.",
+            needs: [
+              {
+                kind: 'tool',
+                name: '`HandlerSystem` `where_used`',
+                tool: 'HandlerSystem',
+                value: 'where_used',
+                property: 'object_identifiers',
+              },
+            ],
+            callable: true,
+            ownCall: true,
+          },
+          {
+            text: "A handful of whole sources: one batch. Begin it, make the reads, send it: `HandlerBatch({ action: 'begin' })`; `HandlerGet({ object_type: 'CLASS', class_name: 'ZCL_DEMO' })` and the others, each recorded under a number; `HandlerBatch({ action: 'end' })` sends them all, and `HandlerBatch` `answers` gives those whose `numbers` you name. SAP is asked once for all of them, and the calls fit in one turn; no tokens are saved, as each source you ask for comes to you whole.",
+            needs: [
+              {
+                kind: 'tool',
+                name: '`HandlerBatch` `begin`',
+                tool: 'HandlerBatch',
+                value: 'begin',
+              },
+              {
+                kind: 'tool',
+                name: '`HandlerBatch` `end`',
+                tool: 'HandlerBatch',
+                value: 'end',
+              },
+              {
+                kind: 'anyOf',
+                of: [
+                  {
+                    kind: 'tool',
+                    name: '`HandlerBatch` `answers`',
+                    tool: 'HandlerBatch',
+                    value: 'answers',
+                  },
+                ],
+              },
+              {
+                kind: 'tool',
+                name: '`HandlerGet` `CLASS`',
+                tool: 'HandlerGet',
+                value: 'CLASS',
+              },
+            ],
+            callable: true,
+            ownCall: true,
+          },
+          {
+            text: 'Many objects, many steps, or a result needed again: a script. What it reads costs you no tokens, its calls run in parallel, and it answers counts and the URIs of small pieces, of which you read the ones you need.',
+            needs: [
+              {
+                kind: 'tool',
+                name: '`HandlerScriptRun`',
+                tool: 'HandlerScriptRun',
+              },
+              { kind: 'codeRuns' },
+            ],
+            see: [{ kind: 'scriptsGuide', name: '`mcp-abap://guide/scripts`' }],
+            callable: true,
+            ownCall: true,
+          },
+          {
+            text: 'A library script first, run by its URI; one of your own where none does the task.',
+            needs: [
+              { kind: 'library' },
+              {
+                kind: 'tool',
+                name: '`HandlerScriptRun`',
+                tool: 'HandlerScriptRun',
+              },
+              { kind: 'codeRuns' },
+            ],
+            see: [
+              {
+                kind: 'script',
+                name: '`mcp-abap://library/analysis/explain-development.js`',
+                uri: 'mcp-abap://library/analysis/explain-development.js',
+                catalog: 'mcp-abap://library/analysis',
+              },
+              {
+                kind: 'script',
+                name: '`mcp-abap://library/analysis/examine-change.js`',
+                uri: 'mcp-abap://library/analysis/examine-change.js',
+                catalog: 'mcp-abap://library/analysis',
+              },
+              {
+                kind: 'script',
+                name: '`mcp-abap://library/analysis/corpus.js`',
+                uri: 'mcp-abap://library/analysis/corpus.js',
+                catalog: 'mcp-abap://library/analysis',
+              },
+              {
+                kind: 'script',
+                name: '`mcp-abap://library/analysis/classes.js`',
+                uri: 'mcp-abap://library/analysis/classes.js',
+                catalog: 'mcp-abap://library/analysis',
+              },
+            ],
+            callable: true,
+            ownCall: true,
+          },
+          {
+            text: 'What costs and brings nothing: one read per turn where several go together; a whole source for one line of it; a search through a package for what a where-used list answers.',
+            callable: true,
+          },
+          {
+            text: 'Nor does asking for a run in the background again and again: each time is a turn. Let the call wait for its result, and use the background only where you have other work meanwhile.',
+            needs: [
+              {
+                kind: 'anyOf',
+                of: [
+                  {
+                    kind: 'tool',
+                    name: '`HandlerBackgroundRunGet`',
+                    tool: 'HandlerBackgroundRunGet',
+                  },
+                  {
+                    kind: 'tool',
+                    name: '`HandlerScriptGet`',
+                    tool: 'HandlerScriptGet',
+                  },
+                ],
+              },
+            ],
+            callable: true,
+            ownCall: true,
+          },
+        ],
+      },
+      {
         name: 'workaround/helper-class',
         description:
           'Workaround: Run ABAP no tool runs (a function module, a report with selection values): create a helper class, run it, read its output.',
@@ -8312,6 +8783,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerBatch', value: 'end', beside: true },
           { tool: 'HandlerBatch', value: 'answers', beside: true },
         ],
+        guides: ['reading-much'],
       },
       {
         name: 'analysis-examine-change',
@@ -8413,6 +8885,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerBatch', value: 'end', beside: true },
           { tool: 'HandlerBatch', value: 'answers', beside: true },
         ],
+        guides: ['reading-much'],
       },
       {
         name: 'analysis-write-specification',
@@ -8470,6 +8943,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerBatch', value: 'end', beside: true },
           { tool: 'HandlerBatch', value: 'answers', beside: true },
         ],
+        guides: ['reading-much'],
       },
       {
         name: 'analysis-find-business-rule',
@@ -8513,6 +8987,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerSystem', value: 'search_source' },
           { tool: 'HandlerSystem', value: 'where_used' },
         ],
+        guides: ['reading-much'],
       },
       {
         name: 'analysis-find-enhancements',
@@ -8565,6 +9040,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerGet', value: 'ENHANCEMENT_SPOT' },
           { tool: 'HandlerSystem', value: 'where_used' },
         ],
+        guides: ['reading-much'],
       },
       {
         name: 'analysis-trace-field',
@@ -8599,6 +9075,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerBatch', value: 'end', beside: true },
           { tool: 'HandlerBatch', value: 'answers', beside: true },
         ],
+        guides: ['reading-much'],
       },
       {
         name: 'analysis-find-reusable-api',
@@ -8643,12 +9120,13 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerSystem', value: 'search_object' },
           { tool: 'HandlerSystem', value: 'package_tree' },
         ],
+        guides: ['reading-much'],
       },
       {
         name: 'analysis-package-overview',
         profile: 'analysis',
         title: 'Overview of a package',
-        task: 'Describe a package: its subpackages and objects, its transactions, reports and services, the main tables and classes and who uses them, and what of other packages the search of its source finds.',
+        task: 'Describe a package: its attributes, its subpackages and objects, its transactions, reports and services, the main tables and classes and who uses them, and what of other packages the search of its source finds.',
         arguments: [
           {
             name: 'package',
@@ -8663,6 +9141,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           },
         ],
         calls: [
+          { tool: 'HandlerGet', value: 'PACKAGE' },
           { tool: 'HandlerSystem', value: 'package_tree' },
           { tool: 'HandlerGetPartial', value: 'CLASS' },
           { tool: 'HandlerGet', value: 'PROGRAM' },
@@ -8682,6 +9161,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerSystem', value: 'package_tree' },
           { tool: 'HandlerSystem', value: 'search_object' },
         ],
+        guides: ['reading-much'],
       },
       {
         name: 'analysis-find-authorization-checks',
@@ -8717,6 +9197,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerBatch', value: 'end', beside: true },
           { tool: 'HandlerBatch', value: 'answers', beside: true },
         ],
+        guides: ['reading-much'],
       },
       {
         name: 'analysis-check-data',
@@ -8778,6 +9259,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         calls: [
           { tool: 'HandlerSystem', value: 'search_object' },
           { tool: 'HandlerGet', value: 'PACKAGE' },
+          { tool: 'HandlerSystem', value: 'package_tree' },
           { tool: 'HandlerCreate', value: 'PACKAGE' },
           { tool: 'HandlerUpdate', value: 'PACKAGE' },
           { tool: 'HandlerSystem', value: 'search_source' },
@@ -8850,6 +9332,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerDebugMaintain', value: 'getVariables' },
           { tool: 'HandlerDebugStep', value: 'stepOver' },
           { tool: 'HandlerDebugStep', value: 'stepRunToLine' },
+          { tool: 'HandlerDebugBreakpoints', value: 'listBreakpoints' },
           { tool: 'HandlerDebugBatch', value: 'begin', beside: true },
           { tool: 'HandlerDebugBatch', value: 'end', beside: true },
           { tool: 'HandlerDebugBatch', value: 'answers', beside: true },
@@ -8882,6 +9365,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerUpdatePartial', value: 'FUNCTION_GROUP' },
           { tool: 'HandlerCreate', value: 'PACKAGE' },
         ],
+        guides: ['reading-much'],
       },
       {
         name: 'development-build-data-model',
@@ -9020,6 +9504,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerDebugMaintain', value: 'getVariables' },
           { tool: 'HandlerDebugStep', value: 'stepOver' },
           { tool: 'HandlerDebugStep', value: 'stepRunToLine' },
+          { tool: 'HandlerDebugBreakpoints', value: 'listBreakpoints' },
           { tool: 'HandlerDebugBatch', value: 'begin', beside: true },
           { tool: 'HandlerDebugBatch', value: 'end', beside: true },
           { tool: 'HandlerDebugBatch', value: 'answers', beside: true },
@@ -9063,11 +9548,11 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
         calls: [
           { tool: 'HandlerCreate', value: 'CLASS' },
+          { tool: 'HandlerLock', value: 'CLASS' },
+          { tool: 'HandlerUpdate', value: 'CDS_UNIT_TEST' },
           { tool: 'HandlerGet', value: 'CLASS' },
           { tool: 'HandlerGet', value: 'LOCAL_TEST_CLASS' },
-          { tool: 'HandlerLock', value: 'CLASS' },
           { tool: 'HandlerUpdate', value: 'LOCAL_TEST_CLASS' },
-          { tool: 'HandlerUpdate', value: 'CDS_UNIT_TEST' },
           { tool: 'HandlerGet', value: 'PROGRAM' },
           { tool: 'HandlerRepository', value: 'include_tree' },
           { tool: 'HandlerGet', value: 'INCLUDE' },
@@ -9091,6 +9576,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerDebugMaintain', value: 'getVariables' },
           { tool: 'HandlerDebugStep', value: 'stepOver' },
           { tool: 'HandlerDebugStep', value: 'stepRunToLine' },
+          { tool: 'HandlerDebugBreakpoints', value: 'listBreakpoints' },
           { tool: 'HandlerDebugBatch', value: 'begin', beside: true },
           { tool: 'HandlerDebugBatch', value: 'end', beside: true },
           { tool: 'HandlerDebugBatch', value: 'answers', beside: true },
@@ -9100,13 +9586,38 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerTransport', value: 'create_request' },
         ],
         onlyWith: [
-          { tool: 'HandlerUpdate', value: 'LOCAL_TEST_CLASS' },
           { tool: 'HandlerUpdate', value: 'CDS_UNIT_TEST' },
+          { tool: 'HandlerUpdate', value: 'LOCAL_TEST_CLASS' },
           { tool: 'HandlerUpdate', value: 'PROGRAM' },
           { tool: 'HandlerUpdate', value: 'INCLUDE' },
           { tool: 'HandlerUpdatePartial', value: 'FUNCTION_GROUP' },
           { tool: 'HandlerUnitTestRun' },
         ],
+        unchanged: {
+          without: [
+            { tool: 'HandlerUpdate', value: 'CDS_UNIT_TEST' },
+            { tool: 'HandlerUpdate', value: 'LOCAL_TEST_CLASS' },
+            { tool: 'HandlerUpdate', value: 'PROGRAM' },
+            { tool: 'HandlerUpdate', value: 'INCLUDE' },
+            { tool: 'HandlerUpdatePartial', value: 'FUNCTION_GROUP' },
+          ],
+          title: 'Run tests',
+          task: 'Run the ABAP Unit tests there are, of one object or of a whole package, and find out with the debugger why one fails. The tests of a class stand in its local test classes; those of a function module belong to its whole group and run with it; those of a CDS view stand in a class of their own, linked to the view, and run with the view when its foreign tests are asked for. The tests and the code they test are read; neither is changed.',
+          arguments: [
+            {
+              name: 'object',
+              description:
+                'What is tested, by its type and name: a class, a report, a function module, a CDS view or a package.',
+              required: true,
+            },
+            {
+              name: 'request',
+              description:
+                'What you want to know of the tests, in your own words: why one fails, what they prove.',
+              required: false,
+            },
+          ],
+        },
       },
       {
         name: 'development-fix-findings',
@@ -9172,6 +9683,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerUpdate', value: 'TABLE' },
           { tool: 'HandlerUpdatePartial', value: 'CLASS' },
         ],
+        guides: ['reading-much'],
       },
       {
         name: 'development-prepare-transport',
@@ -9224,6 +9736,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerTransport', value: 'move_objects' },
           { tool: 'HandlerTransport', value: 'sort_and_compress' },
         ],
+        guides: ['reading-much'],
       },
       {
         name: 'development-restore-version',
@@ -9322,6 +9835,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerDelete', value: 'CLASS', inScript: true },
         ],
         onlyWith: [{ tool: 'HandlerDelete', value: 'CLASS', inScript: true }],
+        guides: ['reading-much'],
       },
       {
         name: 'development-use-abapgit',
@@ -9424,6 +9938,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerGetPartial', value: 'FUNCTION_GROUP' },
           { tool: 'HandlerGetPartial', value: 'FUNCTION_MODULE' },
           { tool: 'HandlerGet', value: 'FUNCTION_MODULE' },
+          { tool: 'HandlerGet', value: 'ENHANCEMENT_IMPLEMENTATION' },
           { tool: 'HandlerGet', value: 'TABLE' },
           { tool: 'HandlerGet', value: 'STRUCTURE' },
           { tool: 'HandlerGet', value: 'TABLE_TYPE' },
@@ -9460,6 +9975,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerDebugMaintain', value: 'getVariables' },
           { tool: 'HandlerDebugStep', value: 'stepOver' },
           { tool: 'HandlerDebugStep', value: 'stepRunToLine' },
+          { tool: 'HandlerDebugBreakpoints', value: 'listBreakpoints' },
           { tool: 'HandlerDebugBatch', value: 'begin', beside: true },
           { tool: 'HandlerDebugBatch', value: 'end', beside: true },
           { tool: 'HandlerDebugBatch', value: 'answers', beside: true },
@@ -9520,6 +10036,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerGetPartial', value: 'FUNCTION_GROUP' },
           { tool: 'HandlerGetPartial', value: 'FUNCTION_MODULE' },
           { tool: 'HandlerGet', value: 'FUNCTION_MODULE' },
+          { tool: 'HandlerGet', value: 'ENHANCEMENT_IMPLEMENTATION' },
           { tool: 'HandlerSystem', value: 'search_source' },
           { tool: 'HandlerGet', value: 'TABLE' },
           { tool: 'HandlerGet', value: 'STRUCTURE' },
@@ -9539,6 +10056,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerDebugMaintain', value: 'getVariables' },
           { tool: 'HandlerDebugStep', value: 'stepOver' },
           { tool: 'HandlerDebugStep', value: 'stepRunToLine' },
+          { tool: 'HandlerDebugBreakpoints', value: 'listBreakpoints' },
           { tool: 'HandlerDebugBatch', value: 'begin', beside: true },
           { tool: 'HandlerDebugBatch', value: 'end', beside: true },
           { tool: 'HandlerDebugBatch', value: 'answers', beside: true },
@@ -9666,6 +10184,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerDebugMaintain', value: 'getVariables' },
           { tool: 'HandlerDebugStep', value: 'stepOver' },
           { tool: 'HandlerDebugStep', value: 'stepRunToLine' },
+          { tool: 'HandlerDebugBreakpoints', value: 'listBreakpoints' },
           { tool: 'HandlerDebugBatch', value: 'begin', beside: true },
           { tool: 'HandlerDebugBatch', value: 'end', beside: true },
           { tool: 'HandlerDebugBatch', value: 'answers', beside: true },
@@ -9673,6 +10192,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerDebugSession', value: 'end' },
           { tool: 'HandlerDebugStep', value: 'setStackPosition' },
         ],
+        guides: ['reading-much'],
       },
       {
         name: 'support-find-message-origin',
@@ -9735,6 +10255,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerGetPartial', value: 'FUNCTION_GROUP' },
           { tool: 'HandlerGetPartial', value: 'FUNCTION_MODULE' },
           { tool: 'HandlerGet', value: 'FUNCTION_MODULE' },
+          { tool: 'HandlerGet', value: 'ENHANCEMENT_IMPLEMENTATION' },
           { tool: 'HandlerDebugSession', value: 'listen' },
           { tool: 'HandlerDebugSession', value: 'attach' },
           { tool: 'HandlerDebugSession', value: 'setDebuggerSettings' },
@@ -9742,6 +10263,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerDebugMaintain', value: 'getVariables' },
           { tool: 'HandlerDebugStep', value: 'stepOver' },
           { tool: 'HandlerDebugStep', value: 'stepRunToLine' },
+          { tool: 'HandlerDebugBreakpoints', value: 'listBreakpoints' },
           { tool: 'HandlerDebugBatch', value: 'begin', beside: true },
           { tool: 'HandlerDebugBatch', value: 'end', beside: true },
           { tool: 'HandlerDebugBatch', value: 'answers', beside: true },
@@ -9755,6 +10277,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerSystem', value: 'where_used' },
           { tool: 'HandlerDebugSession', value: 'listen' },
         ],
+        guides: ['reading-much'],
       },
       {
         name: 'support-find-missing-authorization',
@@ -9826,6 +10349,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerDebugMaintain', value: 'getVariables' },
           { tool: 'HandlerDebugStep', value: 'stepOver' },
           { tool: 'HandlerDebugStep', value: 'stepRunToLine' },
+          { tool: 'HandlerDebugBreakpoints', value: 'listBreakpoints' },
           { tool: 'HandlerDebugBatch', value: 'begin', beside: true },
           { tool: 'HandlerDebugBatch', value: 'end', beside: true },
           { tool: 'HandlerDebugBatch', value: 'answers', beside: true },
@@ -9833,6 +10357,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
           { tool: 'HandlerDebugSession', value: 'end' },
           { tool: 'HandlerDebugBreakpoints', value: 'setBreakpoints' },
         ],
+        guides: ['reading-much'],
       },
       {
         name: 'tiny-write-script',
@@ -9863,36 +10388,57 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         own: {
           kind: 'script',
           format:
-            'A script is the body of an async JavaScript function: it calls the tools with `mcp.call(tool, args)`, takes its input from `args` and returns its answer. A comment at its top states its interface, which the list of resources shows: @script, @description, and @input and @output as JSON schemas.',
+            'A script is the body of an async JavaScript function: it calls the tools with `mcp.call(tool, args)`, takes its input from `args` and returns its answer. It does a class of tasks, not one: what changes from one to the next comes in `args`. Independent calls run in parallel, as many as `mcp.parallelCalls`, each lane on a session key of its own (`{ session: n }`). A large result is written to resources in small pieces, and the answer holds counts and their URIs. A comment at its top states its interface, which the list of resources shows: @script, @description, and @input and @output as JSON schemas.',
           change:
             'A stored script is never updated in place. To change the one at `uri`, read it with `ReadResource`, write the changed text as a new copy, then discard the old one with `DiscardResource`; the new copy has a URI of its own.',
           examples: [
             {
               lines: [
                 '/**',
-                ' * @script class-users',
-                ' * @description Who uses each of the classes given.',
-                ' * @input {"type": "object", "properties": {"classes": {"type": "array", "items": {"type": "string"}, "description": "The names of the classes."}}, "required": ["classes"]}',
-                ' * @output {"type": "object", "description": "users: the objects that use each class."}',
+                ' * @script object-users',
+                ' * @description Who uses each of the objects given: a stored list per object.',
+                ' * @input {"type": "object", "properties": {"objects": {"type": "array", "items": {"type": "object"}, "description": "The objects, each with object_type and object_name."}}, "required": ["objects"]}',
+                ' * @output {"type": "object", "description": "found: each object with its number of users and the URI of their list."}',
                 ' */',
-                'const users = {};',
-                'for (const name of args.classes) {',
-                '  // At detail full the answer is data; by default it is a short text.',
-                "  const answer = await mcp.call('HandlerSystem', {",
-                "    action: 'where_used',",
-                "    object_type: 'class',",
-                '    object_name: name,',
-                "    detail: 'full',",
-                '  });',
-                '  if (answer.isError) throw new Error(answer.content[0].text);',
-                '  const [query] = answer.structuredContent.answer.data.queries;',
-                '  users[name] = query.items',
-                "    .filter(({ role }) => role === 'result')",
-                '    .map(({ object_type, object_name }) => ({ object_type, object_name }));',
-                '}',
-                'return { users };',
+                'const waiting = [...args.objects];',
+                'const found = [];',
+                '// One lane per call in flight, each on a session key of its own.',
+                'const lane = async (session) => {',
+                '  while (waiting.length > 0) {',
+                '    const one = waiting.shift();',
+                '    // At detail full the answer is data; by default it is a short text.',
+                '    const answer = await mcp.call(',
+                "      'HandlerSystem',",
+                "      { action: 'where_used', ...one, detail: 'full' },",
+                '      { session },',
+                '    );',
+                '    if (answer.isError) throw new Error(answer.content[0].text);',
+                '    const [query] = answer.structuredContent.answer.data.queries;',
+                '    const users = query.items',
+                "      .filter(({ role }) => role === 'result')",
+                '      .map(({ object_type, object_name }) => ({ object_type, object_name }));',
+                '    const stored = await mcp.call(',
+                "      'WriteResource',",
+                '      {',
+                "        kind: 'transfer',",
+                "        description: 'Users of ' + one.object_name,",
+                '        text: JSON.stringify(users),',
+                '      },',
+                '      { session },',
+                '    );',
+                '    if (stored.isError) throw new Error(stored.content[0].text);',
+                '    const { uri } = JSON.parse(stored.content[0].text);',
+                '    found.push({ object: one.object_name, users: users.length, uri });',
+                '  }',
+                '};',
+                'const lanes = Math.min(mcp.parallelCalls, waiting.length);',
+                'await Promise.all(Array.from({ length: lanes }, (_, n) => lane(n)));',
+                'return { found };',
               ],
-              uses: [{ tool: 'HandlerSystem', value: 'where_used' }],
+              uses: [
+                { tool: 'HandlerSystem', value: 'where_used' },
+                { tool: 'WriteResource' },
+              ],
             },
             {
               lines: [
@@ -9900,15 +10446,22 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
                 ' * @script stored-texts',
                 ' * @description Which stored texts are about each of the words given.',
                 ' * @input {"type": "object", "properties": {"words": {"type": "array", "items": {"type": "string"}, "description": "The words to look for."}}, "required": ["words"]}',
-                ' * @output {"type": "object", "description": "found: the URIs of the texts for each word."}',
+                ' * @output {"type": "object", "description": "found: each word with the URIs of its texts."}',
                 ' */',
-                'const found = {};',
-                'for (const word of args.words) {',
-                "  const answer = await mcp.call('ListResources', { query: word });",
-                '  if (answer.isError) throw new Error(answer.content[0].text);',
-                '  const { resources } = JSON.parse(answer.content[0].text);',
-                '  found[word] = resources.map(({ uri }) => uri);',
-                '}',
+                'const waiting = [...args.words];',
+                'const found = [];',
+                '// One lane per call in flight, each on a session key of its own.',
+                'const lane = async (session) => {',
+                '  while (waiting.length > 0) {',
+                '    const one = waiting.shift();',
+                "    const answer = await mcp.call('ListResources', { query: one }, { session });",
+                '    if (answer.isError) throw new Error(answer.content[0].text);',
+                '    const { resources } = JSON.parse(answer.content[0].text);',
+                '    found.push({ word: one, uris: resources.map(({ uri }) => uri) });',
+                '  }',
+                '};',
+                'const lanes = Math.min(mcp.parallelCalls, waiting.length);',
+                'await Promise.all(Array.from({ length: lanes }, (_, n) => lane(n)));',
                 'return { found };',
               ],
               uses: [{ tool: 'ListResources' }],
@@ -11789,6 +12342,7 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         advice: [
           {
             text: 'Records many small calls to send together: fewer round trips than one call each.',
+            values: ['begin', 'end'],
           },
         ],
         call: "mcp.call('HandlerBatch', { action: 'begin' })",

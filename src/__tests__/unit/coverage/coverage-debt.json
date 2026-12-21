@@ -217,6 +217,7 @@
   "HandlerDebugBreakpoints#createWatchpoint",
   "HandlerDebugBreakpoints#deleteBreakpoint",
   "HandlerDebugBreakpoints#deleteWatchpoint",
+  "HandlerDebugBreakpoints#listBreakpoints",
   "HandlerDebugBreakpoints#listWatchpoints",
   "HandlerDebugBreakpoints#setBreakpoints",
   "HandlerDebugBreakpoints#syncBreakpoints",

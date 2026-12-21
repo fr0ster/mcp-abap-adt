@@ -12,6 +12,8 @@ import { format } from 'node:util';
 import {
   COMPACT_ACTIVATE,
   PROJECTION_VARIANTS,
+  VERSION_LIST_KINDS,
+  VERSIONED_KINDS,
 } from '../../../lib/adtProjections';
 import {
   absentReadsAs,
@@ -21,6 +23,7 @@ import {
   eligible,
   whenHolds,
 } from '../../../lib/batch/eligibility';
+import type { ToolArgs } from '../../../lib/handlers/interfaces';
 
 const LOCK = 'LOCK_HANDLE_PLACEHOLDER';
 
@@ -257,6 +260,29 @@ describe('eligible', () => {
       [module('source'), module('metadata')],
       [{ ok: false, reason: 'arguments' }, { ok: true }],
     );
+    // Its group given in any of the ways the tool takes; without one a
+    // repository search is answered first, so nothing of it is recorded.
+    for (const part of ['metadata', 'draft']) {
+      for (const [names, admitted] of [
+        [{ function_module_name: 'FUGR_A|FM_A' }, true],
+        [{ object_name: 'FUGR_A|FM_A' }, true],
+        [{ object_name: 'FM_A', function_group_name: 'FUGR_A' }, true],
+        [{ function_module_name: 'FM_A' }, false],
+        [{ object_name: 'FM_A' }, false],
+        [{ object_name: 'FM_A', function_group_name: ' ' }, false],
+      ] as const) {
+        assert.equal(
+          eligible(
+            'HandlerGet',
+            { object_type: 'function_module', part, ...names },
+            'http',
+            'compact',
+          ).ok,
+          admitted,
+          `${part} ${JSON.stringify(names)}`,
+        );
+      }
+    }
     // A package node is one request too: its blank body is answered as it is.
     assert.deepStrictEqual(
       eligible(
@@ -802,11 +828,55 @@ describe('the core entries', () => {
       ),
       { ok: true },
     );
-    for (const args of [{ ...MODULE, part: 'source' }, MODULE]) {
+    for (const args of [
+      { ...MODULE, part: 'source' },
+      MODULE,
+      { function_module_name: 'FM_A', part: 'metadata' },
+      { ...MODULE, function_group_name: '', part: 'metadata' },
+    ]) {
       assert.deepStrictEqual(
         eligible('GetFunctionModule', args, 'http', 'core'),
         { ok: false, reason: 'arguments' },
       );
+    }
+  });
+
+  it('a draft is admitted but for a function module named without its group', () => {
+    const draft = (args: ToolArgs): boolean =>
+      eligible('GetObjectDraft', args, 'http', 'core').ok;
+    assert.ok(draft({ object_type: 'CLASS', object_name: 'CLAS_A' }));
+    const module = { object_type: 'FUNCTION_MODULE', object_name: 'FM_A' };
+    assert.ok(!draft(module));
+    assert.ok(draft({ ...module, function_group_name: 'FUGR_A' }));
+  });
+
+  it('versions: the list of every kind but a function module and an enhancement, the content of every kind that has one', () => {
+    const admitted = (tool: string, object_type: string): boolean =>
+      eligible(
+        tool,
+        {
+          object_type,
+          object_name: 'OBJ_A',
+          function_group_name: 'FUGR_A',
+          content_uri: 'URI',
+        },
+        'http',
+        'core',
+      ).ok;
+    for (const kind of VERSIONED_KINDS.onprem) {
+      assert.equal(
+        admitted('GetObjectVersions', kind),
+        !['function_module', 'enhancement'].includes(kind),
+        kind,
+      );
+    }
+    for (const tool of ['GetObjectVersionSource', 'GetObjectVersionDiff']) {
+      for (const kind of ['class', 'function_module', 'enhancement']) {
+        assert.ok(admitted(tool, kind), `${tool} ${kind}`);
+      }
+      for (const kind of VERSION_LIST_KINDS.onprem) {
+        assert.ok(!admitted(tool, kind), `${tool} ${kind}`);
+      }
     }
   });
 

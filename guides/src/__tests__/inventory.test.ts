@@ -71,6 +71,7 @@ const CLIENT_PAGES = [
 const EVERYTHING = [
   'index',
   'scripts',
+  'reading-much',
   'tool-search',
   ...CLIENT_PAGES,
   ...TOOL_HINTS,
@@ -127,6 +128,7 @@ describe('a read-only server', () => {
     assert.deepEqual(served(await viewOf(fullReadOnlyToolSet)), [
       'index',
       'scripts',
+      'reading-much',
       'tool-search',
       ...CLIENT_PAGES,
       ...TOOL_HINTS,
@@ -138,6 +140,7 @@ describe('a read-only server', () => {
     assert.deepEqual(served(await viewOf(compactReadOnlySet)), [
       'index',
       'scripts',
+      'reading-much',
       'tool-search',
       ...CLIENT_PAGES,
       ...TOOL_HINTS,
@@ -161,6 +164,7 @@ describe('an allow list', () => {
     assert.deepEqual(served(view), [
       'index',
       'scripts',
+      'reading-much',
       'tool-search',
       ...CLIENT_PAGES,
       'tools/search',

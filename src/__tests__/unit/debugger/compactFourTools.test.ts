@@ -1,7 +1,8 @@
 /**
  * The compact debugger: four tools, each covering ABAP and AMDP (spec §4.6).
  * Every call is exactly one `AbapDebugger` / `AmdpDebugger` request, chosen by
- * its `operation`; nothing runs between the calls — no listen loop, no attach
+ * its `operation` (`listBreakpoints` alone reads the set held here and sends
+ * nothing); nothing runs between the calls — no listen loop, no attach
  * on a catch, no stack read after a step.
  *
  * Real adt-clients debuggers run over fake connections that count what they
@@ -588,10 +589,11 @@ describe('the compact debugger is four tools', () => {
 
   it('every operation of the cases is in its tool, and every tool operation has a case', () => {
     for (const e of entries) {
-      // end sends logoffs, no ADT request: its own tests below.
+      // end sends logoffs, no ADT request, listBreakpoints nothing at all:
+      // their own tests below.
       const ops = (
         jsonAt(listedJson(e.toolDefinition.inputSchema), 'operation').enum ?? []
-      ).filter((op) => op !== 'end');
+      ).filter((op) => op !== 'end' && op !== 'listBreakpoints');
       const covered = new Set(
         CASES.filter((c) => c.tool === e.toolDefinition.name).map(
           (c) => c.args.operation as string,
@@ -605,6 +607,30 @@ describe('the compact debugger is four tools', () => {
         },
       );
     }
+  });
+
+  it('listBreakpoints answers the breakpoints held, as DebugListBreakpoints does, and sends nothing', async () => {
+    const t = install();
+    const handle = await prepare(t, 'armed');
+    t.wire.mode = 'document';
+    const listed = { kind: 'abap', operation: 'listBreakpoints', ...handle };
+    const answer = await t.call('HandlerDebugBreakpoints', listed);
+    assert.notEqual(answer.isError, true, answer.content[0]?.text);
+    assert.deepStrictEqual(
+      jsonOf(answer).value,
+      JSON.parse(JSON.stringify(t.instance.abap.listBreakpoints())),
+    );
+    const amdp = await t.call('HandlerDebugBreakpoints', {
+      ...listed,
+      kind: 'amdp',
+    });
+    assert.equal(amdp.isError, true);
+    const unknown = await t.call('HandlerDebugBreakpoints', {
+      ...listed,
+      state_handle: 'OTHER',
+    });
+    assert.equal(unknown.isError, true);
+    assert.deepStrictEqual(t.wire.sent, []);
   });
 
   it('every parameter is described and every tool takes kind, operation and detail', () => {

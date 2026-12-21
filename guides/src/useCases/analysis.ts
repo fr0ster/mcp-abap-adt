@@ -9,6 +9,7 @@ import {
   COMPACT_SOURCE_PART_ADT_TYPES,
   type TableMainOf,
 } from '@mcp-abap-adt/lib/compact-shared';
+import { READING_MUCH } from '../readingPages.js';
 import {
   COMPACT_BATCH_READ,
   COMPACT_DESCRIBE,
@@ -32,6 +33,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     title: 'Explain a development',
     group: 'analysis',
     task: 'Explain a development, whatever it is: a report, a transaction, a class, a function module, a BAdI with its implementations, an enhancement (a source code plug-in or a class enhancement), a CDS view, a RAP application or an OData service. Say who uses it, what it reads and writes, its flow and what it calls; of a service, its entities, the views and the behavior behind them, the code that implements it and its URL. A transaction leads to its program on premise where table data may be read; elsewhere name the program. Of a BAdI, the classes that implement its interface are found; which of them an enhancement registers for it stands in the table BADI_IMPL, read on premise where table data may be read; whether that is active is not read. Enhancement source is read on premise only: of a plug-in; of a class enhancement its declarations, its hooks and the bodies of its methods there, while a method it adds to the class may stand in an include of its own, which the enhancement tools do not list and which is read by its name.',
+    guides: [READING_MUCH],
     arguments: [
       {
         name: 'object',
@@ -549,6 +551,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
       compact:
         'The checks of a class, a CDS view and a structure take a source that is not stored.',
     },
+    guides: [READING_MUCH],
     arguments: [
       {
         name: 'object',
@@ -1106,6 +1109,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     title: 'Write a specification',
     group: 'analysis',
     task: 'Write the functional or technical specification of an existing development: its purpose, selection, data, rules, messages, outputs and the source code plug-ins inside it, their source on premise only. A transaction leads to its program on premise where table data may be read; elsewhere name the program.',
+    guides: [READING_MUCH],
     arguments: [
       {
         name: 'object',
@@ -1434,6 +1438,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     title: 'Find a business rule',
     group: 'analysis',
     task: 'Find where the code decides something known only by its effect: a message, a status, a customizing table or a term. Show the rule and the settings it reads. A message is found by its class and number; by its text alone only on premise, where table data may be read.',
+    guides: [READING_MUCH],
     arguments: [
       {
         name: 'effect',
@@ -1630,6 +1635,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     title: 'Find the enhancements and BAdIs of a process',
     group: 'analysis',
     task: 'List the customer code inside a standard process, starting at its transaction or program: the source code plug-ins, the enhancements of the classes it uses, the BAdIs it calls and the classes that implement their interfaces. A transaction leads to its program on premise where table data may be read; elsewhere name the program. Of a BAdI, the classes that implement its interface are found; which of them an enhancement registers for it stands in the table BADI_IMPL, read on premise where table data may be read; whether that is active is not read. Enhancement source is read on premise only: of a plug-in; of a class enhancement its declarations, its hooks and the bodies of its methods there, while a method it adds to the class may stand in an include of its own, which the enhancement tools do not list and which is read by its name.',
+    guides: [READING_MUCH],
     arguments: [
       {
         name: 'process',
@@ -1906,6 +1912,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     title: 'Trace a field',
     group: 'analysis',
     task: 'Follow a field of a table, a structure or a CDS view to its origin: its type and values, the views and structures that carry it, under the names they give it, and the code that fills it.',
+    guides: [READING_MUCH],
     arguments: [
       {
         name: 'field',
@@ -2075,6 +2082,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     title: 'Find a reusable API',
     group: 'analysis',
     task: 'Find an existing class, interface, function module or CDS view that does what is needed: its signature, the types it takes, an example of its use and who uses it.',
+    guides: [READING_MUCH],
     arguments: [
       {
         name: 'need',
@@ -2257,7 +2265,8 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     name: 'package-overview',
     title: 'Overview of a package',
     group: 'analysis',
-    task: 'Describe a package: its subpackages and objects, its transactions, reports and services, the main tables and classes and who uses them, and what of other packages the search of its source finds.',
+    task: 'Describe a package: its attributes, its subpackages and objects, its transactions, reports and services, the main tables and classes and who uses them, and what of other packages the search of its source finds.',
+    guides: [READING_MUCH],
     arguments: [
       {
         name: 'package',
@@ -2276,6 +2285,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
       compact: ['HandlerSystem.package_tree', 'HandlerSystem.search_object'],
     },
     core: [
+      { tool: 'GetPackage', args: { package_name: 'ZDEMO' } },
       {
         tool: 'GetPackageTree',
         args: {
@@ -2352,6 +2362,10 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
       ...CORE_BATCH_READ,
     ],
     compact: [
+      {
+        tool: 'HandlerGet',
+        args: { object_type: 'PACKAGE', package_name: 'ZDEMO' },
+      },
       {
         tool: 'HandlerSystem',
         args: {
@@ -2444,6 +2458,7 @@ export const ANALYSIS_USE_CASES: readonly UseCase[] = [
     title: 'Which authorizations the code checks',
     group: 'analysis',
     task: 'List the authorization objects and values a transaction, a report, a class, a function module or a CDS view checks, with the line of each check and what happens when it fails. A transaction leads to its program on premise where table data may be read; elsewhere name the program. The access control of a CDS view is found among the users of the view or in its package. It is read as a version from its history, which may be older than the active one.',
+    guides: [READING_MUCH],
     arguments: [
       {
         name: 'scope',

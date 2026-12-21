@@ -269,6 +269,7 @@ export const SENDS_NOTHING: ReadonlySet<CoverageKey> = new Set([
   // The breakpoints the session armed, as it holds them: nothing is read
   // from SAP (`DebugSession.listBreakpoints`).
   'DebugListBreakpoints',
+  'HandlerDebugBreakpoints#listBreakpoints',
   // The debugger batch opened on the stop's connection, and its kept answers
   // read: nothing is sent (`beginDebugBatch`, `answersOf`).
   'DebugBatchBegin',

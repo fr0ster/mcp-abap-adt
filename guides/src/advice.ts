@@ -361,6 +361,7 @@ export const TOOL_ADVICE: Readonly<Record<string, Advice>> = {
   },
   HandlerBatch: {
     text: 'Records many small calls to send together: fewer round trips than one call each.',
+    values: ['begin', 'end'],
   },
   'search:HandlerSystem': {
     text: 'Read the lists and outline to find units and their lines, then read the unit you need by name. Search the source when you do not know which object, include or unit holds the text. `search_source` includes subpackages by default. Its `object_filter` is a glob over the objects’ names in scope. A class is searched in its source and its local includes, a function group in its modules and includes, and a program in its main source alone. A program’s includes are objects of their own. Reach them by a mask of the name they share with the program (`ZREPORT*`) or by each include’s name. Hits name the module or include and its line. A snippet is one matched line. `where_used` lists static uses. For a name held in a variable, use `search_source` if you cannot locate the unit from its structure. A function module is named by its name alone or as `GROUP|MODULE`. A widely used object can have hundreds of users. SAP returns them in one list. The terse answer opens with counts by type. Narrow SAP’s scope with `enable_only_types` or `disable_types` before a medium or full read.',

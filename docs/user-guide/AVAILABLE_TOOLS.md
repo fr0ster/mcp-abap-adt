@@ -1009,7 +1009,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getobjectdraft-read-only-common"></a>
 #### GetObjectDraft (Read-Only / Common)
-**Description:** [read-only] Reads whether an ABAP class (CLAS), interface (INTF), program (PROG), CDS view (DDLS), table (TABL) or other development object holds an unactivated change, and whose. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads whether an ABAP class (CLAS), interface (INTF), program (PROG), CDS view (DDLS), table (TABL) or other development object holds an unactivated change, and whose. When a FUNCTION_MODULE, if read, is named with function_group_name, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.
 
 **Source:** `src/handlers/common/readonly/handleGetObjectDraft.ts`
 
@@ -1019,7 +1019,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `object_name` (string, required) - Object name.
 - `object_type` (string, required, one of: `PROGRAM`, `INCLUDE`, `INTERFACE`, `CLASS`, `BEHAVIOR_IMPLEMENTATION`, `FUNCTION_MODULE`, `FUNCTION_GROUP`, `DDL`, `BEHAVIOR_DEFINITION`, `METADATA_EXTENSION`, `SERVICE_DEFINITION`, `TABLE`, `STRUCTURE`, `DOMAIN`, `DATA_ELEMENT`, `TABLE_TYPE`) - Object type.
 
-**On ABAP Cloud (`cloud`):** [read-only] Reads whether an ABAP class (CLAS), interface (INTF), function module (FUGR), CDS view (DDLS), table (TABL) or other development object holds an unactivated change, and whose. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**On ABAP Cloud (`cloud`):** [read-only] Reads whether an ABAP class (CLAS), interface (INTF), function module (FUGR), CDS view (DDLS), table (TABL) or other development object holds an unactivated change, and whose. When a FUNCTION_MODULE, if read, is named with function_group_name, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.
 
 **Parameters (`cloud`):**
 - `envelope_handle` (string, optional) - Open read envelope handle.
@@ -1031,7 +1031,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getobjectversiondiff-read-only-common"></a>
 #### GetObjectVersionDiff (Read-Only / Common)
-**Description:** [read-only] Reads two versions of a class (CLAS), program (PROG), CDS view (DDLS) or other source object from its version history and compares them. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads two versions of a class (CLAS), program (PROG), CDS view (DDLS) or other source object from its version history and compares them. When object_type is any value but domain, data_element, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.
 
 **Source:** `src/handlers/common/readonly/handleGetObjectVersionDiff.ts`
 
@@ -1053,7 +1053,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getobjectversions-read-only-common"></a>
 #### GetObjectVersions (Read-Only / Common)
-**Description:** [read-only] Reads the version history of an ABAP class (CLAS), program (PROG), function module (FUGR), table (TABL), CDS view (DDLS), enhancement or other versioned object. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads the version history of an ABAP class (CLAS), program (PROG), function module (FUGR), table (TABL), CDS view (DDLS), enhancement or other versioned object. When object_type is any value but function_module, enhancement, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.
 
 **Source:** `src/handlers/common/readonly/handleGetObjectVersions.ts`
 
@@ -1064,7 +1064,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 - `object_name` (string, required) - Object name.
 - `object_type` (string, required, one of: `class`, `program`, `interface`, `function_module`, `table`, `structure`, `ddl`, `behavior_definition`, `metadata_extension`, `type_group`, `transformation`, `access_control`, `service_definition`, `enhancement`, `include`, `function_group`, `service_binding`, `table_type`, `domain`, `data_element`) - Object type. An enhancement is read as a source code plugin; for a class enhancement the version lists of its two includes are answered, each version's source read as an include.
 
-**On ABAP Cloud (`cloud`):** [read-only] Reads the version history of an ABAP class (CLAS), program (PROG), function module (FUGR), table (TABL), CDS view (DDLS), enhancement or other versioned object. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**On ABAP Cloud (`cloud`):** [read-only] Reads the version history of an ABAP class (CLAS), program (PROG), function module (FUGR), table (TABL), CDS view (DDLS), enhancement or other versioned object. When object_type is any value but function_module, enhancement, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.
 
 **Parameters (`cloud`):**
 - `detail` (string, optional (default: terse), one of: `terse`, `medium`, `full`, `raw`) - "terse" (default) identifiers and summaries; "medium" all items, main properties; "full" whole answer; "raw" SAP response.
@@ -1077,7 +1077,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getobjectversionsource-read-only-common"></a>
 #### GetObjectVersionSource (Read-Only / Common)
-**Description:** [read-only] Reads an older version of the source code of an ABAP class (CLAS), program (PROG), function module (FUGR), CDS view (DDLS), enhancement or other versioned object from its version history. With envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads an older version of the source code of an ABAP class (CLAS), program (PROG), function module (FUGR), CDS view (DDLS), enhancement or other versioned object from its version history. When object_type is any value but domain, data_element, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.
 
 **Source:** `src/handlers/common/readonly/handleGetObjectVersionSource.ts`
 
@@ -1555,7 +1555,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getfunctionmodule-read-only-function-module"></a>
 #### GetFunctionModule (Read-Only / Function Module)
-**Description:** [read-only] Reads the current source code of an ABAP function module (FUGR), BAPI and RFC-enabled ones too, with its parameter signature, or its metadata. When part is metadata, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads the current source code of an ABAP function module (FUGR), BAPI and RFC-enabled ones too, with its parameter signature, or its metadata. When part is metadata and function_group_name is given, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.
 
 **Source:** `src/handlers/function_module/high/handleGetFunctionModule.ts`
 
@@ -4502,7 +4502,7 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 <a id="getfunctionmodule-high-level-function-module"></a>
 #### GetFunctionModule (High-Level / Function Module)
-**Description:** [read-only] Reads the current source code of an ABAP function module (FUGR), BAPI and RFC-enabled ones too, with its parameter signature, or its metadata. When part is metadata, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.
+**Description:** [read-only] Reads the current source code of an ABAP function module (FUGR), BAPI and RFC-enabled ones too, with its parameter signature, or its metadata. When part is metadata and function_group_name is given, with envelope_handle, records the call under the next number for later execution; its result comes back with the others.
 
 **Source:** `src/handlers/function_module/high/handleGetFunctionModule.ts`
 
@@ -6742,4 +6742,4 @@ Listing records have `object_type` (the returned ADT code, not a search alias), 
 
 ---
 
-*Last updated: 2026-12-20*
+*Last updated: 2026-12-21*

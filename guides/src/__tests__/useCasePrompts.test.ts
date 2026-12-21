@@ -35,6 +35,7 @@ import { ScriptRunOwner } from '../../../src/lib/scriptRuns/owner';
 import { GUIDE_PIECES } from '../guidePieces';
 import { guidesProvider, shippedProfiles } from '../index';
 import { USE_CASE_PROFILES } from '../profileNames';
+import { toolServed } from '../select';
 import { SHIPPED_USE_CASES } from '../useCases';
 import {
   compactReadOnlySet,
@@ -60,6 +61,26 @@ const USE_CASES = SHIPPED_USE_CASES.filter(({ group }) => group !== 'tiny');
 
 /** Each one's prompt name, in their order. */
 const NAMES = USE_CASES.map(({ group, name }) => `${group}-${name}`);
+
+/** Those whose task reads many objects or much code. */
+const READS_MUCH = [
+  'analysis-explain-development',
+  'analysis-examine-change',
+  'analysis-write-specification',
+  'analysis-find-business-rule',
+  'analysis-find-enhancements',
+  'analysis-trace-field',
+  'analysis-find-reusable-api',
+  'analysis-package-overview',
+  'analysis-find-authorization-checks',
+  'development-write-code',
+  'development-fix-findings',
+  'development-prepare-transport',
+  'development-delete-objects',
+  'support-analyze-failing-request',
+  'support-find-message-origin',
+  'support-find-missing-authorization',
+];
 
 /** Those of the user's own work, listed under every profile. */
 const OWN_WORK = SHIPPED_USE_CASES.filter(({ group }) => group === 'tiny').map(
@@ -144,7 +165,7 @@ describe('a use case’s prompt', () => {
     }
   });
 
-  it('its goal, then what the user said of it; the other values as given; its profile; no guide', async () => {
+  it('its goal, then what the user said of it; the other values as given; its profile; the guide on reading much where it is named', async () => {
     for (const [family, set] of FAMILIES) {
       for (const prompt of await promptsOf(set, switching('analysis'))) {
         const useCase = USE_CASES.find(
@@ -175,10 +196,30 @@ describe('a use case’s prompt', () => {
           }
         }
         assert.equal(sectionOf(text, 'profile'), useCase.group, label);
-        assert.ok(!text.includes('<guides>'), label);
-        assert.ok(!text.includes('mcp-abap://'), label);
+        assert.equal(
+          sectionOf(text, 'guides'),
+          READS_MUCH.includes(prompt.name)
+            ? '<guide>mcp-abap://guide/reading-much</guide>'
+            : undefined,
+          label,
+        );
+        // The goal says what, never which way.
+        assert.ok(!goal.includes('mcp-abap://'), label);
       }
     }
+  });
+
+  it('names no guide this server does not serve', async () => {
+    const prompt = await promptNamed(
+      'analysis-explain-development',
+      CORE,
+      undefined,
+      {
+        denied: ['GetObjectOutline', 'GetWhereUsed', 'GetClass'],
+      },
+    );
+    const text = renderInstruction(prompt.instruction(everyValue(prompt)));
+    assert.equal(sectionOf(text, 'guides'), undefined, text);
   });
 
   it('a value is passed as it was given; an argument not given is in no section', async () => {
@@ -313,6 +354,78 @@ describe('a use case’s prompt', () => {
     for (const set of [CORE_RO, compactReadOnlySet]) {
       assert.deepEqual(
         await namesOf(set, undefined, { systemType: 'legacy' }),
+        [],
+      );
+    }
+  });
+
+  it('where none of its changes can be made, writing tests is offered as running them', async () => {
+    const name = 'development-test-code';
+    const useCase = USE_CASES.find((each) => each.name === 'test-code');
+    assert.ok(useCase?.unchanged);
+    const { title, task } = useCase.unchanged;
+    for (const [ro, rw, changes] of [
+      [
+        CORE_RO,
+        CORE,
+        ['UpdateLocalTestClass', 'UpdateInclude', 'UpdateFunctionInclude'],
+      ],
+      [
+        compactReadOnlySet,
+        compactSet,
+        ['HandlerUpdate', 'HandlerUpdatePartial'],
+      ],
+    ] as const) {
+      const said = async (...args: Parameters<typeof promptsOf>) => {
+        const prompt = await promptNamed(name, ...args);
+        const text = renderInstruction(
+          prompt.instruction({ object: 'ZCL_DEMO' }),
+        );
+        return [prompt.description, sectionOf(text, 'goal')];
+      };
+      const left = [`${title}.`, task];
+      assert.deepEqual(await said(ro), left);
+      assert.deepEqual(await said(rw, undefined, { denied: changes }), left);
+      // What the switch to its profile leaves decides, not the view in use.
+      assert.deepEqual(
+        await said(
+          rw,
+          switching(
+            'analysis',
+            (_profile, tool) => !changes.some((change) => change === tool),
+          ),
+          { scriptOnly: [], denied: changes },
+        ),
+        left,
+      );
+      const whole = await said(rw, undefined, { denied: changes.slice(1) });
+      assert.equal(whole[0], `${useCase.title}.`);
+      assert.ok(whole[1]?.startsWith(useCase.task));
+    }
+  });
+
+  it('under ro every call of every other listed use case is served, so its task promises no more than that', async () => {
+    // The calls of those listed that `ro` serves neither caller.
+    for (const [set, family] of [
+      [CORE_RO, 'core'],
+      [compactReadOnlySet, 'compact'],
+    ] as const) {
+      const view = await viewOf(set);
+      const missing = new Set(
+        (await promptsOf(set)).flatMap(({ name }) =>
+          (
+            GUIDE_PIECES[family].useCases.find((each) => each.name === name)
+              ?.calls ?? []
+          )
+            .filter((call) => !toolServed(view, call, 'script'))
+            .filter((call) => !toolServed(view, call, 'model'))
+            .map(({ tool }) => `${name}: ${tool}`),
+        ),
+      );
+      assert.deepEqual(
+        [...missing].filter(
+          (each) => !each.startsWith('development-test-code'),
+        ),
         [],
       );
     }

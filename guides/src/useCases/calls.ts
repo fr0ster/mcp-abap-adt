@@ -143,6 +143,14 @@ export const COMPACT_DEBUG: readonly UseCaseCall[] = [
     },
   },
   {
+    tool: 'HandlerDebugBreakpoints',
+    args: {
+      state_handle: '<state_handle>',
+      kind: 'abap',
+      operation: 'listBreakpoints',
+    },
+  },
+  {
     tool: 'HandlerDebugBatch',
     args: { action: 'begin' },
     beside: true,

@@ -893,7 +893,15 @@ function checkGoal(name: string, reader: Reader, prompt: ProvidedPrompt): void {
     served?.text.trimEnd().split('\n'),
     name,
   );
-  const said = from < 0 ? text : text.slice(0, from) + text.slice(to);
+  // The guides a goal names stand in <guides>, each served in this view.
+  const guides = text.indexOf('\n<guides>\n');
+  for (const uri of guides < 0
+    ? []
+    : urisOf(text.slice(guides), 'mcp-abap://')) {
+    assert.ok(reader.inGuides(uri), `${name}: ${uri}`);
+  }
+  const before = guides < 0 || own ? text : text.slice(0, guides);
+  const said = from < 0 ? before : before.slice(0, from) + before.slice(to);
   for (const line of [prompt.description, ...said.split('\n')]) {
     for (const { name: tool } of toolsNamed(line)) {
       assert.ok(

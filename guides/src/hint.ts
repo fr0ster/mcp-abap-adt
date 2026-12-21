@@ -55,6 +55,24 @@ function debuggerWaitOf(view: ProviderView): string | undefined {
     : undefined;
 }
 
+/** How a script records reads and sends them together, as the script view offers it. */
+function recordingOf({
+  setKind,
+  scriptTools,
+}: ProviderView): string | undefined {
+  if (setKind !== 'compact') {
+    return scriptTools.has('CreateReadEnvelope') &&
+      scriptTools.has('ExecuteReadEnvelope')
+      ? 'open an envelope with `CreateReadEnvelope`, give its handle to each read as `envelope_handle`, send it with `ExecuteReadEnvelope`'
+      : undefined;
+  }
+  const batch = scriptTools.get('HandlerBatch');
+  const actions = batch === undefined ? [] : toolFields(batch).values('action');
+  return ['begin', 'end', 'answers'].every((step) => actions.includes(step))
+    ? '`HandlerBatch` `begin`, the reads, `HandlerBatch` `end`, then `answers` with their `numbers`'
+    : undefined;
+}
+
 /** `a`, `a and b`, `a, b and c`. */
 function joined(words: readonly string[]): string {
   if (words.length <= 1) return words.join('');
@@ -100,6 +118,12 @@ function insideScript(view: ProviderView): string {
     `**Inside a script:** call tools with \`mcp.call(tool, args)\`; ${sessions}`,
     answer,
   ];
+  const recorded = recordingOf(view);
+  if (recorded !== undefined) {
+    lines.push(
+      `   - Many small reads can also go in one request: ${recorded}. Recorded on one session key, they leave the others free.`,
+    );
+  }
   const get = view.scriptTools.get('HandlerGet');
   const example =
     view.setKind === 'compact' && get !== undefined
@@ -216,7 +240,7 @@ export function scriptsGuide(
     library && libraryProvider?.read(uri, view) !== undefined;
   const items = [
     mainTool(view, runTools, library),
-    '**One script per step.** Write one script that gathers everything the step needs (every read, every excerpt) and returns it in one answer. Do not run a script for a single read. A discovery or traversal is one script that follows the references itself, not a script per hop.',
+    '**One script per step.** Write one script that gathers everything the step needs (every read, every excerpt) and answers what you must read of it. What changes from one task to the next comes in its `args`, so it does a class of tasks. Do not run a script for a single read. A discovery or traversal is one script that follows the references itself, not a script per hop.',
     ...(library && uriRunnable(view, 'model')
       ? [
           "**Library script first.** When a listed script fits, run it by its URI. Each script's interface — its args and what it returns — is shown in its resource description (ListResources) and in its group's catalog; where an answer names resources or next steps, follow those, and read nothing again by hand.",
@@ -232,7 +256,7 @@ export function scriptsGuide(
     view.scriptTools.has('ReadResource')
   ) {
     items.push(
-      '**Pass data through resources.** A script writes a large result with WriteResource and returns its URI; the next script reads it. Return to the model only what it must read.',
+      '**Pass data through resources.** A script writes a large result with WriteResource in small pieces, one per object or topic, and answers counts and their URIs; the next script reads them. Return to the model only what it must read.',
     );
   }
   items.push(

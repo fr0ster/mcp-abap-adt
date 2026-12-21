@@ -18,6 +18,7 @@ import { resetProcessLatchForTests } from '../../../lib/activeTools';
 import { withBatchSentence } from '../../../lib/batch/sentence';
 import type { ServerVariant } from '../../../lib/clients';
 import type { ToolDefinition } from '../../../lib/handlers/interfaces';
+import { schemaFields } from '../../../lib/schemaFields';
 import { fullToolSet, registryOf, type ToolSet } from '../../../lib/toolSet';
 import { servedDefinition } from '../../../lib/variantToolSet';
 import { PROJECTED_ARGUMENTS } from '../../helpers/projectedArguments';
@@ -144,8 +145,14 @@ describe('each declared variant’s tools carry that variant’s description', (
           const accepted: readonly (string | undefined)[] = [
             served.description,
             withBatchSentence(served.description, tool.name),
-            // A core read an envelope admits ends with its envelope note.
-            envelopedDescription(served.description, tool.name, true),
+            // A core read an envelope admits ends with its envelope note, in
+            // the values its schema offers on this variant.
+            envelopedDescription(
+              served.description,
+              tool.name,
+              true,
+              schemaFields(served.inputSchema),
+            ),
           ];
           assert.ok(accepted.includes(tool.description));
         }

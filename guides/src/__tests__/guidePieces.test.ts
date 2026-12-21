@@ -146,7 +146,7 @@ describe('the guides’ generated pieces', () => {
           onlyWith: { core: ['GetNothing'], compact: [] },
         }),
       {
-        message: `the use case ${useCase.name} is offered only with GetNothing, which is none of its calls`,
+        message: `the use case ${useCase.name} names GetNothing, which is none of its calls`,
       },
     );
   });

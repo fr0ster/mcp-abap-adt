@@ -3366,6 +3366,7 @@
     "members": {
       "setBreakpoints": ["breakpoint", "set breakpoint"],
       "syncBreakpoints": ["breakpoint", "set breakpoint"],
+      "listBreakpoints": ["breakpoint"],
       "deleteBreakpoint": ["breakpoint"],
       "createWatchpoint": ["watchpoint"],
       "listWatchpoints": ["watchpoint"],
@@ -3378,6 +3379,7 @@
           "members": ["setBreakpoints", "syncBreakpoints"],
           "text": "set breakpoints"
         },
+        { "member": "listBreakpoints", "text": "list the breakpoints" },
         { "member": "deleteBreakpoint", "text": "remove a breakpoint" },
         { "member": "createWatchpoint", "text": "create a watchpoint" },
         { "member": "listWatchpoints", "text": "list watchpoints" },

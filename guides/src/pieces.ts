@@ -114,7 +114,7 @@ export interface HintPiece extends ListedPiece {
   readonly entries: readonly HintEntry[];
 }
 
-/** A workaround as it is listed and rendered. */
+/** A guide of steps as it is listed and rendered. */
 export interface ListedPage extends ListedPiece, PagePiece {}
 
 /** One advice line and what it needs to be shown, its conditions on the tool's own schema included. */
@@ -224,6 +224,15 @@ export interface UseCasePiece {
   readonly calls: readonly CallPiece[];
   /** Those of `calls` without any of which the goal is out of reach; absent: all of them. */
   readonly onlyWith?: readonly CallPiece[];
+  /** The guides its prompt names, each by its name, where served. */
+  readonly guides?: readonly string[];
+  /** What it says where none of the changes `without` names can be made. */
+  readonly unchanged?: {
+    readonly without: readonly CallPiece[];
+    readonly title: string;
+    readonly task: string;
+    readonly arguments: UseCasePiece['arguments'];
+  };
   /** The document of the user's own it has written. */
   readonly own?: OwnDocument & {
     /** How a stored one is changed; said where the tools it names are there. */

@@ -26,6 +26,7 @@ import {
 const ABAP_OPERATIONS = [
   'setBreakpoints',
   'syncBreakpoints',
+  'listBreakpoints',
   'deleteBreakpoint',
   'createWatchpoint',
   'listWatchpoints',
@@ -41,6 +42,7 @@ type BreakpointOperation = (typeof BREAKPOINT_OPERATIONS)[number];
 const PAIRS: { readonly [K in BreakpointOperation]: string } = {
   setBreakpoints: 'sets the ABAP breakpoints of this debugging identity',
   syncBreakpoints: 'syncs the ABAP or AMDP breakpoints',
+  listBreakpoints: 'lists the ABAP breakpoints placed',
   deleteBreakpoint: 'deletes an ABAP breakpoint',
   createWatchpoint: 'creates a watchpoint on a variable',
   listWatchpoints: 'lists the watchpoints',
@@ -168,7 +170,7 @@ export const TOOL_DEFINITION = {
     operation: z
       .enum(BREAKPOINT_OPERATIONS)
       .describe(
-        'The one request: abap setBreakpoints, syncBreakpoints, deleteBreakpoint, createWatchpoint, listWatchpoints or deleteWatchpoint; amdp syncBreakpoints.',
+        'The one request: abap setBreakpoints, syncBreakpoints, listBreakpoints, deleteBreakpoint, createWatchpoint, listWatchpoints or deleteWatchpoint; amdp syncBreakpoints.',
       ),
     breakpoints: z
       .array(BREAKPOINT_ITEM)
@@ -279,6 +281,13 @@ export async function handleHandlerDebugBreakpoints(
           objects: [first, ...rest],
           breakpoints: lines,
         });
+      });
+    case 'listBreakpoints':
+      // The set this debug state holds, as DebugListBreakpoints answers it:
+      // nothing is sent.
+      return onceAnswer(context, args, 'abap', false, async (d) => {
+        const listed = d.abap.listBreakpoints();
+        return { value: listed, raw: JSON.stringify(listed) };
       });
     case 'deleteBreakpoint':
       return onceAnswer(context, args, 'abap', false, async (d) =>

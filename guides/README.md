@@ -34,6 +34,7 @@ Read the hint for your own client.
 |---|---|
 | `mcp-abap://guide/index` | Every layer's served guides, one line each, under its layer, and the library's catalogs. |
 | `mcp-abap://guide/scripts` | The script hint: scripts first, one per step, data through resources. |
+| `mcp-abap://guide/reading-much` | Reading much code or many objects: which way fits — outline and parts, where-used lines, an envelope or batch, a script — and what costs without use. The prompts whose task reads that much name it. |
 | `mcp-abap://guide/tool-search` | Each allowed tool's search keywords and semantic text. |
 | `mcp-abap://guide/clients/<name>` | Client hints for `codex`, `claude-code` and `antigravity`. Each page is served to every client. |
 | `mcp-abap://guide/tools/<group>` | A tool hint, one per object class, the same groups on every server kind: `class-interface`, `program-include`, `function`, `cds`, `ddic`, `rap`, `package`, `transport`, `search`, `debugger`, `runtime-trace`, `scripts-resources`. |

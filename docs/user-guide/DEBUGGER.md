@@ -172,11 +172,12 @@ The compact binaries serve four debugger tools, each for ABAP and AMDP (`kind: a
 Every call sends exactly one SAP request — the one `AbapDebugger` / `AmdpDebugger` method its
 `operation` names — and answers what SAP answered. Nothing runs between the calls: no listener
 polls in the background, a catch is attached only when you call `attach`, and a step reads no
-stack. You chain the calls:
+stack. `listBreakpoints` alone sends nothing: it answers the breakpoints this debug state holds. You
+chain the calls:
 
 | Tool | ABAP operations | AMDP operations |
 |---|---|---|
-| `HandlerDebugBreakpoints` | `setBreakpoints`, `syncBreakpoints` (`sync_scope` `full` / `partial`), `deleteBreakpoint`, `createWatchpoint`, `listWatchpoints`, `deleteWatchpoint` | `syncBreakpoints` |
+| `HandlerDebugBreakpoints` | `setBreakpoints`, `syncBreakpoints` (`sync_scope` `full` / `partial`), `listBreakpoints`, `deleteBreakpoint`, `createWatchpoint`, `listWatchpoints`, `deleteWatchpoint` | `syncBreakpoints` |
 | `HandlerDebugSession` | `checkListener`, `listen` (`hold_seconds`, required), `stopListener`, `attach` (`debuggee_id`, `server`), `detachDebugger`, `terminateDebuggee`, `terminateDebugger`, `setDebuggerSettings` | `start`, `getEvents`, `stop`, `deleteDebuggee` |
 | `HandlerDebugStep` | `stepInto`, `stepOver`, `stepReturn`, `stepContinue`, `stepRunToLine` / `stepJumpToLine` (`object_type`, `object_name`, `line`, required), `setStackPosition` | `stepOver`, `stepContinue` (`debuggee_id`) |
 | `HandlerDebugMaintain` | `getStack`, `getVariables`, `getChildVariables`, `getMemorySizes`, `createMemorySnapshot`, `setVariableValue` | `getDataPreview` |
@@ -391,7 +392,8 @@ the system echoes that tag on each row, placed or refused, whatever order it
 answers them in (measured on premise (2026-10-11), BASIS 816: refused rows first,
 ids renumbered) — so each row pairs exactly with its breakpoint.
 `DebugDeleteBreakpoint` removes one by id, and is refused before anything is sent
-for an id the session does not hold; `DebugListBreakpoints` lists the placed set.
+for an id the session does not hold; `DebugListBreakpoints` (compact
+`HandlerDebugBreakpoints` `listBreakpoints`) lists the placed set.
 
 ## Another user
 

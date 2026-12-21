@@ -6,6 +6,7 @@
  * an earlier answer.
  */
 import { COMPACT_ACTIVATE_ROUTES as ADT_CODES } from '@mcp-abap-adt/lib/compact-shared';
+import { READING_MUCH } from '../readingPages.js';
 import {
   CLASS_MAIN,
   COMPACT_BATCH_READ,
@@ -297,10 +298,28 @@ const COMPACT_FRAME: UseCaseCall = {
   },
 };
 
-/** The code outside an object that runs inside it. */
-const CORE_ENHANCEMENTS: UseCaseCall = {
-  tool: 'GetEnhancements',
-  args: { object_type: 'class', object_name: 'ZCL_DEMO' },
+/** The code outside an object that runs inside it, and the source of one. */
+const CORE_ENHANCEMENTS: readonly UseCaseCall[] = [
+  {
+    tool: 'GetEnhancements',
+    args: { object_type: 'class', object_name: 'ZCL_DEMO' },
+  },
+  {
+    tool: 'GetEnhancementImpl',
+    args: { enhancement_spot: 'enhoxhh', enhancement_name: 'ZDEMO_ENH' },
+    when: 'a source code plug-in',
+    system: 'onprem',
+  },
+];
+/** On compact part `enhancements` of a program's, an include's or a class's read lists them. */
+const COMPACT_ENHANCEMENT: UseCaseCall = {
+  tool: 'HandlerGet',
+  args: {
+    object_type: 'ENHANCEMENT_IMPLEMENTATION',
+    enhancement_name: 'ZDEMO_ENH',
+  },
+  when: 'a source code plug-in',
+  system: 'onprem',
 };
 
 export const SUPPORT_USE_CASES: readonly UseCase[] = [
@@ -323,7 +342,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       ...CORE_DUMPS,
       ...CORE_CODE,
       ...CORE_PROGRAM_CODE,
-      CORE_ENHANCEMENTS,
+      ...CORE_ENHANCEMENTS,
       { tool: 'GetDdicFields', args: { object_name: 'ZDEMO_TAB' } },
       ...CORE_TYPES,
       {
@@ -338,6 +357,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       ...COMPACT_DUMPS,
       ...COMPACT_CODE,
       ...COMPACT_PROGRAM_CODE,
+      COMPACT_ENHANCEMENT,
       {
         tool: 'HandlerGet',
         args: { object_type: 'TABLE', table_name: 'ZDEMO_TAB', part: 'fields' },
@@ -397,7 +417,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
         tool: 'SearchSource',
         args: { query: 'lv_total', packages: ['ZDEMO'] },
       },
-      CORE_ENHANCEMENTS,
+      ...CORE_ENHANCEMENTS,
       { tool: 'GetDdicFields', args: { object_name: 'ZDEMO_TAB' } },
       ...CORE_TYPES,
       {
@@ -536,6 +556,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       ...COMPACT_TRANSACTION,
       ...COMPACT_CODE,
       ...COMPACT_PROGRAM_CODE,
+      COMPACT_ENHANCEMENT,
       {
         tool: 'HandlerSystem',
         args: {
@@ -685,6 +706,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       compact:
         'The list of the Gateway errors is read; the detail of one error is read in SAP GUI.',
     },
+    guides: [READING_MUCH],
     arguments: [
       {
         name: 'service',
@@ -787,6 +809,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
     title: 'Find where an error message comes from',
     group: 'support',
     task: 'Find the code that sends a message a user sees, and the condition under which it does: the text in its message class, the places that use its number, found in the source by the number on one line with its class, or by the number alone in a program that names the class in its first statement (the usages of the class are those of every message in it), the check in front of each, and which of them is on the way the user took. A number put together at run time is not found in the source; a breakpoint on the message stops where it is sent, while the user repeats the step. A text with no class and number is searched in the source as it is written.',
+    guides: [READING_MUCH],
     arguments: [
       {
         name: 'message',
@@ -827,7 +850,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       ...CORE_TRANSACTION,
       ...CORE_CODE,
       ...CORE_PROGRAM_CODE,
-      CORE_ENHANCEMENTS,
+      ...CORE_ENHANCEMENTS,
       ...CORE_DEBUG,
       {
         tool: 'DebugSetBreakpoints',
@@ -871,6 +894,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
       ...COMPACT_TRANSACTION,
       ...COMPACT_CODE,
       ...COMPACT_PROGRAM_CODE,
+      COMPACT_ENHANCEMENT,
       ...COMPACT_DEBUG.slice(1),
       {
         tool: 'HandlerDebugBreakpoints',
@@ -888,6 +912,7 @@ export const SUPPORT_USE_CASES: readonly UseCase[] = [
     title: 'Find the authorization a user is missing',
     group: 'support',
     task: 'Find out which authorization a user is refused for: the check in the code that fails, its authorization object, the fields and the values asked for, and what to ask the administrator for. No tool reads a recorded failed check: where the user has one (transaction SU53, an authorization trace), it is given in `message`. Without it, the checks on the way the user took and their values are found in the code; a breakpoint on the statement AUTHORITY-CHECK stops at each check while the user repeats the step; the variables show the values asked for, and after a step the return code. A CDS view filters rows by its access control and reports no failure; its access control is read as a version from its history, which may be older than the active one. Which roles hold the authorization and which the user has is read on premise where table data may be read. No role is changed.',
+    guides: [READING_MUCH],
     arguments: [
       {
         name: 'object',

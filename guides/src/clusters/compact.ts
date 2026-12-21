@@ -523,6 +523,7 @@ export const COMPACT_CLUSTERS: FamilyClusters = {
       name: 'debug',
       members: [
         'HandlerDebugBreakpoints.setBreakpoints',
+        'HandlerDebugBreakpoints.listBreakpoints',
         'HandlerDebugBreakpoints.deleteBreakpoint',
         'HandlerDebugSession.listen',
         'HandlerDebugSession.stopListener',

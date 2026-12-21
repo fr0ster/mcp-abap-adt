@@ -447,6 +447,7 @@ const WANTED: readonly string[] = ['purpose', 'request'];
 
 /** What the prompt of `useCase` states on the server of `kit`: the goal, the profile to be in and its arguments. */
 interface Stated {
+  readonly title: string;
   readonly goal: string;
   readonly profile: string | undefined;
   readonly arguments: UseCasePiece['arguments'];
@@ -459,17 +460,38 @@ function statedOf(
   links: Links,
   useCase: UseCasePiece,
 ): Stated | undefined {
-  const { profile, task, calls, onlyWith } = useCase;
+  const { profile, title, task, calls, onlyWith, unchanged, guides } = useCase;
+  const { pages } = GUIDE_PIECES[kit.view.setKind];
   if (!isOwnWork(useCase)) {
-    return profileReached(kit.profiles, profile) &&
-      callReached(kit, profile, onlyWith ?? calls)
-      ? { goal: task, profile, arguments: useCase.arguments, guides: [] }
-      : undefined;
+    if (
+      !profileReached(kit.profiles, profile) ||
+      !callReached(kit, profile, onlyWith ?? calls)
+    ) {
+      return undefined;
+    }
+    // Where none of its changes can be made, the goal that is left.
+    const said =
+      unchanged === undefined || callReached(kit, profile, unchanged.without)
+        ? { title, task, arguments: useCase.arguments }
+        : unchanged;
+    return {
+      title: said.title,
+      goal: said.task,
+      profile,
+      arguments: said.arguments,
+      // Which way fits: said in the guide, never in the goal.
+      guides: pages.flatMap((page) =>
+        guides?.includes(page.name) === true && pageServed(links, page)
+          ? [`${GUIDE_PREFIX}${page.name}`]
+          : [],
+      ),
+    };
   }
   const work = ownWork(kit, useCase);
   return work === undefined
     ? undefined
     : {
+        title,
         goal: work.goal,
         profile: work.profile,
         arguments: work.changes
@@ -490,10 +512,10 @@ function useCasePrompt(
 ): ProvidedPrompt | undefined {
   const stated = statedOf(kit, links, useCase);
   if (stated === undefined) return undefined;
-  const { name, title, oneOf } = useCase;
+  const { name, oneOf } = useCase;
   return {
     name,
-    description: `${title}.`,
+    description: `${stated.title}.`,
     argsSchema: Object.fromEntries(
       stated.arguments.map((argument) => [
         argument.name,

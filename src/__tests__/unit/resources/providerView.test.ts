@@ -22,6 +22,7 @@ import {
   PROVIDER_KINDS,
   providerViewOf,
   RESOURCE_KINDS,
+  toolFields,
   uriRunnable,
 } from '../../../index';
 import {
@@ -66,6 +67,8 @@ interface Served {
   readonly scriptOnly?: readonly string[];
   /** Absent: no owner of script runs. */
   readonly owner?: { readonly parallelCalls?: number } | undefined;
+  /** Whether it keeps batches and read envelopes; absent, not. */
+  readonly batches?: true;
   /** The system type the server states; absent, `onprem`. */
   readonly systemType?: 'onprem' | 'cloud' | 'legacy' | 'none';
 }
@@ -106,6 +109,7 @@ async function viewOf(
       owner,
       providers: [provider],
       systemType: served.systemType,
+      batches: served.batches,
     }),
   );
   try {
@@ -192,6 +196,57 @@ describe('the provider view', () => {
     for (const name of ineligible) {
       assert.equal(view.scriptTools.has(name), false, name);
       assert.equal(view.may('script', name), false, name);
+    }
+  });
+
+  it('offers recording in a view exactly where that view’s caller can open and send: the script’s by what scripts call, the model’s by its own list', async () => {
+    const pair = ['CreateReadEnvelope', 'ExecuteReadEnvelope'];
+    const actions = ['HandlerBatch.begin', 'HandlerBatch.end'];
+    const core = (tools: ProviderView['modelTools']): boolean => {
+      const read = tools.get('GetClass');
+      assert.ok(read);
+      const taken = toolFields(read).has('envelope_handle');
+      assert.equal(read.description.includes('envelope_handle'), taken);
+      return taken;
+    };
+    const compact = (tools: ProviderView['modelTools']): boolean =>
+      tools.get('HandlerGet')?.description?.includes('ecordable') === true;
+    for (const [set, offers, needed] of [
+      [fullToolSet, core, pair],
+      [compactSet, compact, actions],
+    ] as const) {
+      const offered = async (served: Served) => {
+        const view = await viewOf(set, {
+          owner: {},
+          batches: true,
+          ...served,
+        });
+        return {
+          model: offers(view.modelTools),
+          script: offers(view.scriptTools),
+          called: needed.every((each) => {
+            const [tool = '', value] = each.split('.');
+            return view.may('script', tool, value);
+          }),
+        };
+      };
+      assert.deepEqual(await offered({}), {
+        model: true,
+        script: true,
+        called: true,
+      });
+      for (const one of needed) {
+        assert.deepEqual(
+          await offered({ denied: [one] }),
+          { model: false, script: false, called: false },
+          `${one} denied`,
+        );
+        assert.deepEqual(
+          await offered({ scriptOnly: [one] }),
+          { model: false, script: true, called: true },
+          `${one} for scripts alone`,
+        );
+      }
     }
   });
 

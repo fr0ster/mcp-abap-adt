@@ -71,6 +71,13 @@
           "MESSAGE_CLASS",
           "MESSAGE_CLASS_MESSAGE"
         ]
+      },
+      {
+        "argument": "function_group_name",
+        "present": true,
+        "filled": true,
+        "forTypes": ["FUNCTION_MODULE"],
+        "orIn": ["function_module_name", "object_name"]
       }
     ]
   },
@@ -191,6 +198,13 @@
       {
         "argument": "part",
         "equals": ["draft"]
+      },
+      {
+        "argument": "function_group_name",
+        "present": true,
+        "filled": true,
+        "forTypes": ["FUNCTION_MODULE"],
+        "orIn": ["function_module_name", "object_name"]
       }
     ]
   },
@@ -1009,7 +1023,10 @@
     "set": "core",
     "handler": "src/handlers/function_module/high/handleGetFunctionModule.ts#handleGetFunctionModule",
     "sends": "one request: GET the function module's metadata document at the group given, checked against that group locally",
-    "when": [{ "argument": "part", "equals": ["metadata"] }]
+    "when": [
+      { "argument": "part", "equals": ["metadata"] },
+      { "argument": "function_group_name", "present": true, "filled": true }
+    ]
   },
   {
     "tool": "GetDomain",
@@ -1051,25 +1068,51 @@
     "tool": "GetObjectVersions",
     "set": "core",
     "handler": "src/handlers/common/readonly/handleGetObjectVersions.ts#handleGetObjectVersions",
-    "sends": "one request: GET the object's version feed"
+    "sends": "one request: GET the object's version feed; function modules and enhancements can need dependent requests",
+    "when": [
+      {
+        "argument": "object_type",
+        "notEquals": ["function_module", "enhancement"]
+      }
+    ]
   },
   {
     "tool": "GetObjectVersionSource",
     "set": "core",
     "handler": "src/handlers/common/readonly/handleGetObjectVersionSource.ts#handleGetObjectVersionSource",
-    "sends": "one request: GET the content_uri given"
+    "sends": "one request: GET the content_uri given",
+    "when": [
+      {
+        "argument": "object_type",
+        "notEquals": ["domain", "data_element"]
+      }
+    ]
   },
   {
     "tool": "GetObjectVersionDiff",
     "set": "core",
     "handler": "src/handlers/common/readonly/handleGetObjectVersionDiff.ts#handleGetObjectVersionDiff",
-    "sends": "two independent requests under one number: GET each of the two content_uri given, compared locally"
+    "sends": "two independent requests under one number: GET each of the two content_uri given, compared locally",
+    "when": [
+      {
+        "argument": "object_type",
+        "notEquals": ["domain", "data_element"]
+      }
+    ]
   },
   {
     "tool": "GetObjectDraft",
     "set": "core",
     "handler": "src/handlers/common/readonly/handleGetObjectDraft.ts#handleGetObjectDraft",
-    "sends": "for each part of the object, GET its source or metadata ?version=active, ?version=inactive and ?version=workingArea, all sent together under one number"
+    "sends": "for each part of the object, GET its source or metadata ?version=active, ?version=inactive and ?version=workingArea, all sent together under one number",
+    "when": [
+      {
+        "argument": "function_group_name",
+        "present": true,
+        "filled": true,
+        "forTypes": ["FUNCTION_MODULE"]
+      }
+    ]
   },
   {
     "tool": "GetObjectOutline",

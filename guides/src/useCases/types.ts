@@ -88,6 +88,19 @@ export interface UseCase {
     readonly core: readonly string[];
     readonly compact: readonly string[];
   };
+  /** The guides its prompt names, each by its name: on which way to take, never in the task. */
+  readonly guides?: readonly string[];
+  /**
+   * What its prompt says where none of the changes the task speaks of can be
+   * made, as under the set `ro`: the goal that is left. `without` names
+   * those changes as `onlyWith` does.
+   */
+  readonly unchanged?: {
+    readonly without: ByFamily<readonly string[]>;
+    readonly title: string;
+    readonly task: string;
+    readonly arguments: readonly DescribedArgument[];
+  };
   readonly core: readonly UseCaseCall[];
   readonly compact: readonly UseCaseCall[];
 }

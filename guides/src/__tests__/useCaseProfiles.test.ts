@@ -50,6 +50,7 @@ import { servedTools, shippedProfiles } from '../profiles';
 import { descriptionOf } from '../render';
 import { SHIPPED_USE_CASES } from '../useCases';
 import type { UseCase, UseCaseCall } from '../useCases/types';
+import { isPlaceholder, VALUES, withTexts } from './placeholders';
 import { compactSet, TOOL_SETS, viewOf } from './views';
 
 afterEach(() => {
@@ -267,22 +268,55 @@ describe('the shipped use cases', () => {
     }
   }
 
-  /** What its server gives a call beside the connection: the debugger, the held locks, the batches, abapGit's admission, the resource store. */
+  /** What its server gives a call beside the connection: the debugger, the held locks, the batches, abapGit's admission, the resource store and the script runs. */
   const beside = (tool: string): boolean =>
-    tool === 'WriteResource' ||
+    tool.endsWith('Resource') ||
     tool === 'WriteScript' ||
+    tool === 'RunScript' ||
+    tool === 'HandlerScriptRun' ||
     tool.includes('Debug') ||
     tool.includes('ReadEnvelope') ||
     tool === 'HandlerBatch' ||
     tool.includes('AbapGit') ||
     tool === 'HandlerLock';
 
-  /** Whether `value` holds a placeholder, `<…>`, at any depth. */
-  const placeholder = (value: unknown): boolean =>
-    JSON.stringify(value).includes('"<');
+  /** `args` with each placeholder filled, a lock handle and a stored URI with one of its form. */
+  const filled = (args: UseCaseCall['args']) =>
+    withTexts(args, (text) => {
+      if (!isPlaceholder(text)) return text;
+      if (text.startsWith('<lock_handle')) return 'A'.repeat(40);
+      if (text.startsWith('<uri ')) return 'mcp-abap://script/s/a.js';
+      const value = VALUES.get(text);
+      assert.ok(value !== undefined, `no value for ${text}`);
+      return value;
+    });
+
+  /**
+   * What only an answer of this server or of SAP gives: a lock it holds, a
+   * part's place and hash, a version's address in its own object. A call
+   * that needs one may be refused before a request is sent.
+   */
+  const answeredOnly = (args: UseCaseCall['args']): boolean => {
+    let found = false;
+    withTexts(args, (text) => {
+      found ||=
+        text.startsWith('<lock_handle') ||
+        text.startsWith('<ref ') ||
+        text.startsWith('<source_hash ') ||
+        text.startsWith('<content_uri ');
+      return text;
+    });
+    return found;
+  };
+
+  /** The tools of those calls, per family: no other call goes unsent, and these say why in `answeredOnly`. */
+  const UNSENT = {
+    core: ['GetObjectVersionSource', 'GetSourcePart', 'UpdateSourcePart'],
+    compact: ['HandlerUpdate', 'HandlerUpdatePartial', 'HandlerVersionHistory'],
+  } as const;
 
   for (const { name } of FAMILIES) {
-    it(`${name}: every call without a placeholder is sent to the system, each object by its own name`, async () => {
+    it(`${name}: every call is sent to the system, each object by its own name`, async () => {
       setSystemContext({ responsible: 'DEVELOPER' });
       const set = TOOL_SETS[name];
       assert.ok(set);
@@ -293,23 +327,29 @@ describe('the shipped use cases', () => {
           .map((entry) => [entry.toolDefinition.name, entry] as const),
       );
       const faults: string[] = [];
+      const unsent = new Set<string>();
       let sent = 0;
       for (const useCase of SHIPPED_USE_CASES) {
         for (const { tool, args, system } of useCase[name]) {
-          if (placeholder(args) || beside(tool)) continue;
+          if (beside(tool)) continue;
           const connection = recordingConnection();
           declareSystemKind(connection, system ?? 'onprem');
           const entry = entries.get(tool);
           assert.ok(entry, tool);
           await entry
-            .call({ connection, logger: silentLogger }, { ...args })
+            .call({ connection, logger: silentLogger }, filled(args))
             .catch(() => undefined);
           const asked = connection.requests.map((request) =>
             decodeURIComponent(
               `${request.url} ${JSON.stringify(request.params ?? null)}`,
             ),
           );
-          if (asked.length === 0 || asked.some((each) => each.includes('|'))) {
+          if (asked.length === 0 && answeredOnly(args)) {
+            unsent.add(tool);
+          } else if (
+            asked.length === 0 ||
+            asked.some((each) => each.includes('|'))
+          ) {
             faults.push(
               `${useCase.name}: ${tool} ${JSON.stringify(args)}: ${asked.join('; ')}`,
             );
@@ -318,6 +358,7 @@ describe('the shipped use cases', () => {
         }
       }
       assert.deepEqual(faults, []);
+      assert.deepEqual([...unsent].sort(), UNSENT[name]);
       assert.ok(sent > 100, `${sent} requests`);
     });
   }
@@ -450,6 +491,7 @@ describe('what a profile holds on one family it holds on the other', () => {
           'HandlerGet.PACKAGE',
           'HandlerSystem.keyword_documentation',
           'HandlerGet.TYPE_GROUP',
+          'HandlerSystem.package_tree',
           'HandlerUpdate.CDS_UNIT_TEST',
         ],
       ],
@@ -513,6 +555,7 @@ describe('what a profile holds on one family it holds on the other', () => {
     const DEBUG = {
       core: ['DebugListBreakpoints', 'DebugStepToLine', 'DebugSetSettings'],
       compact: [
+        'HandlerDebugBreakpoints.listBreakpoints',
         'HandlerDebugStep.stepRunToLine',
         'HandlerDebugSession.setDebuggerSettings',
         'HandlerDebugSession.terminateDebugger',
@@ -564,8 +607,14 @@ describe('what a profile holds on one family it holds on the other', () => {
         ],
       },
       analysis: {
-        core: ['GetTextElements', 'GetInactiveObjects', 'GetStructuresList'],
+        core: [
+          'GetTextElements',
+          'GetInactiveObjects',
+          'GetStructuresList',
+          'GetPackage',
+        ],
         compact: [
+          'HandlerGet.PACKAGE',
           'HandlerGet.CLASS_TEXT_ELEMENTS',
           'HandlerGet.FUNCTION_GROUP_TEXT_ELEMENTS',
           'HandlerRepository.inactive_objects',
@@ -625,23 +674,46 @@ describe('what a profile holds on one family it holds on the other', () => {
     }
   });
 
+  it('the test class of a CDS view is one class from its creation to its activation', () => {
+    const useCase = SHIPPED_USE_CASES.find(({ name }) => name === 'test-code');
+    assert.ok(useCase);
+    const of = (tool: string, type?: string) =>
+      useCase.compact.find(
+        (call) =>
+          call.tool === tool &&
+          (type === undefined || call.args.object_type === type),
+      )?.args;
+    const name = of('HandlerCreate', 'CLASS')?.class_name;
+    assert.equal(name, 'ZCL_DEMO_TEST');
+    assert.equal(of('HandlerLock', 'CLASS')?.object_name, name);
+    const written = of('HandlerUpdate', 'CDS_UNIT_TEST');
+    assert.equal(written?.class_name, name);
+    assert.equal(written?.lock_handle, '<lock_handle>');
+    assert.deepEqual(of('HandlerActivate')?.objects, [
+      { name, type: 'CLAS/OC' },
+      { name: 'ZCL_DEMO', type: 'CLAS/OC' },
+    ]);
+  });
+
   it('the source of an enhancement is read on premise alone: cloud leaves it out of every profile', async () => {
     for (const [name, grant] of [
       ['core', 'GetEnhancementImpl'],
       ['compact', 'HandlerGet.ENHANCEMENT_IMPLEMENTATION'],
     ] as const) {
-      assert.ok(grantsOf(name, 'analysis').includes(grant));
       const set = TOOL_SETS[name];
       assert.ok(set);
-      for (const systemType of SYSTEM_KINDS) {
-        const allow = shippedProfiles(await viewOf(set, { systemType })).get(
-          'analysis',
-        )?.allow;
-        assert.equal(
-          allow?.includes(grant),
-          systemType === 'onprem',
-          `${name}: ${systemType}`,
-        );
+      for (const group of ['analysis', 'support'] as const) {
+        assert.ok(grantsOf(name, group).includes(grant), group);
+        for (const systemType of SYSTEM_KINDS) {
+          const allow = shippedProfiles(await viewOf(set, { systemType })).get(
+            group,
+          )?.allow;
+          assert.equal(
+            allow?.includes(grant),
+            systemType === 'onprem',
+            `${name}: ${group} on ${systemType}`,
+          );
+        }
       }
     }
   });

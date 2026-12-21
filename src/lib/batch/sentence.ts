@@ -75,7 +75,11 @@ function servedEntry(
 ): BatchEntry | undefined {
   if (fields === undefined || entry.when === undefined) return entry;
   const when: WhenRule = [];
-  for (const { equals, notEquals, ...rule } of entry.when) {
+  for (const { equals, notEquals, forTypes, ...rule } of entry.when) {
+    // A rule for types the schema does not offer binds no call.
+    const bound =
+      forTypes && offeredOf(forTypes, 'object_type', undefined, fields);
+    if (bound?.length === 0) continue;
     if (!fields.has(rule.argument)) {
       if (equals !== undefined || rule.present === true) return undefined;
       continue;
@@ -107,6 +111,7 @@ function servedEntry(
     }
     when.push({
       ...rule,
+      ...(bound === undefined ? {} : { forTypes: [...bound] }),
       ...(asked === undefined ? {} : { equals: asked }),
       ...(excluded.length === 0 ? {} : { notEquals: excluded }),
     });
@@ -128,10 +133,11 @@ function servedEntries(
 /**
  * The words saying that an absent argument reads as one of `values`:
  * `HandlerGet`'s absent `part` reads as `metadata` for a type with no source
- * (`defaultReadPart`) and as `source` for every other type.
+ * (`defaultReadPart`) and as `source` for every other type. Of those types
+ * the words name the ones the entry records.
  */
 function absentWords(
-  tool: string,
+  { tool, when }: BatchEntry,
   name: string,
   values: readonly string[],
   fields: ToolFields | undefined,
@@ -139,7 +145,15 @@ function absentWords(
   const named = (value: string): boolean =>
     values.some((v) => v.toUpperCase() === value.toUpperCase());
   if (tool === 'HandlerGet' && name === 'part' && named('metadata')) {
-    const types = offeredOf([...SOURCELESS], 'object_type', undefined, fields);
+    const recorded = when?.find(
+      ({ argument }) => argument === 'object_type',
+    )?.equals;
+    const types = offeredOf(
+      [...SOURCELESS],
+      'object_type',
+      undefined,
+      fields,
+    ).filter((type) => recorded === undefined || recorded.includes(type));
     return types.length === 0
       ? ''
       : ` (absent reads as metadata for ${listed(types)})`;
@@ -152,11 +166,19 @@ function absentWords(
 
 /** One rule of an entry, in words. */
 function ruleWords(
-  tool: string,
+  entry: BatchEntry,
   rule: WhenRule[number],
   fields: ToolFields | undefined,
 ): string[] {
   const words: string[] = [];
+  if (rule.forTypes !== undefined) {
+    const types = listed(rule.forTypes);
+    return [
+      rule.orIn === undefined
+        ? `a ${types}, if read, is named with ${rule.argument}`
+        : `a ${types}, if read, is named GROUP|MODULE or with ${rule.argument}`,
+    ];
+  }
   const name =
     rule.field === undefined
       ? rule.argument
@@ -164,7 +186,7 @@ function ruleWords(
   if (rule.present === true) words.push(`${name} is given`);
   if (rule.present === false) words.push(`${name} is absent`);
   if (rule.equals !== undefined) {
-    const fallback = absentWords(tool, name, rule.equals, fields);
+    const fallback = absentWords(entry, name, rule.equals, fields);
     words.push(
       rule.equals.length === 1
         ? `${name} is ${rule.equals[0]}${fallback}`
@@ -187,7 +209,7 @@ function ruleWords(
  */
 export function entryWords(entry: BatchEntry, fields?: ToolFields): string {
   const rules = (entry.when ?? []).flatMap((rule) =>
-    ruleWords(entry.tool, rule, fields),
+    ruleWords(entry, rule, fields),
   );
   if (entry.connection === 'http') rules.push('the connection is HTTP');
   return rules.join(' and ');

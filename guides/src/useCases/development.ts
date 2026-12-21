@@ -8,6 +8,7 @@
  * comes from an earlier answer or is what the model writes.
  */
 import { COMPACT_ACTIVATE_ROUTES as ADT_CODES } from '@mcp-abap-adt/lib/compact-shared';
+import { READING_MUCH } from '../readingPages.js';
 import {
   CLASS_MAIN,
   COMPACT_BATCH_READ,
@@ -73,6 +74,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       compact:
         'An existing include of a function group is changed, and none is created.',
     },
+    guides: [READING_MUCH],
     arguments: wanted(
       'What the code has to do, or what has to change in it, in your own words.',
       'The report, class, interface, function module or BAdI class to change, or the name of the new one, by its type and name.',
@@ -410,6 +412,10 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       {
         tool: 'HandlerGet',
         args: { object_type: 'PACKAGE', package_name: 'ZDEMO' },
+      },
+      {
+        tool: 'HandlerSystem',
+        args: { action: 'package_tree', package_name: 'ZDEMO' },
       },
       {
         tool: 'HandlerCreate',
@@ -1746,6 +1752,32 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       ],
       compact: ['HandlerUpdate', 'HandlerUpdatePartial', 'HandlerUnitTestRun'],
     },
+    unchanged: {
+      without: {
+        core: [
+          'UpdateLocalTestClass',
+          'UpdateInclude',
+          'UpdateFunctionInclude',
+        ],
+        compact: ['HandlerUpdate', 'HandlerUpdatePartial'],
+      },
+      title: 'Run tests',
+      task: 'Run the ABAP Unit tests there are, of one object or of a whole package, and find out with the debugger why one fails. The tests of a class stand in its local test classes; those of a function module belong to its whole group and run with it; those of a CDS view stand in a class of their own, linked to the view, and run with the view when its foreign tests are asked for. The tests and the code they test are read; neither is changed.',
+      arguments: [
+        {
+          name: 'object',
+          description:
+            'What is tested, by its type and name: a class, a report, a function module, a CDS view or a package.',
+          required: true,
+        },
+        {
+          name: 'request',
+          description:
+            'What you want to know of the tests, in your own words: why one fails, what they prove.',
+          required: false,
+        },
+      ],
+    },
     core: [
       { tool: 'GetClass', args: { class_name: 'ZCL_DEMO' } },
       { tool: 'GetLocalTestClass', args: { class_name: 'ZCL_DEMO' } },
@@ -1843,6 +1875,20 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         when: 'the test class of a CDS view',
       },
       {
+        tool: 'HandlerLock',
+        args: { object_type: 'CLASS', object_name: 'ZCL_DEMO_TEST' },
+      },
+      {
+        tool: 'HandlerUpdate',
+        args: {
+          object_type: 'CDS_UNIT_TEST',
+          class_name: 'ZCL_DEMO_TEST',
+          test_class_source: '<the test classes>',
+          lock_handle: '<lock_handle>',
+        },
+        when: 'the test class of a CDS view',
+      },
+      {
         tool: 'HandlerGet',
         args: { object_type: 'CLASS', class_name: 'ZCL_DEMO' },
       },
@@ -1851,27 +1897,13 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
         args: { object_type: 'LOCAL_TEST_CLASS', class_name: 'ZCL_DEMO' },
       },
       {
-        tool: 'HandlerLock',
-        args: { object_type: 'CLASS', object_name: 'ZCL_DEMO' },
-      },
-      {
         tool: 'HandlerUpdate',
         args: {
           object_type: 'LOCAL_TEST_CLASS',
           class_name: 'ZCL_DEMO',
           test_class_code: '<the whole include>',
-          lock_handle: '<lock_handle>',
+          lock_handle: '<lock_handle of the class tested>',
         },
-      },
-      {
-        tool: 'HandlerUpdate',
-        args: {
-          object_type: 'CDS_UNIT_TEST',
-          class_name: 'ZCL_DEMO',
-          test_class_source: '<the test classes>',
-          lock_handle: '<lock_handle>',
-        },
-        when: 'the test class of a CDS view',
       },
       {
         tool: 'HandlerGet',
@@ -1953,7 +1985,12 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
       },
       {
         tool: 'HandlerActivate',
-        args: { objects: [{ name: 'ZCL_DEMO', type: ADT_CODES.CLASS }] },
+        args: {
+          objects: [
+            { name: 'ZCL_DEMO_TEST', type: ADT_CODES.CLASS },
+            { name: 'ZCL_DEMO', type: ADT_CODES.CLASS },
+          ],
+        },
       },
       ACTIVATION_RESULT,
       {
@@ -1974,6 +2011,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     title: 'Correct what a check reports',
     group: 'development',
     task: 'Correct what a check reports: the findings of ATC, from a new run over objects or a package or from a stored result, and the errors that keep changed objects inactive. The cause is corrected in the code, the view, the behavior definition or the table; objects that depend on each other are activated together, and a new check shows what is left. No tool asks for an exemption from an ATC finding or grants one.',
+    guides: [READING_MUCH],
     arguments: [
       {
         name: 'object',
@@ -2253,6 +2291,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     title: 'Prepare a transport',
     group: 'development',
     task: 'Prepare a transport for its release: create the request, workbench or customizing, and the tasks of those who work on it; add the objects that belong to it, take out or move to another task what does not; sort a task and merge its duplicates; and say what is missing: an object the change uses that no transport carries, an object not yet activated, a task still open. The log of the request says who added or took out what. No tool releases a request. The transport tools do not show the table keys a customizing entry records; they are rows of the table E071K, read on premise where table data may be read.',
+    guides: [READING_MUCH],
     arguments: [
       {
         name: 'transport',
@@ -2819,6 +2858,7 @@ export const DEVELOPMENT_USE_CASES: readonly UseCase[] = [
     group: 'development',
     task: 'Delete objects nobody needs any more, by a script, the users among them before what they use, and say what SAP refused to delete and why. It covers programs and includes on premise; classes, interfaces, function groups, function modules, message classes, domains, data elements, structures, tables, table types, CDS views, metadata extensions, behavior definitions and their classes, service definitions, service bindings and packages. What still has users outside the list is named and left, as far as the tools find them: a use by a name put together at run time, or kept in a table, is not found.',
     also: { core: 'The includes of function groups are deleted too.' },
+    guides: [READING_MUCH],
     arguments: [
       {
         name: 'objects',

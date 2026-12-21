@@ -199,7 +199,7 @@ The rules:
 - Script-only opens only what it names. It does not re-open a route a deny closed: under
   `deny-actions: [HandlerGet]` and `script-only-actions: [HandlerGet]`, scripts get `HandlerGet`
   and not `HandlerGetPartial`; name `HandlerGetPartial` too to open it.
-- A tool no script may call (the session, batch, envelope, debugger batch and background-run
+- A tool no script may call (the session, debugger batch and background-run
   tools) is closed for everyone by a script-only entry: the model does not see it, and a script's
   call is refused as before. An exact allow of it opens it to the model alone. The start line
   counts these tools. An exact entry for such a tool does not stop the start, so one configuration
@@ -713,7 +713,7 @@ calls go through **the same admission** as a model's call — one function on bo
 session's effective tool set (with the tool policy already applied), the
 raw abapGit refusals, the schema, the allowed packages, requests and tables, the abapGit
 admission — and a refusal reaches the script as the same answer the model would get. The script
-side only adds refusals: the session-bound, batch, envelope, debugger batch, background-run and
+side only adds refusals: the session-bound, debugger batch, background-run and
 script tools (but for `RunScript` / `HandlerScriptRun` in wait mode,
 [below](#the-script-run-tools)) are not callable from a script, and `background` is refused on
 every call, as is `state_handle` on every tool but a debugger tool, where it must be the run's own
@@ -811,10 +811,10 @@ Five are shipped:
 | Profile | For | Tools, core | Tools, compact |
 |---|---|---|---|
 | `tiny` (default) | any work, done by scripts | 13, 26 KB (`rw`: 13, 34 KB) | 13, 26 KB (`rw`: 13, 34 KB) |
-| `analysis` | understanding code and data | 80, 134 KB (`rw`: 80, 142 KB) | 23, 71 KB (`rw`: 23, 79 KB) |
-| `development` | writing, testing and correcting code | 114, 186 KB (`rw`: 170, 292 KB) | 35, 97 KB (`rw`: 41, 140 KB) |
-| `support` | finding a fault | 91, 156 KB (`rw`: 91, 164 KB) | 33, 89 KB (`rw`: 33, 97 KB) |
-| `full` | a client that chooses among all tools itself | 203, 290 KB (`rw`: 320, 462 KB) | 45, 121 KB (`rw`: 53, 174 KB) |
+| `analysis` | understanding code and data | 81, 136 KB (`rw`: 81, 144 KB) | 23, 72 KB (`rw`: 23, 80 KB) |
+| `development` | writing, testing and correcting code | 114, 186 KB (`rw`: 170, 293 KB) | 35, 99 KB (`rw`: 41, 142 KB) |
+| `support` | finding a fault | 92, 157 KB (`rw`: 92, 165 KB) | 33, 89 KB (`rw`: 33, 98 KB) |
+| `full` | a client that chooses among all tools itself | 203, 290 KB (`rw`: 320, 463 KB) | 45, 121 KB (`rw`: 53, 175 KB) |
 
 Each cell is the number of tools and the size of the list the client reads at the start, for `--set ro` and then for
 `--set rw`. Measured on 2026-12-20 on the built 26.6.0 servers: the UTF-8 bytes of the `tools` array of the `tools/list` answer alone,
@@ -966,7 +966,7 @@ or calls abapGit; a script reaches them under `--set rw`, as far as the restrict
 `support` is for finding a fault: analyze a short dump, analyze how a program runs (a wrong result, a
 value that changes, time, memory, an AMDP method), analyze a failing OData or RAP request, find where an error
 message comes from, and find the authorization a user is missing. It holds the debugger's breakpoints, watchpoints, steps,
-stack and variables (the rest of the debugger, such as its batch, is under `full`), and it alone
+stack, variables and batch, as `development` does (the rest of the debugger is under `full`), and it alone
 changes a variable of a stopped program or ends that program; it runs and traces code, reads dumps and the
 Gateway error log, and changes no development object. Memory snapshots and the AMDP debugger go by a script. No
 tool reads a recorded failed authorization check. On compact no tool reads the detail of a Gateway error or the

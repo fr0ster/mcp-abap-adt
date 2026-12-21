@@ -47,6 +47,7 @@ import {
   READS_STORED,
   SCRIPT_PROMPTS,
 } from './promptRows.js';
+import { READING_PAGES } from './readingPages.js';
 import { SCRIPT_EXAMPLES } from './scriptExamples.js';
 import { SCRIPT_PAGES } from './scriptPages.js';
 import {
@@ -143,20 +144,30 @@ export function pagePiece(
   };
 }
 
-/** The workarounds on `set`. */
-function pagesOf(set: ProviderSetKind): ListedPage[] {
-  return WORKAROUNDS.flatMap((each): ListedPage[] => {
+/** `pages` on `set`, each listed by what `listed` makes of it. */
+function listedPages(
+  pages: readonly Page[],
+  set: ProviderSetKind,
+  listed: (page: Page) => Pick<ListedPage, 'name' | 'description'>,
+): ListedPage[] {
+  return pages.flatMap((each): ListedPage[] => {
     const piece = pagePiece(each, set);
-    return piece === undefined
-      ? []
-      : [
-          {
-            name: `workaround/${each.name}`,
-            description: `Workaround: ${each.summary}`,
-            ...piece,
-          },
-        ];
+    return piece === undefined ? [] : [{ ...listed(each), ...piece }];
   });
+}
+
+/** The guides of steps on `set`: on reading much, then the workarounds. */
+function pagesOf(set: ProviderSetKind): ListedPage[] {
+  return [
+    ...listedPages(READING_PAGES, set, ({ name, summary }) => ({
+      name,
+      description: `Guide: ${summary}`,
+    })),
+    ...listedPages(WORKAROUNDS, set, ({ name, summary }) => ({
+      name: `workaround/${name}`,
+      description: `Workaround: ${summary}`,
+    })),
+  ];
 }
 
 /** The calls of `useCase`, each once by what it is granted as; a script's only where the model never makes it. */
@@ -191,7 +202,7 @@ function neededCalls(
     );
     if (named.length === 0) {
       throw new Error(
-        `the use case ${useCase.name} is offered only with ${needed}, which is none of its calls`,
+        `the use case ${useCase.name} names ${needed}, which is none of its calls`,
       );
     }
     return named;
@@ -226,7 +237,15 @@ export function useCasePiece(
   useCase: UseCase,
 ): UseCasePiece {
   const set = family.name;
-  const { group, name, title, task, also, oneOf, onlyWith } = useCase;
+  const { group, name, title, task, also, oneOf, onlyWith, unchanged, guides } =
+    useCase;
+  for (const guide of guides ?? []) {
+    if (!READING_PAGES.some((page) => page.name === guide)) {
+      throw new Error(
+        `the use case ${name} names the guide ${guide}, which is none`,
+      );
+    }
+  }
   const own = ownPiece(useCase, set);
   const more = also?.[set];
   const calls = callPieces(family, useCase);
@@ -241,6 +260,17 @@ export function useCasePiece(
     ...(onlyWith === undefined
       ? {}
       : { onlyWith: neededCalls(useCase, calls, onlyWith[set]) }),
+    ...(unchanged === undefined
+      ? {}
+      : {
+          unchanged: {
+            without: neededCalls(useCase, calls, unchanged.without[set]),
+            title: unchanged.title,
+            task: unchanged.task,
+            arguments: unchanged.arguments.map((each) => ({ ...each })),
+          },
+        }),
+    ...(guides === undefined ? {} : { guides }),
     ...(own === undefined ? {} : { own }),
   };
 }
@@ -489,7 +519,7 @@ export function checkPages(family: ToolFamily, pages: readonly Page[]): void {
 /** Every piece of `family`; fails where a guide names a tool it does not have. */
 export function makeGuidePieces(family: ToolFamily): GuidePieces {
   const set = family.name;
-  checkPages(family, [...WORKAROUNDS, ...SCRIPT_PAGES]);
+  checkPages(family, [...READING_PAGES, ...WORKAROUNDS, ...SCRIPT_PAGES]);
   const names = new Set(
     TOOL_GROUPS.flatMap((group) =>
       entriesOf(group, set).map((entry) => entry.tool),

@@ -258,11 +258,11 @@ export function linksOf(
   return links;
 }
 
-/** A workaround as a guide. */
+/** A page of steps as a guide. */
 function pageGuide(page: ListedPage): Guide {
   return {
     name: page.name,
-    layer: 'workaround',
+    layer: page.name.startsWith('workaround/') ? 'workaround' : 'start',
     title: page.title,
     description: page.description,
     served: (links) => pageServed(links, page),
@@ -272,6 +272,7 @@ function pageGuide(page: ListedPage): Guide {
 
 /** Every guide of a set but the index, in listing order. */
 function contentGuides({ hints, pages }: GuidePieces): Guide[] {
+  const guides = pages.map(pageGuide);
   return [
     {
       name: 'scripts',
@@ -282,6 +283,7 @@ function contentGuides({ hints, pages }: GuidePieces): Guide[] {
       served: ({ view }) => scriptsGuideServed(view),
       text: ({ view, library }) => scriptsGuide(view, library) ?? '',
     },
+    ...guides.filter(({ layer }) => layer === 'start'),
     {
       name: 'tool-search',
       layer: 'start',
@@ -310,7 +312,7 @@ function contentGuides({ hints, pages }: GuidePieces): Guide[] {
         text: (links) => hintText(links, hint),
       }),
     ),
-    ...pages.map(pageGuide),
+    ...guides.filter(({ layer }) => layer === 'workaround'),
   ];
 }
 

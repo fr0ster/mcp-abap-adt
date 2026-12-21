@@ -43,6 +43,10 @@ export const DELETE_CLASS = tool('DeleteClass', 'HandlerDelete', 'CLASS');
 /** A table's field list: on compact, `HandlerGet` on a table (part fields). */
 export const TABLE_FIELDS = tool('GetDdicFields', 'HandlerGet', 'TABLE');
 export const WHERE_USED = tool('GetWhereUsed', 'HandlerSystem', 'where_used');
+/** The lines of usages already listed: where-used with its `object_identifiers`. */
+export const USAGE_LINES = {
+  tool: { ...WHERE_USED.tool, compactProperty: 'object_identifiers' },
+} as const;
 export const SEARCH_OBJECT = tool(
   'SearchObject',
   'HandlerSystem',
@@ -62,6 +66,22 @@ export const INCLUDE_PART = tool(
   'HandlerGetPartial',
   'INCLUDE',
 );
+/** The outline of any object a source is read of. */
+export const OUTLINE = tool('GetObjectOutline', 'HandlerGetPartial');
+/** A class's whole source. */
+export const READ_CLASS = tool('GetClass', 'HandlerGet', 'CLASS');
+/** What records reads and sends them in one request; on compact their answers are a read of their own. */
+export const READ_ENVELOPE: readonly Link[] = [
+  tool('CreateReadEnvelope', 'HandlerBatch', 'begin'),
+  tool('ExecuteReadEnvelope', 'HandlerBatch', 'end'),
+  // Core's send answers; compact reads the answers apart.
+  {
+    anyOf: [
+      tool('ExecuteReadEnvelope', undefined),
+      tool(undefined, 'HandlerBatch', 'answers'),
+    ],
+  },
+];
 /** The chosen methods or parts of a class's source. */
 export const CLASS_PART = tool('GetSourcePart', 'HandlerGetPartial', 'CLASS');
 /** A range of a function module's source. */
@@ -164,6 +184,11 @@ export const SQL_READ: ToolNames = {
 /** The model's run of a script (compact `HandlerScriptRun`). */
 export const RUN_SCRIPT = tool('RunScript', 'HandlerScriptRun');
 /** A run read by its handle, while it runs or once it ended. */
+/** The result of a run in the background. */
+export const GET_BACKGROUND_RUN = tool(
+  'GetBackgroundRun',
+  'HandlerBackgroundRunGet',
+);
 export const GET_SCRIPT_RUN = tool('GetScriptRun', 'HandlerScriptGet');
 export const STOP_SCRIPT = tool('StopScript', 'HandlerScriptStop');
 export const WRITE_RESOURCE = tool('WriteResource', 'WriteResource');

@@ -110,6 +110,51 @@ describe('the sentence names only what the served schema offers', () => {
     );
   });
 
+  it('metadata read by default is named for the types its form records alone', () => {
+    assert.equal(
+      tail(
+        batchSentence(
+          'HandlerGet',
+          fields({
+            object_type: z.enum(['DOMAIN', 'ENHANCEMENT_SPOT']),
+            part: z.enum(['metadata']).optional(),
+          }),
+        ),
+      ),
+      'When part is metadata (absent reads as metadata for DOMAIN) and object_type is DOMAIN',
+    );
+  });
+
+  it('a function module is named with its group, where the schema offers one', () => {
+    const module = {
+      object_type: z.enum(['CLASS', 'FUNCTION_MODULE']),
+      function_group_name: z.string().optional(),
+      function_module_name: z.string().optional(),
+    };
+    assert.equal(
+      tail(
+        batchSentence(
+          'HandlerGet',
+          fields({ ...module, part: z.enum(['draft']).optional() }),
+        ),
+      ),
+      'When part is draft and a FUNCTION_MODULE, if read, is named GROUP|MODULE or with function_group_name',
+    );
+    assert.equal(
+      envelopeSentence('GetObjectDraft', fields(module))?.startsWith(
+        'When a FUNCTION_MODULE, if read, is named with function_group_name, with envelope_handle',
+      ),
+      true,
+    );
+    assert.equal(
+      envelopeSentence(
+        'GetObjectDraft',
+        fields({ ...module, object_type: z.enum(['CLASS']) }),
+      ),
+      ENVELOPE_SENTENCE,
+    );
+  });
+
   it('a member of a list is narrowed as an argument is', () => {
     const activate = (codes: [string, ...string[]]) =>
       tail(
@@ -187,7 +232,10 @@ describe('the sentence names only what the served schema offers', () => {
     const parts = (offered: [string, ...string[]]) =>
       envelopeSentence(
         'GetFunctionModule',
-        fields({ part: z.enum(offered).optional() }),
+        fields({
+          part: z.enum(offered).optional(),
+          function_group_name: z.string().optional(),
+        }),
       );
     assert.equal(
       parts(['source', 'metadata']),

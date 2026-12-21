@@ -1,14 +1,12 @@
 /**
  * @script read-transport-keys
- * @description Reads the table keys (E071K) of transport requests and tasks;
- * stores them in session resources, returns the index and counts.
+ * @description Reads the table keys (E071K) of transport requests and tasks, which ADT
+ * does not serve; stores them in session resources, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which no tool reads — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",
+ *   "description": "Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which ADT does not serve — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.",
  *   "properties": {
- *     "requests": {"type": "array", "items": {"type": "string"}, "description": "The transport requests or tasks."},
- *     "package": {"type": "string", "description": "The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package)."},
- *     "transport": {"type": "string", "description": "The transport request for a package that is not local."}
+ *     "requests": {"type": "array", "items": {"type": "string"}, "description": "The transport requests or tasks."}
  *   },
  *   "required": ["requests"]
  * }
@@ -30,11 +28,11 @@
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
- * @calls CreateClass
- * @calls UpdateClass
- * @calls ActivateClass
- * @calls RuntimeRunClass
- * @calls DeleteClass
+ * @calls [CreateClass]
+ * @calls [UpdateClass]
+ * @calls [ActivateClass]
+ * @calls [RuntimeRunClass]
+ * @calls [DeleteClass]
  * @calls [GetSqlQuery]
  * @calls WriteResource
  * @kind onprem
@@ -165,8 +163,23 @@ for (const [at, each] of (args.requests ?? []).entries()) {
 }
 if (requests.length === 0) throw new Error('requests must name a transport request or task, at least one');
 
-const pkg = String(args.package ?? '$TMP').toUpperCase();
-const transport = args.transport === undefined ? {} : { transport_request: String(args.transport).toUpperCase() };
+/**
+ * Where and under which name a temporary helper class may be created: the
+ * server's rule (`--allow-temporary-objects`), as `mcp.temporaryObjects`
+ * tells it. Without the permission no class is created.
+ */
+const temporary = mcp.temporaryObjects;
+
+/** The way through a temporary helper class, as a lacking read names it. */
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+
+/** Whether `module` can be called here: an RFC destination whose allow list holds it. */
+const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
+
+/** The error of a read with no way here: what it needs, and each way it could take. */
+function lacking(need, ways) {
+  return new Error(`${need}: this read needs ${ways.join(', or ')}; none is there, so nothing was read and nothing was created`);
+}
 const parallel = mcp.parallelCalls;
 
 // ---- calls -----------------------------------------------------------------
@@ -250,7 +263,7 @@ function cell(row, name) {
 function helperName(kind) {
   let suffix = '';
   for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
-  return `ZCL_TMP_${kind}_${suffix}`;
+  return `${temporary.prefix}${kind}_${suffix}`;
 }
 
 /**
@@ -262,13 +275,14 @@ function helperName(kind) {
  * class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
+  if (!temporary.allowed) throw lacking(SCRIPT, [HELPER_WAY]);
   let created = false;
   let failure;
   let result;
   try {
-    await call('CreateClass', { class_name: className, package_name: pkg, description, final: true, ...transport });
+    await call('CreateClass', { class_name: className, package_name: temporary.package, description, final: true });
     created = true;
-    await call('UpdateClass', { class_name: className, source_code: source, ...transport });
+    await call('UpdateClass', { class_name: className, source_code: source });
     await call('ActivateClass', { class_name: className });
     const ran = await call('RuntimeRunClass', { class_name: className });
     result = read(String(ran.output ?? ''));
@@ -279,7 +293,7 @@ async function inHelperClass(className, source, description, read) {
   let deleteFailure;
   if (created) {
     try {
-      await call('DeleteClass', { class_name: className, ...transport });
+      await call('DeleteClass', { class_name: className });
     } catch (error) {
       deleteFailure = error;
     }
@@ -447,6 +461,7 @@ function readOutput(output) {
 
 const read = await bySql();
 if (read !== undefined) return stored(read);
+if (!temporary.allowed) throw lacking('the table keys (E071K)', ['the SQL read (GetSqlQuery: start the server with --enable-data-tools)', HELPER_WAY]);
 const className = helperName('RTK');
 const { result: answers, helper } = await inHelperClass(className, helperSource(className), 'Temporary: reads transport keys', readOutput);
 return stored({ requests: answers, route: 'helper-class', ...helper });

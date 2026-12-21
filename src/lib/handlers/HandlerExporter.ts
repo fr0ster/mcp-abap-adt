@@ -112,6 +112,7 @@ import {
 } from '../scriptRuns/port.js';
 import type { IScriptTools } from '../scriptRuns/scriptTools.js';
 import { sessionScriptRuns } from '../scriptRuns/sessionRuns.js';
+import { temporaryObjectsServed } from '../scriptRuns/temporaryObjects.js';
 import { isScriptRunTool, startsScriptRun } from '../scriptRuns/tools.js';
 import type { LineMatchStrategy } from '../search-source/lineMatch.js';
 import type { SapAnswerStrategy } from '../search-source/readFailure.js';
@@ -689,6 +690,17 @@ export interface HandlerExporterOptions extends ToolActionPolicy {
    */
   scriptRuns?: HandlerExporterScriptRuns | undefined;
   /**
+   * Whether a script run may create temporary objects
+   * (`--allow-temporary-objects`): a class in the local package under the
+   * server's prefix, and change, activate, run and delete only the classes
+   * that run created; what it leaves is deleted by its cleanup. Never on
+   * ABAP Cloud (`systemType` `cloud`), which has no local package. It
+   * reaches script runs alone: the model's calls stay as the registered
+   * groups give them, and only the class tools those groups serve can be
+   * called. Default `false`.
+   */
+  allowTemporaryObjects?: boolean | undefined;
+  /**
    * Read-only resources served beside the store (spec §1): each provider's
    * entries are listed by `ListResources` after the store's, a URI under
    * its prefix is read from it — a provider `script` entry runs by its URI
@@ -766,6 +778,8 @@ export class HandlerExporter {
   private readonly systemContextResolver: SystemContextResolver | null;
   private readonly systemContextRules: SystemContextRules | null;
   private readonly systemType: SapEnvironment | undefined;
+  /** Whether a script run may create temporary objects (`allowTemporaryObjects`). */
+  private readonly allowTemporaryObjects: boolean;
   private readonly connectionType: 'http' | 'rfc' | undefined;
   private readonly sapAnswerStrategy: SapAnswerStrategy | undefined;
   private readonly lineMatchStrategy: LineMatchStrategy | undefined;
@@ -823,6 +837,7 @@ export class HandlerExporter {
         : requestsInFlightOf(options.requestsInFlight, 'requestsInFlight');
     this.sqlLineBreak = options?.sqlLineBreak;
     this.systemType = options?.systemType;
+    this.allowTemporaryObjects = options?.allowTemporaryObjects === true;
     this.connectionType = options?.connectionType;
     this.systemContextResolver = options?.systemContextResolver ?? null;
     this.systemContextRules = options?.systemContextRules ?? null;
@@ -1582,6 +1597,10 @@ export class HandlerExporter {
               strategies: this.strategies(),
               systemType: this.systemType,
             },
+            temporaryObjects: temporaryObjectsServed(
+              this.allowTemporaryObjects,
+              this.systemType,
+            ),
             // A sub-run's saved script, where the script view reads
             // resources: under the session this run is started in.
             ...(resources !== undefined &&

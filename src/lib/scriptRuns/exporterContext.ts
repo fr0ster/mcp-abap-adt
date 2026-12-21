@@ -64,7 +64,7 @@ import {
 } from '../handlers/interfaces';
 import { noConnection } from '../handlers/noConnection';
 import { isJsonObject, type JsonValue } from '../json';
-import { runAsOwner } from '../ownedConnections';
+import { runAsOwner, withCleanupPermit } from '../ownedConnections';
 import {
   raceRequestSignal,
   runWithRequestSignal,
@@ -94,6 +94,10 @@ import {
 } from './runConnections';
 import type { ScriptCaller, ScriptToolAnswer } from './scriptTools';
 import type { RunContextBuilder, ScriptedRun } from './start';
+import {
+  RunTemporaryObjects,
+  type TemporaryDeletion,
+} from './temporaryObjects';
 
 type Logger = HandlerContext['logger'];
 
@@ -184,6 +188,12 @@ export interface ExporterRunInput {
   readonly readScript?:
     | ((uri: string, signal: AbortSignal) => Promise<string>)
     | undefined;
+  /**
+   * Whether the run may create temporary objects (`--allow-temporary-objects`,
+   * never on ABAP Cloud): its calls are judged by the rule, and its cleanup
+   * deletes what it left. Absent: no permission.
+   */
+  readonly temporaryObjects?: boolean | undefined;
 }
 
 /**
@@ -405,6 +415,45 @@ export function exporterRunContext(input: ExporterRunInput): RunContextBuilder {
         }
       },
       logger: exporter.logger,
+      ...(input.temporaryObjects === true
+        ? {
+            temporaryObjects: new RunTemporaryObjects(
+              (tool) => entries.get(tool)?.entry.temporaryObject === true,
+            ),
+            // The run is latched by now: each deletion runs on session 0 in
+            // its turn, its connection opened under the run's cleanup permit.
+            removeTemporary: (
+              deletions: readonly TemporaryDeletion[],
+              shutdown: AbortSignal,
+            ) =>
+              runAsOwner(run, () =>
+                withCleanupPermit(run, async () => {
+                  if (shutdown.aborted) return undefined;
+                  await sessions.releaseLocks(shutdown);
+                  const answers: ScriptToolAnswer[] = [];
+                  for (const deletion of deletions) {
+                    if (shutdown.aborted) return undefined;
+                    const place = await sessions.place(0, shutdown);
+                    try {
+                      answers.push(
+                        await runWithRequestSignal(shutdown, () =>
+                          execute(
+                            deletion.tool,
+                            deletion.args,
+                            shutdown,
+                            place,
+                          ),
+                        ),
+                      );
+                    } finally {
+                      place.release();
+                    }
+                  }
+                  return answers;
+                }),
+              ),
+          }
+        : {}),
     };
   };
 }

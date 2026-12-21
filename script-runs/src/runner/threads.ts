@@ -45,6 +45,8 @@ export type MainToGuest =
       readonly recordedPpid: number;
       /** What `mcp.rfc` tells, as JSON text. */
       readonly rfcText: string;
+      /** What `mcp.temporaryObjects` tells, as JSON text. */
+      readonly temporaryText: string;
     }
   | {
       /** A tool call's answer (`answer`) or an `rfc` call's (`rfc-answer`), as JSON text. */

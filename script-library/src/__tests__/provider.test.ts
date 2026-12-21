@@ -16,6 +16,7 @@ import {
   providerViewOf,
 } from '@mcp-abap-adt/lib/embeddable';
 import { resetProcessLatchForTests } from '../../../src/lib/activeTools';
+import { fullReadOnlyToolSet } from '../../../src/lib/toolSet';
 import {
   LIBRARY_PREFIX,
   type LibraryScript,
@@ -32,6 +33,7 @@ import {
   CATALOG_URI,
   COMPOSITION,
   clientFor,
+  compactReadOnlySet,
   compactSet,
   programOf,
   provider,
@@ -576,6 +578,15 @@ describe('the script library: the system kind, a dispatch value and the scripts 
         assert.ok(listed.includes(uri), `${uri} on onprem`);
         assert.ok(library.read(uri, onprem) !== undefined, uri);
       }
+      // The set ro serves them too: the class tools are optional.
+      const readOnly = await viewOf({
+        set: set === 'compact' ? compactReadOnlySet : fullReadOnlyToolSet,
+      });
+      const listedOnRo = library.list(readOnly).map((entry) => entry.uri);
+      for (const name of workarounds) {
+        const uri = uriOf('workaround', name);
+        assert.ok(listedOnRo.includes(uri), `${uri} on ro`);
+      }
       for (const systemType of ['cloud', 'none'] as const) {
         const view = await viewOf({ ...served, systemType });
         const shown = library.list(view).map((entry) => entry.uri);
@@ -602,27 +613,15 @@ describe('the script library: the system kind, a dispatch value and the scripts 
     });
   }
 
-  it('compact: a workaround script is hidden where HandlerCreate CLASS is denied', async () => {
+  it('compact: a workaround script stays listed where HandlerCreate CLASS is denied: its class is optional, the denial is met at the call', async () => {
     const served = { set: compactSet, denied: ['HandlerCreate.CLASS'] };
     const view = await viewOf(served);
-    // The tool stays, the value is gone.
     assert.ok(view.scriptTools.has('HandlerCreate'));
     for (const name of workarounds) {
-      assert.equal(library.read(uriOf('workaround', name), view), undefined);
-    }
-    assert.equal(library.read(`${LIBRARY_PREFIX}workaround`, view), undefined);
-    // The analysis catalog is still served and names no workaround.
-    const analysis = library.read(`${LIBRARY_PREFIX}analysis`, view);
-    assert.ok(analysis !== undefined);
-    assert.equal(analysis.text.includes('workaround'), false);
-    const { client, stand: s } = await clientFor({ ...served, library });
-    try {
-      const uri = uriOf('workaround', workarounds[0] ?? '');
-      const run = await client.call('HandlerScriptRun', { script_uri: uri });
-      assert.equal(run.payload.error, 'resource_not_available');
-      assert.equal(s.runner.children.length, 0);
-    } finally {
-      await client.close();
+      assert.ok(
+        library.read(uriOf('workaround', name), view) !== undefined,
+        name,
+      );
     }
   });
 

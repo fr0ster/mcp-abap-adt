@@ -7,7 +7,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { readChildMessage } from '../runner/wire';
+import { readChildMessage, readParentMessage } from '../runner/wire';
 
 const call = (session: unknown): unknown => ({
   type: 'call',
@@ -47,5 +47,30 @@ describe('the wire reads the session of a call', () => {
       readChildMessage({ type: 'call', id: 1, name: 'T', args: {}, log: [] }),
       undefined,
     );
+  });
+});
+
+describe('the wire reads the temporary objects of a start', () => {
+  const start = (temporaryObjects: unknown): unknown => ({
+    type: 'start',
+    script: 'return 1;',
+    parallelCalls: 1,
+    temporaryObjects,
+  });
+
+  it('allowed, package and prefix are read as they are', () => {
+    const status = { allowed: true, package: '$TMP', prefix: 'ZCL_TMP_' };
+    assert.deepEqual(readParentMessage(start(status)), start(status));
+  });
+
+  it('a missing field, a mistyped one or one more is malformed', () => {
+    for (const status of [
+      { allowed: true, package: '$TMP' },
+      { allowed: 'yes', package: '$TMP', prefix: 'ZCL_TMP_' },
+      { allowed: true, package: '$TMP', prefix: 'ZCL_TMP_', more: 1 },
+      true,
+    ]) {
+      assert.equal(readParentMessage(start(status)), undefined);
+    }
   });
 });

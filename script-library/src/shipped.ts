@@ -27933,11 +27933,11 @@ return {
     name: 'read-application-logs',
     code: `/**
  * @script read-application-logs
- * @description Reads application logs (SLG1) with messages; stores each in a
- * session resource, returns the index and counts.
+ * @description Reads application logs (SLG1), which ADT does not serve, with their
+ * messages; stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads application logs (SLG1), which no tool reads: the log headers from the log table BALHDR, by log object, subobject, external number (a * pattern), date and user, or by log number; then all their messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole list, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The headers are read with the SQL read where the server serves it (no class is created when no log matches), else by the helper class itself.",
+ *   "description": "Reads application logs (SLG1), which ADT does not serve: the log headers from the log table BALHDR, by log object, subobject, external number (a * pattern), date and user, or by log number; then all their messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole list, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_APPLICATIONLOG_GETDETAIL, the messages are read with it directly, no class created. The headers are read with the SQL read where the server serves it (no class is created when no log matches), else by the helper class itself.",
  *   "properties": {
  *     "lognumbers": {"type": "array", "items": {"type": "string"}, "description": "The log numbers, as SLG1 shows them (leading zeros may be left out)."},
  *     "object": {"type": "string", "description": "The log object."},
@@ -27946,15 +27946,13 @@ return {
  *     "from": {"type": "string", "description": "The earliest log date, YYYY-MM-DD."},
  *     "to": {"type": "string", "description": "The latest log date, YYYY-MM-DD."},
  *     "user": {"type": "string", "description": "The user who wrote the log."},
- *     "language": {"type": "string", "description": "The one-letter SAP language key of the message texts (default the logon language)."},
- *     "package": {"type": "string", "description": "The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package)."},
- *     "transport": {"type": "string", "description": "The transport request for a package that is not local."}
+ *     "language": {"type": "string", "description": "The one-letter SAP language key of the message texts (default the logon language)."}
  *   },
  *   "anyOf": [{"required": ["lognumbers"]}, {"required": ["object"]}]
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }], unread? } or { number, missing }], route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text, variables? }], unread? } or { number, missing }], route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text; variables, the message's four variables, where the module answered no text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; route is sql, sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -27971,13 +27969,14 @@ return {
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
- * @calls CreateClass
- * @calls UpdateClass
- * @calls ActivateClass
- * @calls RuntimeRunClass
- * @calls DeleteClass
+ * @calls [CreateClass]
+ * @calls [UpdateClass]
+ * @calls [ActivateClass]
+ * @calls [RuntimeRunClass]
+ * @calls [DeleteClass]
  * @calls [GetSqlQuery]
  * @calls WriteResource
+ * @rfc [BAPI_APPLICATIONLOG_GETDETAIL]
  * @kind onprem
  * @set core
  * @group workaround
@@ -28137,8 +28136,23 @@ const user = textArg('user', 12, true);
 const language = textArg('language', 1, true);
 if (numbers.length === 0 && object === undefined) throw new Error('give lognumbers or object');
 
-const pkg = String(args.package ?? '$TMP').toUpperCase();
-const transport = args.transport === undefined ? {} : { transport_request: String(args.transport).toUpperCase() };
+/**
+ * Where and under which name a temporary helper class may be created: the
+ * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
+ * tells it. Without the permission no class is created.
+ */
+const temporary = mcp.temporaryObjects;
+
+/** The way through a temporary helper class, as a lacking read names it. */
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+
+/** Whether \`module\` can be called here: an RFC destination whose allow list holds it. */
+const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
+
+/** The error of a read with no way here: what it needs, and each way it could take. */
+function lacking(need, ways) {
+  return new Error(\`\${need}: this read needs \${ways.join(', or ')}; none is there, so nothing was read and nothing was created\`);
+}
 
 // ---- calls -----------------------------------------------------------------
 
@@ -28221,7 +28235,7 @@ function cell(row, name) {
 function helperName(kind) {
   let suffix = '';
   for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
-  return \`ZCL_TMP_\${kind}_\${suffix}\`;
+  return \`\${temporary.prefix}\${kind}_\${suffix}\`;
 }
 
 /**
@@ -28233,13 +28247,14 @@ function helperName(kind) {
  * class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
+  if (!temporary.allowed) throw lacking(SCRIPT, [HELPER_WAY]);
   let created = false;
   let failure;
   let result;
   try {
-    await call('CreateClass', { class_name: className, package_name: pkg, description, final: true, ...transport });
+    await call('CreateClass', { class_name: className, package_name: temporary.package, description, final: true });
     created = true;
-    await call('UpdateClass', { class_name: className, source_code: source, ...transport });
+    await call('UpdateClass', { class_name: className, source_code: source });
     await call('ActivateClass', { class_name: className });
     const ran = await call('RuntimeRunClass', { class_name: className });
     result = read(String(ran.output ?? ''));
@@ -28250,7 +28265,7 @@ async function inHelperClass(className, source, description, read) {
   let deleteFailure;
   if (created) {
     try {
-      await call('DeleteClass', { class_name: className, ...transport });
+      await call('DeleteClass', { class_name: className });
     } catch (error) {
       deleteFailure = error;
     }
@@ -28466,12 +28481,52 @@ function readOutput(output, listed) {
     }
   }
   if (!ended) throw new Error('the helper class wrote no end mark: its output is incomplete');
+  return inOrder(logs, refused);
+}
+
+/** The logs with their messages in their order in the log, the serial number dropped; \`unread\` where fewer came than counted. */
+function inOrder(logs, refused) {
   // In their order in the log; the serial number is SAP's, not part of the answer.
   for (const log of logs) {
     log.messages = log.messages.sort((first, second) => first.number - second.number).map(({ number, ...message }) => message);
     if (log.messages.length < log.message_count) log.unread = \`its header counts \${log.message_count} messages, \${log.messages.length} were read\`;
   }
   return { logs, refused };
+}
+
+/** The module that reads the messages of a list of logs, called over RFC where allowed. */
+const DETAIL = 'BAPI_APPLICATIONLOG_GETDETAIL';
+
+/**
+ * The messages of the logs \`listed\`, with one call of the module over the
+ * run's RFC conversation; the BAPI's refusal beside them. A message whose
+ * text the BAPI left empty keeps its variables.
+ */
+async function messagesByRfc(listed) {
+  const outputs = await mcp.rfcCall(DETAIL, {
+    LOGKEYS: listed.map((log) => ({ LOGNUMBER: log.number })),
+    ...(language === undefined ? {} : { LANGUAGE: language }),
+  });
+  const logs = listed.map((log) => ({ ...log, messages: [] }));
+  const byNumber = new Map(logs.map((log) => [log.number, log]));
+  const text = (value) => String(value ?? '').trim();
+  for (const row of outputs.LOGDATA ?? []) {
+    const number = Number(text(row.MSGNUMBER));
+    const log = byNumber.get(text(row.LOGNUMBER));
+    if (log === undefined || !(number > 0)) continue;
+    const variables = [row.MESSAGE_V1, row.MESSAGE_V2, row.MESSAGE_V3, row.MESSAGE_V4].map(text);
+    const words = String(row.MESSAGE ?? '').trimEnd();
+    log.messages.push({
+      number,
+      type: text(row.TYPE),
+      message: \`\${text(row.ID)}/\${text(row.NUMBER)}\`,
+      text: words,
+      ...(words === '' ? { variables } : {}),
+    });
+  }
+  const answer = outputs.RETURN ?? {};
+  const refused = 'EA'.includes(text(answer.TYPE)) && text(answer.TYPE) !== '' ? \`\${DETAIL} refused: \${text(answer.ID)}/\${text(answer.NUMBER)} \${text(answer.MESSAGE)}\` : undefined;
+  return inOrder(logs, refused);
 }
 
 /** The logs found, and each log asked for by its number that was not, as missing. */
@@ -28497,6 +28552,7 @@ function answered(logs, refused, helper, route, incomplete) {
 const read = await sqlRows(\`SELECT \${COLUMNS} FROM balhdr WHERE \${conditionParts().join(' ')}\`, Math.max(numbers.length, 1), 0, 'the log headers (BALHDR)');
 const className = helperName('RAL');
 if (read.refused !== undefined) {
+  if (!temporary.allowed) throw lacking('the log headers (BALHDR)', ['the SQL read (GetSqlQuery: start the server with --enable-data-tools)', HELPER_WAY]);
   const { result, helper } = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads application logs', (output) => readOutput(output, undefined));
   return answered(result.logs.filter(wanted), result.refused, helper, 'helper-class');
 }
@@ -28504,6 +28560,11 @@ const listed = read.rows
   .map((row) => logOf(cell(row, 'LOGNUMBER'), cell(row, 'OBJECT'), cell(row, 'SUBOBJECT'), cell(row, 'EXTNUMBER'), cell(row, 'ALDATE'), cell(row, 'ALTIME'), cell(row, 'ALUSER'), cell(row, 'ALTCODE'), cell(row, 'ALPROG'), cell(row, 'MSG_CNT_AL')))
   .filter(wanted);
 if (listed.length === 0) return answered([], undefined, {}, 'sql', read.incomplete);
+if (callable(DETAIL)) {
+  const { logs, refused } = await messagesByRfc(listed);
+  return answered(logs, refused, {}, 'sql+rfc', read.incomplete);
+}
+if (!temporary.allowed) throw lacking('the messages of the logs', [\`\${DETAIL} over RFC (an RFC destination whose allow list holds it)\`, HELPER_WAY]);
 const { result, helper } = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads application logs', (output) => readOutput(output, listed));
 return answered(result.logs, result.refused, helper, 'sql+helper-class', read.incomplete);
 `,
@@ -28514,18 +28575,15 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
     name: 'read-class-enhancement',
     code: `/**
  * @script read-class-enhancement
- * @description Reads the code of class enhancements — every include of each:
- * E, EIMP and each EMnnn — via a temporary helper class, by enhancement or by
- * the class they enhance; stores each include in a session resource, returns
- * the index.
+ * @description Reads the code of class enhancements, which ADT does not serve — every
+ * include of each: E, EIMP and each EMnnn — by enhancement or by the class
+ * they enhance; stores each include in a session resource, returns the index.
  * @input {
  *   "type": "object",
- *   "description": "Reads the code of class enhancements — which no tool reads — through a temporary helper class: creates it, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served, else inside the helper class. The worked example of the helper-class workaround.",
+ *   "description": "Reads the code of class enhancements — which ADT does not serve — through a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): creates it in the package and under the name the server gives, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served, else inside the helper class. The worked example of the helper-class workaround.",
  *   "properties": {
  *     "enhancement": {"type": "string", "description": "With enhancement: the class enhancement's name (an enhancement implementation of a class); all its includes are read."},
- *     "class": {"type": "string", "description": "With class: the enhanced class; each of its active class enhancements is found and all its includes read."},
- *     "package": {"type": "string", "description": "The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package)."},
- *     "transport": {"type": "string", "description": "The transport request for a package that is not local."}
+ *     "class": {"type": "string", "description": "With class: the enhanced class; each of its active class enhancements is found and all its includes read."}
  *   },
  *   "anyOf": [{"required": ["enhancement"]}, {"required": ["class"]}]
  * }
@@ -28551,11 +28609,11 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "enhancements"]
  * }
- * @calls CreateClass
- * @calls UpdateClass
- * @calls ActivateClass
- * @calls RuntimeRunClass
- * @calls DeleteClass
+ * @calls [CreateClass]
+ * @calls [UpdateClass]
+ * @calls [ActivateClass]
+ * @calls [RuntimeRunClass]
+ * @calls [DeleteClass]
  * @calls [GetSqlQuery]
  * @calls WriteResource
  * @kind onprem
@@ -28688,8 +28746,23 @@ if (given !== undefined && !plainName(given)) {
 if (enhanced !== undefined && !plainName(enhanced)) {
   throw new Error('class must be the name of a class: letters, digits, _ and /');
 }
-const pkg = String(args.package ?? '$TMP').toUpperCase();
-const transport = args.transport === undefined ? {} : { transport_request: String(args.transport).toUpperCase() };
+/**
+ * Where and under which name a temporary helper class may be created: the
+ * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
+ * tells it. Without the permission no class is created.
+ */
+const temporary = mcp.temporaryObjects;
+
+/** The way through a temporary helper class, as a lacking read names it. */
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+
+/** Whether \`module\` can be called here: an RFC destination whose allow list holds it. */
+const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
+
+/** The error of a read with no way here: what it needs, and each way it could take. */
+function lacking(need, ways) {
+  return new Error(\`\${need}: this read needs \${ways.join(', or ')}; none is there, so nothing was read and nothing was created\`);
+}
 
 function textOf(answer) {
   return answer.content
@@ -28793,7 +28866,7 @@ async function enhancementsBySql() {
 // A name that says what it is, unlikely to meet another's: 8 hex digits.
 let suffix = '';
 for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
-const className = \`ZCL_TMP_RCE_\${suffix}\`;
+const className = \`\${temporary.prefix}RCE_\${suffix}\`;
 const lower = className.toLowerCase();
 
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
@@ -28900,19 +28973,19 @@ if (found !== undefined && found.names.length === 0) {
 }
 const names = given !== undefined ? [given] : found?.names;
 
+if (!temporary.allowed) throw lacking('the code of a class enhancement (READ REPORT of its includes)', [HELPER_WAY]);
 let created = false;
 let failure;
 let read;
 try {
   await call('CreateClass', {
     class_name: className,
-    package_name: pkg,
+    package_name: temporary.package,
     description: 'Temporary: reads class enhancements',
     final: true,
-    ...transport,
   });
   created = true;
-  await call('UpdateClass', { class_name: className, source_code: classSource(names), ...transport });
+  await call('UpdateClass', { class_name: className, source_code: classSource(names) });
   await call('ActivateClass', { class_name: className });
   const ran = await call('RuntimeRunClass', { class_name: className });
   read = readOutput(ran.output ?? '');
@@ -28927,7 +29000,7 @@ try {
 let deleteFailure;
 if (created) {
   try {
-    await call('DeleteClass', { class_name: className, ...transport });
+    await call('DeleteClass', { class_name: className });
   } catch (error) {
     deleteFailure = error;
   }
@@ -28954,17 +29027,15 @@ return stored({
     name: 'read-documentation',
     code: `/**
  * @script read-documentation
- * @description Reads object documentation and message long texts (SE61); stores
- * each in a session resource, returns the index and counts.
+ * @description Reads object documentation and message long texts (SE61), which ADT does
+ * not serve; stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which no tool reads: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",
+ *   "description": "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which ADT does not serve: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.",
  *   "properties": {
  *     "documents": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "object": {"type": "string"}, "language": {"type": "string"}, "type": {"enum": ["E", "T"]}}, "required": ["id", "object"]}, "description": "The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (without it: where SQL is read, the newest active version of either, E before T in the same version; in the helper class E, as DOCU_GET reads by default, so a document with a T version only is found by SQL alone)."},
  *     "messages": {"type": "array", "items": {"type": "object", "properties": {"class": {"type": "string"}, "number": {"type": ["integer", "string"]}, "language": {"type": "string"}}, "required": ["class", "number"]}, "description": "Message long texts, each { class, number, language? }: the message class and the message number; read as the document NA <class><number>."},
- *     "language": {"type": "string", "description": "The one-letter SAP language key of every document that names none."},
- *     "package": {"type": "string", "description": "The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package)."},
- *     "transport": {"type": "string", "description": "The transport request for a package that is not local."}
+ *     "language": {"type": "string", "description": "The one-letter SAP language key of every document that names none."}
  *   },
  *   "anyOf": [{"required": ["documents"]}, {"required": ["messages"]}]
  * }
@@ -28986,11 +29057,11 @@ return stored({
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
- * @calls CreateClass
- * @calls UpdateClass
- * @calls ActivateClass
- * @calls RuntimeRunClass
- * @calls DeleteClass
+ * @calls [CreateClass]
+ * @calls [UpdateClass]
+ * @calls [ActivateClass]
+ * @calls [RuntimeRunClass]
+ * @calls [DeleteClass]
  * @calls [GetSqlQuery]
  * @calls WriteResource
  * @kind onprem
@@ -29154,8 +29225,23 @@ for (const [at, each] of (args.messages ?? []).entries()) {
 }
 if (asked.length === 0) throw new Error('give documents or messages, at least one');
 
-const pkg = String(args.package ?? '$TMP').toUpperCase();
-const transport = args.transport === undefined ? {} : { transport_request: String(args.transport).toUpperCase() };
+/**
+ * Where and under which name a temporary helper class may be created: the
+ * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
+ * tells it. Without the permission no class is created.
+ */
+const temporary = mcp.temporaryObjects;
+
+/** The way through a temporary helper class, as a lacking read names it. */
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+
+/** Whether \`module\` can be called here: an RFC destination whose allow list holds it. */
+const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
+
+/** The error of a read with no way here: what it needs, and each way it could take. */
+function lacking(need, ways) {
+  return new Error(\`\${need}: this read needs \${ways.join(', or ')}; none is there, so nothing was read and nothing was created\`);
+}
 const parallel = mcp.parallelCalls;
 
 // ---- calls -----------------------------------------------------------------
@@ -29239,7 +29325,7 @@ function cell(row, name) {
 function helperName(kind) {
   let suffix = '';
   for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
-  return \`ZCL_TMP_\${kind}_\${suffix}\`;
+  return \`\${temporary.prefix}\${kind}_\${suffix}\`;
 }
 
 /**
@@ -29251,13 +29337,14 @@ function helperName(kind) {
  * class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
+  if (!temporary.allowed) throw lacking(SCRIPT, [HELPER_WAY]);
   let created = false;
   let failure;
   let result;
   try {
-    await call('CreateClass', { class_name: className, package_name: pkg, description, final: true, ...transport });
+    await call('CreateClass', { class_name: className, package_name: temporary.package, description, final: true });
     created = true;
-    await call('UpdateClass', { class_name: className, source_code: source, ...transport });
+    await call('UpdateClass', { class_name: className, source_code: source });
     await call('ActivateClass', { class_name: className });
     const ran = await call('RuntimeRunClass', { class_name: className });
     result = read(String(ran.output ?? ''));
@@ -29268,7 +29355,7 @@ async function inHelperClass(className, source, description, read) {
   let deleteFailure;
   if (created) {
     try {
-      await call('DeleteClass', { class_name: className, ...transport });
+      await call('DeleteClass', { class_name: className });
     } catch (error) {
       deleteFailure = error;
     }
@@ -29457,6 +29544,7 @@ function readOutput(output) {
 
 const read = await bySql();
 if (read !== undefined) return stored(read);
+if (!temporary.allowed) throw lacking('the documents', ['the SQL read (GetSqlQuery: start the server with --enable-data-tools)', HELPER_WAY]);
 const className = helperName('RDO');
 const { result: documents, helper } = await inHelperClass(className, helperSource(className), 'Temporary: reads documentation', readOutput);
 return stored({ documents, route: 'helper-class', ...helper });
@@ -29468,17 +29556,15 @@ return stored({ documents, route: 'helper-class', ...helper });
     name: 'read-field-catalog',
     code: `/**
  * @script read-field-catalog
- * @description Reads the field catalog of tables, structures and views
- * (offsets, domains, labels, fixed values); stores each in a session resource,
- * returns the index.
+ * @description Reads the field catalog ADT leaves out of a field list — offsets, domains,
+ * labels, fixed values — of tables, structures and views; stores each in a
+ * session resource, returns the index.
  * @input {
  *   "type": "object",
- *   "description": "Reads the field catalog of tables, structures and database views: each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values — what the resolved field list of GetDdicFields does not state — added to that list. The field list comes from GetDdicFields where it is served, read for every object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE (it writes nothing), called inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",
+ *   "description": "Reads the field catalog of tables, structures and database views: each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values — what the resolved field list of GetDdicFields does not state — added to that list. The field list comes from GetDdicFields where it is served, read for every object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE (it writes nothing), called inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.",
  *   "properties": {
  *     "objects": {"type": "array", "items": {"type": "string"}, "description": "The tables, structures or database views."},
- *     "language": {"type": "string", "description": "The one-letter SAP language key of the labels and fixed value texts (default the logon language)."},
- *     "package": {"type": "string", "description": "The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package)."},
- *     "transport": {"type": "string", "description": "The transport request for a package that is not local."}
+ *     "language": {"type": "string", "description": "The one-letter SAP language key of the labels and fixed value texts (default the logon language)."}
  *   },
  *   "required": ["objects"]
  * }
@@ -29498,11 +29584,11 @@ return stored({ documents, route: 'helper-class', ...helper });
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "class_name", "deleted"]
  * }
- * @calls CreateClass
- * @calls UpdateClass
- * @calls ActivateClass
- * @calls RuntimeRunClass
- * @calls DeleteClass
+ * @calls [CreateClass]
+ * @calls [UpdateClass]
+ * @calls [ActivateClass]
+ * @calls [RuntimeRunClass]
+ * @calls [DeleteClass]
  * @calls [GetDdicFields]
  * @calls WriteResource
  * @kind onprem
@@ -29640,8 +29726,23 @@ if (args.language !== undefined) {
   if (language.length !== 1 || language === "'" || language < ' ') throw new Error('language must be a one-letter SAP language key (E, D, …)');
 }
 
-const pkg = String(args.package ?? '$TMP').toUpperCase();
-const transport = args.transport === undefined ? {} : { transport_request: String(args.transport).toUpperCase() };
+/**
+ * Where and under which name a temporary helper class may be created: the
+ * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
+ * tells it. Without the permission no class is created.
+ */
+const temporary = mcp.temporaryObjects;
+
+/** The way through a temporary helper class, as a lacking read names it. */
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+
+/** Whether \`module\` can be called here: an RFC destination whose allow list holds it. */
+const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
+
+/** The error of a read with no way here: what it needs, and each way it could take. */
+function lacking(need, ways) {
+  return new Error(\`\${need}: this read needs \${ways.join(', or ')}; none is there, so nothing was read and nothing was created\`);
+}
 const parallel = mcp.parallelCalls;
 
 // ---- calls -----------------------------------------------------------------
@@ -29672,7 +29773,7 @@ async function call(tool, input, key) {
 function helperName(kind) {
   let suffix = '';
   for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
-  return \`ZCL_TMP_\${kind}_\${suffix}\`;
+  return \`\${temporary.prefix}\${kind}_\${suffix}\`;
 }
 
 /**
@@ -29684,13 +29785,14 @@ function helperName(kind) {
  * class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
+  if (!temporary.allowed) throw lacking(SCRIPT, [HELPER_WAY]);
   let created = false;
   let failure;
   let result;
   try {
-    await call('CreateClass', { class_name: className, package_name: pkg, description, final: true, ...transport });
+    await call('CreateClass', { class_name: className, package_name: temporary.package, description, final: true });
     created = true;
-    await call('UpdateClass', { class_name: className, source_code: source, ...transport });
+    await call('UpdateClass', { class_name: className, source_code: source });
     await call('ActivateClass', { class_name: className });
     const ran = await call('RuntimeRunClass', { class_name: className });
     result = read(String(ran.output ?? ''));
@@ -29701,7 +29803,7 @@ async function inHelperClass(className, source, description, read) {
   let deleteFailure;
   if (created) {
     try {
-      await call('DeleteClass', { class_name: className, ...transport });
+      await call('DeleteClass', { class_name: className });
     } catch (error) {
       deleteFailure = error;
     }
@@ -29964,6 +30066,7 @@ function objectOf(name, { list, failed }, catalog) {
   return answer;
 }
 
+if (!temporary.allowed) throw lacking('the field catalog (DDIF_FIELDINFO_GET)', [HELPER_WAY]);
 const className = helperName('RFD');
 const [lists, { result: catalogs, helper }] = await Promise.all([
   fieldLists(),
@@ -29981,26 +30084,24 @@ return stored({
     name: 'read-job-logs',
     code: `/**
  * @script read-job-logs
- * @description Reads background jobs (SM37) with their logs; stores each in a
- * session resource, returns the index and counts.
+ * @description Reads background jobs (SM37) with their logs, which ADT does not serve;
+ * stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads background jobs (SM37) and their job logs, which no tool reads: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself.",
+ *   "description": "Reads background jobs (SM37) and their job logs, which ADT does not serve: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_XBP_JOB_JOBLOG_READ, each log is read with it directly, no class created. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself.",
  *   "properties": {
  *     "jobs": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "count": {"type": "string"}}, "required": ["name", "count"]}, "description": "The jobs, each { name, count }: the job name and its job count, as SM37 shows them."},
  *     "name": {"type": "string", "description": "A job name, or a pattern with * for any characters (_ and % in it are themselves); every run of the matching jobs is read."},
  *     "from": {"type": "string", "description": "The earliest start date, YYYY-MM-DD."},
  *     "to": {"type": "string", "description": "The latest start date, YYYY-MM-DD."},
  *     "user": {"type": "string", "description": "The user who scheduled the job."},
- *     "status": {"type": "string", "description": "The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA)."},
- *     "package": {"type": "string", "description": "The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package)."},
- *     "transport": {"type": "string", "description": "The transport request for a package that is not local."}
+ *     "status": {"type": "string", "description": "The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA)."}
  *   },
  *   "anyOf": [{"required": ["jobs"]}, {"required": ["name"]}]
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; a job asked for in jobs that was not found is { name, count, missing }; route is sql (no job found), sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; a job asked for in jobs that was not found is { name, count, missing }; route is sql (no job found), sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -30016,13 +30117,14 @@ return stored({
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
- * @calls CreateClass
- * @calls UpdateClass
- * @calls ActivateClass
- * @calls RuntimeRunClass
- * @calls DeleteClass
+ * @calls [CreateClass]
+ * @calls [UpdateClass]
+ * @calls [ActivateClass]
+ * @calls [RuntimeRunClass]
+ * @calls [DeleteClass]
  * @calls [GetSqlQuery]
  * @calls WriteResource
+ * @rfc [BAPI_XBP_JOB_JOBLOG_READ]
  * @kind onprem
  * @set core
  * @group workaround
@@ -30175,8 +30277,23 @@ for (const status of statuses) {
   if (!'PSYRFAZ'.includes(status)) throw new Error('status holds job status letters: P, S, Y, R, F, A, Z');
 }
 
-const pkg = String(args.package ?? '$TMP').toUpperCase();
-const transport = args.transport === undefined ? {} : { transport_request: String(args.transport).toUpperCase() };
+/**
+ * Where and under which name a temporary helper class may be created: the
+ * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
+ * tells it. Without the permission no class is created.
+ */
+const temporary = mcp.temporaryObjects;
+
+/** The way through a temporary helper class, as a lacking read names it. */
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+
+/** Whether \`module\` can be called here: an RFC destination whose allow list holds it. */
+const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
+
+/** The error of a read with no way here: what it needs, and each way it could take. */
+function lacking(need, ways) {
+  return new Error(\`\${need}: this read needs \${ways.join(', or ')}; none is there, so nothing was read and nothing was created\`);
+}
 
 // ---- calls -----------------------------------------------------------------
 
@@ -30259,7 +30376,7 @@ function cell(row, name) {
 function helperName(kind) {
   let suffix = '';
   for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
-  return \`ZCL_TMP_\${kind}_\${suffix}\`;
+  return \`\${temporary.prefix}\${kind}_\${suffix}\`;
 }
 
 /**
@@ -30271,13 +30388,14 @@ function helperName(kind) {
  * class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
+  if (!temporary.allowed) throw lacking(SCRIPT, [HELPER_WAY]);
   let created = false;
   let failure;
   let result;
   try {
-    await call('CreateClass', { class_name: className, package_name: pkg, description, final: true, ...transport });
+    await call('CreateClass', { class_name: className, package_name: temporary.package, description, final: true });
     created = true;
-    await call('UpdateClass', { class_name: className, source_code: source, ...transport });
+    await call('UpdateClass', { class_name: className, source_code: source });
     await call('ActivateClass', { class_name: className });
     const ran = await call('RuntimeRunClass', { class_name: className });
     result = read(String(ran.output ?? ''));
@@ -30288,7 +30406,7 @@ async function inHelperClass(className, source, description, read) {
   let deleteFailure;
   if (created) {
     try {
-      await call('DeleteClass', { class_name: className, ...transport });
+      await call('DeleteClass', { class_name: className });
     } catch (error) {
       deleteFailure = error;
     }
@@ -30490,6 +30608,38 @@ function readOutput(output, listed) {
   return jobs;
 }
 
+/** The module that reads a job's log over RFC where allowed. */
+const JOBLOG = 'BAPI_XBP_JOB_JOBLOG_READ';
+
+/** The user the module records for its calls (XBP's external user, CHAR 16). */
+const EXTERNAL_USER = 'MCP-ABAP-ADT';
+
+/**
+ * The jobs \`listed\`, each with its log read by the module over the run's RFC
+ * conversation, one call a job in turn; a job whose log it refuses is
+ * missing with the module's words.
+ */
+async function jobsByRfc(listed) {
+  const plain = (value) => String(value ?? '').trim();
+  const jobs = [];
+  for (const job of listed) {
+    const outputs = await mcp.rfcCall(JOBLOG, { JOBNAME: job.name, JOBCOUNT: job.count, EXTERNAL_USER_NAME: EXTERNAL_USER, PROT_NEW: 'X' });
+    const answer = outputs.RETURN ?? {};
+    if ('EA'.includes(plain(answer.TYPE)) && plain(answer.TYPE) !== '') {
+      jobs.push({ ...job.answer, missing: \`\${JOBLOG} refused: \${plain(answer.ID)}/\${plain(answer.NUMBER)} \${plain(answer.MESSAGE)}\` });
+      continue;
+    }
+    const log = (outputs.JOB_PROTOCOL_NEW ?? []).map((entry) => ({
+      time: momentOf(entry.ENTERDATE, entry.ENTERTIME) ?? '',
+      type: plain(entry.MSGTYPE),
+      message: \`\${plain(entry.MSGID)}/\${plain(entry.MSGNO)}\`,
+      text: String(entry.TEXT ?? '').trimEnd(),
+    }));
+    jobs.push({ ...job.answer, log });
+  }
+  return jobs;
+}
+
 /** Whether a job's name matches the pattern, the same way on every route. */
 function wanted(job) {
   return pattern === undefined || matches(pattern, job.name);
@@ -30507,6 +30657,7 @@ function withMissing(jobs, incomplete) {
 const read = await sqlRows(\`SELECT \${COLUMNS} FROM tbtco WHERE \${conditionParts().join(' ')}\`, Math.max(named.length, 1), 0, 'the jobs (TBTCO)');
 const className = helperName('RJL');
 if (read.refused !== undefined) {
+  if (!temporary.allowed) throw lacking('the jobs (TBTCO)', ['the SQL read (GetSqlQuery: start the server with --enable-data-tools)', HELPER_WAY]);
   const { result: jobs, helper } = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads job logs', (output) => readOutput(output, undefined));
   return stored({ jobs: withMissing(jobs.filter(wanted)), route: 'helper-class', ...helper });
 }
@@ -30518,6 +30669,8 @@ const listed = read.rows
   })
   .filter((job) => wanted(job.answer));
 if (listed.length === 0) return stored({ jobs: withMissing([], read.incomplete), route: 'sql', ...short });
+if (callable(JOBLOG)) return stored({ jobs: withMissing(await jobsByRfc(listed), read.incomplete), route: 'sql+rfc', ...short });
+if (!temporary.allowed) throw lacking('the job logs', [\`\${JOBLOG} over RFC (an RFC destination whose allow list holds it)\`, HELPER_WAY]);
 const { result: jobs, helper } = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads job logs', (output) => readOutput(output, listed));
 return stored({ jobs: withMissing(jobs, read.incomplete), route: 'sql+helper-class', ...short, ...helper });
 `,
@@ -30528,21 +30681,19 @@ return stored({ jobs: withMissing(jobs, read.incomplete), route: 'sql+helper-cla
     name: 'read-sapscript-texts',
     code: `/**
  * @script read-sapscript-texts
- * @description Reads SAPscript texts with headers and lines; stores each in a
- * session resource, returns the index and counts.
+ * @description Reads SAPscript texts, which ADT does not serve, with headers and lines;
+ * stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which no tool reads: each text's header and lines with READ_TEXT, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself.",
+ *   "description": "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve: each text's header and lines with READ_TEXT, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows RFC_READ_TEXT, the lines are read with it directly, no class created (no title or change then). A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself.",
  *   "properties": {
- *     "texts": {"type": "array", "items": {"type": "object", "properties": {"object": {"type": "string"}, "name": {"type": "string"}, "id": {"type": "string"}, "language": {"type": "string"}}, "required": ["object", "name", "id"]}, "description": "The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language)."},
- *     "package": {"type": "string", "description": "The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package)."},
- *     "transport": {"type": "string", "description": "The transport request for a package that is not local."}
+ *     "texts": {"type": "array", "items": {"type": "object", "properties": {"object": {"type": "string"}, "name": {"type": "string"}, "id": {"type": "string"}, "language": {"type": "string"}}, "required": ["object", "name", "id"]}, "description": "The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language)."}
  *   },
  *   "required": ["texts"]
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read (no such text, or none among the headers served); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read (no such text, or none among the headers served); route is rfc, sql, sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -30558,13 +30709,14 @@ return stored({ jobs: withMissing(jobs, read.incomplete), route: 'sql+helper-cla
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
- * @calls CreateClass
- * @calls UpdateClass
- * @calls ActivateClass
- * @calls RuntimeRunClass
- * @calls DeleteClass
+ * @calls [CreateClass]
+ * @calls [UpdateClass]
+ * @calls [ActivateClass]
+ * @calls [RuntimeRunClass]
+ * @calls [DeleteClass]
  * @calls [GetSqlQuery]
  * @calls WriteResource
+ * @rfc [RFC_READ_TEXT]
  * @kind onprem
  * @set core
  * @group workaround
@@ -30706,8 +30858,23 @@ if (keys.length === 0) throw new Error('texts must name a text, at least one');
 /** Whether every text is named by its full key: then no header is looked up. */
 const exact = keys.every((key) => key.language !== undefined && !key.name.includes('*'));
 
-const pkg = String(args.package ?? '$TMP').toUpperCase();
-const transport = args.transport === undefined ? {} : { transport_request: String(args.transport).toUpperCase() };
+/**
+ * Where and under which name a temporary helper class may be created: the
+ * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
+ * tells it. Without the permission no class is created.
+ */
+const temporary = mcp.temporaryObjects;
+
+/** The way through a temporary helper class, as a lacking read names it. */
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+
+/** Whether \`module\` can be called here: an RFC destination whose allow list holds it. */
+const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
+
+/** The error of a read with no way here: what it needs, and each way it could take. */
+function lacking(need, ways) {
+  return new Error(\`\${need}: this read needs \${ways.join(', or ')}; none is there, so nothing was read and nothing was created\`);
+}
 
 // ---- calls -----------------------------------------------------------------
 
@@ -30790,7 +30957,7 @@ function cell(row, name) {
 function helperName(kind) {
   let suffix = '';
   for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
-  return \`ZCL_TMP_\${kind}_\${suffix}\`;
+  return \`\${temporary.prefix}\${kind}_\${suffix}\`;
 }
 
 /**
@@ -30802,13 +30969,14 @@ function helperName(kind) {
  * class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
+  if (!temporary.allowed) throw lacking(SCRIPT, [HELPER_WAY]);
   let created = false;
   let failure;
   let result;
   try {
-    await call('CreateClass', { class_name: className, package_name: pkg, description, final: true, ...transport });
+    await call('CreateClass', { class_name: className, package_name: temporary.package, description, final: true });
     created = true;
-    await call('UpdateClass', { class_name: className, source_code: source, ...transport });
+    await call('UpdateClass', { class_name: className, source_code: source });
     await call('ActivateClass', { class_name: className });
     const ran = await call('RuntimeRunClass', { class_name: className });
     result = read(String(ran.output ?? ''));
@@ -30819,7 +30987,7 @@ async function inHelperClass(className, source, description, read) {
   let deleteFailure;
   if (created) {
     try {
-      await call('DeleteClass', { class_name: className, ...transport });
+      await call('DeleteClass', { class_name: className });
     } catch (error) {
       deleteFailure = error;
     }
@@ -30997,6 +31165,33 @@ function readOutput(output) {
   });
 }
 
+/** The module that reads texts over RFC where allowed: lines only, no header. */
+const READER = 'RFC_READ_TEXT';
+
+/**
+ * The texts \`listed\`, each with its lines, read with one call of the module
+ * over the run's RFC conversation; a text it answers no line of is missing,
+ * with the module's message where it sent one.
+ */
+async function textsByRfc(listed) {
+  const outputs = await mcp.rfcCall(READER, {
+    TEXT_LINES: listed.map((text) => ({ TDOBJECT: text.object, TDNAME: text.name, TDID: text.id, TDSPRAS: text.language })),
+  });
+  const plain = (value) => String(value ?? '').trim();
+  return listed.map((text) => {
+    // The module's messages about this text: those naming it in PARAMETER, and those naming none.
+    const words = (outputs.MESSAGES ?? [])
+      .filter((message) => plain(message.PARAMETER) === '' || String(message.PARAMETER ?? '').trimEnd() === text.name)
+      .map((message) => plain(message.MESSAGE))
+      .filter((message) => message !== '');
+    const lines = (outputs.TEXT_LINES ?? [])
+      .filter((line) => plain(line.TDOBJECT) === text.object && String(line.TDNAME ?? '').trimEnd() === text.name && plain(line.TDID) === text.id && plain(line.TDSPRAS) === text.language)
+      .sort((first, second) => Number(plain(first.COUNTER)) - Number(plain(second.COUNTER)));
+    if (lines.length === 0) return { ...text, missing: words.length === 0 ? \`\${READER} answered no line of it\` : \`\${READER} answered no line of it: \${words.join('; ')}\` };
+    return { ...text, lines: lines.map((line) => itfLine(plain(line.TDFORMAT), String(line.TDLINE ?? ''))) };
+  });
+}
+
 /** The texts found, and each text asked for by its full key that was not found, as missing. */
 function withMissing(texts, incomplete) {
   const absent = keys
@@ -31006,7 +31201,9 @@ function withMissing(texts, incomplete) {
   return [...texts, ...absent];
 }
 
+if (exact && callable(READER)) return stored({ texts: await textsByRfc(keys), route: 'rfc' });
 if (exact) {
+  if (!temporary.allowed) throw lacking('the texts', [\`\${READER} over RFC (an RFC destination whose allow list holds it)\`, HELPER_WAY]);
   const className = helperName('RST');
   const { result: texts, helper } = await inHelperClass(className, helperSource(className, keys), 'Temporary: reads SAPscript texts', readOutput);
   return stored({ texts, route: 'helper-class', ...helper });
@@ -31014,6 +31211,7 @@ if (exact) {
 const read = await sqlRows(\`SELECT tdobject, tdname, tdid, tdspras FROM stxh WHERE \${conditionParts().join(' ')}\`, keys.length, 0, 'the text headers (STXH)');
 const className = helperName('RST');
 if (read.refused !== undefined) {
+  if (!temporary.allowed) throw lacking('the text headers (STXH)', ['the SQL read (GetSqlQuery: start the server with --enable-data-tools)', HELPER_WAY]);
   const { result: texts, helper } = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads SAPscript texts', readOutput);
   return stored({ texts: withMissing(texts.filter(wanted)), route: 'helper-class', ...helper });
 }
@@ -31022,6 +31220,8 @@ const listed = read.rows
   .map((row) => ({ object: cell(row, 'TDOBJECT'), name: cell(row, 'TDNAME'), id: cell(row, 'TDID'), language: cell(row, 'TDSPRAS') }))
   .filter(wanted);
 if (listed.length === 0) return stored({ texts: withMissing([], read.incomplete), route: 'sql', ...short });
+if (callable(READER)) return stored({ texts: withMissing(await textsByRfc(listed), read.incomplete), route: 'sql+rfc', ...short });
+if (!temporary.allowed) throw lacking('the texts', [\`\${READER} over RFC (an RFC destination whose allow list holds it)\`, HELPER_WAY]);
 const { result: texts, helper } = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads SAPscript texts', readOutput);
 return stored({ texts: withMissing(texts, read.incomplete), route: 'sql+helper-class', ...short, ...helper });
 `,
@@ -31032,15 +31232,13 @@ return stored({ texts: withMissing(texts, read.incomplete), route: 'sql+helper-c
     name: 'read-transport-keys',
     code: `/**
  * @script read-transport-keys
- * @description Reads the table keys (E071K) of transport requests and tasks;
- * stores them in session resources, returns the index and counts.
+ * @description Reads the table keys (E071K) of transport requests and tasks, which ADT
+ * does not serve; stores them in session resources, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which no tool reads — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",
+ *   "description": "Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which ADT does not serve — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.",
  *   "properties": {
- *     "requests": {"type": "array", "items": {"type": "string"}, "description": "The transport requests or tasks."},
- *     "package": {"type": "string", "description": "The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package)."},
- *     "transport": {"type": "string", "description": "The transport request for a package that is not local."}
+ *     "requests": {"type": "array", "items": {"type": "string"}, "description": "The transport requests or tasks."}
  *   },
  *   "required": ["requests"]
  * }
@@ -31062,11 +31260,11 @@ return stored({ texts: withMissing(texts, read.incomplete), route: 'sql+helper-c
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
- * @calls CreateClass
- * @calls UpdateClass
- * @calls ActivateClass
- * @calls RuntimeRunClass
- * @calls DeleteClass
+ * @calls [CreateClass]
+ * @calls [UpdateClass]
+ * @calls [ActivateClass]
+ * @calls [RuntimeRunClass]
+ * @calls [DeleteClass]
  * @calls [GetSqlQuery]
  * @calls WriteResource
  * @kind onprem
@@ -31197,8 +31395,23 @@ for (const [at, each] of (args.requests ?? []).entries()) {
 }
 if (requests.length === 0) throw new Error('requests must name a transport request or task, at least one');
 
-const pkg = String(args.package ?? '$TMP').toUpperCase();
-const transport = args.transport === undefined ? {} : { transport_request: String(args.transport).toUpperCase() };
+/**
+ * Where and under which name a temporary helper class may be created: the
+ * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
+ * tells it. Without the permission no class is created.
+ */
+const temporary = mcp.temporaryObjects;
+
+/** The way through a temporary helper class, as a lacking read names it. */
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+
+/** Whether \`module\` can be called here: an RFC destination whose allow list holds it. */
+const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
+
+/** The error of a read with no way here: what it needs, and each way it could take. */
+function lacking(need, ways) {
+  return new Error(\`\${need}: this read needs \${ways.join(', or ')}; none is there, so nothing was read and nothing was created\`);
+}
 const parallel = mcp.parallelCalls;
 
 // ---- calls -----------------------------------------------------------------
@@ -31282,7 +31495,7 @@ function cell(row, name) {
 function helperName(kind) {
   let suffix = '';
   for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
-  return \`ZCL_TMP_\${kind}_\${suffix}\`;
+  return \`\${temporary.prefix}\${kind}_\${suffix}\`;
 }
 
 /**
@@ -31294,13 +31507,14 @@ function helperName(kind) {
  * class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
+  if (!temporary.allowed) throw lacking(SCRIPT, [HELPER_WAY]);
   let created = false;
   let failure;
   let result;
   try {
-    await call('CreateClass', { class_name: className, package_name: pkg, description, final: true, ...transport });
+    await call('CreateClass', { class_name: className, package_name: temporary.package, description, final: true });
     created = true;
-    await call('UpdateClass', { class_name: className, source_code: source, ...transport });
+    await call('UpdateClass', { class_name: className, source_code: source });
     await call('ActivateClass', { class_name: className });
     const ran = await call('RuntimeRunClass', { class_name: className });
     result = read(String(ran.output ?? ''));
@@ -31311,7 +31525,7 @@ async function inHelperClass(className, source, description, read) {
   let deleteFailure;
   if (created) {
     try {
-      await call('DeleteClass', { class_name: className, ...transport });
+      await call('DeleteClass', { class_name: className });
     } catch (error) {
       deleteFailure = error;
     }
@@ -31479,6 +31693,7 @@ function readOutput(output) {
 
 const read = await bySql();
 if (read !== undefined) return stored(read);
+if (!temporary.allowed) throw lacking('the table keys (E071K)', ['the SQL read (GetSqlQuery: start the server with --enable-data-tools)', HELPER_WAY]);
 const className = helperName('RTK');
 const { result: answers, helper } = await inHelperClass(className, helperSource(className), 'Temporary: reads transport keys', readOutput);
 return stored({ requests: answers, route: 'helper-class', ...helper });
@@ -31490,23 +31705,21 @@ return stored({ requests: answers, route: 'helper-class', ...helper });
     name: 'read-version-history',
     code: `/**
  * @script read-version-history
- * @description Reads an object's version history from SAP's version directory
+ * @description Reads the version history ADT does not serve from SAP's version directory
  * and, on request, one version's code; stores it in session resources, returns the index.
  * @input {
  *   "type": "object",
- *   "description": "Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): SVRS_GET_VERSION_DIRECTORY_46 lists the versions and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. No tool runs a function module, so all of it runs inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The executable form of the version-history workaround.",
+ *   "description": "Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): the version directory lists the versions (SVRS_GET_VERSION_DIRECTORY_46 in the helper class) and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. The version directory is read with the SQL read where the server serves it (VRSD), and a program include's version over the run's RFC destination with SVRS_GET_VERSION_REPS_40 where allowed: then no class is created. Everything else runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The executable form of the version-history workaround.",
  *   "properties": {
  *     "name": {"type": "string", "description": "The object's name as the version directory (VRSD) keeps it: a program include padded with = as SAP pads it, a class enhancement by its own name."},
  *     "type": {"type": "string", "description": "The version object type (VRSD-OBJTYPE): DTED data element, DOMD domain, DEVC package, VIED view, TABD table, MSAD message class, MESS message, ENHO enhancement implementation, REPS program or include source; DTEL, DOMA, VIEW, TABL and MSAG are taken for theirs."},
- *     "version": {"type": ["integer", "string"], "description": "A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD."},
- *     "package": {"type": "string", "description": "The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package)."},
- *     "transport": {"type": "string", "description": "The transport request for a package that is not local."}
+ *     "version": {"type": ["integer", "string"], "description": "A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD."}
  *   },
  *   "required": ["name", "type"]
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; route is sql, sql+rfc or helper-class; class_name is the helper class, where one was made, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -31516,19 +31729,22 @@ return stored({ requests: answers, route: 'helper-class', ...helper });
  *     "refused": {"type": "array"},
  *     "name": {"type": "string"},
  *     "type": {"type": "string"},
+ *     "route": {"type": "string"},
  *     "class_name": {"type": "string"},
  *     "deleted": {"type": "boolean"},
  *     "delete_failed": {"type": "string"},
  *     "note": {"type": "string"}
  *   },
- *   "required": ["stored_in", "resources", "next", "counts", "stored", "name", "type", "class_name", "deleted"]
+ *   "required": ["stored_in", "resources", "next", "counts", "stored", "name", "type", "route"]
  * }
- * @calls CreateClass
- * @calls UpdateClass
- * @calls ActivateClass
- * @calls RuntimeRunClass
- * @calls DeleteClass
+ * @calls [CreateClass]
+ * @calls [UpdateClass]
+ * @calls [ActivateClass]
+ * @calls [RuntimeRunClass]
+ * @calls [DeleteClass]
+ * @calls [GetSqlQuery]
  * @calls WriteResource
+ * @rfc [SVRS_GET_VERSION_REPS_40]
  * @kind onprem
  * @set core
  * @group workaround
@@ -31713,8 +31929,23 @@ const implementations = \`\${name.padEnd(30, '=')}EIMP\`;
 /** The ENHO tools the script renders. */
 const RENDERED = ['CLASENH', 'HOOK_IMPL', 'BADI_IMPL', 'INTFENH', 'FUGRENH', 'WDYENH'];
 
-const pkg = String(args.package ?? '$TMP').toUpperCase();
-const transport = args.transport === undefined ? {} : { transport_request: String(args.transport).toUpperCase() };
+/**
+ * Where and under which name a temporary helper class may be created: the
+ * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
+ * tells it. Without the permission no class is created.
+ */
+const temporary = mcp.temporaryObjects;
+
+/** The way through a temporary helper class, as a lacking read names it. */
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+
+/** Whether \`module\` can be called here: an RFC destination whose allow list holds it. */
+const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
+
+/** The error of a read with no way here: what it needs, and each way it could take. */
+function lacking(need, ways) {
+  return new Error(\`\${need}: this read needs \${ways.join(', or ')}; none is there, so nothing was read and nothing was created\`);
+}
 
 function textOf(answer) {
   return answer.content
@@ -31775,7 +32006,7 @@ function answerOf(versions, code, enhancement, definition) {
 // A name that says what it is, unlikely to meet another's: 8 hex digits.
 let suffix = '';
 for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
-const className = \`ZCL_TMP_RVH_\${suffix}\`;
+const className = \`\${temporary.prefix}RVH_\${suffix}\`;
 const lower = className.toLowerCase();
 
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
@@ -32388,19 +32619,77 @@ function definitionOf(dictionary) {
   return { version: asked, lines };
 }
 
+// ---------------------------------------------------------------------------
+// The ways without a helper class: the version directory by SQL, a REPS
+// version over RFC.
+
+/** The module that reads one version of a program include over RFC where allowed. */
+const REPS_READER = 'SVRS_GET_VERSION_REPS_40';
+
+/**
+ * The versions the version directory (VRSD) lists, by the SQL read, in the
+ * order of their numbers; undefined where the server serves no SQL read or
+ * refuses it. It reads again for all rows when SAP counts more than came.
+ */
+async function versionsBySql() {
+  const sql = \`SELECT versno, korrnum, author, datum, zeit FROM vrsd WHERE objtype = \${literal(type)} AND objname = \${literal(name)}\`;
+  let rows = 1000;
+  for (;;) {
+    const answer = await mcp.call('GetSqlQuery', { sql_query: sql, row_number: rows, detail: 'medium' });
+    if (answer.isError) return undefined;
+    const structured = answer.structuredContent?.answer;
+    const text = textOf(answer);
+    const table = structured !== undefined && structured.kind !== 'unstructured' ? (structured.kind === 'answer' ? structured.data : undefined) : text.startsWith('{') ? JSON.parse(text) : undefined;
+    if (table === undefined) return undefined;
+    const listed = table.rows ?? [];
+    if (typeof table.total_rows === 'number' && table.total_rows > listed.length && table.total_rows > rows) {
+      rows = table.total_rows;
+      continue;
+    }
+    const field = (row, column) => String(row?.[column] ?? row?.[column.toLowerCase()] ?? '').trim();
+    return listed
+      .map((row) => versionEntry(field(row, 'VERSNO'), field(row, 'KORRNUM'), field(row, 'AUTHOR'), field(row, 'DATUM'), field(row, 'ZEIT')))
+      .sort((first, second) => first.version - second.version);
+  }
+}
+
+/** The asked version of the REPS include, read over the run's RFC conversation: its lines, or why it is missing. */
+async function codeByRfc() {
+  try {
+    const outputs = await mcp.rfcCall(REPS_READER, { OBJECT_NAME: name, VERSNO: versionText });
+    return [{ include: name, version: version ?? 0, lines: (outputs.REPOS_TAB ?? []).map((line) => String(line.LINE ?? '')) }];
+  } catch (error) {
+    if (error?.key !== 'NO_VERSION') throw error;
+    return [{ include: name, version: version ?? 0, missing: \`no such version (\${REPS_READER}: NO_VERSION)\` }];
+  }
+}
+
+const directory = await versionsBySql();
+const codeOverRfc = type === 'REPS' && version !== undefined && callable(REPS_READER);
+if (directory !== undefined && (version === undefined || codeOverRfc)) {
+  const code = codeOverRfc ? await codeByRfc() : [];
+  return stored({ ...answerOf(directory, code, undefined, undefined), route: codeOverRfc ? 'sql+rfc' : 'sql' });
+}
+if (!temporary.allowed) {
+  const ways = [];
+  if (directory === undefined) ways.push('the SQL read of the version directory (GetSqlQuery: start the server with --enable-data-tools)');
+  if (type === 'REPS' && directory !== undefined) ways.push(\`\${REPS_READER} over RFC (an RFC destination whose allow list holds it)\`);
+  ways.push(HELPER_WAY);
+  throw lacking(directory === undefined ? 'the version directory' : \`version \${version} of \${type} \${name}\`, ways);
+}
+
 let created = false;
 let failure;
 let read;
 try {
   await call('CreateClass', {
     class_name: className,
-    package_name: pkg,
+    package_name: temporary.package,
     description: 'Temporary: reads a version history',
     final: true,
-    ...transport,
   });
   created = true;
-  await call('UpdateClass', { class_name: className, source_code: source, ...transport });
+  await call('UpdateClass', { class_name: className, source_code: source });
   await call('ActivateClass', { class_name: className });
   const ran = await call('RuntimeRunClass', { class_name: className });
   read = readOutput(ran.output ?? '');
@@ -32412,7 +32701,7 @@ try {
 let deleteFailure;
 if (created) {
   try {
-    await call('DeleteClass', { class_name: className, ...transport });
+    await call('DeleteClass', { class_name: className });
   } catch (error) {
     deleteFailure = error;
   }
@@ -32423,7 +32712,7 @@ if (failure !== undefined) {
 }
 // What was read is answered also when the class could not be deleted, with its name and why.
 const deletion = deleteFailure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(deleteFailure?.message ?? deleteFailure) };
-return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.definition), class_name: className, ...deletion });
+return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.definition), route: 'helper-class', class_name: className, ...deletion });
 `,
   },
   {
@@ -32432,11 +32721,11 @@ return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.def
     name: 'read-application-logs',
     code: `/**
  * @script read-application-logs
- * @description Reads application logs (SLG1) with messages; stores each in a
- * session resource, returns the index and counts.
+ * @description Reads application logs (SLG1), which ADT does not serve, with their
+ * messages; stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads application logs (SLG1), which no tool reads: the log headers from the log table BALHDR, by log object, subobject, external number (a * pattern), date and user, or by log number; then all their messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole list, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The headers are read with the SQL read where the server serves it (no class is created when no log matches), else by the helper class itself.",
+ *   "description": "Reads application logs (SLG1), which ADT does not serve: the log headers from the log table BALHDR, by log object, subobject, external number (a * pattern), date and user, or by log number; then all their messages with one call of BAPI_APPLICATIONLOG_GETDETAIL for the whole list, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_APPLICATIONLOG_GETDETAIL, the messages are read with it directly, no class created. The headers are read with the SQL read where the server serves it (no class is created when no log matches), else by the helper class itself.",
  *   "properties": {
  *     "lognumbers": {"type": "array", "items": {"type": "string"}, "description": "The log numbers, as SLG1 shows them (leading zeros may be left out)."},
  *     "object": {"type": "string", "description": "The log object."},
@@ -32445,15 +32734,13 @@ return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.def
  *     "from": {"type": "string", "description": "The earliest log date, YYYY-MM-DD."},
  *     "to": {"type": "string", "description": "The latest log date, YYYY-MM-DD."},
  *     "user": {"type": "string", "description": "The user who wrote the log."},
- *     "language": {"type": "string", "description": "The one-letter SAP language key of the message texts (default the logon language)."},
- *     "package": {"type": "string", "description": "The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package)."},
- *     "transport": {"type": "string", "description": "The transport request for a package that is not local."}
+ *     "language": {"type": "string", "description": "The one-letter SAP language key of the message texts (default the logon language)."}
  *   },
  *   "anyOf": [{"required": ["lognumbers"]}, {"required": ["object"]}]
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text }], unread? } or { number, missing }], route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { logs: [{ number, object, subobject, external_id, time, user, transaction, program, message_count, messages: [{ type, message, text, variables? }], unread? } or { number, missing }], route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }: the logs found, each with its messages in order (the message type, the message as ID/number, its text; variables, the message's four variables, where the module answered no text); unread says that fewer messages came than the log's header counts; a log asked for in lognumbers that was not found is { number, missing }; detail_refused is the refusal of BAPI_APPLICATIONLOG_GETDETAIL, the logs that came answered beside it; route is sql, sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each application log with its messages a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -32470,14 +32757,15 @@ return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.def
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
- * @calls HandlerCreate CLASS
- * @calls HandlerLock CLASS
- * @calls HandlerUpdate CLASS
- * @calls HandlerActivate CLASS
- * @calls HandlerProfileRun CLASS
- * @calls HandlerDelete CLASS
+ * @calls [HandlerCreate]
+ * @calls [HandlerLock]
+ * @calls [HandlerUpdate]
+ * @calls [HandlerActivate]
+ * @calls [HandlerProfileRun]
+ * @calls [HandlerDelete]
  * @calls [HandlerGetData]
  * @calls WriteResource
+ * @rfc [BAPI_APPLICATIONLOG_GETDETAIL]
  * @kind onprem
  * @set compact
  * @group workaround
@@ -32637,8 +32925,23 @@ const user = textArg('user', 12, true);
 const language = textArg('language', 1, true);
 if (numbers.length === 0 && object === undefined) throw new Error('give lognumbers or object');
 
-const pkg = String(args.package ?? '$TMP').toUpperCase();
-const transport = args.transport === undefined ? {} : { transport_request: String(args.transport).toUpperCase() };
+/**
+ * Where and under which name a temporary helper class may be created: the
+ * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
+ * tells it. Without the permission no class is created.
+ */
+const temporary = mcp.temporaryObjects;
+
+/** The way through a temporary helper class, as a lacking read names it. */
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+
+/** Whether \`module\` can be called here: an RFC destination whose allow list holds it. */
+const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
+
+/** The error of a read with no way here: what it needs, and each way it could take. */
+function lacking(need, ways) {
+  return new Error(\`\${need}: this read needs \${ways.join(', or ')}; none is there, so nothing was read and nothing was created\`);
+}
 
 // ---- calls -----------------------------------------------------------------
 
@@ -32721,7 +33024,7 @@ function cell(row, name) {
 function helperName(kind) {
   let suffix = '';
   for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
-  return \`ZCL_TMP_\${kind}_\${suffix}\`;
+  return \`\${temporary.prefix}\${kind}_\${suffix}\`;
 }
 
 /**
@@ -32734,16 +33037,17 @@ function helperName(kind) {
  * whether the class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
+  if (!temporary.allowed) throw lacking(SCRIPT, [HELPER_WAY]);
   let created = false;
   let failure;
   let result;
   let lockHandle;
   try {
-    await call('HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: pkg, description, ...transport });
+    await call('HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: temporary.package, description });
     created = true;
     const locked = await call('HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className });
     lockHandle = locked.lock_handle;
-    await call('HandlerUpdate', { object_type: 'CLASS', class_name: className, source_code: source, lock_handle: lockHandle, ...transport });
+    await call('HandlerUpdate', { object_type: 'CLASS', class_name: className, source_code: source, lock_handle: lockHandle });
     await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
     lockHandle = undefined;
     await call('HandlerActivate', { object_type: 'CLASS', object_name: className });
@@ -32764,7 +33068,7 @@ async function inHelperClass(className, source, description, read) {
   let deleteFailure;
   if (created) {
     try {
-      await call('HandlerDelete', { object_type: 'CLASS', class_name: className, ...transport });
+      await call('HandlerDelete', { object_type: 'CLASS', class_name: className });
     } catch (error) {
       deleteFailure = error;
     }
@@ -32980,12 +33284,52 @@ function readOutput(output, listed) {
     }
   }
   if (!ended) throw new Error('the helper class wrote no end mark: its output is incomplete');
+  return inOrder(logs, refused);
+}
+
+/** The logs with their messages in their order in the log, the serial number dropped; \`unread\` where fewer came than counted. */
+function inOrder(logs, refused) {
   // In their order in the log; the serial number is SAP's, not part of the answer.
   for (const log of logs) {
     log.messages = log.messages.sort((first, second) => first.number - second.number).map(({ number, ...message }) => message);
     if (log.messages.length < log.message_count) log.unread = \`its header counts \${log.message_count} messages, \${log.messages.length} were read\`;
   }
   return { logs, refused };
+}
+
+/** The module that reads the messages of a list of logs, called over RFC where allowed. */
+const DETAIL = 'BAPI_APPLICATIONLOG_GETDETAIL';
+
+/**
+ * The messages of the logs \`listed\`, with one call of the module over the
+ * run's RFC conversation; the BAPI's refusal beside them. A message whose
+ * text the BAPI left empty keeps its variables.
+ */
+async function messagesByRfc(listed) {
+  const outputs = await mcp.rfcCall(DETAIL, {
+    LOGKEYS: listed.map((log) => ({ LOGNUMBER: log.number })),
+    ...(language === undefined ? {} : { LANGUAGE: language }),
+  });
+  const logs = listed.map((log) => ({ ...log, messages: [] }));
+  const byNumber = new Map(logs.map((log) => [log.number, log]));
+  const text = (value) => String(value ?? '').trim();
+  for (const row of outputs.LOGDATA ?? []) {
+    const number = Number(text(row.MSGNUMBER));
+    const log = byNumber.get(text(row.LOGNUMBER));
+    if (log === undefined || !(number > 0)) continue;
+    const variables = [row.MESSAGE_V1, row.MESSAGE_V2, row.MESSAGE_V3, row.MESSAGE_V4].map(text);
+    const words = String(row.MESSAGE ?? '').trimEnd();
+    log.messages.push({
+      number,
+      type: text(row.TYPE),
+      message: \`\${text(row.ID)}/\${text(row.NUMBER)}\`,
+      text: words,
+      ...(words === '' ? { variables } : {}),
+    });
+  }
+  const answer = outputs.RETURN ?? {};
+  const refused = 'EA'.includes(text(answer.TYPE)) && text(answer.TYPE) !== '' ? \`\${DETAIL} refused: \${text(answer.ID)}/\${text(answer.NUMBER)} \${text(answer.MESSAGE)}\` : undefined;
+  return inOrder(logs, refused);
 }
 
 /** The logs found, and each log asked for by its number that was not, as missing. */
@@ -33011,6 +33355,7 @@ function answered(logs, refused, helper, route, incomplete) {
 const read = await sqlRows(\`SELECT \${COLUMNS} FROM balhdr WHERE \${conditionParts().join(' ')}\`, Math.max(numbers.length, 1), 0, 'the log headers (BALHDR)');
 const className = helperName('RAL');
 if (read.refused !== undefined) {
+  if (!temporary.allowed) throw lacking('the log headers (BALHDR)', ['the SQL read (HandlerGetData: start the server with --enable-data-tools)', HELPER_WAY]);
   const { result, helper } = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads application logs', (output) => readOutput(output, undefined));
   return answered(result.logs.filter(wanted), result.refused, helper, 'helper-class');
 }
@@ -33018,6 +33363,11 @@ const listed = read.rows
   .map((row) => logOf(cell(row, 'LOGNUMBER'), cell(row, 'OBJECT'), cell(row, 'SUBOBJECT'), cell(row, 'EXTNUMBER'), cell(row, 'ALDATE'), cell(row, 'ALTIME'), cell(row, 'ALUSER'), cell(row, 'ALTCODE'), cell(row, 'ALPROG'), cell(row, 'MSG_CNT_AL')))
   .filter(wanted);
 if (listed.length === 0) return answered([], undefined, {}, 'sql', read.incomplete);
+if (callable(DETAIL)) {
+  const { logs, refused } = await messagesByRfc(listed);
+  return answered(logs, refused, {}, 'sql+rfc', read.incomplete);
+}
+if (!temporary.allowed) throw lacking('the messages of the logs', [\`\${DETAIL} over RFC (an RFC destination whose allow list holds it)\`, HELPER_WAY]);
 const { result, helper } = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads application logs', (output) => readOutput(output, listed));
 return answered(result.logs, result.refused, helper, 'sql+helper-class', read.incomplete);
 `,
@@ -33028,18 +33378,15 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
     name: 'read-class-enhancement',
     code: `/**
  * @script read-class-enhancement
- * @description Reads the code of class enhancements — every include of each:
- * E, EIMP and each EMnnn — via a temporary helper class, by enhancement or by
- * the class they enhance; stores each include in a session resource, returns
- * the index.
+ * @description Reads the code of class enhancements, which ADT does not serve — every
+ * include of each: E, EIMP and each EMnnn — by enhancement or by the class
+ * they enhance; stores each include in a session resource, returns the index.
  * @input {
  *   "type": "object",
- *   "description": "Reads the code of class enhancements — which no tool reads — through a temporary helper class: creates it, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served, else inside the helper class. The worked example of the helper-class workaround.",
+ *   "description": "Reads the code of class enhancements — which ADT does not serve — through a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): creates it in the package and under the name the server gives, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served, else inside the helper class. The worked example of the helper-class workaround.",
  *   "properties": {
  *     "enhancement": {"type": "string", "description": "With enhancement: the class enhancement's name (an enhancement implementation of a class); all its includes are read."},
- *     "class": {"type": "string", "description": "With class: the enhanced class; each of its active class enhancements is found and all its includes read."},
- *     "package": {"type": "string", "description": "The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package)."},
- *     "transport": {"type": "string", "description": "The transport request for a package that is not local."}
+ *     "class": {"type": "string", "description": "With class: the enhanced class; each of its active class enhancements is found and all its includes read."}
  *   },
  *   "anyOf": [{"required": ["enhancement"]}, {"required": ["class"]}]
  * }
@@ -33065,12 +33412,12 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "enhancements"]
  * }
- * @calls HandlerCreate CLASS
- * @calls HandlerLock CLASS
- * @calls HandlerUpdate CLASS
- * @calls HandlerActivate CLASS
- * @calls HandlerProfileRun CLASS
- * @calls HandlerDelete CLASS
+ * @calls [HandlerCreate]
+ * @calls [HandlerLock]
+ * @calls [HandlerUpdate]
+ * @calls [HandlerActivate]
+ * @calls [HandlerProfileRun]
+ * @calls [HandlerDelete]
  * @calls [HandlerGetData]
  * @calls WriteResource
  * @kind onprem
@@ -33203,8 +33550,23 @@ if (given !== undefined && !plainName(given)) {
 if (enhanced !== undefined && !plainName(enhanced)) {
   throw new Error('class must be the name of a class: letters, digits, _ and /');
 }
-const pkg = String(args.package ?? '$TMP').toUpperCase();
-const transport = args.transport === undefined ? {} : { transport_request: String(args.transport).toUpperCase() };
+/**
+ * Where and under which name a temporary helper class may be created: the
+ * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
+ * tells it. Without the permission no class is created.
+ */
+const temporary = mcp.temporaryObjects;
+
+/** The way through a temporary helper class, as a lacking read names it. */
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+
+/** Whether \`module\` can be called here: an RFC destination whose allow list holds it. */
+const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
+
+/** The error of a read with no way here: what it needs, and each way it could take. */
+function lacking(need, ways) {
+  return new Error(\`\${need}: this read needs \${ways.join(', or ')}; none is there, so nothing was read and nothing was created\`);
+}
 
 function textOf(answer) {
   return answer.content
@@ -33308,7 +33670,7 @@ async function enhancementsBySql() {
 // A name that says what it is, unlikely to meet another's: 8 hex digits.
 let suffix = '';
 for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
-const className = \`ZCL_TMP_RCE_\${suffix}\`;
+const className = \`\${temporary.prefix}RCE_\${suffix}\`;
 const lower = className.toLowerCase();
 
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
@@ -33415,6 +33777,7 @@ if (found !== undefined && found.names.length === 0) {
 }
 const names = given !== undefined ? [given] : found?.names;
 
+if (!temporary.allowed) throw lacking('the code of a class enhancement (READ REPORT of its includes)', [HELPER_WAY]);
 let created = false;
 let failure;
 let read;
@@ -33423,9 +33786,8 @@ try {
   await call('HandlerCreate', {
     object_type: 'CLASS',
     class_name: className,
-    package_name: pkg,
+    package_name: temporary.package,
     description: 'Temporary: reads class enhancements',
-    ...transport,
   });
   created = true;
   const locked = await call('HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className });
@@ -33435,7 +33797,6 @@ try {
     class_name: className,
     source_code: classSource(names),
     lock_handle: lockHandle,
-    ...transport,
   });
   await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
   lockHandle = undefined;
@@ -33462,7 +33823,7 @@ if (lockHandle !== undefined) {
 let deleteFailure;
 if (created) {
   try {
-    await call('HandlerDelete', { object_type: 'CLASS', class_name: className, ...transport });
+    await call('HandlerDelete', { object_type: 'CLASS', class_name: className });
   } catch (error) {
     deleteFailure = error;
   }
@@ -33489,17 +33850,15 @@ return stored({
     name: 'read-documentation',
     code: `/**
  * @script read-documentation
- * @description Reads object documentation and message long texts (SE61); stores
- * each in a session resource, returns the index and counts.
+ * @description Reads object documentation and message long texts (SE61), which ADT does
+ * not serve; stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which no tool reads: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",
+ *   "description": "Reads object documentation and message long texts (SE61 documents: a data element's, a function module's, a class's, a message's long text, …), which ADT does not serve: each document's newest active version, line by line in SAP's ITF. With the SQL read served it reads the document tables (DOKHL, DOKTL) and creates nothing; else it calls DOCU_GET for each document inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.",
  *   "properties": {
  *     "documents": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "object": {"type": "string"}, "language": {"type": "string"}, "type": {"enum": ["E", "T"]}}, "required": ["id", "object"]}, "description": "The documents, each { id, object, language?, type? }: id the document class (DE data element, FU function module, CL class, NA message long text, …), object its name as SE61 keeps it, language a one-letter SAP language key (else the top-level language), type E or T (without it: where SQL is read, the newest active version of either, E before T in the same version; in the helper class E, as DOCU_GET reads by default, so a document with a T version only is found by SQL alone)."},
  *     "messages": {"type": "array", "items": {"type": "object", "properties": {"class": {"type": "string"}, "number": {"type": ["integer", "string"]}, "language": {"type": "string"}}, "required": ["class", "number"]}, "description": "Message long texts, each { class, number, language? }: the message class and the message number; read as the document NA <class><number>."},
- *     "language": {"type": "string", "description": "The one-letter SAP language key of every document that names none."},
- *     "package": {"type": "string", "description": "The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package)."},
- *     "transport": {"type": "string", "description": "The transport request for a package that is not local."}
+ *     "language": {"type": "string", "description": "The one-letter SAP language key of every document that names none."}
  *   },
  *   "anyOf": [{"required": ["documents"]}, {"required": ["messages"]}]
  * }
@@ -33521,12 +33880,12 @@ return stored({
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
- * @calls HandlerCreate CLASS
- * @calls HandlerLock CLASS
- * @calls HandlerUpdate CLASS
- * @calls HandlerActivate CLASS
- * @calls HandlerProfileRun CLASS
- * @calls HandlerDelete CLASS
+ * @calls [HandlerCreate]
+ * @calls [HandlerLock]
+ * @calls [HandlerUpdate]
+ * @calls [HandlerActivate]
+ * @calls [HandlerProfileRun]
+ * @calls [HandlerDelete]
  * @calls [HandlerGetData]
  * @calls WriteResource
  * @kind onprem
@@ -33690,8 +34049,23 @@ for (const [at, each] of (args.messages ?? []).entries()) {
 }
 if (asked.length === 0) throw new Error('give documents or messages, at least one');
 
-const pkg = String(args.package ?? '$TMP').toUpperCase();
-const transport = args.transport === undefined ? {} : { transport_request: String(args.transport).toUpperCase() };
+/**
+ * Where and under which name a temporary helper class may be created: the
+ * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
+ * tells it. Without the permission no class is created.
+ */
+const temporary = mcp.temporaryObjects;
+
+/** The way through a temporary helper class, as a lacking read names it. */
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+
+/** Whether \`module\` can be called here: an RFC destination whose allow list holds it. */
+const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
+
+/** The error of a read with no way here: what it needs, and each way it could take. */
+function lacking(need, ways) {
+  return new Error(\`\${need}: this read needs \${ways.join(', or ')}; none is there, so nothing was read and nothing was created\`);
+}
 const parallel = mcp.parallelCalls;
 
 // ---- calls -----------------------------------------------------------------
@@ -33775,7 +34149,7 @@ function cell(row, name) {
 function helperName(kind) {
   let suffix = '';
   for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
-  return \`ZCL_TMP_\${kind}_\${suffix}\`;
+  return \`\${temporary.prefix}\${kind}_\${suffix}\`;
 }
 
 /**
@@ -33788,16 +34162,17 @@ function helperName(kind) {
  * whether the class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
+  if (!temporary.allowed) throw lacking(SCRIPT, [HELPER_WAY]);
   let created = false;
   let failure;
   let result;
   let lockHandle;
   try {
-    await call('HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: pkg, description, ...transport });
+    await call('HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: temporary.package, description });
     created = true;
     const locked = await call('HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className });
     lockHandle = locked.lock_handle;
-    await call('HandlerUpdate', { object_type: 'CLASS', class_name: className, source_code: source, lock_handle: lockHandle, ...transport });
+    await call('HandlerUpdate', { object_type: 'CLASS', class_name: className, source_code: source, lock_handle: lockHandle });
     await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
     lockHandle = undefined;
     await call('HandlerActivate', { object_type: 'CLASS', object_name: className });
@@ -33818,7 +34193,7 @@ async function inHelperClass(className, source, description, read) {
   let deleteFailure;
   if (created) {
     try {
-      await call('HandlerDelete', { object_type: 'CLASS', class_name: className, ...transport });
+      await call('HandlerDelete', { object_type: 'CLASS', class_name: className });
     } catch (error) {
       deleteFailure = error;
     }
@@ -34007,6 +34382,7 @@ function readOutput(output) {
 
 const read = await bySql();
 if (read !== undefined) return stored(read);
+if (!temporary.allowed) throw lacking('the documents', ['the SQL read (HandlerGetData: start the server with --enable-data-tools)', HELPER_WAY]);
 const className = helperName('RDO');
 const { result: documents, helper } = await inHelperClass(className, helperSource(className), 'Temporary: reads documentation', readOutput);
 return stored({ documents, route: 'helper-class', ...helper });
@@ -34018,17 +34394,15 @@ return stored({ documents, route: 'helper-class', ...helper });
     name: 'read-field-catalog',
     code: `/**
  * @script read-field-catalog
- * @description Reads the field catalog of tables, structures and views
- * (offsets, domains, labels, fixed values); stores each in a session resource,
- * returns the index.
+ * @description Reads the field catalog ADT leaves out of a field list — offsets, domains,
+ * labels, fixed values — of tables, structures and views; stores each in a
+ * session resource, returns the index.
  * @input {
  *   "type": "object",
- *   "description": "Reads the field catalog of tables, structures and database views: each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values — what the resolved field list of HandlerGet (part fields) does not state — added to that list. The field list comes from HandlerGet (part fields) where it is served, read for every object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE (it writes nothing), called inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",
+ *   "description": "Reads the field catalog of tables, structures and database views: each field's offset, domain, check table, internal type and lengths, conversion exit, labels and fixed values — what the resolved field list of HandlerGet (part fields) does not state — added to that list. The field list comes from HandlerGet (part fields) where it is served, read for every object side by side; the rest from DDIF_FIELDINFO_GET with DO_NOT_WRITE (it writes nothing), called inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.",
  *   "properties": {
  *     "objects": {"type": "array", "items": {"type": "string"}, "description": "The tables, structures or database views."},
- *     "language": {"type": "string", "description": "The one-letter SAP language key of the labels and fixed value texts (default the logon language)."},
- *     "package": {"type": "string", "description": "The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package)."},
- *     "transport": {"type": "string", "description": "The transport request for a package that is not local."}
+ *     "language": {"type": "string", "description": "The one-letter SAP language key of the labels and fixed value texts (default the logon language)."}
  *   },
  *   "required": ["objects"]
  * }
@@ -34048,12 +34422,12 @@ return stored({ documents, route: 'helper-class', ...helper });
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored", "class_name", "deleted"]
  * }
- * @calls HandlerCreate CLASS
- * @calls HandlerLock CLASS
- * @calls HandlerUpdate CLASS
- * @calls HandlerActivate CLASS
- * @calls HandlerProfileRun CLASS
- * @calls HandlerDelete CLASS
+ * @calls [HandlerCreate]
+ * @calls [HandlerLock]
+ * @calls [HandlerUpdate]
+ * @calls [HandlerActivate]
+ * @calls [HandlerProfileRun]
+ * @calls [HandlerDelete]
  * @calls [HandlerGet]
  * @calls WriteResource
  * @kind onprem
@@ -34191,8 +34565,23 @@ if (args.language !== undefined) {
   if (language.length !== 1 || language === "'" || language < ' ') throw new Error('language must be a one-letter SAP language key (E, D, …)');
 }
 
-const pkg = String(args.package ?? '$TMP').toUpperCase();
-const transport = args.transport === undefined ? {} : { transport_request: String(args.transport).toUpperCase() };
+/**
+ * Where and under which name a temporary helper class may be created: the
+ * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
+ * tells it. Without the permission no class is created.
+ */
+const temporary = mcp.temporaryObjects;
+
+/** The way through a temporary helper class, as a lacking read names it. */
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+
+/** Whether \`module\` can be called here: an RFC destination whose allow list holds it. */
+const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
+
+/** The error of a read with no way here: what it needs, and each way it could take. */
+function lacking(need, ways) {
+  return new Error(\`\${need}: this read needs \${ways.join(', or ')}; none is there, so nothing was read and nothing was created\`);
+}
 const parallel = mcp.parallelCalls;
 
 // ---- calls -----------------------------------------------------------------
@@ -34223,7 +34612,7 @@ async function call(tool, input, key) {
 function helperName(kind) {
   let suffix = '';
   for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
-  return \`ZCL_TMP_\${kind}_\${suffix}\`;
+  return \`\${temporary.prefix}\${kind}_\${suffix}\`;
 }
 
 /**
@@ -34236,16 +34625,17 @@ function helperName(kind) {
  * whether the class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
+  if (!temporary.allowed) throw lacking(SCRIPT, [HELPER_WAY]);
   let created = false;
   let failure;
   let result;
   let lockHandle;
   try {
-    await call('HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: pkg, description, ...transport });
+    await call('HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: temporary.package, description });
     created = true;
     const locked = await call('HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className });
     lockHandle = locked.lock_handle;
-    await call('HandlerUpdate', { object_type: 'CLASS', class_name: className, source_code: source, lock_handle: lockHandle, ...transport });
+    await call('HandlerUpdate', { object_type: 'CLASS', class_name: className, source_code: source, lock_handle: lockHandle });
     await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
     lockHandle = undefined;
     await call('HandlerActivate', { object_type: 'CLASS', object_name: className });
@@ -34266,7 +34656,7 @@ async function inHelperClass(className, source, description, read) {
   let deleteFailure;
   if (created) {
     try {
-      await call('HandlerDelete', { object_type: 'CLASS', class_name: className, ...transport });
+      await call('HandlerDelete', { object_type: 'CLASS', class_name: className });
     } catch (error) {
       deleteFailure = error;
     }
@@ -34529,6 +34919,7 @@ function objectOf(name, { list, failed }, catalog) {
   return answer;
 }
 
+if (!temporary.allowed) throw lacking('the field catalog (DDIF_FIELDINFO_GET)', [HELPER_WAY]);
 const className = helperName('RFD');
 const [lists, { result: catalogs, helper }] = await Promise.all([
   fieldLists(),
@@ -34546,26 +34937,24 @@ return stored({
     name: 'read-job-logs',
     code: `/**
  * @script read-job-logs
- * @description Reads background jobs (SM37) with their logs; stores each in a
- * session resource, returns the index and counts.
+ * @description Reads background jobs (SM37) with their logs, which ADT does not serve;
+ * stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads background jobs (SM37) and their job logs, which no tool reads: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself.",
+ *   "description": "Reads background jobs (SM37) and their job logs, which ADT does not serve: the jobs from the job table TBTCO, by name (a * pattern), start date, user and status, or as named; then each job's log lines with BP_JOBLOG_READ, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows BAPI_XBP_JOB_JOBLOG_READ, each log is read with it directly, no class created. The job list is read with the SQL read where the server serves it (no class is created when no job matches), else by the helper class itself.",
  *   "properties": {
  *     "jobs": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "count": {"type": "string"}}, "required": ["name", "count"]}, "description": "The jobs, each { name, count }: the job name and its job count, as SM37 shows them."},
  *     "name": {"type": "string", "description": "A job name, or a pattern with * for any characters (_ and % in it are themselves); every run of the matching jobs is read."},
  *     "from": {"type": "string", "description": "The earliest start date, YYYY-MM-DD."},
  *     "to": {"type": "string", "description": "The latest start date, YYYY-MM-DD."},
  *     "user": {"type": "string", "description": "The user who scheduled the job."},
- *     "status": {"type": "string", "description": "The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA)."},
- *     "package": {"type": "string", "description": "The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package)."},
- *     "transport": {"type": "string", "description": "The transport request for a package that is not local."}
+ *     "status": {"type": "string", "description": "The job status letters to keep: P scheduled, S released, Y ready, R active, F finished, A cancelled (for example FA)."}
  *   },
  *   "anyOf": [{"required": ["jobs"]}, {"required": ["name"]}]
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; a job asked for in jobs that was not found is { name, count, missing }; route is sql (no job found), sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { jobs: [{ name, count, status, started?, ended?, user, client, log: [{ time, type, message, text }] or missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the jobs found, each with its log lines (time YYYY-MM-DD HH:MM:SS, the message type, the message as ID/number, its text), or why its log was not read; a job asked for in jobs that was not found is { name, count, missing }; route is sql (no job found), sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each job with its log a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -34581,14 +34970,15 @@ return stored({
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
- * @calls HandlerCreate CLASS
- * @calls HandlerLock CLASS
- * @calls HandlerUpdate CLASS
- * @calls HandlerActivate CLASS
- * @calls HandlerProfileRun CLASS
- * @calls HandlerDelete CLASS
+ * @calls [HandlerCreate]
+ * @calls [HandlerLock]
+ * @calls [HandlerUpdate]
+ * @calls [HandlerActivate]
+ * @calls [HandlerProfileRun]
+ * @calls [HandlerDelete]
  * @calls [HandlerGetData]
  * @calls WriteResource
+ * @rfc [BAPI_XBP_JOB_JOBLOG_READ]
  * @kind onprem
  * @set compact
  * @group workaround
@@ -34741,8 +35131,23 @@ for (const status of statuses) {
   if (!'PSYRFAZ'.includes(status)) throw new Error('status holds job status letters: P, S, Y, R, F, A, Z');
 }
 
-const pkg = String(args.package ?? '$TMP').toUpperCase();
-const transport = args.transport === undefined ? {} : { transport_request: String(args.transport).toUpperCase() };
+/**
+ * Where and under which name a temporary helper class may be created: the
+ * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
+ * tells it. Without the permission no class is created.
+ */
+const temporary = mcp.temporaryObjects;
+
+/** The way through a temporary helper class, as a lacking read names it. */
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+
+/** Whether \`module\` can be called here: an RFC destination whose allow list holds it. */
+const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
+
+/** The error of a read with no way here: what it needs, and each way it could take. */
+function lacking(need, ways) {
+  return new Error(\`\${need}: this read needs \${ways.join(', or ')}; none is there, so nothing was read and nothing was created\`);
+}
 
 // ---- calls -----------------------------------------------------------------
 
@@ -34825,7 +35230,7 @@ function cell(row, name) {
 function helperName(kind) {
   let suffix = '';
   for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
-  return \`ZCL_TMP_\${kind}_\${suffix}\`;
+  return \`\${temporary.prefix}\${kind}_\${suffix}\`;
 }
 
 /**
@@ -34838,16 +35243,17 @@ function helperName(kind) {
  * whether the class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
+  if (!temporary.allowed) throw lacking(SCRIPT, [HELPER_WAY]);
   let created = false;
   let failure;
   let result;
   let lockHandle;
   try {
-    await call('HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: pkg, description, ...transport });
+    await call('HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: temporary.package, description });
     created = true;
     const locked = await call('HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className });
     lockHandle = locked.lock_handle;
-    await call('HandlerUpdate', { object_type: 'CLASS', class_name: className, source_code: source, lock_handle: lockHandle, ...transport });
+    await call('HandlerUpdate', { object_type: 'CLASS', class_name: className, source_code: source, lock_handle: lockHandle });
     await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
     lockHandle = undefined;
     await call('HandlerActivate', { object_type: 'CLASS', object_name: className });
@@ -34868,7 +35274,7 @@ async function inHelperClass(className, source, description, read) {
   let deleteFailure;
   if (created) {
     try {
-      await call('HandlerDelete', { object_type: 'CLASS', class_name: className, ...transport });
+      await call('HandlerDelete', { object_type: 'CLASS', class_name: className });
     } catch (error) {
       deleteFailure = error;
     }
@@ -35070,6 +35476,38 @@ function readOutput(output, listed) {
   return jobs;
 }
 
+/** The module that reads a job's log over RFC where allowed. */
+const JOBLOG = 'BAPI_XBP_JOB_JOBLOG_READ';
+
+/** The user the module records for its calls (XBP's external user, CHAR 16). */
+const EXTERNAL_USER = 'MCP-ABAP-ADT';
+
+/**
+ * The jobs \`listed\`, each with its log read by the module over the run's RFC
+ * conversation, one call a job in turn; a job whose log it refuses is
+ * missing with the module's words.
+ */
+async function jobsByRfc(listed) {
+  const plain = (value) => String(value ?? '').trim();
+  const jobs = [];
+  for (const job of listed) {
+    const outputs = await mcp.rfcCall(JOBLOG, { JOBNAME: job.name, JOBCOUNT: job.count, EXTERNAL_USER_NAME: EXTERNAL_USER, PROT_NEW: 'X' });
+    const answer = outputs.RETURN ?? {};
+    if ('EA'.includes(plain(answer.TYPE)) && plain(answer.TYPE) !== '') {
+      jobs.push({ ...job.answer, missing: \`\${JOBLOG} refused: \${plain(answer.ID)}/\${plain(answer.NUMBER)} \${plain(answer.MESSAGE)}\` });
+      continue;
+    }
+    const log = (outputs.JOB_PROTOCOL_NEW ?? []).map((entry) => ({
+      time: momentOf(entry.ENTERDATE, entry.ENTERTIME) ?? '',
+      type: plain(entry.MSGTYPE),
+      message: \`\${plain(entry.MSGID)}/\${plain(entry.MSGNO)}\`,
+      text: String(entry.TEXT ?? '').trimEnd(),
+    }));
+    jobs.push({ ...job.answer, log });
+  }
+  return jobs;
+}
+
 /** Whether a job's name matches the pattern, the same way on every route. */
 function wanted(job) {
   return pattern === undefined || matches(pattern, job.name);
@@ -35087,6 +35525,7 @@ function withMissing(jobs, incomplete) {
 const read = await sqlRows(\`SELECT \${COLUMNS} FROM tbtco WHERE \${conditionParts().join(' ')}\`, Math.max(named.length, 1), 0, 'the jobs (TBTCO)');
 const className = helperName('RJL');
 if (read.refused !== undefined) {
+  if (!temporary.allowed) throw lacking('the jobs (TBTCO)', ['the SQL read (HandlerGetData: start the server with --enable-data-tools)', HELPER_WAY]);
   const { result: jobs, helper } = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads job logs', (output) => readOutput(output, undefined));
   return stored({ jobs: withMissing(jobs.filter(wanted)), route: 'helper-class', ...helper });
 }
@@ -35098,6 +35537,8 @@ const listed = read.rows
   })
   .filter((job) => wanted(job.answer));
 if (listed.length === 0) return stored({ jobs: withMissing([], read.incomplete), route: 'sql', ...short });
+if (callable(JOBLOG)) return stored({ jobs: withMissing(await jobsByRfc(listed), read.incomplete), route: 'sql+rfc', ...short });
+if (!temporary.allowed) throw lacking('the job logs', [\`\${JOBLOG} over RFC (an RFC destination whose allow list holds it)\`, HELPER_WAY]);
 const { result: jobs, helper } = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads job logs', (output) => readOutput(output, listed));
 return stored({ jobs: withMissing(jobs, read.incomplete), route: 'sql+helper-class', ...short, ...helper });
 `,
@@ -35108,21 +35549,19 @@ return stored({ jobs: withMissing(jobs, read.incomplete), route: 'sql+helper-cla
     name: 'read-sapscript-texts',
     code: `/**
  * @script read-sapscript-texts
- * @description Reads SAPscript texts with headers and lines; stores each in a
- * session resource, returns the index and counts.
+ * @description Reads SAPscript texts, which ADT does not serve, with headers and lines;
+ * stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which no tool reads: each text's header and lines with READ_TEXT, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself.",
+ *   "description": "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve: each text's header and lines with READ_TEXT, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows RFC_READ_TEXT, the lines are read with it directly, no class created (no title or change then). A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself.",
  *   "properties": {
- *     "texts": {"type": "array", "items": {"type": "object", "properties": {"object": {"type": "string"}, "name": {"type": "string"}, "id": {"type": "string"}, "language": {"type": "string"}}, "required": ["object", "name", "id"]}, "description": "The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language)."},
- *     "package": {"type": "string", "description": "The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package)."},
- *     "transport": {"type": "string", "description": "The transport request for a package that is not local."}
+ *     "texts": {"type": "array", "items": {"type": "object", "properties": {"object": {"type": "string"}, "name": {"type": "string"}, "id": {"type": "string"}, "language": {"type": "string"}}, "required": ["object", "name", "id"]}, "description": "The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language)."}
  *   },
  *   "required": ["texts"]
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read (no such text, or none among the headers served); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read (no such text, or none among the headers served); route is rfc, sql, sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -35138,14 +35577,15 @@ return stored({ jobs: withMissing(jobs, read.incomplete), route: 'sql+helper-cla
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
- * @calls HandlerCreate CLASS
- * @calls HandlerLock CLASS
- * @calls HandlerUpdate CLASS
- * @calls HandlerActivate CLASS
- * @calls HandlerProfileRun CLASS
- * @calls HandlerDelete CLASS
+ * @calls [HandlerCreate]
+ * @calls [HandlerLock]
+ * @calls [HandlerUpdate]
+ * @calls [HandlerActivate]
+ * @calls [HandlerProfileRun]
+ * @calls [HandlerDelete]
  * @calls [HandlerGetData]
  * @calls WriteResource
+ * @rfc [RFC_READ_TEXT]
  * @kind onprem
  * @set compact
  * @group workaround
@@ -35287,8 +35727,23 @@ if (keys.length === 0) throw new Error('texts must name a text, at least one');
 /** Whether every text is named by its full key: then no header is looked up. */
 const exact = keys.every((key) => key.language !== undefined && !key.name.includes('*'));
 
-const pkg = String(args.package ?? '$TMP').toUpperCase();
-const transport = args.transport === undefined ? {} : { transport_request: String(args.transport).toUpperCase() };
+/**
+ * Where and under which name a temporary helper class may be created: the
+ * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
+ * tells it. Without the permission no class is created.
+ */
+const temporary = mcp.temporaryObjects;
+
+/** The way through a temporary helper class, as a lacking read names it. */
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+
+/** Whether \`module\` can be called here: an RFC destination whose allow list holds it. */
+const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
+
+/** The error of a read with no way here: what it needs, and each way it could take. */
+function lacking(need, ways) {
+  return new Error(\`\${need}: this read needs \${ways.join(', or ')}; none is there, so nothing was read and nothing was created\`);
+}
 
 // ---- calls -----------------------------------------------------------------
 
@@ -35371,7 +35826,7 @@ function cell(row, name) {
 function helperName(kind) {
   let suffix = '';
   for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
-  return \`ZCL_TMP_\${kind}_\${suffix}\`;
+  return \`\${temporary.prefix}\${kind}_\${suffix}\`;
 }
 
 /**
@@ -35384,16 +35839,17 @@ function helperName(kind) {
  * whether the class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
+  if (!temporary.allowed) throw lacking(SCRIPT, [HELPER_WAY]);
   let created = false;
   let failure;
   let result;
   let lockHandle;
   try {
-    await call('HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: pkg, description, ...transport });
+    await call('HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: temporary.package, description });
     created = true;
     const locked = await call('HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className });
     lockHandle = locked.lock_handle;
-    await call('HandlerUpdate', { object_type: 'CLASS', class_name: className, source_code: source, lock_handle: lockHandle, ...transport });
+    await call('HandlerUpdate', { object_type: 'CLASS', class_name: className, source_code: source, lock_handle: lockHandle });
     await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
     lockHandle = undefined;
     await call('HandlerActivate', { object_type: 'CLASS', object_name: className });
@@ -35414,7 +35870,7 @@ async function inHelperClass(className, source, description, read) {
   let deleteFailure;
   if (created) {
     try {
-      await call('HandlerDelete', { object_type: 'CLASS', class_name: className, ...transport });
+      await call('HandlerDelete', { object_type: 'CLASS', class_name: className });
     } catch (error) {
       deleteFailure = error;
     }
@@ -35592,6 +36048,33 @@ function readOutput(output) {
   });
 }
 
+/** The module that reads texts over RFC where allowed: lines only, no header. */
+const READER = 'RFC_READ_TEXT';
+
+/**
+ * The texts \`listed\`, each with its lines, read with one call of the module
+ * over the run's RFC conversation; a text it answers no line of is missing,
+ * with the module's message where it sent one.
+ */
+async function textsByRfc(listed) {
+  const outputs = await mcp.rfcCall(READER, {
+    TEXT_LINES: listed.map((text) => ({ TDOBJECT: text.object, TDNAME: text.name, TDID: text.id, TDSPRAS: text.language })),
+  });
+  const plain = (value) => String(value ?? '').trim();
+  return listed.map((text) => {
+    // The module's messages about this text: those naming it in PARAMETER, and those naming none.
+    const words = (outputs.MESSAGES ?? [])
+      .filter((message) => plain(message.PARAMETER) === '' || String(message.PARAMETER ?? '').trimEnd() === text.name)
+      .map((message) => plain(message.MESSAGE))
+      .filter((message) => message !== '');
+    const lines = (outputs.TEXT_LINES ?? [])
+      .filter((line) => plain(line.TDOBJECT) === text.object && String(line.TDNAME ?? '').trimEnd() === text.name && plain(line.TDID) === text.id && plain(line.TDSPRAS) === text.language)
+      .sort((first, second) => Number(plain(first.COUNTER)) - Number(plain(second.COUNTER)));
+    if (lines.length === 0) return { ...text, missing: words.length === 0 ? \`\${READER} answered no line of it\` : \`\${READER} answered no line of it: \${words.join('; ')}\` };
+    return { ...text, lines: lines.map((line) => itfLine(plain(line.TDFORMAT), String(line.TDLINE ?? ''))) };
+  });
+}
+
 /** The texts found, and each text asked for by its full key that was not found, as missing. */
 function withMissing(texts, incomplete) {
   const absent = keys
@@ -35601,7 +36084,9 @@ function withMissing(texts, incomplete) {
   return [...texts, ...absent];
 }
 
+if (exact && callable(READER)) return stored({ texts: await textsByRfc(keys), route: 'rfc' });
 if (exact) {
+  if (!temporary.allowed) throw lacking('the texts', [\`\${READER} over RFC (an RFC destination whose allow list holds it)\`, HELPER_WAY]);
   const className = helperName('RST');
   const { result: texts, helper } = await inHelperClass(className, helperSource(className, keys), 'Temporary: reads SAPscript texts', readOutput);
   return stored({ texts, route: 'helper-class', ...helper });
@@ -35609,6 +36094,7 @@ if (exact) {
 const read = await sqlRows(\`SELECT tdobject, tdname, tdid, tdspras FROM stxh WHERE \${conditionParts().join(' ')}\`, keys.length, 0, 'the text headers (STXH)');
 const className = helperName('RST');
 if (read.refused !== undefined) {
+  if (!temporary.allowed) throw lacking('the text headers (STXH)', ['the SQL read (HandlerGetData: start the server with --enable-data-tools)', HELPER_WAY]);
   const { result: texts, helper } = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads SAPscript texts', readOutput);
   return stored({ texts: withMissing(texts.filter(wanted)), route: 'helper-class', ...helper });
 }
@@ -35617,6 +36103,8 @@ const listed = read.rows
   .map((row) => ({ object: cell(row, 'TDOBJECT'), name: cell(row, 'TDNAME'), id: cell(row, 'TDID'), language: cell(row, 'TDSPRAS') }))
   .filter(wanted);
 if (listed.length === 0) return stored({ texts: withMissing([], read.incomplete), route: 'sql', ...short });
+if (callable(READER)) return stored({ texts: withMissing(await textsByRfc(listed), read.incomplete), route: 'sql+rfc', ...short });
+if (!temporary.allowed) throw lacking('the texts', [\`\${READER} over RFC (an RFC destination whose allow list holds it)\`, HELPER_WAY]);
 const { result: texts, helper } = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads SAPscript texts', readOutput);
 return stored({ texts: withMissing(texts, read.incomplete), route: 'sql+helper-class', ...short, ...helper });
 `,
@@ -35627,15 +36115,13 @@ return stored({ texts: withMissing(texts, read.incomplete), route: 'sql+helper-c
     name: 'read-transport-keys',
     code: `/**
  * @script read-transport-keys
- * @description Reads the table keys (E071K) of transport requests and tasks;
- * stores them in session resources, returns the index and counts.
+ * @description Reads the table keys (E071K) of transport requests and tasks, which ADT
+ * does not serve; stores them in session resources, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which no tool reads — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed.",
+ *   "description": "Reads the table keys of transport requests (E071K: which entries of a table, a view or a customizing object a request carries), which ADT does not serve — the transport tools name such an entry, never its keys. A request is read with its tasks. With the SQL read served it reads the request tables (E070, E071K) and creates nothing; else the same SELECT runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed.",
  *   "properties": {
- *     "requests": {"type": "array", "items": {"type": "string"}, "description": "The transport requests or tasks."},
- *     "package": {"type": "string", "description": "The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package)."},
- *     "transport": {"type": "string", "description": "The transport request for a package that is not local."}
+ *     "requests": {"type": "array", "items": {"type": "string"}, "description": "The transport requests or tasks."}
  *   },
  *   "required": ["requests"]
  * }
@@ -35657,12 +36143,12 @@ return stored({ texts: withMissing(texts, read.incomplete), route: 'sql+helper-c
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
- * @calls HandlerCreate CLASS
- * @calls HandlerLock CLASS
- * @calls HandlerUpdate CLASS
- * @calls HandlerActivate CLASS
- * @calls HandlerProfileRun CLASS
- * @calls HandlerDelete CLASS
+ * @calls [HandlerCreate]
+ * @calls [HandlerLock]
+ * @calls [HandlerUpdate]
+ * @calls [HandlerActivate]
+ * @calls [HandlerProfileRun]
+ * @calls [HandlerDelete]
  * @calls [HandlerGetData]
  * @calls WriteResource
  * @kind onprem
@@ -35793,8 +36279,23 @@ for (const [at, each] of (args.requests ?? []).entries()) {
 }
 if (requests.length === 0) throw new Error('requests must name a transport request or task, at least one');
 
-const pkg = String(args.package ?? '$TMP').toUpperCase();
-const transport = args.transport === undefined ? {} : { transport_request: String(args.transport).toUpperCase() };
+/**
+ * Where and under which name a temporary helper class may be created: the
+ * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
+ * tells it. Without the permission no class is created.
+ */
+const temporary = mcp.temporaryObjects;
+
+/** The way through a temporary helper class, as a lacking read names it. */
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+
+/** Whether \`module\` can be called here: an RFC destination whose allow list holds it. */
+const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
+
+/** The error of a read with no way here: what it needs, and each way it could take. */
+function lacking(need, ways) {
+  return new Error(\`\${need}: this read needs \${ways.join(', or ')}; none is there, so nothing was read and nothing was created\`);
+}
 const parallel = mcp.parallelCalls;
 
 // ---- calls -----------------------------------------------------------------
@@ -35878,7 +36379,7 @@ function cell(row, name) {
 function helperName(kind) {
   let suffix = '';
   for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
-  return \`ZCL_TMP_\${kind}_\${suffix}\`;
+  return \`\${temporary.prefix}\${kind}_\${suffix}\`;
 }
 
 /**
@@ -35891,16 +36392,17 @@ function helperName(kind) {
  * whether the class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
+  if (!temporary.allowed) throw lacking(SCRIPT, [HELPER_WAY]);
   let created = false;
   let failure;
   let result;
   let lockHandle;
   try {
-    await call('HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: pkg, description, ...transport });
+    await call('HandlerCreate', { object_type: 'CLASS', class_name: className, package_name: temporary.package, description });
     created = true;
     const locked = await call('HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className });
     lockHandle = locked.lock_handle;
-    await call('HandlerUpdate', { object_type: 'CLASS', class_name: className, source_code: source, lock_handle: lockHandle, ...transport });
+    await call('HandlerUpdate', { object_type: 'CLASS', class_name: className, source_code: source, lock_handle: lockHandle });
     await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
     lockHandle = undefined;
     await call('HandlerActivate', { object_type: 'CLASS', object_name: className });
@@ -35921,7 +36423,7 @@ async function inHelperClass(className, source, description, read) {
   let deleteFailure;
   if (created) {
     try {
-      await call('HandlerDelete', { object_type: 'CLASS', class_name: className, ...transport });
+      await call('HandlerDelete', { object_type: 'CLASS', class_name: className });
     } catch (error) {
       deleteFailure = error;
     }
@@ -36089,6 +36591,7 @@ function readOutput(output) {
 
 const read = await bySql();
 if (read !== undefined) return stored(read);
+if (!temporary.allowed) throw lacking('the table keys (E071K)', ['the SQL read (HandlerGetData: start the server with --enable-data-tools)', HELPER_WAY]);
 const className = helperName('RTK');
 const { result: answers, helper } = await inHelperClass(className, helperSource(className), 'Temporary: reads transport keys', readOutput);
 return stored({ requests: answers, route: 'helper-class', ...helper });
@@ -36100,23 +36603,21 @@ return stored({ requests: answers, route: 'helper-class', ...helper });
     name: 'read-version-history',
     code: `/**
  * @script read-version-history
- * @description Reads an object's version history from SAP's version directory
+ * @description Reads the version history ADT does not serve from SAP's version directory
  * and, on request, one version's code; stores it in session resources, returns the index.
  * @input {
  *   "type": "object",
- *   "description": "Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): SVRS_GET_VERSION_DIRECTORY_46 lists the versions and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. No tool runs a function module, so all of it runs inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. The executable form of the version-history workaround.",
+ *   "description": "Reads the version history ADT does not serve (a package, a view, a message class, an enhancement implementation, a data element or a domain where the version tools list none, …): the version directory lists the versions (SVRS_GET_VERSION_DIRECTORY_46 in the helper class) and, when asked, one version's code is read — a program include (REPS) with SVRS_GET_REPS_FROM_OBJECT; an enhancement implementation (ENHO), any version, the way SAP's own version compare reads it (CL_ENH_FACTORY=>GET_ENHANCEMENT with that versno, then GET_DATA): a class enhancement's E and EIMP includes and a summary of what it adds, a hook implementation's sources by position, a BAdI implementation's BAdIs, classes, flags and filter values, an interface enhancement's methods, attributes and events, a function group enhancement's parameters per function module, a Web Dynpro enhancement's controllers, new code and views; a data element (DTED) or a domain (DOMD), any version, with SVRS_GET_VERSION_DTED_40 / SVRS_GET_VERSION_DOMD_40, rendered as text: a data element's domain, type, length, decimals and texts by language (description, short, medium, long and heading labels), a domain's type, length, decimals, conversion exit, value table, descriptions and fixed values with their texts. The version directory is read with the SQL read where the server serves it (VRSD), and a program include's version over the run's RFC destination with SVRS_GET_VERSION_REPS_40 where allowed: then no class is created. Everything else runs inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. The executable form of the version-history workaround.",
  *   "properties": {
  *     "name": {"type": "string", "description": "The object's name as the version directory (VRSD) keeps it: a program include padded with = as SAP pads it, a class enhancement by its own name."},
  *     "type": {"type": "string", "description": "The version object type (VRSD-OBJTYPE): DTED data element, DOMD domain, DEVC package, VIED view, TABD table, MSAD message class, MESS message, ENHO enhancement implementation, REPS program or include source; DTEL, DOMA, VIEW, TABL and MSAG are taken for theirs."},
- *     "version": {"type": ["integer", "string"], "description": "A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD."},
- *     "package": {"type": "string", "description": "The package the helper class is created in, when one is needed (default $TMP; on a cloud system, which has no $TMP, your own package)."},
- *     "transport": {"type": "string", "description": "The transport request for a package that is not local."}
+ *     "version": {"type": ["integer", "string"], "description": "A version to read (0 or 'active': the active one): its code for REPS and ENHO, its definition as text for DTED and DOMD."}
  *   },
  *   "required": ["name", "type"]
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { name, type, versions: [{ version, request, author, date, time }], note?, code?: [{ include, version, lines } or { include, version, missing }], enhancement?, definition?: { version, lines } or { version, missing }, class_name, deleted, delete_failed? }: the versions as the directory lists them (0 the active one), with a plain note when there is none; a version asked for is read also then; code holds a REPS include's lines, a class enhancement's E and EIMP includes, or a hook implementation's sources ({ hook, spot, position, version, lines }); enhancement says the ENHO's tool and, for a class enhancement, its summary (class, attributes, pre_methods, post_methods, overwrite_methods, new_methods, types, events, interfaces), and for the other rendered tools their rows field by field; definition is a data element's or domain's version as lines of text, or why it is missing; route is sql, sql+rfc or helper-class; class_name is the helper class, where one was made, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name. It is stored unit by unit, the version list, each code entry, the enhancement and the definition a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -36126,20 +36627,23 @@ return stored({ requests: answers, route: 'helper-class', ...helper });
  *     "refused": {"type": "array"},
  *     "name": {"type": "string"},
  *     "type": {"type": "string"},
+ *     "route": {"type": "string"},
  *     "class_name": {"type": "string"},
  *     "deleted": {"type": "boolean"},
  *     "delete_failed": {"type": "string"},
  *     "note": {"type": "string"}
  *   },
- *   "required": ["stored_in", "resources", "next", "counts", "stored", "name", "type", "class_name", "deleted"]
+ *   "required": ["stored_in", "resources", "next", "counts", "stored", "name", "type", "route"]
  * }
- * @calls HandlerCreate CLASS
- * @calls HandlerLock CLASS
- * @calls HandlerUpdate CLASS
- * @calls HandlerActivate CLASS
- * @calls HandlerProfileRun CLASS
- * @calls HandlerDelete CLASS
+ * @calls [HandlerCreate]
+ * @calls [HandlerLock]
+ * @calls [HandlerUpdate]
+ * @calls [HandlerActivate]
+ * @calls [HandlerProfileRun]
+ * @calls [HandlerDelete]
+ * @calls [HandlerGetData]
  * @calls WriteResource
+ * @rfc [SVRS_GET_VERSION_REPS_40]
  * @kind onprem
  * @set compact
  * @group workaround
@@ -36324,8 +36828,23 @@ const implementations = \`\${name.padEnd(30, '=')}EIMP\`;
 /** The ENHO tools the script renders. */
 const RENDERED = ['CLASENH', 'HOOK_IMPL', 'BADI_IMPL', 'INTFENH', 'FUGRENH', 'WDYENH'];
 
-const pkg = String(args.package ?? '$TMP').toUpperCase();
-const transport = args.transport === undefined ? {} : { transport_request: String(args.transport).toUpperCase() };
+/**
+ * Where and under which name a temporary helper class may be created: the
+ * server's rule (\`--allow-temporary-objects\`), as \`mcp.temporaryObjects\`
+ * tells it. Without the permission no class is created.
+ */
+const temporary = mcp.temporaryObjects;
+
+/** The way through a temporary helper class, as a lacking read names it. */
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+
+/** Whether \`module\` can be called here: an RFC destination whose allow list holds it. */
+const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
+
+/** The error of a read with no way here: what it needs, and each way it could take. */
+function lacking(need, ways) {
+  return new Error(\`\${need}: this read needs \${ways.join(', or ')}; none is there, so nothing was read and nothing was created\`);
+}
 
 function textOf(answer) {
   return answer.content
@@ -36386,7 +36905,7 @@ function answerOf(versions, code, enhancement, definition) {
 // A name that says what it is, unlikely to meet another's: 8 hex digits.
 let suffix = '';
 for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
-const className = \`ZCL_TMP_RVH_\${suffix}\`;
+const className = \`\${temporary.prefix}RVH_\${suffix}\`;
 const lower = className.toLowerCase();
 
 /** The marker before each line the class writes: lines are told from the run's own text by it. */
@@ -36999,6 +37518,65 @@ function definitionOf(dictionary) {
   return { version: asked, lines };
 }
 
+// ---------------------------------------------------------------------------
+// The ways without a helper class: the version directory by SQL, a REPS
+// version over RFC.
+
+/** The module that reads one version of a program include over RFC where allowed. */
+const REPS_READER = 'SVRS_GET_VERSION_REPS_40';
+
+/**
+ * The versions the version directory (VRSD) lists, by the SQL read, in the
+ * order of their numbers; undefined where the server serves no SQL read or
+ * refuses it. It reads again for all rows when SAP counts more than came.
+ */
+async function versionsBySql() {
+  const sql = \`SELECT versno, korrnum, author, datum, zeit FROM vrsd WHERE objtype = \${literal(type)} AND objname = \${literal(name)}\`;
+  let rows = 1000;
+  for (;;) {
+    const answer = await mcp.call('HandlerGetData', { sql_query: sql, max_rows: rows, detail: 'medium' });
+    if (answer.isError) return undefined;
+    const structured = answer.structuredContent?.answer;
+    const text = textOf(answer);
+    const table = structured !== undefined && structured.kind !== 'unstructured' ? (structured.kind === 'answer' ? structured.data : undefined) : text.startsWith('{') ? JSON.parse(text) : undefined;
+    if (table === undefined) return undefined;
+    const listed = table.rows ?? [];
+    if (typeof table.total_rows === 'number' && table.total_rows > listed.length && table.total_rows > rows) {
+      rows = table.total_rows;
+      continue;
+    }
+    const field = (row, column) => String(row?.[column] ?? row?.[column.toLowerCase()] ?? '').trim();
+    return listed
+      .map((row) => versionEntry(field(row, 'VERSNO'), field(row, 'KORRNUM'), field(row, 'AUTHOR'), field(row, 'DATUM'), field(row, 'ZEIT')))
+      .sort((first, second) => first.version - second.version);
+  }
+}
+
+/** The asked version of the REPS include, read over the run's RFC conversation: its lines, or why it is missing. */
+async function codeByRfc() {
+  try {
+    const outputs = await mcp.rfcCall(REPS_READER, { OBJECT_NAME: name, VERSNO: versionText });
+    return [{ include: name, version: version ?? 0, lines: (outputs.REPOS_TAB ?? []).map((line) => String(line.LINE ?? '')) }];
+  } catch (error) {
+    if (error?.key !== 'NO_VERSION') throw error;
+    return [{ include: name, version: version ?? 0, missing: \`no such version (\${REPS_READER}: NO_VERSION)\` }];
+  }
+}
+
+const directory = await versionsBySql();
+const codeOverRfc = type === 'REPS' && version !== undefined && callable(REPS_READER);
+if (directory !== undefined && (version === undefined || codeOverRfc)) {
+  const code = codeOverRfc ? await codeByRfc() : [];
+  return stored({ ...answerOf(directory, code, undefined, undefined), route: codeOverRfc ? 'sql+rfc' : 'sql' });
+}
+if (!temporary.allowed) {
+  const ways = [];
+  if (directory === undefined) ways.push('the SQL read of the version directory (HandlerGetData: start the server with --enable-data-tools)');
+  if (type === 'REPS' && directory !== undefined) ways.push(\`\${REPS_READER} over RFC (an RFC destination whose allow list holds it)\`);
+  ways.push(HELPER_WAY);
+  throw lacking(directory === undefined ? 'the version directory' : \`version \${version} of \${type} \${name}\`, ways);
+}
+
 let created = false;
 let failure;
 let read;
@@ -37007,9 +37585,8 @@ try {
   await call('HandlerCreate', {
     object_type: 'CLASS',
     class_name: className,
-    package_name: pkg,
+    package_name: temporary.package,
     description: 'Temporary: reads a version history',
-    ...transport,
   });
   created = true;
   const locked = await call('HandlerLock', { object_type: 'CLASS', action: 'lock', object_name: className });
@@ -37019,7 +37596,6 @@ try {
     class_name: className,
     source_code: source,
     lock_handle: lockHandle,
-    ...transport,
   });
   await call('HandlerLock', { object_type: 'CLASS', action: 'unlock', object_name: className, lock_handle: lockHandle });
   lockHandle = undefined;
@@ -37043,7 +37619,7 @@ if (lockHandle !== undefined) {
 let deleteFailure;
 if (created) {
   try {
-    await call('HandlerDelete', { object_type: 'CLASS', class_name: className, ...transport });
+    await call('HandlerDelete', { object_type: 'CLASS', class_name: className });
   } catch (error) {
     deleteFailure = error;
   }
@@ -37054,7 +37630,7 @@ if (failure !== undefined) {
 }
 // What was read is answered also when the class could not be deleted, with its name and why.
 const deletion = deleteFailure === undefined ? { deleted: true } : { deleted: false, delete_failed: String(deleteFailure?.message ?? deleteFailure) };
-return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.definition), class_name: className, ...deletion });
+return stored({ ...answerOf(read.versions, read.code, read.enhancement, read.definition), route: 'helper-class', class_name: className, ...deletion });
 `,
   },
 ];
@@ -37894,11 +38470,18 @@ and logs. The group holds no script yet; until it does, do this work with script
   },
   {
     group: 'workaround',
-    text: `Scripts that do what no tool of this server does: each
-creates a temporary class in \`$TMP\` (or the package given) implementing \`if_oo_adt_classrun\`, runs
-it, takes its result from the console output, and deletes it at the end, also when a step failed —
-an error then says whether the class was deleted, and names it when it was not. The class runs as
-your user, so these scripts need the class write and run tools.
+    text: `Scripts that read what ADT does not serve. Each takes the existing ways first: the SQL read where
+the server serves it (\`--enable-data-tools\`), and, where a function module is all it takes, a call of
+it over the run's RFC destination where the operator's allow list holds it (\`mcp.rfc\` tells; the
+module is named under each script). Where those do not reach, it creates a temporary class
+implementing \`if_oo_adt_classrun\`, runs it, takes its result from the console output, and deletes it
+at the end, also when a step failed — an error then says whether the class was deleted, and names
+it when it was not. The class is created only where the server was started with
+\`--allow-temporary-objects\`, in the package and under the name the server gives
+(\`mcp.temporaryObjects\`); the server refuses any other, and deletes in the run's cleanup a class a
+stopped run left. Without the permission, and without another way, a script says what it lacks —
+the parameter or the module — and creates nothing. ABAP Cloud has no local package, so there is no
+temporary class there, and these scripts are not listed there.
 
 Each stores its result unit by unit — one job, one log, one document, one object, one request, one
 text, one version list or code read — each a resource of this session (JSON), so a broad read is
@@ -37921,12 +38504,12 @@ Each script's args, with their types, and what it returns are in its block below
 ## read-class-enhancement
 
 Answers: the code of a class enhancement (an enhancement implementation of a class: its pre-,
-post- and overwrite methods, its added attributes and methods), which no tool reads. Use it when
+post- and overwrite methods, its added attributes and methods), which ADT does not serve. Use it when
 an analysis needs that code; \`development\` and \`corpus\` list such an enhancement as a gap
 \`enhancement_unread\`.
 
 It is the worked example of the helper-class workaround: it creates a temporary class
-(\`ZCL_TMP_RCE_<8 hex digits>\`, in \`$TMP\` by default) implementing \`if_oo_adt_classrun\`, whose
+(the server's prefix, \`RCE_\` and 8 hex digits) implementing \`if_oo_adt_classrun\`, whose
 \`main\` finds every include of each enhancement — in \`TRDIR\`, the include named after it, padded
 with \`=\` to 30 characters and followed by \`E\`, and every include whose name continues it: \`EIMP\`
 (the method bodies), \`EM001\`, \`EM002\`, … (one per enhanced method) — reads each with
@@ -37939,9 +38522,6 @@ class was deleted, and names it when it was not. The class runs as your user.
   \`ENHHEADER\`, tool \`CLASENH\`) are found — by SQL where the SQL read is served (\`GetSqlQuery\`,
   compact \`HandlerGetData\`), which creates no class when there is none; else by the same \`SELECT\`
   inside the helper class — and each is read whole.
-- **\`package\`** (optional): where the class is created; \`$TMP\` by default. A cloud system has no
-  \`$TMP\`: give your own package (and \`READ REPORT\` is not released there).
-- **\`transport\`** (optional): the transport request for a package that is not local.
 - Example: \`{ enhancement: 'ZMY_CLASS_ENHANCEMENT' }\`, or \`{ class: 'ZCL_MY_CLASS' }\`.
 
 It returns \`{ class?, found_by?, enhancements, absent?, note?, includes, class_name?, deleted?,
@@ -37959,8 +38539,10 @@ for a program include or an enhancement implementation, one version's code, and 
 or a domain, one version's definition as text. Use it when the version tools refuse the object type
 or list versions whose content SAP refuses (a data element's or a domain's).
 
-No tool runs a function module, so all of it runs inside a temporary class
-(\`ZCL_TMP_RVH_<8 hex digits>\`, in \`$TMP\` by default) implementing \`if_oo_adt_classrun\`: it creates
+The version directory (\`VRSD\`) is read with the SQL read where it is served, and one version of a
+program include over RFC with \`SVRS_GET_VERSION_REPS_40\` where allowed: then no class is created
+(route \`sql\` or \`sql+rfc\`). Everything else runs inside a temporary class
+(the server's prefix, \`RVH_\` and 8 hex digits) implementing \`if_oo_adt_classrun\`: it creates
 the class, activates it, runs it, takes the result from its console output, and deletes the class
 at the end, also when a step failed — an error then says whether the class was deleted, and names
 it when it was not. The class runs as your user. Its \`main\`:
@@ -37993,13 +38575,11 @@ it when it was not. The class runs as your user. Its \`main\`:
   \`REPS\` program or include source. \`DTEL\`, \`DOMA\`, \`VIEW\`, \`TABL\` and \`MSAG\` are taken for theirs.
 - **\`version\`** (optional): read that version too (\`0\` or \`'active'\`: the active one): its code for
   \`REPS\` and \`ENHO\`, its definition for \`DTED\` and \`DOMD\`; refused for any other type.
-- **\`package\`**, **\`transport\`** (optional): where the helper class is created, as for
-  \`read-class-enhancement\`.
 - Example: \`{ name: 'ZMY_CLASS_ENHANCEMENT', type: 'ENHO', version: 1 }\`, or
   \`{ name: 'ZMY_DOMAIN', type: 'DOMA', version: 'active' }\`.
 
-It returns \`{ name, type, versions, note?, code?, enhancement?, definition?, class_name, deleted,
-delete_failed? }\`:
+It returns \`{ name, type, versions, note?, code?, enhancement?, definition?, route, class_name?,
+deleted?, delete_failed? }\` (\`route\` \`sql\`, \`sql+rfc\` or \`helper-class\`):
 
 - \`versions\`: each version's number, request, author, date and time. Where the version directory lists
   none, it is an empty list and a \`note\` that says so, not an error; a \`version\` asked for is read also
@@ -38029,12 +38609,12 @@ delete_failed? }\`:
 ## read-documentation
 
 Answers: object documentation and message long texts — SE61 documents such as a data element's, a
-function module's or a class's documentation, and a message's long text — which no tool reads. Each
+function module's or a class's documentation, and a message's long text — which ADT does not serve. Each
 document's newest active version, line by line in SAP's ITF.
 
 With the SQL read served (the data tools on), it reads the document tables (\`DOKHL\` for the versions
 and their state, \`DOKTL\` for the lines; both reads side by side) and creates nothing. Without it, it
-calls \`DOCU_GET\` for each document inside a temporary class (\`ZCL_TMP_RDO_<8 hex digits>\`, in \`$TMP\`
+calls \`DOCU_GET\` for each document inside a temporary class (the server's prefix, \`RDO_\` and 8 hex digits
 by default), runs it and deletes it at the end, also when a step failed. Either way the version is
 the newest active one (state \`A\` or \`O\`), as \`DOCU_GET\` picks it; a document with no active version
 is answered \`missing\`.
@@ -38048,7 +38628,6 @@ is answered \`missing\`.
 - **\`messages\`** (optional): message long texts, each \`{ class, number, language? }\`; read as the
   document \`NA\` \`<class><number>\`.
 - **\`language\`** (optional): the one-letter SAP language key of every document that names none.
-- **\`package\`**, **\`transport\`** (optional): where the helper class is created, when one is needed.
 - Example: \`{ language: 'E', documents: [{ id: 'DE', object: 'ZMY_DATA_ELEMENT' }], messages: [{ class: 'ZMY_MESSAGES', number: 1 }] }\`.
 
 It returns \`{ documents, route, class_name?, deleted?, delete_failed?, incomplete? }\`: each document
@@ -38061,11 +38640,12 @@ then). \`route\` is \`sql\` or \`helper-class\`.
 
 ## read-job-logs
 
-Answers: background jobs (SM37) and their job logs, which no tool reads.
+Answers: background jobs (SM37) and their job logs, which ADT does not serve.
 
 The jobs come from the job table \`TBTCO\` — with the SQL read where it is served (no class is created
 when no job matches), else selected by the helper class itself. Each job's log is read with
-\`BP_JOBLOG_READ\` inside a temporary class (\`ZCL_TMP_RJL_<8 hex digits>\`, in \`$TMP\` by default), run
+\`BAPI_XBP_JOB_JOBLOG_READ\` over RFC where allowed (route \`sql+rfc\`, no class), else with
+\`BP_JOBLOG_READ\` inside a temporary class (the server's prefix, \`RJL_\` and 8 hex digits), run
 once for all the jobs and deleted at the end, also when a step failed.
 
 - **\`jobs\`** (optional): each \`{ name, count }\`, as SM37 shows them.
@@ -38075,7 +38655,6 @@ once for all the jobs and deleted at the end, also when a step failed.
 - **\`user\`** (optional): the user who scheduled the job.
 - **\`status\`** (optional): the status letters to keep: \`P\` scheduled, \`S\` released, \`Y\` ready, \`R\`
   active, \`F\` finished, \`A\` cancelled.
-- **\`package\`**, **\`transport\`** (optional): where the helper class is created.
 - Example: \`{ name: 'Z_NIGHTLY*', from: '2026-12-01', status: 'A' }\`.
 
 It returns \`{ jobs, route, class_name?, deleted?, delete_failed?, incomplete? }\`: each job \`{ name, count, status, started?,
@@ -38085,12 +38664,13 @@ there is \`{ name, count, missing }\`.
 
 ## read-application-logs
 
-Answers: application logs (SLG1), which no tool reads — their messages are stored compressed.
+Answers: application logs (SLG1), which ADT does not serve — their messages are stored compressed.
 
 The headers come from the log table \`BALHDR\` — with the SQL read where it is served (no class is
 created when no log matches), else selected by the helper class itself. All their messages are read
-with one call of \`BAPI_APPLICATIONLOG_GETDETAIL\` for the whole list, inside a temporary class
-(\`ZCL_TMP_RAL_<8 hex digits>\`, in \`$TMP\` by default), deleted at the end, also when a step failed. A
+with one call of \`BAPI_APPLICATIONLOG_GETDETAIL\` for the whole list — over RFC where allowed (route
+\`sql+rfc\`, no class; a message the BAPI answers without text keeps its \`variables\`), else inside a temporary class
+(the server's prefix, \`RAL_\` and 8 hex digits), deleted at the end, also when a step failed. A
 message whose text the BAPI leaves empty is built from its class, number and variables.
 
 - **\`lognumbers\`** (optional): the log numbers (leading zeros may be left out).
@@ -38100,7 +38680,6 @@ message whose text the BAPI leaves empty is built from its class, number and var
 - **\`from\`**, **\`to\`** (optional): the log dates, \`YYYY-MM-DD\`.
 - **\`user\`** (optional): the user who wrote the log.
 - **\`language\`** (optional): the one-letter SAP language key of the message texts.
-- **\`package\`**, **\`transport\`** (optional): where the helper class is created.
 - Example: \`{ object: 'ZMY_OBJECT', from: '2026-12-14' }\`.
 
 It returns \`{ logs, route, class_name?, deleted?, delete_failed?, incomplete?, detail_refused? }\`: each log \`{ number, object, subobject,
@@ -38118,13 +38697,12 @@ fixed values — added to that list.
 The field list comes from \`GetDdicFields\` (compact: \`HandlerGet\` part \`fields\`) where it is served,
 one read per object side by side with the helper class. The rest comes from \`DDIF_FIELDINFO_GET\`
 with \`DO_NOT_WRITE = 'X'\` (so it writes nothing), a field's fixed values from a second call for that
-field, inside a temporary class (\`ZCL_TMP_RFD_<8 hex digits>\`, in \`$TMP\` by default), deleted at the
+field, inside a temporary class (the server's prefix, \`RFD_\` and 8 hex digits), deleted at the
 end, also when a step failed. An object whose list is not read gets the catalog's own facts, and one
 whose catalog SAP refuses keeps its list; \`unread\` names the half that is not there, and why.
 
 - **\`objects\`**: the tables, structures or database views.
 - **\`language\`** (optional): the one-letter SAP language key of the labels and fixed value texts.
-- **\`package\`**, **\`transport\`** (optional): where the helper class is created.
 - Example: \`{ objects: ['ZMY_TABLE', 'ZMY_STRUCTURE'] }\`.
 
 It returns \`{ objects, class_name, deleted, delete_failed? }\`: each object \`{ name, object_type?,
@@ -38137,15 +38715,14 @@ or \`fixed_values_unread\` with the reason they were not read); or \`{ name, mis
 ## read-transport-keys
 
 Answers: the table keys of transport requests (\`E071K\`) — which entries of a table, a view or a
-customizing object a request carries — which no tool reads: the transport tools name such an entry,
+customizing object a request carries — which ADT does not serve: the transport tools name such an entry,
 never its keys. A request is read with its tasks.
 
 With the SQL read served it reads the request tables (\`E070\`, \`E071K\`; both reads side by side) and
 creates nothing. Without it, the same two SELECTs run inside a temporary class
-(\`ZCL_TMP_RTK_<8 hex digits>\`, in \`$TMP\` by default), deleted at the end, also when a step failed.
+(the server's prefix, \`RTK_\` and 8 hex digits), deleted at the end, also when a step failed.
 
 - **\`requests\`**: the transport requests or tasks.
-- **\`package\`**, **\`transport\`** (optional): where the helper class is created, when one is needed.
 - Example: \`{ requests: ['<request>'] }\`.
 
 It returns \`{ requests, route, class_name?, deleted?, delete_failed?, incomplete? }\`: each request as
@@ -38158,10 +38735,11 @@ each key \`{ task?, pgmid, object, name, master_type, master_name, view?, functi
 ## read-sapscript-texts
 
 Answers: SAPscript texts — standard texts (SO10) and the long texts of documents and master data —
-which no tool reads: their lines are stored compressed.
+which ADT does not serve: their lines are stored compressed.
 
-Each text is read with \`READ_TEXT\`, its header too, inside a temporary class
-(\`ZCL_TMP_RST_<8 hex digits>\`, in \`$TMP\` by default), deleted at the end, also when a step failed. A
+Each text's lines are read with \`RFC_READ_TEXT\` over RFC where allowed (route \`rfc\` or \`sql+rfc\`,
+no class; no title or change then), else with \`READ_TEXT\`, its header too, inside a temporary class
+(the server's prefix, \`RST_\` and 8 hex digits), deleted at the end, also when a step failed. A
 text named with a \`*\` pattern, or without its language, is first looked up in the text headers
 (\`STXH\`) with the SQL read where it is served (no class is created when none matches), else by the
 helper class itself.
@@ -38169,7 +38747,6 @@ helper class itself.
 - **\`texts\`**: each \`{ object, name, id, language? }\` — the text object (\`TEXT\` for a standard
   text), the text name (a \`*\` pattern finds every matching one; a \`_\` or a \`%\` in it is itself), the text ID (\`ST\` for a standard
   text) and a one-letter SAP language key (absent: every language).
-- **\`package\`**, **\`transport\`** (optional): where the helper class is created.
 - Example: \`{ texts: [{ object: 'TEXT', name: 'ZMY_TEXT*', id: 'ST', language: 'E' }] }\`.
 
 It returns \`{ texts, route, class_name?, deleted?, delete_failed?, incomplete? }\`: each text \`{ object, name, id, language,

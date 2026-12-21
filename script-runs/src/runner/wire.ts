@@ -33,6 +33,24 @@ export type RfcStatus = {
 };
 
 /**
+ * What `mcp.temporaryObjects` tells a script: whether the server lets its
+ * runs create temporary objects (`--allow-temporary-objects`), the package
+ * they go to and the prefix their names start with.
+ */
+export type TemporaryObjectsStatus = {
+  readonly allowed: boolean;
+  readonly package: string;
+  readonly prefix: string;
+};
+
+/** `mcp.temporaryObjects` where the start states none: no temporary object is allowed. */
+export const NO_TEMPORARY_OBJECTS: TemporaryObjectsStatus = {
+  allowed: false,
+  package: '',
+  prefix: '',
+};
+
+/**
  * The answer to an `rfc` call: its outputs (JSON, a binary field as
  * `{ "$base64": text }`), or its failure — `reason` and `message` always,
  * the RFC error's fields where it had them. The guest rejects the call with
@@ -58,6 +76,8 @@ export type ParentToChild =
       readonly parallelCalls: number;
       /** What `mcp.rfc` tells the script; absent, no RFC connection and no module allowed. */
       readonly rfc?: RfcStatus;
+      /** What `mcp.temporaryObjects` tells the script; absent, none allowed. */
+      readonly temporaryObjects?: TemporaryObjectsStatus;
     }
   | {
       readonly type: 'answer';
@@ -277,6 +297,23 @@ function isRfcStatus(value: unknown): value is RfcStatus {
   );
 }
 
+/** What `mcp.temporaryObjects` tells: `allowed` a boolean, `package` and `prefix` strings, no other key. */
+function isTemporaryObjectsStatus(
+  value: unknown,
+): value is TemporaryObjectsStatus {
+  if (
+    !isRecord(value) ||
+    !hasExactKeys(value, ['allowed', 'package', 'prefix'])
+  ) {
+    return false;
+  }
+  return (
+    typeof value.allowed === 'boolean' &&
+    typeof value.package === 'string' &&
+    typeof value.prefix === 'string'
+  );
+}
+
 /** An `rfc` call's answer: `{ outputs }` a JSON object, or `{ error }` one with a string `reason` and `message`. */
 function isRfcAnswer(value: unknown): value is RfcAnswer {
   if (!isRecord(value)) return false;
@@ -303,11 +340,13 @@ function isBound(value: unknown): value is number {
 export function readParentMessage(raw: unknown): ParentToChild | undefined {
   if (!isRecord(raw)) return undefined;
   if (raw.type === 'start') {
-    const { script, args, parallelCalls, rfc } = raw;
+    const { script, args, parallelCalls, rfc, temporaryObjects } = raw;
     if (
       typeof script !== 'string' ||
       !isBound(parallelCalls) ||
-      (rfc !== undefined && !isRfcStatus(rfc))
+      (rfc !== undefined && !isRfcStatus(rfc)) ||
+      (temporaryObjects !== undefined &&
+        !isTemporaryObjectsStatus(temporaryObjects))
     ) {
       return undefined;
     }
@@ -317,6 +356,7 @@ export function readParentMessage(raw: unknown): ParentToChild | undefined {
       'parallelCalls',
       ...(args === undefined ? [] : ['args']),
       ...(rfc === undefined ? [] : ['rfc']),
+      ...(temporaryObjects === undefined ? [] : ['temporaryObjects']),
     ];
     if (!hasExactKeys(raw, keys)) return undefined;
     if (args !== undefined && !isJsonObject(args)) return undefined;
@@ -326,6 +366,7 @@ export function readParentMessage(raw: unknown): ParentToChild | undefined {
       ...(args === undefined ? {} : { args }),
       parallelCalls,
       ...(rfc === undefined ? {} : { rfc }),
+      ...(temporaryObjects === undefined ? {} : { temporaryObjects }),
     };
   }
   if (raw.type === 'rfc-answer') {

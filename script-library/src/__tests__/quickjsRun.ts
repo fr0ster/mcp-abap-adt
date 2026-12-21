@@ -27,6 +27,47 @@ type End = Extract<ChildToParent, { type: 'done' | 'failed' }>;
 /** The calls in flight at most, as the server's default bound: the script's `mcp.parallelCalls`. */
 const BOUND = 16;
 
+/** What a run is told of its temporary objects (`mcp.temporaryObjects`). */
+export type TemporaryStatus = {
+  readonly allowed: boolean;
+  readonly package: string;
+  readonly prefix: string;
+};
+
+/** The permission as a server started with `--allow-temporary-objects` on premise tells it. */
+export const TEMPORARY_ALLOWED: TemporaryStatus = {
+  allowed: true,
+  package: '$TMP',
+  prefix: 'ZCL_TMP_',
+};
+
+/** No permission: no temporary object may be created. */
+export const NO_TEMPORARY: TemporaryStatus = {
+  allowed: false,
+  package: '',
+  prefix: '',
+};
+
+/**
+ * A fake RFC destination: the modules its allow list holds, and the answer
+ * of each call — the module's outputs, or a failure as `mcp.rfcCall`
+ * rejects with it (`{ error: { message, reason, key?, … } }`).
+ */
+export type FakeRfc = {
+  readonly modules: readonly string[];
+  readonly calls: { module: string; parameters: JsonObject }[];
+  readonly answer: (
+    module: string,
+    parameters: JsonObject,
+  ) => { outputs: JsonObject } | { error: JsonObject };
+};
+
+/** Where a script runs beside its fake server: the permission (default on) and an RFC destination (default none). */
+export type RunEnvironment = {
+  readonly temporary?: TemporaryStatus;
+  readonly rfc?: FakeRfc;
+};
+
 /**
  * The result of running `script` with `args` against `server`: the value it
  * returned. A failed run throws its error's message.
@@ -36,6 +77,7 @@ export async function runScript(
   args: JsonObject,
   server: FixtureServer,
   bound: number = BOUND,
+  environment: RunEnvironment = {},
 ): Promise<JsonValue | undefined> {
   const engine = await import('quickjs-wasi');
   const vm = await engine.QuickJS.create({
@@ -91,7 +133,19 @@ export async function runScript(
     {
       sendCall: (message) => {
         if (message.type !== 'call') {
-          throw new Error('a library script made an RFC call');
+          const rfc = environment.rfc;
+          if (rfc === undefined) {
+            throw new Error('a library script made an RFC call');
+          }
+          rfc.calls.push({
+            module: message.module,
+            parameters: message.parameters,
+          });
+          const answered = rfc.answer(message.module, message.parameters);
+          setImmediate(() =>
+            pump?.answer(message.id, JSON.stringify(answered), 'rfc'),
+          );
+          return;
         }
         const queue = queues.get(message.session) ?? [];
         queue.push(message);
@@ -114,7 +168,16 @@ export async function runScript(
     shipped === undefined
       ? []
       : scriptArgsProblems(shipped.header.script, args);
-  pump.start(script, JSON.stringify(args));
+  pump.start(
+    script,
+    JSON.stringify(args),
+    JSON.stringify(
+      environment.rfc === undefined
+        ? { connected: false, modules: [] }
+        : { connected: true, modules: environment.rfc.modules },
+    ),
+    JSON.stringify(environment.temporary ?? TEMPORARY_ALLOWED),
+  );
   const end = await ended;
   if (end.type === 'failed') {
     throw new Error(`the script failed: ${end.error.message}`);

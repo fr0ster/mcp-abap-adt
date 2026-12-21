@@ -8,6 +8,7 @@
 
 import {
   ACCESS_RESTRICTION_ROWS,
+  ALLOW_TEMPORARY_OBJECTS_ROW,
   BATCH_KEEP_RAW_PARTS_ROW,
   BATCH_OPEN_ENVELOPES_ROW,
   BATCH_PARTS_PER_ENVELOPE_ROW,
@@ -169,6 +170,7 @@ export function httpParameters(
       SCRIPT_RUNS_PARALLEL_ROW,
       SCRIPT_NESTING_DEPTH_ROW,
       RFC_ALLOW_FILE_ROW,
+      ALLOW_TEMPORARY_OBJECTS_ROW,
       SCRIPT_LIBRARY_ROW,
       GUIDES_ROW,
       TOOL_PROMPTS_ROW,
@@ -279,6 +281,8 @@ export function readHttpConfig(
     scriptRunsParallel: numberValue(values.scriptRunsParallel),
     scriptNestingDepth: numberValue(values.scriptNestingDepth),
     rfcAllowFile: textValue(values.rfcAllowFile),
+    // Off unless a form switched it on.
+    allowTemporaryObjects: values.allowTemporaryObjects === true,
     // On unless a form switched it off.
     scriptLibrary: values.scriptLibrary !== false,
     guides: values.guides !== false,

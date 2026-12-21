@@ -143,6 +143,13 @@ export interface HandlerEntry<R extends ToolResultLike = ToolResultLike> {
    */
   readonly scriptBatch?: true;
   /**
+   * A class writing tool the permission `--allow-temporary-objects` added
+   * to a set `ro` for scripts alone: a script's call of it is admitted only
+   * under the temporary objects' rule (`RunTemporaryObjects`); the model
+   * never sees it.
+   */
+  readonly temporaryObject?: true;
+  /**
    * The lock handle the call would be sent under, read from its arguments
    * as the SDK parsed them; `undefined` when it is sent under none. The
    * server refuses a handle its instance does not hold before it takes a

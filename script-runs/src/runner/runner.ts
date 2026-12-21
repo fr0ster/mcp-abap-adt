@@ -36,6 +36,7 @@ import {
   type ChildToParent,
   MALFORMED_MESSAGE,
   MESSAGE_NOT_SENT,
+  NO_TEMPORARY_OBJECTS,
   QUICKJS_NOT_STARTED,
   RUNNER_FAULT_WORDS,
   type RunnerFault,
@@ -140,6 +141,9 @@ class Runner {
         parallelCalls: message.parallelCalls,
         recordedPpid,
         rfcText: jsonText(message.rfc ?? { connected: false, modules: [] }),
+        temporaryText: jsonText(
+          message.temporaryObjects ?? NO_TEMPORARY_OBJECTS,
+        ),
       }));
     } else {
       // An answer: to a call in flight, of its own kind.

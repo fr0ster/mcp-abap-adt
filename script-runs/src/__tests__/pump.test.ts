@@ -40,6 +40,7 @@ async function started(
   script: string,
   bound: number,
   rfcText?: string,
+  temporaryText?: string,
 ): Promise<Harness> {
   const engine = await import('quickjs-wasi');
   const vm = await engine.QuickJS.create({
@@ -70,7 +71,7 @@ async function started(
     },
     bound,
   );
-  pump.start(script, '{}', rfcText);
+  pump.start(script, '{}', rfcText, temporaryText);
   return { pump, calls, rfcCalls, ended: () => last, end };
 }
 
@@ -266,6 +267,31 @@ describe('mcp.parallelCalls is the run’s bound of calls in flight', () => {
       });
     });
   }
+});
+
+describe('mcp.temporaryObjects', () => {
+  it('is the start status, frozen; absent, none allowed', async () => {
+    const told = await started(
+      [
+        'try { mcp.temporaryObjects.allowed = false; } catch {}',
+        'return [mcp.temporaryObjects, Object.isFrozen(mcp.temporaryObjects)];',
+      ].join('\n'),
+      1,
+      undefined,
+      JSON.stringify({ allowed: true, package: '$TMP', prefix: 'ZCL_TMP_' }),
+    );
+    assert.deepEqual(await told.end, {
+      type: 'done',
+      result: [{ allowed: true, package: '$TMP', prefix: 'ZCL_TMP_' }, true],
+      log: [],
+    });
+    const none = await started('return mcp.temporaryObjects;', 1);
+    assert.deepEqual(await none.end, {
+      type: 'done',
+      result: { allowed: false, package: '', prefix: '' },
+      log: [],
+    });
+  });
 });
 
 describe('mcp.rfcCall and mcp.rfc', () => {

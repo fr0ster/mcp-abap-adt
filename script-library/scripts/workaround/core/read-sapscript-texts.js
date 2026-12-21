@@ -1,20 +1,18 @@
 /**
  * @script read-sapscript-texts
- * @description Reads SAPscript texts with headers and lines; stores each in a
- * session resource, returns the index and counts.
+ * @description Reads SAPscript texts, which ADT does not serve, with headers and lines;
+ * stores each in a session resource, returns the index and counts.
  * @input {
  *   "type": "object",
- *   "description": "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which no tool reads: each text's header and lines with READ_TEXT, inside a temporary helper class it creates in $TMP, runs and deletes at the end, also when a step failed. A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself.",
+ *   "description": "Reads SAPscript texts (standard texts of SO10, the long texts of documents and master data), which ADT does not serve: each text's header and lines with READ_TEXT, inside a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): created in the package and under the name the server gives, run and deleted at the end, also when a step failed. Where the run's RFC destination allows RFC_READ_TEXT, the lines are read with it directly, no class created (no title or change then). A text named with a * pattern, or without its language, is first looked up in the text headers (STXH) with the SQL read where the server serves it (no class is created when none matches), else by the helper class itself.",
  *   "properties": {
- *     "texts": {"type": "array", "items": {"type": "object", "properties": {"object": {"type": "string"}, "name": {"type": "string"}, "id": {"type": "string"}, "language": {"type": "string"}}, "required": ["object", "name", "id"]}, "description": "The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language)."},
- *     "package": {"type": "string", "description": "The package the helper class is created in (default $TMP; on a cloud system, which has no $TMP, your own package)."},
- *     "transport": {"type": "string", "description": "The transport request for a package that is not local."}
+ *     "texts": {"type": "array", "items": {"type": "object", "properties": {"object": {"type": "string"}, "name": {"type": "string"}, "id": {"type": "string"}, "language": {"type": "string"}}, "required": ["object", "name", "id"]}, "description": "The texts, each { object, name, id, language? }: the text object (TEXT for a standard text), the text name (a * pattern finds every matching one), the text ID (ST for a standard text) and a one-letter SAP language key (absent: every language)."}
  *   },
  *   "required": ["texts"]
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read (no such text, or none among the headers served); route is sql, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
+ *   "description": "The result, JSON { texts: [{ object, name, id, language, title?, changed_by?, changed_on?, lines } or { object, name, id, language?, missing }], route, class_name?, deleted?, delete_failed?, incomplete? }: the texts found, each with its lines, each the paragraph format (two characters) and the text; missing says why a text asked for by its full key was not read (no such text, or none among the headers served); route is rfc, sql, sql+rfc, sql+helper-class or helper-class; class_name is the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is. It is stored unit by unit, each text a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the length of each list, stored the units stored, refused each unit the store refused with its words; the other facts of the result (the route, the helper class) are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -30,13 +28,14 @@
  *   },
  *   "required": ["stored_in", "resources", "next", "counts", "stored"]
  * }
- * @calls CreateClass
- * @calls UpdateClass
- * @calls ActivateClass
- * @calls RuntimeRunClass
- * @calls DeleteClass
+ * @calls [CreateClass]
+ * @calls [UpdateClass]
+ * @calls [ActivateClass]
+ * @calls [RuntimeRunClass]
+ * @calls [DeleteClass]
  * @calls [GetSqlQuery]
  * @calls WriteResource
+ * @rfc [RFC_READ_TEXT]
  * @kind onprem
  * @set core
  * @group workaround
@@ -178,8 +177,23 @@ if (keys.length === 0) throw new Error('texts must name a text, at least one');
 /** Whether every text is named by its full key: then no header is looked up. */
 const exact = keys.every((key) => key.language !== undefined && !key.name.includes('*'));
 
-const pkg = String(args.package ?? '$TMP').toUpperCase();
-const transport = args.transport === undefined ? {} : { transport_request: String(args.transport).toUpperCase() };
+/**
+ * Where and under which name a temporary helper class may be created: the
+ * server's rule (`--allow-temporary-objects`), as `mcp.temporaryObjects`
+ * tells it. Without the permission no class is created.
+ */
+const temporary = mcp.temporaryObjects;
+
+/** The way through a temporary helper class, as a lacking read names it. */
+const HELPER_WAY = 'a temporary helper class (start the server with --allow-temporary-objects)';
+
+/** Whether `module` can be called here: an RFC destination whose allow list holds it. */
+const callable = (module) => mcp.rfc.connected && mcp.rfc.modules.includes(module);
+
+/** The error of a read with no way here: what it needs, and each way it could take. */
+function lacking(need, ways) {
+  return new Error(`${need}: this read needs ${ways.join(', or ')}; none is there, so nothing was read and nothing was created`);
+}
 
 // ---- calls -----------------------------------------------------------------
 
@@ -262,7 +276,7 @@ function cell(row, name) {
 function helperName(kind) {
   let suffix = '';
   for (let at = 0; at < 8; at += 1) suffix += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
-  return `ZCL_TMP_${kind}_${suffix}`;
+  return `${temporary.prefix}${kind}_${suffix}`;
 }
 
 /**
@@ -274,13 +288,14 @@ function helperName(kind) {
  * class was deleted, and names it when it was not.
  */
 async function inHelperClass(className, source, description, read) {
+  if (!temporary.allowed) throw lacking(SCRIPT, [HELPER_WAY]);
   let created = false;
   let failure;
   let result;
   try {
-    await call('CreateClass', { class_name: className, package_name: pkg, description, final: true, ...transport });
+    await call('CreateClass', { class_name: className, package_name: temporary.package, description, final: true });
     created = true;
-    await call('UpdateClass', { class_name: className, source_code: source, ...transport });
+    await call('UpdateClass', { class_name: className, source_code: source });
     await call('ActivateClass', { class_name: className });
     const ran = await call('RuntimeRunClass', { class_name: className });
     result = read(String(ran.output ?? ''));
@@ -291,7 +306,7 @@ async function inHelperClass(className, source, description, read) {
   let deleteFailure;
   if (created) {
     try {
-      await call('DeleteClass', { class_name: className, ...transport });
+      await call('DeleteClass', { class_name: className });
     } catch (error) {
       deleteFailure = error;
     }
@@ -469,6 +484,33 @@ function readOutput(output) {
   });
 }
 
+/** The module that reads texts over RFC where allowed: lines only, no header. */
+const READER = 'RFC_READ_TEXT';
+
+/**
+ * The texts `listed`, each with its lines, read with one call of the module
+ * over the run's RFC conversation; a text it answers no line of is missing,
+ * with the module's message where it sent one.
+ */
+async function textsByRfc(listed) {
+  const outputs = await mcp.rfcCall(READER, {
+    TEXT_LINES: listed.map((text) => ({ TDOBJECT: text.object, TDNAME: text.name, TDID: text.id, TDSPRAS: text.language })),
+  });
+  const plain = (value) => String(value ?? '').trim();
+  return listed.map((text) => {
+    // The module's messages about this text: those naming it in PARAMETER, and those naming none.
+    const words = (outputs.MESSAGES ?? [])
+      .filter((message) => plain(message.PARAMETER) === '' || String(message.PARAMETER ?? '').trimEnd() === text.name)
+      .map((message) => plain(message.MESSAGE))
+      .filter((message) => message !== '');
+    const lines = (outputs.TEXT_LINES ?? [])
+      .filter((line) => plain(line.TDOBJECT) === text.object && String(line.TDNAME ?? '').trimEnd() === text.name && plain(line.TDID) === text.id && plain(line.TDSPRAS) === text.language)
+      .sort((first, second) => Number(plain(first.COUNTER)) - Number(plain(second.COUNTER)));
+    if (lines.length === 0) return { ...text, missing: words.length === 0 ? `${READER} answered no line of it` : `${READER} answered no line of it: ${words.join('; ')}` };
+    return { ...text, lines: lines.map((line) => itfLine(plain(line.TDFORMAT), String(line.TDLINE ?? ''))) };
+  });
+}
+
 /** The texts found, and each text asked for by its full key that was not found, as missing. */
 function withMissing(texts, incomplete) {
   const absent = keys
@@ -478,7 +520,9 @@ function withMissing(texts, incomplete) {
   return [...texts, ...absent];
 }
 
+if (exact && callable(READER)) return stored({ texts: await textsByRfc(keys), route: 'rfc' });
 if (exact) {
+  if (!temporary.allowed) throw lacking('the texts', [`${READER} over RFC (an RFC destination whose allow list holds it)`, HELPER_WAY]);
   const className = helperName('RST');
   const { result: texts, helper } = await inHelperClass(className, helperSource(className, keys), 'Temporary: reads SAPscript texts', readOutput);
   return stored({ texts, route: 'helper-class', ...helper });
@@ -486,6 +530,7 @@ if (exact) {
 const read = await sqlRows(`SELECT tdobject, tdname, tdid, tdspras FROM stxh WHERE ${conditionParts().join(' ')}`, keys.length, 0, 'the text headers (STXH)');
 const className = helperName('RST');
 if (read.refused !== undefined) {
+  if (!temporary.allowed) throw lacking('the text headers (STXH)', ['the SQL read (GetSqlQuery: start the server with --enable-data-tools)', HELPER_WAY]);
   const { result: texts, helper } = await inHelperClass(className, helperSource(className, undefined), 'Temporary: reads SAPscript texts', readOutput);
   return stored({ texts: withMissing(texts.filter(wanted)), route: 'helper-class', ...helper });
 }
@@ -494,5 +539,7 @@ const listed = read.rows
   .map((row) => ({ object: cell(row, 'TDOBJECT'), name: cell(row, 'TDNAME'), id: cell(row, 'TDID'), language: cell(row, 'TDSPRAS') }))
   .filter(wanted);
 if (listed.length === 0) return stored({ texts: withMissing([], read.incomplete), route: 'sql', ...short });
+if (callable(READER)) return stored({ texts: withMissing(await textsByRfc(listed), read.incomplete), route: 'sql+rfc', ...short });
+if (!temporary.allowed) throw lacking('the texts', [`${READER} over RFC (an RFC destination whose allow list holds it)`, HELPER_WAY]);
 const { result: texts, helper } = await inHelperClass(className, helperSource(className, listed), 'Temporary: reads SAPscript texts', readOutput);
 return stored({ texts: withMissing(texts, read.incomplete), route: 'sql+helper-class', ...short, ...helper });

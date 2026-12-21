@@ -17,7 +17,13 @@ import type {
 } from '../../../script-runs/src/runner/wire';
 import { shippedLibrary } from '../index';
 import { FixtureServer } from './fixtures/analysisCorpus';
-import { overlapOnDistinctKeys, runScript } from './quickjsRun';
+import {
+  type FakeRfc,
+  NO_TEMPORARY,
+  overlapOnDistinctKeys,
+  type RunEnvironment,
+  runScript,
+} from './quickjsRun';
 
 /** A JSON object, asserted. */
 function objectOf(value: JsonValue | undefined): JsonObject {
@@ -104,8 +110,11 @@ async function runStored(
   args: JsonObject,
   server: FixtureServer,
   bound?: number,
+  environment?: RunEnvironment,
 ): Promise<JsonValue | undefined> {
-  const answer = objectOf(await runScript(script, args, server, bound));
+  const answer = objectOf(
+    await runScript(script, args, server, bound, environment),
+  );
   const result = rebuilt(server, answer);
   for (const key of [
     'route',
@@ -151,6 +160,7 @@ const refused = (words: string): McpResult => ({
 /** The tool of each step, by set. */
 const STEP = {
   core: {
+    sql: 'GetSqlQuery',
     create: 'CreateClass',
     update: 'UpdateClass',
     activate: 'ActivateClass',
@@ -158,6 +168,7 @@ const STEP = {
     delete: 'DeleteClass',
   },
   compact: {
+    sql: 'HandlerGetData',
     create: 'HandlerCreate',
     update: 'HandlerUpdate',
     activate: 'HandlerActivate',
@@ -530,6 +541,7 @@ for (const set of SETS) {
             events: 1,
             interfaces: 2,
           },
+          route: 'helper-class',
           class_name: undefined,
           deleted: true,
         },
@@ -553,9 +565,11 @@ for (const set of SETS) {
       for (const line of source.split('\n')) {
         assert.ok(line.length <= 255, line);
       }
+      // The version directory is tried by SQL first; an ENHO version needs the class.
+      assert.equal(server.calls[0]?.name, step.sql);
       const order = server.calls
         .map((call) => call.name)
-        .filter((name) => name !== 'HandlerLock');
+        .filter((name) => name !== 'HandlerLock' && name !== step.sql);
       assert.deepEqual(order.slice(0, 5), [
         step.create,
         step.update,
@@ -975,6 +989,8 @@ for (const set of SETS) {
           .map((call) => call.name)
           .filter((name) => name !== 'HandlerLock'),
         [
+          // The version directory by SQL first; a DTED version needs the class.
+          step.sql,
           step.create,
           step.update,
           step.activate,
@@ -1360,7 +1376,9 @@ function listOf(answer: Record<string, unknown>, key: string): unknown[] {
 
 /** The class steps the server saw, locks left out. */
 function classSteps(server: WorkaroundServer): string[] {
-  const steps: readonly string[] = Object.values(STEP[server.setName]);
+  const steps: readonly string[] = Object.entries(STEP[server.setName])
+    .filter(([step]) => step !== 'sql')
+    .map(([, tool]) => tool);
   return server.calls
     .map((call) => call.name)
     .filter((name) => steps.includes(name));
@@ -3732,6 +3750,394 @@ for (const set of SETS) {
         );
         assert.equal(answer.route, 'helper-class', script);
       }
+    });
+  });
+}
+
+/** A fake RFC destination allowing `modules`, answering each call with `answer`. */
+function fakeRfc(
+  modules: readonly string[],
+  answer: FakeRfc['answer'],
+): FakeRfc {
+  return { modules, calls: [], answer };
+}
+
+/** Arguments each workaround script takes, for a run that reaches its first read. */
+const SOME_ARGS: Readonly<Record<string, JsonObject>> = {
+  'read-application-logs': { lognumbers: ['42'] },
+  'read-class-enhancement': { enhancement: 'ZENH_X' },
+  'read-documentation': {
+    documents: [{ id: 'DE', object: 'ZDTEL', language: 'E' }],
+  },
+  'read-field-catalog': { objects: ['ZTAB'] },
+  'read-job-logs': { name: 'Z_JOB*' },
+  'read-sapscript-texts': {
+    texts: [{ object: 'TEXT', name: 'ZTEXT', id: 'ST', language: 'E' }],
+  },
+  'read-transport-keys': { requests: ['K900001'] },
+  'read-version-history': { name: 'ZPROG', type: 'REPS', version: 2 },
+};
+
+for (const set of SETS) {
+  describe(`workaround/${set}: without --allow-temporary-objects`, () => {
+    const step = STEP[set];
+
+    for (const [script, args] of Object.entries(SOME_ARGS)) {
+      it(`${script}: where no other way is there, it says what it lacks, naming the parameter, and creates nothing`, async () => {
+        // No SQL read served, no RFC destination.
+        const server = new WorkaroundServer(set, undefined, '', undefined);
+        const failed = assert.rejects(
+          runStored(codeOf(set, script), args, server, undefined, {
+            temporary: NO_TEMPORARY,
+          }),
+          (error: Error) =>
+            error.message.includes('--allow-temporary-objects') &&
+            error.message.includes('nothing was created'),
+        );
+        await failed;
+        assert.equal(
+          server.calls.some((call) => call.name === step.create),
+          false,
+        );
+      });
+    }
+
+    it('read-application-logs: the headers by SQL and the messages over RFC, no class', async () => {
+      const server = new WorkaroundServer(set, undefined, '', () => [
+        {
+          LOGNUMBER: '00000000000000000042',
+          OBJECT: 'ZOBJ',
+          SUBOBJECT: 'SUB',
+          EXTNUMBER: 'EXT',
+          ALDATE: '20261214',
+          ALTIME: '052036',
+          ALUSER: 'DEV',
+          ALTCODE: 'SE38',
+          ALPROG: 'ZPROG',
+          MSG_CNT_AL: '000003',
+        },
+      ]);
+      const rfc = fakeRfc(['BAPI_APPLICATIONLOG_GETDETAIL'], () => ({
+        outputs: {
+          RETURN: { TYPE: '', ID: '', NUMBER: '000', MESSAGE: '' },
+          LOGDATA: [
+            {
+              LOGNUMBER: '00000000000000000042',
+              MSGNUMBER: '000002',
+              TYPE: 'W',
+              ID: 'ZMSG',
+              NUMBER: '002',
+              MESSAGE: 'second',
+            },
+            {
+              LOGNUMBER: '00000000000000000042',
+              MSGNUMBER: '000001',
+              TYPE: 'E',
+              ID: 'ZMSG',
+              NUMBER: '001',
+              MESSAGE: '',
+              MESSAGE_V1: 'A',
+              MESSAGE_V2: '',
+              MESSAGE_V3: '',
+              MESSAGE_V4: '',
+            },
+          ],
+        },
+      }));
+      const answer = answerObject(
+        await runStored(
+          codeOf(set, 'read-application-logs'),
+          { lognumbers: ['42'] },
+          server,
+          undefined,
+          { temporary: NO_TEMPORARY, rfc },
+        ),
+      );
+      assert.equal(answer.route, 'sql+rfc');
+      const [log] = objectsOf(answer.logs as JsonValue);
+      assert.deepEqual(log?.messages, [
+        {
+          type: 'E',
+          message: 'ZMSG/001',
+          text: '',
+          variables: ['A', '', '', ''],
+        },
+        { type: 'W', message: 'ZMSG/002', text: 'second' },
+      ]);
+      assert.equal(log?.unread, 'its header counts 3 messages, 2 were read');
+      assert.deepEqual(rfc.calls, [
+        {
+          module: 'BAPI_APPLICATIONLOG_GETDETAIL',
+          parameters: { LOGKEYS: [{ LOGNUMBER: '00000000000000000042' }] },
+        },
+      ]);
+      assert.deepEqual(classSteps(server), []);
+    });
+
+    it('read-application-logs: the headers by SQL, the module not allowed: it names the module and the parameter', async () => {
+      const server = new WorkaroundServer(set, undefined, '', () => [
+        { LOGNUMBER: '00000000000000000042', MSG_CNT_AL: '000001' },
+      ]);
+      await assert.rejects(
+        runStored(
+          codeOf(set, 'read-application-logs'),
+          { lognumbers: ['42'] },
+          server,
+          undefined,
+          {
+            temporary: NO_TEMPORARY,
+            rfc: fakeRfc([], () => ({ outputs: {} })),
+          },
+        ),
+        (error: Error) =>
+          error.message.includes('BAPI_APPLICATIONLOG_GETDETAIL') &&
+          error.message.includes('--allow-temporary-objects'),
+      );
+      assert.deepEqual(classSteps(server), []);
+    });
+
+    it('read-sapscript-texts: texts by their full keys over RFC alone; one with no line is missing with the module words', async () => {
+      const server = new WorkaroundServer(set, undefined, '', undefined);
+      const rfc = fakeRfc(['RFC_READ_TEXT'], () => ({
+        outputs: {
+          MESSAGES: [
+            {
+              TYPE: 'E',
+              MESSAGE: 'Text ZNONE ID ST language EN not found',
+              PARAMETER: 'ZNONE',
+            },
+          ],
+          TEXT_LINES: [
+            {
+              TDOBJECT: 'TEXT',
+              TDNAME: 'ZTEXT',
+              TDID: 'ST',
+              TDSPRAS: 'E',
+              COUNTER: '000',
+              TDFORMAT: '*',
+              TDLINE: 'first',
+            },
+            {
+              TDOBJECT: 'TEXT',
+              TDNAME: 'ZTEXT',
+              TDID: 'ST',
+              TDSPRAS: 'E',
+              COUNTER: '000',
+              TDFORMAT: '/',
+              TDLINE: 'second',
+            },
+          ],
+        },
+      }));
+      const answer = answerObject(
+        await runStored(
+          codeOf(set, 'read-sapscript-texts'),
+          {
+            texts: [
+              { object: 'TEXT', name: 'ZTEXT', id: 'ST', language: 'E' },
+              { object: 'TEXT', name: 'ZNONE', id: 'ST', language: 'E' },
+            ],
+          },
+          server,
+          undefined,
+          { temporary: NO_TEMPORARY, rfc },
+        ),
+      );
+      assert.equal(answer.route, 'rfc');
+      assert.deepEqual(answer.texts, [
+        {
+          object: 'TEXT',
+          name: 'ZTEXT',
+          id: 'ST',
+          language: 'E',
+          lines: ['*  first', '/  second'],
+        },
+        {
+          object: 'TEXT',
+          name: 'ZNONE',
+          id: 'ST',
+          language: 'E',
+          missing:
+            'RFC_READ_TEXT answered no line of it: Text ZNONE ID ST language EN not found',
+        },
+      ]);
+      assert.equal(rfc.calls.length, 1);
+      // No SQL read and no class: the full keys go to the module alone.
+      assert.deepEqual(
+        server.calls.filter((call) => call.name !== 'WriteResource'),
+        [],
+      );
+    });
+
+    it('read-job-logs: the jobs by SQL, each log over RFC; a refused one is missing with the module words', async () => {
+      const server = new WorkaroundServer(set, undefined, '', () => [
+        {
+          JOBNAME: 'Z_JOB_A',
+          JOBCOUNT: '11111111',
+          STATUS: 'F',
+          AUTHCKMAN: '100',
+        },
+        {
+          JOBNAME: 'Z_JOB_B',
+          JOBCOUNT: '22222222',
+          STATUS: 'A',
+          AUTHCKMAN: '100',
+        },
+      ]);
+      const rfc = fakeRfc(
+        ['BAPI_XBP_JOB_JOBLOG_READ'],
+        (_module, parameters) =>
+          parameters.JOBNAME === 'Z_JOB_A'
+            ? {
+                outputs: {
+                  RETURN: { TYPE: '' },
+                  JOB_PROTOCOL_NEW: [
+                    {
+                      ENTERDATE: '20261209',
+                      ENTERTIME: '191533',
+                      MSGID: '00',
+                      MSGNO: '516',
+                      MSGTYPE: 'S',
+                      TEXT: 'Job started',
+                    },
+                  ],
+                },
+              }
+            : {
+                outputs: {
+                  RETURN: {
+                    TYPE: 'E',
+                    ID: 'XM',
+                    NUMBER: '049',
+                    MESSAGE: 'Job does not exist',
+                  },
+                  JOB_PROTOCOL_NEW: [],
+                },
+              },
+      );
+      const answer = answerObject(
+        await runStored(
+          codeOf(set, 'read-job-logs'),
+          { name: 'Z_JOB*' },
+          server,
+          undefined,
+          { temporary: NO_TEMPORARY, rfc },
+        ),
+      );
+      assert.equal(answer.route, 'sql+rfc');
+      const jobs = objectsOf(answer.jobs as JsonValue);
+      assert.deepEqual(jobs[0]?.log, [
+        {
+          time: '2026-12-09 19:15:33',
+          type: 'S',
+          message: '00/516',
+          text: 'Job started',
+        },
+      ]);
+      assert.equal(
+        jobs[1]?.missing,
+        'BAPI_XBP_JOB_JOBLOG_READ refused: XM/049 Job does not exist',
+      );
+      assert.deepEqual(
+        rfc.calls.map((call) => call.parameters.JOBNAME),
+        ['Z_JOB_A', 'Z_JOB_B'],
+      );
+      assert.deepEqual(classSteps(server), []);
+    });
+
+    it('read-version-history: the directory by SQL, a REPS version over RFC, a version SAP lacks missing; no class', async () => {
+      const server = new WorkaroundServer(set, undefined, '', () => [
+        {
+          VERSNO: '00002',
+          KORRNUM: 'K900002',
+          AUTHOR: 'DEV',
+          DATUM: '20240405',
+          ZEIT: '175712',
+        },
+        {
+          VERSNO: '00000',
+          KORRNUM: 'K900003',
+          AUTHOR: 'DEV',
+          DATUM: '20240406',
+          ZEIT: '101010',
+        },
+      ]);
+      const rfc = fakeRfc(
+        ['SVRS_GET_VERSION_REPS_40'],
+        (_module, parameters) =>
+          parameters.VERSNO === '00002'
+            ? {
+                outputs: {
+                  REPOS_TAB: [{ LINE: 'REPORT zprog.' }, { LINE: 'WRITE 1.' }],
+                },
+              }
+            : {
+                error: {
+                  message: 'rfc_call_failed: NO_VERSION',
+                  reason: 'rfc_call_failed',
+                  key: 'NO_VERSION',
+                },
+              },
+      );
+      const run = (version: number) =>
+        runStored(
+          codeOf(set, 'read-version-history'),
+          { name: 'zprog', type: 'reps', version },
+          server,
+          undefined,
+          { temporary: NO_TEMPORARY, rfc },
+        );
+      const answer = answerObject(await run(2));
+      assert.equal(answer.route, 'sql+rfc');
+      assert.deepEqual(answer.versions, [
+        {
+          version: 0,
+          request: 'K900003',
+          author: 'DEV',
+          date: '2024-04-06',
+          time: '10:10:10',
+        },
+        {
+          version: 2,
+          request: 'K900002',
+          author: 'DEV',
+          date: '2024-04-05',
+          time: '17:57:12',
+        },
+      ]);
+      assert.deepEqual(answer.code, [
+        { include: 'ZPROG', version: 2, lines: ['REPORT zprog.', 'WRITE 1.'] },
+      ]);
+      const absent = answerObject(await run(7));
+      assert.deepEqual(absent.code, [
+        {
+          include: 'ZPROG',
+          version: 7,
+          missing: 'no such version (SVRS_GET_VERSION_REPS_40: NO_VERSION)',
+        },
+      ]);
+      assert.ok(
+        server.statements[0]?.includes(
+          "objtype = 'REPS' AND objname = 'ZPROG'",
+        ),
+      );
+      assert.deepEqual(classSteps(server), []);
+    });
+
+    it('read-version-history: the directory alone by SQL, no class', async () => {
+      const server = new WorkaroundServer(set, undefined, '', () => []);
+      const answer = answerObject(
+        await runStored(
+          codeOf(set, 'read-version-history'),
+          { name: 'ZPACK', type: 'DEVC' },
+          server,
+          undefined,
+          { temporary: NO_TEMPORARY },
+        ),
+      );
+      assert.equal(answer.route, 'sql');
+      assert.deepEqual(answer.versions, []);
+      assert.deepEqual(classSteps(server), []);
     });
   });
 }

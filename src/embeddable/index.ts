@@ -424,6 +424,12 @@ export {
   rfcModuleRefusal,
   rfcOpenerOf,
   ScriptRunOwner,
+  TEMPORARY_PACKAGE,
+  TEMPORARY_PREFIX,
+  type TemporaryObjectsStatus,
+  temporaryObjectsServed,
+  temporaryObjectsStartLine,
+  temporaryObjectsStatus,
 } from '../lib/scriptRuns/index.js';
 /**
  * `SearchSource`'s strategies, the consumer's: passed as

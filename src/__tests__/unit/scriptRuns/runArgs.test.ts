@@ -118,6 +118,7 @@ describe('args on the exporter path', () => {
       args: ARGS,
       parallelCalls: 16,
       rfc: { connected: false, modules: [] },
+      temporaryObjects: { allowed: false, package: '', prefix: '' },
     });
     // The script gives back something else: what the store holds of the
     // run is its answer, never the start's args.
@@ -141,6 +142,7 @@ describe('args on the exporter path', () => {
       script: 'return args',
       parallelCalls: 16,
       rfc: { connected: false, modules: [] },
+      temporaryObjects: { allowed: false, package: '', prefix: '' },
     });
     child.done({});
   });
@@ -165,6 +167,7 @@ describe('args on the exporter path', () => {
       args: { a: 1 },
       parallelCalls: 16,
       rfc: { connected: false, modules: [] },
+      temporaryObjects: { allowed: false, package: '', prefix: '' },
     });
     child.done({ a: 1 });
   });
@@ -229,6 +232,7 @@ describe('args on the server path', () => {
           args: ARGS,
           parallelCalls: 16,
           rfc: { connected: false, modules: [] },
+          temporaryObjects: { allowed: false, package: '', prefix: '' },
         });
         withArgs.child.done(1);
         const without = await started(stand.runner.children, () =>
@@ -239,6 +243,7 @@ describe('args on the server path', () => {
           script: 'return args',
           parallelCalls: 16,
           rfc: { connected: false, modules: [] },
+          temporaryObjects: { allowed: false, package: '', prefix: '' },
         });
         without.child.done({});
         await until(() => stand.store.finished.length === 2);

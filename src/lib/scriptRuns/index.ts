@@ -110,4 +110,13 @@ export {
   scriptRunTasks,
   taskStatusOf,
 } from './tasks';
+export {
+  ALLOW_TEMPORARY_OBJECTS,
+  TEMPORARY_PACKAGE,
+  TEMPORARY_PREFIX,
+  type TemporaryObjectsStatus,
+  temporaryObjectsServed,
+  temporaryObjectsStartLine,
+  temporaryObjectsStatus,
+} from './temporaryObjects';
 export { isScriptRunTool } from './tools';

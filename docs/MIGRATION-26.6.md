@@ -1,6 +1,6 @@
 # Migrating to 26.6.0
 
-Six changes in 26.6.0 can break what you have. The first one touches every installation:
+Seven changes in 26.6.0 can break what you have. The first one touches every installation:
 
 - **What a start serves is chosen by two parameters**, `--set` and `--profile`, and a start without them serves less
   than before. `--set rw --profile full` gives every former tool back: see
@@ -17,6 +17,8 @@ Six changes in 26.6.0 can break what you have. The first one touches every insta
 - **An entry of an action list that names nothing stops the start**: `--deny-actions`, `--allow-actions`,
   `--script-only-actions`, in every form. See
   [An action list that names nothing](#an-action-list-that-names-nothing-stops-the-start-changed).
+- **A library workaround script no longer creates its helper class on `--set rw` alone**: it needs
+  `--allow-temporary-objects`. See [Workaround scripts and temporary objects](#workaround-scripts-and-temporary-objects-changed).
 
 The release also adds the MCP 2026-07-28 era and script runs as tasks. If an access list or a profile of yours names a
 compact transport tool, see [Compact transport writes](#compact-transport-writes-under-one-name): an old name stops the
@@ -358,6 +360,29 @@ Only with structured delivery on (`--structured-content`), and for direct calls 
   repeat its `code` and `message`; the outline `index` view's structured answer is its text's window (`includes`,
   an element's `include` an index into it), a `parts` element carries no record identity, and `GetObjectsByType`
   answers its terse text (`detail: "terse"`, `data.text`).
+
+## Workaround scripts and temporary objects (changed)
+
+The library's eight workaround scripts (`workaround/read-*.js`) used to create their helper class
+wherever the class write tools were served — `--set rw` — in the package their `package` argument
+named, under the transport their `transport` argument named. Now:
+
+- **They read the existing ways first**: the SQL read where the server serves it
+  (`--enable-data-tools`), and, for application logs, SAPscript texts, job logs and old versions of a
+  program include, a function module over RFC where the operator's allow list holds it
+  (`--rfc-allow-file`). Where those reach, no class is created.
+- **A helper class needs `--allow-temporary-objects`**, on `ro` and `rw` alike. It goes to `$TMP`,
+  under the server's prefix `ZCL_TMP_`; the server refuses any other package or name, and deletes in
+  the run's cleanup a class a stopped run left. `--set rw` alone no longer lets a workaround create
+  its class: add `--allow-temporary-objects` (`MCP_ALLOW_TEMPORARY_OBJECTS`, YAML
+  `script-runs.allow-temporary-objects`).
+- **The `package` and `transport` arguments are gone.** A call that passes them is refused by the
+  script's input schema: drop them.
+- **Without a way**, a script answers an error that names what it lacks — the parameter or the module —
+  and creates nothing.
+- **They are listed under `--set ro` too** (on premise; ABAP Cloud lists none, as before).
+
+See [Temporary objects](user-guide/SCRIPT_RUNS.md#temporary-objects).
 
 ## Compact transport writes under one name
 

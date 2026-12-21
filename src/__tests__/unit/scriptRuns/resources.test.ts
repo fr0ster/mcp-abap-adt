@@ -76,6 +76,7 @@ it('shares resource tools with the script and runs a saved script by URI', async
       script,
       parallelCalls: 16,
       rfc: { connected: false, modules: [] },
+      temporaryObjects: { allowed: false, package: '', prefix: '' },
     });
     child.call(1, 'ReadResource', { uri });
     await until(() =>

@@ -1,0 +1,283 @@
+/**
+ * Temporary objects of a script run (`--allow-temporary-objects`, the
+ * owner's decisions of 2026-12-20): off by default. With the permission a
+ * script run may create a class in the local package under the server's
+ * prefix, and change, lock, activate, run and delete only the classes that
+ * same run created. The server enforces it, not the script:
+ *
+ * - **on the set `ro`** the class writing tools are added for scripts alone
+ *   (`temporaryObject` on their entries, never in the model's view), and a
+ *   call of one outside the rule is refused, nothing sent;
+ * - **on the set `rw`** the set already serves those tools to the model and
+ *   its scripts: everything outside the rule is as the set says;
+ * - **on both** a class a run created under the rule and did not delete is
+ *   deleted by the run's cleanup, a stopped run's too; one that cannot be
+ *   deleted is named among the cleanup's failures.
+ *
+ * ABAP Cloud has no local package: there the permission allows nothing. It
+ * serves script runs only: the model's own calls stay as the set gives them.
+ */
+import type { CallAnswer } from '../../embeddable/admission/admitAndExecute';
+import { isJsonObject, type JsonObject, type JsonValue } from '../json';
+
+/** The start parameter, as the words of a refusal or of a gap name it. */
+export const ALLOW_TEMPORARY_OBJECTS = '--allow-temporary-objects';
+
+/** The package a temporary object is created in: the local one. */
+export const TEMPORARY_PACKAGE = '$TMP';
+
+/** The start of a temporary class's name, the server's rule. */
+export const TEMPORARY_PREFIX = 'ZCL_TMP_';
+
+/** The longest class name SAP takes. */
+const CLASS_NAME_MOST = 30;
+
+/** What `mcp.temporaryObjects` tells a script. */
+export interface TemporaryObjectsStatus {
+  readonly allowed: boolean;
+  readonly package: string;
+  readonly prefix: string;
+}
+
+/** The status of a run with the permission `allowed`, or without it. */
+export function temporaryObjectsStatus(
+  allowed: boolean,
+): TemporaryObjectsStatus {
+  return allowed
+    ? { allowed: true, package: TEMPORARY_PACKAGE, prefix: TEMPORARY_PREFIX }
+    : { allowed: false, package: '', prefix: '' };
+}
+
+/**
+ * Whether the permission holds on a system of `systemType`: never on ABAP
+ * Cloud, which has no local package.
+ */
+export function temporaryObjectsServed(
+  allowed: boolean | undefined,
+  systemType: string | undefined,
+): boolean {
+  return allowed === true && systemType !== 'cloud';
+}
+
+/** What a call does to a class. */
+type Action = 'create' | 'change' | 'delete';
+
+/** A tool that works on a class, as the rule reads its call. */
+interface ClassTool {
+  readonly action: Action;
+  /** The dispatch field naming the object type, on a compact tool. */
+  readonly typeField?: 'object_type' | 'target_type';
+}
+
+/**
+ * The tools that create, change, lock, activate, run and delete a class, by
+ * family: the core ones name the class in `class_name`, the compact ones in
+ * `class_name` or `object_name`, beside their object type.
+ */
+const CLASS_TOOLS: ReadonlyMap<string, ClassTool> = new Map<string, ClassTool>([
+  ['CreateClass', { action: 'create' }],
+  ['UpdateClass', { action: 'change' }],
+  ['LockClass', { action: 'change' }],
+  ['UnlockClass', { action: 'change' }],
+  ['ActivateClass', { action: 'change' }],
+  ['RuntimeRunClass', { action: 'change' }],
+  ['DeleteClass', { action: 'delete' }],
+  ['HandlerCreate', { action: 'create', typeField: 'object_type' }],
+  ['HandlerUpdate', { action: 'change', typeField: 'object_type' }],
+  ['HandlerLock', { action: 'change', typeField: 'object_type' }],
+  ['HandlerActivate', { action: 'change', typeField: 'object_type' }],
+  ['HandlerProfileRun', { action: 'change', typeField: 'target_type' }],
+  ['HandlerDelete', { action: 'delete', typeField: 'object_type' }],
+]);
+
+/**
+ * The tools the permission adds to a set `ro` for scripts, by family: what
+ * a temporary class needs and `ro` does not serve. The run tools are `ro`'s
+ * already.
+ */
+export const TEMPORARY_OBJECT_TOOLS = {
+  core: ['CreateClass', 'UpdateClass', 'ActivateClass', 'DeleteClass'],
+  compact: [
+    'HandlerCreate',
+    'HandlerUpdate',
+    'HandlerLock',
+    'HandlerActivate',
+    'HandlerDelete',
+  ],
+} as const;
+
+/** A text argument of a call, trimmed and upper case; absent where it is no text. */
+function textOf(args: JsonObject, field: string): string | undefined {
+  const value = args[field];
+  return typeof value === 'string' ? value.trim().toUpperCase() : undefined;
+}
+
+/** Whether `name` is one the server's rule accepts for a temporary class. */
+export function temporaryName(name: string): boolean {
+  if (!name.startsWith(TEMPORARY_PREFIX)) return false;
+  if (name.length <= TEMPORARY_PREFIX.length) return false;
+  if (name.length > CLASS_NAME_MOST) return false;
+  for (const character of name) {
+    const letter = character >= 'A' && character <= 'Z';
+    const digit = character >= '0' && character <= '9';
+    if (!letter && !digit && character !== '_') return false;
+  }
+  return true;
+}
+
+/** The call of a class tool, read: its action and the class; `undefined` for any other call. */
+interface ClassCall {
+  readonly tool: string;
+  readonly action: Action;
+  /** The class named, upper case; absent where the call names none or another type. */
+  readonly className: string | undefined;
+  /** The package of a create. */
+  readonly packageName: string | undefined;
+  /** Whether a create names a transport request. */
+  readonly transport: boolean;
+}
+
+/** `name` with `args` read as a class tool's call; `undefined` for any other tool. */
+function classCallOf(name: string, args: JsonValue): ClassCall | undefined {
+  const tool = CLASS_TOOLS.get(name);
+  if (tool === undefined) return undefined;
+  const fields = isJsonObject(args) ? args : {};
+  const typed =
+    tool.typeField === undefined || textOf(fields, tool.typeField) === 'CLASS';
+  const className = typed
+    ? (textOf(fields, 'class_name') ?? textOf(fields, 'object_name'))
+    : undefined;
+  const transport = textOf(fields, 'transport_request');
+  return {
+    tool: name,
+    action: tool.action,
+    className: className === '' ? undefined : className,
+    packageName: textOf(fields, 'package_name'),
+    transport: transport !== undefined && transport !== '',
+  };
+}
+
+/** The words of a create the rule refuses. */
+export function temporaryCreateWords(tool: string): string {
+  return `${tool} creates only a temporary class here: in ${TEMPORARY_PACKAGE}, no transport request, its name starting with ${TEMPORARY_PREFIX}, up to ${CLASS_NAME_MOST} characters of letters, digits and underscores (${ALLOW_TEMPORARY_OBJECTS}); nothing was sent`;
+}
+
+/** The words of a change, a lock, an activation, a run or a delete the rule refuses. */
+export function temporaryChangeWords(tool: string): string {
+  return `${tool} works here only on a temporary class this run created (${ALLOW_TEMPORARY_OBJECTS}); nothing was sent`;
+}
+
+/** The words of a temporary class the cleanup deleted. */
+export function temporaryDeletedWords(className: string): string {
+  return `the temporary class ${className} the run created was deleted by its cleanup`;
+}
+
+/** The words of a temporary class the cleanup could not delete. */
+export function temporaryLeftWords(className: string, why: string): string {
+  return `the temporary class ${className} the run created could not be deleted and is still in ${TEMPORARY_PACKAGE}: ${why}`;
+}
+
+/** The fixed words of a cleanup the host's shutdown cut. */
+export const TEMPORARY_SHUTDOWN_WORDS = "the host's shutdown sent nothing";
+
+/** A call the cleanup makes to delete a temporary class. */
+export interface TemporaryDeletion {
+  readonly className: string;
+  readonly tool: string;
+  readonly args: JsonObject;
+}
+
+/** The text of an answer, its entries joined. */
+export function answerText(answer: CallAnswer): string {
+  return answer.content
+    .map((entry) => entry.text)
+    .join(' ')
+    .trim();
+}
+
+/**
+ * One run's temporary objects: the rule its calls are judged by, and the
+ * classes it created and has not deleted.
+ */
+export class RunTemporaryObjects {
+  /** The classes created and not deleted, each with the tool its family deletes it with. */
+  private readonly created = new Map<string, string>();
+
+  /**
+   * @param permissionOnly whether a tool is one the permission added for
+   *   scripts (`temporaryObject`): a call of it outside the rule is refused.
+   */
+  constructor(private readonly permissionOnly: (tool: string) => boolean) {}
+
+  /**
+   * Why the call is refused, nothing sent; `undefined` when it goes on: a
+   * tool the permission added, called outside the rule. Any other call is
+   * as the set says.
+   */
+  refusal(name: string, args: JsonValue): string | undefined {
+    if (!this.permissionOnly(name)) return undefined;
+    const call = classCallOf(name, args);
+    if (call === undefined) return temporaryChangeWords(name);
+    if (call.action === 'create') {
+      return this.underRule(call) ? undefined : temporaryCreateWords(name);
+    }
+    return call.className !== undefined && this.created.has(call.className)
+      ? undefined
+      : temporaryChangeWords(name);
+  }
+
+  /** The call answered: a class created under the rule is the run's, one deleted is no longer. */
+  answered(name: string, args: JsonValue, answer: CallAnswer): void {
+    if (answer.isError === true) return;
+    const call = classCallOf(name, args);
+    if (call === undefined || call.className === undefined) return;
+    if (call.action === 'create' && this.underRule(call)) {
+      this.created.set(call.className, deleteToolOf(name));
+    } else if (call.action === 'delete') {
+      this.created.delete(call.className);
+    }
+  }
+
+  /** The deletions of the classes the run created and left, in the order created. */
+  left(): TemporaryDeletion[] {
+    return [...this.created].map(([className, tool]) => ({
+      className,
+      tool,
+      args:
+        tool === 'HandlerDelete'
+          ? { object_type: 'CLASS', class_name: className }
+          : { class_name: className },
+    }));
+  }
+
+  /** A create under the rule: the local package, no request, the prefix. */
+  private underRule(call: ClassCall): boolean {
+    return (
+      call.className !== undefined &&
+      temporaryName(call.className) &&
+      call.packageName === TEMPORARY_PACKAGE &&
+      !call.transport
+    );
+  }
+}
+
+/** The tool of the family of `createTool` that deletes a class. */
+function deleteToolOf(createTool: string): string {
+  return createTool === 'HandlerCreate' ? 'HandlerDelete' : 'DeleteClass';
+}
+
+/**
+ * The start's line of the permission: what a launch with
+ * `--allow-temporary-objects` lets its script runs do, or why it lets them
+ * do nothing; `undefined` without the permission.
+ */
+export function temporaryObjectsStartLine(
+  allowed: boolean | undefined,
+  systemType: string | undefined,
+): string | undefined {
+  if (allowed !== true) return undefined;
+  if (systemType === 'cloud') {
+    return `[MCP] ${ALLOW_TEMPORARY_OBJECTS}: ABAP Cloud has no ${TEMPORARY_PACKAGE}, so no script run creates a temporary object`;
+  }
+  return `[MCP] ${ALLOW_TEMPORARY_OBJECTS}: a script run may create temporary classes in ${TEMPORARY_PACKAGE} named ${TEMPORARY_PREFIX}…, change, run and delete only those it created, and its cleanup deletes what it leaves`;
+}

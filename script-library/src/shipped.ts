@@ -28580,7 +28580,7 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
  * they enhance; stores each include in a session resource, returns the index.
  * @input {
  *   "type": "object",
- *   "description": "Reads the code of class enhancements — which ADT does not serve — through a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): creates it in the package and under the name the server gives, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served, else inside the helper class. The worked example of the helper-class workaround.",
+ *   "description": "Reads the code of class enhancements — which ADT does not serve. Where the run's RFC destination allows RPY_PROGRAM_READ, each include is read with it, no class created: the includes listed in TRDIR by the SQL read where it is served, else E, EIMP and EM001, EM002, … in turn until one is not found. Else through a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): creates it in the package and under the name the server gives, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served, else inside the helper class (over RFC the class needs the SQL read). The worked example of the helper-class workaround.",
  *   "properties": {
  *     "enhancement": {"type": "string", "description": "With enhancement: the class enhancement's name (an enhancement implementation of a class); all its includes are read."},
  *     "class": {"type": "string", "description": "With class: the enhanced class; each of its active class enhancements is found and all its includes read."}
@@ -28589,7 +28589,7 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { class?, found_by?, enhancements, absent?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], class_name?, deleted?, delete_failed?, incomplete? }: with class, the class and how its enhancements were found (sql or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT read them, or why it was missing; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is; no class_name (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "The result, JSON { class?, found_by?, enhancements, absent?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], route?, class_name?, deleted?, delete_failed?, incomplete? }: with class, the class and how its enhancements were found (sql or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT or RPY_PROGRAM_READ read them, or why it was missing; route is rfc where RPY_PROGRAM_READ read the includes, helper-class where the helper class did; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is; no class_name (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -28602,6 +28602,7 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
  *     "enhancements": {"type": "array"},
  *     "absent": {"type": "array"},
  *     "note": {"type": "string"},
+ *     "route": {"type": "string"},
  *     "class_name": {"type": "string"},
  *     "deleted": {"type": "boolean"},
  *     "delete_failed": {"type": "string"},
@@ -28616,6 +28617,7 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
  * @calls [DeleteClass]
  * @calls [GetSqlQuery]
  * @calls WriteResource
+ * @rfc [RPY_PROGRAM_READ]
  * @kind onprem
  * @set core
  * @group workaround
@@ -28626,6 +28628,9 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
 /** The script, as its resources' descriptions name it. */
 const SCRIPT = 'read-class-enhancement';
 
+/** What read the includes, as each unit says: READ REPORT in the helper class, or the RFC module. */
+let reader = 'READ REPORT';
+
 /** The units the result is stored in: each include. */
 const UNITS = {
   includes: {
@@ -28633,7 +28638,7 @@ const UNITS = {
     unit: (include) => include.include,
     holds: (include) =>
       include.missing === undefined
-        ? \`the \${include.lines.length} lines of include \${include.include} of class enhancement \${include.enhancement}, as READ REPORT read them\`
+        ? \`the \${include.lines.length} lines of include \${include.include} of class enhancement \${include.enhancement}, as \${reader} read them\`
         : \`why include \${include.include} of class enhancement \${include.enhancement} was not read\`,
   },
 };
@@ -28965,6 +28970,63 @@ function readOutput(output) {
   return { enhancements, includes };
 }
 
+// ---- the includes over RFC ---------------------------------------------------
+
+/** The module that reads an include over RFC where allowed: its source lines, no class. */
+const READER = 'RPY_PROGRAM_READ';
+
+/**
+ * The source lines of \`include\` read with the module, or undefined where
+ * it answers that there is no such include (its exception NOT_FOUND); any
+ * other failure is an error.
+ */
+async function sourceByRfc(include) {
+  try {
+    const outputs = await mcp.rfcCall(READER, { PROGRAM_NAME: include, ONLY_SOURCE: 'X', WITH_LOWERCASE: 'X', WITH_INCLUDELIST: '' });
+    return (outputs.SOURCE_EXTENDED ?? []).map((line) => String(line.LINE ?? '').trimEnd());
+  } catch (error) {
+    if (error?.key === 'NOT_FOUND') return undefined;
+    throw new Error(\`\${include}: \${READER} failed: \${error?.message ?? error}\`);
+  }
+}
+
+/**
+ * The includes of each enhancement in \`names\`, read with the module: those
+ * TRDIR holds under the E include's name (by the SQL read where it is
+ * served; a name LIKE matched beyond it is skipped), each read, one the
+ * module does not find missing; else E and EIMP where found, then EM001,
+ * EM002, … until one is not found.
+ */
+async function includesByRfc(names) {
+  const includes = [];
+  const incomplete = [];
+  for (const name of names) {
+    const head = \`\${name.padEnd(30, '=')}E\`;
+    const listed = await sqlRows(\`SELECT name FROM trdir WHERE name LIKE \${literal(\`\${head}%\`)} ORDER BY name\`, 20, \`the includes of \${name} (TRDIR)\`);
+    if (listed.refused === undefined) {
+      if (listed.incomplete !== undefined) incomplete.push(listed.incomplete);
+      const own = listed.rows.map((row) => cell(row, 'NAME')).filter((include) => include.slice(0, 31) === head);
+      for (const include of own) {
+        const lines = await sourceByRfc(include);
+        includes.push(lines === undefined ? { enhancement: name, include, missing: \`\${READER} found no such include (NOT_FOUND)\` } : { enhancement: name, include, lines });
+      }
+      continue;
+    }
+    for (const include of [head, \`\${head}IMP\`]) {
+      const lines = await sourceByRfc(include);
+      if (lines !== undefined) includes.push({ enhancement: name, include, lines });
+    }
+    // The method includes are numbered with three digits: EM001 to EM999.
+    for (let method = 1; method <= 999; method += 1) {
+      const include = \`\${head}M\${String(method).padStart(3, '0')}\`;
+      const lines = await sourceByRfc(include);
+      if (lines === undefined) break;
+      includes.push({ enhancement: name, include, lines });
+    }
+  }
+  return { includes, incomplete };
+}
+
 const found = await enhancementsBySql();
 if (found !== undefined && found.names.length === 0) {
   // SQL served no class enhancement: nothing to read, no class created.
@@ -28973,7 +29035,26 @@ if (found !== undefined && found.names.length === 0) {
 }
 const names = given !== undefined ? [given] : found?.names;
 
-if (!temporary.allowed) throw lacking('the code of a class enhancement (READ REPORT of its includes)', [HELPER_WAY]);
+if (names !== undefined && callable(READER)) {
+  reader = READER;
+  const read = await includesByRfc(names);
+  if (given !== undefined && read.includes.length === 0) throw new Error(\`\${given}: no include of this class enhancement found (\${READER} found no \${given.padEnd(30, '=')}E)\`);
+  const notFound = names.filter((name) => !read.includes.some((include) => include.enhancement === name));
+  const incomplete = [...(found?.short.incomplete ?? []), ...read.incomplete];
+  return stored({
+    ...(enhanced === undefined ? {} : { class: enhanced, found_by: 'sql' }),
+    enhancements: names,
+    ...(notFound.length > 0 ? { absent: notFound } : {}),
+    includes: read.includes,
+    route: 'rfc',
+    ...(incomplete.length === 0 ? {} : { incomplete }),
+  });
+}
+
+if (!temporary.allowed) {
+  const rfcWay = \`\${READER} over RFC (an RFC destination whose allow list holds it\${names === undefined ? ', with the SQL read (GetSqlQuery: start the server with --enable-data-tools) to find the class enhancements' : ''})\`;
+  throw lacking('the code of a class enhancement (its includes)', [rfcWay, HELPER_WAY]);
+}
 let created = false;
 let failure;
 let read;
@@ -29016,6 +29097,7 @@ return stored({
   ...(notFound.length > 0 ? { absent: notFound } : {}),
   ...(enhanced !== undefined && read.enhancements.length === 0 ? { note: 'the class has no active class enhancement' } : {}),
   includes: read.includes,
+  route: 'helper-class',
   class_name: className,
   ...deletion(deleteFailure),
 });
@@ -34012,7 +34094,7 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
  * they enhance; stores each include in a session resource, returns the index.
  * @input {
  *   "type": "object",
- *   "description": "Reads the code of class enhancements — which ADT does not serve — through a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): creates it in the package and under the name the server gives, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served, else inside the helper class. The worked example of the helper-class workaround.",
+ *   "description": "Reads the code of class enhancements — which ADT does not serve. Where the run's RFC destination allows RPY_PROGRAM_READ, each include is read with it, no class created: the includes listed in TRDIR by the SQL read where it is served, else E, EIMP and EM001, EM002, … in turn until one is not found. Else through a temporary helper class, only where the server allows temporary objects (--allow-temporary-objects; else it says so and creates nothing): creates it in the package and under the name the server gives, writes its main method to find the includes of each enhancement (TRDIR: the include named after it, padded with = to 30 characters and followed by E, and every one whose name continues it — EIMP, EM001, EM002, …) and READ REPORT each, writing every line out; activates it, runs it, takes the lines from its console output, and deletes it at the end, also when a step failed. Given a class, it first finds the class's active class enhancements (ENHOBJ with ENHHEADER, tool CLASENH): by SQL where the SQL read is served, else inside the helper class (over RFC the class needs the SQL read). The worked example of the helper-class workaround.",
  *   "properties": {
  *     "enhancement": {"type": "string", "description": "With enhancement: the class enhancement's name (an enhancement implementation of a class); all its includes are read."},
  *     "class": {"type": "string", "description": "With class: the enhanced class; each of its active class enhancements is found and all its includes read."}
@@ -34021,7 +34103,7 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
  * }
  * @output {
  *   "type": "object",
- *   "description": "The result, JSON { class?, found_by?, enhancements, absent?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], class_name?, deleted?, delete_failed?, incomplete? }: with class, the class and how its enhancements were found (sql or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT read them, or why it was missing; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is; no class_name (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
+ *   "description": "The result, JSON { class?, found_by?, enhancements, absent?, includes: [{ enhancement, include, lines } or { enhancement, include, missing }], route?, class_name?, deleted?, delete_failed?, incomplete? }: with class, the class and how its enhancements were found (sql or class); enhancements the class enhancements read, in name order; absent those with no include; each include in name order (E, EIMP, EM001, …) with its lines as READ REPORT or RPY_PROGRAM_READ read them, or why it was missing; route is rfc where RPY_PROGRAM_READ read the includes, helper-class where the helper class did; class_name the helper class, deleted true when it was deleted, else false with delete_failed, why: the class is still there under that name; incomplete is there only when an SQL read served fewer rows than SAP counts, a line for each such read, and the result is then not all there is; no class_name (absent when SQL found no class enhancement and no class was created). It is stored unit by unit, each include a session resource of its own, and an index resource lists each unit as { of, unit, holds, uri }: the result's field it belongs to, its name, a line saying what it holds, its resource; a unit the store refuses for its bound of one resource is listed with refused, the store's words, and the other units are stored. The answer names the index in resources (in parts, each listing its first to last unit, where the store refuses it whole) and next says to read it with ReadResource; counts gives the number of includes, stored the units stored, refused each unit the store refused with its words; the other facts of the result are answered beside.",
  *   "properties": {
  *     "stored_in": {"type": "string"},
  *     "resources": {"type": "array"},
@@ -34034,6 +34116,7 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
  *     "enhancements": {"type": "array"},
  *     "absent": {"type": "array"},
  *     "note": {"type": "string"},
+ *     "route": {"type": "string"},
  *     "class_name": {"type": "string"},
  *     "deleted": {"type": "boolean"},
  *     "delete_failed": {"type": "string"},
@@ -34049,6 +34132,7 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
  * @calls [HandlerDelete]
  * @calls [HandlerGetData]
  * @calls WriteResource
+ * @rfc [RPY_PROGRAM_READ]
  * @kind onprem
  * @set compact
  * @group workaround
@@ -34059,6 +34143,9 @@ return answered(result.logs, result.refused, helper, 'sql+helper-class', read.in
 /** The script, as its resources' descriptions name it. */
 const SCRIPT = 'read-class-enhancement';
 
+/** What read the includes, as each unit says: READ REPORT in the helper class, or the RFC module. */
+let reader = 'READ REPORT';
+
 /** The units the result is stored in: each include. */
 const UNITS = {
   includes: {
@@ -34066,7 +34153,7 @@ const UNITS = {
     unit: (include) => include.include,
     holds: (include) =>
       include.missing === undefined
-        ? \`the \${include.lines.length} lines of include \${include.include} of class enhancement \${include.enhancement}, as READ REPORT read them\`
+        ? \`the \${include.lines.length} lines of include \${include.include} of class enhancement \${include.enhancement}, as \${reader} read them\`
         : \`why include \${include.include} of class enhancement \${include.enhancement} was not read\`,
   },
 };
@@ -34398,6 +34485,63 @@ function readOutput(output) {
   return { enhancements, includes };
 }
 
+// ---- the includes over RFC ---------------------------------------------------
+
+/** The module that reads an include over RFC where allowed: its source lines, no class. */
+const READER = 'RPY_PROGRAM_READ';
+
+/**
+ * The source lines of \`include\` read with the module, or undefined where
+ * it answers that there is no such include (its exception NOT_FOUND); any
+ * other failure is an error.
+ */
+async function sourceByRfc(include) {
+  try {
+    const outputs = await mcp.rfcCall(READER, { PROGRAM_NAME: include, ONLY_SOURCE: 'X', WITH_LOWERCASE: 'X', WITH_INCLUDELIST: '' });
+    return (outputs.SOURCE_EXTENDED ?? []).map((line) => String(line.LINE ?? '').trimEnd());
+  } catch (error) {
+    if (error?.key === 'NOT_FOUND') return undefined;
+    throw new Error(\`\${include}: \${READER} failed: \${error?.message ?? error}\`);
+  }
+}
+
+/**
+ * The includes of each enhancement in \`names\`, read with the module: those
+ * TRDIR holds under the E include's name (by the SQL read where it is
+ * served; a name LIKE matched beyond it is skipped), each read, one the
+ * module does not find missing; else E and EIMP where found, then EM001,
+ * EM002, … until one is not found.
+ */
+async function includesByRfc(names) {
+  const includes = [];
+  const incomplete = [];
+  for (const name of names) {
+    const head = \`\${name.padEnd(30, '=')}E\`;
+    const listed = await sqlRows(\`SELECT name FROM trdir WHERE name LIKE \${literal(\`\${head}%\`)} ORDER BY name\`, 20, \`the includes of \${name} (TRDIR)\`);
+    if (listed.refused === undefined) {
+      if (listed.incomplete !== undefined) incomplete.push(listed.incomplete);
+      const own = listed.rows.map((row) => cell(row, 'NAME')).filter((include) => include.slice(0, 31) === head);
+      for (const include of own) {
+        const lines = await sourceByRfc(include);
+        includes.push(lines === undefined ? { enhancement: name, include, missing: \`\${READER} found no such include (NOT_FOUND)\` } : { enhancement: name, include, lines });
+      }
+      continue;
+    }
+    for (const include of [head, \`\${head}IMP\`]) {
+      const lines = await sourceByRfc(include);
+      if (lines !== undefined) includes.push({ enhancement: name, include, lines });
+    }
+    // The method includes are numbered with three digits: EM001 to EM999.
+    for (let method = 1; method <= 999; method += 1) {
+      const include = \`\${head}M\${String(method).padStart(3, '0')}\`;
+      const lines = await sourceByRfc(include);
+      if (lines === undefined) break;
+      includes.push({ enhancement: name, include, lines });
+    }
+  }
+  return { includes, incomplete };
+}
+
 const found = await enhancementsBySql();
 if (found !== undefined && found.names.length === 0) {
   // SQL served no class enhancement: nothing to read, no class created.
@@ -34406,7 +34550,26 @@ if (found !== undefined && found.names.length === 0) {
 }
 const names = given !== undefined ? [given] : found?.names;
 
-if (!temporary.allowed) throw lacking('the code of a class enhancement (READ REPORT of its includes)', [HELPER_WAY]);
+if (names !== undefined && callable(READER)) {
+  reader = READER;
+  const read = await includesByRfc(names);
+  if (given !== undefined && read.includes.length === 0) throw new Error(\`\${given}: no include of this class enhancement found (\${READER} found no \${given.padEnd(30, '=')}E)\`);
+  const notFound = names.filter((name) => !read.includes.some((include) => include.enhancement === name));
+  const incomplete = [...(found?.short.incomplete ?? []), ...read.incomplete];
+  return stored({
+    ...(enhanced === undefined ? {} : { class: enhanced, found_by: 'sql' }),
+    enhancements: names,
+    ...(notFound.length > 0 ? { absent: notFound } : {}),
+    includes: read.includes,
+    route: 'rfc',
+    ...(incomplete.length === 0 ? {} : { incomplete }),
+  });
+}
+
+if (!temporary.allowed) {
+  const rfcWay = \`\${READER} over RFC (an RFC destination whose allow list holds it\${names === undefined ? ', with the SQL read (HandlerGetData: start the server with --enable-data-tools) to find the class enhancements' : ''})\`;
+  throw lacking('the code of a class enhancement (its includes)', [rfcWay, HELPER_WAY]);
+}
 let created = false;
 let failure;
 let read;
@@ -34468,6 +34631,7 @@ return stored({
   ...(notFound.length > 0 ? { absent: notFound } : {}),
   ...(enhanced !== undefined && read.enhancements.length === 0 ? { note: 'the class has no active class enhancement' } : {}),
   includes: read.includes,
+  route: 'helper-class',
   class_name: className,
   ...deletion(deleteFailure),
 });
@@ -39790,6 +39954,14 @@ with \`=\` to 30 characters and followed by \`E\`, and every include whose name 
 output; and deletes the class at the end, also when a step failed — an error then says whether the
 class was deleted, and names it when it was not. The class runs as your user.
 
+Where the run's RFC destination allows \`RPY_PROGRAM_READ\` (\`mcp.rfc\`), no class is created: each
+include is read with that module (route \`rfc\`). The includes are those \`TRDIR\` lists under the \`E\`
+include's name, by the SQL read where it is served — one the module does not find is \`missing\`;
+without the SQL read the script reads \`E\` and \`EIMP\` where they are there, then \`EM001\`, \`EM002\`,
+… until the module answers that one is not there (its exception \`NOT_FOUND\`); any other failure of
+the module is an error. Given a \`class\`, its enhancements are found by the SQL read; without it the
+helper class finds them, so over RFC alone a \`class\` needs the SQL read or the permission.
+
 - **\`enhancement\`**: the enhancement implementation's name; all its includes are read.
 - **\`class\`**: instead, the enhanced class: its active class enhancements (\`ENHOBJ\` with
   \`ENHHEADER\`, tool \`CLASENH\`) are found — by SQL where the SQL read is served (\`GetSqlQuery\`,
@@ -39797,12 +39969,14 @@ class was deleted, and names it when it was not. The class runs as your user.
   inside the helper class — and each is read whole.
 - Example: \`{ enhancement: 'ZMY_CLASS_ENHANCEMENT' }\`, or \`{ class: 'ZCL_MY_CLASS' }\`.
 
-It returns \`{ class?, found_by?, enhancements, absent?, note?, includes, class_name?, deleted?,
-delete_failed?, incomplete? }\`:
-each include as \`{ enhancement, include, lines }\` (its lines as \`READ REPORT\` read them) or
+It returns \`{ class?, found_by?, enhancements, absent?, note?, includes, route?, class_name?,
+deleted?, delete_failed?, incomplete? }\`:
+each include as \`{ enhancement, include, lines }\` (its lines as \`READ REPORT\` or \`RPY_PROGRAM_READ\`
+read them) or
 \`{ enhancement, include, missing }\`, in name order; \`absent\` names an enhancement with no
 include; with \`class\`, \`found_by\` says whether SQL or the helper class found the enhancements, and
-\`note\` says when the class has none. An enhancement given by name with no include is an error.
+\`note\` says when the class has none; \`route\` is \`rfc\` or \`helper-class\`, as the includes were read.
+An enhancement given by name with no include is an error.
 
 ## read-version-history
 

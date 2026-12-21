@@ -45,6 +45,14 @@ with `=` to 30 characters and followed by `E`, and every include whose name cont
 output; and deletes the class at the end, also when a step failed — an error then says whether the
 class was deleted, and names it when it was not. The class runs as your user.
 
+Where the run's RFC destination allows `RPY_PROGRAM_READ` (`mcp.rfc`), no class is created: each
+include is read with that module (route `rfc`). The includes are those `TRDIR` lists under the `E`
+include's name, by the SQL read where it is served — one the module does not find is `missing`;
+without the SQL read the script reads `E` and `EIMP` where they are there, then `EM001`, `EM002`,
+… until the module answers that one is not there (its exception `NOT_FOUND`); any other failure of
+the module is an error. Given a `class`, its enhancements are found by the SQL read; without it the
+helper class finds them, so over RFC alone a `class` needs the SQL read or the permission.
+
 - **`enhancement`**: the enhancement implementation's name; all its includes are read.
 - **`class`**: instead, the enhanced class: its active class enhancements (`ENHOBJ` with
   `ENHHEADER`, tool `CLASENH`) are found — by SQL where the SQL read is served (`GetSqlQuery`,
@@ -52,12 +60,14 @@ class was deleted, and names it when it was not. The class runs as your user.
   inside the helper class — and each is read whole.
 - Example: `{ enhancement: 'ZMY_CLASS_ENHANCEMENT' }`, or `{ class: 'ZCL_MY_CLASS' }`.
 
-It returns `{ class?, found_by?, enhancements, absent?, note?, includes, class_name?, deleted?,
-delete_failed?, incomplete? }`:
-each include as `{ enhancement, include, lines }` (its lines as `READ REPORT` read them) or
+It returns `{ class?, found_by?, enhancements, absent?, note?, includes, route?, class_name?,
+deleted?, delete_failed?, incomplete? }`:
+each include as `{ enhancement, include, lines }` (its lines as `READ REPORT` or `RPY_PROGRAM_READ`
+read them) or
 `{ enhancement, include, missing }`, in name order; `absent` names an enhancement with no
 include; with `class`, `found_by` says whether SQL or the helper class found the enhancements, and
-`note` says when the class has none. An enhancement given by name with no include is an error.
+`note` says when the class has none; `route` is `rfc` or `helper-class`, as the includes were read.
+An enhancement given by name with no include is an error.
 
 ## read-version-history
 

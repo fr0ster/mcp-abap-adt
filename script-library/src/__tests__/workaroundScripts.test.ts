@@ -296,6 +296,7 @@ for (const set of SETS) {
         {
           enhancements: ['ZENH_X'],
           includes: OUTPUT_INCLUDES,
+          route: 'helper-class',
           class_name: undefined,
           deleted: true,
         },
@@ -2842,6 +2843,7 @@ for (const set of SETS) {
               lines: ['METHOD m.'],
             },
           ],
+          route: 'helper-class',
           class_name: undefined,
           deleted: true,
         },
@@ -4479,6 +4481,221 @@ for (const set of SETS) {
       const [first] = objectsOf(answer.screens as JsonValue);
       assert.deepEqual(first?.field_texts, {});
       assert.deepEqual(first?.titles, SCREEN_0100.titles);
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// read-class-enhancement over RFC: RPY_PROGRAM_READ reads each include, no class
+
+/** RPY_PROGRAM_READ as the fake answers it: the lines of the includes in `sources`, NOT_FOUND for any other. */
+function programReader(sources: Readonly<Record<string, readonly string[]>>) {
+  return fakeRfc(['RPY_PROGRAM_READ'], (_module, parameters) => {
+    const name = String(parameters.PROGRAM_NAME ?? '');
+    const lines = sources[name];
+    return lines === undefined
+      ? {
+          error: {
+            message: `rfc_call_failed: the function module call failed: ID:XI Type:E Number:004 ${name}`,
+            reason: 'rfc_call_failed',
+            key: 'NOT_FOUND',
+          },
+        }
+      : { outputs: { SOURCE_EXTENDED: lines.map((line) => ({ LINE: line })) } };
+  });
+}
+
+for (const set of SETS) {
+  describe(`workaround/${set}/read-class-enhancement.js over RFC`, () => {
+    const code = () => codeOf(set, 'read-class-enhancement');
+
+    it('lists the includes in TRDIR by SQL and reads each with RPY_PROGRAM_READ: no class; one it does not find is missing, a name LIKE matched beyond the E include skipped', async () => {
+      const server = new WorkaroundServer(set, undefined, '', (statement) =>
+        statement.includes('FROM trdir')
+          ? [
+              { NAME: includeOf('ZENH_X') },
+              { NAME: includeOf('ZENH_X', 'IMP') },
+              { NAME: includeOf('ZENH_X', 'M001') },
+              // `_` in LIKE is any character: not this enhancement's.
+              { NAME: includeOf('ZENHAX') },
+            ]
+          : [],
+      );
+      const rfc = programReader({
+        [includeOf('ZENH_X')]: ['ENHANCEMENT 1 zenh_x.  ', 'ENDENHANCEMENT.'],
+        [includeOf('ZENH_X', 'IMP')]: ['METHOD m.', 'ENDMETHOD.'],
+      });
+      const answer = answerObject(
+        await runStored(code(), { enhancement: 'zenh_x' }, server, undefined, {
+          temporary: NO_TEMPORARY,
+          rfc,
+        }),
+      );
+      assert.deepEqual(answer, {
+        enhancements: ['ZENH_X'],
+        includes: [
+          {
+            enhancement: 'ZENH_X',
+            include: includeOf('ZENH_X'),
+            lines: ['ENHANCEMENT 1 zenh_x.', 'ENDENHANCEMENT.'],
+          },
+          {
+            enhancement: 'ZENH_X',
+            include: includeOf('ZENH_X', 'IMP'),
+            lines: ['METHOD m.', 'ENDMETHOD.'],
+          },
+          {
+            enhancement: 'ZENH_X',
+            include: includeOf('ZENH_X', 'M001'),
+            missing: 'RPY_PROGRAM_READ found no such include (NOT_FOUND)',
+          },
+        ],
+        route: 'rfc',
+      });
+      assert.deepEqual(
+        rfc.calls.map((call) => call.parameters),
+        [
+          includeOf('ZENH_X'),
+          includeOf('ZENH_X', 'IMP'),
+          includeOf('ZENH_X', 'M001'),
+        ].map((name) => ({
+          PROGRAM_NAME: name,
+          ONLY_SOURCE: 'X',
+          WITH_LOWERCASE: 'X',
+          WITH_INCLUDELIST: '',
+        })),
+      );
+      assert.ok(
+        server.statements[0]?.includes(
+          `FROM trdir WHERE name LIKE '${includeOf('ZENH_X')}%'`,
+        ),
+        server.statements[0],
+      );
+      assert.deepEqual(classSteps(server), []);
+    });
+
+    it('without the SQL read: E and EIMP where found, then EM001, EM002, … until one is not found', async () => {
+      const server = new WorkaroundServer(set, undefined, '', undefined);
+      const rfc = programReader({
+        [includeOf('ZENH_X')]: ['ENHANCEMENT 1 zenh_x.'],
+        [includeOf('ZENH_X', 'M001')]: ['METHOD a.'],
+        [includeOf('ZENH_X', 'M002')]: ['METHOD b.'],
+        // Past the first one not found: never asked for.
+        [includeOf('ZENH_X', 'M004')]: ['METHOD d.'],
+      });
+      const answer = answerObject(
+        await runStored(code(), { enhancement: 'ZENH_X' }, server, undefined, {
+          temporary: NO_TEMPORARY,
+          rfc,
+        }),
+      );
+      assert.deepEqual(
+        objectsOf(answer.includes as JsonValue).map(
+          (include) => include.include,
+        ),
+        [
+          includeOf('ZENH_X'),
+          includeOf('ZENH_X', 'M001'),
+          includeOf('ZENH_X', 'M002'),
+        ],
+      );
+      assert.deepEqual(
+        rfc.calls.map((call) => call.parameters.PROGRAM_NAME),
+        [
+          includeOf('ZENH_X'),
+          includeOf('ZENH_X', 'IMP'),
+          includeOf('ZENH_X', 'M001'),
+          includeOf('ZENH_X', 'M002'),
+          includeOf('ZENH_X', 'M003'),
+        ],
+      );
+      assert.equal(answer.route, 'rfc');
+      assert.deepEqual(classSteps(server), []);
+    });
+
+    it('any other failure of the module is an error, not the end of the includes; an enhancement with none is an error', async () => {
+      const failing = fakeRfc(['RPY_PROGRAM_READ'], () => ({
+        error: {
+          message: 'rfc_call_failed: no authorization',
+          reason: 'rfc_call_failed',
+          key: 'PERMISSION_ERROR',
+        },
+      }));
+      await assert.rejects(
+        runStored(
+          code(),
+          { enhancement: 'ZENH_X' },
+          new WorkaroundServer(set, undefined, '', undefined),
+          undefined,
+          { temporary: NO_TEMPORARY, rfc: failing },
+        ),
+        /RPY_PROGRAM_READ failed: rfc_call_failed: no authorization/,
+      );
+      const none = new WorkaroundServer(set, undefined, '', undefined);
+      await assert.rejects(
+        runStored(code(), { enhancement: 'ZENH_X' }, none, undefined, {
+          temporary: NO_TEMPORARY,
+          rfc: programReader({}),
+        }),
+        /ZENH_X: no include of this class enhancement found/,
+      );
+      assert.deepEqual(classSteps(none), []);
+    });
+
+    it('a class: its enhancements by SQL, each read over RFC; without the SQL read and the permission it names both ways', async () => {
+      const server = new WorkaroundServer(set, undefined, '', (statement) =>
+        statement.includes('FROM enhobj')
+          ? [{ ENHNAME: 'ZENH_A' }]
+          : statement.includes('FROM trdir')
+            ? [{ NAME: includeOf('ZENH_A') }]
+            : [],
+      );
+      const answer = answerObject(
+        await runStored(code(), { class: 'ZCL_X' }, server, undefined, {
+          temporary: NO_TEMPORARY,
+          rfc: programReader({
+            [includeOf('ZENH_A')]: ['ENHANCEMENT 1 zenh_a.'],
+          }),
+        }),
+      );
+      assert.deepEqual(answer, {
+        class: 'ZCL_X',
+        found_by: 'sql',
+        enhancements: ['ZENH_A'],
+        includes: [
+          {
+            enhancement: 'ZENH_A',
+            include: includeOf('ZENH_A'),
+            lines: ['ENHANCEMENT 1 zenh_a.'],
+          },
+        ],
+        route: 'rfc',
+      });
+      await assert.rejects(
+        runStored(
+          code(),
+          { class: 'ZCL_X' },
+          new WorkaroundServer(set, undefined, '', undefined),
+          undefined,
+          { temporary: NO_TEMPORARY, rfc: programReader({}) },
+        ),
+        (error: Error) =>
+          error.message.includes('RPY_PROGRAM_READ over RFC') &&
+          error.message.includes('--enable-data-tools') &&
+          error.message.includes('--allow-temporary-objects') &&
+          error.message.includes('nothing was created'),
+      );
+    });
+
+    it('where the module is not allowed, the helper class reads as before', async () => {
+      const server = new ClassRunServer(set, undefined, OUTPUT);
+      const answer = answerObject(
+        await runStored(code(), { enhancement: 'ZENH_X' }, server, undefined, {
+          rfc: fakeRfc([], () => ({ outputs: {} })),
+        }),
+      );
+      assert.equal(answer.route, 'helper-class');
+      assert.deepEqual(answer.includes, OUTPUT_INCLUDES);
     });
   });
 }

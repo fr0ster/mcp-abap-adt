@@ -357,6 +357,16 @@ List the users of an object or one of its parts, or assess what a change would a
 - `depth`: At most this many hops of users (1: the direct users only); absent, the walk goes on inside the development until no new user is found (a standard first target has no development of its own unless packages, namespace or development say otherwise: its direct users are shown and not followed).
 - `targets`: With targets: the targets, each { type, name }: type CLAS, INTF, PROG, or FUNC for a function module (its name GROUP|FM, or the group found by a search).
 
+#### `analysis-write-specification-script`
+
+Collect the facts for a specification of a report, class, function group, package or transport. One run of the library script write-specification.js.
+
+- `client` (required): The MCP client that runs the prompt, which decides how the long run is launched: claude, codex, antigravity, other.
+- `root`: With root: the object to specify, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module), read whole with what it reaches, as explain-development reads it.
+- `packages`: The development's packages, each with its subpackages.
+- `transports`: With packages: the development's transport requests, to take in the standard sources it modifies.
+- `transport`: One transport request whose objects to specify, instead of a root or packages.
+
 #### `support-script-generation-script`
 
 Write and run a script of your own where no library script does the work: reuse the library, read in parallel, store the results in resources. Scripts of your own, run with this server's run tool.
@@ -566,6 +576,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `workaround-class-enhancement`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-logs-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-texts-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -611,6 +622,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `tiny-write-profile`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -671,6 +683,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `workaround-class-enhancement`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-logs-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-texts-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -719,6 +732,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `tiny-write-profile`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-logs-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `workaround-texts-script` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -759,6 +773,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `tiny-write-profile`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -814,6 +829,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `workaround-run-sequence`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -853,6 +869,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `tiny-write-profile`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -906,6 +923,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `workaround-run-sequence`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -948,6 +966,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `tiny-write-profile`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -982,6 +1001,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `tiny-write-profile`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -1037,6 +1057,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `workaround-run-sequence`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -1076,6 +1097,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `tiny-write-profile`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -1129,6 +1151,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `workaround-run-sequence`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -1171,6 +1194,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `tiny-write-profile`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`
@@ -1205,6 +1229,7 @@ Reads classes, each structured; stores them in session resources and returns the
 - `tiny-write-profile`
 - `analysis-explain-development-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-examine-change-script` - `client`: `claude`, `codex`, `antigravity`, `other`
+- `analysis-write-specification-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `support-script-generation-script` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-corpus` - `client`: `claude`, `codex`, `antigravity`, `other`
 - `analysis-impact` - `client`: `claude`, `codex`, `antigravity`, `other`

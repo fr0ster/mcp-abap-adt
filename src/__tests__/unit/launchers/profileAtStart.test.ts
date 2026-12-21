@@ -97,16 +97,10 @@ import { fixedProfiles } from '../../helpers/fixedProfiles';
 import { ownProfile } from '../../helpers/ownDocuments';
 import { repositoryRoot } from '../../helpers/repoRoot';
 
-/**
- * The prompts of a start under `profile`, which serves no data tool:
- * `analysis-check-data` needs one; and at the default nesting depth of 1:
- * `analysis-write-specification-script` needs 2.
- */
+/** The prompts of a start under `profile`, which serves no data tool: `analysis-check-data` needs one. */
 const promptNamesOf = (profile: string): string[] =>
   profilePromptNames(profile, true).filter(
-    (name) =>
-      name !== 'analysis-check-data' &&
-      name !== 'analysis-write-specification-script',
+    (name) => name !== 'analysis-check-data',
   );
 
 const USER = 'PROFILE_USER';

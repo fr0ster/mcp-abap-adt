@@ -192,8 +192,47 @@ describe('the nesting depth, counted from the run the model started', () => {
     });
   }
 
-  it('depth 1 (the default): the model’s run starts scripts, and those start none', async () => {
-    const s = nesting({ parallelCalls: 4 });
+  it('depth 3 (the default): a script that starts itself runs three levels down, and its fourth start is refused naming 3', async () => {
+    const s = nesting({});
+    assert.equal(s.owner.scriptNestingDepth, 3);
+    const { started, child } = await top(s);
+    assert.equal(scriptOf(child), 'top');
+    // Each level starts the same script again, by either name.
+    child.call(1, 'RunScript', { script: 'top' });
+    const one = await running(s, 1);
+    one.call(1, 'HandlerScriptRun', { script: 'top' });
+    const two = await running(s, 2);
+    two.call(1, 'RunScript', { script: 'top' });
+    const three = await running(s, 3);
+    assert.deepEqual([one, two, three].map(scriptOf), ['top', 'top', 'top']);
+    three.call(1, 'RunScript', { script: 'top' });
+    const refused = await answerTo(three, 1);
+    assert.equal(refused.isError, true);
+    assert.deepEqual(refused.payload, nestingRefusal(3));
+    three.call(2, 'HandlerScriptRun', { script: 'top' });
+    assert.deepEqual((await answerTo(three, 2)).payload, nestingRefusal(3));
+    assert.equal(s.runner.children.length, 4);
+    three.done('3');
+    assert.equal(
+      ((await answerTo(two, 1)).payload as { result: unknown }).result,
+      '3',
+    );
+    two.done('2');
+    assert.equal(
+      ((await answerTo(one, 1)).payload as { result: unknown }).result,
+      '2',
+    );
+    one.done('1');
+    assert.equal(
+      ((await answerTo(child, 1)).payload as { result: unknown }).result,
+      '1',
+    );
+    child.done();
+    assert.equal((await started.ended()).state, 'finished');
+  });
+
+  it('depth 1: the model’s run starts scripts, and those start none', async () => {
+    const s = nesting({ parallelCalls: 4, scriptNestingDepth: 1 });
     assert.equal(s.owner.scriptNestingDepth, 1);
     const { started, child } = await top(s);
     child.call(1, 'RunScript', { script: 'one' });

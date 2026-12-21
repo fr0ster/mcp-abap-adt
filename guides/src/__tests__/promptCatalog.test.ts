@@ -83,6 +83,7 @@ const TOOLS_NAMES = [
 const USE_CASE_SCRIPTS = [
   'analysis-explain-development-script',
   'analysis-examine-change-script',
+  'analysis-write-specification-script',
 ];
 
 const PER_SCRIPT = [
@@ -271,7 +272,7 @@ describe('the prompt catalog', () => {
     }
   });
 
-  it('full core onprem with the library lists the use cases’, the nine tools and 16 scripts prompts; full compact the same; tiny no tools one', async () => {
+  it('full core onprem with the library lists the use cases’, the nine tools and 17 scripts prompts; full compact the same; tiny no tools one', async () => {
     assert.deepEqual(await namesOf(fullToolSet), [
       ...USE_CASE_NAMES,
       ...TOOLS_NAMES,
@@ -317,7 +318,7 @@ describe('the prompt catalog', () => {
     );
   });
 
-  it('analysis-write-specification-script: listed where its script runs a composing one (nesting depth 2), naming and running the script, then the writing', async () => {
+  it('analysis-write-specification-script: listed at the default nesting depth and wherever its script runs a composing one (2), naming and running the script, then the writing', async () => {
     const uri = 'mcp-abap://library/analysis/write-specification.js';
     for (const [set, run] of [
       [fullToolSet, 'RunScript'],
@@ -334,6 +335,10 @@ describe('the prompt catalog', () => {
           `depth ${nestingDepth}`,
         );
       }
+      // The default depth (3) lists it.
+      assert.ok(
+        (await namesOf(set)).includes('analysis-write-specification-script'),
+      );
       const deep = await viewOf(set, { nestingDepth: 2 });
       const prompt = promptNamed(
         promptsOf(deep),

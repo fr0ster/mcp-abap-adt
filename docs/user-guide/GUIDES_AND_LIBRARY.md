@@ -264,7 +264,7 @@ Seven scripts: `development`, `corpus`, `dependency-graph`, `call-graph`, `code-
 (the compact `corpus` reads through `HandlerGet` and `HandlerGetPartial`), and one composing script per use
 case that runs them in one run — `explain-development` and `examine-change` —, listed only where a
 script may run a script (a nesting depth of at least 1), and `write-specification`, which runs
-`explain-development` and `code-facts` and is listed where the nesting depth is at least 2. The catalog
+`explain-development` and `code-facts` and is listed where the nesting depth is at least 2 (the default is 3). The catalog
 `mcp-abap://library/analysis` carries the text below.
 
 Scripts that analyse ABAP code without bringing it into the conversation. Each reads what it needs,
@@ -1400,9 +1400,9 @@ core | compact
                    class-enhancement
 ```
 
-Core and compact with `--set rw --profile full`, on `onprem` with the library and a nesting depth of 1, list 53 catalog prompts
-(28 use cases, 9 workarounds with tools, 16 scripts); the profile `tiny` lists all but the nine. A nesting depth of 2
-adds `analysis-write-specification-script`, whose script runs a composing one. A use case's prompt
+Core and compact with `--set rw --profile full`, on `onprem` with the library and the default nesting depth of 3, list 54 catalog prompts
+(28 use cases, 9 workarounds with tools, 17 scripts); the profile `tiny` lists all but the nine. A nesting depth below 2
+leaves out `analysis-write-specification-script`, whose script runs a composing one. A use case's prompt
 holds the goal, what you want to know or ask for, the values you give as you gave them, and the profile, in XML
 sections; where another profile is in use it asks for `UseProfile` first. `promptText` of
 `@mcp-abap-adt/lib/embeddable` renders it; an embedder's own prompts may use the same. The eight per-script prompts

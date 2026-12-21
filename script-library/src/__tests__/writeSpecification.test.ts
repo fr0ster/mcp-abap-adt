@@ -446,6 +446,13 @@ describe('write-specification in the catalog', () => {
       assert.ok((await uris(1)).includes(explain));
       assert.equal((await uris(1)).includes(URI), false);
       assert.ok((await uris(2)).includes(URI));
+      // The default depth (3) lists it.
+      assert.ok(
+        library
+          .list(await viewOf({ ...served }))
+          .some((entry) => entry.uri === URI),
+        'listed at the default depth',
+      );
       const deep = await viewOf({ ...served, nestingDepth: 2 });
       const catalog = library.read('mcp-abap://library/analysis', deep);
       assert.ok(catalog !== undefined);

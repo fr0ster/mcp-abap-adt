@@ -3,7 +3,7 @@
  * (script-calls design, "Nesting depth, configurable"):
  * `--script-nesting-depth` / `MCP_SCRIPT_NESTING_DEPTH` / YAML
  * `script-runs.nesting-depth` reaches the owner's `scriptNestingDepth` —
- * 1 when not given or YAML null, 0 kept as 0 — and leaves its two bounds
+ * 3 when not given or YAML null, 0 kept as 0 — and leaves its two bounds
  * at their own values.
  *
  * Runs in `npm test`: stdio with its server's start replaced (no transport
@@ -156,7 +156,7 @@ const LAUNCHERS = [
 
 for (const [name, launched] of LAUNCHERS) {
   describe(`${name}: --script-nesting-depth reaches the owner`, () => {
-    for (const depth of [3, 0]) {
+    for (const depth of [5, 0]) {
       for (const [form, argv, env, yaml] of FORMS(depth)) {
         it(`${form}: ${depth}, the two bounds left at 16`, async () => {
           const owner = await launched(argv, env, yaml);
@@ -168,20 +168,20 @@ for (const [name, launched] of LAUNCHERS) {
       }
     }
 
-    it('not given: 1', async () => {
+    it('not given: 3', async () => {
       const owner = await launched([], {}, null);
       assert.ok(owner !== undefined, 'the launcher built no owner');
-      assert.equal(owner.scriptNestingDepth, 1);
+      assert.equal(owner.scriptNestingDepth, 3);
     });
 
-    it('YAML null: not given, 1', async () => {
+    it('YAML null: not given, 3', async () => {
       const owner = await launched(
         [],
         {},
         { 'script-runs': { 'nesting-depth': null } },
       );
       assert.ok(owner !== undefined, 'the launcher built no owner');
-      assert.equal(owner.scriptNestingDepth, 1);
+      assert.equal(owner.scriptNestingDepth, 3);
     });
   });
 }

@@ -189,7 +189,7 @@ const listed = async (s: Stand) =>
 
 describe('tiny: the model starts a run, the run starts scripts by its own view', () => {
   it('the script view holds the run tools: a sub-run starts, and a third level is refused at depth 1', async () => {
-    const s = await stand(tinyToolSet);
+    const s = await stand(tinyToolSet, { scriptNestingDepth: 1 });
     try {
       // The model's tools are the ceiling's: the script runs alone here.
       assert.deepEqual(await listed(s), [

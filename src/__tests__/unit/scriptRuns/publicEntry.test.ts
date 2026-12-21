@@ -39,8 +39,8 @@ describe("RunScripts' library values on the public entry", () => {
     );
   });
 
-  it("both entries export DEFAULT_SCRIPT_NESTING_DEPTH (1), the owner's", () => {
-    assert.equal(embeddable.DEFAULT_SCRIPT_NESTING_DEPTH, 1);
+  it("both entries export DEFAULT_SCRIPT_NESTING_DEPTH (3), the owner's", () => {
+    assert.equal(embeddable.DEFAULT_SCRIPT_NESTING_DEPTH, 3);
     assert.equal(
       embeddable.DEFAULT_SCRIPT_NESTING_DEPTH,
       DEFAULT_SCRIPT_NESTING_DEPTH,

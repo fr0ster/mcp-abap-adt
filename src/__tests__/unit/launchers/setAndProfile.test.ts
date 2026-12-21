@@ -280,6 +280,12 @@ const TINY_LINE =
 /** The per-script prompts of the library scripts added since the record. */
 const ADDED_SCRIPT_PROMPTS = ['analysis-code-facts'];
 
+/**
+ * The composing scripts' prompts added since the record (2026-12-21): listed
+ * where the record lists the composing ones, at the default nesting depth.
+ */
+const ADDED_COMPOSING_PROMPTS = ['analysis-write-specification-script'];
+
 /** The recorded instructions `text` of a binary of `kind` as they read now. */
 function instructionsNow(kind: string, text: string): string {
   const lines = text.split('\n').flatMap((line) => {
@@ -323,6 +329,9 @@ function former(kind: string, transport: Transport, system: System): Names {
     prompts: joined(
       prompts,
       prompts.includes('analysis-corpus') ? ADDED_SCRIPT_PROMPTS : [],
+      prompts.includes('analysis-explain-development-script')
+        ? ADDED_COMPOSING_PROMPTS
+        : [],
       useCasePrompts(kind, system),
     ),
     instructions: instructionsNow(kind, instructions),

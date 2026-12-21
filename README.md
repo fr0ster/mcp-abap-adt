@@ -326,7 +326,7 @@ it once ended. A script goes through the model's admission, tool policy and
 access lists, in a view of its own (script-only actions and a profile leave tools to scripts
 that the model does not see), and never calls the session-bound, batch, debugger-batch or
 background-run tools. It may run scripts itself (`RunScript`, to a nesting
-depth, default 1) and use the debugger, which it owns for the run's length — [Script
+depth, default 3) and use the debugger, which it owns for the run's length — [Script
 runs](docs/user-guide/SCRIPT_RUNS.md). Runs are their long session's, 16 executing at once
 per session, with no timeout. The installed servers serve the tools on Node 22.13 or later; a portable
 (single-executable) build does not serve them — see [Portable build](docs/installation/PORTABLE.md#running-it).

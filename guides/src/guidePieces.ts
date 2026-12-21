@@ -5592,6 +5592,57 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         ],
       },
       {
+        name: 'analysis-write-specification-script',
+        description:
+          'Collect the facts for a specification of a report, class, function group, package or transport. One run of the library script write-specification.js.',
+        lead: 'The use case "Collect the facts of a specification", for ',
+        group: 'analysis',
+        subgroup: 'scripts',
+        sets: ['core', 'tiny'],
+        page: {
+          title: 'Collect the facts of a specification',
+          requires: [],
+          steps: [],
+        },
+        requires: [
+          { kind: 'codeRuns' },
+          {
+            kind: 'caller',
+            caller: 'model',
+            of: {
+              kind: 'tool',
+              name: '`ListResources`',
+              tool: 'ListResources',
+            },
+          },
+          {
+            kind: 'caller',
+            caller: 'model',
+            of: { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+          },
+          { kind: 'nestedRuns' },
+        ],
+        script: 'mcp-abap://library/analysis/write-specification.js',
+        arguments: [],
+        after: [
+          {
+            text: 'Write the specification from the answer: the facts and the tables are what the code shows; conclude the purpose and the business rules from them, and name each table row a statement rests on. Write it in English.',
+            callable: true,
+          },
+          {
+            text: 'When the run returns a corpus index, take the lines that prove each claim with the excerpt script. The result’s next steps supply the index.',
+            needs: [
+              {
+                kind: 'script',
+                name: '`mcp-abap://library/analysis/excerpt.js`',
+                uri: 'mcp-abap://library/analysis/excerpt.js',
+                catalog: 'mcp-abap://library/analysis',
+              },
+            ],
+          },
+        ],
+      },
+      {
         name: 'support-script-generation-script',
         description:
           "Write and run a script of your own where no library script does the work: reuse the library, read in parallel, store the results in resources. Scripts of your own, run with this server's run tool.",
@@ -12342,6 +12393,57 @@ export const GUIDE_PIECES: Readonly<Record<'core' | 'compact', GuidePieces>> = {
         script: 'mcp-abap://library/analysis/examine-change.js',
         arguments: [],
         after: [
+          {
+            text: 'When the run returns a corpus index, take the lines that prove each claim with the excerpt script. The result’s next steps supply the index.',
+            needs: [
+              {
+                kind: 'script',
+                name: '`mcp-abap://library/analysis/excerpt.js`',
+                uri: 'mcp-abap://library/analysis/excerpt.js',
+                catalog: 'mcp-abap://library/analysis',
+              },
+            ],
+          },
+        ],
+      },
+      {
+        name: 'analysis-write-specification-script',
+        description:
+          'Collect the facts for a specification of a report, class, function group, package or transport. One run of the library script write-specification.js.',
+        lead: 'The use case "Collect the facts of a specification", for ',
+        group: 'analysis',
+        subgroup: 'scripts',
+        sets: ['compact'],
+        page: {
+          title: 'Collect the facts of a specification',
+          requires: [],
+          steps: [],
+        },
+        requires: [
+          { kind: 'codeRuns' },
+          {
+            kind: 'caller',
+            caller: 'model',
+            of: {
+              kind: 'tool',
+              name: '`ListResources`',
+              tool: 'ListResources',
+            },
+          },
+          {
+            kind: 'caller',
+            caller: 'model',
+            of: { kind: 'tool', name: '`ReadResource`', tool: 'ReadResource' },
+          },
+          { kind: 'nestedRuns' },
+        ],
+        script: 'mcp-abap://library/analysis/write-specification.js',
+        arguments: [],
+        after: [
+          {
+            text: 'Write the specification from the answer: the facts and the tables are what the code shows; conclude the purpose and the business rules from them, and name each table row a statement rests on. Write it in English.',
+            callable: true,
+          },
           {
             text: 'When the run returns a corpus index, take the lines that prove each claim with the excerpt script. The result’s next steps supply the index.',
             needs: [

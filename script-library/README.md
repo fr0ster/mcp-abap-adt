@@ -70,7 +70,9 @@ Everything is decided from the server's `ProviderView` when it is asked:
     every module it names is on the operator's allow list (`view.rfc.modules`, `--rfc-allow-file`); `@rfc [<MODULE>]` hides
     nothing;
   - with `@runs`, every script it names is itself visible, of the same set, and a script may run a
-    script by its URI on this server (`uriRunnable(view, 'script')`, so `nestingDepth` ≥ 1);
+    script by its URI on this server (`uriRunnable(view, 'script')`, so `nestingDepth` ≥ 1), and
+    the levels its runs go below it — one for a script that runs scripts, two for one that runs a
+    composing script, one more where only a script can run it — are within `nestingDepth`;
   - it can be run by its URI: by the model (`uriRunnable(view, 'model')`) or by a script
     (`uriRunnable(view, 'script')`).
 

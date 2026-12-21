@@ -40,6 +40,14 @@ export const SCRIPT_PAGES: readonly Page[] = [
     steps: [],
   },
   {
+    name: 'write-specification',
+    title: 'Collect the facts of a specification',
+    summary:
+      'Collect the facts for a specification of a report, class, function group, package or transport.',
+    requires: [],
+    steps: [],
+  },
+  {
     name: 'script-generation',
     title: 'Write a script of your own',
     summary:

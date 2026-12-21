@@ -269,7 +269,7 @@ const standOf = (options: StandOptions = {}) => stand(options);
 describe("the parent's ports survive the exporter's wrappers", () => {
   for (const path of PATHS) {
     it(`${path}: a script's RunScript starts a sub-run of its run, from what the run captured`, async () => {
-      const s = standOf();
+      const s = standOf({ scriptNestingDepth: 1 });
       const strategy = recording();
       const on = await channel(path, s, strategy.tools);
       try {

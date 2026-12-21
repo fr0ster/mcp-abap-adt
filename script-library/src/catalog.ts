@@ -164,15 +164,45 @@ export function scriptUri(script: LibraryScript): string {
  * HandlerCreate CLASS`; owner, 2026-12-15 — the catalog no longer checks
  * tools only); every script it runs (`@runs`) a visible one of `scripts`,
  * of the same set, and a script able to run a script by its URI; and
- * runnable by its URI by the model or by a script. A value the script
- * does not name, denied, is refused at the call.
+ * runnable by its URI by the model or by a script; and the levels its runs
+ * go below it (`@runs`, and theirs) within the nesting depth, one more
+ * where only a script can run it (a script running one that runs others
+ * reaches two levels down). A value the script does not name, denied, is
+ * refused at the call.
  */
 export function visible(
   script: LibraryScript,
   view: ProviderView,
   scripts: readonly LibraryScript[],
 ): boolean {
-  return visibleUnder(script, view, scripts, new Set());
+  return (
+    visibleUnder(script, view, scripts, new Set()) &&
+    levelsBelow(script, scripts) + (uriRunnable(view, 'model') ? 0 : 1) <=
+      (view.nestingDepth ?? 0)
+  );
+}
+
+/**
+ * How many levels of runs `script` makes below itself: none without
+ * `@runs`, else one more than the deepest of the scripts it runs, of its
+ * set. A script met again (a cycle, never visible) adds none.
+ */
+function levelsBelow(
+  script: LibraryScript,
+  scripts: readonly LibraryScript[],
+  open: ReadonlySet<LibraryScript> = new Set(),
+): number {
+  const inner = new Set([...open, script]);
+  const below = script.header.runs.flatMap((path) => {
+    const run = scripts.find(
+      (each) =>
+        each.set === script.set && `${each.group}/${each.name}` === path,
+    );
+    return run === undefined || inner.has(run)
+      ? []
+      : [levelsBelow(run, scripts, inner)];
+  });
+  return script.header.runs.length === 0 ? 0 : 1 + Math.max(0, ...below);
 }
 
 /** {@link visible}, `open` the scripts whose visibility is being decided: one met again is not visible (a cycle runs nothing). */

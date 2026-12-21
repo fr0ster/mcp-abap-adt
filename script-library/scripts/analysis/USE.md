@@ -720,6 +720,34 @@ Every answer has its counts and `runs_uri`, and the reverse graph URI (`graph_ur
 finished — its parts (`graph_parts`) where the store refused it whole; the facts are the same. The root branch also returns the corpus URIs; where `impact` fails, they stand without a
 `graph_uri`, with `failed` and `gaps` as `explain-development` has them.
 
+## write-specification
+
+Use it to write a specification of an existing development. Give one scope, as `explain-development`
+takes it: `root` for a report, class, function group or function module, `packages` (with
+`transports` optionally) for a development, or `transport` for the objects of one request. The script
+runs `explain-development`, then `code-facts` on the corpus index it answered, and answers both:
+
+- `facts`, the overview `explain-development` answers — what it is, what it consists of, its entry
+  points, what it uses, its enhancements and what is not known;
+- `tables`, the code facts — `overview_uri` to read first, `facts_uri`, `gaps_uri` where something
+  is missing, `rows` by table and `evidence`, how far they go;
+- the URIs of the corpus and both graphs, `counts` and `gaps` by stage, and `runs_uri`, the record of
+  its two runs.
+
+The answer holds facts only. The purpose, the business rules and the wording of the specification
+are yours: conclude them from the tables, and take the lines each claim rests on with `excerpt`.
+The script creates nothing in SAP.
+
+A stage that fails does not take the other's results with it: `failed` names it with its error, and
+`next` has the step that runs it again. Where `explain-development` reads no corpus index,
+`code-facts` is named in `failed` with the state `not run`. Where `explain-development` fails, the
+script ends with its error.
+
+## composition: write-specification, explain-development, code-facts
+
+`write-specification` passes its scope to `explain-development` as given, then the corpus index
+`explain-development` answered (`index_uri`) to `code-facts`.
+
 ## composition: explain-development, development, corpus, call-graph, dependency-graph
 
 The package branch passes the development inventory URI to the corpus. All scopes

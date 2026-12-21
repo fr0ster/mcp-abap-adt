@@ -2050,6 +2050,260 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
   },
   {
     group: 'analysis',
+    set: 'core',
+    name: 'write-specification',
+    header: {
+      script: {
+        name: 'write-specification',
+        description:
+          'Collects in one run the facts a specification of an object, packages or a transport is written from: answers what it is, what it consists of and uses, the tables of its code facts and what is not known; stores the corpus, both graphs, the tables and the record of its runs in session resources.',
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'root',
+              schema: {
+                types: ['object'],
+                properties: [
+                  { name: 'type', schema: { types: ['string'] } },
+                  { name: 'name', schema: { types: ['string'] } },
+                ],
+                required: ['type', 'name'],
+                description:
+                  'With root: the object to specify, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module), read whole with what it reaches, as explain-development reads it.',
+              },
+            },
+            {
+              name: 'packages',
+              schema: {
+                types: ['array'],
+                items: { types: ['string'] },
+                description:
+                  "The development's packages, each with its subpackages.",
+              },
+            },
+            {
+              name: 'transports',
+              schema: {
+                types: ['array'],
+                items: { types: ['string'] },
+                description:
+                  "With packages: the development's transport requests, to take in the standard sources it modifies.",
+              },
+            },
+            {
+              name: 'transport',
+              schema: {
+                types: ['string'],
+                description:
+                  'One transport request whose objects to specify, instead of a root or packages.',
+              },
+            },
+          ],
+          anyOf: [
+            { required: ['root'] },
+            { required: ['packages'] },
+            { required: ['transport'] },
+          ],
+          description:
+            'Give one scope, as explain-development takes it: a root for a report, class, function group or function module, packages for a development, or a transport for its objects. Runs explain-development, then code-facts on its corpus index. The purpose and the business rules are yours to conclude from the code: the answer holds the facts.',
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            'Give one scope, as explain-development takes it: a root for a report, class, function group or function module, packages for a development, or a transport for its objects. Runs explain-development, then code-facts on its corpus index. The purpose and the business rules are yours to conclude from the code: the answer holds the facts.',
+          properties: {
+            root: {
+              type: 'object',
+              properties: {
+                type: { type: 'string' },
+                name: { type: 'string' },
+              },
+              required: ['type', 'name'],
+              description:
+                'With root: the object to specify, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module), read whole with what it reaches, as explain-development reads it.',
+            },
+            packages: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                "The development's packages, each with its subpackages.",
+            },
+            transports: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                "With packages: the development's transport requests, to take in the standard sources it modifies.",
+            },
+            transport: {
+              type: 'string',
+              description:
+                'One transport request whose objects to specify, instead of a root or packages.',
+            },
+          },
+          anyOf: [
+            { required: ['root'] },
+            { required: ['packages'] },
+            { required: ['transport'] },
+          ],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'facts',
+              schema: {
+                types: ['object'],
+                description:
+                  'The facts explain-development answers, as it answers them.',
+              },
+            },
+            {
+              name: 'tables',
+              schema: {
+                types: ['object'],
+                description:
+                  'The code facts: overview_uri, facts_uri, gaps_uri where something is missing, rows (the rows by table) and evidence (what the run established and where its knowledge ends).',
+              },
+            },
+            { name: 'index_uri', schema: { types: ['string'] } },
+            { name: 'overview_uri', schema: { types: ['string'] } },
+            { name: 'candidates_uri', schema: { types: ['string'] } },
+            { name: 'call_graph_uri', schema: { types: ['string'] } },
+            { name: 'call_overview_uri', schema: { types: ['string'] } },
+            { name: 'dependency_graph_uri', schema: { types: ['string'] } },
+            { name: 'dependency_overview_uri', schema: { types: ['string'] } },
+            {
+              name: 'development_uri',
+              schema: {
+                types: ['string'],
+                description: 'The development inventory, with packages.',
+              },
+            },
+            { name: 'runs', schema: { types: ['integer'] } },
+            {
+              name: 'failed',
+              schema: {
+                types: ['array'],
+                description:
+                  "Only where a stage failed or was not run: each { script, args, state, stopped_by, error }; its URIs are absent, the other stages' stand.",
+              },
+            },
+            {
+              name: 'gaps',
+              schema: {
+                types: ['object'],
+                description:
+                  'How many gaps each stage states, by script: what it could not read; the gaps themselves are in its resource.',
+              },
+            },
+            { name: 'counts', schema: { types: ['object'] } },
+            { name: 'runs_uri', schema: { types: ['string'] } },
+            { name: 'system', schema: { types: ['string'] } },
+            { name: 'stored_in', schema: { types: ['string'] } },
+            { name: 'resources', schema: { types: ['array'] } },
+            { name: 'next', schema: { types: ['array'] } },
+          ],
+          required: [
+            'runs',
+            'counts',
+            'gaps',
+            'runs_uri',
+            'stored_in',
+            'resources',
+            'next',
+          ],
+          description:
+            "What a specification is written from. facts, the overview explain-development answers (what it is, what it consists of, its entry points, what it uses, its enhancements, what is not known); tables, the code facts — their overview_uri to read first, facts_uri, gaps_uri, the rows by table and the evidence of how far they go; the URIs of the corpus and both graphs; runs (how many stages finished), counts and gaps by stage, failed (each stage that failed with its error: its URIs are absent, the others' stand; where explain-development fails, its error is the whole answer; code-facts with state not run where explain-development read no corpus index) and runs_uri, the record of the runs; system, the SAP system the runs reached. The source stays in the corpus's resources, and the conclusions — purpose, business rules — are the reader's. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on.",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "What a specification is written from. facts, the overview explain-development answers (what it is, what it consists of, its entry points, what it uses, its enhancements, what is not known); tables, the code facts — their overview_uri to read first, facts_uri, gaps_uri, the rows by table and the evidence of how far they go; the URIs of the corpus and both graphs; runs (how many stages finished), counts and gaps by stage, failed (each stage that failed with its error: its URIs are absent, the others' stand; where explain-development fails, its error is the whole answer; code-facts with state not run where explain-development read no corpus index) and runs_uri, the record of the runs; system, the SAP system the runs reached. The source stays in the corpus's resources, and the conclusions — purpose, business rules — are the reader's. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on.",
+          properties: {
+            facts: {
+              type: 'object',
+              description:
+                'The facts explain-development answers, as it answers them.',
+            },
+            tables: {
+              type: 'object',
+              description:
+                'The code facts: overview_uri, facts_uri, gaps_uri where something is missing, rows (the rows by table) and evidence (what the run established and where its knowledge ends).',
+            },
+            index_uri: { type: 'string' },
+            overview_uri: { type: 'string' },
+            candidates_uri: { type: 'string' },
+            call_graph_uri: { type: 'string' },
+            call_overview_uri: { type: 'string' },
+            dependency_graph_uri: { type: 'string' },
+            dependency_overview_uri: { type: 'string' },
+            development_uri: {
+              type: 'string',
+              description: 'The development inventory, with packages.',
+            },
+            runs: { type: 'integer' },
+            failed: {
+              type: 'array',
+              description:
+                "Only where a stage failed or was not run: each { script, args, state, stopped_by, error }; its URIs are absent, the other stages' stand.",
+            },
+            gaps: {
+              type: 'object',
+              description:
+                'How many gaps each stage states, by script: what it could not read; the gaps themselves are in its resource.',
+            },
+            counts: { type: 'object' },
+            runs_uri: { type: 'string' },
+            system: { type: 'string' },
+            stored_in: { type: 'string' },
+            resources: { type: 'array' },
+            next: { type: 'array' },
+          },
+          required: [
+            'runs',
+            'counts',
+            'gaps',
+            'runs_uri',
+            'stored_in',
+            'resources',
+            'next',
+          ],
+        },
+        tags: [
+          { name: 'calls', text: 'RunScript' },
+          { name: 'calls', text: 'WriteResource' },
+          { name: 'runs', text: 'analysis/explain-development' },
+          { name: 'runs', text: 'analysis/code-facts' },
+          { name: 'set', text: 'core' },
+          { name: 'group', text: 'analysis' },
+        ],
+      },
+      calls: [{ tool: 'RunScript' }, { tool: 'WriteResource' }],
+      callsWhenServed: [],
+      runs: ['analysis/explain-development', 'analysis/code-facts'],
+      rfc: [],
+      rfcWhenAllowed: [],
+      set: 'core',
+      group: 'analysis',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/analysis/write-specification.js',
+      signature:
+        'write-specification(root?: {…}, packages?: string[], transports?: string[], transport?; give root, or packages, or transport) → { facts, tables, index_uri: string, overview_uri: string, candidates_uri: string, call_graph_uri: string, call_overview_uri: string, dependency_graph_uri: string, dependency_overview_uri: string, development_uri: string, runs: integer, failed, gaps, counts, runs_uri: string, system: string, stored_in: string, resources, next } — Collects in one run the facts a specification of an object, packages or a transport is written from: answers what it is, what it consists of and uses, the tables of its code facts and what is not known; stores the corpus, both graphs, the tables and the record of its runs in session resources.',
+      bytes: 11712,
+      block:
+        "## write-specification\n\nUse it to write a specification of an existing development. Give one scope, as `explain-development`\ntakes it: `root` for a report, class, function group or function module, `packages` (with\n`transports` optionally) for a development, or `transport` for the objects of one request. The script\nruns `explain-development`, then `code-facts` on the corpus index it answered, and answers both:\n\n- `facts`, the overview `explain-development` answers — what it is, what it consists of, its entry\n  points, what it uses, its enhancements and what is not known;\n- `tables`, the code facts — `overview_uri` to read first, `facts_uri`, `gaps_uri` where something\n  is missing, `rows` by table and `evidence`, how far they go;\n- the URIs of the corpus and both graphs, `counts` and `gaps` by stage, and `runs_uri`, the record of\n  its two runs.\n\nThe answer holds facts only. The purpose, the business rules and the wording of the specification\nare yours: conclude them from the tables, and take the lines each claim rests on with `excerpt`.\nThe script creates nothing in SAP.\n\nA stage that fails does not take the other's results with it: `failed` names it with its error, and\n`next` has the step that runs it again. Where `explain-development` reads no corpus index,\n`code-facts` is named in `failed` with the state `not run`. Where `explain-development` fails, the\nscript ends with its error.\n\n- URI: `mcp-abap://library/analysis/write-specification.js`\n- Interface: `write-specification(root?: {…}, packages?: string[], transports?: string[], transport?; give root, or packages, or transport) → { facts, tables, index_uri: string, overview_uri: string, candidates_uri: string, call_graph_uri: string, call_overview_uri: string, dependency_graph_uri: string, dependency_overview_uri: string, development_uri: string, runs: integer, failed, gaps, counts, runs_uri: string, system: string, stored_in: string, resources, next } — Collects in one run the facts a specification of an object, packages or a transport is written from: answers what it is, what it consists of and uses, the tables of its code facts and what is not known; stores the corpus, both graphs, the tables and the record of its runs in session resources.`\n- What it does: Give one scope, as explain-development takes it: a root for a report, class, function group or function module, packages for a development, or a transport for its objects. Runs explain-development, then code-facts on its corpus index. The purpose and the business rules are yours to conclude from the code: the answer holds the facts.\n- Args:\n  - `root` ({ type, name }, optional): With root: the object to specify, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module), read whole with what it reaches, as explain-development reads it.\n  - `packages` (string[], optional): The development's packages, each with its subpackages.\n  - `transports` (string[], optional): With packages: the development's transport requests, to take in the standard sources it modifies.\n  - `transport` (string, optional): One transport request whose objects to specify, instead of a root or packages.\n- Give: root, or packages, or transport\n- Returns: What a specification is written from. facts, the overview explain-development answers (what it is, what it consists of, its entry points, what it uses, its enhancements, what is not known); tables, the code facts — their overview_uri to read first, facts_uri, gaps_uri, the rows by table and the evidence of how far they go; the URIs of the corpus and both graphs; runs (how many stages finished), counts and gaps by stage, failed (each stage that failed with its error: its URIs are absent, the others' stand; where explain-development fails, its error is the whole answer; code-facts with state not run where explain-development read no corpus index) and runs_uri, the record of the runs; system, the SAP system the runs reached. The source stays in the corpus's resources, and the conclusions — purpose, business rules — are the reader's. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on.\n  - `facts` (object, optional): The facts explain-development answers, as it answers them.\n  - `tables` (object, optional): The code facts: overview_uri, facts_uri, gaps_uri where something is missing, rows (the rows by table) and evidence (what the run established and where its knowledge ends).\n  - `index_uri` (string, optional)\n  - `overview_uri` (string, optional)\n  - `candidates_uri` (string, optional)\n  - `call_graph_uri` (string, optional)\n  - `call_overview_uri` (string, optional)\n  - `dependency_graph_uri` (string, optional)\n  - `dependency_overview_uri` (string, optional)\n  - `development_uri` (string, optional): The development inventory, with packages.\n  - `runs` (integer)\n  - `failed` (array, optional): Only where a stage failed or was not run: each { script, args, state, stopped_by, error }; its URIs are absent, the other stages' stand.\n  - `gaps` (object): How many gaps each stage states, by script: what it could not read; the gaps themselves are in its resource.\n  - `counts` (object)\n  - `runs_uri` (string)\n  - `system` (string, optional)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `RunScript`, `WriteResource`",
+      run: {
+        model:
+          "- Run: `RunScript({ script_uri: 'mcp-abap://library/analysis/write-specification.js', args: { root } })`",
+        script:
+          "- Run from a script: `mcp.call('RunScript', { script_uri: 'mcp-abap://library/analysis/write-specification.js', args: { root } })`",
+      },
+    },
+  },
+  {
+    group: 'analysis',
     set: 'compact',
     name: 'call-graph',
     header: {
@@ -4030,6 +4284,260 @@ export const SHIPPED_PIECES: readonly ShippedPieces[] = [
           "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analysis/impact.js', args: { index } })`",
         script:
           "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/impact.js', args: { index } })`",
+      },
+    },
+  },
+  {
+    group: 'analysis',
+    set: 'compact',
+    name: 'write-specification',
+    header: {
+      script: {
+        name: 'write-specification',
+        description:
+          'Collects in one run the facts a specification of an object, packages or a transport is written from: answers what it is, what it consists of and uses, the tables of its code facts and what is not known; stores the corpus, both graphs, the tables and the record of its runs in session resources.',
+        input: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'root',
+              schema: {
+                types: ['object'],
+                properties: [
+                  { name: 'type', schema: { types: ['string'] } },
+                  { name: 'name', schema: { types: ['string'] } },
+                ],
+                required: ['type', 'name'],
+                description:
+                  'With root: the object to specify, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module), read whole with what it reaches, as explain-development reads it.',
+              },
+            },
+            {
+              name: 'packages',
+              schema: {
+                types: ['array'],
+                items: { types: ['string'] },
+                description:
+                  "The development's packages, each with its subpackages.",
+              },
+            },
+            {
+              name: 'transports',
+              schema: {
+                types: ['array'],
+                items: { types: ['string'] },
+                description:
+                  "With packages: the development's transport requests, to take in the standard sources it modifies.",
+              },
+            },
+            {
+              name: 'transport',
+              schema: {
+                types: ['string'],
+                description:
+                  'One transport request whose objects to specify, instead of a root or packages.',
+              },
+            },
+          ],
+          anyOf: [
+            { required: ['root'] },
+            { required: ['packages'] },
+            { required: ['transport'] },
+          ],
+          description:
+            'Give one scope, as explain-development takes it: a root for a report, class, function group or function module, packages for a development, or a transport for its objects. Runs explain-development, then code-facts on its corpus index. The purpose and the business rules are yours to conclude from the code: the answer holds the facts.',
+        },
+        inputSource: {
+          type: 'object',
+          description:
+            'Give one scope, as explain-development takes it: a root for a report, class, function group or function module, packages for a development, or a transport for its objects. Runs explain-development, then code-facts on its corpus index. The purpose and the business rules are yours to conclude from the code: the answer holds the facts.',
+          properties: {
+            root: {
+              type: 'object',
+              properties: {
+                type: { type: 'string' },
+                name: { type: 'string' },
+              },
+              required: ['type', 'name'],
+              description:
+                'With root: the object to specify, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module), read whole with what it reaches, as explain-development reads it.',
+            },
+            packages: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                "The development's packages, each with its subpackages.",
+            },
+            transports: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                "With packages: the development's transport requests, to take in the standard sources it modifies.",
+            },
+            transport: {
+              type: 'string',
+              description:
+                'One transport request whose objects to specify, instead of a root or packages.',
+            },
+          },
+          anyOf: [
+            { required: ['root'] },
+            { required: ['packages'] },
+            { required: ['transport'] },
+          ],
+        },
+        output: {
+          types: ['object'],
+          properties: [
+            {
+              name: 'facts',
+              schema: {
+                types: ['object'],
+                description:
+                  'The facts explain-development answers, as it answers them.',
+              },
+            },
+            {
+              name: 'tables',
+              schema: {
+                types: ['object'],
+                description:
+                  'The code facts: overview_uri, facts_uri, gaps_uri where something is missing, rows (the rows by table) and evidence (what the run established and where its knowledge ends).',
+              },
+            },
+            { name: 'index_uri', schema: { types: ['string'] } },
+            { name: 'overview_uri', schema: { types: ['string'] } },
+            { name: 'candidates_uri', schema: { types: ['string'] } },
+            { name: 'call_graph_uri', schema: { types: ['string'] } },
+            { name: 'call_overview_uri', schema: { types: ['string'] } },
+            { name: 'dependency_graph_uri', schema: { types: ['string'] } },
+            { name: 'dependency_overview_uri', schema: { types: ['string'] } },
+            {
+              name: 'development_uri',
+              schema: {
+                types: ['string'],
+                description: 'The development inventory, with packages.',
+              },
+            },
+            { name: 'runs', schema: { types: ['integer'] } },
+            {
+              name: 'failed',
+              schema: {
+                types: ['array'],
+                description:
+                  "Only where a stage failed or was not run: each { script, args, state, stopped_by, error }; its URIs are absent, the other stages' stand.",
+              },
+            },
+            {
+              name: 'gaps',
+              schema: {
+                types: ['object'],
+                description:
+                  'How many gaps each stage states, by script: what it could not read; the gaps themselves are in its resource.',
+              },
+            },
+            { name: 'counts', schema: { types: ['object'] } },
+            { name: 'runs_uri', schema: { types: ['string'] } },
+            { name: 'system', schema: { types: ['string'] } },
+            { name: 'stored_in', schema: { types: ['string'] } },
+            { name: 'resources', schema: { types: ['array'] } },
+            { name: 'next', schema: { types: ['array'] } },
+          ],
+          required: [
+            'runs',
+            'counts',
+            'gaps',
+            'runs_uri',
+            'stored_in',
+            'resources',
+            'next',
+          ],
+          description:
+            "What a specification is written from. facts, the overview explain-development answers (what it is, what it consists of, its entry points, what it uses, its enhancements, what is not known); tables, the code facts — their overview_uri to read first, facts_uri, gaps_uri, the rows by table and the evidence of how far they go; the URIs of the corpus and both graphs; runs (how many stages finished), counts and gaps by stage, failed (each stage that failed with its error: its URIs are absent, the others' stand; where explain-development fails, its error is the whole answer; code-facts with state not run where explain-development read no corpus index) and runs_uri, the record of the runs; system, the SAP system the runs reached. The source stays in the corpus's resources, and the conclusions — purpose, business rules — are the reader's. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on.",
+        },
+        outputSource: {
+          type: 'object',
+          description:
+            "What a specification is written from. facts, the overview explain-development answers (what it is, what it consists of, its entry points, what it uses, its enhancements, what is not known); tables, the code facts — their overview_uri to read first, facts_uri, gaps_uri, the rows by table and the evidence of how far they go; the URIs of the corpus and both graphs; runs (how many stages finished), counts and gaps by stage, failed (each stage that failed with its error: its URIs are absent, the others' stand; where explain-development fails, its error is the whole answer; code-facts with state not run where explain-development read no corpus index) and runs_uri, the record of the runs; system, the SAP system the runs reached. The source stays in the corpus's resources, and the conclusions — purpose, business rules — are the reader's. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on.",
+          properties: {
+            facts: {
+              type: 'object',
+              description:
+                'The facts explain-development answers, as it answers them.',
+            },
+            tables: {
+              type: 'object',
+              description:
+                'The code facts: overview_uri, facts_uri, gaps_uri where something is missing, rows (the rows by table) and evidence (what the run established and where its knowledge ends).',
+            },
+            index_uri: { type: 'string' },
+            overview_uri: { type: 'string' },
+            candidates_uri: { type: 'string' },
+            call_graph_uri: { type: 'string' },
+            call_overview_uri: { type: 'string' },
+            dependency_graph_uri: { type: 'string' },
+            dependency_overview_uri: { type: 'string' },
+            development_uri: {
+              type: 'string',
+              description: 'The development inventory, with packages.',
+            },
+            runs: { type: 'integer' },
+            failed: {
+              type: 'array',
+              description:
+                "Only where a stage failed or was not run: each { script, args, state, stopped_by, error }; its URIs are absent, the other stages' stand.",
+            },
+            gaps: {
+              type: 'object',
+              description:
+                'How many gaps each stage states, by script: what it could not read; the gaps themselves are in its resource.',
+            },
+            counts: { type: 'object' },
+            runs_uri: { type: 'string' },
+            system: { type: 'string' },
+            stored_in: { type: 'string' },
+            resources: { type: 'array' },
+            next: { type: 'array' },
+          },
+          required: [
+            'runs',
+            'counts',
+            'gaps',
+            'runs_uri',
+            'stored_in',
+            'resources',
+            'next',
+          ],
+        },
+        tags: [
+          { name: 'calls', text: 'HandlerScriptRun' },
+          { name: 'calls', text: 'WriteResource' },
+          { name: 'runs', text: 'analysis/explain-development' },
+          { name: 'runs', text: 'analysis/code-facts' },
+          { name: 'set', text: 'compact' },
+          { name: 'group', text: 'analysis' },
+        ],
+      },
+      calls: [{ tool: 'HandlerScriptRun' }, { tool: 'WriteResource' }],
+      callsWhenServed: [],
+      runs: ['analysis/explain-development', 'analysis/code-facts'],
+      rfc: [],
+      rfcWhenAllowed: [],
+      set: 'compact',
+      group: 'analysis',
+    },
+    pieces: {
+      uri: 'mcp-abap://library/analysis/write-specification.js',
+      signature:
+        'write-specification(root?: {…}, packages?: string[], transports?: string[], transport?; give root, or packages, or transport) → { facts, tables, index_uri: string, overview_uri: string, candidates_uri: string, call_graph_uri: string, call_overview_uri: string, dependency_graph_uri: string, dependency_overview_uri: string, development_uri: string, runs: integer, failed, gaps, counts, runs_uri: string, system: string, stored_in: string, resources, next } — Collects in one run the facts a specification of an object, packages or a transport is written from: answers what it is, what it consists of and uses, the tables of its code facts and what is not known; stores the corpus, both graphs, the tables and the record of its runs in session resources.',
+      bytes: 11729,
+      block:
+        "## write-specification\n\nUse it to write a specification of an existing development. Give one scope, as `explain-development`\ntakes it: `root` for a report, class, function group or function module, `packages` (with\n`transports` optionally) for a development, or `transport` for the objects of one request. The script\nruns `explain-development`, then `code-facts` on the corpus index it answered, and answers both:\n\n- `facts`, the overview `explain-development` answers — what it is, what it consists of, its entry\n  points, what it uses, its enhancements and what is not known;\n- `tables`, the code facts — `overview_uri` to read first, `facts_uri`, `gaps_uri` where something\n  is missing, `rows` by table and `evidence`, how far they go;\n- the URIs of the corpus and both graphs, `counts` and `gaps` by stage, and `runs_uri`, the record of\n  its two runs.\n\nThe answer holds facts only. The purpose, the business rules and the wording of the specification\nare yours: conclude them from the tables, and take the lines each claim rests on with `excerpt`.\nThe script creates nothing in SAP.\n\nA stage that fails does not take the other's results with it: `failed` names it with its error, and\n`next` has the step that runs it again. Where `explain-development` reads no corpus index,\n`code-facts` is named in `failed` with the state `not run`. Where `explain-development` fails, the\nscript ends with its error.\n\n- URI: `mcp-abap://library/analysis/write-specification.js`\n- Interface: `write-specification(root?: {…}, packages?: string[], transports?: string[], transport?; give root, or packages, or transport) → { facts, tables, index_uri: string, overview_uri: string, candidates_uri: string, call_graph_uri: string, call_overview_uri: string, dependency_graph_uri: string, dependency_overview_uri: string, development_uri: string, runs: integer, failed, gaps, counts, runs_uri: string, system: string, stored_in: string, resources, next } — Collects in one run the facts a specification of an object, packages or a transport is written from: answers what it is, what it consists of and uses, the tables of its code facts and what is not known; stores the corpus, both graphs, the tables and the record of its runs in session resources.`\n- What it does: Give one scope, as explain-development takes it: a root for a report, class, function group or function module, packages for a development, or a transport for its objects. Runs explain-development, then code-facts on its corpus index. The purpose and the business rules are yours to conclude from the code: the answer holds the facts.\n- Args:\n  - `root` ({ type, name }, optional): With root: the object to specify, { type, name } (CLAS, INTF, PROG, FUGR, or FUNC for a function module), read whole with what it reaches, as explain-development reads it.\n  - `packages` (string[], optional): The development's packages, each with its subpackages.\n  - `transports` (string[], optional): With packages: the development's transport requests, to take in the standard sources it modifies.\n  - `transport` (string, optional): One transport request whose objects to specify, instead of a root or packages.\n- Give: root, or packages, or transport\n- Returns: What a specification is written from. facts, the overview explain-development answers (what it is, what it consists of, its entry points, what it uses, its enhancements, what is not known); tables, the code facts — their overview_uri to read first, facts_uri, gaps_uri, the rows by table and the evidence of how far they go; the URIs of the corpus and both graphs; runs (how many stages finished), counts and gaps by stage, failed (each stage that failed with its error: its URIs are absent, the others' stand; where explain-development fails, its error is the whole answer; code-facts with state not run where explain-development read no corpus index) and runs_uri, the record of the runs; system, the SAP system the runs reached. The source stays in the corpus's resources, and the conclusions — purpose, business rules — are the reader's. resources lists every resource the runs wrote and the record, each with a line saying what it holds, and next the steps that read on.\n  - `facts` (object, optional): The facts explain-development answers, as it answers them.\n  - `tables` (object, optional): The code facts: overview_uri, facts_uri, gaps_uri where something is missing, rows (the rows by table) and evidence (what the run established and where its knowledge ends).\n  - `index_uri` (string, optional)\n  - `overview_uri` (string, optional)\n  - `candidates_uri` (string, optional)\n  - `call_graph_uri` (string, optional)\n  - `call_overview_uri` (string, optional)\n  - `dependency_graph_uri` (string, optional)\n  - `dependency_overview_uri` (string, optional)\n  - `development_uri` (string, optional): The development inventory, with packages.\n  - `runs` (integer)\n  - `failed` (array, optional): Only where a stage failed or was not run: each { script, args, state, stopped_by, error }; its URIs are absent, the other stages' stand.\n  - `gaps` (object): How many gaps each stage states, by script: what it could not read; the gaps themselves are in its resource.\n  - `counts` (object)\n  - `runs_uri` (string)\n  - `system` (string, optional)\n  - `stored_in` (string)\n  - `resources` (array)\n  - `next` (array)\n- Calls: `HandlerScriptRun`, `WriteResource`",
+      run: {
+        model:
+          "- Run: `HandlerScriptRun({ script_uri: 'mcp-abap://library/analysis/write-specification.js', args: { root } })`",
+        script:
+          "- Run from a script: `mcp.call('HandlerScriptRun', { script_uri: 'mcp-abap://library/analysis/write-specification.js', args: { root } })`",
       },
     },
   },
@@ -7092,6 +7600,10 @@ export const SHIPPED_USE_PIECES: Readonly<Record<string, UsePieces>> = {
     intro:
       "Scripts that analyse ABAP code without bringing it into the conversation. Each reads what it needs,\nwrites what it finds to resources of this session, and answers only what to read next: its counts,\n`resources` — each resource it wrote with one line saying what it holds — and `next` — the steps\nthat read on, each a resource to read (`read`) or a script to run (`run`) with its arguments ready\n(`args`), and what it is for. The corpus also writes an overview — each object it read by its role,\nwith the URI of its own resource —: read the overview, then the one object's resource you need, or\nfind lines with `excerpt`; never read the code again from SAP. Read a\nresource with `ReadResource` when you need its content, or find one with `ListResources` and a\n`query` (a resource of one object is described `<TYPE> <OBJECT> / <level> <PART>: <what>`, one of\na whole analysed set `<name of the set> / <what>`).\n\nEach script's args, with their types, and what it returns are in its block below and in its\n`ListResources` description, one line from its header.\n\n**Running the scripts from a script of your own.** `mcp.call` answers a tool's result, `{ content:\n[{ type: 'text', text }], isError? }`: the data is the JSON in `text`. `ReadResource` answers the\nresource with its metadata, `{ uri, description, kind, mime_type, bytes, text }`: a JSON resource's\ncontent is the JSON in that `text` again. A run tool answers the run, `{ handle, state, result,\n… }`: a script's answer is its `result`. Three helpers cover it (compact: `HandlerScriptRun` for\n`RunScript`):\n\n```js\nconst data = (answer) => {\n  if (answer.isError) throw new Error(answer.content[0].text);\n  return JSON.parse(answer.content[0].text);\n};\nconst read = async (uri) => {\n  const resource = data(await mcp.call('ReadResource', { uri }));\n  return resource.mime_type === 'application/json' ? JSON.parse(resource.text) : resource.text;\n};\nconst run = async (script_uri, args) => {\n  const ran = data(await mcp.call('RunScript', { script_uri, args }));\n  if (ran.state !== 'finished') throw new Error(JSON.stringify(ran));\n  return ran.result;\n};\n// const answer = await run('<script_uri>', { … });   // a library script's answer\n// const overview = await read(answer.overview_uri);   // a resource it names\n```\n\nEvery script spreads its independent calls over the run's session keys, `0` to\n`mcp.parallelCalls` − 1 — the server's bound of calls in flight per run — and takes no argument for\nit. An error of a tool ends the run with that error.",
     compositions: [
+      {
+        scripts: ['write-specification', 'explain-development', 'code-facts'],
+        text: '## composition: write-specification, explain-development, code-facts\n\n`write-specification` passes its scope to `explain-development` as given, then the corpus index\n`explain-development` answered (`index_uri`) to `code-facts`.\n',
+      },
       {
         scripts: [
           'explain-development',

@@ -813,7 +813,7 @@ script tools is callable from a script.
 - **The nesting depth** says how many levels of scripts a script may start below the run the model
   started: `--script-nesting-depth` / `MCP_SCRIPT_NESTING_DEPTH` / YAML `script-runs.nesting-depth`
   / an embedder's `ScriptRunOwner` option `scriptNestingDepth` ([CLI options](CLI_OPTIONS.md)). A
-  whole number of at least 0, **default 1**: a script may run scripts, those may not. `0` lets no
+  whole number of at least 0, **default 3**: three levels of scripts below the run the model started, so a library script that runs a composing one runs whole; `1`: a script may run scripts, those may not. `0` lets no
   script start one. A call beyond the depth is refused `script_nesting_depth`, naming the depth in
   effect, nothing started.
 - **Stopping reaches the whole tree.** A run stopped — `StopScript`, the client's cancel of its

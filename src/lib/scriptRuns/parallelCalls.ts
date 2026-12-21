@@ -23,9 +23,10 @@ export function parallelCallsRefusal(name: string): string {
 
 /**
  * How many levels of scripts a script may start below itself when the host
- * gives none: a script the model started runs scripts, and those run none.
+ * gives none: three levels below the run the model started (owner,
+ * 2026-12-21), so a library script that runs a composing one runs whole.
  */
-export const DEFAULT_SCRIPT_NESTING_DEPTH = 1;
+export const DEFAULT_SCRIPT_NESTING_DEPTH = 3;
 
 /** Whether `value` is a nesting depth: a whole number of at least 0 (0: no script runs a script). */
 export function isNestingDepth(value: number): boolean {

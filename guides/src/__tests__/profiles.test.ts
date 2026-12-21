@@ -401,6 +401,7 @@ describe('the shipped tool profiles', () => {
     const scripts = [
       'analysis-explain-development-script',
       'analysis-examine-change-script',
+      'analysis-write-specification-script',
     ];
     for (const name of SHIPPED_PROFILE_NAMES) {
       const own = name === 'analysis' ? scripts : [];

@@ -234,7 +234,9 @@ the tags in [the library's README](../../script-library/README.md#the-header)):
   embedder's `systemType`) is `onprem` (`legacy` is an on-premise system, but no script is shown
   there, as above); on cloud, and where no system type is stated, it is hidden;
 - a script that runs other library scripts (`@runs <group>/<name>`) is shown only where each of them
-  is shown and a script may run a script by its URI (a nesting depth of at least 1);
+  is shown, a script may run a script by its URI, and the nesting depth reaches as far down as its
+  runs go: at least 1 for a script that runs scripts, 2 for one that runs a composing script (one
+  more where only a script can run it);
 - it can be run by its URI, by the model or by a script.
 
 Every script ends with the error of a tool that answers one.
@@ -261,7 +263,8 @@ every run of a shipped script against its header
 Seven scripts: `development`, `corpus`, `dependency-graph`, `call-graph`, `code-facts`, `excerpt` and `impact`, each in a core and a compact version
 (the compact `corpus` reads through `HandlerGet` and `HandlerGetPartial`), and one composing script per use
 case that runs them in one run — `explain-development` and `examine-change` —, listed only where a
-script may run a script (a nesting depth of at least 1). The catalog
+script may run a script (a nesting depth of at least 1), and `write-specification`, which runs
+`explain-development` and `code-facts` and is listed where the nesting depth is at least 2 (the default is 3). The catalog
 `mcp-abap://library/analysis` carries the text below.
 
 Scripts that analyse ABAP code without bringing it into the conversation. Each reads what it needs,
@@ -946,6 +949,34 @@ Every answer has its counts and `runs_uri`, and the reverse graph URI (`graph_ur
 finished — its parts (`graph_parts`) where the store refused it whole; the facts are the same. The root branch also returns the corpus URIs; where `impact` fails, they stand without a
 `graph_uri`, with `failed` and `gaps` as `explain-development` has them.
 
+#### write-specification
+
+Use it to write a specification of an existing development. Give one scope, as `explain-development`
+takes it: `root` for a report, class, function group or function module, `packages` (with
+`transports` optionally) for a development, or `transport` for the objects of one request. The script
+runs `explain-development`, then `code-facts` on the corpus index it answered, and answers both:
+
+- `facts`, the overview `explain-development` answers — what it is, what it consists of, its entry
+  points, what it uses, its enhancements and what is not known;
+- `tables`, the code facts — `overview_uri` to read first, `facts_uri`, `gaps_uri` where something
+  is missing, `rows` by table and `evidence`, how far they go;
+- the URIs of the corpus and both graphs, `counts` and `gaps` by stage, and `runs_uri`, the record of
+  its two runs.
+
+The answer holds facts only. The purpose, the business rules and the wording of the specification
+are yours: conclude them from the tables, and take the lines each claim rests on with `excerpt`.
+The script creates nothing in SAP.
+
+A stage that fails does not take the other's results with it: `failed` names it with its error, and
+`next` has the step that runs it again. Where `explain-development` reads no corpus index,
+`code-facts` is named in `failed` with the state `not run`. Where `explain-development` fails, the
+script ends with its error.
+
+#### composition: write-specification, explain-development, code-facts
+
+`write-specification` passes its scope to `explain-development` as given, then the corpus index
+`explain-development` answered (`index_uri`) to `code-facts`.
+
 #### composition: explain-development, development, corpus, call-graph, dependency-graph
 
 The package branch passes the development inventory URI to the corpus. All scopes
@@ -1359,7 +1390,7 @@ core | compact
 │                  helper-class, run-sequence, customizing, logs, texts,
 │                  field-catalog, transport-keys, version-history, class-enhancement
 └─ scripts      <group>-<name>-script   under every profile
-   ├─ analysis     explain-development, examine-change
+   ├─ analysis     explain-development, examine-change, write-specification
    │               (each its composing script), and the eight per-script prompts
    │               analysis-corpus, -impact, -development, -call-graph,
    │               -dependency-graph, -code-facts, -excerpt, -classes
@@ -1369,8 +1400,9 @@ core | compact
                    class-enhancement
 ```
 
-Core and compact with `--set rw --profile full`, on `onprem` with the library and a nesting depth of 1, list 53 catalog prompts
-(28 use cases, 9 workarounds with tools, 16 scripts); the profile `tiny` lists all but the nine. A use case's prompt
+Core and compact with `--set rw --profile full`, on `onprem` with the library and the default nesting depth of 3, list 54 catalog prompts
+(28 use cases, 9 workarounds with tools, 17 scripts); the profile `tiny` lists all but the nine. A nesting depth below 2
+leaves out `analysis-write-specification-script`, whose script runs a composing one. A use case's prompt
 holds the goal, what you want to know or ask for, the values you give as you gave them, and the profile, in XML
 sections; where another profile is in use it asks for `UseProfile` first. `promptText` of
 `@mcp-abap-adt/lib/embeddable` renders it; an embedder's own prompts may use the same. The eight per-script prompts
@@ -1402,6 +1434,8 @@ and no library script for something the server does not serve:
   launches the run and reads what it stored;
 - **a nesting depth of 0**: neither `analysis-explain-development-script` nor `analysis-examine-change-script` (their composing
   script runs scripts by URI); the eight per-script prompts stay;
+- **a nesting depth below 2**: no `analysis-write-specification-script` (its script runs `explain-development`, which runs
+  scripts in turn);
 - **`cloud`, or no system kind stated**: no `customizing`, `logs`, `texts`, `field-catalog`,
   `transport-keys` or `version-history` prompt (function modules checked on premise only), and no
   `class-enhancement` prompt (`TRDIR` and `READ REPORT`, checked on premise only); their

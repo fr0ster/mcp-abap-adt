@@ -78,6 +78,8 @@ class ChangesServer extends WorldServer {
   users: Readonly<Record<string, readonly JsonObject[]>> = {};
   /** The objects of each where-used call. */
   readonly searched: JsonObject[][] = [];
+  /** The statements SAP answers for a usage, by its identifier; a usage not here goes on to the world. */
+  snippets: Readonly<Record<string, readonly JsonObject[]>> = {};
 
   private readonly programs: readonly WorldObject[];
 
@@ -119,6 +121,24 @@ class ChangesServer extends WorldServer {
       String(call.object_name) === this.outlineRefused
     ) {
       return { ...json('no outline today'), isError: true };
+    }
+    const identifiers = listOf(call.object_identifiers ?? []).map(String);
+    if (
+      (name === 'GetWhereUsed' || call.action === 'where_used') &&
+      identifiers.length > 0 &&
+      identifiers.every((identifier) => this.snippets[identifier])
+    ) {
+      return json({
+        queries: [
+          {
+            items: identifiers.map((identifier) => ({
+              object_identifier: identifier,
+              snippets: [...(this.snippets[identifier] ?? [])],
+            })),
+            errors: [],
+          },
+        ],
+      });
     }
     if (
       (name === 'GetWhereUsed' || call.action === 'where_used') &&
@@ -269,7 +289,7 @@ for (const set of SETS) {
               'FUNCTION rstd_fm.',
               "  CALL FUNCTION 'STD_FM'.",
               `*{   INSERT         ${DEVELOPMENT_TRANSPORT}         1`,
-              "  CALL FUNCTION 'Z_OWN'.",
+              "  CALL FUNCTION 'RSTD_FM'.",
               '*}   INSERT',
               'ENDFUNCTION.',
             ].join('\n'),
@@ -307,7 +327,7 @@ for (const set of SETS) {
           assert.ok(
             server.resources
               .get(String(at))
-              ?.text.includes("4:   CALL FUNCTION 'Z_OWN'"),
+              ?.text.includes("4:   CALL FUNCTION 'RSTD_FM'"),
           );
           return [unit, include, first_line, last_line];
         }),
@@ -322,6 +342,40 @@ for (const set of SETS) {
       );
       // The include is read once, for its marks: the module's lines are compared with no read more.
       assert.equal(server.asked.get('include LRSTD_FGU01'), 1);
+      // A use SAP names at the module's address is in the development's lines.
+      const module = '/sap/bc/adt/functions/groups/rstd_fg/fmodules/rstd_fm';
+      server.users = {
+        'FUGR/FF RSTD_FG|RSTD_FM': [
+          {
+            object_type: 'FUGR/FF',
+            object_name: 'RSTD_FM',
+            package: 'SAP_STD',
+            uri: module,
+            reference_uri: `${module}/source/main`,
+            object_identifier: 'in-module',
+          },
+        ],
+      };
+      server.snippets = {
+        'in-module': [
+          {
+            uri: `${module}/source/main#start=4,3;end=4,26`,
+            content: "  CALL FUNCTION 'RSTD_FM'.",
+            matches: '3-26,gradeDirect',
+          },
+        ],
+      };
+      const graph = resourceOf(
+        server,
+        await run(set, 'impact', server, { index: String(answer.index_uri) }),
+        'graph_uri',
+      );
+      assert.deepEqual(
+        listOf(graph.edges)
+          .map(objectOf)
+          .map((edge) => [edge.line, edge.in_development ?? false]),
+        [[4, true]],
+      );
     });
 
     it('in the include of a function module whose lines only a module of another group has: each block is a unit of the development', async () => {

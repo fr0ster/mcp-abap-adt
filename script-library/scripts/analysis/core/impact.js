@@ -613,8 +613,20 @@ const CONTAINERS = new Set(['program', 'function_group']);
 
 /** The lines of standard programs and includes the development modified, by the name of the source: [first, last] each. */
 const modifiedLines = new Map();
-/** Keeps the blocks, each { first_line, last_line }, of the source `name`. */
-const keepModified = (name, blocks) => modifiedLines.set(name, [...(modifiedLines.get(name) ?? []), ...blocks.map((block) => [block.first_line, block.last_line])]);
+/** Keeps the blocks, each { first_line, last_line, held_by? }, of the source `name`, and where the corpus holds each. */
+const keepModified = (name, blocks) => {
+  const keep = (source, first, last) => modifiedLines.set(source, [...(modifiedLines.get(source) ?? []), [first, last]]);
+  for (const block of blocks) {
+    keep(name, block.first_line, block.last_line);
+    // Where the corpus holds the block in another source's unit (a function
+    // module's own include as the module), SAP names a use at that source:
+    // its lines there are the development's too.
+    for (const held of block.held_by ?? []) {
+      const source = readOf(held.include)?.include ?? held.include;
+      if (source !== name) keep(source, held.first_line, held.last_line);
+    }
+  }
+};
 /** Whether line `line` of `source`, a program's or an include's name, is the development's. */
 const isModified = (source, line) => line !== null && (modifiedLines.get(source) ?? []).some(([first, last]) => first <= line && line <= last);
 

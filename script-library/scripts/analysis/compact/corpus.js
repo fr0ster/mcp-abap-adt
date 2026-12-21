@@ -1096,23 +1096,45 @@ async function readShared(reads, keysOf = () => parallel) {
 /** A source read's answer as `sourceIn` reads it: the text a units outline carried. */
 const carriedAnswer = (text) => ({ isError: false, content: [], structuredContent: { answer: { kind: 'answer', data: { source: text } } } });
 
+/** The sources each units outline carried, by the id of their read: those its units were read from. */
+const carriedIn = new WeakMap();
+
 /**
  * `outline`, the units outline of `object`, with the sources it carries held
  * in `asked`: the outline call answers each include it read the units from
  * once, whole (`include_texts`), so the read `sourcesOf` asks for it — an
  * include's, the program's own source — is not sent again. A source it does
- * not carry is read as before.
+ * not carry is read as before. What it carries is kept for `object` too
+ * (`carriedIn`): its units and the code outside them are cut from the one
+ * revision its units were read from, whichever revision another object's
+ * outline carried before.
  */
 function carriedBy(object, outline) {
+  const carried = new Map();
   const own = object.type === 'PROG/P' ? `${addressAt('programs/programs', object.name)}/source/main` : undefined;
   for (const { include, text } of outline.include_texts ?? []) {
     const address = String(include).split('?')[0];
     const parts = address.split('/');
     const isInclude = parts.at(-1) === 'main' && parts.at(-2) === 'source' && parts.at(-4) === 'includes' && (parts.at(-5) === 'programs' || parts.at(-6) === 'groups');
     const id = isInclude ? `include ${includeName(address)}` : address.toLowerCase() === own ? `${object.type} ${object.name}` : undefined;
-    if (id !== undefined && !asked.has(id)) asked.set(id, Promise.resolve(carriedAnswer(text)));
+    if (id === undefined) continue;
+    carried.set(id, carriedAnswer(text));
+    if (!asked.has(id)) asked.set(id, Promise.resolve(carriedAnswer(text)));
   }
+  carriedIn.set(outline, carried);
   return outline;
+}
+
+/** The answers of `reads` for the object whose units `outline` holds: what the outline carried, the others as `readOnce` gives them. */
+async function readFor(outline, reads, key) {
+  const carried = carriedIn.get(outline) ?? new Map();
+  const answers = await readOnce(reads.filter(({ id }) => !carried.has(id)), key);
+  let next = 0;
+  return reads.map(({ id }) => {
+    if (carried.has(id)) return carried.get(id);
+    next += 1;
+    return answers[next - 1];
+  });
 }
 
 /** L<group>U, a namespace kept before the L: the start of the includes SAP writes for a function group's modules. */
@@ -1297,7 +1319,7 @@ async function readSources(object, outline, key) {
   );
   let together = object.type === 'PROG/P' ? [metadataOf(object)] : [];
   while (wanted.length > 0) {
-    const answers = await readOnce([...wanted, ...together], key);
+    const answers = await readFor(outline, [...wanted, ...together], key);
     together = [];
     const next = [];
     const want = (name, optional) => {
